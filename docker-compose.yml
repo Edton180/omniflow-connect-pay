@@ -18,14 +18,40 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - nginx-logs:/var/log/nginx
+      - letsencrypt:/etc/letsencrypt:ro
+      - webroot:/var/www/html
     networks:
       - omniflow-network
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Certbot for SSL certificate management
+  certbot:
+    image: certbot/certbot:latest
+    container_name: omniflow-certbot
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - webroot:/var/www/html
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    profiles:
+      - ssl
 
   # Optional: Watchtower for automatic updates
   watchtower:
@@ -34,7 +60,7 @@ services:
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 300 --cleanup
+    command: --interval 86400 --cleanup
     networks:
       - omniflow-network
     profiles:
@@ -42,6 +68,10 @@ services:
 
 volumes:
   nginx-logs:
+    driver: local
+  letsencrypt:
+    driver: local
+  webroot:
     driver: local
 
 networks:
