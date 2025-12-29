@@ -214,17 +214,29 @@ docker-compose down
 
 ## 📚 Documentação
 
-### Guias de Setup e Deploy
+### 📖 Manual do Usuário
+- **[USER_MANUAL.md](USER_MANUAL.md)** - 📖 **Manual completo de uso do sistema**
+
+### 🔧 Guias de Instalação e Deploy
 - **[INSTALLATION.md](INSTALLATION.md)** - Instalação completa passo a passo
 - **[DEPLOY.md](DEPLOY.md)** - Deploy para produção em VPS/Cloud
+- **[HTTPS_SETUP.md](HTTPS_SETUP.md)** - 🔒 Configuração SSL/HTTPS com Let's Encrypt
 - **[MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)** - Instalação em cPanel
+- **[MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)** - Instalação em VirtualBox
 - **[SUPER_ADMIN_SETUP.md](SUPER_ADMIN_SETUP.md)** - Configuração Super Admin
-- **[BILLING_SYSTEM.md](BILLING_SYSTEM.md)** - Sistema de Faturamento
 
-### Guias Técnicos
-- **[BRANDING_GUIDE.md](BRANDING_GUIDE.md)** - Customização de marca
+### 📋 Referência Técnica
+- **[PAGES_DOCUMENTATION.md](PAGES_DOCUMENTATION.md)** - Documentação de todas as páginas
+- **[API_REFERENCE.md](API_REFERENCE.md)** - Referência completa das APIs/Edge Functions
+- **[SECURITY_GUIDE.md](SECURITY_GUIDE.md)** - 🔐 Guia de segurança e boas práticas
+
+### 💳 Sistemas e Integrações
+- **[BILLING_SYSTEM.md](BILLING_SYSTEM.md)** - Sistema de Faturamento
 - **[WEBHOOK_SETUP_GUIDE.md](WEBHOOK_SETUP_GUIDE.md)** - Configuração de Webhooks
 - **[INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md)** - Guia de Integrações
+- **[BRANDING_GUIDE.md](BRANDING_GUIDE.md)** - Customização de marca
+
+### 👥 Contribuição
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - Como contribuir
 - **[CHANGELOG.md](CHANGELOG.md)** - Histórico de versões
 
