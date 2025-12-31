@@ -1,0 +1,194 @@
+# =============================================================================
+# OmniFlow Docker Compose - Portainer Edition
+# Stack completa com Portainer para gerenciamento visual
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # APLICAÇÃO PRINCIPAL
+  # =============================================================================
+  omniflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: omniflow-app
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - NODE_ENV=production
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+      - VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY}
+      - VITE_SUPABASE_PROJECT_ID=${VITE_SUPABASE_PROJECT_ID}
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - nginx-logs:/var/log/nginx
+      - letsencrypt:/etc/letsencrypt:ro
+      - webroot:/var/www/html
+    networks:
+      - omniflow-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    labels:
+      - "com.omniflow.service=app"
+      - "com.omniflow.description=OmniFlow Main Application"
+
+  # =============================================================================
+  # PORTAINER - GERENCIAMENTO DE CONTAINERS
+  # =============================================================================
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: omniflow-portainer
+    restart: always
+    ports:
+      - "9443:9443"
+      - "8000:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
+    networks:
+      - omniflow-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "https://localhost:9443/api/status", "--no-check-certificate"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "com.omniflow.service=portainer"
+      - "com.omniflow.description=Docker Container Management UI"
+
+  # =============================================================================
+  # CERTBOT - GERENCIAMENTO DE SSL
+  # =============================================================================
+  certbot:
+    image: certbot/certbot:latest
+    container_name: omniflow-certbot
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - webroot:/var/www/html
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - omniflow-network
+    profiles:
+      - ssl
+    labels:
+      - "com.omniflow.service=certbot"
+      - "com.omniflow.description=SSL Certificate Management"
+
+  # =============================================================================
+  # WATCHTOWER - ATUALIZAÇÕES AUTOMÁTICAS
+  # =============================================================================
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: omniflow-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 86400 --cleanup --include-restarting
+    networks:
+      - omniflow-network
+    environment:
+      - WATCHTOWER_NOTIFICATIONS=email
+      - WATCHTOWER_NOTIFICATION_EMAIL_FROM=${WATCHTOWER_EMAIL_FROM:-}
+      - WATCHTOWER_NOTIFICATION_EMAIL_TO=${WATCHTOWER_EMAIL_TO:-}
+      - WATCHTOWER_NOTIFICATION_EMAIL_SERVER=${WATCHTOWER_EMAIL_SERVER:-}
+    profiles:
+      - auto-update
+    labels:
+      - "com.omniflow.service=watchtower"
+      - "com.omniflow.description=Automatic Container Updates"
+
+  # =============================================================================
+  # REDIS - CACHE (OPCIONAL)
+  # =============================================================================
+  redis:
+    image: redis:alpine
+    container_name: omniflow-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    networks:
+      - omniflow-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    profiles:
+      - cache
+    labels:
+      - "com.omniflow.service=redis"
+      - "com.omniflow.description=In-Memory Cache"
+
+  # =============================================================================
+  # BACKUP SERVICE
+  # =============================================================================
+  backup:
+    image: alpine:latest
+    container_name: omniflow-backup
+    volumes:
+      - ./:/app:ro
+      - backups:/backups
+    entrypoint: "/bin/sh -c 'while true; do sleep 86400; tar -czf /backups/omniflow_$$(date +%Y%m%d_%H%M%S).tar.gz -C /app --exclude=node_modules --exclude=.git .; find /backups -name \"omniflow_*.tar.gz\" -mtime +7 -delete; done'"
+    networks:
+      - omniflow-network
+    profiles:
+      - backup
+    labels:
+      - "com.omniflow.service=backup"
+      - "com.omniflow.description=Automated Backup Service"
+
+# =============================================================================
+# VOLUMES PERSISTENTES
+# =============================================================================
+volumes:
+  nginx-logs:
+    driver: local
+    name: omniflow-nginx-logs
+  letsencrypt:
+    driver: local
+    name: omniflow-letsencrypt
+  webroot:
+    driver: local
+    name: omniflow-webroot
+  portainer-data:
+    driver: local
+    name: omniflow-portainer-data
+  redis-data:
+    driver: local
+    name: omniflow-redis-data
+  backups:
+    driver: local
+    name: omniflow-backups
+
+# =============================================================================
+# REDE
+# =============================================================================
+networks:
+  omniflow-network:
+    driver: bridge
+    name: omniflow-network
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
