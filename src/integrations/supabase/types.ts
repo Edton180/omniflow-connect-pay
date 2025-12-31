@@ -217,50 +217,6 @@ export type Database = {
           },
         ]
       }
-      baileys_sessions: {
-        Row: {
-          channel_id: string
-          created_at: string | null
-          id: string
-          last_seen: string | null
-          phone_number: string | null
-          qr_code: string | null
-          session_data: Json
-          status: string
-          updated_at: string | null
-        }
-        Insert: {
-          channel_id: string
-          created_at?: string | null
-          id?: string
-          last_seen?: string | null
-          phone_number?: string | null
-          qr_code?: string | null
-          session_data?: Json
-          status?: string
-          updated_at?: string | null
-        }
-        Update: {
-          channel_id?: string
-          created_at?: string | null
-          id?: string
-          last_seen?: string | null
-          phone_number?: string | null
-          qr_code?: string | null
-          session_data?: Json
-          status?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "baileys_sessions_channel_id_fkey"
-            columns: ["channel_id"]
-            isOneToOne: true
-            referencedRelation: "channels"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       broadcast_campaigns: {
         Row: {
           channel_id: string
@@ -3232,11 +3188,15 @@ export type Database = {
       agent_performance: {
         Row: {
           agent_id: string | null
-          avg_resolution_min: number | null
-          avg_satisfaction: number | null
-          closed_tickets: number | null
-          full_name: string | null
+          agent_name: string | null
+          avatar_url: string | null
+          average_score: number | null
+          avg_resolution_time: unknown
+          last_refreshed: string | null
+          resolved_tickets: number | null
           tenant_id: string | null
+          total_evaluations: number | null
+          total_messages_sent: number | null
           total_tickets: number | null
         }
         Relationships: [
@@ -3253,10 +3213,11 @@ export type Database = {
         Row: {
           agent_id: string | null
           agent_name: string | null
+          avatar_url: string | null
           average_score: number | null
-          excellent_count: number | null
-          good_count: number | null
-          poor_count: number | null
+          negative_evaluations: number | null
+          positive_evaluations: number | null
+          satisfaction_rate: number | null
           tenant_id: string | null
           total_evaluations: number | null
         }
@@ -3272,11 +3233,13 @@ export type Database = {
       }
       payment_statistics: {
         Row: {
-          average_payment: number | null
-          failed_payments: number | null
-          month: string | null
-          payment_gateway: string | null
-          successful_payments: number | null
+          avg_payment_value: number | null
+          completed_count: number | null
+          failed_count: number | null
+          failed_revenue: number | null
+          last_payment_date: string | null
+          pending_count: number | null
+          pending_revenue: number | null
           tenant_id: string | null
           total_payments: number | null
           total_revenue: number | null
