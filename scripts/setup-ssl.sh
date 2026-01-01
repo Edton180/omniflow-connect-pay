@@ -1,18 +1,33 @@
 #!/bin/bash
 
 # =============================================================================
-# OmniFlow SSL/HTTPS Setup Script
+# OmniFlow SSL/HTTPS Setup Script v8.3.0
 # Standalone script for configuring Let's Encrypt SSL certificates
 # =============================================================================
+#
+# NAO usar set -e - tratamento de erro manual para maior controle
+#
+# Autor: Edton180
+# Copyright: 2024-2026 OmniFlow
+# Licença: MIT
+#
 
-set -e
+# Reset de cores
+tput init 2>/dev/null || true
 
-# Colors
+# Cores
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+MAGENTA='\033[0;35m'
+WHITE='\033[1;37m'
 NC='\033[0m'
+
+# Variáveis
+VERSION="8.3.0"
+PIX_KEY="04646947285"
 
 print_success() { echo -e "${GREEN}✓${NC} $1"; }
 print_error() { echo -e "${RED}✗${NC} $1"; }
@@ -20,53 +35,66 @@ print_warning() { echo -e "${YELLOW}!${NC} $1"; }
 print_info() { echo -e "${BLUE}ℹ${NC} $1"; }
 print_step() { echo -e "\n${BLUE}==>${NC} $1"; }
 
+# Verificar reboot pendente
+check_reboot_required() {
+    if [ -f /var/run/reboot-required ]; then
+        print_warning "Sistema precisa reiniciar antes de continuar!"
+        print_info "Execute: sudo reboot"
+        exit 1
+    fi
+}
+
 # =============================================================================
 # Check Requirements
 # =============================================================================
 
 check_requirements() {
-    print_step "Checking requirements..."
+    print_step "Verificando requisitos..."
     
     # Check if running as root
     if [ "$EUID" -ne 0 ]; then
-        print_error "Please run as root (sudo)"
+        print_error "Por favor, execute como root (sudo)"
         exit 1
     fi
     
+    # Check reboot
+    check_reboot_required
+    
     # Check if domain is provided
     if [ -z "$1" ]; then
-        print_error "Domain not provided"
+        print_error "Domínio não fornecido"
         echo ""
-        echo "Usage: $0 <domain> [email]"
-        echo "Example: $0 app.example.com admin@example.com"
+        echo "Uso: $0 <dominio> [email]"
+        echo "Exemplo: $0 app.exemplo.com admin@exemplo.com"
         exit 1
     fi
     
     DOMAIN=$1
     EMAIL=${2:-"admin@$DOMAIN"}
     
-    print_success "Domain: $DOMAIN"
+    print_success "Domínio: $DOMAIN"
     print_success "Email: $EMAIL"
     
     # Check DNS
-    print_info "Checking DNS resolution..."
+    print_info "Verificando resolução DNS..."
     if ! host "$DOMAIN" > /dev/null 2>&1; then
-        print_warning "DNS for $DOMAIN not found. Make sure DNS is configured correctly."
-        read -p "Continue anyway? (y/n): " -n 1 -r
+        print_warning "DNS para $DOMAIN não encontrado. Verifique se o DNS está configurado."
+        echo -n "Continuar mesmo assim? (s/N): "
+        read -r REPLY </dev/tty
         echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        if [[ ! $REPLY =~ ^[Ss]$ ]]; then
             exit 1
         fi
     else
-        print_success "DNS resolution OK"
+        print_success "Resolução DNS OK"
     fi
     
     # Check if port 80 is available
-    if netstat -tuln 2>/dev/null | grep -q ":80 "; then
-        print_info "Port 80 is in use. Will use webroot method."
+    if netstat -tuln 2>/dev/null | grep -q ":80 " || ss -tuln 2>/dev/null | grep -q ":80 "; then
+        print_info "Porta 80 está em uso. Usando método webroot."
         USE_WEBROOT=true
     else
-        print_info "Port 80 is available. Will use standalone method."
+        print_info "Porta 80 disponível. Usando método standalone."
         USE_WEBROOT=false
     fi
 }
@@ -76,14 +104,20 @@ check_requirements() {
 # =============================================================================
 
 install_certbot() {
-    print_step "Installing Certbot..."
+    print_step "Instalando Certbot..."
     
     # Detect OS
     if [ -f /etc/debian_version ]; then
         # Debian/Ubuntu
+        export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
         apt-get install -y certbot python3-certbot-nginx 2>/dev/null || apt-get install -y certbot
-        print_success "Certbot installed (Debian/Ubuntu)"
+        if [ $? -eq 0 ]; then
+            print_success "Certbot instalado (Debian/Ubuntu)"
+        else
+            print_error "Falha ao instalar Certbot"
+            exit 1
+        fi
         
     elif [ -f /etc/redhat-release ]; then
         # CentOS/RHEL
@@ -92,15 +126,25 @@ install_certbot() {
         else
             yum install -y certbot python3-certbot-nginx 2>/dev/null || yum install -y certbot
         fi
-        print_success "Certbot installed (CentOS/RHEL)"
+        if [ $? -eq 0 ]; then
+            print_success "Certbot instalado (CentOS/RHEL)"
+        else
+            print_error "Falha ao instalar Certbot"
+            exit 1
+        fi
         
     elif [ -f /etc/alpine-release ]; then
         # Alpine
         apk add --no-cache certbot certbot-nginx
-        print_success "Certbot installed (Alpine)"
+        if [ $? -eq 0 ]; then
+            print_success "Certbot instalado (Alpine)"
+        else
+            print_error "Falha ao instalar Certbot"
+            exit 1
+        fi
         
     else
-        print_error "Unsupported operating system"
+        print_error "Sistema operacional não suportado"
         exit 1
     fi
 }
@@ -110,7 +154,7 @@ install_certbot() {
 # =============================================================================
 
 obtain_certificate() {
-    print_step "Obtaining SSL certificate for $DOMAIN..."
+    print_step "Obtendo certificado SSL para $DOMAIN..."
     
     # Create webroot directory if using webroot method
     if [ "$USE_WEBROOT" = true ]; then
@@ -119,33 +163,33 @@ obtain_certificate() {
         
         # Try with nginx plugin first
         if command -v nginx &> /dev/null; then
-            print_info "Using nginx plugin..."
-            if certbot --nginx -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive --redirect; then
-                print_success "Certificate obtained with nginx plugin"
+            print_info "Tentando com plugin nginx..."
+            if certbot --nginx -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive --redirect 2>/dev/null; then
+                print_success "Certificado obtido com plugin nginx"
                 return 0
             fi
         fi
         
         # Fallback to webroot
-        print_info "Using webroot method..."
-        if certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive; then
-            print_success "Certificate obtained with webroot method"
+        print_info "Tentando com método webroot..."
+        if certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive 2>/dev/null; then
+            print_success "Certificado obtido com método webroot"
             return 0
         fi
     else
         # Standalone method (port 80 must be free)
-        print_info "Using standalone method..."
-        if certbot certonly --standalone -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive; then
-            print_success "Certificate obtained with standalone method"
+        print_info "Usando método standalone..."
+        if certbot certonly --standalone -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive 2>/dev/null; then
+            print_success "Certificado obtido com método standalone"
             return 0
         fi
     fi
     
-    print_error "Failed to obtain certificate"
-    print_info "Common issues:"
-    echo "  1. DNS not pointing to this server"
-    echo "  2. Port 80 blocked by firewall"
-    echo "  3. Too many certificate requests (rate limit)"
+    print_error "Falha ao obter certificado"
+    print_info "Problemas comuns:"
+    echo "  1. DNS não apontando para este servidor"
+    echo "  2. Porta 80 bloqueada por firewall"
+    echo "  3. Muitas requisições de certificado (rate limit)"
     exit 1
 }
 
@@ -154,30 +198,30 @@ obtain_certificate() {
 # =============================================================================
 
 configure_nginx() {
-    print_step "Configuring Nginx for HTTPS..."
+    print_step "Configurando Nginx para HTTPS..."
     
     NGINX_CONF="/etc/nginx/sites-available/$DOMAIN"
     NGINX_ENABLED="/etc/nginx/sites-enabled/$DOMAIN"
     
     # Check if nginx is installed
     if ! command -v nginx &> /dev/null; then
-        print_warning "Nginx not installed. Skipping nginx configuration."
-        print_info "You can manually configure your web server using:"
-        echo "  Certificate: /etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-        echo "  Private Key: /etc/letsencrypt/live/$DOMAIN/privkey.pem"
+        print_warning "Nginx não instalado. Pulando configuração do nginx."
+        print_info "Configure manualmente seu servidor web usando:"
+        echo "  Certificado: /etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+        echo "  Chave Privada: /etc/letsencrypt/live/$DOMAIN/privkey.pem"
         return
     fi
     
     # Backup existing config
     if [ -f "$NGINX_CONF" ]; then
         cp "$NGINX_CONF" "$NGINX_CONF.backup.$(date +%Y%m%d%H%M%S)"
-        print_info "Existing config backed up"
+        print_info "Configuração existente salva como backup"
     fi
     
     # Create nginx configuration
     cat > "$NGINX_CONF" << EOF
 # OmniFlow HTTPS Configuration for $DOMAIN
-# Generated by setup-ssl.sh on $(date)
+# Generated by setup-ssl.sh v$VERSION on $(date)
 
 # Rate limiting zones
 limit_req_zone \$binary_remote_addr zone=api:10m rate=10r/s;
@@ -222,7 +266,7 @@ server {
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     
-    # HSTS (comment out if testing)
+    # HSTS
     add_header Strict-Transport-Security "max-age=63072000" always;
     
     # Security Headers
@@ -318,14 +362,14 @@ EOF
     
     # Test nginx configuration
     if nginx -t 2>/dev/null; then
-        print_success "Nginx configuration valid"
+        print_success "Configuração Nginx válida"
         
         # Reload nginx
         systemctl reload nginx 2>/dev/null || nginx -s reload
-        print_success "Nginx reloaded"
+        print_success "Nginx recarregado"
     else
-        print_error "Nginx configuration test failed"
-        print_info "Please check: $NGINX_CONF"
+        print_error "Teste de configuração Nginx falhou"
+        print_info "Verifique: $NGINX_CONF"
         exit 1
     fi
 }
@@ -335,12 +379,11 @@ EOF
 # =============================================================================
 
 setup_renewal() {
-    print_step "Setting up automatic renewal..."
+    print_step "Configurando renovação automática..."
     
-    # Certbot typically sets up auto-renewal via systemd timer or cron
     # Check if systemd timer is available
-    if systemctl list-timers | grep -q certbot; then
-        print_success "Systemd timer already configured"
+    if systemctl list-timers 2>/dev/null | grep -q certbot; then
+        print_success "Timer systemd já configurado"
         systemctl enable certbot.timer 2>/dev/null || true
         systemctl start certbot.timer 2>/dev/null || true
     else
@@ -349,9 +392,9 @@ setup_renewal() {
         
         if ! grep -q "certbot renew" /etc/crontab 2>/dev/null; then
             echo "$CRON_CMD" >> /etc/crontab
-            print_success "Cron job added for auto-renewal"
+            print_success "Cron job adicionado para renovação automática"
         else
-            print_info "Cron job already exists"
+            print_info "Cron job já existe"
         fi
     fi
     
@@ -365,14 +408,14 @@ if command -v nginx &> /dev/null && systemctl is-active --quiet nginx; then
 fi
 EOF
     chmod +x /etc/letsencrypt/renewal-hooks/post/reload-nginx.sh
-    print_success "Renewal hook created"
+    print_success "Hook de renovação criado"
     
     # Test renewal
-    print_info "Testing renewal process (dry run)..."
+    print_info "Testando renovação (dry run)..."
     if certbot renew --dry-run 2>/dev/null; then
-        print_success "Renewal test passed"
+        print_success "Teste de renovação passou"
     else
-        print_warning "Renewal test had issues - certificates will still work"
+        print_warning "Teste de renovação teve problemas - certificados ainda funcionarão"
     fi
 }
 
@@ -381,21 +424,21 @@ EOF
 # =============================================================================
 
 verify_installation() {
-    print_step "Verifying SSL installation..."
+    print_step "Verificando instalação SSL..."
     
     # Wait for nginx to reload
     sleep 2
     
     # Test HTTPS connection
-    print_info "Testing HTTPS connection..."
+    print_info "Testando conexão HTTPS..."
     if curl -sI "https://$DOMAIN" 2>/dev/null | head -1 | grep -q "200\|301\|302"; then
-        print_success "HTTPS is working!"
+        print_success "HTTPS está funcionando!"
     else
-        print_warning "Could not verify HTTPS - may take a moment to propagate"
+        print_warning "Não foi possível verificar HTTPS - pode levar um momento para propagar"
     fi
     
     # Check certificate details
-    print_info "Certificate information:"
+    print_info "Informações do certificado:"
     echo ""
     openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" </dev/null 2>/dev/null | openssl x509 -noout -dates -issuer 2>/dev/null | while read line; do
         echo "  $line"
@@ -403,10 +446,10 @@ verify_installation() {
     echo ""
     
     # Show certificate files
-    print_info "Certificate files:"
-    echo "  Certificate: /etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-    echo "  Private Key: /etc/letsencrypt/live/$DOMAIN/privkey.pem"
-    echo "  Chain:       /etc/letsencrypt/live/$DOMAIN/chain.pem"
+    print_info "Arquivos do certificado:"
+    echo "  Certificado: /etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+    echo "  Chave Privada: /etc/letsencrypt/live/$DOMAIN/privkey.pem"
+    echo "  Chain: /etc/letsencrypt/live/$DOMAIN/chain.pem"
 }
 
 # =============================================================================
@@ -415,9 +458,9 @@ verify_installation() {
 
 main() {
     echo ""
-    echo "=============================================="
-    echo "   OmniFlow SSL/HTTPS Setup Script"
-    echo "=============================================="
+    echo -e "${CYAN}═══════════════════════════════════════════════════════════════════════════════${NC}"
+    echo -e "${CYAN}                    OmniFlow SSL/HTTPS Setup v$VERSION${NC}"
+    echo -e "${CYAN}═══════════════════════════════════════════════════════════════════════════════${NC}"
     echo ""
     
     check_requirements "$@"
@@ -428,23 +471,30 @@ main() {
     verify_installation
     
     echo ""
-    echo "=============================================="
-    echo -e "   ${GREEN}SSL Setup Complete!${NC}"
-    echo "=============================================="
+    echo -e "${GREEN}═══════════════════════════════════════════════════════════════════════════════${NC}"
+    echo -e "${GREEN}                        ✅ Configuração SSL Concluída!                         ${NC}"
+    echo -e "${GREEN}═══════════════════════════════════════════════════════════════════════════════${NC}"
     echo ""
-    echo "Your OmniFlow is now secured with HTTPS:"
+    echo "Seu OmniFlow agora está protegido com HTTPS:"
     echo "  URL: https://$DOMAIN"
     echo ""
-    echo "Next steps:"
-    echo "  1. Update your .env with the new domain"
-    echo "  2. Configure webhooks with HTTPS URL"
-    echo "  3. Test all integrations"
+    echo "Próximos passos:"
+    echo "  1. Atualize seu .env com o novo domínio"
+    echo "  2. Configure webhooks com URL HTTPS"
+    echo "  3. Teste todas as integrações"
     echo ""
-    echo "To check certificate status:"
+    echo "Para verificar status do certificado:"
     echo "  certbot certificates"
     echo ""
-    echo "To manually renew:"
+    echo "Para renovar manualmente:"
     echo "  certbot renew"
+    echo ""
+    
+    # Doação
+    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
+    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
+    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
+    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
     echo ""
 }
 

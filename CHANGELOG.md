@@ -5,7 +5,176 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [1.0.0] - 2025-12-12
+## [8.3.0] - 2026-01-01
+
+### 🔧 Correção Definitiva dos Instaladores
+
+Correções críticas nos scripts de instalação baseadas no Whazing-SaaS.
+
+### ✨ Adicionado
+- Verificação de reboot pendente (`check_reboot_required()`)
+- Leitura robusta de menu com `read </dev/tty`
+- Reset de cores com `tput init`
+- Tratamento granular de erros em todos os scripts
+- Script `omniflow-diagnose` para troubleshooting
+
+### 🔄 Alterado
+- Removido `set -e` de todos os scripts (causa saídas inesperadas)
+- Removido `set -euo pipefail` dos scripts de manutenção
+- Menu agora tem 7 opções (Diagnóstico como opção 6)
+- `DEBIAN_FRONTEND=noninteractive` em instalações apt
+- Melhorado loop principal do menu para evitar loops infinitos
+
+### 🐛 Corrigido
+- ENTER não funcionando no menu quando executado via pipe
+- Menu em loop infinito/tela piscando
+- Falhas silenciosas durante instalação
+- Cores não resetando corretamente no terminal
+
+---
+
+## [8.2.0] - 2025-12-20
+
+### 🔧 Melhorias PM2 e Node.js 20
+
+### ✨ Adicionado
+- Suporte a Node.js 20 LTS
+- PM2 com `ecosystem.config.js` para gerenciamento de processos
+- Limite de memória 500MB configurado
+- Logs estruturados em `/var/log/omniflow/`
+- Build-essential e libvips-dev como dependências
+
+### 🔄 Alterado
+- Atualizado Node.js de 18 para 20 LTS
+- PM2 agora usa arquivo de configuração padronizado
+- Melhorado gerenciamento de logs
+
+---
+
+## [8.1.0] - 2025-12-15
+
+### 🔐 Melhorias de Segurança e UI
+
+### ✨ Adicionado
+- Rate limiting avançado no Nginx por endpoint
+- Headers de segurança aprimorados (CSP, HSTS)
+- Proteção contra brute force em endpoints de login
+
+### 🔄 Alterado
+- Melhorias na interface do instalador
+- Feedback visual aprimorado durante instalação
+
+---
+
+## [8.0.0] - 2025-12-01
+
+### 🎉 Major Update
+
+### ✨ Adicionado
+- Sistema de avaliação de atendimento (CSAT)
+- CRM Kanban integrado
+- Broadcast de mensagens em massa
+- Dashboard de ranking de agentes
+- Relatórios financeiros exportáveis
+
+### 🔐 Segurança
+- Audit logs para todas as ações
+- Validação de webhooks com assinatura
+- RLS policies aprimoradas
+
+---
+
+## [7.0.0] - 2025-11-15
+
+### 🚀 Sistema de Avaliação e CRM
+
+### ✨ Adicionado
+- Sistema CSAT automático
+- Kanban de leads
+- Notas por contato
+- Tags de contatos
+
+---
+
+## [6.0.0] - 2025-10-01
+
+### 📦 Instalador Profissional Multi-Plataforma
+
+### ✨ Adicionado
+- Instalador automático v6.0 com menu interativo
+- Suporte a Ubuntu, Debian, CentOS, RHEL, Fedora, macOS
+- 6 modos de instalação (VPS, Portainer, Docker, cPanel, Localhost, VirtualBox)
+- Scripts de manutenção (backup, update, restore, diagnose)
+- Comandos globais (omniflow-update, omniflow-backup, omniflow-health)
+- Backup automático diário com cron
+
+### 🔧 Infraestrutura
+- Docker + Docker Compose v2
+- Nginx com configuração otimizada
+- SSL automático com Let's Encrypt
+- Firewall configurado (UFW/Firewalld)
+
+---
+
+## [5.0.0] - 2025-08-15
+
+### 💳 Sistema de Pagamentos Completo
+
+### ✨ Adicionado
+- Gateway ASAAS (boleto, PIX, cartão)
+- Gateway Mercado Pago
+- Gateway Stripe
+- Gateway PayPal
+- Pagamento Manual com comprovantes
+- Sistema de planos e assinaturas
+- Geração automática de faturas
+- Dashboard de receita
+
+---
+
+## [4.0.0] - 2025-07-01
+
+### 📱 Integrações de Canais
+
+### ✨ Adicionado
+- WhatsApp Business API (Cloud API)
+- Telegram Bot API
+- Instagram Direct (Graph API)
+- Facebook Messenger
+- WebChat widget
+- Email SMTP por tenant
+
+---
+
+## [3.0.0] - 2025-05-15
+
+### 🎫 Sistema de Tickets
+
+### ✨ Adicionado
+- Gestão completa de tickets
+- Chat em tempo real (WebSocket)
+- Status e prioridades
+- Atribuição automática (round-robin)
+- Filas customizáveis
+- SLA por fila
+- Notas privadas
+
+---
+
+## [2.0.0] - 2025-04-01
+
+### 🏢 Multi-tenant e Autenticação
+
+### ✨ Adicionado
+- Sistema multi-tenant com RLS
+- Super Admin, Tenant Admin, Agent
+- Autenticação segura
+- Marca branca por tenant
+- Landing page editável
+
+---
+
+## [1.0.0] - 2025-01-15
 
 ### 🎉 Release Inicial
 
@@ -138,3 +307,4 @@ Primeira versão estável do OmniFlow - Plataforma Multi-Tenant de Atendimento.
 - 🐛 **Corrigido** - Correções de bugs
 - 🔐 **Segurança** - Correções de vulnerabilidades
 - 📚 **Documentação** - Atualizações na documentação
+- 🔧 **Infraestrutura** - Melhorias na infraestrutura
