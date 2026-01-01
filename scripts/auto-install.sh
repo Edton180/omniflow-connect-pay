@@ -9,12 +9,12 @@
 #  ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝╚███╔███╔╝               #
 #   ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝                #
 #                                                                                     #
-#   Script de Instalação Automática Profissional v5.0.0                               #
+#   Script de Instalação Automática Profissional v6.0.0                               #
 #   Desenvolvido com ❤️ para a comunidade                                             #
 #                                                                                     #
 #   Copyright © 2024-2026 - Todos os direitos reservados                              #
 #                                                                                     #
-#   Suporte: Ubuntu, Debian, CentOS, RHEL, Fedora, AlmaLinux, Rocky Linux             #
+#   Suporte: Ubuntu, Debian, CentOS, RHEL, Fedora, AlmaLinux, Rocky Linux, macOS      #
 #                                                                                     #
 #   MODOS DE EXECUÇÃO:                                                                #
 #   • Via pipe: curl -sSL URL/bootstrap.sh | sudo bash                                #
@@ -29,7 +29,7 @@
 # CONFIGURAÇÕES E CONSTANTES
 # ============================================================================
 
-readonly VERSION="5.0.0"
+readonly VERSION="6.0.0"
 readonly AUTHOR="Desenvolvedor OmniFlow"
 readonly COPYRIGHT="2024-2026"
 readonly PIX_KEY="04646947285"
@@ -66,6 +66,8 @@ SUPABASE_PROJECT_ID=""
 INSTALL_SSL="n"
 INSTALL_PORTAINER="n"
 HAS_SSL="false"
+CURRENT_STEP=0
+TOTAL_STEPS=0
 
 # Argumentos CLI
 CLI_MODE=""
@@ -80,11 +82,12 @@ NON_INTERACTIVE=false
 # FUNÇÕES DE INPUT E CLI
 # ============================================================================
 
-# Função para ler input de forma segura (suporta pipe e terminal)
+# Função segura para ler input (CORRIGIDO para funcionar com pipe)
 safe_read() {
     local prompt="$1"
     local var_name="$2"
     local default="$3"
+    local result=""
     
     if [ "$NON_INTERACTIVE" = true ]; then
         eval "$var_name=\"\$default\""
@@ -93,21 +96,39 @@ safe_read() {
     
     echo -n "$prompt"
     
+    # Tentar ler de /dev/tty primeiro (funciona em pipes)
     if [ -e /dev/tty ]; then
-        if read -r REPLY < /dev/tty 2>/dev/null; then
+        if read -r result < /dev/tty 2>/dev/null; then
             :
         else
-            REPLY=""
+            read -r result 2>/dev/null || result=""
         fi
     else
-        read -r REPLY || REPLY=""
+        read -r result 2>/dev/null || result=""
     fi
     
-    if [[ -z "$REPLY" ]] && [[ -n "$default" ]]; then
-        REPLY="$default"
+    # Usar default se vazio
+    if [[ -z "$result" ]] && [[ -n "$default" ]]; then
+        result="$default"
     fi
     
-    eval "$var_name=\"\$REPLY\""
+    eval "$var_name=\"\$result\""
+}
+
+# Função para ler choice do menu (CORRIGIDO)
+read_menu_choice() {
+    local result=""
+    
+    # Tentar ler de /dev/tty primeiro
+    if [ -e /dev/tty ]; then
+        read -r result < /dev/tty 2>/dev/null || read -r result 2>/dev/null || result=""
+    else
+        read -r result 2>/dev/null || result=""
+    fi
+    
+    # Limpar espaços
+    result=$(echo "$result" | tr -d '[:space:]')
+    echo "$result"
 }
 
 # Parser de argumentos CLI
@@ -148,7 +169,6 @@ parse_args() {
                 exit 0
                 ;;
             *)
-                print_warning "Argumento desconhecido: $1"
                 shift
                 ;;
         esac
@@ -194,28 +214,48 @@ log() {
 }
 
 print_success() {
-    echo -e "${GREEN}  ✓ $1${NC}"
+    echo -e "${GREEN}    ✓ $1${NC}"
     log "SUCCESS: $1"
 }
 
 print_error() {
-    echo -e "${RED}  ✗ $1${NC}"
+    echo -e "${RED}    ✗ $1${NC}"
     log "ERROR: $1"
 }
 
 print_warning() {
-    echo -e "${YELLOW}  ⚠ $1${NC}"
+    echo -e "${YELLOW}    ⚠ $1${NC}"
     log "WARNING: $1"
 }
 
 print_info() {
-    echo -e "${BLUE}  ℹ $1${NC}"
+    echo -e "${BLUE}    ℹ $1${NC}"
     log "INFO: $1"
 }
 
 print_step() {
-    echo -e "${CYAN}  ▶ $1${NC}"
+    CURRENT_STEP=$((CURRENT_STEP + 1))
+    if [ "$TOTAL_STEPS" -gt 0 ]; then
+        echo -e "${CYAN}    [${CURRENT_STEP}/${TOTAL_STEPS}] $1${NC}"
+    else
+        echo -e "${CYAN}    ▶ $1${NC}"
+    fi
     log "STEP: $1"
+}
+
+# Barra de progresso visual
+show_progress() {
+    local current=$1
+    local total=$2
+    local width=40
+    local percent=$((current * 100 / total))
+    local filled=$((width * current / total))
+    local empty=$((width - filled))
+    
+    printf "\r    ["
+    printf "%${filled}s" | tr ' ' '█'
+    printf "%${empty}s" | tr ' ' '░'
+    printf "] %3d%%" "$percent"
 }
 
 # ============================================================================
@@ -276,7 +316,15 @@ show_license_warning() {
     echo ""
 }
 
-# Mensagem de Doação Pix com QR Code ASCII
+# Mensagem de doação compacta (para o início)
+show_donation_intro() {
+    echo -e "${MAGENTA}    ┌───────────────────────────────────────────────────────────────────────────┐${NC}"
+    echo -e "${MAGENTA}    │${NC}   ${WHITE}💝  Ajude a manter este projeto! Faça uma doação Pix: ${GREEN}$PIX_KEY${NC}       ${MAGENTA}│${NC}"
+    echo -e "${MAGENTA}    └───────────────────────────────────────────────────────────────────────────┘${NC}"
+    echo ""
+}
+
+# Mensagem de Doação Pix completa com QR Code ASCII
 show_donation_message() {
     echo ""
     echo -e "${MAGENTA}    ╔═══════════════════════════════════════════════════════════════════════════╗${NC}"
@@ -287,46 +335,36 @@ show_donation_message() {
     echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}      Se este projeto te ajudou de alguma forma, considere fazer uma       ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}      doação via Pix. Cada contribuição, por menor que seja, ajuda a       ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}      manter o projeto ativo, com atualizações e novas funcionalidades!    ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}      manter o projeto ativo e em constante evolução!                      ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}┌─────────────────────┐${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}█▀▀▀▀▀█ ▄▄▄▄ █▀▀▀▀▀█${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}█ ███ █ █▄█▄ █ ███ █${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}█ ▀▀▀ █ ▀▄▄▀ █ ▀▀▀ █${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}▀▀▀▀▀▀▀ █ █▀ ▀▀▀▀▀▀▀${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}▄▄▄▄▄▄▄ ▀▄▄▀ ▄▄▄▄▄▄▄${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}│${NC} ${WHITE}█▄▄▄▄▄█ ▄█▄█ █▄▄▄▄▄█${NC} ${CYAN}│${NC}                              ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                      ${CYAN}└─────────────────────┘${NC}                              ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}█▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█${NC}                                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}█ ███ █ █▄█▄█ █ ███ █${NC}                                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}█ ▀▀▀ █ ▀▄▄▄▀ █ ▀▀▀ █${NC}                                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}▀▀▀▀▀▀▀ █▀█▀█ ▀▀▀▀▀▀▀${NC}                                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}▄▄▄▄▄▄▄ ▀▄▄▄▀ ▄▄▄▄▄▄▄${NC}                                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}                    ${CYAN}█▄▄▄▄▄█ ▄█▄█▄ █▄▄▄▄▄█${NC}                                  ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                  ${GREEN}📱 CHAVE PIX (CPF):${NC} ${WHITE}${BOLD}$PIX_KEY${NC}                          ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}             ${GREEN}📱  CHAVE PIX (CPF): ${WHITE}${BOLD}$PIX_KEY${NC}                             ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ╠═══════════════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}      ${GREEN}✓${NC} Escaneie o QR Code acima ou copie a chave Pix                       ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}      ${GREEN}✓${NC} Qualquer valor é muito bem-vindo e valorizado                       ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}      ${GREEN}✓${NC} Sua contribuição mantém este projeto vivo                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
-    echo -e "${MAGENTA}    ║${NC}               ${WHITE}Muito obrigado pelo seu apoio! 🙏❤️${NC}                           ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}      ${WHITE}Obrigado por apoiar o desenvolvimento do OmniFlow!${NC}                    ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}    ║${NC}      ${WHITE}Sua contribuição é muito valorizada. 🙏${NC}                               ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ║${NC}                                                                           ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}    ╚═══════════════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
 }
 
-# Mensagem de saída com doação
+# Mensagem de saída
 show_exit_message() {
     echo ""
     echo -e "${CYAN}    ╔═══════════════════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}    ║${NC}                                                                           ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}                ${WHITE}Obrigado por usar o OmniFlow! 👋${NC}                              ${CYAN}║${NC}"
+    echo -e "${CYAN}    ║${NC}              ${WHITE}Obrigado por usar o OmniFlow Installer!${NC}                        ${CYAN}║${NC}"
     echo -e "${CYAN}    ║${NC}                                                                           ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}      Se você gostou do projeto, considere apoiar com um Pix:              ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}                                                                           ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}                  ${GREEN}📱 Chave Pix (CPF):${NC} ${WHITE}${BOLD}$PIX_KEY${NC}                          ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}                                                                           ${CYAN}║${NC}"
-    echo -e "${CYAN}    ║${NC}      ${DIM}Sua contribuição ajuda a manter o projeto atualizado!${NC}                ${CYAN}║${NC}"
+    echo -e "${CYAN}    ║${NC}        Esperamos que você volte em breve para instalar o OmniFlow.        ${CYAN}║${NC}"
     echo -e "${CYAN}    ║${NC}                                                                           ${CYAN}║${NC}"
     echo -e "${CYAN}    ╚═══════════════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
+    show_donation_message
 }
 
 # ============================================================================
@@ -334,13 +372,13 @@ show_exit_message() {
 # ============================================================================
 
 check_root() {
-    if [ "$EUID" -ne 0 ]; then 
-        print_error "Por favor, execute como root (use sudo)"
-        echo ""
-        echo "    Uso correto:"
-        echo "      sudo bash $0"
-        echo "      ou"
-        echo "      curl -sSL URL | sudo bash"
+    if [ "$EUID" -ne 0 ] && [ "$(id -u)" -ne 0 ]; then
+        # Para localhost não precisa de root
+        if [ "$CLI_MODE" = "localhost" ]; then
+            return 0
+        fi
+        print_error "Este script precisa ser executado como root"
+        print_info "Use: sudo bash $0"
         exit 1
     fi
 }
@@ -348,69 +386,72 @@ check_root() {
 detect_os() {
     if [ -f /etc/os-release ]; then
         . /etc/os-release
-        OS=$ID
-        OS_VERSION=$VERSION_ID
-        PRETTY_NAME=$PRETTY_NAME
+        OS=$(echo "$ID" | tr '[:upper:]' '[:lower:]')
+        OS_VERSION="$VERSION_ID"
+        PRETTY_NAME="$PRETTY_NAME"
     elif [ -f /etc/redhat-release ]; then
         OS="centos"
-        OS_VERSION=$(cat /etc/redhat-release | grep -oE '[0-9]+' | head -1)
-        PRETTY_NAME="CentOS $OS_VERSION"
+        OS_VERSION=$(grep -oE '[0-9]+' /etc/redhat-release | head -1)
+    elif [[ "$OSTYPE" == "darwin"* ]]; then
+        OS="macos"
+        OS_VERSION=$(sw_vers -productVersion 2>/dev/null || echo "unknown")
+        PRETTY_NAME="macOS $OS_VERSION"
     else
-        print_error "Sistema operacional não detectado"
+        print_error "Sistema operacional não suportado"
         exit 1
     fi
     
-    case $OS in
-        ubuntu|debian|centos|rhel|fedora|almalinux|rocky)
-            print_success "Sistema detectado: $PRETTY_NAME"
-            ;;
-        *)
-            print_error "Sistema operacional '$OS' não é suportado"
-            print_info "Sistemas suportados: Ubuntu, Debian, CentOS, RHEL, Fedora, AlmaLinux, Rocky Linux"
-            exit 1
-            ;;
-    esac
+    print_success "Sistema detectado: $PRETTY_NAME"
 }
 
 check_ram() {
-    local total_ram_kb total_ram_mb
-    total_ram_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-    total_ram_mb=$((total_ram_kb / 1024))
-    
-    if [ "$total_ram_mb" -lt "$MIN_RAM_MB" ]; then
-        print_warning "RAM: ${total_ram_mb}MB (recomendado: ${MIN_RAM_MB}MB)"
+    local total_ram
+    if [[ "$OS" == "macos" ]]; then
+        total_ram=$(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1024 / 1024))
     else
-        print_success "RAM: ${total_ram_mb}MB"
+        total_ram=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print int($2/1024)}')
+    fi
+    
+    if [ "$total_ram" -lt "$MIN_RAM_MB" ]; then
+        print_warning "RAM: ${total_ram}MB (mínimo recomendado: ${MIN_RAM_MB}MB)"
+    else
+        print_success "RAM: ${total_ram}MB ✓"
     fi
 }
 
 check_disk() {
-    local available_gb
-    available_gb=$(df -BG / | awk 'NR==2 {print $4}' | sed 's/G//')
+    local available_disk
+    available_disk=$(df -BG / 2>/dev/null | awk 'NR==2 {gsub("G",""); print $4}')
     
-    if [ "$available_gb" -lt "$MIN_DISK_GB" ]; then
-        print_warning "Disco: ${available_gb}GB (recomendado: ${MIN_DISK_GB}GB)"
+    if [ "$available_disk" -lt "$MIN_DISK_GB" ]; then
+        print_warning "Disco: ${available_disk}GB disponível (mínimo: ${MIN_DISK_GB}GB)"
     else
-        print_success "Disco disponível: ${available_gb}GB"
+        print_success "Disco: ${available_disk}GB disponível ✓"
     fi
 }
 
 check_cpu() {
     local cpu_cores
-    cpu_cores=$(nproc 2>/dev/null || echo 1)
-    print_success "CPU cores: $cpu_cores"
+    if [[ "$OS" == "macos" ]]; then
+        cpu_cores=$(sysctl -n hw.ncpu 2>/dev/null || echo 1)
+    else
+        cpu_cores=$(nproc 2>/dev/null || grep -c processor /proc/cpuinfo 2>/dev/null || echo 1)
+    fi
+    
+    print_success "CPUs: $cpu_cores núcleo(s) ✓"
 }
 
 check_network() {
-    if ping -c 1 -W 5 google.com &> /dev/null || ping -c 1 -W 5 8.8.8.8 &> /dev/null; then
-        print_success "Conexão com internet OK"
+    if ping -c 1 -W 3 google.com &> /dev/null || ping -c 1 -W 3 cloudflare.com &> /dev/null; then
+        print_success "Conexão com internet ✓"
     else
-        print_warning "Sem conexão com a internet"
+        print_warning "Sem conexão com internet - algumas funções podem falhar"
     fi
 }
 
 run_system_checks() {
-    print_step "Verificando requisitos do sistema..."
+    echo ""
+    print_info "Verificando requisitos do sistema..."
     echo ""
     
     detect_os
@@ -420,83 +461,338 @@ run_system_checks() {
     check_network
     
     echo ""
-    print_success "Verificações concluídas!"
+}
+
+# ============================================================================
+# INSTALAÇÃO AUTOMÁTICA DE DEPENDÊNCIAS
+# ============================================================================
+
+# Instalar Git automaticamente
+ensure_git() {
+    if command -v git &> /dev/null; then
+        print_success "Git encontrado: $(git --version | head -1)"
+        return 0
+    fi
+    
+    print_step "Instalando Git..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y git 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky)
+            yum install -y git 2>/dev/null || dnf install -y git 2>/dev/null
+            ;;
+        fedora)
+            dnf install -y git 2>/dev/null
+            ;;
+        macos)
+            if command -v brew &> /dev/null; then
+                brew install git 2>/dev/null
+            else
+                xcode-select --install 2>/dev/null || true
+            fi
+            ;;
+    esac
+    
+    if command -v git &> /dev/null; then
+        print_success "Git instalado com sucesso"
+    else
+        print_error "Falha ao instalar Git"
+        return 1
+    fi
+}
+
+# Instalar Node.js automaticamente
+ensure_nodejs() {
+    if command -v node &> /dev/null; then
+        local node_ver
+        node_ver=$(node -v 2>/dev/null)
+        print_success "Node.js encontrado: $node_ver"
+        
+        # Verificar se é versão 18+
+        local major_ver
+        major_ver=$(echo "$node_ver" | sed 's/v//' | cut -d. -f1)
+        if [ "$major_ver" -lt 18 ]; then
+            print_warning "Node.js $node_ver é antigo. Recomendado v18+"
+        fi
+        return 0
+    fi
+    
+    print_step "Instalando Node.js 18 LTS..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y curl 2>/dev/null
+            curl -fsSL https://deb.nodesource.com/setup_18.x | bash - 2>/dev/null
+            apt-get install -y nodejs 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky)
+            curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - 2>/dev/null
+            yum install -y nodejs 2>/dev/null || dnf install -y nodejs 2>/dev/null
+            ;;
+        fedora)
+            curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - 2>/dev/null
+            dnf install -y nodejs 2>/dev/null
+            ;;
+        macos)
+            if command -v brew &> /dev/null; then
+                brew install node@18 2>/dev/null
+                brew link node@18 2>/dev/null || true
+            else
+                print_info "Instalando Homebrew primeiro..."
+                /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" 2>/dev/null
+                brew install node@18 2>/dev/null
+            fi
+            ;;
+    esac
+    
+    if command -v node &> /dev/null; then
+        print_success "Node.js instalado: $(node -v)"
+        
+        # Instalar PM2 globalmente
+        npm install -g pm2 2>/dev/null || true
+    else
+        print_error "Falha ao instalar Node.js"
+        return 1
+    fi
+}
+
+# Instalar Docker automaticamente
+ensure_docker() {
+    if command -v docker &> /dev/null; then
+        print_success "Docker encontrado: $(docker --version | head -1)"
+        
+        # Garantir que está rodando
+        systemctl start docker 2>/dev/null || service docker start 2>/dev/null || true
+        return 0
+    fi
+    
+    print_step "Instalando Docker..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y ca-certificates curl gnupg lsb-release 2>/dev/null
+            
+            # Adicionar chave GPG oficial
+            install -m 0755 -d /etc/apt/keyrings 2>/dev/null
+            curl -fsSL https://download.docker.com/linux/$OS/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg 2>/dev/null
+            chmod a+r /etc/apt/keyrings/docker.gpg 2>/dev/null
+            
+            # Adicionar repositório
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/$OS $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null 2>&1
+            
+            apt-get update -qq 2>/dev/null
+            apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky)
+            yum install -y yum-utils 2>/dev/null || dnf install -y dnf-plugins-core 2>/dev/null
+            yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo 2>/dev/null || \
+            dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo 2>/dev/null
+            yum install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin 2>/dev/null || \
+            dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin 2>/dev/null
+            ;;
+        fedora)
+            dnf install -y dnf-plugins-core 2>/dev/null
+            dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo 2>/dev/null
+            dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin 2>/dev/null
+            ;;
+        macos)
+            if command -v brew &> /dev/null; then
+                brew install --cask docker 2>/dev/null
+                print_info "Docker Desktop instalado. Abra o aplicativo Docker para iniciar."
+            else
+                print_error "Instale Docker Desktop manualmente: https://docker.com/products/docker-desktop"
+                return 1
+            fi
+            ;;
+    esac
+    
+    # Iniciar Docker
+    systemctl start docker 2>/dev/null || service docker start 2>/dev/null || true
+    systemctl enable docker 2>/dev/null || true
+    
+    if command -v docker &> /dev/null; then
+        print_success "Docker instalado com sucesso"
+    else
+        print_error "Falha ao instalar Docker"
+        return 1
+    fi
+}
+
+# Instalar Docker Compose
+ensure_docker_compose() {
+    if docker compose version &> /dev/null || command -v docker-compose &> /dev/null; then
+        print_success "Docker Compose disponível ✓"
+        return 0
+    fi
+    
+    print_step "Instalando Docker Compose..."
+    
+    # Tentar instalar como plugin primeiro
+    if [ -f /usr/libexec/docker/cli-plugins/docker-compose ]; then
+        print_success "Docker Compose plugin encontrado"
+        return 0
+    fi
+    
+    # Instalar standalone
+    local compose_version="v2.24.0"
+    curl -SL "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose 2>/dev/null
+    chmod +x /usr/local/bin/docker-compose 2>/dev/null
+    
+    print_success "Docker Compose instalado"
+}
+
+# Instalar Nginx
+ensure_nginx() {
+    if command -v nginx &> /dev/null; then
+        print_success "Nginx encontrado: $(nginx -v 2>&1 | head -1)"
+        return 0
+    fi
+    
+    print_step "Instalando Nginx..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y nginx 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            yum install -y nginx 2>/dev/null || dnf install -y nginx 2>/dev/null
+            ;;
+    esac
+    
+    systemctl start nginx 2>/dev/null || service nginx start 2>/dev/null || true
+    systemctl enable nginx 2>/dev/null || true
+    
+    if command -v nginx &> /dev/null; then
+        print_success "Nginx instalado com sucesso"
+    else
+        print_error "Falha ao instalar Nginx"
+        return 1
+    fi
+}
+
+# Instalar Certbot para SSL
+ensure_certbot() {
+    if command -v certbot &> /dev/null; then
+        print_success "Certbot encontrado ✓"
+        return 0
+    fi
+    
+    print_step "Instalando Certbot (SSL)..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y certbot python3-certbot-nginx 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            yum install -y certbot python3-certbot-nginx 2>/dev/null || \
+            dnf install -y certbot python3-certbot-nginx 2>/dev/null
+            ;;
+    esac
+    
+    if command -v certbot &> /dev/null; then
+        print_success "Certbot instalado"
+    else
+        print_warning "Certbot não instalado - SSL manual necessário"
+    fi
+}
+
+# Instalar dependências básicas do sistema
+install_base_dependencies() {
+    print_step "Instalando dependências do sistema..."
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -qq 2>/dev/null
+            apt-get install -y curl wget unzip tar gzip ca-certificates gnupg lsb-release software-properties-common 2>/dev/null
+            ;;
+        centos|rhel|almalinux|rocky)
+            yum install -y curl wget unzip tar gzip ca-certificates epel-release 2>/dev/null || \
+            dnf install -y curl wget unzip tar gzip ca-certificates epel-release 2>/dev/null
+            ;;
+        fedora)
+            dnf install -y curl wget unzip tar gzip ca-certificates 2>/dev/null
+            ;;
+        macos)
+            # macOS já tem a maioria
+            if ! command -v brew &> /dev/null; then
+                print_info "Instalando Homebrew..."
+                /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" 2>/dev/null
+            fi
+            ;;
+    esac
+    
+    print_success "Dependências básicas instaladas"
+}
+
+# Função principal para garantir todas as dependências
+ensure_all_dependencies() {
+    local mode=$1
+    
     echo ""
+    print_info "Verificando e instalando dependências necessárias..."
+    echo ""
+    
+    case $mode in
+        localhost)
+            TOTAL_STEPS=3
+            CURRENT_STEP=0
+            ensure_git || return 1
+            ensure_nodejs || return 1
+            print_step "Dependências para localhost prontas"
+            ;;
+        vps|virtualbox)
+            TOTAL_STEPS=8
+            CURRENT_STEP=0
+            install_base_dependencies
+            ensure_git || return 1
+            ensure_docker || return 1
+            ensure_docker_compose || return 1
+            ensure_nodejs || return 1
+            ensure_nginx || return 1
+            ensure_certbot || true
+            print_step "Todas as dependências instaladas"
+            ;;
+        docker|docker-compose)
+            TOTAL_STEPS=4
+            CURRENT_STEP=0
+            install_base_dependencies
+            ensure_git || return 1
+            ensure_docker || return 1
+            ensure_docker_compose || return 1
+            ;;
+        portainer)
+            TOTAL_STEPS=3
+            CURRENT_STEP=0
+            install_base_dependencies
+            ensure_docker || return 1
+            ensure_docker_compose || return 1
+            ;;
+    esac
+    
+    echo ""
+    print_success "Todas as dependências estão prontas!"
+    echo ""
+    
+    return 0
 }
 
 # ============================================================================
 # INSTALAÇÃO DE COMPONENTES
 # ============================================================================
 
-install_dependencies() {
-    print_step "Instalando dependências do sistema..."
-    
-    case $OS in
-        ubuntu|debian)
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq
-            apt-get install -y -qq curl wget git software-properties-common \
-                ca-certificates apt-transport-https gnupg lsb-release \
-                openssl jq unzip htop net-tools 2>/dev/null
-            ;;
-        centos|rhel|almalinux|rocky)
-            if [ "${OS_VERSION%%.*}" -ge 8 ] 2>/dev/null; then
-                dnf install -y curl wget git ca-certificates gnupg2 \
-                    openssl jq unzip htop net-tools 2>/dev/null
-            else
-                yum install -y curl wget git ca-certificates gnupg2 \
-                    openssl jq unzip htop net-tools 2>/dev/null
-            fi
-            ;;
-        fedora)
-            dnf install -y curl wget git ca-certificates gnupg2 \
-                openssl jq unzip htop net-tools 2>/dev/null
-            ;;
-    esac
-    
-    print_success "Dependências instaladas"
-}
-
-install_docker() {
-    print_step "Instalando Docker..."
-    
-    if command -v docker &> /dev/null; then
-        local docker_version
-        docker_version=$(docker --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-        print_warning "Docker já instalado: v$docker_version"
-        
-        systemctl start docker 2>/dev/null || true
-        systemctl enable docker 2>/dev/null || true
-        return 0
-    fi
-    
-    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
-    sh /tmp/get-docker.sh 2>/dev/null
-    rm -f /tmp/get-docker.sh
-    
-    systemctl start docker 2>/dev/null || true
-    systemctl enable docker 2>/dev/null || true
-    
-    # Instalar Docker Compose
-    if ! command -v docker-compose &> /dev/null; then
-        local compose_version
-        compose_version=$(curl -s https://api.github.com/repos/docker/compose/releases/latest 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')
-        compose_version=${compose_version:-v2.24.0}
-        curl -L "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose 2>/dev/null
-        chmod +x /usr/local/bin/docker-compose
-    fi
-    
-    print_success "Docker instalado: $(docker --version 2>/dev/null)"
-}
-
 install_portainer() {
     print_step "Instalando Portainer..."
     
-    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -q "^portainer$"; then
-        print_warning "Portainer já existe"
-        docker start portainer 2>/dev/null || true
-        return 0
-    fi
+    # Parar container existente se houver
+    docker stop portainer 2>/dev/null || true
+    docker rm portainer 2>/dev/null || true
     
     docker volume create portainer_data 2>/dev/null || true
     
@@ -512,58 +808,6 @@ install_portainer() {
     print_success "Portainer instalado na porta $PORTAINER_PORT"
 }
 
-install_nodejs() {
-    print_step "Instalando Node.js 18..."
-    
-    if command -v node &> /dev/null; then
-        local node_version
-        node_version=$(node -v 2>/dev/null)
-        print_warning "Node.js já instalado: $node_version"
-        return 0
-    fi
-    
-    case $OS in
-        ubuntu|debian)
-            curl -fsSL https://deb.nodesource.com/setup_18.x | bash - 2>/dev/null
-            apt-get install -y nodejs 2>/dev/null
-            ;;
-        centos|rhel|almalinux|rocky|fedora)
-            curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - 2>/dev/null
-            if [ "$OS" = "fedora" ] || [ "${OS_VERSION%%.*}" -ge 8 ] 2>/dev/null; then
-                dnf install -y nodejs 2>/dev/null
-            else
-                yum install -y nodejs 2>/dev/null
-            fi
-            ;;
-    esac
-    
-    npm install -g pm2 2>/dev/null || true
-    
-    print_success "Node.js instalado: $(node -v 2>/dev/null)"
-}
-
-install_nginx() {
-    print_step "Instalando Nginx..."
-    
-    case $OS in
-        ubuntu|debian)
-            apt-get install -y nginx 2>/dev/null
-            ;;
-        centos|rhel|almalinux|rocky|fedora)
-            if [ "$OS" = "fedora" ] || [ "${OS_VERSION%%.*}" -ge 8 ] 2>/dev/null; then
-                dnf install -y nginx 2>/dev/null
-            else
-                yum install -y nginx 2>/dev/null
-            fi
-            ;;
-    esac
-    
-    systemctl start nginx 2>/dev/null || true
-    systemctl enable nginx 2>/dev/null || true
-    
-    print_success "Nginx instalado"
-}
-
 configure_nginx() {
     local domain=$1
     local app_dir=$2
@@ -574,7 +818,7 @@ configure_nginx() {
     mkdir -p /etc/nginx/sites-enabled
     
     if ! grep -q "sites-enabled" /etc/nginx/nginx.conf 2>/dev/null; then
-        cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+        cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak 2>/dev/null || true
         sed -i '/http {/a \    include /etc/nginx/sites-enabled/*.conf;' /etc/nginx/nginx.conf 2>/dev/null || true
     fi
     
@@ -646,7 +890,7 @@ NGINXEOF
     rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
     
     if nginx -t 2>/dev/null; then
-        systemctl reload nginx 2>/dev/null || true
+        systemctl reload nginx 2>/dev/null || service nginx reload 2>/dev/null || true
         print_success "Nginx configurado para $domain"
     else
         print_error "Erro na configuração do Nginx"
@@ -658,19 +902,6 @@ install_ssl() {
     local email=$2
     
     print_step "Instalando SSL (Let's Encrypt)..."
-    
-    case $OS in
-        ubuntu|debian)
-            apt-get install -y certbot python3-certbot-nginx 2>/dev/null
-            ;;
-        centos|rhel|almalinux|rocky|fedora)
-            if [ "${OS_VERSION%%.*}" -ge 8 ] 2>/dev/null; then
-                dnf install -y certbot python3-certbot-nginx 2>/dev/null
-            else
-                yum install -y certbot python3-certbot-nginx 2>/dev/null
-            fi
-            ;;
-    esac
     
     mkdir -p /var/www/certbot
     
@@ -877,51 +1108,42 @@ install_vps() {
     
     run_system_checks
     
+    # Instalar dependências automaticamente
+    ensure_all_dependencies "vps" || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
+    
     echo -e "${CYAN}    ═══════════════════════════════════════════════════════════════════════════${NC}"
     echo -e "${CYAN}      Configuração do OmniFlow${NC}"
     echo -e "${CYAN}    ═══════════════════════════════════════════════════════════════════════════${NC}"
     echo ""
     
-    echo -n "    URL do repositório Git: "
-    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
-    
-    echo -n "    Seu domínio (ex: omniflow.com.br): "
-    read -r DOMAIN < /dev/tty 2>/dev/null || read -r DOMAIN
-    
-    echo -n "    Seu email (para SSL): "
-    read -r EMAIL < /dev/tty 2>/dev/null || read -r EMAIL
-    
-    echo -n "    URL do Supabase: "
-    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
-    
-    echo -n "    Chave pública do Supabase: "
-    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
-    
-    echo -n "    ID do projeto Supabase: "
-    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
-    
-    echo -n "    Instalar SSL automático? (S/n): "
-    read -r INSTALL_SSL < /dev/tty 2>/dev/null || read -r INSTALL_SSL
-    INSTALL_SSL=${INSTALL_SSL:-S}
-    
-    echo -n "    Instalar Portainer? (S/n): "
-    read -r INSTALL_PORTAINER < /dev/tty 2>/dev/null || read -r INSTALL_PORTAINER
-    INSTALL_PORTAINER=${INSTALL_PORTAINER:-S}
+    safe_read "    URL do repositório Git: " REPO_URL ""
+    safe_read "    Seu domínio (ex: omniflow.com.br): " DOMAIN ""
+    safe_read "    Seu email (para SSL): " EMAIL ""
+    safe_read "    URL do Supabase: " SUPABASE_URL ""
+    safe_read "    Chave pública do Supabase: " SUPABASE_KEY ""
+    safe_read "    ID do projeto Supabase: " SUPABASE_PROJECT_ID ""
+    safe_read "    Instalar SSL automático? (S/n): " INSTALL_SSL "S"
+    safe_read "    Instalar Portainer? (S/n): " INSTALL_PORTAINER "S"
     
     echo ""
     print_step "Iniciando instalação..."
     echo ""
     
-    install_dependencies
-    install_docker
-    install_nodejs
-    install_nginx
+    TOTAL_STEPS=6
+    CURRENT_STEP=0
     
     if [ "$INSTALL_PORTAINER" = "s" ] || [ "$INSTALL_PORTAINER" = "S" ]; then
         install_portainer
     fi
     
-    setup_project
+    setup_project || {
+        print_error "Falha ao configurar projeto"
+        return 1
+    }
+    
     configure_nginx "$DOMAIN" "$APP_DIR"
     
     if [ "$INSTALL_SSL" = "s" ] || [ "$INSTALL_SSL" = "S" ]; then
@@ -939,8 +1161,13 @@ install_portainer_only() {
     echo ""
     
     run_system_checks
-    install_dependencies
-    install_docker
+    
+    # Instalar dependências automaticamente
+    ensure_all_dependencies "portainer" || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
+    
     install_portainer
     configure_firewall
     
@@ -961,7 +1188,6 @@ install_portainer_only() {
     echo -e "${GREEN}    ╚═══════════════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     
-    # Mostrar mensagem de doação
     show_donation_message
 }
 
@@ -972,22 +1198,18 @@ install_docker_compose() {
     
     run_system_checks
     
-    echo -n "    URL do repositório Git: "
-    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
+    # Instalar dependências automaticamente
+    ensure_all_dependencies "docker" || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
     
-    echo -n "    URL do Supabase: "
-    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
-    
-    echo -n "    Chave pública do Supabase: "
-    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
-    
-    echo -n "    ID do projeto Supabase: "
-    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
+    safe_read "    URL do repositório Git: " REPO_URL ""
+    safe_read "    URL do Supabase: " SUPABASE_URL ""
+    safe_read "    Chave pública do Supabase: " SUPABASE_KEY ""
+    safe_read "    ID do projeto Supabase: " SUPABASE_PROJECT_ID ""
     
     echo ""
-    
-    install_dependencies
-    install_docker
     
     mkdir -p "$APP_DIR"
     cd "$APP_DIR" || exit 1
@@ -995,7 +1217,10 @@ install_docker_compose() {
     if [ -d ".git" ]; then
         git pull 2>/dev/null
     else
-        git clone "$REPO_URL" . 2>/dev/null
+        git clone "$REPO_URL" . 2>/dev/null || {
+            print_error "Falha ao clonar repositório"
+            return 1
+        }
     fi
     
     cat > .env << ENVEOF
@@ -1006,7 +1231,7 @@ VITE_SUPABASE_PROJECT_ID=$SUPABASE_PROJECT_ID
 NODE_ENV=production
 ENVEOF
     
-    docker-compose up -d --build 2>/dev/null
+    docker compose up -d --build 2>/dev/null || docker-compose up -d --build 2>/dev/null
     
     local server_ip
     server_ip=$(curl -s -4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
@@ -1023,7 +1248,6 @@ ENVEOF
     echo -e "${GREEN}    ╚═══════════════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     
-    # Mostrar mensagem de doação
     show_donation_message
 }
 
@@ -1057,8 +1281,8 @@ install_cpanel() {
     echo ""
     echo -e "${GREEN}    ✓ Pronto!${NC}"
     echo ""
-    echo -n "    Pressione ENTER para voltar ao menu..."
-    read -r dummy < /dev/tty 2>/dev/null || read -r dummy
+    
+    safe_read "    Pressione ENTER para voltar ao menu..." dummy ""
 }
 
 install_localhost() {
@@ -1066,40 +1290,30 @@ install_localhost() {
     print_info "Instalação para desenvolvimento local..."
     echo ""
     
-    if ! command -v node &> /dev/null; then
-        print_error "Node.js não encontrado. Instale Node.js 18+ primeiro."
-        echo "    Download: https://nodejs.org/"
-        echo ""
-        echo -n "    Pressione ENTER para voltar ao menu..."
-        read -r dummy < /dev/tty 2>/dev/null || read -r dummy
-        return
-    fi
+    # Instalar dependências automaticamente (NÃO precisa de root)
+    ensure_all_dependencies "localhost" || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
     
-    print_success "Node.js encontrado: $(node -v)"
-    
-    echo -n "    Caminho de instalação (./omniflow): "
-    read -r INSTALL_PATH < /dev/tty 2>/dev/null || read -r INSTALL_PATH
-    INSTALL_PATH=${INSTALL_PATH:-./omniflow}
-    
-    echo -n "    URL do repositório Git: "
-    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
-    
-    echo -n "    URL do Supabase: "
-    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
-    
-    echo -n "    Chave pública do Supabase: "
-    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
-    
-    echo -n "    ID do projeto Supabase: "
-    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
+    safe_read "    Caminho de instalação (./omniflow): " INSTALL_PATH "./omniflow"
+    safe_read "    URL do repositório Git: " REPO_URL ""
+    safe_read "    URL do Supabase: " SUPABASE_URL ""
+    safe_read "    Chave pública do Supabase: " SUPABASE_KEY ""
+    safe_read "    ID do projeto Supabase: " SUPABASE_PROJECT_ID ""
     
     mkdir -p "$INSTALL_PATH"
     cd "$INSTALL_PATH" || exit 1
     
     if [ -d ".git" ]; then
+        print_info "Atualizando repositório..."
         git pull 2>/dev/null
     else
-        git clone "$REPO_URL" . 2>/dev/null
+        print_info "Clonando repositório..."
+        git clone "$REPO_URL" . 2>/dev/null || {
+            print_error "Falha ao clonar repositório"
+            return 1
+        }
     fi
     
     cat > .env << ENVEOF
@@ -1109,7 +1323,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_KEY
 VITE_SUPABASE_PROJECT_ID=$SUPABASE_PROJECT_ID
 ENVEOF
     
-    print_info "Instalando dependências..."
+    print_info "Instalando dependências do projeto..."
     npm install 2>/dev/null
     
     echo ""
@@ -1125,7 +1339,6 @@ ENVEOF
     echo -e "${GREEN}    ╚═══════════════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     
-    # Mostrar mensagem de doação
     show_donation_message
 }
 
@@ -1150,7 +1363,7 @@ show_menu() {
     echo -e "${CYAN}    │${NC}    ${GREEN}2)${NC} 🐳 Portainer Only     ${WHITE}Apenas Portainer (gerenciamento Docker)${NC}     ${CYAN}│${NC}"
     echo -e "${CYAN}    │${NC}    ${GREEN}3)${NC} 📦 Docker Compose     ${WHITE}Via Docker Compose (sem Portainer)${NC}          ${CYAN}│${NC}"
     echo -e "${CYAN}    │${NC}    ${GREEN}4)${NC} 🌐 cPanel             ${WHITE}Instruções para hospedagem cPanel${NC}           ${CYAN}│${NC}"
-    echo -e "${CYAN}    │${NC}    ${GREEN}5)${NC} 💻 Localhost          ${WHITE}Desenvolvimento local${NC}                       ${CYAN}│${NC}"
+    echo -e "${CYAN}    │${NC}    ${GREEN}5)${NC} 💻 Localhost          ${WHITE}Desenvolvimento local (Node.js auto)${NC}        ${CYAN}│${NC}"
     echo -e "${CYAN}    │${NC}    ${GREEN}6)${NC} 📀 VirtualBox         ${WHITE}Instalação em VM de teste${NC}                   ${CYAN}│${NC}"
     echo -e "${CYAN}    │${NC}    ${RED}7)${NC} 🚪 Sair                                                              ${CYAN}│${NC}"
     echo -e "${CYAN}    │${NC}                                                                           ${CYAN}│${NC}"
@@ -1225,7 +1438,12 @@ main() {
     
     show_banner
     show_license_warning
-    check_root
+    show_donation_intro    # <-- DOAÇÃO NO INÍCIO
+    
+    # Verificar root (exceto para localhost)
+    if [ "$CLI_MODE" != "localhost" ]; then
+        check_root
+    fi
     
     # Se modo CLI especificado, executar diretamente
     if [ -n "$CLI_MODE" ]; then
@@ -1240,9 +1458,8 @@ main() {
         show_menu
         echo -n "      Digite sua escolha [1-7]: "
         
-        read -r choice
-        
-        choice=$(echo "$choice" | tr -d '[:space:]')
+        # CORRIGIDO: Usar função que lê de /dev/tty
+        choice=$(read_menu_choice)
         
         case "$choice" in
             1)
@@ -1261,6 +1478,7 @@ main() {
                 install_cpanel
                 show_banner
                 show_license_warning
+                show_donation_intro
                 ;;
             5)
                 install_localhost
@@ -1275,8 +1493,10 @@ main() {
                 exit 0
                 ;;
             "")
+                # ENTER vazio - mostrar menu novamente
                 show_banner
                 show_license_warning
+                show_donation_intro
                 ;;
             *)
                 echo ""
@@ -1286,6 +1506,7 @@ main() {
                 sleep 1
                 show_banner
                 show_license_warning
+                show_donation_intro
                 ;;
         esac
     done
