@@ -1,8 +1,9 @@
 #!/bin/bash
 
 # ========================================
-# OmniFlow Enhanced Auto-Installer v2.0
+# OmniFlow Enhanced Auto-Installer v2.1
 # Suporte com e sem Supabase
+# Suporta execução via pipe: curl ... | sudo bash
 # ========================================
 
 # NÃO usar set -e - causa problemas
@@ -29,6 +30,12 @@ DOMAIN=""
 SKIP_DEPS=false
 DEV_MODE=false
 
+# Redirecionar stdin para terminal se executando via pipe
+if [ ! -t 0 ] && [ -e /dev/tty ]; then
+    exec 0</dev/tty
+    echo -e "${BLUE}ℹ Modo pipe detectado - redirecionando para terminal${NC}"
+fi
+
 # ========================================
 # Funções de Utilidade
 # ========================================
@@ -36,7 +43,7 @@ DEV_MODE=false
 print_header() {
     echo ""
     echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
-    echo -e "${CYAN}    $APP_NAME - Enhanced Auto Installer v2.0${NC}"
+    echo -e "${CYAN}    $APP_NAME - Enhanced Auto Installer v2.1${NC}"
     echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
     echo ""
 }
