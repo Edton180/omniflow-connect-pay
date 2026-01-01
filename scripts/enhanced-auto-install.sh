@@ -1,13 +1,19 @@
 #!/bin/bash
+#===============================================================================
+# OmniFlow Connect Pay - Instalador Avançado v8.2.0
+# Copyright © 2024-2026 - Todos os direitos reservados
+# Suporte: Ubuntu 20.04+, Debian 10+, CentOS 8+, RHEL 8+
+#===============================================================================
 
-# ========================================
-# OmniFlow Enhanced Auto-Installer v2.1
-# Suporte com e sem Supabase
-# Suporta execução via pipe: curl ... | sudo bash
-# ========================================
+set -e
 
-# NÃO usar set -e - causa problemas
-# set -e  # REMOVIDO
+# Configuração
+VERSION="8.2.0"
+APP_NAME="omniflow"
+APP_DIR="/opt/omniflow"
+APP_USER="omniflow"
+NODE_VERSION="20"
+LOG_FILE="/var/log/omniflow-install.log"
 
 # Cores
 RED='\033[0;31m'
@@ -15,450 +21,449 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 CYAN='\033[0;36m'
+WHITE='\033[1;37m'
 NC='\033[0m'
 
-# Configurações
-APP_NAME="OmniFlow"
-APP_DIR="/opt/omniflow"
-APP_USER="omniflow"
-NODE_VERSION="18"
-
-# Flags de instalação
-WITH_SUPABASE=true
-WITH_SSL=false
+# Flags
+USE_SUPABASE=false
+SETUP_SSL=false
 DOMAIN=""
 SKIP_DEPS=false
 DEV_MODE=false
 
-# Redirecionar stdin para terminal se executando via pipe
-if [ ! -t 0 ] && [ -e /dev/tty ]; then
-    exec 0</dev/tty
-    echo -e "${BLUE}ℹ Modo pipe detectado - redirecionando para terminal${NC}"
+#===============================================================================
+# UTILIDADES
+#===============================================================================
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG_FILE"; }
+print_header() { echo -e "\n    ${BLUE}═══════════════════════════════════════════════════════════════${NC}"; echo -e "    ${WHITE}$1${NC}"; echo -e "    ${BLUE}═══════════════════════════════════════════════════════════════${NC}"; }
+print_success() { echo -e "    ${GREEN}✓${NC} $1"; log "SUCCESS: $1"; }
+print_error() { echo -e "    ${RED}✗${NC} $1"; log "ERROR: $1"; }
+print_warning() { echo -e "    ${YELLOW}!${NC} $1"; log "WARNING: $1"; }
+print_info() { echo -e "    ${BLUE}ℹ${NC} $1"; log "INFO: $1"; }
+print_step() { echo -e "\n    ${CYAN}▶${NC} ${WHITE}$1${NC}"; log "STEP: $1"; }
+
+if [ ! -t 0 ]; then
+    exec < /dev/tty
 fi
 
-# ========================================
-# Funções de Utilidade
-# ========================================
+#===============================================================================
+# AVISOS LEGAIS
+#===============================================================================
 
-print_header() {
-    echo ""
-    echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
-    echo -e "${CYAN}    $APP_NAME - Enhanced Auto Installer v2.1${NC}"
-    echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
-    echo ""
+show_license_warning() {
+    echo -e "\n    ${RED}╔════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${RED}║${NC}                   ${WHITE}AVISO LEGAL IMPORTANTE${NC}                       ${RED}║${NC}"
+    echo -e "    ${RED}╠════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  Este software é protegido por direitos autorais.             ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  ${YELLOW}É PROIBIDO:${NC}                                                  ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Uso comercial sem licença válida                            ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Distribuição não autorizada (pirataria)                     ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Modificação para remoção de créditos                        ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Revenda sem autorização expressa                            ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  O uso deste software implica na aceitação dos termos.         ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  Violações estão sujeitas às penalidades da Lei 9.609/98.      ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  ${WHITE}Copyright © 2024-2026 - Todos os direitos reservados${NC}          ${RED}║${NC}"
+    echo -e "    ${RED}╚════════════════════════════════════════════════════════════════╝${NC}\n"
+    sleep 2
 }
 
-print_success() {
-    echo -e "${GREEN}✓ $1${NC}"
+show_donation() {
+    echo -e "\n    ${GREEN}╔════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${GREEN}║${NC}                   ${WHITE}APOIE O PROJETO OMNIFLOW${NC}                     ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  Se este projeto foi útil para você, considere fazer          ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  uma doação para apoiar o desenvolvimento contínuo!           ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}══════════════════════════════════════════════════════${NC}        ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}           PIX (CPF): 04646947285${NC}                             ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}══════════════════════════════════════════════════════${NC}        ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}QR Code PIX:${NC}                                                 ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █ ███ █ █▄▄▄█ █ ███ █                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █ ▀▀▀ █ ▀▀▀▀▀ █ ▀▀▀ █                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀ █ █ █ ▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${YELLOW}Qualquer valor ajuda a manter o projeto ativo!${NC}               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╚════════════════════════════════════════════════════════════════╝${NC}\n"
 }
 
-print_error() {
-    echo -e "${RED}✗ $1${NC}"
-}
-
-print_info() {
-    echo -e "${YELLOW}ℹ $1${NC}"
-}
-
-print_step() {
-    echo -e "${BLUE}▶ $1${NC}"
-}
+#===============================================================================
+# VERIFICAÇÕES
+#===============================================================================
 
 check_root() {
-    if [[ $EUID -ne 0 ]]; then
-        print_error "Este script precisa ser executado como root"
-        print_info "Use: sudo bash $0"
+    if [ "$EUID" -ne 0 ]; then
+        print_error "Este script deve ser executado como root (sudo)"
         exit 1
     fi
 }
 
 check_os() {
-    if [[ -f /etc/os-release ]]; then
-        . /etc/os-release
-        OS=$ID
-        VER=$VERSION_ID
+    print_step "Verificando sistema operacional"
+    
+    if [ -f /etc/os-release ]; then
+        OS=$(grep -E "^ID=" /etc/os-release | cut -d'=' -f2 | tr -d '"')
+        OS_VERSION=$(grep -E "^VERSION_ID=" /etc/os-release | cut -d'=' -f2 | tr -d '"')
+        OS_MAJOR=$(echo "$OS_VERSION" | cut -d'.' -f1)
     else
-        print_error "Sistema operacional não suportado"
+        print_error "Não foi possível detectar o sistema operacional"
         exit 1
     fi
-
-    if [[ "$OS" != "ubuntu" ]] && [[ "$OS" != "debian" ]] && [[ "$OS" != "centos" ]] && [[ "$OS" != "rhel" ]]; then
-        print_error "Este instalador suporta: Ubuntu, Debian, CentOS, RHEL"
-        exit 1
-    fi
-
-    print_success "Sistema operacional: $OS $VER"
+    
+    case $OS in
+        ubuntu)
+            if [ "$OS_MAJOR" -lt 20 ]; then
+                print_error "Ubuntu $OS_VERSION não suportado. Mínimo: 20.04"
+                exit 1
+            fi
+            ;;
+        debian)
+            if [ "$OS_MAJOR" -lt 10 ]; then
+                print_error "Debian $OS_VERSION não suportado. Mínimo: 10"
+                exit 1
+            fi
+            ;;
+        centos|rhel|almalinux|rocky)
+            if [ "$OS_MAJOR" -lt 8 ]; then
+                print_error "$OS $OS_VERSION não suportado. Mínimo: 8"
+                exit 1
+            fi
+            ;;
+        *)
+            print_warning "Sistema $OS não testado oficialmente"
+            ;;
+    esac
+    
+    print_success "Sistema: $OS $OS_VERSION"
 }
 
+check_prerequisites() {
+    print_step "Verificando pré-requisitos"
+    local errors=0
+    
+    local kernel_version=$(uname -r | cut -d'.' -f1-2)
+    print_info "Kernel: $kernel_version"
+    
+    local disk_free_kb=$(df / | tail -1 | awk '{print $4}')
+    local disk_free_gb=$((disk_free_kb / 1024 / 1024))
+    if [ "$disk_free_kb" -lt 5242880 ]; then
+        print_error "Espaço insuficiente: ${disk_free_gb}GB. Mínimo: 5GB"
+        errors=$((errors + 1))
+    else
+        print_success "Espaço em disco: ${disk_free_gb}GB"
+    fi
+    
+    local ram_mb=$(free -m | awk '/^Mem:/{print $2}')
+    if [ "$ram_mb" -lt 2048 ]; then
+        print_warning "RAM baixa: ${ram_mb}MB. Recomendado: 2GB+"
+    else
+        print_success "Memória RAM: ${ram_mb}MB"
+    fi
+    
+    if curl -s --connect-timeout 5 https://google.com > /dev/null 2>&1; then
+        print_success "Conexão com internet: OK"
+    else
+        print_error "Sem conexão com internet"
+        errors=$((errors + 1))
+    fi
+    
+    for port in 80 443 3000; do
+        if ss -tuln 2>/dev/null | grep -q ":$port "; then
+            print_warning "Porta $port em uso"
+        else
+            print_success "Porta $port disponível"
+        fi
+    done
+    
+    return $errors
+}
+
+#===============================================================================
+# ARGUMENTOS
+#===============================================================================
+
 show_help() {
-    echo "Uso: $0 [OPTIONS]"
+    echo ""
+    echo "OmniFlow Connect Pay - Instalador Avançado v$VERSION"
+    echo ""
+    echo "Uso: $0 [opções]"
     echo ""
     echo "Opções:"
-    echo "  --with-supabase       Instalar com Supabase (padrão)"
-    echo "  --no-supabase         Instalar sem Supabase (PostgreSQL local)"
-    echo "  --domain DOMAIN       Configurar domínio"
-    echo "  --ssl                 Instalar certificado SSL"
-    echo "  --skip-deps           Pular instalação de dependências"
-    echo "  --dev                 Modo desenvolvimento"
-    echo "  --help                Mostrar esta ajuda"
+    echo "  --with-supabase     Configurar para uso com Supabase"
+    echo "  --domain=DOMINIO    Configurar domínio personalizado"
+    echo "  --ssl               Configurar SSL com Let's Encrypt"
+    echo "  --skip-deps         Pular instalação de dependências"
+    echo "  --dev               Modo desenvolvimento"
+    echo "  --help              Mostrar esta ajuda"
     echo ""
-    echo "Exemplos:"
-    echo "  $0 --with-supabase"
-    echo "  $0 --no-supabase --domain omniflow.com --ssl"
-    exit 0
 }
 
 parse_args() {
-    while [[ $# -gt 0 ]]; do
-        case $1 in
-            --with-supabase)
-                WITH_SUPABASE=true
-                shift
-                ;;
-            --no-supabase)
-                WITH_SUPABASE=false
-                shift
-                ;;
-            --domain)
-                DOMAIN="$2"
-                shift 2
-                ;;
-            --ssl)
-                WITH_SSL=true
-                shift
-                ;;
-            --skip-deps)
-                SKIP_DEPS=true
-                shift
-                ;;
-            --dev)
-                DEV_MODE=true
-                shift
-                ;;
-            --help|-h)
-                show_help
-                ;;
-            *)
-                print_error "Opção desconhecida: $1"
-                show_help
-                ;;
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --with-supabase) USE_SUPABASE=true ;;
+            --domain=*) DOMAIN="${1#*=}" ;;
+            --ssl) SETUP_SSL=true ;;
+            --skip-deps) SKIP_DEPS=true ;;
+            --dev) DEV_MODE=true ;;
+            --help|-h) show_help; exit 0 ;;
+            *) print_warning "Opção desconhecida: $1" ;;
         esac
+        shift
     done
 }
 
-# ========================================
-# Funções de Instalação
-# ========================================
+#===============================================================================
+# INSTALAÇÃO DE DEPENDÊNCIAS
+#===============================================================================
 
 install_dependencies() {
-    if [[ "$SKIP_DEPS" == true ]]; then
+    if [ "$SKIP_DEPS" = true ]; then
         print_info "Pulando instalação de dependências"
         return 0
     fi
-
-    print_step "Instalando dependências do sistema..."
     
-    case "$OS" in
+    print_step "Instalando dependências do sistema"
+    
+    case $OS in
         ubuntu|debian)
-            apt-get update -qq
-            apt-get install -y -qq \
-                curl \
-                wget \
-                git \
-                build-essential \
-                nginx \
-                sudo \
-                ufw \
-                certbot \
-                python3-certbot-nginx
+            apt-get update -y >> "$LOG_FILE" 2>&1
+            apt-get install -y \
+                curl wget gnupg2 ca-certificates lsb-release \
+                apt-transport-https software-properties-common \
+                unzip net-tools git \
+                build-essential python3 python3-pip \
+                libvips-dev libpng-dev libjpeg-dev \
+                >> "$LOG_FILE" 2>&1
             ;;
-        centos|rhel)
-            yum update -y -q
-            yum install -y -q \
-                curl \
-                wget \
-                git \
-                gcc \
-                gcc-c++ \
-                make \
-                nginx \
-                firewalld \
-                certbot \
-                python3-certbot-nginx
+        centos|rhel|almalinux|rocky)
+            dnf groupinstall -y "Development Tools" >> "$LOG_FILE" 2>&1 || \
+            yum groupinstall -y "Development Tools" >> "$LOG_FILE" 2>&1
+            dnf install -y curl wget gnupg2 ca-certificates unzip net-tools git python3 \
+                vips-devel libpng-devel libjpeg-devel >> "$LOG_FILE" 2>&1 || \
+            yum install -y curl wget gnupg2 ca-certificates unzip net-tools git python3 \
+                vips-devel libpng-devel libjpeg-devel >> "$LOG_FILE" 2>&1
             ;;
     esac
     
-    print_success "Dependências instaladas"
+    print_success "Dependências instaladas (build-essential, libvips)"
 }
 
 install_nodejs() {
-    if command -v node &> /dev/null; then
-        local current_version
-        current_version=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-        if [[ "$current_version" -ge "$NODE_VERSION" ]]; then
-            print_success "Node.js já instalado: $(node -v)"
-            return 0
-        fi
-    fi
-
-    print_step "Instalando Node.js $NODE_VERSION..."
+    print_step "Instalando Node.js v$NODE_VERSION LTS"
     
-    case "$OS" in
+    case $OS in
         ubuntu|debian)
-            curl -fsSL "https://deb.nodesource.com/setup_${NODE_VERSION}.x" | bash -
-            apt-get install -y -qq nodejs
+            curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash - >> "$LOG_FILE" 2>&1
+            apt-get install -y nodejs >> "$LOG_FILE" 2>&1
             ;;
-        centos|rhel)
-            curl -fsSL "https://rpm.nodesource.com/setup_${NODE_VERSION}.x" | bash -
-            yum install -y nodejs
+        centos|rhel|almalinux|rocky)
+            curl -fsSL https://rpm.nodesource.com/setup_${NODE_VERSION}.x | bash - >> "$LOG_FILE" 2>&1
+            dnf install -y nodejs >> "$LOG_FILE" 2>&1 || yum install -y nodejs >> "$LOG_FILE" 2>&1
             ;;
     esac
     
-    print_success "Node.js instalado: $(node -v)"
+    npm install -g pm2 >> "$LOG_FILE" 2>&1
     
-    # Instalar PM2
-    npm install -g pm2 --quiet 2>/dev/null
-    print_success "PM2 instalado"
+    print_success "Node.js: $(node -v), NPM: $(npm -v), PM2: $(pm2 -v)"
 }
 
-install_postgresql() {
-    if [[ "$WITH_SUPABASE" == true ]]; then
-        print_info "Usando Supabase, pulando PostgreSQL local"
-        return 0
-    fi
-
-    if command -v psql &> /dev/null; then
-        print_success "PostgreSQL já instalado"
-        return 0
-    fi
-
-    print_step "Instalando PostgreSQL..."
-    
-    case "$OS" in
-        ubuntu|debian)
-            apt-get install -y -qq postgresql postgresql-contrib
-            ;;
-        centos|rhel)
-            yum install -y postgresql-server postgresql-contrib
-            postgresql-setup initdb
-            ;;
-    esac
-    
-    systemctl start postgresql
-    systemctl enable postgresql
-    
-    print_success "PostgreSQL instalado"
-}
+#===============================================================================
+# CONFIGURAÇÃO DO PROJETO
+#===============================================================================
 
 create_user() {
+    print_step "Configurando usuário do sistema"
+    
     if id "$APP_USER" &>/dev/null; then
-        print_success "Usuário $APP_USER já existe"
-        return 0
+        print_info "Usuário $APP_USER já existe"
+    else
+        useradd -r -m -d /home/$APP_USER -s /bin/bash $APP_USER >> "$LOG_FILE" 2>&1
+        print_success "Usuário $APP_USER criado"
     fi
-
-    print_step "Criando usuário $APP_USER..."
-    useradd -m -s /bin/bash "$APP_USER"
-    usermod -aG sudo "$APP_USER" 2>/dev/null || usermod -aG wheel "$APP_USER" 2>/dev/null || true
-    print_success "Usuário criado"
-}
-
-setup_database() {
-    if [[ "$WITH_SUPABASE" == true ]]; then
-        print_info "Usando Supabase - configuração manual necessária"
-        return 0
-    fi
-
-    print_step "Configurando banco de dados local..."
-    
-    local DB_NAME="omniflow"
-    local DB_USER="omniflow_admin"
-    local DB_PASS
-    DB_PASS=$(openssl rand -base64 32)
-    
-    sudo -u postgres psql << EOF
-CREATE DATABASE $DB_NAME;
-CREATE USER $DB_USER WITH ENCRYPTED PASSWORD '$DB_PASS';
-GRANT ALL PRIVILEGES ON DATABASE $DB_NAME TO $DB_USER;
-\c $DB_NAME
-GRANT ALL ON SCHEMA public TO $DB_USER;
-EOF
-    
-    # Salvar credenciais
-    cat > /tmp/db_config << EOF
-DB_NAME=$DB_NAME
-DB_USER=$DB_USER
-DB_PASS=$DB_PASS
-EOF
-    chmod 600 /tmp/db_config
-    
-    print_success "Banco de dados configurado"
 }
 
 clone_repository() {
-    print_step "Clonando repositório..."
+    print_step "Clonando repositório"
     
-    if [[ -d "$APP_DIR" ]]; then
-        print_info "Diretório já existe, fazendo backup..."
-        mv "$APP_DIR" "${APP_DIR}_backup_$(date +%Y%m%d_%H%M%S)"
+    if [ -d "$APP_DIR/.git" ]; then
+        print_info "Repositório existente, atualizando..."
+        cd "$APP_DIR"
+        git fetch origin >> "$LOG_FILE" 2>&1
+        git reset --hard origin/main >> "$LOG_FILE" 2>&1 || git reset --hard origin/master >> "$LOG_FILE" 2>&1
+    else
+        rm -rf "$APP_DIR" 2>/dev/null
+        git clone https://github.com/aginfranco/omniflow-connect-pay.git "$APP_DIR" >> "$LOG_FILE" 2>&1
     fi
     
-    mkdir -p "$APP_DIR"
-    
-    echo ""
-    echo -e "${YELLOW}Digite a URL do repositório Git:${NC}"
-    
-    local REPO_URL
-    if ! read -r REPO_URL < /dev/tty 2>/dev/null; then
-        read -r REPO_URL
-    fi
-    
-    if [[ -z "$REPO_URL" ]]; then
-        print_error "URL do repositório é obrigatória"
-        exit 1
-    fi
-    
-    git clone "$REPO_URL" "$APP_DIR"
-    chown -R "$APP_USER:$APP_USER" "$APP_DIR"
-    
-    print_success "Repositório clonado"
+    chown -R $APP_USER:$APP_USER "$APP_DIR"
+    print_success "Repositório configurado em $APP_DIR"
 }
 
 install_app_dependencies() {
-    print_step "Instalando dependências da aplicação..."
+    print_step "Instalando dependências do projeto"
     
-    cd "$APP_DIR" || exit 1
-    sudo -u "$APP_USER" npm install --quiet
+    cd "$APP_DIR"
+    
+    rm -rf node_modules 2>/dev/null
+    
+    if [ -f "package-lock.json" ]; then
+        print_info "Usando npm ci..."
+        if npm ci >> "$LOG_FILE" 2>&1; then
+            print_success "Dependências instaladas com npm ci"
+            return 0
+        fi
+    fi
+    
+    print_info "Usando npm install..."
+    npm install >> "$LOG_FILE" 2>&1
     
     print_success "Dependências instaladas"
 }
 
 configure_env() {
-    print_step "Configurando variáveis de ambiente..."
+    print_step "Configurando variáveis de ambiente"
     
-    cd "$APP_DIR" || exit 1
+    cd "$APP_DIR"
     
-    if [[ "$WITH_SUPABASE" == true ]]; then
-        echo ""
-        echo -e "${YELLOW}Configure suas credenciais do Supabase:${NC}"
-        
-        echo "Supabase URL:"
-        local SUPABASE_URL
-        if ! read -r SUPABASE_URL < /dev/tty 2>/dev/null; then
-            read -r SUPABASE_URL
-        fi
-        
-        echo "Supabase Publishable Key:"
-        local SUPABASE_KEY
-        if ! read -r SUPABASE_KEY < /dev/tty 2>/dev/null; then
-            read -r SUPABASE_KEY
-        fi
-        
-        echo "Supabase Project ID:"
-        local SUPABASE_PROJECT_ID
-        if ! read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null; then
-            read -r SUPABASE_PROJECT_ID
-        fi
-        
-        cat > .env << EOF
-# Supabase Configuration
-VITE_SUPABASE_URL=$SUPABASE_URL
-VITE_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_KEY
-VITE_SUPABASE_PROJECT_ID=$SUPABASE_PROJECT_ID
-
-# Application
-NODE_ENV=production
-VITE_APP_NAME=$APP_NAME
-${DOMAIN:+VITE_APP_URL=https://$DOMAIN}
-EOF
-    else
-        source /tmp/db_config 2>/dev/null || true
-        local JWT_SECRET
-        JWT_SECRET=$(openssl rand -base64 64)
-        
-        cat > .env << EOF
-# Database Configuration (Local PostgreSQL)
-DATABASE_URL=postgresql://${DB_USER:-omniflow_admin}:${DB_PASS:-password}@localhost:5432/${DB_NAME:-omniflow}
-
-# JWT Configuration
-JWT_SECRET=$JWT_SECRET
-JWT_EXPIRATION=7d
-
-# Application
-NODE_ENV=production
-VITE_APP_NAME=$APP_NAME
-${DOMAIN:+VITE_APP_URL=https://$DOMAIN}
-API_URL=http://localhost:3000
-EOF
+    if [ -f ".env" ]; then
+        print_info "Arquivo .env já existe"
+        return 0
     fi
     
-    chown "$APP_USER:$APP_USER" .env
+    cat > .env << EOF
+NODE_ENV=production
+PORT=3000
+VITE_SUPABASE_URL=${SUPABASE_URL:-}
+VITE_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-}
+SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-}
+DOMAIN=${DOMAIN:-}
+EOF
+
+    if [ "$USE_SUPABASE" = true ]; then
+        print_warning "Configure as credenciais Supabase em $APP_DIR/.env"
+    fi
+    
+    chown $APP_USER:$APP_USER .env
     chmod 600 .env
     
-    print_success "Arquivo .env configurado"
+    print_success "Arquivo .env criado"
 }
 
 build_app() {
-    print_step "Compilando aplicação..."
+    print_step "Compilando aplicação"
     
-    cd "$APP_DIR" || exit 1
-    sudo -u "$APP_USER" npm run build
+    cd "$APP_DIR"
     
-    print_success "Aplicação compilada"
+    if npm run build >> "$LOG_FILE" 2>&1; then
+        print_success "Build concluído"
+    else
+        print_error "Falha no build. Verifique $LOG_FILE"
+        exit 1
+    fi
 }
+
+#===============================================================================
+# PM2
+#===============================================================================
 
 configure_pm2() {
-    print_step "Configurando PM2..."
+    print_step "Configurando PM2"
     
-    cd "$APP_DIR" || exit 1
+    mkdir -p /var/log/omniflow
+    chown $APP_USER:$APP_USER /var/log/omniflow
     
-    cat > ecosystem.config.js << EOF
+    cat > "$APP_DIR/ecosystem.config.js" << 'EOF'
 module.exports = {
   apps: [{
-    name: '$APP_NAME',
+    name: 'omniflow',
     script: 'npm',
-    args: 'start',
-    cwd: '$APP_DIR',
-    instances: 'max',
-    exec_mode: 'cluster',
+    args: 'run preview',
+    cwd: '/opt/omniflow',
+    user: 'omniflow',
+    instances: 1,
     autorestart: true,
     watch: false,
-    max_memory_restart: '1G',
+    max_memory_restart: '500M',
     env: {
-      NODE_ENV: 'production'
-    }
+      NODE_ENV: 'production',
+      PORT: 3000
+    },
+    log_date_format: 'YYYY-MM-DD HH:mm:ss',
+    error_file: '/var/log/omniflow/error.log',
+    out_file: '/var/log/omniflow/out.log',
+    merge_logs: true
   }]
-}
+};
 EOF
     
-    chown "$APP_USER:$APP_USER" ecosystem.config.js
+    chown $APP_USER:$APP_USER "$APP_DIR/ecosystem.config.js"
     
-    sudo -u "$APP_USER" pm2 start ecosystem.config.js
-    sudo -u "$APP_USER" pm2 save
+    pm2 delete omniflow >> "$LOG_FILE" 2>&1 || true
     
-    pm2 startup systemd -u "$APP_USER" --hp "/home/$APP_USER" 2>/dev/null || true
+    cd "$APP_DIR"
+    sudo -u $APP_USER pm2 start ecosystem.config.js >> "$LOG_FILE" 2>&1
+    sudo -u $APP_USER pm2 save >> "$LOG_FILE" 2>&1
     
-    print_success "PM2 configurado"
+    pm2 startup systemd -u $APP_USER --hp /home/$APP_USER >> "$LOG_FILE" 2>&1 || true
+    
+    print_success "PM2 configurado com restart automático"
 }
 
+#===============================================================================
+# NGINX
+#===============================================================================
+
 configure_nginx() {
-    print_step "Configurando Nginx..."
+    print_step "Configurando Nginx"
     
-    local SERVER_NAME="${DOMAIN:-_}"
+    case $OS in
+        ubuntu|debian) apt-get install -y nginx >> "$LOG_FILE" 2>&1 ;;
+        centos|rhel|*) dnf install -y nginx >> "$LOG_FILE" 2>&1 || yum install -y nginx >> "$LOG_FILE" 2>&1 ;;
+    esac
+    
+    local server_name="${DOMAIN:-_}"
     
     cat > /etc/nginx/sites-available/omniflow << EOF
+upstream omniflow_backend {
+    server 127.0.0.1:3000;
+    keepalive 64;
+}
+
 server {
     listen 80;
-    server_name $SERVER_NAME;
-    
-    root $APP_DIR/dist;
-    index index.html;
-    
+    listen [::]:80;
+    server_name $server_name;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml;
+
     location / {
+        root $APP_DIR/dist;
         try_files \$uri \$uri/ /index.html;
+        
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
     }
-    
+
     location /api {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://omniflow_backend;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -467,145 +472,143 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_cache_bypass \$http_upgrade;
-        proxy_read_timeout 86400;
     }
-    
-    gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml;
+
+    location /health {
+        access_log off;
+        return 200 'OK';
+    }
 }
 EOF
-    
+
     ln -sf /etc/nginx/sites-available/omniflow /etc/nginx/sites-enabled/ 2>/dev/null || true
     rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
     
-    nginx -t && systemctl restart nginx
+    nginx -t >> "$LOG_FILE" 2>&1
+    systemctl enable nginx >> "$LOG_FILE" 2>&1
+    systemctl restart nginx >> "$LOG_FILE" 2>&1
     
     print_success "Nginx configurado"
 }
 
 configure_ssl() {
-    if [[ "$WITH_SSL" != true ]] || [[ -z "$DOMAIN" ]] || [[ "$DOMAIN" == "_" ]]; then
-        print_info "SSL não configurado (domínio não especificado)"
-        return 0
+    if [ "$SETUP_SSL" = true ] && [ -n "$DOMAIN" ]; then
+        print_step "Configurando SSL"
+        
+        case $OS in
+            ubuntu|debian) apt-get install -y certbot python3-certbot-nginx >> "$LOG_FILE" 2>&1 ;;
+            centos|rhel|*) dnf install -y certbot python3-certbot-nginx >> "$LOG_FILE" 2>&1 || true ;;
+        esac
+        
+        if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" >> "$LOG_FILE" 2>&1; then
+            print_success "SSL configurado para $DOMAIN"
+            (crontab -l 2>/dev/null; echo "0 12 * * * /usr/bin/certbot renew --quiet") | crontab -
+        else
+            print_warning "Falha ao configurar SSL"
+        fi
     fi
-    
-    print_step "Configurando SSL com Let's Encrypt..."
-    
-    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email || {
-        print_error "Falha ao configurar SSL. Configure manualmente depois."
-        return 1
-    }
-    
-    systemctl enable certbot.timer 2>/dev/null || true
-    
-    print_success "SSL configurado para $DOMAIN"
 }
 
 configure_firewall() {
-    print_step "Configurando firewall..."
+    print_step "Configurando firewall"
     
-    if command -v ufw &> /dev/null; then
-        ufw --force enable 2>/dev/null || true
-        ufw allow 22/tcp
-        ufw allow 80/tcp
-        ufw allow 443/tcp
-    elif command -v firewall-cmd &> /dev/null; then
-        systemctl start firewalld 2>/dev/null || true
-        firewall-cmd --permanent --add-service=ssh
-        firewall-cmd --permanent --add-service=http
-        firewall-cmd --permanent --add-service=https
-        firewall-cmd --reload
+    if command -v ufw &>/dev/null; then
+        ufw allow 22/tcp >> "$LOG_FILE" 2>&1
+        ufw allow 80/tcp >> "$LOG_FILE" 2>&1
+        ufw allow 443/tcp >> "$LOG_FILE" 2>&1
+        ufw --force enable >> "$LOG_FILE" 2>&1
+        print_success "UFW configurado"
+    elif command -v firewall-cmd &>/dev/null; then
+        firewall-cmd --permanent --add-service=http >> "$LOG_FILE" 2>&1
+        firewall-cmd --permanent --add-service=https >> "$LOG_FILE" 2>&1
+        firewall-cmd --reload >> "$LOG_FILE" 2>&1
+        print_success "Firewalld configurado"
+    else
+        print_info "Nenhum firewall detectado"
     fi
-    
-    print_success "Firewall configurado"
 }
 
 setup_backup() {
-    print_step "Configurando sistema de backup..."
+    print_step "Configurando backup automático"
     
-    local BACKUP_SCRIPT="$APP_DIR/scripts/daily-backup.sh"
-    
-    mkdir -p "$APP_DIR/scripts"
-    
-    cat > "$BACKUP_SCRIPT" << 'EOF'
+    cat > /usr/local/bin/omniflow-backup << 'EOF'
 #!/bin/bash
-BACKUP_DIR="/opt/omniflow-backups"
+BACKUP_DIR="/var/backups/omniflow"
 DATE=$(date +%Y%m%d_%H%M%S)
 mkdir -p "$BACKUP_DIR"
-cd /opt/omniflow
-tar -czf "$BACKUP_DIR/omniflow_$DATE.tar.gz" --exclude='node_modules' --exclude='.git' .
-find "$BACKUP_DIR" -name "*.tar.gz" -mtime +7 -delete
+
+tar -czf "$BACKUP_DIR/omniflow_$DATE.tar.gz" -C /opt omniflow --exclude='node_modules' --exclude='.git'
+ls -t "$BACKUP_DIR"/omniflow_*.tar.gz | tail -n +8 | xargs -r rm
+
+echo "Backup criado: $BACKUP_DIR/omniflow_$DATE.tar.gz"
 EOF
     
-    chmod +x "$BACKUP_SCRIPT"
-    chown "$APP_USER:$APP_USER" "$BACKUP_SCRIPT"
+    chmod +x /usr/local/bin/omniflow-backup
     
-    (crontab -u "$APP_USER" -l 2>/dev/null | grep -v "daily-backup.sh"; echo "0 2 * * * $BACKUP_SCRIPT") | crontab -u "$APP_USER" -
+    (crontab -l 2>/dev/null | grep -v omniflow-backup; echo "0 3 * * * /usr/local/bin/omniflow-backup >> /var/log/omniflow/backup.log 2>&1") | crontab -
     
-    print_success "Backups automáticos configurados (diariamente às 2h)"
+    print_success "Backup diário configurado (3:00 AM)"
 }
+
+#===============================================================================
+# RESUMO
+#===============================================================================
 
 print_summary() {
-    local IP_ADDRESS
-    IP_ADDRESS=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "localhost")
+    local ip=$(curl -s ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
     
     echo ""
-    echo -e "${GREEN}═══════════════════════════════════════════════════════${NC}"
-    echo -e "${GREEN}        Instalação Concluída com Sucesso!${NC}"
-    echo -e "${GREEN}═══════════════════════════════════════════════════════${NC}"
+    print_header "INSTALAÇÃO CONCLUÍDA - OmniFlow v$VERSION"
     echo ""
-    
-    if [[ -n "$DOMAIN" ]] && [[ "$DOMAIN" != "_" ]]; then
-        if [[ "$WITH_SSL" == true ]]; then
-            echo -e "  🌐 URL: ${BLUE}https://$DOMAIN${NC}"
-        else
-            echo -e "  🌐 URL: ${BLUE}http://$DOMAIN${NC}"
-        fi
+    echo -e "    ${WHITE}Acesso:${NC}"
+    if [ -n "$DOMAIN" ]; then
+        echo -e "    • App: ${CYAN}https://$DOMAIN${NC}"
     else
-        echo -e "  🌐 URL: ${BLUE}http://$IP_ADDRESS${NC}"
+        echo -e "    • App: ${CYAN}http://$ip${NC}"
     fi
-    
     echo ""
-    echo -e "  📁 Diretório: ${YELLOW}$APP_DIR${NC}"
-    echo -e "  👤 Usuário: ${YELLOW}$APP_USER${NC}"
-    
-    if [[ "$WITH_SUPABASE" != true ]]; then
-        echo -e "  🗄️  Banco: ${YELLOW}PostgreSQL local${NC}"
-    fi
-    
+    echo -e "    ${WHITE}Diretório:${NC} $APP_DIR"
+    echo -e "    ${WHITE}Usuário:${NC} $APP_USER"
+    echo -e "    ${WHITE}Logs:${NC} /var/log/omniflow/"
     echo ""
-    echo -e "${YELLOW}Comandos Úteis:${NC}"
-    echo "  pm2 list              - Listar processos"
-    echo "  pm2 logs $APP_NAME    - Ver logs"
-    echo "  pm2 restart $APP_NAME - Reiniciar app"
-    echo "  pm2 monit             - Monitorar recursos"
+    echo -e "    ${WHITE}Comandos:${NC}"
+    echo -e "    • ${YELLOW}pm2 status${NC}           - Ver status"
+    echo -e "    • ${YELLOW}pm2 logs omniflow${NC}    - Ver logs"
+    echo -e "    • ${YELLOW}pm2 restart omniflow${NC} - Reiniciar"
+    echo -e "    • ${YELLOW}omniflow-backup${NC}      - Criar backup"
     echo ""
     
-    if [[ "$WITH_SUPABASE" == true ]] && [[ -z "$SUPABASE_URL" ]]; then
-        echo -e "${YELLOW}⚠️  Próximos Passos:${NC}"
-        echo "  1. Configure as variáveis do Supabase em $APP_DIR/.env"
-        echo "  2. Execute: cd $APP_DIR && pm2 restart $APP_NAME"
+    if [ "$USE_SUPABASE" = true ]; then
+        echo -e "    ${YELLOW}⚠ Configure as credenciais Supabase em:${NC}"
+        echo -e "    ${WHITE}$APP_DIR/.env${NC}"
         echo ""
     fi
+    
+    show_donation
 }
 
-# ========================================
-# Main
-# ========================================
+#===============================================================================
+# MAIN
+#===============================================================================
 
 main() {
-    print_header
+    mkdir -p "$(dirname "$LOG_FILE")"
+    echo "=== OmniFlow Enhanced Install - $(date) ===" > "$LOG_FILE"
     
-    # Verificações
+    parse_args "$@"
+    
+    show_license_warning
+    show_donation
+    
+    print_header "OmniFlow Connect Pay - Instalador Avançado v$VERSION"
+    
     check_root
     check_os
+    check_prerequisites
     
-    # Instalação
     install_dependencies
     install_nodejs
-    install_postgresql
     create_user
-    setup_database
     clone_repository
     install_app_dependencies
     configure_env
@@ -616,12 +619,7 @@ main() {
     configure_firewall
     setup_backup
     
-    # Sumário
     print_summary
 }
 
-# Parse argumentos
-parse_args "$@"
-
-# Executar
-main
+main "$@"
