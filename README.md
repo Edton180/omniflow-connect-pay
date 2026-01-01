@@ -4,8 +4,9 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-6.0.0-green.svg)](CHANGELOG.md)
-[![Installer](https://img.shields.io/badge/Installer-v6.0.0-blue.svg)](scripts/auto-install.sh)
+[![Version](https://img.shields.io/badge/version-8.3.0-green.svg)](CHANGELOG.md)
+[![Installer](https://img.shields.io/badge/Installer-v8.3.0-blue.svg)](scripts/auto-install.sh)
+[![Node.js](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
 Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook) e gestão de tickets.
 
@@ -106,6 +107,8 @@ Se este projeto foi útil para você, considere fazer uma doação:
 ### Infrastructure
 - **Docker** + Docker Compose
 - **Nginx** - Web server
+- **PM2** - Process manager com ecosystem.config.js
+- **Node.js 20 LTS**
 - **Multi-stage builds**
 - **Health checks**
 
@@ -113,34 +116,38 @@ Se este projeto foi útil para você, considere fazer uma doação:
 
 ## 📦 Instalação Rápida
 
-### 🚀 Instalador Automático v6.0 (Recomendado)
+### 🚀 Instalador Automático v8.3.0 (Recomendado)
 
 O OmniFlow possui um instalador profissional que detecta e instala **TODAS** as dependências automaticamente:
 
 ```bash
-# Método 1: Uma linha (Recomendado)
-curl -sSL https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh | sudo bash
-
-# Método 2: Download e execução
+# Método 1: Download e execução (Recomendado)
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
 
+# Método 2: Alternativa com curl
+curl -O https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+sudo bash auto-install.sh
+
 # Método 3: Modo não-interativo
-curl -sSL URL/auto-install.sh | sudo bash -s -- --mode vps --domain meusite.com --email admin@meusite.com --ssl
+sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.com --ssl
 ```
 
-### ✅ O que o instalador v6.0 faz automaticamente:
+### ✅ O que o instalador v8.3.0 faz automaticamente:
 
 | Dependência | Ubuntu/Debian | CentOS/RHEL | Fedora | macOS |
 |-------------|---------------|-------------|--------|-------|
 | **Git** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
-| **Node.js 18** | ✅ NodeSource | ✅ NodeSource | ✅ NodeSource | ✅ Homebrew |
+| **Node.js 20** | ✅ NodeSource | ✅ NodeSource | ✅ NodeSource | ✅ Homebrew |
+| **PM2** | ✅ npm global | ✅ npm global | ✅ npm global | ✅ npm global |
 | **Docker** | ✅ docker.io | ✅ docker-ce | ✅ docker-ce | ✅ Docker Desktop |
 | **Docker Compose** | ✅ v2.20+ | ✅ v2.20+ | ✅ v2.20+ | ✅ Incluído |
 | **Nginx** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
 | **Certbot** | ✅ apt | ✅ epel | ✅ dnf | ✅ brew |
+| **build-essential** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
+| **libvips-dev** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
 
-### 📋 Modos de Instalação
+### 📋 Modos de Instalação (Menu com 7 opções)
 
 | Modo | Descrição | Uso |
 |------|-----------|-----|
@@ -149,7 +156,8 @@ curl -sSL URL/auto-install.sh | sudo bash -s -- --mode vps --domain meusite.com 
 | **3. Docker Compose** | Apenas containers | Staging |
 | **4. cPanel** | Guia para hospedagem compartilhada | Shared hosting |
 | **5. Localhost** | Desenvolvimento local | Desenvolvimento |
-| **6. VirtualBox** | Máquina virtual | Testes |
+| **6. Diagnóstico** | Verificar problemas do sistema | Troubleshooting |
+| **0. Sair** | Encerrar instalador | - |
 
 ### 🎛️ Argumentos CLI
 
@@ -329,13 +337,14 @@ omniflow/
 ├── supabase/               # Configuração Supabase
 │   └── functions/          # Edge Functions
 ├── scripts/                # Scripts de deploy/manutenção
-│   ├── auto-install.sh     # Instalador automático v6.0
+│   ├── auto-install.sh     # Instalador automático v8.3.0
 │   ├── bootstrap.sh        # Bootstrap script
 │   ├── install.sh          # Instalador simples
 │   ├── update.sh           # Script de atualização
 │   ├── backup.sh           # Script de backup
 │   ├── restore.sh          # Script de restauração
-│   └── diagnose.sh         # Script de diagnóstico
+│   ├── diagnose.sh         # Script de diagnóstico
+│   └── health-check.sh     # Verificação de saúde
 ├── Dockerfile              # Docker image
 ├── docker-compose.yml      # Orquestração
 ├── nginx.conf              # Nginx config
@@ -381,15 +390,23 @@ docker-compose down      # Parar e remover containers
 docker-compose logs -f   # Ver logs em tempo real
 docker-compose restart   # Reiniciar serviços
 
-# Manutenção (Produção - após instalação v6.0)
+# Manutenção (Produção - após instalação v8.3.0)
 omniflow-update          # Atualizar aplicação
 omniflow-backup          # Criar backup
 omniflow-health          # Verificar saúde do sistema
+omniflow-diagnose        # Diagnosticar problemas
+
+# PM2 (Gerenciamento de processos)
+pm2 status               # Ver status dos processos
+pm2 logs omniflow        # Ver logs da aplicação
+pm2 restart omniflow     # Reiniciar aplicação
+pm2 monit                # Monitor em tempo real
 
 # Manutenção (Scripts manuais)
 ./scripts/update.sh      # Atualizar aplicação
 ./scripts/backup.sh      # Criar backup
 ./scripts/diagnose.sh    # Diagnosticar problemas
+./scripts/health-check.sh # Verificar saúde
 ```
 
 ---
@@ -466,7 +483,7 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 
 **© 2024-2026 OmniFlow. Todos os direitos reservados.**
 
-**Status do Projeto**: ✅ Versão 6.0.0 - Pronto para Produção
+**Status do Projeto**: ✅ Versão 8.3.0 - Pronto para Produção
 
 - ✅ Fase 1: Fundação Multi-tenant
 - ✅ Fase 2: Sistema de Atendimento
@@ -475,3 +492,4 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 - ✅ Fase 5: Marca Branca
 - ✅ Fase 6: Deploy e Infraestrutura
 - ✅ Fase 7: Instalador Profissional v6.0
+- ✅ Fase 8: Melhorias PM2, Node.js 20, Correções v8.3.0

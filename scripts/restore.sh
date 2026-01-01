@@ -1,13 +1,24 @@
 #!/bin/bash
+
 # =============================================================================
-# OmniFlow Restore Script
+# OmniFlow Restore Script v8.3.0
 # Restauração de backups do sistema
 # =============================================================================
+#
+# NAO usar set -e ou set -euo pipefail - tratamento de erro manual
+#
+# Autor: Edton180
+# Copyright: 2024-2026 OmniFlow
+# Licença: MIT
+#
 
-set -euo pipefail
+# Reset de cores
+tput init 2>/dev/null || true
 
 # Configurações
-BACKUP_DIR="${BACKUP_DIR:-/backups/omniflow}"
+VERSION="8.3.0"
+PIX_KEY="04646947285"
+BACKUP_DIR="${BACKUP_DIR:-/opt/omniflow-backups}"
 APP_DIR="${APP_DIR:-/opt/omniflow}"
 LOG_FILE="/var/log/omniflow-restore.log"
 
@@ -16,7 +27,9 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
+MAGENTA='\033[0;35m'
 CYAN='\033[0;36m'
+WHITE='\033[1;37m'
 NC='\033[0m'
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"; }
@@ -25,6 +38,39 @@ print_error() { echo -e "${RED}✗ $*${NC}"; log "ERROR: $*"; }
 print_warning() { echo -e "${YELLOW}⚠ $*${NC}"; log "WARNING: $*"; }
 print_info() { echo -e "${BLUE}ℹ $*${NC}"; log "INFO: $*"; }
 print_step() { echo -e "${CYAN}➤ $*${NC}"; log "STEP: $*"; }
+
+# Banner
+show_banner() {
+    echo -e "${CYAN}"
+    echo "╔══════════════════════════════════════════════════════════════════════════════╗"
+    echo "║                                                                              ║"
+    echo "║                    🔄 OmniFlow - Restore Script                              ║"
+    echo "║                              Versão $VERSION                                    ║"
+    echo "║                                                                              ║"
+    echo "╚══════════════════════════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+}
+
+# Doação
+show_donation() {
+    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
+    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
+    echo -e "${MAGENTA}│${NC}"
+    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${BOLD}$PIX_KEY${NC} (CPF)"
+    echo -e "${MAGENTA}│${NC}"
+    echo -e "${MAGENTA}│${NC}   ${WHITE}Sua doação ajuda a manter este projeto open source!${NC}"
+    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
+    echo ""
+}
+
+# Verificar reboot pendente
+check_reboot_required() {
+    if [ -f /var/run/reboot-required ]; then
+        print_warning "Sistema precisa reiniciar antes de continuar!"
+        print_info "Execute: sudo reboot"
+        exit 1
+    fi
+}
 
 # Listar backups disponíveis
 list_backups() {
@@ -43,8 +89,8 @@ list_backups() {
             count=$((count + 1))
             local filename=$(basename "$backup")
             local size=$(du -h "$backup" | cut -f1)
-            local date=$(stat -c %y "$backup" 2>/dev/null | cut -d'.' -f1 || stat -f %Sm "$backup" 2>/dev/null)
-            printf "  %2d) %-45s %8s  %s\n" "$count" "$filename" "$size" "$date"
+            local date_str=$(stat -c %y "$backup" 2>/dev/null | cut -d'.' -f1 || stat -f %Sm "$backup" 2>/dev/null)
+            printf "  %2d) %-45s %8s  %s\n" "$count" "$filename" "$size" "$date_str"
         fi
     done
     
@@ -61,7 +107,8 @@ list_backups() {
 select_backup() {
     list_backups || exit 1
     
-    read -p "Digite o número do backup para restaurar (ou caminho completo): " selection
+    echo -n "Digite o número do backup para restaurar (ou caminho completo): "
+    read selection </dev/tty
     
     # Se for número, converter para nome do arquivo
     if [[ "$selection" =~ ^[0-9]+$ ]]; then
@@ -111,7 +158,9 @@ create_pre_restore_backup() {
     if [[ -d "$APP_DIR" ]]; then
         cd "$APP_DIR"
         tar -czf "$pre_restore_backup" --exclude='node_modules' --exclude='.git' . 2>/dev/null || true
-        print_success "Backup de segurança criado: $pre_restore_backup"
+        if [ -f "$pre_restore_backup" ]; then
+            print_success "Backup de segurança criado: $pre_restore_backup"
+        fi
     fi
 }
 
@@ -122,7 +171,11 @@ stop_services() {
     # Parar Docker Compose se estiver rodando
     if [[ -f "$APP_DIR/docker-compose.yml" ]]; then
         cd "$APP_DIR"
-        docker-compose down 2>/dev/null || true
+        if docker compose version &> /dev/null; then
+            docker compose down 2>/dev/null || true
+        else
+            docker-compose down 2>/dev/null || true
+        fi
     fi
     
     # Parar PM2 se estiver rodando
@@ -147,7 +200,12 @@ restore_backup() {
     # Extrair backup
     tar -xzf "$backup_file" -C "$APP_DIR"
     
-    print_success "Arquivos restaurados"
+    if [ $? -eq 0 ]; then
+        print_success "Arquivos restaurados"
+    else
+        print_error "Falha ao extrair backup"
+        return 1
+    fi
 }
 
 # Reinstalar dependências
@@ -157,8 +215,12 @@ reinstall_dependencies() {
     cd "$APP_DIR"
     
     if [[ -f "package.json" ]]; then
-        npm ci --production=false
-        print_success "Dependências instaladas"
+        npm ci --production=false 2>/dev/null
+        if [ $? -eq 0 ]; then
+            print_success "Dependências instaladas"
+        else
+            print_warning "Falha ao instalar dependências - tente manualmente: npm install"
+        fi
     fi
 }
 
@@ -169,8 +231,12 @@ rebuild_app() {
     cd "$APP_DIR"
     
     if [[ -f "package.json" ]]; then
-        npm run build
-        print_success "Build concluído"
+        npm run build 2>/dev/null
+        if [ $? -eq 0 ]; then
+            print_success "Build concluído"
+        else
+            print_warning "Falha no build - tente manualmente: npm run build"
+        fi
     fi
 }
 
@@ -182,8 +248,18 @@ restart_services() {
     
     # Docker Compose
     if [[ -f "docker-compose.yml" ]]; then
-        docker-compose up -d --build
+        if docker compose version &> /dev/null; then
+            docker compose up -d --build 2>/dev/null
+        else
+            docker-compose up -d --build 2>/dev/null
+        fi
         print_success "Docker Compose iniciado"
+    fi
+    
+    # PM2
+    if command -v pm2 &> /dev/null && [[ -f "ecosystem.config.js" ]]; then
+        pm2 start ecosystem.config.js 2>/dev/null || true
+        print_success "PM2 iniciado"
     fi
     
     # Nginx
@@ -265,10 +341,10 @@ show_help() {
     echo "  $0                                    # Modo interativo"
     echo "  $0 -l                                 # Listar backups"
     echo "  $0 backup.tar.gz                      # Restaurar backup específico"
-    echo "  $0 -f /backups/omniflow/backup.tar.gz # Forçar restauração"
+    echo "  $0 -f /opt/omniflow-backups/backup.tar.gz # Forçar restauração"
     echo ""
     echo "Variáveis de ambiente:"
-    echo "  BACKUP_DIR  - Diretório de backups (default: /backups/omniflow)"
+    echo "  BACKUP_DIR  - Diretório de backups (default: /opt/omniflow-backups)"
     echo "  APP_DIR     - Diretório da aplicação (default: /opt/omniflow)"
     echo ""
 }
@@ -278,6 +354,8 @@ main() {
     local backup_file=""
     local force=false
     local verify_only=false
+    
+    show_banner
     
     # Parser de argumentos
     while [[ $# -gt 0 ]]; do
@@ -311,6 +389,9 @@ main() {
         exit 1
     fi
     
+    # Verificar reboot pendente
+    check_reboot_required
+    
     # Criar diretórios necessários
     mkdir -p "$BACKUP_DIR"
     mkdir -p "$(dirname "$LOG_FILE")"
@@ -333,12 +414,10 @@ main() {
         echo ""
         print_warning "ATENÇÃO: A restauração irá sobrescrever a instalação atual!"
         echo ""
-        read -p "Deseja continuar? (s/N): " confirm
+        echo -n "Deseja continuar? (s/N): "
+        read confirm </dev/tty
         [[ "$confirm" =~ ^[Ss]$ ]] || exit 0
     fi
-    
-    # Configurar trap para rollback em caso de erro
-    trap rollback ERR
     
     # Executar restauração
     echo ""
@@ -347,20 +426,28 @@ main() {
     
     create_pre_restore_backup
     stop_services
-    restore_backup "$backup_file"
+    
+    if ! restore_backup "$backup_file"; then
+        rollback
+    fi
+    
     reinstall_dependencies
     rebuild_app
     restart_services
     verify_restoration
     
     echo ""
-    print_success "Restauração concluída com sucesso!"
+    echo -e "${GREEN}══════════════════════════════════════════════════════════════════════════════${NC}"
+    echo -e "${GREEN}                     ✅ RESTAURAÇÃO CONCLUÍDA COM SUCESSO!                   ${NC}"
+    echo -e "${GREEN}══════════════════════════════════════════════════════════════════════════════${NC}"
     echo ""
     echo "Próximos passos:"
     echo "  1. Verifique se a aplicação está funcionando"
     echo "  2. Teste as principais funcionalidades"
     echo "  3. Verifique os logs: tail -f /var/log/nginx/access.log"
     echo ""
+    
+    show_donation
 }
 
 main "$@"

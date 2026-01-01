@@ -1,12 +1,23 @@
 #!/bin/bash
+
 # =============================================================================
-# OmniFlow Portainer Deploy Script
+# OmniFlow Portainer Deploy Script v8.3.0
 # Deploy e gerenciamento de stacks via API do Portainer
 # =============================================================================
+#
+# NAO usar set -e ou set -euo pipefail - tratamento de erro manual
+#
+# Autor: Edton180
+# Copyright: 2024-2026 OmniFlow
+# Licença: MIT
+#
 
-set -euo pipefail
+# Reset de cores
+tput init 2>/dev/null || true
 
 # Configurações
+VERSION="8.3.0"
+PIX_KEY="04646947285"
 PORTAINER_URL="${PORTAINER_URL:-https://localhost:9443}"
 PORTAINER_API_KEY="${PORTAINER_API_KEY:-}"
 STACK_NAME="omniflow"
@@ -17,12 +28,27 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+MAGENTA='\033[0;35m'
+WHITE='\033[1;37m'
 NC='\033[0m'
 
 print_success() { echo -e "${GREEN}✓ $*${NC}"; }
 print_error() { echo -e "${RED}✗ $*${NC}"; }
 print_warning() { echo -e "${YELLOW}⚠ $*${NC}"; }
 print_info() { echo -e "${BLUE}ℹ $*${NC}"; }
+
+# Banner
+show_banner() {
+    echo -e "${CYAN}"
+    echo "╔══════════════════════════════════════════════════════════════════════════════╗"
+    echo "║                                                                              ║"
+    echo "║                    🐳 OmniFlow - Portainer Deploy                            ║"
+    echo "║                              Versão $VERSION                                    ║"
+    echo "║                                                                              ║"
+    echo "╚══════════════════════════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+}
 
 # Verificar dependências
 check_dependencies() {
@@ -33,7 +59,14 @@ check_dependencies() {
     
     if ! command -v jq &>/dev/null; then
         print_warning "jq não encontrado. Instalando..."
-        apt-get install -y jq 2>/dev/null || yum install -y jq
+        if command -v apt-get &>/dev/null; then
+            apt-get install -y jq 2>/dev/null
+        elif command -v yum &>/dev/null; then
+            yum install -y jq 2>/dev/null
+        else
+            print_error "Não foi possível instalar jq automaticamente"
+            exit 1
+        fi
     fi
 }
 
@@ -44,8 +77,10 @@ get_api_key() {
         return
     fi
     
-    read -p "Usuário do Portainer: " username
-    read -sp "Senha do Portainer: " password
+    echo -n "Usuário do Portainer: "
+    read username </dev/tty
+    echo -n "Senha do Portainer: "
+    read -s password </dev/tty
     echo ""
     
     local response
@@ -116,6 +151,12 @@ create_stack() {
     
     print_info "Criando stack ${stack_name}..."
     
+    # Verificar arquivo compose
+    if [[ ! -f "$compose_file" ]]; then
+        print_error "Arquivo não encontrado: $compose_file"
+        exit 1
+    fi
+    
     # Ler arquivo docker-compose
     local compose_content
     compose_content=$(cat "$compose_file")
@@ -152,6 +193,12 @@ update_stack() {
     local compose_file=$4
     
     print_info "Atualizando stack..."
+    
+    # Verificar arquivo compose
+    if [[ ! -f "$compose_file" ]]; then
+        print_error "Arquivo não encontrado: $compose_file"
+        exit 1
+    fi
     
     local compose_content
     compose_content=$(cat "$compose_file")
@@ -190,7 +237,11 @@ delete_stack() {
     curl -sk -X DELETE "${PORTAINER_URL}/api/stacks/${stack_id}?endpointId=${endpoint_id}" \
         -H "Authorization: Bearer ${api_key}"
     
-    print_success "Stack removida"
+    if [ $? -eq 0 ]; then
+        print_success "Stack removida"
+    else
+        print_error "Falha ao remover stack"
+    fi
 }
 
 # Mostrar status da stack
@@ -241,6 +292,7 @@ show_help() {
 main() {
     local command="${1:-deploy}"
     
+    show_banner
     check_dependencies
     
     case "$command" in
@@ -272,7 +324,8 @@ main() {
             ;;
         
         delete)
-            read -p "Tem certeza que deseja remover a stack? (s/N): " confirm
+            echo -n "Tem certeza que deseja remover a stack? (s/N): "
+            read confirm </dev/tty
             [[ "$confirm" =~ ^[Ss]$ ]] || exit 0
             
             local api_key
@@ -301,6 +354,13 @@ main() {
             exit 1
             ;;
     esac
+    
+    echo ""
+    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
+    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
+    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
+    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
+    echo ""
 }
 
 main "$@"

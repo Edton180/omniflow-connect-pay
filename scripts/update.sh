@@ -2,11 +2,13 @@
 
 # ╔══════════════════════════════════════════════════════════════════════════════╗
 # ║                                                                              ║
-# ║                    🔄 OmniFlow - Update Script v6.0                          ║
+# ║                    🔄 OmniFlow - Update Script v8.3.0                        ║
 # ║                                                                              ║
 # ║              Atualiza o OmniFlow para a versão mais recente                  ║
 # ║                                                                              ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
+#
+# NAO usar set -e - tratamento de erro manual para maior controle
 #
 # Autor: Edton180
 # Copyright: 2024-2026 OmniFlow
@@ -15,7 +17,8 @@
 # Uso: sudo bash update.sh
 #
 
-set -e
+# Reset de cores
+tput init 2>/dev/null || true
 
 # Cores
 RED='\033[0;31m'
@@ -29,9 +32,10 @@ NC='\033[0m'
 BOLD='\033[1m'
 
 # Variáveis
+VERSION="8.3.0"
+PIX_KEY="04646947285"
 APP_DIR="/opt/omniflow"
 BACKUP_DIR="/opt/omniflow-backups"
-PIX_KEY="04646947285"
 
 # Funções
 print_success() {
@@ -61,7 +65,7 @@ show_banner() {
     echo "╔══════════════════════════════════════════════════════════════════════════════╗"
     echo "║                                                                              ║"
     echo "║                    🔄 OmniFlow - Update Script                               ║"
-    echo "║                              Versão 6.0.0                                    ║"
+    echo "║                              Versão $VERSION                                    ║"
     echo "║                                                                              ║"
     echo "╚══════════════════════════════════════════════════════════════════════════════╝"
     echo -e "${NC}"
@@ -78,6 +82,15 @@ show_donation() {
     echo -e "${MAGENTA}│${NC}   ${WHITE}Sua doação ajuda a manter este projeto open source!${NC}"
     echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
     echo ""
+}
+
+# Verificar reboot pendente
+check_reboot_required() {
+    if [ -f /var/run/reboot-required ]; then
+        print_warning "Sistema precisa reiniciar antes de continuar!"
+        print_info "Execute: sudo reboot"
+        exit 1
+    fi
 }
 
 # Verificar root
@@ -117,7 +130,11 @@ create_backup() {
         --exclude='dist' \
         -C /opt omniflow 2>/dev/null || true
     
-    print_success "Backup criado: $BACKUP_DIR/$BACKUP_NAME.tar.gz"
+    if [ -f "$BACKUP_DIR/$BACKUP_NAME.tar.gz" ]; then
+        print_success "Backup criado: $BACKUP_DIR/$BACKUP_NAME.tar.gz"
+    else
+        print_warning "Falha ao criar backup, continuando..."
+    fi
 }
 
 # Atualizar código
@@ -132,6 +149,11 @@ update_code() {
     # Buscar atualizações
     git fetch origin
     
+    if [ $? -ne 0 ]; then
+        print_error "Falha ao buscar atualizações do repositório"
+        return 1
+    fi
+    
     # Obter branch atual
     CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
     
@@ -144,7 +166,12 @@ update_code() {
     else
         # Atualizar
         git pull origin $CURRENT_BRANCH
-        print_success "Código atualizado"
+        if [ $? -eq 0 ]; then
+            print_success "Código atualizado"
+        else
+            print_error "Falha ao atualizar código"
+            return 1
+        fi
     fi
 }
 
@@ -160,6 +187,9 @@ stop_containers() {
         docker-compose down 2>/dev/null || true
     fi
     
+    # Parar PM2 se estiver rodando
+    pm2 stop all 2>/dev/null || true
+    
     print_success "Containers parados"
 }
 
@@ -169,10 +199,26 @@ rebuild_containers() {
     
     cd $APP_DIR
     
+    # Instalar dependências
+    npm ci 2>/dev/null || npm install
+    
+    # Build da aplicação
+    npm run build
+    
+    if [ $? -ne 0 ]; then
+        print_error "Falha no build da aplicação"
+        return 1
+    fi
+    
     if docker compose version &> /dev/null; then
         docker compose up -d --build
     else
         docker-compose up -d --build
+    fi
+    
+    # Reiniciar PM2 se tiver ecosystem.config.js
+    if [ -f "ecosystem.config.js" ] && command -v pm2 &> /dev/null; then
+        pm2 restart ecosystem.config.js 2>/dev/null || pm2 start ecosystem.config.js
     fi
     
     print_success "Containers reconstruídos"
@@ -186,7 +232,19 @@ verify_update() {
     
     cd $APP_DIR
     
+    local success=false
+    
+    # Verificar Docker
     if docker compose ps 2>/dev/null | grep -q "Up" || docker-compose ps 2>/dev/null | grep -q "Up"; then
+        success=true
+    fi
+    
+    # Verificar PM2
+    if command -v pm2 &> /dev/null && pm2 list 2>/dev/null | grep -q "online"; then
+        success=true
+    fi
+    
+    if [ "$success" = true ]; then
         echo ""
         echo -e "${GREEN}══════════════════════════════════════════════════════════════════════════════${NC}"
         echo -e "${GREEN}                     ✅ ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!                    ${NC}"
@@ -198,6 +256,7 @@ verify_update() {
         echo -e "   ${YELLOW}Comandos úteis:${NC}"
         echo -e "   • Ver logs: ${WHITE}docker compose logs -f${NC}"
         echo -e "   • Status: ${WHITE}docker compose ps${NC}"
+        echo -e "   • PM2: ${WHITE}pm2 status${NC}"
         echo ""
         
         return 0
@@ -208,7 +267,7 @@ verify_update() {
         # Restaurar backup
         cd /opt
         rm -rf omniflow
-        tar -xzf "$BACKUP_DIR/$BACKUP_NAME.tar.gz"
+        tar -xzf "$BACKUP_DIR/$BACKUP_NAME.tar.gz" 2>/dev/null
         
         cd $APP_DIR
         if docker compose version &> /dev/null; then
@@ -228,13 +287,14 @@ cleanup_old_backups() {
     print_info "Limpando backups antigos (mantendo últimos 5)..."
     
     cd $BACKUP_DIR
-    ls -tp | grep -v '/$' | tail -n +6 | xargs -I {} rm -- {} 2>/dev/null || true
+    ls -tp | grep -v '/$' | tail -n +6 | xargs -r rm -- 2>/dev/null || true
 }
 
 # Main
 main() {
     show_banner
     check_root
+    check_reboot_required
     check_installation
     
     echo -e "${CYAN}Iniciando atualização do OmniFlow...${NC}"

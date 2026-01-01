@@ -1,9 +1,19 @@
 #!/bin/bash
 
-# ========================================
-# OmniFlow Diagnostic Script v1.0
-# Verifica problemas comuns de instalação
-# ========================================
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║                    OmniFlow Diagnostic Script v8.3.0                         ║
+# ║              Verifica problemas comuns de instalação                         ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+#
+# NAO usar set -e - tratamento de erro manual para maior controle
+#
+# Autor: Edton180
+# Copyright: 2024-2026 OmniFlow
+# Licença: MIT
+#
+
+# Reset de cores
+tput init 2>/dev/null || true
 
 # Cores
 RED='\033[0;31m'
@@ -11,12 +21,20 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 CYAN='\033[0;36m'
+MAGENTA='\033[0;35m'
+WHITE='\033[1;37m'
 NC='\033[0m'
 
+# Variáveis
+VERSION="8.3.0"
+PIX_KEY="04646947285"
+APP_DIR="/opt/omniflow"
+NODE_VERSION_REQUIRED="20"
+
 echo ""
-echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
-echo -e "${CYAN}       OmniFlow - Diagnóstico do Sistema v1.0${NC}"
-echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
+echo -e "${CYAN}═══════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${CYAN}                    OmniFlow - Diagnóstico do Sistema v$VERSION${NC}"
+echo -e "${CYAN}═══════════════════════════════════════════════════════════════════════════════${NC}"
 echo ""
 
 # Contadores
@@ -48,16 +66,23 @@ section() {
 }
 
 # ========================================
-# Verificações do Sistema
+# 1. Verificações do Sistema
 # ========================================
 
 section "1. Verificando Terminal e Interatividade"
+
+# Verificar reboot pendente
+if [ -f /var/run/reboot-required ]; then
+    fail "Sistema precisa reiniciar - execute: sudo reboot"
+else
+    pass "Nenhum reboot pendente"
+fi
 
 # TTY
 if [ -t 0 ]; then
     pass "TTY disponível (entrada interativa)"
 else
-    fail "TTY não disponível - scripts interativos podem falhar"
+    warn "TTY não disponível - scripts interativos podem falhar"
     info "Execute o script diretamente, não via pipe"
 fi
 
@@ -80,7 +105,7 @@ else
 fi
 
 # ========================================
-# Verificações do Sistema Operacional
+# 2. Sistema Operacional
 # ========================================
 
 section "2. Verificando Sistema Operacional"
@@ -91,7 +116,7 @@ if [[ -f /etc/os-release ]]; then
     pass "Sistema: $ID $VERSION_ID"
     
     case "$ID" in
-        ubuntu|debian|centos|rhel|fedora)
+        ubuntu|debian|centos|rhel|fedora|almalinux|rocky)
             pass "Sistema operacional suportado"
             ;;
         *)
@@ -111,17 +136,17 @@ else
 fi
 
 # ========================================
-# Verificações de Recursos
+# 3. Recursos do Sistema
 # ========================================
 
 section "3. Verificando Recursos do Sistema"
 
 # RAM
 TOTAL_RAM=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}' || echo "0")
-if [[ "$TOTAL_RAM" -ge 2048 ]]; then
-    pass "RAM: ${TOTAL_RAM}MB (mínimo 2GB)"
-elif [[ "$TOTAL_RAM" -ge 1024 ]]; then
-    warn "RAM: ${TOTAL_RAM}MB (pode ser insuficiente, recomendado 2GB)"
+if [[ "$TOTAL_RAM" -ge 4096 ]]; then
+    pass "RAM: ${TOTAL_RAM}MB (recomendado)"
+elif [[ "$TOTAL_RAM" -ge 2048 ]]; then
+    warn "RAM: ${TOTAL_RAM}MB (mínimo, recomendado 4GB+)"
 else
     fail "RAM insuficiente: ${TOTAL_RAM}MB (mínimo 2GB)"
 fi
@@ -138,23 +163,27 @@ fi
 
 # CPU
 CPU_CORES=$(nproc 2>/dev/null || echo "1")
-pass "CPUs: $CPU_CORES"
+if [[ "$CPU_CORES" -ge 2 ]]; then
+    pass "CPUs: $CPU_CORES"
+else
+    warn "CPUs: $CPU_CORES (recomendado 2+)"
+fi
 
 # ========================================
-# Verificações de Rede
+# 4. Conectividade de Rede
 # ========================================
 
 section "4. Verificando Conectividade de Rede"
 
 # Internet
-if ping -c 1 8.8.8.8 &> /dev/null; then
+if ping -c 1 -W 3 8.8.8.8 &> /dev/null; then
     pass "Conectividade com internet"
 else
     fail "Sem conectividade com internet"
 fi
 
 # DNS
-if ping -c 1 google.com &> /dev/null; then
+if ping -c 1 -W 3 google.com &> /dev/null; then
     pass "Resolução DNS funcionando"
 else
     warn "Possível problema com DNS"
@@ -168,7 +197,7 @@ for PORT in 80 443 22; do
 done
 
 # ========================================
-# Verificações de Software
+# 5. Software Instalado
 # ========================================
 
 section "5. Verificando Software Instalado"
@@ -201,10 +230,12 @@ fi
 if command -v node &> /dev/null; then
     NODE_VERSION=$(node -v)
     NODE_MAJOR=$(echo "$NODE_VERSION" | cut -d'v' -f2 | cut -d'.' -f1)
-    if [[ "$NODE_MAJOR" -ge 18 ]]; then
-        pass "Node.js: $NODE_VERSION"
+    if [[ "$NODE_MAJOR" -ge 20 ]]; then
+        pass "Node.js: $NODE_VERSION (recomendado)"
+    elif [[ "$NODE_MAJOR" -ge 18 ]]; then
+        warn "Node.js: $NODE_VERSION (recomendado v20+)"
     else
-        warn "Node.js desatualizado: $NODE_VERSION (recomendado v18+)"
+        fail "Node.js desatualizado: $NODE_VERSION (mínimo v18, recomendado v20)"
     fi
 else
     info "Node.js não instalado"
@@ -220,6 +251,14 @@ fi
 # PM2
 if command -v pm2 &> /dev/null; then
     pass "PM2: $(pm2 -v 2>/dev/null)"
+    
+    # Verificar processos PM2
+    PM2_PROCS=$(pm2 list 2>/dev/null | grep -c "online" || echo "0")
+    if [[ "$PM2_PROCS" -gt 0 ]]; then
+        pass "PM2: $PM2_PROCS processo(s) online"
+    else
+        info "PM2: nenhum processo online"
+    fi
 else
     info "PM2 não instalado"
 fi
@@ -244,13 +283,25 @@ else
     warn "Git não instalado"
 fi
 
+# build-essential / Development tools
+if command -v gcc &> /dev/null; then
+    pass "GCC: $(gcc --version | head -1 | awk '{print $4}')"
+else
+    warn "build-essential/gcc não instalado"
+fi
+
+# libvips (para processamento de imagens)
+if command -v vips &> /dev/null || ldconfig -p 2>/dev/null | grep -q libvips; then
+    pass "libvips instalado"
+else
+    info "libvips não instalado (opcional para processamento de imagens)"
+fi
+
 # ========================================
-# Verificações do OmniFlow
+# 6. Instalação OmniFlow
 # ========================================
 
 section "6. Verificando Instalação OmniFlow"
-
-APP_DIR="/opt/omniflow"
 
 if [[ -d "$APP_DIR" ]]; then
     pass "Diretório do app existe: $APP_DIR"
@@ -271,6 +322,13 @@ if [[ -d "$APP_DIR" ]]; then
         fi
     else
         warn "Arquivo .env não encontrado"
+    fi
+    
+    # ecosystem.config.js
+    if [[ -f "$APP_DIR/ecosystem.config.js" ]]; then
+        pass "ecosystem.config.js existe (PM2)"
+    else
+        info "ecosystem.config.js não encontrado"
     fi
     
     # node_modules
@@ -298,7 +356,7 @@ else
 fi
 
 # ========================================
-# Verificações de Containers
+# 7. Containers Docker
 # ========================================
 
 section "7. Verificando Containers Docker"
@@ -308,6 +366,7 @@ if command -v docker &> /dev/null && docker info &> /dev/null; then
     
     if [[ "$RUNNING_CONTAINERS" -gt 0 ]]; then
         pass "Containers rodando: $RUNNING_CONTAINERS"
+        echo ""
         docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null | head -10
     else
         info "Nenhum container rodando"
@@ -317,6 +376,29 @@ if command -v docker &> /dev/null && docker info &> /dev/null; then
     if docker ps --format "{{.Names}}" 2>/dev/null | grep -q "portainer"; then
         pass "Portainer está rodando"
     fi
+else
+    info "Docker não disponível para verificação"
+fi
+
+# ========================================
+# 8. Logs e Diretórios
+# ========================================
+
+section "8. Verificando Logs e Diretórios"
+
+# Log directory
+if [[ -d "/var/log/omniflow" ]]; then
+    pass "Diretório de logs: /var/log/omniflow"
+else
+    info "Diretório de logs não configurado"
+fi
+
+# Backup directory
+if [[ -d "/opt/omniflow-backups" ]]; then
+    BACKUP_COUNT=$(ls -1 /opt/omniflow-backups/*.tar.gz 2>/dev/null | wc -l || echo "0")
+    pass "Diretório de backups: /opt/omniflow-backups ($BACKUP_COUNT backups)"
+else
+    info "Diretório de backups não existe"
 fi
 
 # ========================================
@@ -327,7 +409,7 @@ section "Resumo do Diagnóstico"
 
 echo ""
 if [[ $ERRORS -eq 0 ]] && [[ $WARNINGS -eq 0 ]]; then
-    echo -e "${GREEN}✓ Sistema pronto para instalação!${NC}"
+    echo -e "${GREEN}✓ Sistema pronto para instalação/operação!${NC}"
 elif [[ $ERRORS -eq 0 ]]; then
     echo -e "${YELLOW}⚠ $WARNINGS aviso(s) encontrado(s) - instalação pode prosseguir${NC}"
 else
@@ -341,7 +423,15 @@ echo -e "${BLUE}Comandos úteis:${NC}"
 echo "  sudo bash scripts/auto-install.sh    # Instalar OmniFlow"
 echo "  docker-compose logs -f               # Ver logs dos containers"
 echo "  pm2 logs                             # Ver logs do PM2"
+echo "  pm2 status                           # Status dos processos"
 echo "  systemctl status nginx               # Status do Nginx"
+echo ""
+
+# Doação
+echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
+echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
+echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
+echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
 echo ""
 
 exit $ERRORS
