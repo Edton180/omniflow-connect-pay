@@ -1,6 +1,14 @@
+# ========================================
+# OmniFlow Connect Pay - Docker Compose v8.2.0
+# Inclui Redis para filas de webhooks
+# ========================================
+
 version: '3.8'
 
 services:
+  # ========================================
+  # Aplicação Principal
+  # ========================================
   omniflow:
     build:
       context: .
@@ -22,8 +30,11 @@ services:
       - webroot:/var/www/html
     networks:
       - omniflow-network
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -42,7 +53,40 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Certbot for SSL certificate management
+  # ========================================
+  # Redis (Filas de Webhooks)
+  # ========================================
+  redis:
+    image: redis:alpine
+    container_name: omniflow-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    networks:
+      - omniflow-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  # ========================================
+  # Certbot (SSL/Let's Encrypt)
+  # ========================================
   certbot:
     image: certbot/certbot:latest
     container_name: omniflow-certbot
@@ -53,7 +97,9 @@ services:
     profiles:
       - ssl
 
-  # Optional: Watchtower for automatic updates
+  # ========================================
+  # Watchtower (Atualizações Automáticas)
+  # ========================================
   watchtower:
     image: containrrr/watchtower
     container_name: omniflow-watchtower
@@ -66,6 +112,9 @@ services:
     profiles:
       - auto-update
 
+# ========================================
+# Volumes Persistentes
+# ========================================
 volumes:
   nginx-logs:
     driver: local
@@ -73,7 +122,12 @@ volumes:
     driver: local
   webroot:
     driver: local
+  redis-data:
+    driver: local
 
+# ========================================
+# Rede Isolada
+# ========================================
 networks:
   omniflow-network:
     driver: bridge
