@@ -1,6 +1,71 @@
 # Guia de Troubleshooting - OmniFlow
 
-## 🚨 Problemas Comuns e Soluções
+## 🔧 Diagnóstico Rápido
+
+Execute o script de diagnóstico para verificar problemas:
+
+```bash
+sudo bash scripts/diagnose.sh
+```
+
+---
+
+## 🚨 Problemas do Auto-Instalador
+
+### Menu em Loop / Tela Piscando
+
+**Sintomas:**
+- Menu se repete infinitamente
+- Texto sobreposto
+- Opções não funcionam
+- Tela fica piscando
+
+**Causas:**
+- Script executado via pipe (não interativo)
+- TTY não disponível
+- Bash muito antigo
+
+**Soluções:**
+
+```bash
+# ❌ Errado - via pipe
+curl -s URL | bash
+
+# ✅ Correto - baixar e executar
+curl -O https://url/auto-install.sh
+sudo bash auto-install.sh
+
+# Ou
+wget https://url/auto-install.sh
+sudo bash auto-install.sh
+```
+
+### "Command not found" ao digitar opção
+
+**Causa:** O script está lendo input incorretamente
+
+**Solução:**
+```bash
+# Verificar se está rodando de forma interativa
+[ -t 0 ] && echo "Interativo" || echo "Não interativo"
+
+# Executar diretamente
+sudo bash -x scripts/auto-install.sh  # Modo debug
+```
+
+### Permissões negadas
+
+**Solução:**
+```bash
+chmod +x scripts/auto-install.sh
+chmod +x scripts/install.sh
+chmod +x scripts/enhanced-auto-install.sh
+sudo bash scripts/auto-install.sh
+```
+
+---
+
+## 🌐 Problemas de Canal
 
 ### 1. Canal Não Conecta
 
@@ -13,7 +78,6 @@
 
 **A. Verificar Configuração Básica**
 ```sql
--- 1. Verificar se canal existe e está configurado
 SELECT 
   id, 
   name, 
@@ -25,98 +89,33 @@ FROM channels
 WHERE tenant_id = 'SEU_TENANT_ID';
 ```
 
-**Checklist**:
-- [ ] `type` está correto? (telegram, waba, evolution, baileys)
+**Checklist:**
+- [ ] `type` está correto? (telegram, waba)
 - [ ] `config` contém as credenciais necessárias?
 - [ ] `credentials_encrypted` está preenchido (se aplicável)?
 
-**B. Verificar Channel Config**
-```sql
-SELECT 
-  config_type,
-  api_url,
-  api_key_encrypted,
-  config,
-  is_active
-FROM channel_configs
-WHERE tenant_id = 'SEU_TENANT_ID'
-AND config_type = 'telegram'; -- ou outro tipo
-```
+**B. Testar Conectividade da API**
 
-**Checklist**:
-- [ ] `is_active = true`?
-- [ ] `api_url` correto (para Evolution)?
-- [ ] `api_key_encrypted` preenchido?
-
-**C. Testar Conectividade da API**
-
-*Para Telegram*:
+*Para Telegram:*
 ```bash
-# Testar bot token
 curl https://api.telegram.org/bot<SEU_TOKEN>/getMe
-
-# Resposta esperada:
-{
-  "ok": true,
-  "result": {
-    "id": 123456789,
-    "is_bot": true,
-    "first_name": "Bot Name",
-    "username": "bot_username"
-  }
-}
 ```
 
-*Para Evolution API*:
+*Para WABA:*
 ```bash
-# Testar conexão
-curl https://sua-evolution.com/instance/connectionState/instance-name \
-  -H "apikey: SUA_API_KEY"
-
-# Resposta esperada:
-{
-  "state": "open", # ou "close" se desconectado
-  "statusReason": "connected"
-}
-```
-
-*Para WABA*:
-```bash
-# Testar token
 curl https://graph.facebook.com/v18.0/me \
   -H "Authorization: Bearer SEU_TOKEN"
-
-# Resposta esperada:
-{
-  "id": "123456789012345",
-  "name": "Business Name"
-}
 ```
 
-**D. Verificar Webhook**
-
+**C. Verificar Webhook**
 ```bash
-# Telegram
 curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo
-
-# Resposta esperada:
-{
-  "ok": true,
-  "result": {
-    "url": "https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/telegram-webhook",
-    "has_custom_certificate": false,
-    "pending_update_count": 0,
-    "last_error_date": 0, # Se > 0, há erro!
-    "last_error_message": "" # Ver mensagem de erro aqui
-  }
-}
 ```
 
-**Soluções**:
-
+**Soluções:**
 1. **Token Inválido**: Recriar bot no BotFather (Telegram) ou gerar novo token
 2. **Webhook com Erro**: Reconfigurar usando `/telegram-auto-webhook`
-3. **API Desconectada**: Reconectar instância (Evolution) ou escanear QR Code (Baileys)
+3. **API Desconectada**: Reconectar instância
 
 ---
 
@@ -127,105 +126,42 @@ curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo
 - Contatos não são criados
 - Tickets não são gerados
 
-#### Diagnóstico Passo a Passo
+#### Diagnóstico
 
 **A. Verificar Logs da Edge Function**
-
 1. Acesse: Lovable → Backend → Edge Functions
 2. Selecione: `telegram-webhook` (ou outro)
 3. Verifique erros nos logs recentes
 
-**Erros Comuns**:
+**Erros Comuns:**
 ```
 ❌ "Failed to insert contact" → RLS bloqueando
 ❌ "Tenant not found" → tenant_id incorreto
 ❌ "Channel not found" → Canal desativado
 ```
 
-**B. Testar Webhook Manualmente**
-
-```bash
-# Simular mensagem do Telegram
-curl -X POST https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/telegram-webhook \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": {
-      "message_id": 1,
-      "from": {
-        "id": 123456789,
-        "first_name": "Teste",
-        "username": "teste"
-      },
-      "chat": {
-        "id": 123456789,
-        "type": "private"
-      },
-      "text": "Mensagem de teste"
-    }
-  }'
-
-# Resposta esperada:
-{"ok": true}
-```
-
-**C. Verificar RLS Policies**
-
+**B. Verificar RLS Policies**
 ```sql
--- Testar se pode criar contato
-INSERT INTO contacts (tenant_id, name, phone)
-VALUES ('SEU_TENANT_ID', 'Teste', '+5511999999999');
-
--- Se erro "new row violates row-level security policy"
--- → RLS está bloqueando
-
--- Verificar policies
 SELECT 
   schemaname,
   tablename,
   policyname,
-  permissive,
-  roles,
   cmd,
   qual
 FROM pg_policies
 WHERE tablename IN ('contacts', 'tickets', 'messages');
 ```
 
-**D. Verificar se Contato Foi Criado**
-
-```sql
--- Buscar contatos recentes
-SELECT * FROM contacts 
-WHERE created_at > NOW() - INTERVAL '1 hour'
-ORDER BY created_at DESC;
-
--- Buscar por phone específico
-SELECT * FROM contacts 
-WHERE phone LIKE '%999999999%';
-
--- Buscar por metadata (Telegram)
-SELECT * FROM contacts 
-WHERE metadata->>'telegram_chat_id' = '123456789';
-```
-
-**Soluções**:
-
-1. **RLS Bloqueando**: 
-   - Verificar se usuário tem `tenant_id` correto
-   - Adicionar policy para service role key
-
-2. **Tenant ID Incorreto**:
-   - Atualizar `tenant_id` do canal
-   - Verificar relacionamento com usuário
-
-3. **Canal Inativo**:
+**Soluções:**
+1. **RLS Bloqueando**: Verificar se usuário tem `tenant_id` correto
+2. **Canal Inativo**:
    ```sql
-   UPDATE channels 
-   SET status = 'active' 
-   WHERE id = 'CANAL_ID';
+   UPDATE channels SET status = 'active' WHERE id = 'CANAL_ID';
    ```
 
 ---
+
+## 💳 Problemas de Pagamento
 
 ### 3. Pagamentos Não Processam
 
@@ -234,117 +170,37 @@ WHERE metadata->>'telegram_chat_id' = '123456789';
 - Invoice fica "pending" eternamente
 - Assinatura não ativa após pagamento
 
-#### Diagnóstico Passo a Passo
+#### Diagnóstico
 
-**A. Verificar se Webhook Está Registrado**
+**A. Verificar Secrets Configurados**
+Acesse: Lovable → Backend → Secrets
 
-*Stripe*:
+Secrets necessários:
+- `STRIPE_WEBHOOK_SECRET`
+- `MERCADOPAGO_WEBHOOK_SECRET`
+- `ASAAS_WEBHOOK_TOKEN`
+
+**B. Testar Webhook Manualmente**
 ```bash
-# Listar webhooks
-curl https://api.stripe.com/v1/webhook_endpoints \
-  -u sk_live_...:
-
-# Verificar eventos
-curl https://api.stripe.com/v1/events?limit=10 \
-  -u sk_live_...:
-```
-
-*Mercado Pago*:
-```bash
-# Verificar configuração IPN
-curl https://api.mercadopago.com/v1/payment_methods \
-  -H "Authorization: Bearer APP_USR-..."
-```
-
-**B. Verificar Secrets Configurados**
-
-```sql
--- No Supabase, verificar secrets
--- Lovable → Backend → Secrets
-
--- Secrets necessários:
--- STRIPE_WEBHOOK_SECRET
--- MERCADOPAGO_WEBHOOK_SECRET
--- ASAAS_WEBHOOK_TOKEN
--- INFINITEPAY_WEBHOOK_SECRET
-```
-
-**C. Testar Webhook Localmente**
-
-```bash
-# Stripe
 curl -X POST https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/stripe-webhook \
   -H "Content-Type: application/json" \
-  -H "stripe-signature: test" \
-  -d '{
-    "type": "checkout.session.completed",
-    "data": {
-      "object": {
-        "id": "cs_test_123",
-        "payment_status": "paid",
-        "metadata": {
-          "tenant_id": "SEU_TENANT_ID",
-          "invoice_id": "INVOICE_ID"
-        }
-      }
-    }
-  }'
+  -d '{"type": "test"}'
 ```
 
-**D. Verificar Logs do Webhook**
-
-1. Acesse: Lovable → Backend → Edge Functions
-2. Selecione: `stripe-webhook` (ou outro)
-3. Procure por:
-   - Eventos recebidos
-   - Erros de validação
-   - Problemas de banco
-
-**E. Verificar Invoice e Subscription**
-
+**C. Verificar Invoice**
 ```sql
--- Buscar invoices recentes
 SELECT 
   i.*,
-  s.status as subscription_status,
-  t.name as tenant_name
+  s.status as subscription_status
 FROM invoices i
 LEFT JOIN subscriptions s ON i.subscription_id = s.id
-LEFT JOIN tenants t ON i.tenant_id = t.id
 WHERE i.created_at > NOW() - INTERVAL '7 days'
 ORDER BY i.created_at DESC;
-
--- Verificar se metadata está correta
-SELECT 
-  id,
-  status,
-  amount,
-  metadata
-FROM invoices
-WHERE id = 'INVOICE_ID';
 ```
 
-**Soluções**:
-
-1. **Webhook Não Registrado**:
-   - Registrar no dashboard do gateway
-   - Usar URL completa: `https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/[gateway]-webhook`
-
-2. **Assinatura Inválida**:
-   ```bash
-   # Testar assinatura manualmente (Stripe)
-   stripe listen --forward-to localhost:54321/functions/v1/stripe-webhook
-   ```
-
-3. **Metadata Faltando**:
-   - Sempre incluir `tenant_id` e `invoice_id` ao criar pagamento
-   - Verificar se gateway suporta metadata
-
-4. **Invoice Não Atualiza**:
-   ```sql
-   -- Processar manualmente
-   SELECT process_invoice_payment('INVOICE_ID');
-   ```
+**Soluções:**
+1. **Webhook Não Registrado**: Registrar no dashboard do gateway
+2. **Assinatura Inválida**: Verificar secret no Supabase
 
 ---
 
@@ -352,47 +208,27 @@ WHERE id = 'INVOICE_ID';
 
 #### Sintomas
 - Assinatura expira mas não gera nova invoice
-- Cron job não roda
 - Status não muda de "active" para "expired"
 
-#### Diagnóstico Passo a Passo
+#### Diagnóstico
 
 **A. Verificar Cron Job**
-
 ```sql
--- Listar cron jobs
 SELECT * FROM cron.job;
-
--- Deve ter:
--- Nome: check-expired-subscriptions-daily
--- Schedule: 0 0 * * * (todo dia à meia-noite)
--- Command: http_post para check-expired-subscriptions function
 ```
 
-**B. Verificar Edge Function Logs**
-
-1. Acesse: Lovable → Backend → Edge Functions
-2. Selecione: `check-expired-subscriptions`
-3. Verifique última execução
-
-**C. Rodar Manualmente**
-
+**B. Rodar Manualmente**
 ```bash
-# Invocar function manualmente
 curl -X POST https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/check-expired-subscriptions \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlmc2VlZXh3YWZ6bWV6dWZ3ZHhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk4NTk2OTIsImV4cCI6MjA3NTQzNTY5Mn0.JGLZs1_NyLyurkJWLd6DnwYEXMQ7ZZ6qWpl9uB9Pz_4" \
-  -H "Content-Type: application/json"
+  -H "Authorization: Bearer SEU_TOKEN"
 ```
 
-**D. Verificar Assinaturas Expiradas**
-
+**C. Verificar Assinaturas Expiradas**
 ```sql
--- Buscar assinaturas que deveriam renovar
 SELECT 
   s.*,
   t.name as tenant_name,
-  p.name as plan_name,
-  p.billing_period
+  p.name as plan_name
 FROM subscriptions s
 JOIN tenants t ON s.tenant_id = t.id
 JOIN plans p ON s.plan_id = p.id
@@ -400,51 +236,89 @@ WHERE s.expires_at <= NOW()
 AND s.status = 'active';
 ```
 
-**E. Verificar se Gateway Está Configurado**
+---
 
-```sql
--- Tenant precisa ter gateway ativo
-SELECT 
-  pg.*,
-  t.name as tenant_name
-FROM payment_gateways pg
-JOIN tenants t ON pg.tenant_id = t.id
-WHERE pg.is_active = true;
+## 🐳 Problemas do Docker
+
+### Container não inicia
+
+```bash
+# Ver logs
+docker-compose logs -f
+
+# Reiniciar tudo
+docker-compose down
+docker-compose up -d --build
+
+# Verificar uso de recursos
+docker stats
 ```
 
-**Soluções**:
+### Porta já em uso
 
-1. **Cron Não Configurado**:
-   ```sql
-   -- Criar cron job
-   SELECT cron.schedule(
-     'check-expired-subscriptions-daily',
-     '0 0 * * *',
-     $$
-     SELECT net.http_post(
-       url:='https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/check-expired-subscriptions',
-       headers:='{"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlmc2VlZXh3YWZ6bWV6dWZ3ZHhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk4NTk2OTIsImV4cCI6MjA3NTQzNTY5Mn0.JGLZs1_NyLyurkJWLd6DnwYEXMQ7ZZ6qWpl9uB9Pz_4"}'::jsonb
-     ) as request_id;
-     $$
-   );
-   ```
+```bash
+# Encontrar processo na porta
+sudo lsof -i :80
+sudo lsof -i :443
 
-2. **Gateway Não Configurado**:
-   - Configurar gateway de pagamento em `/payments`
-   - Ativar gateway para o tenant
+# Parar Nginx se necessário
+sudo systemctl stop nginx
+```
 
-3. **Trigger Não Dispara**:
-   ```sql
-   -- Verificar se trigger existe
-   SELECT * FROM pg_trigger WHERE tgname = 'trigger_check_subscription_expiry';
-   ```
+### Falta de espaço em disco
 
-4. **Processar Manualmente**:
-   ```sql
-   -- Gerar invoice manualmente
-   INSERT INTO invoices (tenant_id, subscription_id, amount, currency, due_date, status, description)
-   VALUES ('TENANT_ID', 'SUBSCRIPTION_ID', 99.90, 'BRL', NOW() + INTERVAL '30 days', 'pending', 'Renovação manual');
-   ```
+```bash
+# Limpar imagens não usadas
+docker system prune -af
+
+# Limpar volumes órfãos
+docker volume prune -f
+```
+
+---
+
+## 🌍 Problemas de Nginx
+
+### Nginx não inicia
+
+```bash
+# Verificar configuração
+sudo nginx -t
+
+# Ver logs de erro
+sudo tail -f /var/log/nginx/error.log
+
+# Reiniciar
+sudo systemctl restart nginx
+```
+
+### 502 Bad Gateway
+
+**Causa:** Backend não está rodando
+
+```bash
+# Verificar processos PM2
+pm2 list
+
+# Verificar containers
+docker-compose ps
+
+# Reiniciar aplicação
+pm2 restart all
+```
+
+### SSL não funciona
+
+```bash
+# Renovar certificado
+sudo certbot renew
+
+# Verificar certificado
+sudo certbot certificates
+
+# Reinstalar SSL
+sudo certbot --nginx -d seu-dominio.com
+```
 
 ---
 
@@ -464,61 +338,71 @@ SELECT * FROM tickets ORDER BY created_at DESC LIMIT 10;
 
 -- Últimas invoices
 SELECT * FROM invoices ORDER BY created_at DESC LIMIT 10;
-
--- Últimos pagamentos
-SELECT * FROM payments ORDER BY created_at DESC LIMIT 10;
 ```
 
 ### Estatísticas
 
 ```sql
 -- Canais por status
-SELECT type, status, COUNT(*) 
-FROM channels 
-GROUP BY type, status;
+SELECT type, status, COUNT(*) FROM channels GROUP BY type, status;
 
 -- Tickets por status
-SELECT status, COUNT(*) 
-FROM tickets 
-GROUP BY status;
+SELECT status, COUNT(*) FROM tickets GROUP BY status;
 
 -- Invoices por status
-SELECT status, COUNT(*), SUM(amount) 
-FROM invoices 
-GROUP BY status;
+SELECT status, COUNT(*), SUM(amount) FROM invoices GROUP BY status;
 ```
 
-### Limpar Dados de Teste
+### Verificar Logs
 
-```sql
--- CUIDADO: Apenas em desenvolvimento!
+```bash
+# Logs do PM2
+pm2 logs
 
--- Deletar mensagens de teste
-DELETE FROM messages WHERE content LIKE '%teste%';
+# Logs do Nginx
+sudo tail -f /var/log/nginx/access.log
+sudo tail -f /var/log/nginx/error.log
 
--- Deletar contatos de teste
-DELETE FROM contacts WHERE name LIKE '%Teste%';
+# Logs do Docker
+docker-compose logs -f --tail=100
 
--- Deletar tickets de teste
-DELETE FROM tickets WHERE id IN (
-  SELECT t.id FROM tickets t
-  JOIN contacts c ON t.contact_id = c.id
-  WHERE c.name LIKE '%Teste%'
-);
+# Logs do sistema
+sudo journalctl -u nginx -f
 ```
 
 ---
 
-## 🆘 Quando Pedir Ajuda
+## 🔄 Reiniciar Serviços
 
-Se após seguir este guia o problema persistir, colete estas informações:
+```bash
+# Reiniciar tudo
+sudo systemctl restart nginx
+pm2 restart all
+docker-compose restart
 
-1. **Logs da Edge Function**: Screenshots ou texto dos logs
-2. **Query do Banco**: Resultado das queries de diagnóstico
-3. **Configuração**: JSON do `config` do canal/gateway
-4. **Erro Específico**: Mensagem de erro completa
-5. **Passos para Reproduzir**: Como gerar o problema novamente
+# Parar tudo
+pm2 stop all
+docker-compose down
+sudo systemctl stop nginx
+
+# Iniciar tudo
+sudo systemctl start nginx
+pm2 start all
+docker-compose up -d
+```
 
 ---
 
-**Última Atualização**: 2025-10-21
+## 📞 Suporte
+
+Se os problemas persistirem:
+
+1. Execute o diagnóstico: `sudo bash scripts/diagnose.sh`
+2. Colete os logs relevantes
+3. Abra uma issue no GitHub com:
+   - Descrição do problema
+   - Passos para reproduzir
+   - Logs de erro
+   - Resultado do diagnóstico
+
+**Documentação Completa:** [INSTALLATION.md](./INSTALLATION.md)
