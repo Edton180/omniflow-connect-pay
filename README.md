@@ -4,9 +4,25 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-6.0.0-green.svg)](CHANGELOG.md)
+[![Installer](https://img.shields.io/badge/Installer-v6.0.0-blue.svg)](scripts/auto-install.sh)
 
 Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook) e gestão de tickets.
+
+---
+
+## 💝 Apoie o Projeto
+
+Se este projeto foi útil para você, considere fazer uma doação:
+
+```
+┌──────────────────────────────────────────────────┐
+│  🔑 Pix: 04646947285 (CPF)                       │
+│  Qualquer valor ajuda a manter o projeto vivo!  │
+└──────────────────────────────────────────────────┘
+```
+
+---
 
 ## ✨ Features Principais
 
@@ -93,7 +109,59 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 - **Multi-stage builds**
 - **Health checks**
 
-## 📦 Instalação
+---
+
+## 📦 Instalação Rápida
+
+### 🚀 Instalador Automático v6.0 (Recomendado)
+
+O OmniFlow possui um instalador profissional que detecta e instala **TODAS** as dependências automaticamente:
+
+```bash
+# Método 1: Uma linha (Recomendado)
+curl -sSL https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh | sudo bash
+
+# Método 2: Download e execução
+wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+sudo bash auto-install.sh
+
+# Método 3: Modo não-interativo
+curl -sSL URL/auto-install.sh | sudo bash -s -- --mode vps --domain meusite.com --email admin@meusite.com --ssl
+```
+
+### ✅ O que o instalador v6.0 faz automaticamente:
+
+| Dependência | Ubuntu/Debian | CentOS/RHEL | Fedora | macOS |
+|-------------|---------------|-------------|--------|-------|
+| **Git** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
+| **Node.js 18** | ✅ NodeSource | ✅ NodeSource | ✅ NodeSource | ✅ Homebrew |
+| **Docker** | ✅ docker.io | ✅ docker-ce | ✅ docker-ce | ✅ Docker Desktop |
+| **Docker Compose** | ✅ v2.20+ | ✅ v2.20+ | ✅ v2.20+ | ✅ Incluído |
+| **Nginx** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
+| **Certbot** | ✅ apt | ✅ epel | ✅ dnf | ✅ brew |
+
+### 📋 Modos de Instalação
+
+| Modo | Descrição | Uso |
+|------|-----------|-----|
+| **1. VPS** | Instalação completa em servidor | Produção |
+| **2. Portainer** | Apenas Portainer + Docker | Gerenciamento |
+| **3. Docker Compose** | Apenas containers | Staging |
+| **4. cPanel** | Guia para hospedagem compartilhada | Shared hosting |
+| **5. Localhost** | Desenvolvimento local | Desenvolvimento |
+| **6. VirtualBox** | Máquina virtual | Testes |
+
+### 🎛️ Argumentos CLI
+
+```bash
+--mode [vps|portainer|docker|cpanel|localhost|virtualbox]  # Modo de instalação
+--domain DOMAIN          # Domínio para configuração
+--email EMAIL            # Email para SSL Let's Encrypt
+--ssl                    # Instalar certificado SSL
+--portainer              # Incluir Portainer
+--repo URL               # URL do repositório Git
+--help                   # Mostrar ajuda
+```
 
 ### 📚 Guias Completos de Instalação
 
@@ -102,39 +170,15 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 - **[MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)** - Instalação em cPanel
 - **[MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)** - Instalação em VirtualBox
 
-### Opção 1: Lovable (Recomendado para Desenvolvimento)
+---
+
+## 🔧 Outras Opções de Instalação
+
+### Opção 1: Lovable (Desenvolvimento)
 
 O OmniFlow usa Lovable Cloud como backend, que já inclui banco de dados, autenticação, storage e edge functions.
 
-### Opção 2: Script Automático (Produção VPS)
-
-```bash
-# Método 1: Via pipe (recomendado)
-curl -sSL https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh | sudo bash
-
-# Método 2: Download e execução separados
-wget -O install.sh https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
-sudo bash install.sh
-
-# Método 3: Modo não-interativo com argumentos
-curl -sSL URL/auto-install.sh | sudo bash -s -- --mode vps --domain meusite.com --email admin@meusite.com --ssl
-```
-
-**Argumentos CLI disponíveis:**
-- `--mode [vps|portainer|docker|cpanel|localhost|virtualbox]` - Modo de instalação
-- `--domain DOMAIN` - Domínio para configuração
-- `--email EMAIL` - Email para certificados SSL
-- `--ssl` - Instalar certificado SSL
-- `--portainer` - Instalar Portainer
-- `--help` - Ver todas as opções
-
-O script irá:
-- Instalar Docker e Docker Compose
-- Clonar o repositório
-- Configurar variáveis de ambiente
-- Build e iniciar a aplicação
-
-### Opção 3: Docker Compose Manual
+### Opção 2: Docker Compose Manual
 
 ```bash
 # 1. Clone o repositório
@@ -152,7 +196,7 @@ docker-compose up -d --build
 docker-compose ps
 ```
 
-### Opção 4: Desenvolvimento Local
+### Opção 3: Desenvolvimento Local
 
 ```bash
 # 1. Clone o repositório
@@ -168,6 +212,8 @@ cp .env.example .env
 # 4. Execute em modo desenvolvimento
 npm run dev
 ```
+
+---
 
 ## 🔧 Configuração
 
@@ -196,6 +242,8 @@ NODE_ENV=production
    - Configurar planos e preços
    - Personalizar a landing page
    - Gerenciar gateways de pagamento
+
+---
 
 ## 🚀 Deploy
 
@@ -227,6 +275,8 @@ docker-compose logs -f
 docker-compose down
 ```
 
+---
+
 ## 📚 Documentação
 
 ### 📖 Manual do Usuário
@@ -239,6 +289,7 @@ docker-compose down
 - **[MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)** - Instalação em cPanel
 - **[MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)** - Instalação em VirtualBox
 - **[SUPER_ADMIN_SETUP.md](SUPER_ADMIN_SETUP.md)** - Configuração Super Admin
+- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - 🔧 Solução de problemas
 
 ### 📋 Referência Técnica
 - **[PAGES_DOCUMENTATION.md](PAGES_DOCUMENTATION.md)** - Documentação de todas as páginas
@@ -278,11 +329,20 @@ omniflow/
 ├── supabase/               # Configuração Supabase
 │   └── functions/          # Edge Functions
 ├── scripts/                # Scripts de deploy/manutenção
+│   ├── auto-install.sh     # Instalador automático v6.0
+│   ├── bootstrap.sh        # Bootstrap script
+│   ├── install.sh          # Instalador simples
+│   ├── update.sh           # Script de atualização
+│   ├── backup.sh           # Script de backup
+│   ├── restore.sh          # Script de restauração
+│   └── diagnose.sh         # Script de diagnóstico
 ├── Dockerfile              # Docker image
 ├── docker-compose.yml      # Orquestração
 ├── nginx.conf              # Nginx config
 └── INSTALLATION.md         # Documentação de instalação
 ```
+
+---
 
 ## 🔐 Segurança
 
@@ -294,6 +354,8 @@ omniflow/
 - **Rate limiting** configurado no Nginx
 - **Logs de Auditoria** para rastreamento
 
+---
+
 ## 📈 Performance
 
 - Build otimizado com **Vite**
@@ -302,6 +364,8 @@ omniflow/
 - Compressão **Gzip/Brotli**
 - Cache de assets estáticos
 - **Realtime** otimizado
+
+---
 
 ## 🛠️ Comandos Úteis
 
@@ -317,10 +381,18 @@ docker-compose down      # Parar e remover containers
 docker-compose logs -f   # Ver logs em tempo real
 docker-compose restart   # Reiniciar serviços
 
-# Manutenção (Produção)
+# Manutenção (Produção - após instalação v6.0)
+omniflow-update          # Atualizar aplicação
+omniflow-backup          # Criar backup
+omniflow-health          # Verificar saúde do sistema
+
+# Manutenção (Scripts manuais)
 ./scripts/update.sh      # Atualizar aplicação
 ./scripts/backup.sh      # Criar backup
+./scripts/diagnose.sh    # Diagnosticar problemas
 ```
+
+---
 
 ## 🤝 Contribuindo
 
@@ -332,6 +404,8 @@ Contribuições são bem-vindas! Por favor, leia nosso [Guia de Contribuição](
 4. Push para a branch (`git push origin feature/NovaFeature`)
 5. Abra um Pull Request
 
+---
+
 ## 🗺️ Roadmap
 
 - [ ] **Automações Avançadas**: Workflows customizáveis
@@ -342,27 +416,57 @@ Contribuições são bem-vindas! Por favor, leia nosso [Guia de Contribuição](
 - [ ] **Reports**: Relatórios avançados e exportação
 - [ ] **ERP Integration**: Integração com ERPs
 
+---
+
 ## 🆘 Suporte
 
 - 📚 [Documentação Completa](INSTALLATION.md)
+- 🔧 [Troubleshooting](TROUBLESHOOTING.md)
 - 🐛 [Reportar Bug](https://github.com/Edton180/omniflow-connect-pay/issues)
 - 💡 [Solicitar Feature](https://github.com/Edton180/omniflow-connect-pay/issues)
+
+---
 
 ## 📄 Licença
 
 Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+⚠️ **Aviso Legal**: O uso comercial sem licença, redistribuição sem autorização, remoção de créditos ou engenharia reversa são proibidos.
+
+---
+
+## 💝 Apoie o Projeto
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│    ████████████████████████████████████████████████████████████████████    │
+│    ██                                                              ██      │
+│    ██   🔑 PIX: 04646947285 (CPF)                                  ██      │
+│    ██                                                              ██      │
+│    ██   Sua doação ajuda a manter este projeto open source!        ██      │
+│    ██                                                              ██      │
+│    ████████████████████████████████████████████████████████████████████    │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
 
 ## 🙏 Agradecimentos
 
 - [Lovable](https://lovable.dev) - Plataforma de desenvolvimento
 - [shadcn/ui](https://ui.shadcn.com) - Component library
 - [Tailwind CSS](https://tailwindcss.com) - CSS framework
+- A todos os contribuidores e apoiadores!
 
 ---
 
-**Desenvolvido com ❤️ para revolucionar o atendimento ao cliente**
+**Desenvolvido com ❤️ por [Edton180](https://github.com/Edton180)**
 
-**Status do Projeto**: ✅ Versão 1.0.0 - Pronto para Produção
+**© 2024-2026 OmniFlow. Todos os direitos reservados.**
+
+**Status do Projeto**: ✅ Versão 6.0.0 - Pronto para Produção
 
 - ✅ Fase 1: Fundação Multi-tenant
 - ✅ Fase 2: Sistema de Atendimento
@@ -370,3 +474,4 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 - ✅ Fase 4: Pagamentos
 - ✅ Fase 5: Marca Branca
 - ✅ Fase 6: Deploy e Infraestrutura
+- ✅ Fase 7: Instalador Profissional v6.0
