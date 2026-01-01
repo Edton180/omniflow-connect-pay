@@ -1,20 +1,17 @@
 #!/bin/bash
-#===============================================================================
-# OmniFlow Connect Pay - Bootstrap v8.2.0
-# Script de inicialização que baixa e executa o instalador principal
-# Copyright © 2024-2026 - Todos os direitos reservados
-#===============================================================================
+# ============================================================================
+# OmniFlow Connect Pay - One-Liner Bootstrap v8.3.0
+# Copyright 2024-2026 - Todos os direitos reservados
+# Uso: curl -fsSL URL | sudo bash
+# ============================================================================
 
-set -e
-
-# Configuração
-VERSION="8.2.0"
+# IMPORTANTE: NÃO usar set -e
+VERSION="8.3.0"
 REPO_URL="https://raw.githubusercontent.com/aginfranco/omniflow-connect-pay/main"
-INSTALLER_SCRIPT="scripts/auto-install.sh"
-TEMP_FILE="/tmp/omniflow-install-$$.sh"
+INSTALL_SCRIPT="scripts/auto-install.sh"
+TMP_FILE="/tmp/omniflow-auto-install.sh"
 MAX_RETRIES=3
 
-# Cores
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -22,89 +19,56 @@ CYAN='\033[0;36m'
 WHITE='\033[1;37m'
 NC='\033[0m'
 
-#===============================================================================
-# AVISO LEGAL
-#===============================================================================
+tput init 2>/dev/null || true
 
 show_license_warning() {
-    echo -e "\n    ${RED}╔════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${RED}║${NC}                   ${WHITE}AVISO LEGAL IMPORTANTE${NC}                       ${RED}║${NC}"
-    echo -e "    ${RED}╠════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "    ${RED}║${NC}  Este software é protegido por direitos autorais.             ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  ${YELLOW}É PROIBIDO:${NC}                                                  ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  • Uso comercial sem licença válida                            ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  • Distribuição não autorizada (pirataria)                     ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  • Modificação para remoção de créditos                        ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  Violações sujeitas à Lei 9.609/98.                            ${RED}║${NC}"
-    echo -e "    ${RED}║${NC}  ${WHITE}Copyright © 2024-2026 - Todos os direitos reservados${NC}          ${RED}║${NC}"
-    echo -e "    ${RED}╚════════════════════════════════════════════════════════════════╝${NC}\n"
+    echo ""
+    echo -e "    ${RED}╔══════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${RED}║${NC}          ${YELLOW}⚠️  AVISO LEGAL - Lei 9.609/98 ⚠️${NC}                     ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  Software proprietário. Pirataria é crime.                       ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  © 2024-2026 OmniFlow Connect Pay - Todos os direitos reservados ${RED}║${NC}"
+    echo -e "    ${RED}╚══════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
 }
 
 show_donation() {
-    echo -e "\n    ${GREEN}╔════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}                   ${WHITE}APOIE O PROJETO OMNIFLOW${NC}                     ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "    ${GREEN}║${NC}  ${CYAN}PIX (CPF): 04646947285${NC}                                        ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}       █▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█                                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}       █ ███ █ █▄▄▄█ █ ███ █                                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}       █ ▀▀▀ █ ▀▀▀▀▀ █ ▀▀▀ █                                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀ █ █ █ ▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}  ${YELLOW}Qualquer valor ajuda!${NC}                                        ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╚════════════════════════════════════════════════════════════════╝${NC}\n"
+    echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${GREEN}║${NC}  ${YELLOW}💝 APOIE:${NC} ${CYAN}PIX (CPF):${NC} ${WHITE}04646947285${NC}                              ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
 }
-
-#===============================================================================
-# FUNÇÕES
-#===============================================================================
 
 print_banner() {
     clear
-    echo -e "${CYAN}"
-    echo '    ╔═══════════════════════════════════════════════════════════════╗'
-    echo '    ║     ██████╗ ███╗   ███╗███╗   ██╗██╗███████╗██╗      ██████╗  ║'
-    echo '    ║    ██╔═══██╗████╗ ████║████╗  ██║██║██╔════╝██║     ██╔═══██╗ ║'
-    echo '    ║    ██║   ██║██╔████╔██║██╔██╗ ██║██║█████╗  ██║     ██║   ██║ ║'
-    echo '    ║    ██║   ██║██║╚██╔╝██║██║╚██╗██║██║██╔══╝  ██║     ██║   ██║ ║'
-    echo '    ║    ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝ ║'
-    echo '    ║     ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝ ╚═════╝  ║'
-    echo '    ║              CONNECT PAY - Bootstrap v8.2.0                   ║'
-    echo '    ╚═══════════════════════════════════════════════════════════════╝'
-    echo -e "${NC}\n"
+    echo ""
+    echo -e "    ${CYAN}╔══════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${CYAN}║${NC}              ${WHITE}OmniFlow Connect Pay v$VERSION${NC}                       ${CYAN}║${NC}"
+    echo -e "    ${CYAN}║${NC}          ${GREEN}★★★ Instalador Automático ★★★${NC}                        ${CYAN}║${NC}"
+    echo -e "    ${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
 }
 
 check_root() {
-    if [ "$EUID" -ne 0 ]; then
-        echo -e "    ${RED}✗${NC} Execute como root: ${YELLOW}sudo bash $0${NC}"
+    if [ "$(id -u)" -ne 0 ]; then
+        echo -e "    ${RED}✗${NC} Execute como root: curl ... | sudo bash"
         exit 1
     fi
+    echo -e "    ${GREEN}✓${NC} Executando como root"
 }
 
 download_with_retry() {
-    local url="$1"
-    local output="$2"
-    local attempt=1
-    
-    while [ $attempt -le $MAX_RETRIES ]; do
-        echo -e "    ${CYAN}▶${NC} Baixando instalador (tentativa $attempt/$MAX_RETRIES)..."
+    local retry=0
+    while [ $retry -lt $MAX_RETRIES ]; do
+        echo -e "    ${CYAN}▶${NC} Baixando instalador (tentativa $((retry+1))/$MAX_RETRIES)..."
         
         if command -v curl &>/dev/null; then
-            if curl -fsSL --connect-timeout 30 --max-time 120 "$url" -o "$output" 2>/dev/null; then
-                return 0
-            fi
+            curl -fsSL "$REPO_URL/$INSTALL_SCRIPT" -o "$TMP_FILE" 2>/dev/null && [ -s "$TMP_FILE" ] && return 0
         elif command -v wget &>/dev/null; then
-            if wget -q --timeout=30 "$url" -O "$output" 2>/dev/null; then
-                return 0
-            fi
-        else
-            echo -e "    ${RED}✗${NC} Nem curl nem wget disponíveis"
-            exit 1
+            wget -q "$REPO_URL/$INSTALL_SCRIPT" -O "$TMP_FILE" 2>/dev/null && [ -s "$TMP_FILE" ] && return 0
         fi
         
-        attempt=$((attempt + 1))
-        [ $attempt -le $MAX_RETRIES ] && sleep 2
+        retry=$((retry + 1))
+        [ $retry -lt $MAX_RETRIES ] && sleep 3
     done
     
     return 1
@@ -112,24 +76,16 @@ download_with_retry() {
 
 show_manual_instructions() {
     echo ""
-    echo -e "    ${YELLOW}Instalação manual:${NC}"
-    echo ""
-    echo -e "    ${WHITE}1.${NC} Clone o repositório:"
-    echo -e "       ${CYAN}git clone https://github.com/aginfranco/omniflow-connect-pay.git${NC}"
-    echo ""
-    echo -e "    ${WHITE}2.${NC} Execute o instalador:"
-    echo -e "       ${CYAN}cd omniflow-connect-pay${NC}"
-    echo -e "       ${CYAN}sudo bash scripts/auto-install.sh${NC}"
+    echo -e "    ${YELLOW}!${NC} Instalação manual:"
+    echo "        git clone https://github.com/aginfranco/omniflow-connect-pay.git /opt/omniflow"
+    echo "        cd /opt/omniflow"
+    echo "        sudo bash scripts/auto-install.sh"
     echo ""
 }
 
 cleanup() {
-    rm -f "$TEMP_FILE" 2>/dev/null
+    rm -f "$TMP_FILE" 2>/dev/null || true
 }
-
-#===============================================================================
-# MAIN
-#===============================================================================
 
 main() {
     trap cleanup EXIT
@@ -140,23 +96,29 @@ main() {
     
     check_root
     
-    echo -e "    ${WHITE}Iniciando instalação do OmniFlow Connect Pay v$VERSION${NC}\n"
+    # Verificar reboot pendente
+    if [ -f /var/run/reboot-required ]; then
+        echo -e "    ${RED}✗${NC} Reinicialização necessária. Execute: sudo reboot"
+        exit 1
+    fi
+    echo -e "    ${GREEN}✓${NC} Nenhuma reinicialização pendente"
     
-    if download_with_retry "$REPO_URL/$INSTALLER_SCRIPT" "$TEMP_FILE"; then
-        if [ -s "$TEMP_FILE" ]; then
-            echo -e "    ${GREEN}✓${NC} Instalador baixado com sucesso"
-            echo ""
-            
-            chmod +x "$TEMP_FILE"
-            
-            exec bash "$TEMP_FILE" "$@"
-        else
-            echo -e "    ${RED}✗${NC} Arquivo baixado está vazio"
-            show_manual_instructions
-            exit 1
-        fi
+    # Garantir curl ou wget
+    if ! command -v curl &>/dev/null && ! command -v wget &>/dev/null; then
+        echo -e "    ${CYAN}▶${NC} Instalando curl..."
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -y &>/dev/null && apt-get install -y curl &>/dev/null || \
+        yum install -y curl &>/dev/null || true
+    fi
+    
+    # Baixar instalador
+    if download_with_retry; then
+        echo -e "    ${GREEN}✓${NC} Instalador baixado"
+        chmod +x "$TMP_FILE"
+        echo -e "    ${CYAN}▶${NC} Iniciando instalação..."
+        exec bash "$TMP_FILE" "$@"
     else
-        echo -e "    ${RED}✗${NC} Falha ao baixar instalador"
+        echo -e "    ${RED}✗${NC} Falha no download"
         show_manual_instructions
         exit 1
     fi
