@@ -9,7 +9,7 @@
 #  ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝╚███╔███╔╝               #
 #   ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝                #
 #                                                                                     #
-#   Bootstrap Script v5.0.0 - Instalador Automático                                   #
+#   Bootstrap Script v6.0.0 - Instalador Automático                                   #
 #   Copyright © 2024-2026 - Todos os direitos reservados                              #
 #                                                                                     #
 #   Uso: curl -sSL URL/bootstrap.sh | sudo bash                                       #
