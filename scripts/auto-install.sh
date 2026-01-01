@@ -1,438 +1,1147 @@
 #!/bin/bash
+#===============================================================================
+# OmniFlow Connect Pay - Instalador Automático v8.2.0
+# Copyright © 2024-2026 - Todos os direitos reservados
+#===============================================================================
 
-# ============================================================================
-# OmniFlow Auto-Installer v8.0.0
-# Professional installation script with comprehensive error handling
-# ============================================================================
+set -e
 
-set -o pipefail
+# Versão e constantes
+VERSION="8.2.0"
+APP_DIR="/opt/omniflow"
+INSTALL_LOG="/var/log/omniflow-install.log"
+DEFAULT_PORT=3000
+REPO_URL="https://github.com/aginfranco/omniflow-connect-pay.git"
+NODE_VERSION="20"
 
-readonly VERSION="8.0.0"
-readonly APP_DIR="/opt/omniflow"
-readonly BACKUP_DIR="/opt/omniflow-backups"
-readonly PORTAINER_PORT=9443
-readonly REPO_URL="https://github.com/aginfranco/omniflow-connect-pay.git"
+# Cores
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m'
 
-export DEBIAN_FRONTEND=noninteractive
-export NEEDRESTART_MODE=a
-export NEEDRESTART_SUSPEND=1
+# Variáveis globais
+OS=""
+OS_VERSION=""
+CLI_MODE=false
+INSTALL_TYPE=""
 
-readonly RED='\033[0;31m' GREEN='\033[0;32m' YELLOW='\033[1;33m'
-readonly BLUE='\033[0;34m' CYAN='\033[0;36m' WHITE='\033[1;37m' NC='\033[0m'
-
-INSTALL_LOG="" OS="" OS_VERSION="" CURRENT_STEP=0 TOTAL_STEPS=1
-STEP_NAMES=() DOMAIN="" EMAIL="" INSTALL_SSL=false CLI_MODE=false MODE=""
+#===============================================================================
+# FUNÇÕES DE UTILIDADE
+#===============================================================================
 
 init_log() {
-    for dir in "/tmp" "/var/log" "$HOME" "."; do
-        if [ -d "$dir" ] && [ -w "$dir" ]; then
-            INSTALL_LOG="${dir}/omniflow-install-$(date +%Y%m%d_%H%M%S).log"
-            touch "$INSTALL_LOG" 2>/dev/null && break
-        fi
-    done
-    [ -z "$INSTALL_LOG" ] && INSTALL_LOG="/dev/null"
-    echo "OmniFlow v${VERSION} - $(date)" > "$INSTALL_LOG"
+    mkdir -p "$(dirname "$INSTALL_LOG")"
+    echo "=== OmniFlow Install Log - $(date) ===" > "$INSTALL_LOG"
 }
 
-log() { [ -n "$INSTALL_LOG" ] && echo "[$(date '+%H:%M:%S')] $*" >> "$INSTALL_LOG" 2>/dev/null; }
-print_success() { echo -e "    ${GREEN}✓${NC} $1"; log "OK: $1"; }
-print_error() { echo -e "    ${RED}✗${NC} $1"; log "ERR: $1"; }
-print_warning() { echo -e "    ${YELLOW}!${NC} $1"; log "WARN: $1"; }
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$INSTALL_LOG"
+}
+
+print_success() { echo -e "    ${GREEN}✓${NC} $1"; log "SUCCESS: $1"; }
+print_error() { echo -e "    ${RED}✗${NC} $1"; log "ERROR: $1"; }
+print_warning() { echo -e "    ${YELLOW}!${NC} $1"; log "WARNING: $1"; }
 print_info() { echo -e "    ${BLUE}ℹ${NC} $1"; log "INFO: $1"; }
-
-print_step() {
-    local step_name="$1" found=false
-    for name in "${STEP_NAMES[@]}"; do [ "$name" = "$step_name" ] && found=true && break; done
-    [ "$found" = false ] && CURRENT_STEP=$((CURRENT_STEP + 1)) && STEP_NAMES+=("$step_name")
-    echo -e "\n    ${CYAN}[${CURRENT_STEP}/${TOTAL_STEPS}]${NC} ${WHITE}${step_name}${NC}"
-    log "STEP ${CURRENT_STEP}/${TOTAL_STEPS}: ${step_name}"
-}
+print_step() { echo -e "\n    ${CYAN}▶${NC} ${WHITE}$1${NC}"; log "STEP: $1"; }
 
 safe_read() {
-    local prompt="$1" var_name="$2" default="$3" input=""
-    [ -t 0 ] && read -r -p "$prompt" input || { exec < /dev/tty 2>/dev/null && read -r -p "$prompt" input || input="$default"; }
-    [ -z "$input" ] && input="$default"
-    eval "$var_name=\"$input\""
+    local prompt="$1"
+    local default="$2"
+    local result=""
+    
+    if [ -t 0 ]; then
+        read -p "    $prompt [$default]: " result
+    else
+        exec < /dev/tty
+        read -p "    $prompt [$default]: " result
+        exec <&-
+    fi
+    
+    echo "${result:-$default}"
 }
 
 read_menu_choice() {
     local choice=""
-    [ -t 0 ] && read -r -p "${1:-Escolha: }" choice || { exec < /dev/tty 2>/dev/null && read -r -p "${1:-Escolha: }" choice; }
-    echo "$choice" | tr -d '[:space:]'
-}
-
-detect_os() {
-    OS="" OS_VERSION=""
-    if [ -f /etc/os-release ]; then
-        while IFS='=' read -r key value; do
-            value=$(echo "$value" | tr -d '"')
-            case "$key" in ID) OS="$value" ;; VERSION_ID) OS_VERSION="$value" ;; esac
-        done < /etc/os-release
-    elif command -v sw_vers &>/dev/null; then
-        OS="macos"; OS_VERSION=$(sw_vers -productVersion 2>/dev/null)
+    if [ -t 0 ]; then
+        read -p "    Escolha uma opção: " choice
+    else
+        exec < /dev/tty
+        read -p "    Escolha uma opção: " choice
+        exec <&-
     fi
-    OS=$(echo "$OS" | tr '[:upper:]' '[:lower:]')
-    [ -z "$OS" ] && OS="linux"
-    echo -e "    ${WHITE}Sistema:${NC} $OS $OS_VERSION"
-}
-
-check_root() {
-    [ "$EUID" -ne 0 ] && [ "$OS" != "macos" ] && echo -e "\n    ${RED}Execute como root: sudo bash $0${NC}\n" && exit 1
+    echo "$choice"
 }
 
 get_server_ip() {
     local ip=""
-    ip=$(hostname -I 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$')
-    [ -z "$ip" ] && ip=$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -1)
-    [ -z "$ip" ] && ip=$(ifconfig 2>/dev/null | grep -Eo 'inet [0-9.]+' | grep -v '127.0.0.1' | awk '{print $2}' | head -1)
-    [ -z "$ip" ] && ip=$(curl -s --connect-timeout 3 ifconfig.me 2>/dev/null)
-    [ -z "$ip" ] && ip="127.0.0.1"
+    ip=$(curl -s --connect-timeout 5 ifconfig.me 2>/dev/null) || \
+    ip=$(curl -s --connect-timeout 5 icanhazip.com 2>/dev/null) || \
+    ip=$(hostname -I 2>/dev/null | awk '{print $1}') || \
+    ip="localhost"
     echo "$ip"
 }
 
-show_recovery_menu() {
-    echo -e "\n    ${RED}Falha: $1${NC}\n"
-    echo -e "    ${CYAN}1)${NC} Tentar novamente  ${CYAN}2)${NC} Pular  ${CYAN}3)${NC} Menu  ${CYAN}4)${NC} Sair\n"
-    local choice; choice=$(read_menu_choice "    Escolha [1-4]: ")
-    case "$choice" in 1) return 0 ;; 2) return 2 ;; 3) return 3 ;; 4) exit 1 ;; *) return 0 ;; esac
+#===============================================================================
+# AVISOS E DOAÇÃO
+#===============================================================================
+
+show_license_warning() {
+    echo -e "\n    ${RED}╔════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${RED}║${NC}                   ${WHITE}AVISO LEGAL IMPORTANTE${NC}                       ${RED}║${NC}"
+    echo -e "    ${RED}╠════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  Este software é protegido por direitos autorais.             ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  ${YELLOW}É PROIBIDO:${NC}                                                  ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Uso comercial sem licença válida                            ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Distribuição não autorizada (pirataria)                     ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Modificação para remoção de créditos                        ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  • Revenda sem autorização expressa                            ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  O uso deste software implica na aceitação dos termos.         ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  Violações estão sujeitas às penalidades da Lei 9.609/98.      ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}                                                                ${RED}║${NC}"
+    echo -e "    ${RED}║${NC}  ${WHITE}Copyright © 2024-2026 - Todos os direitos reservados${NC}          ${RED}║${NC}"
+    echo -e "    ${RED}╚════════════════════════════════════════════════════════════════╝${NC}\n"
+    sleep 2
 }
 
-try_with_retry() {
-    local func="$1" attempt=1
-    while [ $attempt -le 3 ]; do
-        $func && return 0
-        [ $attempt -lt 3 ] && print_warning "Tentativa $attempt/3 falhou" && sleep 2
-        attempt=$((attempt + 1))
-    done
-    show_recovery_menu "Falha após 3 tentativas"
-    local r=$?
-    case $r in 0) try_with_retry "$func" ;; 2) return 0 ;; 3) main_menu; exit 0 ;; esac
-    return 1
-}
-
-install_base_dependencies() {
-    print_step "Instalando dependências base"
-    case $OS in
-        ubuntu|debian)
-            apt-get update -y >> "$INSTALL_LOG" 2>&1 || { apt-get --fix-broken install -y >> "$INSTALL_LOG" 2>&1; apt-get update -y >> "$INSTALL_LOG" 2>&1; }
-            apt-get install -y curl wget gnupg2 ca-certificates lsb-release apt-transport-https unzip net-tools >> "$INSTALL_LOG" 2>&1 ;;
-        centos|rhel|almalinux|rocky|fedora)
-            dnf install -y curl wget gnupg2 ca-certificates unzip net-tools >> "$INSTALL_LOG" 2>&1 || yum install -y curl wget gnupg2 ca-certificates unzip net-tools >> "$INSTALL_LOG" 2>&1 ;;
-    esac
-    print_success "Dependências base instaladas"
-}
-
-ensure_git() {
-    command -v git &>/dev/null && print_success "Git: $(git --version 2>/dev/null | head -1)" && return 0
-    print_step "Instalando Git"
-    case $OS in
-        ubuntu|debian) apt-get update -y >> "$INSTALL_LOG" 2>&1; apt-get install -y git >> "$INSTALL_LOG" 2>&1 ;;
-        centos|rhel|almalinux|rocky|fedora) dnf install -y git >> "$INSTALL_LOG" 2>&1 || yum install -y git >> "$INSTALL_LOG" 2>&1 ;;
-        macos) xcode-select --install 2>/dev/null; sleep 3 ;;
-    esac
-    command -v git &>/dev/null && print_success "Git instalado" && return 0
-    print_error "Falha ao instalar Git" && return 1
-}
-
-ensure_nodejs() {
-    if command -v node &>/dev/null; then
-        local v=$(node -v 2>/dev/null | grep -oE '[0-9]+' | head -1)
-        [ -n "$v" ] && [ "$v" -ge 18 ] && print_success "Node.js: $(node -v)" && return 0
-    fi
-    print_step "Instalando Node.js 18 LTS"
-    case $OS in
-        ubuntu|debian)
-            curl -fsSL https://deb.nodesource.com/setup_18.x -o /tmp/ns.sh 2>/dev/null && bash /tmp/ns.sh >> "$INSTALL_LOG" 2>&1 && rm -f /tmp/ns.sh
-            apt-get update -y >> "$INSTALL_LOG" 2>&1; apt-get install -y nodejs >> "$INSTALL_LOG" 2>&1
-            command -v node &>/dev/null || apt-get install -y nodejs npm >> "$INSTALL_LOG" 2>&1 ;;
-        centos|rhel|almalinux|rocky|fedora)
-            curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - >> "$INSTALL_LOG" 2>&1
-            dnf install -y nodejs >> "$INSTALL_LOG" 2>&1 || yum install -y nodejs >> "$INSTALL_LOG" 2>&1 ;;
-        macos) brew install node@18 >> "$INSTALL_LOG" 2>&1 ;;
-    esac
-    command -v npm &>/dev/null && npm install -g pm2 >> "$INSTALL_LOG" 2>&1
-    command -v node &>/dev/null && print_success "Node.js: $(node -v)" && return 0
-    print_error "Falha ao instalar Node.js" && return 1
-}
-
-ensure_docker() {
-    command -v docker &>/dev/null && docker info &>/dev/null 2>&1 && print_success "Docker: $(docker --version | head -1)" && return 0
-    print_step "Instalando Docker"
-    for pkg in docker docker-engine docker.io containerd runc docker-ce; do
-        apt-get remove -y $pkg >> "$INSTALL_LOG" 2>&1 || dnf remove -y $pkg >> "$INSTALL_LOG" 2>&1 || true
-    done
-    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh 2>/dev/null && sh /tmp/get-docker.sh >> "$INSTALL_LOG" 2>&1 && rm -f /tmp/get-docker.sh
-    systemctl daemon-reload >> "$INSTALL_LOG" 2>&1; systemctl start docker >> "$INSTALL_LOG" 2>&1; systemctl enable docker >> "$INSTALL_LOG" 2>&1
-    local w=0; while [ $w -lt 30 ]; do docker info &>/dev/null 2>&1 && break; sleep 2; w=$((w+2)); done
-    [ -n "$SUDO_USER" ] && usermod -aG docker "$SUDO_USER" 2>/dev/null
-    docker info &>/dev/null 2>&1 && print_success "Docker instalado!" && return 0
-    print_error "Docker não está rodando" && return 1
-}
-
-ensure_docker_compose() {
-    docker compose version &>/dev/null 2>&1 && print_success "Docker Compose OK" && return 0
-    command -v docker-compose &>/dev/null && print_success "docker-compose OK" && return 0
-    print_step "Instalando Docker Compose"
-    apt-get install -y docker-compose-plugin >> "$INSTALL_LOG" 2>&1 || dnf install -y docker-compose-plugin >> "$INSTALL_LOG" 2>&1 || true
-    docker compose version &>/dev/null 2>&1 && print_success "Docker Compose instalado" && return 0
-    curl -L "https://github.com/docker/compose/releases/download/v2.24.0/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose >> "$INSTALL_LOG" 2>&1
-    chmod +x /usr/local/bin/docker-compose 2>/dev/null
-    print_success "docker-compose instalado" && return 0
-}
-
-ensure_nginx() {
-    command -v nginx &>/dev/null && print_success "Nginx OK" && return 0
-    print_step "Instalando Nginx"
-    apt-get install -y nginx >> "$INSTALL_LOG" 2>&1 || dnf install -y nginx >> "$INSTALL_LOG" 2>&1
-    systemctl enable nginx >> "$INSTALL_LOG" 2>&1; systemctl start nginx >> "$INSTALL_LOG" 2>&1
-    command -v nginx &>/dev/null && print_success "Nginx instalado" && return 0
-    print_error "Falha Nginx" && return 1
-}
-
-ensure_certbot() {
-    command -v certbot &>/dev/null && print_success "Certbot OK" && return 0
-    print_step "Instalando Certbot"
-    apt-get install -y certbot python3-certbot-nginx >> "$INSTALL_LOG" 2>&1 || dnf install -y certbot python3-certbot-nginx >> "$INSTALL_LOG" 2>&1
-    print_success "Certbot instalado" && return 0
-}
-
-install_portainer() {
-    print_step "Instalando Portainer"
-    docker info &>/dev/null 2>&1 || { print_error "Docker não rodando!"; return 1; }
-    docker stop portainer >> "$INSTALL_LOG" 2>&1; docker rm -f portainer >> "$INSTALL_LOG" 2>&1
-    docker volume create portainer_data >> "$INSTALL_LOG" 2>&1
-    docker run -d --name portainer --restart=always -p 8000:8000 -p ${PORTAINER_PORT}:9443 \
-        -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:latest >> "$INSTALL_LOG" 2>&1
-    local w=0; while [ $w -lt 60 ]; do
-        docker ps | grep -q "portainer.*Up" && curl -k -s --connect-timeout 3 "https://127.0.0.1:${PORTAINER_PORT}" >/dev/null 2>&1 && break
-        sleep 3; w=$((w+3))
-    done
-    if docker ps | grep -q "portainer.*Up"; then
-        local ip=$(get_server_ip)
-        print_success "Portainer instalado!"
-        echo -e "\n    ${GREEN}URL: https://${ip}:${PORTAINER_PORT}${NC}"
-        echo -e "    ${YELLOW}Use HTTPS e crie senha no primeiro acesso${NC}\n"
-        return 0
-    fi
-    print_error "Portainer falhou" && return 1
-}
-
-setup_project() {
-    print_step "Configurando projeto"
-    mkdir -p "$APP_DIR"; cd "$APP_DIR" || return 1
-    [ -d ".git" ] && git pull >> "$INSTALL_LOG" 2>&1 || git clone "$REPO_URL" . >> "$INSTALL_LOG" 2>&1
-    print_success "Código obtido"
-}
-
-setup_env() {
-    print_step "Configurando ambiente"
-    cd "$APP_DIR" || return 1
-    [ -f ".env" ] && print_info ".env já existe" && return 0
-    [ -f ".env.example" ] && cp .env.example .env
-    print_success "Ambiente configurado"
-}
-
-install_dependencies() {
-    print_step "Instalando dependências npm"
-    cd "$APP_DIR" || return 1
-    npm install >> "$INSTALL_LOG" 2>&1 && print_success "Dependências instaladas" && return 0
-    rm -rf node_modules package-lock.json; npm install >> "$INSTALL_LOG" 2>&1
-    print_success "Dependências instaladas"
-}
-
-build_project() {
-    print_step "Compilando projeto"
-    cd "$APP_DIR" || return 1
-    npm run build >> "$INSTALL_LOG" 2>&1 && print_success "Compilado" && return 0
-    print_error "Falha ao compilar" && return 1
-}
-
-configure_nginx() {
-    print_step "Configurando Nginx"
-    local ip=$(get_server_ip) name="${DOMAIN:-$ip}"
-    cat > /etc/nginx/sites-available/omniflow << EOF
-server { listen 80; server_name $name; root $APP_DIR/dist; index index.html;
-  location / { try_files \$uri \$uri/ /index.html; }
-  location /api { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Upgrade \$http_upgrade; proxy_set_header Connection 'upgrade'; proxy_set_header Host \$host; }
-}
-EOF
-    rm -f /etc/nginx/sites-enabled/default 2>/dev/null
-    ln -sf /etc/nginx/sites-available/omniflow /etc/nginx/sites-enabled/omniflow
-    nginx -t >> "$INSTALL_LOG" 2>&1 && systemctl reload nginx >> "$INSTALL_LOG" 2>&1
-    print_success "Nginx configurado"
-}
-
-configure_pm2() {
-    print_step "Configurando PM2"
-    cd "$APP_DIR" || return 1
-    pm2 delete omniflow >> "$INSTALL_LOG" 2>&1 || true
-    pm2 start npm --name omniflow -- run preview >> "$INSTALL_LOG" 2>&1
-    pm2 save >> "$INSTALL_LOG" 2>&1; pm2 startup >> "$INSTALL_LOG" 2>&1
-    print_success "PM2 configurado"
-}
-
-create_maintenance_scripts() {
-    print_step "Criando scripts de manutenção"
-    cat > /usr/local/bin/omniflow-backup << 'EOF'
-#!/bin/bash
-mkdir -p /opt/omniflow-backups; cd /opt/omniflow
-tar -czf "/opt/omniflow-backups/omniflow-$(date +%Y%m%d_%H%M%S).tar.gz" --exclude=node_modules .
-find /opt/omniflow-backups -name "*.tar.gz" -mtime +7 -delete
-echo "Backup criado!"
-EOF
-    chmod +x /usr/local/bin/omniflow-backup
-    cat > /usr/local/bin/omniflow-update << 'EOF'
-#!/bin/bash
-cd /opt/omniflow; omniflow-backup; git pull; npm install; npm run build
-pm2 restart omniflow 2>/dev/null; systemctl reload nginx 2>/dev/null
-echo "Atualizado!"
-EOF
-    chmod +x /usr/local/bin/omniflow-update
-    cat > /usr/local/bin/omniflow-health << 'EOF'
-#!/bin/bash
-echo "=== OmniFlow Health ==="
-echo -n "Nginx: "; systemctl is-active nginx 2>/dev/null || echo "N/A"
-echo -n "Docker: "; docker info >/dev/null 2>&1 && echo "OK" || echo "Parado"
-echo -n "PM2: "; pm2 list 2>/dev/null | grep -q omniflow && echo "OK" || echo "Parado"
-EOF
-    chmod +x /usr/local/bin/omniflow-health
-    (crontab -l 2>/dev/null | grep -v omniflow-backup; echo "0 3 * * * /usr/local/bin/omniflow-backup") | crontab - 2>/dev/null
-    print_success "Scripts criados"
+show_donation() {
+    echo -e "\n    ${GREEN}╔════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${GREEN}║${NC}                   ${WHITE}APOIE O PROJETO OMNIFLOW${NC}                     ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  Se este projeto foi útil para você, considere fazer          ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  uma doação para apoiar o desenvolvimento contínuo!           ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}══════════════════════════════════════════════════════${NC}        ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}           PIX (CPF): 04646947285${NC}                             ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}══════════════════════════════════════════════════════${NC}        ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}QR Code PIX:${NC}                                                 ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █ ███ █ █▄▄▄█ █ ███ █                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       █ ▀▀▀ █ ▀▀▀▀▀ █ ▀▀▀ █                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀ █ █ █ ▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${YELLOW}Qualquer valor ajuda a manter o projeto ativo!${NC}               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╚════════════════════════════════════════════════════════════════╝${NC}\n"
 }
 
 show_banner() {
     clear
     echo -e "${CYAN}"
-    echo '    ╔══════════════════════════════════════════════════════════╗'
-    echo '    ║   ██████╗ ███╗   ███╗███╗   ██╗██╗███████╗██╗      ██████╗║'
-    echo '    ║  ██╔═══██╗████╗ ████║████╗  ██║██║██╔════╝██║     ██╔═══██╗║'
-    echo '    ║  ██║   ██║██╔████╔██║██╔██╗ ██║██║█████╗  ██║     ██║   ██║║'
-    echo '    ║  ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝║'
-    echo -e "    ║          ${WHITE}Auto-Installer v${VERSION}${CYAN}                          ║"
-    echo '    ╚══════════════════════════════════════════════════════════╝'
+    echo '    ╔═══════════════════════════════════════════════════════════════╗'
+    echo '    ║                                                               ║'
+    echo '    ║     ██████╗ ███╗   ███╗███╗   ██╗██╗███████╗██╗      ██████╗  ║'
+    echo '    ║    ██╔═══██╗████╗ ████║████╗  ██║██║██╔════╝██║     ██╔═══██╗ ║'
+    echo '    ║    ██║   ██║██╔████╔██║██╔██╗ ██║██║█████╗  ██║     ██║   ██║ ║'
+    echo '    ║    ██║   ██║██║╚██╔╝██║██║╚██╗██║██║██╔══╝  ██║     ██║   ██║ ║'
+    echo '    ║    ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝ ║'
+    echo '    ║     ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝ ╚═════╝  ║'
+    echo '    ║                                                               ║'
+    echo '    ║              CONNECT PAY - Instalador v8.2.0                  ║'
+    echo '    ║                                                               ║'
+    echo '    ╚═══════════════════════════════════════════════════════════════╝'
     echo -e "${NC}"
-    echo -e "    ${YELLOW}PIX: aginfranco@gmail.com${NC}\n"
+    echo -e "    ${WHITE}Sistema de Atendimento Multicanal com Pagamentos Integrados${NC}"
+    echo -e "    ${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
 }
+
+#===============================================================================
+# VERIFICAÇÕES DO SISTEMA
+#===============================================================================
+
+check_root() {
+    if [ "$EUID" -ne 0 ]; then
+        print_error "Este script deve ser executado como root (sudo)"
+        exit 1
+    fi
+}
+
+detect_os() {
+    print_step "Detectando sistema operacional"
+    
+    if [ -f /etc/os-release ]; then
+        OS=$(grep -E "^ID=" /etc/os-release | cut -d'=' -f2 | tr -d '"')
+        OS_VERSION=$(grep -E "^VERSION_ID=" /etc/os-release | cut -d'=' -f2 | tr -d '"')
+    elif [ -f /etc/redhat-release ]; then
+        OS="centos"
+        OS_VERSION=$(cat /etc/redhat-release | grep -oE '[0-9]+' | head -1)
+    elif command -v sw_vers &>/dev/null; then
+        OS="macos"
+        OS_VERSION=$(sw_vers -productVersion)
+    else
+        print_error "Sistema operacional não suportado"
+        exit 1
+    fi
+    
+    print_success "Detectado: $OS $OS_VERSION"
+    log "OS: $OS, Version: $OS_VERSION"
+}
+
+check_prerequisites() {
+    print_step "Verificando pré-requisitos do sistema"
+    local errors=0
+    
+    # Verificar versão do Kernel (mínimo 4.15)
+    local kernel_version=$(uname -r | cut -d'.' -f1-2)
+    local kernel_major=$(echo "$kernel_version" | cut -d'.' -f1)
+    local kernel_minor=$(echo "$kernel_version" | cut -d'.' -f2)
+    
+    if [ "$kernel_major" -lt 4 ] || ([ "$kernel_major" -eq 4 ] && [ "$kernel_minor" -lt 15 ]); then
+        print_warning "Versão do Kernel antiga ($kernel_version). Recomendado: 4.15+"
+        errors=$((errors + 1))
+    else
+        print_success "Kernel: $kernel_version"
+    fi
+    
+    # Verificar SO suportado
+    case $OS in
+        ubuntu)
+            local major_version=$(echo "$OS_VERSION" | cut -d'.' -f1)
+            if [ "$major_version" -lt 20 ]; then
+                print_error "Ubuntu $OS_VERSION não suportado. Mínimo: 20.04"
+                errors=$((errors + 1))
+            else
+                print_success "Ubuntu $OS_VERSION suportado"
+            fi
+            ;;
+        debian)
+            if [ "${OS_VERSION%%.*}" -lt 10 ]; then
+                print_warning "Debian $OS_VERSION pode ter problemas. Recomendado: 10+"
+            else
+                print_success "Debian $OS_VERSION suportado"
+            fi
+            ;;
+        centos|rhel|almalinux|rocky)
+            print_success "$OS $OS_VERSION suportado"
+            ;;
+        macos)
+            print_success "macOS $OS_VERSION (modo desenvolvimento)"
+            ;;
+        *)
+            print_warning "SO não testado oficialmente: $OS"
+            ;;
+    esac
+    
+    # Verificar espaço em disco (mínimo 5GB)
+    local disk_free=$(df / | tail -1 | awk '{print $4}')
+    local disk_free_gb=$((disk_free / 1024 / 1024))
+    if [ "$disk_free" -lt 5242880 ]; then
+        print_error "Espaço em disco insuficiente (${disk_free_gb}GB livre). Mínimo: 5GB"
+        errors=$((errors + 1))
+    else
+        print_success "Espaço em disco: ${disk_free_gb}GB livre"
+    fi
+    
+    # Verificar RAM (mínimo 2GB)
+    local ram_total=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}' || echo "2048")
+    if [ "$ram_total" -lt 2048 ]; then
+        print_warning "Memória RAM baixa (${ram_total}MB). Recomendado: 2GB+"
+    else
+        print_success "Memória RAM: ${ram_total}MB"
+    fi
+    
+    # Verificar conectividade
+    if ! curl -s --connect-timeout 5 https://google.com > /dev/null 2>&1; then
+        print_error "Sem conexão com a internet"
+        errors=$((errors + 1))
+    else
+        print_success "Conexão com internet: OK"
+    fi
+    
+    # Verificar portas disponíveis
+    for port in 80 443 $DEFAULT_PORT; do
+        if netstat -tuln 2>/dev/null | grep -q ":$port " || ss -tuln 2>/dev/null | grep -q ":$port "; then
+            print_warning "Porta $port já está em uso"
+        else
+            print_success "Porta $port: disponível"
+        fi
+    done
+    
+    if [ $errors -gt 0 ]; then
+        print_warning "Encontrados $errors problemas. A instalação pode falhar."
+        echo ""
+        local continue_install=$(safe_read "Deseja continuar mesmo assim? (s/n)" "n")
+        if [ "$continue_install" != "s" ] && [ "$continue_install" != "S" ]; then
+            print_info "Instalação cancelada pelo usuário"
+            exit 1
+        fi
+    fi
+    
+    return 0
+}
+
+#===============================================================================
+# INSTALAÇÃO DE DEPENDÊNCIAS
+#===============================================================================
+
+install_base_dependencies() {
+    print_step "Instalando dependências base do sistema"
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get update -y >> "$INSTALL_LOG" 2>&1
+            apt-get install -y \
+                curl wget gnupg2 ca-certificates lsb-release \
+                apt-transport-https software-properties-common \
+                unzip net-tools git \
+                build-essential python3 python3-pip \
+                libvips-dev libpng-dev libjpeg-dev \
+                >> "$INSTALL_LOG" 2>&1
+            ;;
+        centos|rhel|almalinux|rocky)
+            dnf groupinstall -y "Development Tools" >> "$INSTALL_LOG" 2>&1 || \
+            yum groupinstall -y "Development Tools" >> "$INSTALL_LOG" 2>&1
+            dnf install -y curl wget gnupg2 ca-certificates unzip net-tools git python3 \
+                vips-devel libpng-devel libjpeg-devel >> "$INSTALL_LOG" 2>&1 || \
+            yum install -y curl wget gnupg2 ca-certificates unzip net-tools git python3 \
+                vips-devel libpng-devel libjpeg-devel >> "$INSTALL_LOG" 2>&1
+            ;;
+        fedora)
+            dnf groupinstall -y "Development Tools" >> "$INSTALL_LOG" 2>&1
+            dnf install -y curl wget gnupg2 ca-certificates unzip net-tools git python3 \
+                vips-devel >> "$INSTALL_LOG" 2>&1
+            ;;
+        macos)
+            if ! command -v brew &>/dev/null; then
+                print_info "Instalando Homebrew..."
+                /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+            fi
+            brew install curl wget git vips >> "$INSTALL_LOG" 2>&1
+            ;;
+    esac
+    
+    print_success "Dependências base instaladas (incluindo build-essential e libvips)"
+}
+
+ensure_git() {
+    if ! command -v git &>/dev/null; then
+        print_step "Instalando Git"
+        case $OS in
+            ubuntu|debian) apt-get install -y git >> "$INSTALL_LOG" 2>&1 ;;
+            centos|rhel|almalinux|rocky|fedora) dnf install -y git >> "$INSTALL_LOG" 2>&1 || yum install -y git >> "$INSTALL_LOG" 2>&1 ;;
+            macos) brew install git >> "$INSTALL_LOG" 2>&1 ;;
+        esac
+    fi
+    print_success "Git: $(git --version)"
+}
+
+ensure_nodejs() {
+    print_step "Instalando Node.js v${NODE_VERSION} LTS"
+    
+    if command -v node &>/dev/null; then
+        local current_version=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
+        if [ "$current_version" != "$NODE_VERSION" ]; then
+            print_info "Atualizando Node.js de v$current_version para v$NODE_VERSION"
+        fi
+    fi
+    
+    case $OS in
+        ubuntu|debian)
+            curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash - >> "$INSTALL_LOG" 2>&1
+            apt-get install -y nodejs >> "$INSTALL_LOG" 2>&1
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            curl -fsSL https://rpm.nodesource.com/setup_${NODE_VERSION}.x | bash - >> "$INSTALL_LOG" 2>&1
+            dnf install -y nodejs >> "$INSTALL_LOG" 2>&1 || yum install -y nodejs >> "$INSTALL_LOG" 2>&1
+            ;;
+        macos)
+            brew install node@${NODE_VERSION} >> "$INSTALL_LOG" 2>&1
+            brew link --overwrite node@${NODE_VERSION} >> "$INSTALL_LOG" 2>&1
+            ;;
+    esac
+    
+    npm install -g pm2 >> "$INSTALL_LOG" 2>&1
+    
+    print_success "Node.js: $(node -v)"
+    print_success "NPM: $(npm -v)"
+    print_success "PM2: $(pm2 -v)"
+}
+
+ensure_docker() {
+    print_step "Instalando Docker"
+    
+    if command -v docker &>/dev/null; then
+        print_success "Docker já instalado: $(docker --version)"
+        return 0
+    fi
+    
+    case $OS in
+        ubuntu|debian)
+            curl -fsSL https://get.docker.com | bash >> "$INSTALL_LOG" 2>&1
+            systemctl enable docker >> "$INSTALL_LOG" 2>&1
+            systemctl start docker >> "$INSTALL_LOG" 2>&1
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo >> "$INSTALL_LOG" 2>&1 || true
+            dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >> "$INSTALL_LOG" 2>&1 || \
+            yum install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >> "$INSTALL_LOG" 2>&1
+            systemctl enable docker >> "$INSTALL_LOG" 2>&1
+            systemctl start docker >> "$INSTALL_LOG" 2>&1
+            ;;
+        macos)
+            print_warning "Por favor, instale o Docker Desktop manualmente: https://docker.com/products/docker-desktop"
+            ;;
+    esac
+    
+    print_success "Docker instalado: $(docker --version 2>/dev/null || echo 'verificar instalação')"
+}
+
+ensure_docker_compose() {
+    print_step "Verificando Docker Compose"
+    
+    if docker compose version &>/dev/null; then
+        print_success "Docker Compose (plugin): $(docker compose version)"
+        return 0
+    fi
+    
+    if command -v docker-compose &>/dev/null; then
+        print_success "Docker Compose (standalone): $(docker-compose --version)"
+        return 0
+    fi
+    
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -SL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
+        -o /usr/local/lib/docker/cli-plugins/docker-compose >> "$INSTALL_LOG" 2>&1
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    
+    print_success "Docker Compose instalado"
+}
+
+ensure_nginx() {
+    print_step "Instalando Nginx"
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get install -y nginx >> "$INSTALL_LOG" 2>&1
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            dnf install -y nginx >> "$INSTALL_LOG" 2>&1 || yum install -y nginx >> "$INSTALL_LOG" 2>&1
+            ;;
+        macos)
+            brew install nginx >> "$INSTALL_LOG" 2>&1
+            ;;
+    esac
+    
+    systemctl enable nginx >> "$INSTALL_LOG" 2>&1 || true
+    systemctl start nginx >> "$INSTALL_LOG" 2>&1 || true
+    
+    print_success "Nginx instalado"
+}
+
+ensure_certbot() {
+    print_step "Instalando Certbot (SSL)"
+    
+    case $OS in
+        ubuntu|debian)
+            apt-get install -y certbot python3-certbot-nginx >> "$INSTALL_LOG" 2>&1
+            ;;
+        centos|rhel|almalinux|rocky|fedora)
+            dnf install -y certbot python3-certbot-nginx >> "$INSTALL_LOG" 2>&1 || \
+            yum install -y certbot python3-certbot-nginx >> "$INSTALL_LOG" 2>&1
+            ;;
+        macos)
+            brew install certbot >> "$INSTALL_LOG" 2>&1
+            ;;
+    esac
+    
+    print_success "Certbot instalado"
+}
+
+#===============================================================================
+# CONFIGURAÇÃO DO PROJETO
+#===============================================================================
+
+setup_project() {
+    print_step "Configurando projeto OmniFlow"
+    
+    if [ -d "$APP_DIR/.git" ]; then
+        print_info "Diretório existente encontrado. Atualizando..."
+        cd "$APP_DIR"
+        git fetch origin >> "$INSTALL_LOG" 2>&1
+        git reset --hard origin/main >> "$INSTALL_LOG" 2>&1 || \
+        git reset --hard origin/master >> "$INSTALL_LOG" 2>&1
+    else
+        print_info "Clonando repositório..."
+        rm -rf "$APP_DIR" 2>/dev/null
+        git clone "$REPO_URL" "$APP_DIR" >> "$INSTALL_LOG" 2>&1
+    fi
+    
+    cd "$APP_DIR"
+    print_success "Projeto configurado em $APP_DIR"
+}
+
+setup_env() {
+    print_step "Configurando variáveis de ambiente"
+    
+    cd "$APP_DIR"
+    
+    if [ -f ".env" ]; then
+        print_info "Arquivo .env já existe"
+        return 0
+    fi
+    
+    if [ -f ".env.example" ]; then
+        cp .env.example .env
+        print_success "Arquivo .env criado a partir do exemplo"
+    else
+        cat > .env << 'EOF'
+# OmniFlow Connect Pay - Environment Variables
+NODE_ENV=production
+PORT=3000
+
+# Supabase (configure com suas credenciais)
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Domínio (opcional)
+DOMAIN=
+EOF
+        print_success "Arquivo .env criado com template padrão"
+    fi
+    
+    print_warning "Configure as variáveis em $APP_DIR/.env antes de usar"
+}
+
+install_dependencies() {
+    print_step "Instalando dependências do projeto (npm)"
+    
+    cd "$APP_DIR"
+    
+    rm -rf node_modules 2>/dev/null
+    
+    if [ -f "package-lock.json" ]; then
+        print_info "Usando npm ci (instalação limpa e reproduzível)"
+        if npm ci >> "$INSTALL_LOG" 2>&1; then
+            print_success "Dependências instaladas com npm ci"
+            return 0
+        fi
+        print_warning "npm ci falhou, tentando npm install..."
+    fi
+    
+    if npm install >> "$INSTALL_LOG" 2>&1; then
+        print_success "Dependências instaladas com npm install"
+        return 0
+    fi
+    
+    print_warning "Tentando reconstruir módulos nativos..."
+    npm cache clean --force >> "$INSTALL_LOG" 2>&1
+    npm rebuild >> "$INSTALL_LOG" 2>&1
+    
+    if npm install >> "$INSTALL_LOG" 2>&1; then
+        print_success "Dependências instaladas após rebuild"
+        return 0
+    fi
+    
+    print_error "Falha ao instalar dependências. Verifique $INSTALL_LOG"
+    return 1
+}
+
+build_project() {
+    print_step "Compilando projeto (build)"
+    
+    cd "$APP_DIR"
+    
+    if npm run build >> "$INSTALL_LOG" 2>&1; then
+        print_success "Projeto compilado com sucesso"
+        return 0
+    fi
+    
+    print_error "Falha ao compilar. Verifique $INSTALL_LOG"
+    return 1
+}
+
+#===============================================================================
+# CONFIGURAÇÃO PM2
+#===============================================================================
+
+create_pm2_ecosystem() {
+    print_step "Criando configuração PM2"
+    
+    mkdir -p /var/log/omniflow
+    chmod 755 /var/log/omniflow
+    
+    cat > "$APP_DIR/ecosystem.config.js" << 'EOF'
+module.exports = {
+  apps: [{
+    name: 'omniflow',
+    script: 'npm',
+    args: 'run preview',
+    cwd: '/opt/omniflow',
+    instances: 1,
+    autorestart: true,
+    watch: false,
+    max_memory_restart: '500M',
+    env: {
+      NODE_ENV: 'production',
+      PORT: 3000
+    },
+    log_date_format: 'YYYY-MM-DD HH:mm:ss',
+    error_file: '/var/log/omniflow/error.log',
+    out_file: '/var/log/omniflow/out.log',
+    merge_logs: true,
+    time: true
+  }]
+};
+EOF
+    
+    print_success "ecosystem.config.js criado"
+}
+
+configure_pm2() {
+    print_step "Configurando PM2"
+    
+    cd "$APP_DIR"
+    
+    create_pm2_ecosystem
+    
+    pm2 delete omniflow >> "$INSTALL_LOG" 2>&1 || true
+    pm2 start ecosystem.config.js >> "$INSTALL_LOG" 2>&1
+    pm2 save >> "$INSTALL_LOG" 2>&1
+    
+    local startup_cmd=$(pm2 startup 2>/dev/null | grep -E "sudo|pm2" | tail -1)
+    if [ -n "$startup_cmd" ]; then
+        eval "$startup_cmd" >> "$INSTALL_LOG" 2>&1 || true
+    fi
+    
+    print_success "PM2 configurado com auto-restart e startup automático"
+}
+
+#===============================================================================
+# CONFIGURAÇÃO NGINX
+#===============================================================================
+
+configure_nginx() {
+    print_step "Configurando Nginx como proxy reverso"
+    
+    local domain=$(safe_read "Digite o domínio (ou deixe vazio para IP)" "")
+    local server_name="${domain:-$(get_server_ip)}"
+    
+    cat > /etc/nginx/sites-available/omniflow << EOF
+upstream omniflow_backend {
+    server 127.0.0.1:$DEFAULT_PORT;
+    keepalive 64;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $server_name;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml text/javascript application/javascript application/json application/xml;
+
+    location / {
+        root $APP_DIR/dist;
+        try_files \$uri \$uri/ /index.html;
+        
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+
+    location /api {
+        proxy_pass http://omniflow_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_cache_bypass \$http_upgrade;
+        proxy_read_timeout 86400;
+    }
+
+    location /health {
+        access_log off;
+        return 200 'OK';
+        add_header Content-Type text/plain;
+    }
+
+    location ~ ^/(webhook|api/webhook) {
+        proxy_pass http://omniflow_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_read_timeout 300;
+    }
+}
+EOF
+
+    ln -sf /etc/nginx/sites-available/omniflow /etc/nginx/sites-enabled/ 2>/dev/null || true
+    rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
+    
+    if nginx -t >> "$INSTALL_LOG" 2>&1; then
+        systemctl reload nginx >> "$INSTALL_LOG" 2>&1
+        print_success "Nginx configurado para $server_name"
+        
+        if [ -n "$domain" ]; then
+            configure_ssl "$domain"
+        fi
+    else
+        print_error "Erro na configuração do Nginx. Verifique $INSTALL_LOG"
+    fi
+}
+
+configure_ssl() {
+    local domain="$1"
+    
+    print_step "Configurando SSL com Let's Encrypt"
+    
+    if certbot --nginx -d "$domain" --non-interactive --agree-tos --email "admin@$domain" >> "$INSTALL_LOG" 2>&1; then
+        print_success "SSL configurado para $domain"
+        (crontab -l 2>/dev/null; echo "0 12 * * * /usr/bin/certbot renew --quiet") | crontab -
+        print_success "Renovação automática de SSL configurada"
+    else
+        print_warning "Falha ao configurar SSL. Configure manualmente depois."
+    fi
+}
+
+#===============================================================================
+# SCRIPTS DE MANUTENÇÃO
+#===============================================================================
+
+create_maintenance_scripts() {
+    print_step "Criando scripts de manutenção"
+    
+    cat > /usr/local/bin/omniflow-backup << 'EOF'
+#!/bin/bash
+BACKUP_DIR="/var/backups/omniflow"
+DATE=$(date +%Y%m%d_%H%M%S)
+mkdir -p "$BACKUP_DIR"
+
+echo "Criando backup do OmniFlow..."
+tar -czf "$BACKUP_DIR/omniflow_$DATE.tar.gz" -C /opt omniflow --exclude='node_modules' --exclude='.git'
+
+ls -t "$BACKUP_DIR"/omniflow_*.tar.gz | tail -n +8 | xargs -r rm
+
+echo "Backup criado: $BACKUP_DIR/omniflow_$DATE.tar.gz"
+ls -lh "$BACKUP_DIR/omniflow_$DATE.tar.gz"
+EOF
+
+    cat > /usr/local/bin/omniflow-update << 'EOF'
+#!/bin/bash
+set -e
+cd /opt/omniflow
+
+echo "Criando backup antes de atualizar..."
+/usr/local/bin/omniflow-backup
+
+echo "Atualizando código..."
+git fetch origin
+git reset --hard origin/main || git reset --hard origin/master
+
+echo "Instalando dependências..."
+npm ci || npm install
+
+echo "Compilando..."
+npm run build
+
+echo "Reiniciando serviço..."
+pm2 restart omniflow
+
+echo "Atualização concluída!"
+pm2 status
+EOF
+
+    cat > /usr/local/bin/omniflow-health << 'EOF'
+#!/bin/bash
+echo "=== OmniFlow Health Check ==="
+echo ""
+
+echo "📦 Serviços:"
+pm2 list
+
+echo ""
+echo "💾 Uso de Disco:"
+df -h / | tail -1 | awk '{print "  Usado: "$3" / "$2" ("$5")"}'
+
+echo ""
+echo "🧠 Uso de Memória:"
+free -h | grep Mem | awk '{print "  Usado: "$3" / "$2}'
+
+echo ""
+echo "🌐 Nginx:"
+systemctl is-active nginx && echo "  Status: Ativo" || echo "  Status: Inativo"
+
+echo ""
+echo "📡 Conectividade:"
+curl -s --connect-timeout 5 -o /dev/null -w "  HTTP Status: %{http_code}\n" http://localhost:3000/health || echo "  Erro de conexão"
+
+echo ""
+echo "📋 Logs recentes:"
+tail -5 /var/log/omniflow/out.log 2>/dev/null || echo "  Sem logs disponíveis"
+EOF
+
+    cat > /usr/local/bin/omniflow-diagnose << 'EOF'
+#!/bin/bash
+echo "=== Diagnóstico Completo OmniFlow ==="
+echo ""
+
+echo "📊 Sistema:"
+echo "  OS: $(cat /etc/os-release | grep PRETTY_NAME | cut -d'"' -f2)"
+echo "  Kernel: $(uname -r)"
+echo "  Uptime: $(uptime -p)"
+
+echo ""
+echo "📦 Software:"
+echo "  Node.js: $(node -v 2>/dev/null || echo 'Não instalado')"
+echo "  NPM: $(npm -v 2>/dev/null || echo 'Não instalado')"
+echo "  PM2: $(pm2 -v 2>/dev/null || echo 'Não instalado')"
+echo "  Docker: $(docker --version 2>/dev/null || echo 'Não instalado')"
+echo "  Nginx: $(nginx -v 2>&1 | cut -d'/' -f2 || echo 'Não instalado')"
+echo "  Git: $(git --version 2>/dev/null | cut -d' ' -f3 || echo 'Não instalado')"
+
+echo ""
+echo "🔌 Portas em uso:"
+ss -tuln | grep -E ':80|:443|:3000|:9443' || echo "  Nenhuma porta crítica em uso"
+
+echo ""
+echo "🐳 Containers Docker:"
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "  Docker não disponível"
+
+echo ""
+echo "📁 Diretório do App:"
+ls -la /opt/omniflow 2>/dev/null | head -10 || echo "  Diretório não encontrado"
+EOF
+
+    chmod +x /usr/local/bin/omniflow-*
+    
+    (crontab -l 2>/dev/null | grep -v omniflow-backup; echo "0 3 * * * /usr/local/bin/omniflow-backup >> /var/log/omniflow/backup.log 2>&1") | crontab -
+    
+    print_success "Scripts criados: omniflow-backup, omniflow-update, omniflow-health, omniflow-diagnose"
+}
+
+#===============================================================================
+# INSTALAÇÃO PORTAINER
+#===============================================================================
+
+install_portainer() {
+    print_step "Instalando Portainer"
+    
+    docker volume create portainer_data >> "$INSTALL_LOG" 2>&1
+    
+    docker stop portainer >> "$INSTALL_LOG" 2>&1 || true
+    docker rm portainer >> "$INSTALL_LOG" 2>&1 || true
+    
+    docker run -d \
+        --name portainer \
+        --restart=always \
+        -p 9443:9443 \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -v portainer_data:/data \
+        portainer/portainer-ce:latest >> "$INSTALL_LOG" 2>&1
+    
+    print_success "Portainer instalado na porta 9443"
+}
+
+#===============================================================================
+# RESUMO E FINALIZAÇÃO
+#===============================================================================
 
 show_summary() {
     local ip=$(get_server_ip)
-    echo -e "\n    ${GREEN}╔═══════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}          ${WHITE}INSTALAÇÃO CONCLUÍDA!${NC}                        ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╠═══════════════════════════════════════════════════════╣${NC}"
-    [ -n "$DOMAIN" ] && echo -e "    ${GREEN}║${NC}  URL: ${WHITE}https://${DOMAIN}${NC}" || echo -e "    ${GREEN}║${NC}  URL: ${WHITE}http://${ip}${NC}"
-    echo -e "    ${GREEN}║${NC}  Dir: ${WHITE}${APP_DIR}${NC}"
-    echo -e "    ${GREEN}║${NC}  Comandos: omniflow-update, omniflow-backup, omniflow-health"
-    echo -e "    ${GREEN}╚═══════════════════════════════════════════════════════╝${NC}\n"
+    
+    echo -e "\n    ${GREEN}╔═══════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${GREEN}║${NC}              ${WHITE}INSTALAÇÃO CONCLUÍDA COM SUCESSO!${NC}                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╠═══════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${GREEN}║${NC}                                                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}OmniFlow Connect Pay v$VERSION${NC}                                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}Acesse:${NC}                                                      ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • App:       ${CYAN}http://$ip${NC}                             ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • Portainer: ${CYAN}https://$ip:9443${NC}                       ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}Comandos úteis:${NC}                                              ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • ${YELLOW}omniflow-health${NC}    - Verificar status                      ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • ${YELLOW}omniflow-backup${NC}    - Criar backup                          ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • ${YELLOW}omniflow-update${NC}    - Atualizar sistema                     ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • ${YELLOW}omniflow-diagnose${NC}  - Diagnóstico completo                  ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  • ${YELLOW}pm2 logs omniflow${NC}  - Ver logs em tempo real                ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}Diretório:${NC} $APP_DIR                                  ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${WHITE}Logs:${NC} /var/log/omniflow/                                      ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}                                                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╚═══════════════════════════════════════════════════════════════╝${NC}\n"
+    
+    show_donation
 }
+
+#===============================================================================
+# MODOS DE INSTALAÇÃO
+#===============================================================================
 
 install_vps() {
-    TOTAL_STEPS=10 CURRENT_STEP=0 STEP_NAMES=()
-    echo -e "\n    ${WHITE}Instalação VPS Completa${NC}\n"; detect_os
-    safe_read "    Domínio (ou ENTER para IP): " DOMAIN ""
-    try_with_retry install_base_dependencies; try_with_retry ensure_git; try_with_retry ensure_nodejs
-    try_with_retry ensure_docker; try_with_retry ensure_nginx; try_with_retry ensure_certbot
-    try_with_retry setup_project; try_with_retry setup_env; try_with_retry install_dependencies
-    try_with_retry build_project; try_with_retry configure_nginx; try_with_retry configure_pm2
-    try_with_retry create_maintenance_scripts; show_summary
+    print_step "Iniciando instalação VPS completa"
+    
+    check_prerequisites
+    install_base_dependencies
+    ensure_git
+    ensure_nodejs
+    ensure_docker
+    ensure_docker_compose
+    ensure_nginx
+    ensure_certbot
+    setup_project
+    setup_env
+    install_dependencies
+    build_project
+    configure_pm2
+    configure_nginx
+    install_portainer
+    create_maintenance_scripts
+    
+    show_summary
 }
 
-install_portainer_only() {
-    TOTAL_STEPS=3 CURRENT_STEP=0 STEP_NAMES=()
-    echo -e "\n    ${WHITE}Instalação Portainer${NC}\n"; detect_os
-    try_with_retry install_base_dependencies; try_with_retry ensure_docker; try_with_retry install_portainer
-}
-
-install_docker_compose_mode() {
-    TOTAL_STEPS=5 CURRENT_STEP=0 STEP_NAMES=()
-    echo -e "\n    ${WHITE}Docker Compose${NC}\n"; detect_os
-    try_with_retry install_base_dependencies; try_with_retry ensure_git
-    try_with_retry ensure_docker; try_with_retry ensure_docker_compose; try_with_retry setup_project
-    cd "$APP_DIR"; docker compose up -d >> "$INSTALL_LOG" 2>&1 || docker-compose up -d >> "$INSTALL_LOG" 2>&1
-    echo -e "\n    ${GREEN}Containers iniciados!${NC} Acesse: http://$(get_server_ip)\n"
+install_docker_mode() {
+    print_step "Iniciando instalação Docker Compose"
+    
+    check_prerequisites
+    ensure_git
+    ensure_docker
+    ensure_docker_compose
+    setup_project
+    setup_env
+    
+    cd "$APP_DIR"
+    
+    docker compose down >> "$INSTALL_LOG" 2>&1 || true
+    docker compose up -d --build >> "$INSTALL_LOG" 2>&1
+    
+    install_portainer
+    create_maintenance_scripts
+    
+    show_summary
 }
 
 install_localhost() {
-    TOTAL_STEPS=4 CURRENT_STEP=0 STEP_NAMES=()
-    echo -e "\n    ${WHITE}Desenvolvimento Local${NC}\n"; detect_os
-    try_with_retry ensure_git; try_with_retry ensure_nodejs
-    local dir="${HOME}/omniflow"
-    git clone "$REPO_URL" "$dir" >> "$INSTALL_LOG" 2>&1 || { cd "$dir"; git pull >> "$INSTALL_LOG" 2>&1; }
-    cd "$dir"; npm install >> "$INSTALL_LOG" 2>&1
-    echo -e "\n    ${GREEN}Pronto!${NC} cd $dir && npm run dev\n    Acesse: http://localhost:5173\n"
+    print_step "Iniciando instalação para desenvolvimento local"
+    
+    APP_DIR="${APP_DIR:-$(pwd)/omniflow}"
+    
+    ensure_git
+    ensure_nodejs
+    
+    if [ ! -d "$APP_DIR" ]; then
+        git clone "$REPO_URL" "$APP_DIR" >> "$INSTALL_LOG" 2>&1
+    fi
+    
+    cd "$APP_DIR"
+    setup_env
+    
+    npm install >> "$INSTALL_LOG" 2>&1
+    
+    echo -e "\n    ${GREEN}Instalação de desenvolvimento concluída!${NC}"
+    echo -e "    ${CYAN}Execute: cd $APP_DIR && npm run dev${NC}\n"
+    
+    show_donation
 }
 
-install_virtualbox() { install_vps; }
-
 install_cpanel() {
-    echo -e "\n    ${WHITE}cPanel/Hospedagem${NC}\n"
-    echo -e "    1. Clone: git clone $REPO_URL"
-    echo -e "    2. npm install && npm run build"
-    echo -e "    3. Upload dist/ para public_html/"
-    echo -e "    4. Configure .htaccess para SPA\n"
-    safe_read "    ENTER para voltar..." dummy ""
+    echo -e "\n    ${YELLOW}Instalação cPanel/Shared Hosting${NC}"
+    echo -e "    ${WHITE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    echo ""
+    echo -e "    Para ambientes cPanel/hosting compartilhado:"
+    echo ""
+    echo -e "    ${CYAN}1.${NC} Clone o repositório localmente:"
+    echo -e "       ${YELLOW}git clone $REPO_URL${NC}"
+    echo ""
+    echo -e "    ${CYAN}2.${NC} Instale dependências e compile:"
+    echo -e "       ${YELLOW}npm install && npm run build${NC}"
+    echo ""
+    echo -e "    ${CYAN}3.${NC} Faça upload da pasta ${WHITE}dist/${NC} para public_html"
+    echo ""
+    echo -e "    ${CYAN}4.${NC} Configure .htaccess para SPA routing:"
+    echo -e "       ${YELLOW}RewriteEngine On${NC}"
+    echo -e "       ${YELLOW}RewriteBase /${NC}"
+    echo -e "       ${YELLOW}RewriteRule ^index\\.html\$ - [L]${NC}"
+    echo -e "       ${YELLOW}RewriteCond %{REQUEST_FILENAME} !-f${NC}"
+    echo -e "       ${YELLOW}RewriteCond %{REQUEST_FILENAME} !-d${NC}"
+    echo -e "       ${YELLOW}RewriteRule . /index.html [L]${NC}"
+    echo ""
+    
+    show_donation
+}
+
+#===============================================================================
+# MENU PRINCIPAL
+#===============================================================================
+
+show_menu() {
+    echo ""
+    echo -e "    ${WHITE}Selecione o modo de instalação:${NC}"
+    echo ""
+    echo -e "    ${CYAN}1)${NC} VPS/Servidor Dedicado ${GREEN}(Recomendado)${NC}"
+    echo -e "       Node.js + PM2 + Nginx + SSL + Portainer"
+    echo ""
+    echo -e "    ${CYAN}2)${NC} Docker Compose"
+    echo -e "       Containers isolados com orquestração"
+    echo ""
+    echo -e "    ${CYAN}3)${NC} Localhost/Desenvolvimento"
+    echo -e "       Ambiente de desenvolvimento local"
+    echo ""
+    echo -e "    ${CYAN}4)${NC} cPanel/Hosting Compartilhado"
+    echo -e "       Instruções para upload manual"
+    echo ""
+    echo -e "    ${CYAN}5)${NC} Apenas Portainer"
+    echo -e "       Gerenciador de containers Docker"
+    echo ""
+    echo -e "    ${CYAN}6)${NC} Diagnóstico do Sistema"
+    echo -e "       Verificar ambiente e dependências"
+    echo ""
+    echo -e "    ${CYAN}0)${NC} Sair"
+    echo ""
 }
 
 run_diagnostics() {
-    echo -e "\n    ${CYAN}=== DIAGNÓSTICO ===${NC}\n"; detect_os
-    echo -e "\n    ${WHITE}Software:${NC}"
-    echo -n "    Git: "; command -v git &>/dev/null && echo -e "${GREEN}$(git --version | head -1)${NC}" || echo -e "${RED}NÃO${NC}"
-    echo -n "    Node: "; command -v node &>/dev/null && echo -e "${GREEN}$(node -v)${NC}" || echo -e "${RED}NÃO${NC}"
-    echo -n "    Docker: "; command -v docker &>/dev/null && echo -e "${GREEN}$(docker --version | head -1)${NC}" || echo -e "${RED}NÃO${NC}"
-    echo -n "    Nginx: "; command -v nginx &>/dev/null && echo -e "${GREEN}OK${NC}" || echo -e "${YELLOW}NÃO${NC}"
-    echo -e "\n    ${WHITE}Serviços:${NC}"
-    echo -n "    Docker: "; docker info &>/dev/null 2>&1 && echo -e "${GREEN}RODANDO${NC}" || echo -e "${RED}PARADO${NC}"
-    echo -n "    Portainer: "; docker ps 2>/dev/null | grep -q portainer && echo -e "${GREEN}RODANDO${NC}" || echo -e "${YELLOW}NÃO${NC}"
-    echo -e "\n    ${WHITE}Rede:${NC}"
-    echo -e "    IP: ${WHITE}$(get_server_ip)${NC}"
-    echo -e "\n    ${WHITE}Disco:${NC}"; df -h / | tail -1 | awk '{print "    " $5 " usado de " $2}'
-    echo ""; safe_read "    ENTER para voltar..." dummy ""
-}
-
-show_menu() {
-    show_banner
-    echo -e "    ${WHITE}Escolha:${NC}\n"
-    echo -e "    ${CYAN}1)${NC} VPS/Servidor    ${CYAN}2)${NC} Portainer    ${CYAN}3)${NC} Docker Compose"
-    echo -e "    ${CYAN}4)${NC} cPanel          ${CYAN}5)${NC} Localhost    ${CYAN}6)${NC} VirtualBox"
-    echo -e "    ${CYAN}7)${NC} Diagnóstico     ${CYAN}0)${NC} Sair\n"
+    print_step "Executando diagnóstico do sistema"
+    
+    echo ""
+    echo -e "    ${WHITE}═══ DIAGNÓSTICO DO SISTEMA ═══${NC}"
+    echo ""
+    
+    echo -e "    ${CYAN}Sistema Operacional:${NC}"
+    echo -e "    • OS: ${WHITE}$(cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d'"' -f2 || echo 'N/A')${NC}"
+    echo -e "    • Kernel: ${WHITE}$(uname -r)${NC}"
+    echo -e "    • Arquitetura: ${WHITE}$(uname -m)${NC}"
+    echo ""
+    
+    echo -e "    ${CYAN}Software Instalado:${NC}"
+    command -v git &>/dev/null && echo -e "    • Git: ${GREEN}$(git --version | cut -d' ' -f3)${NC}" || echo -e "    • Git: ${RED}Não instalado${NC}"
+    command -v node &>/dev/null && echo -e "    • Node.js: ${GREEN}$(node -v)${NC}" || echo -e "    • Node.js: ${RED}Não instalado${NC}"
+    command -v npm &>/dev/null && echo -e "    • NPM: ${GREEN}$(npm -v)${NC}" || echo -e "    • NPM: ${RED}Não instalado${NC}"
+    command -v pm2 &>/dev/null && echo -e "    • PM2: ${GREEN}$(pm2 -v)${NC}" || echo -e "    • PM2: ${RED}Não instalado${NC}"
+    command -v docker &>/dev/null && echo -e "    • Docker: ${GREEN}$(docker --version 2>/dev/null | cut -d' ' -f3 | tr -d ',')${NC}" || echo -e "    • Docker: ${RED}Não instalado${NC}"
+    command -v nginx &>/dev/null && echo -e "    • Nginx: ${GREEN}$(nginx -v 2>&1 | cut -d'/' -f2)${NC}" || echo -e "    • Nginx: ${RED}Não instalado${NC}"
+    command -v certbot &>/dev/null && echo -e "    • Certbot: ${GREEN}Instalado${NC}" || echo -e "    • Certbot: ${RED}Não instalado${NC}"
+    echo ""
+    
+    echo -e "    ${CYAN}Recursos do Sistema:${NC}"
+    echo -e "    • RAM: ${WHITE}$(free -h | awk '/^Mem:/{print $2}')${NC} total"
+    echo -e "    • Disco: ${WHITE}$(df -h / | tail -1 | awk '{print $4}')${NC} livre"
+    echo ""
+    
+    echo -e "    ${CYAN}Portas em Uso:${NC}"
+    for port in 80 443 3000 9443; do
+        if ss -tuln 2>/dev/null | grep -q ":$port " || netstat -tuln 2>/dev/null | grep -q ":$port "; then
+            echo -e "    • Porta $port: ${YELLOW}Em uso${NC}"
+        else
+            echo -e "    • Porta $port: ${GREEN}Disponível${NC}"
+        fi
+    done
+    echo ""
+    
+    echo -e "    ${CYAN}Serviços:${NC}"
+    systemctl is-active nginx &>/dev/null && echo -e "    • Nginx: ${GREEN}Ativo${NC}" || echo -e "    • Nginx: ${RED}Inativo${NC}"
+    systemctl is-active docker &>/dev/null && echo -e "    • Docker: ${GREEN}Ativo${NC}" || echo -e "    • Docker: ${RED}Inativo${NC}"
+    pm2 list 2>/dev/null | grep -q "omniflow" && echo -e "    • OmniFlow (PM2): ${GREEN}Ativo${NC}" || echo -e "    • OmniFlow (PM2): ${RED}Inativo${NC}"
+    echo ""
 }
 
 main_menu() {
     while true; do
-        show_menu; local c=$(read_menu_choice "    [0-7]: ")
-        case "$c" in
-            1) install_vps ;; 2) install_portainer_only ;; 3) install_docker_compose_mode ;;
-            4) install_cpanel ;; 5) install_localhost ;; 6) install_virtualbox ;;
-            7) run_diagnostics ;; 0) echo -e "\n    ${GREEN}Até logo!${NC}\n"; exit 0 ;;
-            *) print_warning "Opção inválida"; sleep 1 ;;
+        show_menu
+        local choice=$(read_menu_choice)
+        
+        case $choice in
+            1) install_vps; break ;;
+            2) install_docker_mode; break ;;
+            3) install_localhost; break ;;
+            4) install_cpanel; break ;;
+            5) ensure_docker; install_portainer; show_donation; break ;;
+            6) run_diagnostics ;;
+            0) echo -e "\n    ${CYAN}Até logo!${NC}\n"; exit 0 ;;
+            *) print_error "Opção inválida" ;;
         esac
     done
 }
 
-show_help() { echo -e "\nUso: $0 [--mode=vps|portainer|docker|cpanel|localhost|virtualbox] [--domain=DOMAIN] [--ssl]\n"; }
+#===============================================================================
+# CLI PARSER
+#===============================================================================
+
+show_help() {
+    echo ""
+    echo "OmniFlow Connect Pay - Instalador v$VERSION"
+    echo ""
+    echo "Uso: $0 [opções]"
+    echo ""
+    echo "Opções:"
+    echo "  --vps           Instalação completa para VPS"
+    echo "  --docker        Instalação via Docker Compose"
+    echo "  --localhost     Instalação para desenvolvimento"
+    echo "  --cpanel        Instruções para cPanel"
+    echo "  --portainer     Instalar apenas Portainer"
+    echo "  --diagnose      Executar diagnóstico"
+    echo "  --help, -h      Mostrar esta ajuda"
+    echo ""
+}
 
 parse_args() {
-    for arg in "$@"; do
-        case $arg in
-            --mode=*) CLI_MODE=true; MODE="${arg#*=}" ;;
-            --domain=*) DOMAIN="${arg#*=}" ;;
-            --email=*) EMAIL="${arg#*=}" ;;
-            --ssl) INSTALL_SSL=true ;;
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --vps) CLI_MODE=true; INSTALL_TYPE="vps" ;;
+            --docker) CLI_MODE=true; INSTALL_TYPE="docker" ;;
+            --localhost) CLI_MODE=true; INSTALL_TYPE="localhost" ;;
+            --cpanel) CLI_MODE=true; INSTALL_TYPE="cpanel" ;;
+            --portainer) CLI_MODE=true; INSTALL_TYPE="portainer" ;;
+            --diagnose) CLI_MODE=true; INSTALL_TYPE="diagnose" ;;
             --help|-h) show_help; exit 0 ;;
+            *) print_error "Opção desconhecida: $1"; show_help; exit 1 ;;
         esac
+        shift
     done
 }
 
+#===============================================================================
+# MAIN
+#===============================================================================
+
 main() {
-    init_log; parse_args "$@"
+    init_log
+    parse_args "$@"
+    
+    show_license_warning
+    show_donation
+    
     if [ "$CLI_MODE" = true ]; then
-        [ "$OS" != "macos" ] && check_root; detect_os
-        case "$MODE" in
-            vps) install_vps ;; portainer) install_portainer_only ;; docker) install_docker_compose_mode ;;
-            cpanel) install_cpanel ;; localhost) install_localhost ;; virtualbox) install_virtualbox ;;
-            *) echo "Modo inválido: $MODE"; show_help; exit 1 ;;
+        show_banner
+        [ "$OS" != "macos" ] && check_root
+        detect_os
+        
+        case $INSTALL_TYPE in
+            vps) install_vps ;;
+            docker) install_docker_mode ;;
+            localhost) install_localhost ;;
+            cpanel) install_cpanel ;;
+            portainer) ensure_docker; install_portainer; show_donation ;;
+            diagnose) run_diagnostics ;;
         esac
     else
-        show_banner; [ "$OS" != "macos" ] && check_root; main_menu
+        show_banner
+        [ "$OS" != "macos" ] && check_root
+        detect_os
+        main_menu
     fi
 }
 
