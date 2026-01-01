@@ -54,91 +54,49 @@ print_step() { echo ""; echo -e "    ${CYAN}▶${NC} ${WHITE}$1${NC}"; log "STEP
 # FUNÇÕES DE LEITURA (ULTRA ROBUSTAS - ESTILO WHAZING)
 # ============================================================================
 
-# Função de leitura SUPER robusta que funciona em qualquer ambiente
+# Função de leitura robusta
 robust_read() {
     local prompt="$1"
     local default="$2"
     local result=""
     
-    # Exibir prompt
-    echo -n "    $prompt"
     if [ -n "$default" ]; then
-        echo -n " [$default]: "
+        printf "    %s [%s]: " "$prompt" "$default"
     else
-        echo -n ": "
+        printf "    %s: " "$prompt"
     fi
     
-    # Tentar múltiplos métodos de leitura
-    if [ -t 0 ]; then
-        # stdin é terminal, leitura normal
-        read -r result 2>/dev/null || result=""
-    elif [ -e /dev/tty ]; then
-        # Tentar /dev/tty
-        read -r result </dev/tty 2>/dev/null || result=""
+    # Usar /dev/tty para leitura interativa
+    if [ -e /dev/tty ]; then
+        IFS= read -r result < /dev/tty
     else
-        # Fallback: usar default
-        result=""
+        IFS= read -r result
     fi
     
     # Retornar resultado ou default
     if [ -z "$result" ]; then
-        echo "$default"
+        printf '%s' "$default"
     else
-        echo "$result"
+        printf '%s' "$result"
     fi
 }
 
-# Função específica para menu - EXTREMAMENTE robusta
+# Função específica para menu - SIMPLES e DIRETA
 read_menu_option() {
     local choice=""
-    local attempts=0
-    local max_attempts=3
     
-    while [ $attempts -lt $max_attempts ]; do
-        echo -n "    Escolha uma opção [1-6, 0=sair]: "
-        
-        # Método 1: leitura normal se stdin é terminal
-        if [ -t 0 ]; then
-            read -r choice 2>/dev/null
-            if [ -n "$choice" ]; then
-                echo "$choice"
-                return 0
-            fi
-        fi
-        
-        # Método 2: tentar /dev/tty
-        if [ -e /dev/tty ]; then
-            read -r choice </dev/tty 2>/dev/null
-            if [ -n "$choice" ]; then
-                echo "$choice"
-                return 0
-            fi
-        fi
-        
-        # Método 3: tentar exec com /dev/tty
-        if [ -e /dev/tty ]; then
-            exec 3</dev/tty 2>/dev/null
-            read -r choice <&3 2>/dev/null
-            exec 3<&- 2>/dev/null
-            if [ -n "$choice" ]; then
-                echo "$choice"
-                return 0
-            fi
-        fi
-        
-        attempts=$((attempts + 1))
-        
-        if [ $attempts -lt $max_attempts ]; then
-            echo ""
-            print_warning "Entrada não detectada. Tentativa $attempts de $max_attempts"
-            print_info "Digite um número e pressione ENTER"
-            sleep 1
-        fi
-    done
+    printf "    Escolha uma opção [0-7]: "
     
-    # Após todas tentativas, retornar vazio para tratamento
-    echo ""
-    return 1
+    # Sempre usar /dev/tty para leitura interativa
+    if [ -e /dev/tty ]; then
+        IFS= read -r choice < /dev/tty
+    else
+        IFS= read -r choice
+    fi
+    
+    # Limpar espaços e retornar
+    choice=$(echo "$choice" | tr -d '[:space:]')
+    printf '%s' "$choice"
 }
 
 press_enter_to_continue() {
@@ -1307,66 +1265,60 @@ show_menu() {
 }
 
 main_menu() {
-    local menu_attempts=0
-    local max_menu_attempts=10
-    
     while true; do
         show_banner
         show_menu
         
+        # Leitura direta - mais simples e confiável
+        printf "    Escolha uma opção [0-7]: "
         local choice=""
-        choice=$(read_menu_option)
         
-        # Se não conseguiu ler nada após várias tentativas
-        if [ -z "$choice" ]; then
-            menu_attempts=$((menu_attempts + 1))
-            if [ $menu_attempts -ge $max_menu_attempts ]; then
-                echo ""
-                print_error "Não foi possível ler a entrada do terminal."
-                print_info "Execute o script diretamente: sudo bash scripts/auto-install.sh"
-                print_info "Ou use argumentos: sudo bash scripts/auto-install.sh --vps"
-                echo ""
-                show_help
-                exit 1
-            fi
-            print_warning "Entrada vazia. Tente novamente ($menu_attempts/$max_menu_attempts)"
-            sleep 2
-            continue
+        if [ -e /dev/tty ]; then
+            IFS= read -r choice < /dev/tty || true
+        else
+            IFS= read -r choice || true
         fi
         
-        # Reset contador se conseguiu ler algo
-        menu_attempts=0
+        # Limpar a entrada
+        choice=$(echo "$choice" | tr -d '[:space:]')
         
+        # Processar escolha
         case "$choice" in
             1)
+                echo ""
                 print_info "Iniciando instalação VPS completa..."
                 sleep 1
                 install_vps
                 break
                 ;;
             2)
+                echo ""
                 print_info "Iniciando instalação Docker..."
                 sleep 1
                 install_docker_mode
                 break
                 ;;
             3)
+                echo ""
                 print_info "Iniciando instalação Localhost..."
                 sleep 1
                 install_localhost
                 break
                 ;;
             4)
+                echo ""
                 install_cpanel
                 break
                 ;;
             5)
+                echo ""
                 print_info "Iniciando instalação VirtualBox..."
                 sleep 1
                 install_virtualbox
                 break
                 ;;
             6)
+                echo ""
                 print_info "Instalando Portainer..."
                 sleep 1
                 ensure_docker
@@ -1375,18 +1327,26 @@ main_menu() {
                 break
                 ;;
             7)
+                echo ""
                 detect_os
                 run_diagnostics
                 press_enter_to_continue
                 ;;
-            0|q|Q)
+            0|q|Q|exit|sair)
                 echo ""
                 print_info "Instalação cancelada pelo usuário"
                 show_donation
                 exit 0
                 ;;
+            "")
+                echo ""
+                print_warning "Entrada vazia. Digite um número de 0 a 7."
+                sleep 2
+                ;;
             *)
-                print_error "Opção inválida: '$choice'. Digite um número de 0 a 7."
+                echo ""
+                print_error "Opção inválida: '$choice'"
+                print_info "Digite um número de 0 a 7."
                 sleep 2
                 ;;
         esac
