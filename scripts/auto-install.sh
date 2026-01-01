@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #######################################################################################
-# OmniFlow - Script de Instalação Automática v3.0
+# OmniFlow - Script de Instalação Automática v4.0 (Stable)
 # Instalador profissional completo para:
 # - VPS/Servidor com Docker, Nginx, SSL e Portainer
 # - Portainer Standalone
@@ -12,12 +12,15 @@
 #
 # Suporte: Ubuntu, Debian, CentOS, RHEL, Fedora, AlmaLinux, Rocky Linux
 # 
-# Uso: curl -fsSL https://raw.githubusercontent.com/seu-usuario/omniflow/main/scripts/auto-install.sh | sudo bash
-#      ou: sudo bash scripts/auto-install.sh
+# IMPORTANTE: Executar diretamente, NÃO via pipe!
+# Uso correto: sudo bash scripts/auto-install.sh
 #######################################################################################
 
+# NÃO usar set -e - causa problemas com menus interativos
+# set -e  # REMOVIDO INTENCIONALMENTE
+
 # Configuração
-readonly VERSION="3.0.0"
+readonly VERSION="4.0.0"
 readonly MIN_RAM_MB=1024
 readonly MIN_DISK_GB=10
 readonly MIN_CPU_CORES=1
@@ -49,6 +52,27 @@ SUPABASE_PROJECT_ID=""
 INSTALL_SSL="n"
 INSTALL_PORTAINER="n"
 HAS_SSL="false"
+
+# Função para ler input de forma segura
+safe_read() {
+    local prompt="$1"
+    local var_name="$2"
+    local default="$3"
+    
+    echo -n "$prompt"
+    
+    # Tentar ler de /dev/tty primeiro, depois stdin normal
+    if ! read -r REPLY < /dev/tty 2>/dev/null; then
+        read -r REPLY
+    fi
+    
+    # Usar default se vazio
+    if [[ -z "$REPLY" ]] && [[ -n "$default" ]]; then
+        REPLY="$default"
+    fi
+    
+    eval "$var_name=\"\$REPLY\""
+}
 
 # ============================================================================
 # FUNÇÕES DE UTILIDADE
@@ -649,29 +673,29 @@ install_vps() {
     echo ""
     
     echo -n "URL do repositório Git: "
-    read REPO_URL
+    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
     
     echo -n "Seu domínio (ex: omniflow.com.br): "
-    read DOMAIN
+    read -r DOMAIN < /dev/tty 2>/dev/null || read -r DOMAIN
     
     echo -n "Seu email (para SSL): "
-    read EMAIL
+    read -r EMAIL < /dev/tty 2>/dev/null || read -r EMAIL
     
     echo -n "URL do Supabase: "
-    read SUPABASE_URL
+    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
     
     echo -n "Chave pública do Supabase: "
-    read SUPABASE_KEY
+    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
     
     echo -n "ID do projeto Supabase: "
-    read SUPABASE_PROJECT_ID
+    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
     
     echo -n "Instalar SSL automático? (S/n): "
-    read INSTALL_SSL
+    read -r INSTALL_SSL < /dev/tty 2>/dev/null || read -r INSTALL_SSL
     INSTALL_SSL=${INSTALL_SSL:-S}
     
     echo -n "Instalar Portainer? (S/n): "
-    read INSTALL_PORTAINER
+    read -r INSTALL_PORTAINER < /dev/tty 2>/dev/null || read -r INSTALL_PORTAINER
     INSTALL_PORTAINER=${INSTALL_PORTAINER:-S}
     
     echo ""
@@ -732,16 +756,16 @@ install_docker_compose() {
     run_system_checks
     
     echo -n "URL do repositório Git: "
-    read REPO_URL
+    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
     
     echo -n "URL do Supabase: "
-    read SUPABASE_URL
+    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
     
     echo -n "Chave pública do Supabase: "
-    read SUPABASE_KEY
+    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
     
     echo -n "ID do projeto Supabase: "
-    read SUPABASE_PROJECT_ID
+    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
     
     echo ""
     
@@ -809,7 +833,7 @@ install_cpanel() {
     echo -e "${GREEN}✓ Pronto!${NC}"
     echo ""
     echo -n "Pressione ENTER para voltar ao menu..."
-    read dummy
+    read -r dummy < /dev/tty 2>/dev/null || read -r dummy
 }
 
 install_localhost() {
@@ -822,27 +846,27 @@ install_localhost() {
         echo "Download: https://nodejs.org/"
         echo ""
         echo -n "Pressione ENTER para voltar ao menu..."
-        read dummy
+        read -r dummy < /dev/tty 2>/dev/null || read -r dummy
         return
     fi
     
     print_success "Node.js encontrado: $(node -v)"
     
     echo -n "Caminho de instalação (./omniflow): "
-    read INSTALL_PATH
+    read -r INSTALL_PATH < /dev/tty 2>/dev/null || read -r INSTALL_PATH
     INSTALL_PATH=${INSTALL_PATH:-./omniflow}
     
     echo -n "URL do repositório Git: "
-    read REPO_URL
+    read -r REPO_URL < /dev/tty 2>/dev/null || read -r REPO_URL
     
     echo -n "URL do Supabase: "
-    read SUPABASE_URL
+    read -r SUPABASE_URL < /dev/tty 2>/dev/null || read -r SUPABASE_URL
     
     echo -n "Chave pública do Supabase: "
-    read SUPABASE_KEY
+    read -r SUPABASE_KEY < /dev/tty 2>/dev/null || read -r SUPABASE_KEY
     
     echo -n "ID do projeto Supabase: "
-    read SUPABASE_PROJECT_ID
+    read -r SUPABASE_PROJECT_ID < /dev/tty 2>/dev/null || read -r SUPABASE_PROJECT_ID
     
     mkdir -p "$INSTALL_PATH"
     cd "$INSTALL_PATH" || exit 1
@@ -899,7 +923,20 @@ show_menu() {
 }
 
 main() {
-    mkdir -p "$(dirname $LOG_FILE)" 2>/dev/null || true
+    # Verificar se é interativo
+    if [ ! -t 0 ]; then
+        echo ""
+        echo -e "${RED}ERRO: Este script deve ser executado diretamente, não via pipe!${NC}"
+        echo ""
+        echo "Uso correto:"
+        echo "  wget -O auto-install.sh URL && sudo bash auto-install.sh"
+        echo "  ou"
+        echo "  curl -O URL && sudo bash auto-install.sh"
+        echo ""
+        exit 1
+    fi
+    
+    mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
     echo "[v$VERSION] Installation started at $(date)" > "$LOG_FILE" 2>/dev/null || true
     
     clear
@@ -911,7 +948,14 @@ main() {
     while true; do
         show_menu
         echo -n "  Digite sua escolha [1-7]: "
-        read choice
+        
+        # Ler input com fallback seguro
+        if ! read -r choice < /dev/tty 2>/dev/null; then
+            read -r choice
+        fi
+        
+        # Remover espaços em branco
+        choice=$(echo "$choice" | tr -d '[:space:]')
         
         case "$choice" in
             1)
@@ -939,20 +983,24 @@ main() {
                 install_virtualbox
                 break
                 ;;
-            7)
+            7|q|Q|exit|sair)
                 echo ""
                 print_info "Saindo..."
                 exit 0
                 ;;
             "")
-                echo ""
-                print_warning "Por favor, digite um número de 1 a 7"
-                echo ""
+                # Input vazio - apenas mostrar menu novamente
+                clear
+                show_banner
                 ;;
             *)
                 echo ""
-                print_error "Opção inválida: $choice"
+                print_error "Opção inválida: '$choice'"
+                print_info "Digite um número de 1 a 7"
                 echo ""
+                sleep 1
+                clear
+                show_banner
                 ;;
         esac
     done
