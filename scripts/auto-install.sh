@@ -39,11 +39,11 @@ SSL_ENABLED=false
 # ============================================================================
 
 init_log() {
-    mkdir -p "$(dirname "$INSTALL_LOG")"
-    echo "=== OmniFlow Install Log - $(date) - v$VERSION ===" > "$INSTALL_LOG"
+    mkdir -p "$(dirname "$INSTALL_LOG")" 2>/dev/null || true
+    echo "=== OmniFlow Install Log - $(date) - v$VERSION ===" > "$INSTALL_LOG" 2>/dev/null || true
 }
 
-log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$INSTALL_LOG"; }
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$INSTALL_LOG" 2>/dev/null || true; }
 print_success() { echo -e "    ${GREEN}✓${NC} $1"; log "SUCCESS: $1"; }
 print_error() { echo -e "    ${RED}✗${NC} $1"; log "ERROR: $1"; }
 print_warning() { echo -e "    ${YELLOW}!${NC} $1"; log "WARNING: $1"; }
@@ -51,29 +51,106 @@ print_info() { echo -e "    ${BLUE}ℹ${NC} $1"; log "INFO: $1"; }
 print_step() { echo ""; echo -e "    ${CYAN}▶${NC} ${WHITE}$1${NC}"; log "STEP: $1"; }
 
 # ============================================================================
-# FUNÇÕES DE LEITURA (ESTILO WHAZING - ROBUSTAS)
+# FUNÇÕES DE LEITURA (ULTRA ROBUSTAS - ESTILO WHAZING)
 # ============================================================================
 
-safe_read() {
+# Função de leitura SUPER robusta que funciona em qualquer ambiente
+robust_read() {
     local prompt="$1"
     local default="$2"
     local result=""
-    echo -n "    $prompt [$default]: "
-    read result </dev/tty 2>/dev/null || result="$default"
-    echo "${result:-$default}"
+    
+    # Exibir prompt
+    echo -n "    $prompt"
+    if [ -n "$default" ]; then
+        echo -n " [$default]: "
+    else
+        echo -n ": "
+    fi
+    
+    # Tentar múltiplos métodos de leitura
+    if [ -t 0 ]; then
+        # stdin é terminal, leitura normal
+        read -r result 2>/dev/null || result=""
+    elif [ -e /dev/tty ]; then
+        # Tentar /dev/tty
+        read -r result </dev/tty 2>/dev/null || result=""
+    else
+        # Fallback: usar default
+        result=""
+    fi
+    
+    # Retornar resultado ou default
+    if [ -z "$result" ]; then
+        echo "$default"
+    else
+        echo "$result"
+    fi
 }
 
-read_menu_choice() {
+# Função específica para menu - EXTREMAMENTE robusta
+read_menu_option() {
     local choice=""
-    echo -n "    Escolha uma opção: "
-    read choice </dev/tty 2>/dev/null || choice=""
-    echo "$choice"
+    local attempts=0
+    local max_attempts=3
+    
+    while [ $attempts -lt $max_attempts ]; do
+        echo -n "    Escolha uma opção [1-6, 0=sair]: "
+        
+        # Método 1: leitura normal se stdin é terminal
+        if [ -t 0 ]; then
+            read -r choice 2>/dev/null
+            if [ -n "$choice" ]; then
+                echo "$choice"
+                return 0
+            fi
+        fi
+        
+        # Método 2: tentar /dev/tty
+        if [ -e /dev/tty ]; then
+            read -r choice </dev/tty 2>/dev/null
+            if [ -n "$choice" ]; then
+                echo "$choice"
+                return 0
+            fi
+        fi
+        
+        # Método 3: tentar exec com /dev/tty
+        if [ -e /dev/tty ]; then
+            exec 3</dev/tty 2>/dev/null
+            read -r choice <&3 2>/dev/null
+            exec 3<&- 2>/dev/null
+            if [ -n "$choice" ]; then
+                echo "$choice"
+                return 0
+            fi
+        fi
+        
+        attempts=$((attempts + 1))
+        
+        if [ $attempts -lt $max_attempts ]; then
+            echo ""
+            print_warning "Entrada não detectada. Tentativa $attempts de $max_attempts"
+            print_info "Digite um número e pressione ENTER"
+            sleep 1
+        fi
+    done
+    
+    # Após todas tentativas, retornar vazio para tratamento
+    echo ""
+    return 1
 }
 
 press_enter_to_continue() {
     echo ""
     echo -n "    Pressione ENTER para continuar..."
-    read </dev/tty 2>/dev/null || true
+    if [ -t 0 ]; then
+        read -r 2>/dev/null || true
+    elif [ -e /dev/tty ]; then
+        read -r </dev/tty 2>/dev/null || true
+    else
+        sleep 2
+    fi
 }
 
 # ============================================================================
@@ -108,12 +185,7 @@ show_donation() {
     echo -e "    ${GREEN}╠══════════════════════════════════════════════════════════════════╣${NC}"
     echo -e "    ${GREEN}║${NC}  Se este projeto foi útil, considere fazer uma doação!          ${GREEN}║${NC}"
     echo -e "    ${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}  ${CYAN}PIX (CPF):${NC} ${WHITE}04646947285${NC}                                       ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█ ███ █ █▄█▄█ █ ███ █${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█ ▀▀▀ █ ▀▄▄▄▀ █ ▀▀▀ █${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}▀▀▀▀▀▀▀ █ ▀ █ ▀▀▀▀▀▀▀${NC}                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}Chave PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                              ${GREEN}║${NC}"
     echo -e "    ${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
     echo -e "    ${GREEN}║${NC}  ${PURPLE}Qualquer valor ajuda a manter o projeto ativo!${NC}               ${GREEN}║${NC}"
     echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
@@ -134,6 +206,26 @@ show_banner() {
     echo -e "    ${CYAN}║${NC}              ${GREEN}★★★ CONNECT PAY - v$VERSION ★★★${NC}                    ${CYAN}║${NC}"
     echo -e "    ${CYAN}║${NC}       ${WHITE}WhatsApp • Telegram • Instagram • Email • WebChat${NC}        ${CYAN}║${NC}"
     echo -e "    ${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
+}
+
+show_no_support_warning() {
+    echo ""
+    echo -e "    ${YELLOW}╔══════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "    ${YELLOW}║${NC}              ${RED}⚠️  AVISO IMPORTANTE ⚠️${NC}                            ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}╠══════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${YELLOW}║${NC}  ${WHITE}NÃO OFERECEMOS SUPORTE para:${NC}                                  ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Instalação do sistema                                        ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Correção de bugs ou problemas                                ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Configuração de servidores                                   ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}                                                                  ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  ${CYAN}O sistema está completo e funcional.${NC}                          ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  ${CYAN}Quem instalar ou modificar deve ter conhecimentos de:${NC}         ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Linux (Ubuntu/Debian)                                        ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Node.js/TypeScript                                           ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • Docker e Nginx                                               ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}║${NC}  • PostgreSQL/Supabase                                          ${YELLOW}║${NC}"
+    echo -e "    ${YELLOW}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
 }
 
@@ -187,7 +279,7 @@ detect_os() {
             if [ "$OS_VERSION" = "20.04" ] || [ "$OS_VERSION" = "22.04" ] || [ "$OS_VERSION" = "24.04" ]; then
                 print_success "Ubuntu $OS_VERSION - Totalmente compatível"
             else
-                print_warning "Ubuntu $OS_VERSION - Pode ter problemas. Recomendado: 20.04 ou 22.04"
+                print_warning "Ubuntu $OS_VERSION - Pode ter problemas. Recomendado: 20.04, 22.04 ou 24.04"
             fi
             ;;
         debian)
@@ -254,6 +346,41 @@ check_prerequisites() {
     return 0
 }
 
+check_dns_propagation() {
+    local domain="$1"
+    
+    if [ -z "$domain" ] || [ "$domain" = "localhost" ]; then
+        return 0
+    fi
+    
+    print_step "Verificando propagação DNS para $domain"
+    
+    # Obter IP do servidor
+    local server_ip=$(get_server_ip)
+    
+    # Verificar DNS
+    local dns_ip=""
+    dns_ip=$(dig +short "$domain" 2>/dev/null | head -1) || \
+    dns_ip=$(nslookup "$domain" 2>/dev/null | grep -A1 "Name:" | grep "Address:" | awk '{print $2}' | head -1) || \
+    dns_ip=$(host "$domain" 2>/dev/null | grep "has address" | awk '{print $4}' | head -1)
+    
+    if [ -z "$dns_ip" ]; then
+        print_warning "DNS não propagado ainda para $domain"
+        print_info "Aponte o DNS do domínio para: $server_ip"
+        print_info "Aguarde até 24-48 horas para propagação completa"
+        return 1
+    fi
+    
+    if [ "$dns_ip" = "$server_ip" ]; then
+        print_success "DNS propagado corretamente: $domain -> $server_ip"
+        return 0
+    else
+        print_warning "DNS aponta para $dns_ip, mas o servidor é $server_ip"
+        print_info "Atualize o registro A do DNS para: $server_ip"
+        return 1
+    fi
+}
+
 # ============================================================================
 # INSTALAÇÃO DE DEPENDÊNCIAS
 # ============================================================================
@@ -273,10 +400,11 @@ install_base_dependencies() {
                 "apt-transport-https" "software-properties-common"
                 "unzip" "net-tools" "git" "build-essential"
                 "python3" "python3-pip" "libvips-dev" "libpng-dev" "libjpeg-dev"
+                "dnsutils" "bind9-host"
             )
             
             for pkg in "${packages[@]}"; do
-                if dpkg -l "$pkg" &>/dev/null; then
+                if dpkg -l "$pkg" &>/dev/null 2>&1; then
                     print_success "$pkg já instalado"
                 else
                     print_info "Instalando $pkg..."
@@ -293,7 +421,7 @@ install_base_dependencies() {
             print_info "Atualizando pacotes..."
             yum update -y >> "$INSTALL_LOG" 2>&1 || dnf update -y >> "$INSTALL_LOG" 2>&1 || true
             yum groupinstall -y "Development Tools" >> "$INSTALL_LOG" 2>&1 || true
-            yum install -y curl wget git unzip net-tools vips-devel libpng-devel libjpeg-devel \
+            yum install -y curl wget git unzip net-tools vips-devel libpng-devel libjpeg-devel bind-utils \
                 >> "$INSTALL_LOG" 2>&1 || print_warning "Algumas dependências podem ter falhado"
             print_success "Dependências base instaladas"
             ;;
@@ -512,7 +640,7 @@ setup_project() {
         print_success "Projeto atualizado"
     else
         print_info "Clonando repositório..."
-        if [ "$(ls -A .)" ]; then
+        if [ "$(ls -A . 2>/dev/null)" ]; then
             rm -rf ./* ./.[!.]* 2>/dev/null || true
         fi
         
@@ -723,6 +851,12 @@ configure_ssl() {
     
     print_step "Configurando SSL com Let's Encrypt"
     
+    # Verificar propagação DNS primeiro
+    check_dns_propagation "$DOMAIN" || {
+        print_warning "DNS não propagado. SSL será configurado quando o DNS estiver pronto."
+        return 1
+    }
+    
     if ! command -v certbot &>/dev/null; then
         print_error "Certbot não instalado"
         return 1
@@ -737,6 +871,7 @@ configure_ssl() {
         print_success "Renovação automática configurada"
     else
         print_error "Falha ao obter certificado SSL"
+        print_info "Verifique se o DNS está apontado corretamente para este servidor"
         return 1
     fi
 }
@@ -884,7 +1019,7 @@ install_vps() {
     print_step "=== INSTALAÇÃO VPS COMPLETA ==="
     echo ""
     
-    DOMAIN=$(safe_read "Digite o domínio (ou deixe vazio para IP)" "")
+    DOMAIN=$(robust_read "Digite o domínio (ou deixe vazio para IP)" "")
     
     check_prerequisites || {
         print_error "Pré-requisitos não atendidos"
@@ -907,8 +1042,11 @@ install_vps() {
     configure_nginx
     
     if [ -n "$DOMAIN" ] && [ "$DOMAIN" != "" ]; then
+        # Verificar DNS
+        check_dns_propagation "$DOMAIN"
+        
         local setup_ssl=""
-        setup_ssl=$(safe_read "Configurar SSL com Let's Encrypt? (s/n)" "s")
+        setup_ssl=$(robust_read "Configurar SSL com Let's Encrypt? (s/n)" "s")
         if [ "$setup_ssl" = "s" ] || [ "$setup_ssl" = "S" ]; then
             configure_ssl
         fi
@@ -917,7 +1055,7 @@ install_vps() {
     create_maintenance_scripts
     
     local install_portainer_opt=""
-    install_portainer_opt=$(safe_read "Instalar Portainer para gerenciar containers? (s/n)" "n")
+    install_portainer_opt=$(robust_read "Instalar Portainer para gerenciar containers? (s/n)" "n")
     if [ "$install_portainer_opt" = "s" ] || [ "$install_portainer_opt" = "S" ]; then
         ensure_docker
         install_portainer
@@ -1002,6 +1140,31 @@ CPANELEOF
     echo ""
     press_enter_to_continue
     show_donation
+}
+
+install_virtualbox() {
+    echo ""
+    print_step "=== INSTALAÇÃO VIRTUALBOX/VM ==="
+    echo ""
+    
+    print_info "Para VirtualBox, siga os mesmos passos da instalação VPS."
+    print_info "Configurações recomendadas da VM:"
+    echo ""
+    echo "    • RAM: 2GB mínimo (4GB recomendado)"
+    echo "    • CPU: 2 cores"
+    echo "    • Disco: 20GB"
+    echo "    • Rede: Bridge Adapter"
+    echo "    • SO: Ubuntu 22.04 LTS"
+    echo ""
+    
+    local proceed=""
+    proceed=$(robust_read "Continuar com instalação VPS? (s/n)" "s")
+    
+    if [ "$proceed" = "s" ] || [ "$proceed" = "S" ]; then
+        install_vps
+    else
+        show_donation
+    fi
 }
 
 # ============================================================================
@@ -1128,10 +1291,13 @@ show_menu() {
     echo -e "    ${WHITE}║${NC}  ${GREEN}4)${NC} Instruções cPanel                                         ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}     Para hosting compartilhado                                 ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}                                                                ${WHITE}║${NC}"
-    echo -e "    ${WHITE}║${NC}  ${GREEN}5)${NC} Apenas Portainer                                          ${WHITE}║${NC}"
+    echo -e "    ${WHITE}║${NC}  ${GREEN}5)${NC} Instalação VirtualBox/VM                                   ${WHITE}║${NC}"
+    echo -e "    ${WHITE}║${NC}     Para ambiente de testes                                    ${WHITE}║${NC}"
+    echo -e "    ${WHITE}║${NC}                                                                ${WHITE}║${NC}"
+    echo -e "    ${WHITE}║${NC}  ${GREEN}6)${NC} Apenas Portainer                                          ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}     Gerenciador de containers Docker                           ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}                                                                ${WHITE}║${NC}"
-    echo -e "    ${WHITE}║${NC}  ${GREEN}6)${NC} Diagnóstico do Sistema                                    ${WHITE}║${NC}"
+    echo -e "    ${WHITE}║${NC}  ${BLUE}7)${NC} Diagnóstico do Sistema                                    ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}     Verificar ambiente e requisitos                            ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}                                                                ${WHITE}║${NC}"
     echo -e "    ${WHITE}║${NC}  ${RED}0)${NC} Sair                                                       ${WHITE}║${NC}"
@@ -1141,12 +1307,35 @@ show_menu() {
 }
 
 main_menu() {
+    local menu_attempts=0
+    local max_menu_attempts=10
+    
     while true; do
         show_banner
         show_menu
         
         local choice=""
-        choice=$(read_menu_choice)
+        choice=$(read_menu_option)
+        
+        # Se não conseguiu ler nada após várias tentativas
+        if [ -z "$choice" ]; then
+            menu_attempts=$((menu_attempts + 1))
+            if [ $menu_attempts -ge $max_menu_attempts ]; then
+                echo ""
+                print_error "Não foi possível ler a entrada do terminal."
+                print_info "Execute o script diretamente: sudo bash scripts/auto-install.sh"
+                print_info "Ou use argumentos: sudo bash scripts/auto-install.sh --vps"
+                echo ""
+                show_help
+                exit 1
+            fi
+            print_warning "Entrada vazia. Tente novamente ($menu_attempts/$max_menu_attempts)"
+            sleep 2
+            continue
+        fi
+        
+        # Reset contador se conseguiu ler algo
+        menu_attempts=0
         
         case "$choice" in
             1)
@@ -1172,6 +1361,12 @@ main_menu() {
                 break
                 ;;
             5)
+                print_info "Iniciando instalação VirtualBox..."
+                sleep 1
+                install_virtualbox
+                break
+                ;;
+            6)
                 print_info "Instalando Portainer..."
                 sleep 1
                 ensure_docker
@@ -1179,19 +1374,19 @@ main_menu() {
                 show_donation
                 break
                 ;;
-            6)
+            7)
                 detect_os
                 run_diagnostics
                 press_enter_to_continue
                 ;;
-            0|q|Q|"")
+            0|q|Q)
                 echo ""
                 print_info "Instalação cancelada pelo usuário"
                 show_donation
                 exit 0
                 ;;
             *)
-                print_error "Opção inválida: $choice"
+                print_error "Opção inválida: '$choice'. Digite um número de 0 a 7."
                 sleep 2
                 ;;
         esac
@@ -1213,6 +1408,7 @@ show_help() {
     echo "  --docker          Instalação Docker Compose"
     echo "  --localhost       Instalação para desenvolvimento"
     echo "  --cpanel          Mostrar instruções cPanel"
+    echo "  --virtualbox      Instalação VirtualBox/VM"
     echo "  --portainer       Instalar apenas Portainer"
     echo "  --diagnose        Executar diagnóstico"
     echo "  --domain DOMINIO  Definir domínio"
@@ -1247,6 +1443,11 @@ parse_args() {
             --cpanel)
                 CLI_MODE=true
                 INSTALL_TYPE="cpanel"
+                shift
+                ;;
+            --virtualbox)
+                CLI_MODE=true
+                INSTALL_TYPE="virtualbox"
                 shift
                 ;;
             --portainer)
@@ -1294,6 +1495,7 @@ main() {
     
     # Mostrar avisos ANTES de qualquer verificação
     show_license_warning
+    show_no_support_warning
     show_donation
     
     # Aguardar usuário ver os avisos
@@ -1327,6 +1529,9 @@ main() {
                 ;;
             cpanel)
                 install_cpanel
+                ;;
+            virtualbox)
+                install_virtualbox
                 ;;
             portainer)
                 ensure_docker
