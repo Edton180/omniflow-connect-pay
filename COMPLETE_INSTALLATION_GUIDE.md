@@ -5,12 +5,12 @@ Este guia detalha todas as formas possíveis de instalação do OmniFlow, inclui
 ## Índice
 
 1. [Requisitos do Sistema](#requisitos-do-sistema)
-2. [Instalação Local (Desenvolvimento)](#instalação-local-desenvolvimento)
-3. [Instalação em VirtualBox](#instalação-em-virtualbox)
-4. [Instalação em VPS (Produção)](#instalação-em-vps-produção)
-5. [Instalação com Docker](#instalação-com-docker)
-6. [Instalação sem Supabase](#instalação-sem-supabase)
-7. [Auto-Instalador](#auto-instalador)
+2. [Instalação Automática (Recomendado)](#instalação-automática-recomendado)
+3. [Instalação Local (Desenvolvimento)](#instalação-local-desenvolvimento)
+4. [Instalação em VirtualBox](#instalação-em-virtualbox)
+5. [Instalação em VPS (Produção)](#instalação-em-vps-produção)
+6. [Instalação com Docker](#instalação-com-docker)
+7. [Instalação sem Supabase](#instalação-sem-supabase)
 8. [Configuração Pós-Instalação](#configuração-pós-instalação)
 9. [Troubleshooting](#troubleshooting)
 
@@ -38,6 +38,65 @@ Este guia detalha todas as formas possíveis de instalação do OmniFlow, inclui
 - Nginx (para produção)
 - PM2 (para gerenciamento de processos)
 - SSL/TLS certificates (Let's Encrypt recomendado)
+
+---
+
+## Instalação Automática (Recomendado)
+
+O OmniFlow possui um script de instalação automática que suporta múltiplos métodos de execução.
+
+### Método 1: Via Pipe (Mais Simples)
+
+```bash
+curl -sSL https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh | sudo bash
+```
+
+### Método 2: Download e Execução Separados
+
+```bash
+# Baixar script
+wget -O omniflow-install.sh https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+
+# Executar
+sudo bash omniflow-install.sh
+```
+
+### Método 3: Modo Não-Interativo (Automação)
+
+Para scripts de automação ou CI/CD:
+
+```bash
+curl -sSL URL/auto-install.sh | sudo bash -s -- \
+  --mode vps \
+  --domain meusite.com \
+  --email admin@meusite.com \
+  --ssl \
+  --portainer
+```
+
+### Argumentos CLI Disponíveis
+
+| Argumento | Descrição | Exemplo |
+|-----------|-----------|---------|
+| `--mode` | Modo de instalação | `vps`, `portainer`, `docker`, `cpanel`, `localhost`, `virtualbox` |
+| `--domain` | Domínio do site | `meusite.com` |
+| `--email` | Email para SSL | `admin@meusite.com` |
+| `--repo` | URL do repositório Git | `https://github.com/user/repo.git` |
+| `--ssl` | Instalar certificado SSL | (flag sem valor) |
+| `--portainer` | Instalar Portainer | (flag sem valor) |
+| `--no-interactive` | Usar valores default | (flag sem valor) |
+| `--help` | Ver ajuda | (flag sem valor) |
+
+### Modos de Instalação
+
+O menu interativo oferece as seguintes opções:
+
+1. **VPS/Servidor** - Instalação completa com Docker, Nginx, SSL e Portainer
+2. **Portainer Only** - Apenas Portainer para gerenciamento Docker
+3. **Docker Compose** - Via Docker Compose (sem Portainer)
+4. **cPanel** - Instruções para hospedagem cPanel
+5. **Localhost** - Desenvolvimento local
+6. **VirtualBox** - Instalação em VM de teste
 
 ---
 

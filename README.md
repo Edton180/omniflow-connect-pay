@@ -109,9 +109,24 @@ O OmniFlow usa Lovable Cloud como backend, que já inclui banco de dados, autent
 ### Opção 2: Script Automático (Produção VPS)
 
 ```bash
-# Download e execute o script de instalação
+# Método 1: Via pipe (recomendado)
 curl -sSL https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh | sudo bash
+
+# Método 2: Download e execução separados
+wget -O install.sh https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+sudo bash install.sh
+
+# Método 3: Modo não-interativo com argumentos
+curl -sSL URL/auto-install.sh | sudo bash -s -- --mode vps --domain meusite.com --email admin@meusite.com --ssl
 ```
+
+**Argumentos CLI disponíveis:**
+- `--mode [vps|portainer|docker|cpanel|localhost|virtualbox]` - Modo de instalação
+- `--domain DOMAIN` - Domínio para configuração
+- `--email EMAIL` - Email para certificados SSL
+- `--ssl` - Instalar certificado SSL
+- `--portainer` - Instalar Portainer
+- `--help` - Ver todas as opções
 
 O script irá:
 - Instalar Docker e Docker Compose

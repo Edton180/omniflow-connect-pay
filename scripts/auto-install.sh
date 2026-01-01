@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #######################################################################################
-# OmniFlow - Script de Instalação Automática v4.0 (Stable)
+# OmniFlow - Script de Instalação Automática v4.1 (Pipe Support)
 # Instalador profissional completo para:
 # - VPS/Servidor com Docker, Nginx, SSL e Portainer
 # - Portainer Standalone
@@ -12,15 +12,25 @@
 #
 # Suporte: Ubuntu, Debian, CentOS, RHEL, Fedora, AlmaLinux, Rocky Linux
 # 
-# IMPORTANTE: Executar diretamente, NÃO via pipe!
-# Uso correto: sudo bash scripts/auto-install.sh
+# SUPORTA AMBOS OS MÉTODOS:
+# - Via pipe: curl -sSL URL | sudo bash
+# - Direto: sudo bash scripts/auto-install.sh
+#
+# ARGUMENTOS CLI (modo não-interativo):
+# --mode [vps|portainer|docker|cpanel|localhost|virtualbox]
+# --domain DOMAIN
+# --email EMAIL  
+# --repo URL
+# --ssl
+# --portainer
+# --help
 #######################################################################################
 
 # NÃO usar set -e - causa problemas com menus interativos
 # set -e  # REMOVIDO INTENCIONALMENTE
 
 # Configuração
-readonly VERSION="4.0.0"
+readonly VERSION="4.1.0"
 readonly MIN_RAM_MB=1024
 readonly MIN_DISK_GB=10
 readonly MIN_CPU_CORES=1
@@ -53,17 +63,38 @@ INSTALL_SSL="n"
 INSTALL_PORTAINER="n"
 HAS_SSL="false"
 
-# Função para ler input de forma segura
+# Argumentos CLI
+CLI_MODE=""
+CLI_DOMAIN=""
+CLI_EMAIL=""
+CLI_REPO=""
+CLI_SSL="n"
+CLI_PORTAINER="n"
+NON_INTERACTIVE=false
+
+# Função para ler input de forma segura (suporta pipe e terminal)
 safe_read() {
     local prompt="$1"
     local var_name="$2"
     local default="$3"
     
+    # Se modo não-interativo, usar default
+    if [ "$NON_INTERACTIVE" = true ]; then
+        eval "$var_name=\"\$default\""
+        return 0
+    fi
+    
     echo -n "$prompt"
     
-    # Tentar ler de /dev/tty primeiro, depois stdin normal
-    if ! read -r REPLY < /dev/tty 2>/dev/null; then
-        read -r REPLY
+    # Tentar ler de /dev/tty (funciona mesmo via pipe)
+    if [ -e /dev/tty ]; then
+        if read -r REPLY < /dev/tty 2>/dev/null; then
+            :
+        else
+            REPLY=""
+        fi
+    else
+        read -r REPLY || REPLY=""
     fi
     
     # Usar default se vazio
@@ -72,6 +103,75 @@ safe_read() {
     fi
     
     eval "$var_name=\"\$REPLY\""
+}
+
+# Parser de argumentos CLI
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --mode)
+                CLI_MODE="$2"
+                NON_INTERACTIVE=true
+                shift 2
+                ;;
+            --domain)
+                CLI_DOMAIN="$2"
+                shift 2
+                ;;
+            --email)
+                CLI_EMAIL="$2"
+                shift 2
+                ;;
+            --repo)
+                CLI_REPO="$2"
+                shift 2
+                ;;
+            --ssl)
+                CLI_SSL="s"
+                shift
+                ;;
+            --portainer)
+                CLI_PORTAINER="s"
+                shift
+                ;;
+            --no-interactive)
+                NON_INTERACTIVE=true
+                shift
+                ;;
+            --help|-h)
+                show_help
+                exit 0
+                ;;
+            *)
+                print_warning "Argumento desconhecido: $1"
+                shift
+                ;;
+        esac
+    done
+}
+
+# Mostrar ajuda
+show_help() {
+    echo ""
+    echo "OmniFlow Auto-Installer v$VERSION"
+    echo ""
+    echo "Uso: sudo bash auto-install.sh [OPTIONS]"
+    echo ""
+    echo "Opções:"
+    echo "  --mode MODE        Modo de instalação: vps, portainer, docker, cpanel, localhost, virtualbox"
+    echo "  --domain DOMAIN    Domínio para configuração"
+    echo "  --email EMAIL      Email para certificados SSL"
+    echo "  --repo URL         URL do repositório Git"
+    echo "  --ssl              Instalar certificado SSL"
+    echo "  --portainer        Instalar Portainer"
+    echo "  --no-interactive   Modo não-interativo (usa defaults)"
+    echo "  --help, -h         Mostrar esta ajuda"
+    echo ""
+    echo "Exemplos:"
+    echo "  sudo bash auto-install.sh                           # Modo interativo"
+    echo "  curl -sSL URL | sudo bash                           # Via pipe (interativo)"
+    echo "  sudo bash auto-install.sh --mode vps --domain x.com # Não-interativo"
+    echo ""
 }
 
 # ============================================================================
@@ -922,26 +1022,78 @@ show_menu() {
     echo ""
 }
 
+# Executar modo CLI (não-interativo)
+run_cli_mode() {
+    case "$CLI_MODE" in
+        vps)
+            DOMAIN="$CLI_DOMAIN"
+            EMAIL="$CLI_EMAIL"
+            REPO_URL="$CLI_REPO"
+            INSTALL_SSL="$CLI_SSL"
+            INSTALL_PORTAINER="$CLI_PORTAINER"
+            install_vps
+            ;;
+        portainer)
+            install_portainer_only
+            ;;
+        docker)
+            REPO_URL="$CLI_REPO"
+            install_docker_compose
+            ;;
+        cpanel)
+            install_cpanel
+            ;;
+        localhost)
+            REPO_URL="$CLI_REPO"
+            install_localhost
+            ;;
+        virtualbox)
+            DOMAIN="$CLI_DOMAIN"
+            EMAIL="$CLI_EMAIL"
+            REPO_URL="$CLI_REPO"
+            INSTALL_SSL="$CLI_SSL"
+            install_virtualbox
+            ;;
+        *)
+            print_error "Modo inválido: $CLI_MODE"
+            print_info "Modos válidos: vps, portainer, docker, cpanel, localhost, virtualbox"
+            exit 1
+            ;;
+    esac
+}
+
 main() {
-    # Verificar se é interativo
-    if [ ! -t 0 ]; then
-        echo ""
-        echo -e "${RED}ERRO: Este script deve ser executado diretamente, não via pipe!${NC}"
-        echo ""
-        echo "Uso correto:"
-        echo "  wget -O auto-install.sh URL && sudo bash auto-install.sh"
-        echo "  ou"
-        echo "  curl -O URL && sudo bash auto-install.sh"
-        echo ""
-        exit 1
-    fi
+    # Parsear argumentos CLI
+    parse_args "$@"
     
     mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
     echo "[v$VERSION] Installation started at $(date)" > "$LOG_FILE" 2>/dev/null || true
     
+    # Se stdin não é um terminal (pipe), redirecionar para /dev/tty
+    if [ ! -t 0 ]; then
+        if [ -e /dev/tty ]; then
+            # Redirecionar stdin para o terminal real
+            exec 0</dev/tty
+            print_info "Modo pipe detectado - redirecionando para terminal interativo"
+        else
+            if [ -z "$CLI_MODE" ]; then
+                print_error "Terminal não disponível e modo não especificado"
+                print_info "Use: --mode [vps|portainer|docker|cpanel|localhost|virtualbox]"
+                exit 1
+            fi
+        fi
+    fi
+    
     clear
     show_banner
     check_root
+    
+    # Se modo CLI especificado, executar diretamente
+    if [ -n "$CLI_MODE" ]; then
+        print_info "Executando em modo CLI: $CLI_MODE"
+        run_cli_mode
+        exit 0
+    fi
     
     local choice
     
@@ -949,10 +1101,8 @@ main() {
         show_menu
         echo -n "  Digite sua escolha [1-7]: "
         
-        # Ler input com fallback seguro
-        if ! read -r choice < /dev/tty 2>/dev/null; then
-            read -r choice
-        fi
+        # Ler input - garantir que vem do terminal
+        read -r choice
         
         # Remover espaços em branco
         choice=$(echo "$choice" | tr -d '[:space:]')
@@ -1006,5 +1156,5 @@ main() {
     done
 }
 
-# Executar
-main
+# Executar passando todos os argumentos
+main "$@"

@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # ========================================
-# OmniFlow Simple Installation Script v2.0
+# OmniFlow Simple Installation Script v2.1
+# Suporta execução via pipe: curl ... | sudo bash
 # ========================================
 
 # NÃO usar set -e pois causa problemas com comandos opcionais
@@ -14,9 +15,14 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
+# Redirecionar stdin para terminal se executando via pipe
+if [ ! -t 0 ] && [ -e /dev/tty ]; then
+    exec 0</dev/tty
+fi
+
 echo ""
 echo -e "${BLUE}════════════════════════════════════════════${NC}"
-echo -e "${BLUE}   OmniFlow - Script de Instalação v2.0${NC}"
+echo -e "${BLUE}   OmniFlow - Script de Instalação v2.1${NC}"
 echo -e "${BLUE}════════════════════════════════════════════${NC}"
 echo ""
 
