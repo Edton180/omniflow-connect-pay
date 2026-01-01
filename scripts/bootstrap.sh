@@ -32,8 +32,9 @@ show_license_warning() {
 }
 
 show_donation() {
+    echo ""
     echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}  ${YELLOW}💝 APOIE:${NC} ${CYAN}PIX (CPF):${NC} ${WHITE}04646947285${NC}                              ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${YELLOW}💝 APOIE:${NC} ${CYAN}PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                           ${GREEN}║${NC}"
     echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
 }

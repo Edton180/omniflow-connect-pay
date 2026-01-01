@@ -69,11 +69,10 @@ show_license_warning() {
 show_donation() {
     echo ""
     echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}  ${YELLOW}💝 APOIE O PROJETO${NC} - ${CYAN}PIX (CPF):${NC} ${WHITE}04646947285${NC}                 ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█▀▀▀▀▀█ ▄▄▄▄▄ █▀▀▀▀▀█${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█ ███ █ █▄█▄█ █ ███ █${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}█ ▀▀▀ █ ▀▄▄▄▀ █ ▀▀▀ █${NC}                               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}         ${WHITE}▀▀▀▀▀▀▀ █ ▀ █ ▀▀▀▀▀▀▀${NC}                               ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}              ${YELLOW}💝 APOIE O PROJETO OMNIFLOW 💝${NC}                    ${GREEN}║${NC}"
+    echo -e "    ${GREEN}╠══════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "    ${GREEN}║${NC}  ${CYAN}Chave PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                              ${GREEN}║${NC}"
+    echo -e "    ${GREEN}║${NC}  ${PURPLE}Qualquer valor ajuda a manter o projeto ativo!${NC}               ${GREEN}║${NC}"
     echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
 }
