@@ -18,10 +18,12 @@ Se este projeto foi útil para você, considere fazer uma doação:
 
 ```
 ┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 04646947285 (CPF)                       │
+│  🔑 Pix: 046.469.472-85 (CPF)                    │
 │  Qualquer valor ajuda a manter o projeto vivo!  │
 └──────────────────────────────────────────────────┘
 ```
+
+> ⚠️ **AVISO IMPORTANTE**: Este projeto é fornecido "como está", sem garantias. Não oferecemos suporte técnico para instalação, configuração ou correção de bugs. Usuários que desejam instalar ou modificar o sistema devem possuir conhecimentos de programação (React, TypeScript, Node.js, Docker, PostgreSQL). A responsabilidade pelo uso, instalação e manutenção é exclusivamente do usuário.
 
 ---
 
@@ -147,22 +149,23 @@ sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.
 | **build-essential** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
 | **libvips-dev** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
 
-### 📋 Modos de Instalação (Menu com 7 opções)
+### 📋 Modos de Instalação (Menu com 8 opções)
 
 | Modo | Descrição | Uso |
 |------|-----------|-----|
-| **1. VPS** | Instalação completa em servidor | Produção |
+| **1. VPS/Cloud** | Instalação completa em servidor | Produção |
 | **2. Portainer** | Apenas Portainer + Docker | Gerenciamento |
 | **3. Docker Compose** | Apenas containers | Staging |
 | **4. cPanel** | Guia para hospedagem compartilhada | Shared hosting |
 | **5. Localhost** | Desenvolvimento local | Desenvolvimento |
-| **6. Diagnóstico** | Verificar problemas do sistema | Troubleshooting |
+| **6. VirtualBox** | Instalação em máquina virtual | Testes/Lab |
+| **7. Diagnóstico** | Verificar problemas do sistema | Troubleshooting |
 | **0. Sair** | Encerrar instalador | - |
 
 ### 🎛️ Argumentos CLI
 
 ```bash
---mode [vps|portainer|docker|cpanel|localhost|virtualbox]  # Modo de instalação
+--mode [vps|portainer|docker|cpanel|localhost|virtualbox|diagnose]  # Modo de instalação
 --domain DOMAIN          # Domínio para configuração
 --email EMAIL            # Email para SSL Let's Encrypt
 --ssl                    # Instalar certificado SSL
@@ -459,7 +462,7 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 │                                                                            │
 │    ████████████████████████████████████████████████████████████████████    │
 │    ██                                                              ██      │
-│    ██   🔑 PIX: 04646947285 (CPF)                                  ██      │
+│    ██   🔑 PIX: 046.469.472-85 (CPF)                               ██      │
 │    ██                                                              ██      │
 │    ██   Sua doação ajuda a manter este projeto open source!        ██      │
 │    ██                                                              ██      │
