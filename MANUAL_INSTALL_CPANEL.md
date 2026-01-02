@@ -1,12 +1,51 @@
-# 📦 Guia de Instalação - cPanel
+# 📦 Guia de Instalação - cPanel v8.3.0
 
 Guia completo para instalar o OmniFlow em hospedagens com cPanel.
 
+---
+
+> ⚠️ **AVISO IMPORTANTE - SEM SUPORTE TÉCNICO**
+> 
+> Este projeto é fornecido "como está", sem garantias. **NÃO oferecemos suporte** para instalação, configuração ou correção de bugs. Usuários devem possuir conhecimentos de programação.
+
+---
+
+## 💝 Apoie o Projeto
+
+```
+┌──────────────────────────────────────────────────┐
+│  🔑 Pix: 046.469.472-85 (CPF)                    │
+│  Qualquer valor ajuda a manter o projeto vivo!  │
+└──────────────────────────────────────────────────┘
+```
+
+---
+
 ## 📋 Pré-requisitos
 
+- **Node.js 20 LTS** instalado **localmente** (no seu computador)
+- npm 10+
+- Git
 - Acesso ao cPanel da sua hospedagem
-- Node.js instalado localmente (para build)
-- Credenciais do Supabase
+- Credenciais do Supabase/Lovable Cloud
+
+### Instalar Node.js 20 Localmente
+
+```bash
+# Ubuntu/Debian
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# macOS
+brew install node@20
+
+# Windows
+# Baixe de: https://nodejs.org/
+
+# Verificar versão
+node -v  # Deve mostrar v20.x.x
+npm -v   # Deve mostrar 10.x.x
+```
 
 ---
 
@@ -16,19 +55,25 @@ No seu computador local:
 
 ```bash
 # Clone o repositório
-git clone https://github.com/seu-usuario/omniflow.git
-cd omniflow
+git clone https://github.com/Edton180/omniflow-connect-pay.git
+cd omniflow-connect-pay
 
 # Instale as dependências
 npm install
 
 # Configure as variáveis de ambiente
-cat > .env << EOF
+cp .env.example .env
+nano .env
+```
+
+Edite o `.env`:
+```env
 VITE_SUPABASE_URL=sua-url-do-supabase
 VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publica
 VITE_SUPABASE_PROJECT_ID=seu-project-id
-EOF
+```
 
+```bash
 # Faça o build
 npm run build
 ```
@@ -75,7 +120,7 @@ Crie ou edite o arquivo `.htaccess` em `public_html`:
     RewriteEngine On
     RewriteBase /
 
-    # Redirecionar HTTP para HTTPS (opcional mas recomendado)
+    # Redirecionar HTTP para HTTPS
     RewriteCond %{HTTPS} off
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
@@ -89,15 +134,9 @@ Crie ou edite o arquivo `.htaccess` em `public_html`:
 
 # Habilitar compressão GZIP
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/plain
-    AddOutputFilterByType DEFLATE text/html
-    AddOutputFilterByType DEFLATE text/xml
-    AddOutputFilterByType DEFLATE text/css
-    AddOutputFilterByType DEFLATE application/xml
-    AddOutputFilterByType DEFLATE application/xhtml+xml
-    AddOutputFilterByType DEFLATE application/rss+xml
-    AddOutputFilterByType DEFLATE application/javascript
-    AddOutputFilterByType DEFLATE application/x-javascript
+    AddOutputFilterByType DEFLATE text/plain text/html text/xml text/css
+    AddOutputFilterByType DEFLATE application/xml application/xhtml+xml application/rss+xml
+    AddOutputFilterByType DEFLATE application/javascript application/x-javascript application/json
 </IfModule>
 
 # Cache de arquivos estáticos
@@ -109,11 +148,7 @@ Crie ou edite o arquivo `.htaccess` em `public_html`:
     ExpiresByType image/png "access plus 1 year"
     ExpiresByType image/svg+xml "access plus 1 year"
     ExpiresByType text/css "access plus 1 month"
-    ExpiresByType application/pdf "access plus 1 month"
     ExpiresByType application/javascript "access plus 1 month"
-    ExpiresByType application/x-javascript "access plus 1 month"
-    ExpiresByType application/x-shockwave-flash "access plus 1 month"
-    ExpiresByType image/x-icon "access plus 1 year"
     ExpiresDefault "access plus 2 days"
 </IfModule>
 
@@ -131,8 +166,6 @@ Crie ou edite o arquivo `.htaccess` em `public_html`:
 
 ### Opção A: Let's Encrypt (Gratuito)
 
-Se seu cPanel tem o Let's Encrypt disponível:
-
 1. Vá em **Segurança** → **SSL/TLS**
 2. Clique em **Manage AutoSSL**
 3. Ative para seu domínio
@@ -148,23 +181,11 @@ Se seu cPanel tem o Let's Encrypt disponível:
 
 ---
 
-## 📧 Passo 5: Configurar Subdomínios (Opcional)
-
-Se você quiser um subdomínio dedicado (ex: `app.seudominio.com`):
-
-1. No cPanel, vá em **Domínios** → **Subdomínios**
-2. Crie um novo subdomínio (ex: `app`)
-3. Aponte o document root para a pasta onde estão os arquivos
-4. Configure SSL para o subdomínio
-
----
-
-## 🧪 Passo 6: Testar a Instalação
+## 🧪 Passo 5: Testar a Instalação
 
 1. Acesse seu domínio: `https://seudominio.com`
 2. Você deve ver a landing page do OmniFlow
 3. Tente fazer login ou criar conta
-4. Verifique se todas as páginas carregam corretamente
 
 ### Checklist de Teste:
 
@@ -178,35 +199,24 @@ Se você quiser um subdomínio dedicado (ex: `app.seudominio.com`):
 
 ---
 
-## 🚨 Troubleshooting Comum
+## 🚨 Troubleshooting
 
 ### Erro 500 - Internal Server Error
 
 **Causa**: Problema no .htaccess ou permissões
 
-**Solução**:
-```bash
-# Verifique as permissões dos arquivos
-# Arquivos: 644
-# Pastas: 755
-```
+**Solução**: Verifique permissões (Arquivos: 644, Pastas: 755)
 
 ### Página em branco
 
 **Causa**: Caminho base incorreto
 
-**Solução**: Verifique se o `RewriteBase` no .htaccess está correto:
-```apache
-RewriteBase /
-# Se estiver em subpasta: RewriteBase /subpasta/
-```
+**Solução**: Verifique `RewriteBase /` no .htaccess
 
 ### CSS e JS não carregam
 
-**Causa**: Caminhos absolutos incorretos
-
 **Solução**: 
-1. Verifique se fez o build corretamente
+1. Verifique se fez o build com Node.js 20+
 2. Confirme que todos os arquivos da pasta `dist` foram enviados
 3. Limpe o cache do navegador
 
@@ -214,13 +224,11 @@ RewriteBase /
 
 **Causa**: Variáveis de ambiente não configuradas
 
-**Solução**: As variáveis de ambiente são compiladas no build. Certifique-se de que configurou o arquivo `.env` ANTES de rodar `npm run build`.
+**Solução**: Configure `.env` ANTES de rodar `npm run build`.
 
 ---
 
 ## 🔄 Atualizações Futuras
-
-Para atualizar o OmniFlow no cPanel:
 
 ```bash
 # No seu computador local
@@ -228,27 +236,20 @@ git pull origin main
 npm install
 npm run build
 
-# Faça upload apenas dos arquivos alterados
-# Ou substitua todos os arquivos em public_html
+# Faça upload dos arquivos de dist/ para public_html/
 ```
 
 ---
 
-## 📞 Suporte
+## 💝 Apoie o Projeto
 
-- **Documentação**: `/INSTALLATION.md`
-- **Issues**: https://github.com/seu-usuario/omniflow/issues
+```
+┌────────────────────────────────────────────────────────────────┐
+│   🔑 PIX: 046.469.472-85 (CPF)                                 │
+│   Sua doação ajuda a manter este projeto open source!          │
+└────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## 🎉 Próximos Passos
-
-Após instalação:
-
-1. ✅ Faça o primeiro acesso e complete o setup
-2. ✅ Configure o Evolution API (se disponível em seu servidor)
-3. ✅ Personalize sua marca branca
-4. ✅ Configure canais de atendimento
-5. ✅ Comece a usar!
-
-**OmniFlow rodando no cPanel!** 🚀
+**© 2024-2026 OmniFlow v8.3.0**

@@ -1,6 +1,23 @@
-# 🔧 Guia de Troubleshooting - OmniFlow v6.0
+# 🔧 Guia de Troubleshooting - OmniFlow v8.3.0
 
 Guia completo para resolver problemas de instalação e operação do OmniFlow.
+
+---
+
+> ⚠️ **AVISO IMPORTANTE - SEM SUPORTE TÉCNICO**
+> 
+> Este projeto é fornecido "como está", sem garantias. **NÃO oferecemos suporte** para instalação, configuração ou correção de bugs. Este guia é apenas uma referência para usuários com conhecimento técnico.
+
+---
+
+## 💝 Apoie o Projeto
+
+```
+┌──────────────────────────────────────────────────┐
+│  🔑 Pix: 046.469.472-85 (CPF)                    │
+│  Qualquer valor ajuda a manter o projeto vivo!  │
+└──────────────────────────────────────────────────┘
+```
 
 ---
 
@@ -9,18 +26,19 @@ Guia completo para resolver problemas de instalação e operação do OmniFlow.
 Execute o script de diagnóstico para verificar problemas:
 
 ```bash
+# Via comando de manutenção (se instalado via v8.3.0)
+omniflow-diagnose
+
+# Ou diretamente
 sudo bash scripts/diagnose.sh
-```
 
-Ou use o comando de manutenção (se instalado via v6.0):
-
-```bash
+# Verificar saúde do sistema
 omniflow-health
 ```
 
 ---
 
-## 🚨 Problemas do Auto-Instalador v6.0
+## 🚨 Problemas do Auto-Instalador v8.3.0
 
 ### ENTER Não Funciona no Menu
 
@@ -36,15 +54,33 @@ omniflow-health
 **Soluções:**
 
 ```bash
-# ❌ Pode ter problemas
+# ❌ PODE TER PROBLEMAS (via pipe)
 curl -s URL | bash
 
-# ✅ Recomendado - baixar e executar
+# ✅ RECOMENDADO - baixar e executar separadamente
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
 
 # ✅ Alternativa
 curl -O https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+sudo bash auto-install.sh
+
+# ✅ Modo não-interativo (bypass do menu)
+sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@email.com --ssl
+```
+
+### Reinicialização Pendente
+
+**Sintomas:**
+- Aviso sobre "reboot pendente"
+- Instalador solicita reinicialização
+
+**Solução:**
+```bash
+# Reiniciar o servidor
+sudo reboot
+
+# Após reiniciar, executar novamente
 sudo bash auto-install.sh
 ```
 
@@ -74,31 +110,38 @@ sudo bash -x scripts/auto-install.sh
 sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@email.com --ssl
 ```
 
-### Node.js Não Encontrado (Localhost)
+### Node.js Versão Errada
 
 **Sintomas:**
-- Erro: "Node.js não encontrado"
+- Erro: "Node.js version X.X.X not supported"
 - Erro: "npm: command not found"
+- Build falha com erros de sintaxe
 
-**Causa:** Node.js não está instalado ou versão antiga.
+**Causa:** Node.js não está instalado ou versão antiga (precisa ser v20+).
 
-**Solução - O instalador v6.0 instala automaticamente, mas manualmente:**
+**Solução:**
 
 ```bash
-# Ubuntu/Debian
-curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
-sudo apt-get install -y nodejs
+# Remover versão antiga
+sudo apt remove nodejs npm -y
+
+# Limpar cache
+sudo apt autoremove -y
+
+# Instalar Node.js 20 LTS
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# Verificar versão
+node -v  # Deve mostrar v20.x.x
+npm -v   # Deve mostrar 10.x.x
 
 # CentOS/RHEL
-curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
 sudo yum install -y nodejs
 
 # macOS (com Homebrew)
-brew install node@18
-
-# Verificar
-node -v
-npm -v
+brew install node@20
 ```
 
 ### Docker Não Encontrado
@@ -107,7 +150,7 @@ npm -v
 - Erro: "Docker não encontrado"
 - Erro: "docker: command not found"
 
-**Solução - O instalador v6.0 instala automaticamente, mas manualmente:**
+**Solução:**
 
 ```bash
 # Ubuntu/Debian
@@ -115,6 +158,10 @@ sudo apt-get update
 sudo apt-get install -y docker.io docker-compose-plugin
 sudo systemctl enable docker
 sudo systemctl start docker
+
+# Adicionar usuário ao grupo docker
+sudo usermod -aG docker $USER
+newgrp docker
 
 # CentOS/RHEL
 sudo yum install -y yum-utils
@@ -144,6 +191,7 @@ sudo bash scripts/auto-install.sh
 chmod +x scripts/auto-install.sh
 chmod +x scripts/install.sh
 chmod +x scripts/bootstrap.sh
+chmod +x scripts/*.sh
 
 # Adicionar usuário ao grupo docker (evita sudo para docker)
 sudo usermod -aG docker $USER
@@ -185,19 +233,24 @@ git clone https://github.com/Edton180/omniflow-connect-pay.git
 **Soluções:**
 
 ```bash
-# Verificar containers
-docker-compose ps
+# Verificar PM2
+pm2 status
+pm2 logs omniflow
 
-# Ver logs
+# Verificar containers Docker
+docker-compose ps
 docker-compose logs -f
 
 # Reiniciar tudo
+pm2 restart all
+# ou
 docker-compose down
 docker-compose up -d --build
 
 # Verificar se porta está em uso
 sudo lsof -i :80
 sudo lsof -i :443
+sudo lsof -i :4173
 ```
 
 ### Erro 404 em Rotas
@@ -234,6 +287,10 @@ location / {
 **Soluções:**
 
 ```bash
+# Verificar propagação DNS primeiro
+nslookup seu-dominio.com
+dig seu-dominio.com
+
 # Verificar certificado
 sudo certbot certificates
 
@@ -396,6 +453,7 @@ docker stats
 # Encontrar processo na porta
 sudo lsof -i :80
 sudo lsof -i :443
+sudo lsof -i :4173
 
 # Parar Nginx se necessário
 sudo systemctl stop nginx
@@ -439,7 +497,7 @@ sudo systemctl restart nginx
 
 ### Configuração Incorreta
 
-O instalador v6.0 cria uma configuração correta, mas se precisar recriar:
+O instalador v8.3.0 cria uma configuração correta, mas se precisar recriar:
 
 ```nginx
 server {
@@ -447,7 +505,7 @@ server {
     server_name seu-dominio.com;
     
     location / {
-        proxy_pass http://127.0.0.1:8080;
+        proxy_pass http://127.0.0.1:4173;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -457,6 +515,42 @@ server {
         proxy_cache_bypass $http_upgrade;
     }
 }
+```
+
+---
+
+## ⚙️ Problemas do PM2
+
+### Aplicação Não Inicia
+
+```bash
+# Ver status
+pm2 status
+
+# Ver logs detalhados
+pm2 logs omniflow --lines 200
+
+# Reiniciar
+pm2 restart omniflow
+
+# Deletar e recriar
+pm2 delete omniflow
+pm2 start ecosystem.config.js
+
+# Verificar arquivo ecosystem.config.js
+cat /opt/omniflow/ecosystem.config.js
+```
+
+### PM2 Não Persiste Após Reboot
+
+```bash
+# Configurar startup
+pm2 startup
+
+# Copiar e executar o comando que aparece
+
+# Salvar configuração
+pm2 save
 ```
 
 ---
@@ -493,127 +587,76 @@ docker-compose ps
 systemctl status nginx
 nginx -t
 
+# PM2
+pm2 status
+pm2 logs
+
 # Node.js
 node -v
 npm -v
 ```
 
+### Verificar Portas
+
+```bash
+# Ver portas em uso
+sudo netstat -tulpn | grep LISTEN
+
+# Verificar porta específica
+sudo lsof -i :80
+sudo lsof -i :443
+sudo lsof -i :4173
+```
+
 ### Ver Logs
 
 ```bash
-# Logs do Docker
-docker-compose logs -f --tail=100
-
-# Logs do Nginx
+# Nginx
 sudo tail -f /var/log/nginx/access.log
 sudo tail -f /var/log/nginx/error.log
 
-# Logs do sistema
-sudo journalctl -u nginx -f
-sudo journalctl -u docker -f
+# PM2
+pm2 logs omniflow
 
-# Logs do instalador
-cat /var/log/omniflow-install.log
-```
+# Sistema
+sudo journalctl -f
 
-### Queries SQL Úteis
-
-```sql
--- Últimos canais criados
-SELECT * FROM channels ORDER BY created_at DESC LIMIT 10;
-
--- Últimas mensagens
-SELECT * FROM messages ORDER BY created_at DESC LIMIT 20;
-
--- Últimos tickets
-SELECT * FROM tickets ORDER BY created_at DESC LIMIT 10;
-
--- Últimas invoices
-SELECT * FROM invoices ORDER BY created_at DESC LIMIT 10;
-
--- Canais por status
-SELECT type, status, COUNT(*) FROM channels GROUP BY type, status;
-
--- Tickets por status
-SELECT status, COUNT(*) FROM tickets GROUP BY status;
-
--- Invoices por status
-SELECT status, COUNT(*), SUM(amount) FROM invoices GROUP BY status;
+# Docker
+docker-compose logs -f
 ```
 
 ---
 
-## 🔄 Reiniciar Serviços
+## 🔄 Comandos de Manutenção v8.3.0
 
 ```bash
-# Reiniciar tudo
-sudo systemctl restart nginx
-docker-compose restart
+# Atualizar o sistema
+omniflow-update
 
-# Parar tudo
-docker-compose down
-sudo systemctl stop nginx
+# Criar backup manual
+omniflow-backup
 
-# Iniciar tudo
-sudo systemctl start nginx
-docker-compose up -d
+# Verificar saúde do sistema
+omniflow-health
 
-# Rebuild completo
-docker-compose down
-docker-compose up -d --build --force-recreate
+# Diagnosticar problemas
+omniflow-diagnose
 ```
-
----
-
-## 📋 Checklist de Verificação
-
-### Após Instalação
-
-- [ ] Página inicial carrega
-- [ ] Login funciona
-- [ ] Dashboard exibe dados
-- [ ] Canais podem ser criados
-- [ ] Mensagens são enviadas/recebidas
-- [ ] SSL está funcionando (HTTPS)
-- [ ] Backup automático configurado
-
-### Em Caso de Problemas
-
-1. [ ] Executar diagnóstico: `sudo bash scripts/diagnose.sh`
-2. [ ] Verificar logs: `docker-compose logs -f`
-3. [ ] Verificar espaço em disco: `df -h`
-4. [ ] Verificar memória: `free -h`
-5. [ ] Testar conectividade: `ping google.com`
-6. [ ] Verificar DNS: `nslookup seu-dominio.com`
-
----
-
-## 📞 Suporte
-
-Se os problemas persistirem:
-
-1. Execute o diagnóstico: `sudo bash scripts/diagnose.sh`
-2. Colete os logs relevantes
-3. Abra uma issue no GitHub com:
-   - Descrição do problema
-   - Passos para reproduzir
-   - Logs de erro
-   - Resultado do diagnóstico
-   - Versão do sistema operacional
-
-**Links Úteis:**
-- **Documentação Completa:** [INSTALLATION.md](./INSTALLATION.md)
-- **Issues do GitHub:** [GitHub Issues](https://github.com/Edton180/omniflow-connect-pay/issues)
 
 ---
 
 ## 💝 Apoie o Projeto
 
 ```
-🔑 PIX: 04646947285 (CPF)
-Sua doação ajuda a manter este projeto!
+┌────────────────────────────────────────────────────────────────┐
+│                                                                │
+│   🔑 PIX: 046.469.472-85 (CPF)                                 │
+│                                                                │
+│   Sua doação ajuda a manter este projeto open source!          │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-**© 2024-2026 OmniFlow. Todos os direitos reservados.**
+**© 2024-2026 OmniFlow v8.3.0 - Todos os direitos reservados.**
