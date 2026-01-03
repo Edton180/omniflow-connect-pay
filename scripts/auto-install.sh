@@ -1,15 +1,15 @@
 #!/bin/bash
 # ============================================================================
-# OmniFlow Connect Pay - Instalador Automático v8.3.0
+# OmniFlow Connect Pay - Instalador Automático v8.3.1
 # Copyright 2024-2026 - Todos os direitos reservados
 # Baseado no modelo Whazing-SaaS para máxima confiabilidade
 # ============================================================================
 
 # IMPORTANTE: NÃO usar set -e - tratamento de erro manual
-VERSION="8.3.0"
+VERSION="8.3.1"
 APP_NAME="OmniFlow Connect Pay"
 APP_DIR="/opt/omniflow"
-REPO_URL="https://github.com/aginfranco/omniflow-connect-pay.git"
+REPO_URL="https://github.com/Edton180/omniflow-connect-pay.git"
 INSTALL_LOG="/var/log/omniflow-install.log"
 NODE_VERSION="20"
 
@@ -32,6 +32,7 @@ OS_VERSION=""
 CLI_MODE=false
 INSTALL_TYPE=""
 DOMAIN=""
+EMAIL=""
 SSL_ENABLED=false
 
 # ============================================================================
@@ -54,11 +55,12 @@ print_step() { echo ""; echo -e "    ${CYAN}▶${NC} ${WHITE}$1${NC}"; log "STEP
 # FUNÇÕES DE LEITURA (ULTRA ROBUSTAS - ESTILO WHAZING)
 # ============================================================================
 
-# Função de leitura robusta
+# Função de leitura robusta com timeout
 robust_read() {
     local prompt="$1"
     local default="$2"
     local result=""
+    local timeout_seconds="${3:-120}"
     
     if [ -n "$default" ]; then
         printf "    %s [%s]: " "$prompt" "$default"
@@ -66,14 +68,19 @@ robust_read() {
         printf "    %s: " "$prompt"
     fi
     
-    # Usar /dev/tty para leitura interativa
+    # Tentar ler com timeout
     if [ -e /dev/tty ]; then
-        IFS= read -r result < /dev/tty
+        if command -v timeout &>/dev/null; then
+            result=$(timeout "$timeout_seconds" bash -c 'IFS= read -r line < /dev/tty; echo "$line"' 2>/dev/null) || result=""
+        else
+            IFS= read -r result < /dev/tty 2>/dev/null || result=""
+        fi
     else
-        IFS= read -r result
+        IFS= read -r -t "$timeout_seconds" result 2>/dev/null || result=""
     fi
     
     # Retornar resultado ou default
+    result=$(echo "$result" | tr -d '\r\n')
     if [ -z "$result" ]; then
         printf '%s' "$default"
     else
@@ -89,13 +96,13 @@ read_menu_option() {
     
     # Sempre usar /dev/tty para leitura interativa
     if [ -e /dev/tty ]; then
-        IFS= read -r choice < /dev/tty
+        IFS= read -r choice < /dev/tty 2>/dev/null || choice=""
     else
-        IFS= read -r choice
+        IFS= read -r choice 2>/dev/null || choice=""
     fi
     
     # Limpar espaços e retornar
-    choice=$(echo "$choice" | tr -d '[:space:]')
+    choice=$(echo "$choice" | tr -d '[:space:]\r\n')
     printf '%s' "$choice"
 }
 
@@ -161,7 +168,7 @@ show_banner() {
     echo -e "    ${CYAN}║${NC}   ${WHITE} ╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║██║     ███████╗╚██████╔╝${NC}  ${CYAN}║${NC}"
     echo -e "    ${CYAN}║${NC}   ${WHITE}  ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝ ╚═════╝ ${NC}  ${CYAN}║${NC}"
     echo -e "    ${CYAN}║${NC}                                                                  ${CYAN}║${NC}"
-    echo -e "    ${CYAN}║${NC}              ${GREEN}★★★ CONNECT PAY - v$VERSION ★★★${NC}                    ${CYAN}║${NC}"
+    echo -e "    ${CYAN}║${NC}              ${GREEN}★★★ CONNECT PAY - v$VERSION ★★★${NC}                   ${CYAN}║${NC}"
     echo -e "    ${CYAN}║${NC}       ${WHITE}WhatsApp • Telegram • Instagram • Email • WebChat${NC}        ${CYAN}║${NC}"
     echo -e "    ${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
     echo ""
@@ -262,17 +269,31 @@ check_prerequisites() {
     
     local errors=0
     
-    # RAM
-    local total_ram=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}' || echo "0")
-    if [ "$total_ram" -lt 1024 ]; then
+    # RAM - com fallback se free não funcionar
+    local total_ram=0
+    if command -v free &>/dev/null; then
+        total_ram=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}') || total_ram=0
+    fi
+    
+    if [ -z "$total_ram" ] || [ "$total_ram" = "0" ]; then
+        print_warning "Não foi possível verificar RAM"
+        total_ram=2048  # Assumir OK
+    elif [ "$total_ram" -lt 1024 ]; then
         print_warning "RAM: ${total_ram}MB (Recomendado: 2GB+)"
     else
         print_success "RAM: ${total_ram}MB"
     fi
     
-    # Disco
-    local free_disk=$(df -BG / 2>/dev/null | awk 'NR==2{gsub("G",""); print $4}' || echo "0")
-    if [ "$free_disk" -lt 5 ]; then
+    # Disco - com fallback
+    local free_disk=0
+    if command -v df &>/dev/null; then
+        free_disk=$(df -BG / 2>/dev/null | awk 'NR==2{gsub("G",""); print $4}') || free_disk=0
+    fi
+    
+    if [ -z "$free_disk" ] || [ "$free_disk" = "0" ]; then
+        print_warning "Não foi possível verificar espaço em disco"
+        free_disk=20  # Assumir OK
+    elif [ "$free_disk" -lt 5 ]; then
         print_error "Espaço em disco insuficiente: ${free_disk}GB (Mínimo: 5GB)"
         errors=$((errors + 1))
     else
@@ -280,7 +301,7 @@ check_prerequisites() {
     fi
     
     # Internet
-    if ping -c 1 google.com &>/dev/null || ping -c 1 8.8.8.8 &>/dev/null; then
+    if ping -c 1 -W 5 google.com &>/dev/null || ping -c 1 -W 5 8.8.8.8 &>/dev/null; then
         print_success "Conectividade com internet"
     else
         print_error "Sem conexão com a internet"
@@ -602,14 +623,33 @@ setup_project() {
             rm -rf ./* ./.[!.]* 2>/dev/null || true
         fi
         
+        print_info "URL do repositório: $REPO_URL"
+        
         if git clone "$REPO_URL" . >> "$INSTALL_LOG" 2>&1; then
-            print_success "Repositório clonado"
+            # Verificar se clone foi bem sucedido
+            if [ -f "package.json" ]; then
+                print_success "Repositório clonado com sucesso"
+            else
+                print_error "Clone parece ter falhado - package.json não encontrado"
+                print_info "Verifique o log em: $INSTALL_LOG"
+                return 1
+            fi
         else
-            print_warning "Falha ao clonar repositório, criando estrutura básica..."
-            mkdir -p src public
-            echo '{"name": "omniflow", "version": "1.0.0"}' > package.json
+            print_error "Falha ao clonar repositório"
+            print_info "Verifique se a URL está correta: $REPO_URL"
+            print_info "Verifique o log em: $INSTALL_LOG"
+            return 1
         fi
     fi
+    
+    # Verificação adicional de integridade
+    if [ ! -f "package.json" ]; then
+        print_error "Projeto não foi clonado corretamente"
+        print_error "package.json não encontrado em $APP_DIR"
+        return 1
+    fi
+    
+    print_success "Projeto configurado em $APP_DIR"
 }
 
 setup_env() {
@@ -639,7 +679,8 @@ install_dependencies() {
     cd "$APP_DIR" || return 1
     
     if [ ! -f "package.json" ]; then
-        print_warning "package.json não encontrado"
+        print_error "package.json não encontrado"
+        print_error "O repositório pode não ter sido clonado corretamente"
         return 1
     fi
     
@@ -652,6 +693,7 @@ install_dependencies() {
             print_success "Dependências instaladas com npm install"
         else
             print_error "Falha ao instalar dependências"
+            print_info "Verifique o log em: $INSTALL_LOG"
             return 1
         fi
     fi
@@ -663,15 +705,23 @@ build_project() {
     cd "$APP_DIR" || return 1
     
     if [ ! -f "package.json" ]; then
-        print_warning "package.json não encontrado"
+        print_error "package.json não encontrado"
         return 1
     fi
     
     print_info "Executando build..."
     if npm run build >> "$INSTALL_LOG" 2>&1; then
         print_success "Projeto compilado com sucesso"
+        
+        # Verificar se o build gerou os arquivos
+        if [ -d "dist" ]; then
+            print_success "Pasta dist criada com sucesso"
+        else
+            print_warning "Pasta dist não encontrada após build"
+        fi
     else
         print_error "Falha ao compilar projeto"
+        print_info "Verifique o log em: $INSTALL_LOG"
         return 1
     fi
 }
@@ -820,8 +870,10 @@ configure_ssl() {
         return 1
     fi
     
+    local email_ssl="${EMAIL:-admin@$DOMAIN}"
+    
     print_info "Obtendo certificado para $DOMAIN..."
-    if certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" >> "$INSTALL_LOG" 2>&1; then
+    if certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos --email "$email_ssl" >> "$INSTALL_LOG" 2>&1; then
         print_success "SSL configurado com sucesso"
         SSL_ENABLED=true
         
@@ -960,9 +1012,9 @@ DIAGNOSEEOF
 
 get_server_ip() {
     local ip=""
-    ip=$(curl -s -4 ifconfig.me 2>/dev/null) || \
-    ip=$(curl -s -4 icanhazip.com 2>/dev/null) || \
-    ip=$(curl -s -4 ipecho.net/plain 2>/dev/null) || \
+    ip=$(curl -s -4 --connect-timeout 5 ifconfig.me 2>/dev/null) || \
+    ip=$(curl -s -4 --connect-timeout 5 icanhazip.com 2>/dev/null) || \
+    ip=$(curl -s -4 --connect-timeout 5 ipecho.net/plain 2>/dev/null) || \
     ip=$(hostname -I 2>/dev/null | awk '{print $1}') || \
     ip="localhost"
     echo "$ip"
@@ -990,10 +1042,21 @@ install_vps() {
     ensure_nginx
     ensure_certbot
     
-    setup_project
+    setup_project || {
+        print_error "Falha ao configurar projeto"
+        return 1
+    }
+    
     setup_env
-    install_dependencies
-    build_project
+    install_dependencies || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
+    
+    build_project || {
+        print_error "Falha ao compilar projeto"
+        return 1
+    }
     
     create_pm2_ecosystem
     configure_pm2
@@ -1029,7 +1092,10 @@ install_docker_mode() {
     
     ensure_docker
     ensure_docker_compose
-    setup_project
+    setup_project || {
+        print_error "Falha ao configurar projeto"
+        return 1
+    }
     setup_env
     
     cd "$APP_DIR" || return 1
@@ -1053,9 +1119,15 @@ install_localhost() {
     
     ensure_git
     ensure_nodejs
-    setup_project
+    setup_project || {
+        print_error "Falha ao configurar projeto"
+        return 1
+    }
     setup_env
-    install_dependencies
+    install_dependencies || {
+        print_error "Falha ao instalar dependências"
+        return 1
+    }
     
     print_success "Ambiente de desenvolvimento configurado"
     print_info "Execute: cd $APP_DIR && npm run dev"
@@ -1274,13 +1346,13 @@ main_menu() {
         local choice=""
         
         if [ -e /dev/tty ]; then
-            IFS= read -r choice < /dev/tty || true
+            IFS= read -r choice < /dev/tty 2>/dev/null || choice=""
         else
-            IFS= read -r choice || true
+            IFS= read -r choice 2>/dev/null || choice=""
         fi
         
         # Limpar a entrada
-        choice=$(echo "$choice" | tr -d '[:space:]')
+        choice=$(echo "$choice" | tr -d '[:space:]\r\n')
         
         # Processar escolha
         case "$choice" in
@@ -1363,28 +1435,74 @@ show_help() {
     echo ""
     echo "Uso: $0 [opções]"
     echo ""
-    echo "Opções:"
-    echo "  --vps             Instalação VPS completa"
-    echo "  --docker          Instalação Docker Compose"
-    echo "  --localhost       Instalação para desenvolvimento"
-    echo "  --cpanel          Mostrar instruções cPanel"
-    echo "  --virtualbox      Instalação VirtualBox/VM"
-    echo "  --portainer       Instalar apenas Portainer"
-    echo "  --diagnose        Executar diagnóstico"
-    echo "  --domain DOMINIO  Definir domínio"
-    echo "  --ssl             Habilitar SSL (requer --domain)"
-    echo "  -h, --help        Mostrar esta ajuda"
+    echo "Modos de instalação:"
+    echo "  --mode vps         Instalação VPS completa"
+    echo "  --mode docker      Instalação Docker Compose"
+    echo "  --mode localhost   Instalação para desenvolvimento"
+    echo "  --mode cpanel      Mostrar instruções cPanel"
+    echo "  --mode virtualbox  Instalação VirtualBox/VM"
+    echo "  --mode portainer   Instalar apenas Portainer"
+    echo "  --mode diagnose    Executar diagnóstico"
+    echo ""
+    echo "Atalhos (compatibilidade):"
+    echo "  --vps              Igual a --mode vps"
+    echo "  --docker           Igual a --mode docker"
+    echo "  --localhost        Igual a --mode localhost"
+    echo "  --cpanel           Igual a --mode cpanel"
+    echo "  --virtualbox       Igual a --mode virtualbox"
+    echo "  --portainer        Igual a --mode portainer"
+    echo "  --diagnose         Igual a --mode diagnose"
+    echo ""
+    echo "Opções adicionais:"
+    echo "  --domain DOMINIO   Definir domínio"
+    echo "  --email EMAIL      Email para SSL Let's Encrypt"
+    echo "  --ssl              Habilitar SSL (requer --domain)"
+    echo "  -h, --help         Mostrar esta ajuda"
     echo ""
     echo "Exemplos:"
-    echo "  $0                           # Menu interativo"
-    echo "  $0 --vps --domain meu.site   # VPS com domínio"
-    echo "  $0 --docker                  # Docker Compose"
+    echo "  $0                                      # Menu interativo"
+    echo "  $0 --mode vps --domain meu.site --ssl   # VPS com SSL"
+    echo "  $0 --vps --domain meu.site              # VPS com domínio"
+    echo "  $0 --docker                             # Docker Compose"
+    echo "  $0 --mode localhost                     # Desenvolvimento local"
     echo ""
 }
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case $1 in
+            --mode)
+                CLI_MODE=true
+                case "$2" in
+                    vps)
+                        INSTALL_TYPE="vps"
+                        ;;
+                    docker)
+                        INSTALL_TYPE="docker"
+                        ;;
+                    localhost)
+                        INSTALL_TYPE="localhost"
+                        ;;
+                    cpanel)
+                        INSTALL_TYPE="cpanel"
+                        ;;
+                    virtualbox)
+                        INSTALL_TYPE="virtualbox"
+                        ;;
+                    portainer)
+                        INSTALL_TYPE="portainer"
+                        ;;
+                    diagnose)
+                        INSTALL_TYPE="diagnose"
+                        ;;
+                    *)
+                        echo "Modo inválido: $2"
+                        echo "Modos válidos: vps, docker, localhost, cpanel, virtualbox, portainer, diagnose"
+                        exit 1
+                        ;;
+                esac
+                shift 2
+                ;;
             --vps)
                 CLI_MODE=true
                 INSTALL_TYPE="vps"
@@ -1422,6 +1540,10 @@ parse_args() {
                 ;;
             --domain)
                 DOMAIN="$2"
+                shift 2
+                ;;
+            --email)
+                EMAIL="$2"
                 shift 2
                 ;;
             --ssl)

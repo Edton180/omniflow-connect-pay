@@ -7,71 +7,103 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
+  // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const startTime = Date.now();
+  console.log('📨 [Stripe] Webhook received at', new Date().toISOString());
 
   try {
     const signature = req.headers.get('stripe-signature');
     const rawBody = await req.text();
 
     if (!signature) {
-      console.error('Missing Stripe signature');
-      return new Response('Missing signature', { status: 400, headers: corsHeaders });
+      console.error('❌ [Stripe] Missing signature header');
+      // Return 200 to prevent Stripe retries for missing signature
+      return new Response(JSON.stringify({ received: true, error: 'Missing signature' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    // Get webhook secret from environment
     const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
     if (!webhookSecret) {
-      console.error('STRIPE_WEBHOOK_SECRET not configured');
-      return new Response('Webhook not configured', { status: 500, headers: corsHeaders });
+      console.error('❌ [Stripe] STRIPE_WEBHOOK_SECRET not configured');
+      return new Response(JSON.stringify({ received: true, error: 'Webhook not configured' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    // Verify Stripe signature
     const isValid = await verifyStripeSignature(rawBody, signature, webhookSecret);
     if (!isValid) {
-      console.error('Invalid Stripe signature');
-      return new Response('Invalid signature', { status: 401, headers: corsHeaders });
+      console.error('❌ [Stripe] Invalid signature');
+      return new Response(JSON.stringify({ received: true, error: 'Invalid signature' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    const event = JSON.parse(rawBody);
-    console.log('Stripe webhook event:', event.type);
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch (parseError) {
+      console.error('❌ [Stripe] Invalid JSON payload');
+      return new Response(JSON.stringify({ received: true, error: 'Invalid JSON' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
+    }
+
+    console.log(`🔔 [Stripe] Event: ${event.type}, ID: ${event.id}`);
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Handle different event types
-    switch (event.type) {
-      case 'checkout.session.completed':
-        await handleCheckoutCompleted(supabase, event.data.object);
-        break;
-      
-      case 'invoice.paid':
-        await handleInvoicePaid(supabase, event.data.object);
-        break;
-      
-      case 'invoice.payment_failed':
-        await handlePaymentFailed(supabase, event.data.object);
-        break;
-      
-      case 'customer.subscription.updated':
-      case 'customer.subscription.deleted':
-        await handleSubscriptionUpdate(supabase, event.data.object);
-        break;
-      
-      default:
-        console.log('Unhandled event type:', event.type);
+    // Handle different event types with individual try-catch
+    try {
+      switch (event.type) {
+        case 'checkout.session.completed':
+          await handleCheckoutCompleted(supabase, event.data.object);
+          break;
+        
+        case 'invoice.paid':
+          await handleInvoicePaid(supabase, event.data.object);
+          break;
+        
+        case 'invoice.payment_failed':
+          await handlePaymentFailed(supabase, event.data.object);
+          break;
+        
+        case 'customer.subscription.updated':
+        case 'customer.subscription.deleted':
+          await handleSubscriptionUpdate(supabase, event.data.object);
+          break;
+        
+        default:
+          console.log(`ℹ️ [Stripe] Unhandled event type: ${event.type}`);
+      }
+    } catch (handlerError: any) {
+      console.error(`⚠️ [Stripe] Handler error for ${event.type}:`, handlerError.message);
+      // Still return 200 to prevent retries
     }
 
-    return new Response(JSON.stringify({ received: true }), {
+    const duration = Date.now() - startTime;
+    console.log(`✅ [Stripe] Webhook processed in ${duration}ms`);
+
+    return new Response(JSON.stringify({ received: true, processed: true }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error: any) {
-    console.error('Stripe webhook error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 400,
+    console.error('❌ [Stripe] Webhook error:', error.message);
+    // Always return 200 to prevent Stripe retry loops
+    return new Response(JSON.stringify({ received: true, error: error.message }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }

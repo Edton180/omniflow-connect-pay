@@ -4,8 +4,8 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-8.3.0-green.svg)](CHANGELOG.md)
-[![Installer](https://img.shields.io/badge/Installer-v8.3.0-blue.svg)](scripts/auto-install.sh)
+[![Version](https://img.shields.io/badge/version-8.3.1-green.svg)](CHANGELOG.md)
+[![Installer](https://img.shields.io/badge/Installer-v8.3.1-blue.svg)](scripts/auto-install.sh)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
 Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook) e gestão de tickets.
@@ -118,7 +118,7 @@ Se este projeto foi útil para você, considere fazer uma doação:
 
 ## 📦 Instalação Rápida
 
-### 🚀 Instalador Automático v8.3.0 (Recomendado)
+### 🚀 Instalador Automático v8.3.1 (Recomendado)
 
 O OmniFlow possui um instalador profissional que detecta e instala **TODAS** as dependências automaticamente:
 
@@ -131,11 +131,12 @@ sudo bash auto-install.sh
 curl -O https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
 
-# Método 3: Modo não-interativo
+# Método 3: Modo não-interativo (--mode ou atalhos)
 sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.com --ssl
+sudo bash auto-install.sh --vps --domain meusite.com --ssl  # Formato alternativo
 ```
 
-### ✅ O que o instalador v8.3.0 faz automaticamente:
+### ✅ O que o instalador v8.3.1 faz automaticamente:
 
 | Dependência | Ubuntu/Debian | CentOS/RHEL | Fedora | macOS |
 |-------------|---------------|-------------|--------|-------|
@@ -165,12 +166,24 @@ sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.
 ### 🎛️ Argumentos CLI
 
 ```bash
---mode [vps|portainer|docker|cpanel|localhost|virtualbox|diagnose]  # Modo de instalação
+# Formato com --mode
+--mode vps              # Instalação VPS completa
+--mode docker           # Instalação Docker Compose
+--mode localhost        # Instalação para desenvolvimento
+--mode cpanel           # Mostrar instruções cPanel
+--mode virtualbox       # Instalação VirtualBox/VM
+--mode portainer        # Instalar apenas Portainer
+--mode diagnose         # Executar diagnóstico
+
+# Atalhos (compatibilidade)
+--vps                    # Igual a --mode vps
+--docker                 # Igual a --mode docker
+--localhost              # Igual a --mode localhost
+
+# Opções adicionais
 --domain DOMAIN          # Domínio para configuração
 --email EMAIL            # Email para SSL Let's Encrypt
 --ssl                    # Instalar certificado SSL
---portainer              # Incluir Portainer
---repo URL               # URL do repositório Git
 --help                   # Mostrar ajuda
 ```
 
@@ -340,7 +353,7 @@ omniflow/
 ├── supabase/               # Configuração Supabase
 │   └── functions/          # Edge Functions
 ├── scripts/                # Scripts de deploy/manutenção
-│   ├── auto-install.sh     # Instalador automático v8.3.0
+│   ├── auto-install.sh     # Instalador automático v8.3.1
 │   ├── bootstrap.sh        # Bootstrap script
 │   ├── install.sh          # Instalador simples
 │   ├── update.sh           # Script de atualização
@@ -393,7 +406,7 @@ docker-compose down      # Parar e remover containers
 docker-compose logs -f   # Ver logs em tempo real
 docker-compose restart   # Reiniciar serviços
 
-# Manutenção (Produção - após instalação v8.3.0)
+# Manutenção (Produção - após instalação v8.3.1)
 omniflow-update          # Atualizar aplicação
 omniflow-backup          # Criar backup
 omniflow-health          # Verificar saúde do sistema
