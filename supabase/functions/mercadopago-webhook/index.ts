@@ -7,45 +7,94 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-signature, x-request-id',
 };
 
+// Retry configuration
+const MAX_RETRIES = 3;
+const INITIAL_DELAY = 1000;
+
+async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_RETRIES): Promise<Response> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timeoutId);
+      
+      if (response.ok || attempt === retries) {
+        return response;
+      }
+      
+      if (response.status >= 500) {
+        const delay = INITIAL_DELAY * Math.pow(2, attempt);
+        console.log(`⚠️ [MercadoPago] API error ${response.status}, retrying in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      
+      return response;
+    } catch (error: any) {
+      if (attempt === retries) throw error;
+      const delay = INITIAL_DELAY * Math.pow(2, attempt);
+      console.log(`⚠️ [MercadoPago] Fetch error, retrying in ${delay}ms:`, error.message);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw new Error('Max retries exceeded');
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const startTime = Date.now();
+  console.log('📨 [MercadoPago] Webhook received at', new Date().toISOString());
 
   try {
     const xSignature = req.headers.get('x-signature');
     const xRequestId = req.headers.get('x-request-id');
     const rawBody = await req.text();
 
-    console.log('MercadoPago webhook received:', xRequestId);
+    console.log(`🔔 [MercadoPago] Request ID: ${xRequestId}`);
 
     if (!xSignature || !xRequestId) {
-      console.error('Missing MercadoPago headers');
-      return new Response('Missing headers', { status: 400, headers: corsHeaders });
+      console.error('❌ [MercadoPago] Missing headers');
+      return new Response(JSON.stringify({ received: true, error: 'Missing headers' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    // Get webhook secret from environment
     const webhookSecret = Deno.env.get('MERCADOPAGO_WEBHOOK_SECRET');
     if (!webhookSecret) {
-      console.error('MERCADOPAGO_WEBHOOK_SECRET not configured');
-      return new Response('Webhook not configured', { status: 500, headers: corsHeaders });
+      console.error('❌ [MercadoPago] MERCADOPAGO_WEBHOOK_SECRET not configured');
+      return new Response(JSON.stringify({ received: true, error: 'Webhook not configured' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    // Verify MercadoPago signature
-    const isValid = await verifyMercadoPagoSignature(
-      rawBody,
-      xSignature,
-      xRequestId,
-      webhookSecret
-    );
-
+    const isValid = await verifyMercadoPagoSignature(rawBody, xSignature, xRequestId, webhookSecret);
     if (!isValid) {
-      console.error('Invalid MercadoPago signature');
-      return new Response('Invalid signature', { status: 401, headers: corsHeaders });
+      console.error('❌ [MercadoPago] Invalid signature');
+      return new Response(JSON.stringify({ received: true, error: 'Invalid signature' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
     }
 
-    const event = JSON.parse(rawBody);
-    console.log('MercadoPago event type:', event.type, 'action:', event.action);
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch (parseError) {
+      console.error('❌ [MercadoPago] Invalid JSON payload');
+      return new Response(JSON.stringify({ received: true, error: 'Invalid JSON' }), { 
+        status: 200, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      });
+    }
+
+    console.log(`🔔 [MercadoPago] Event: ${event.type}, Action: ${event.action}`);
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -56,48 +105,60 @@ serve(async (req) => {
     if (event.type === 'payment') {
       const paymentId = event.data?.id;
       if (!paymentId) {
-        console.error('Missing payment ID');
-        return new Response('Missing payment ID', { status: 400, headers: corsHeaders });
+        console.error('❌ [MercadoPago] Missing payment ID');
+        return new Response(JSON.stringify({ received: true, error: 'Missing payment ID' }), { 
+          status: 200, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        });
       }
 
-      // Fetch payment details from MercadoPago API
       const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN');
       if (!accessToken) {
-        console.error('MERCADOPAGO_ACCESS_TOKEN not configured');
-        return new Response('Access token not configured', { status: 500, headers: corsHeaders });
+        console.error('❌ [MercadoPago] MERCADOPAGO_ACCESS_TOKEN not configured');
+        return new Response(JSON.stringify({ received: true, error: 'Access token not configured' }), { 
+          status: 200, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        });
       }
 
-      const paymentResponse = await fetch(
-        `https://api.mercadopago.com/v1/payments/${paymentId}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-          },
+      try {
+        const paymentResponse = await fetchWithRetry(
+          `https://api.mercadopago.com/v1/payments/${paymentId}`,
+          { headers: { 'Authorization': `Bearer ${accessToken}` } }
+        );
+
+        if (!paymentResponse.ok) {
+          console.error(`❌ [MercadoPago] Failed to fetch payment: ${paymentResponse.status}`);
+          return new Response(JSON.stringify({ received: true, error: 'Failed to fetch payment' }), { 
+            status: 200, 
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+          });
         }
-      );
 
-      if (!paymentResponse.ok) {
-        console.error('Failed to fetch payment details');
-        return new Response('Failed to fetch payment', { status: 500, headers: corsHeaders });
-      }
+        const payment = await paymentResponse.json();
+        console.log(`💳 [MercadoPago] Payment status: ${payment.status}`);
 
-      const payment = await paymentResponse.json();
-
-      // Process based on payment status
-      if (payment.status === 'approved') {
-        await handlePaymentApproved(supabase, payment);
-      } else if (payment.status === 'rejected') {
-        await handlePaymentRejected(supabase, payment);
+        if (payment.status === 'approved') {
+          await handlePaymentApproved(supabase, payment);
+        } else if (payment.status === 'rejected') {
+          await handlePaymentRejected(supabase, payment);
+        }
+      } catch (fetchError: any) {
+        console.error(`⚠️ [MercadoPago] Error fetching payment:`, fetchError.message);
       }
     }
 
-    return new Response(JSON.stringify({ received: true }), {
+    const duration = Date.now() - startTime;
+    console.log(`✅ [MercadoPago] Webhook processed in ${duration}ms`);
+
+    return new Response(JSON.stringify({ received: true, processed: true }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error: any) {
-    console.error('MercadoPago webhook error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 400,
+    console.error('❌ [MercadoPago] Webhook error:', error.message);
+    return new Response(JSON.stringify({ received: true, error: error.message }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
