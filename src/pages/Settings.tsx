@@ -36,6 +36,7 @@ export default function Settings() {
     webhookUrl: '',
     customDomain: '',
     serverIp: '',
+    showSystemReset: true,
   });
   
   const [languageSettings, setLanguageSettings] = useState({
@@ -423,7 +424,39 @@ export default function Settings() {
                   <CardTitle className="text-destructive">{t('settings.dangerZone')}</CardTitle>
                   <CardDescription>{t('settings.dangerZoneDesc')}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label>Visibilidade do Reset de Sistema</Label>
+                        <p className="text-sm text-muted-foreground">
+                          Controla se a página de reset do sistema estará visível para outros Super Admins
+                        </p>
+                      </div>
+                      <Switch
+                        checked={settings.showSystemReset !== false}
+                        onCheckedChange={async (checked) => {
+                          try {
+                            const { error } = await supabase
+                              .from('system_settings')
+                              .upsert({ 
+                                key: 'show_system_reset', 
+                                value: checked 
+                              }, { 
+                                onConflict: 'key' 
+                              });
+                            if (!error) {
+                              setSettings({ ...settings, showSystemReset: checked });
+                              toast.success(checked ? 'Reset visível' : 'Reset oculto');
+                            }
+                          } catch (e) {
+                            toast.error('Erro ao salvar configuração');
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
+                  
                   <div className="space-y-2">
                     <Label>{t('settings.systemReset')}</Label>
                     <p className="text-sm text-muted-foreground mb-2">

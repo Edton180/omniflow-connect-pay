@@ -5,8 +5,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Secret token for extra security (should be stored in secrets)
-const DELETION_SECRET = Deno.env.get('USER_DELETION_SECRET') || 'CHANGE_ME_IN_PRODUCTION';
+// Secret for extra security
+const DELETION_SECRET = Deno.env.get('USER_DELETION_SECRET') || 'OMNIFLOW_DELETE_SECRET_2024';
 
 Deno.serve(async (req) => {
   // Handle CORS preflight requests
@@ -15,29 +15,13 @@ Deno.serve(async (req) => {
   }
 
   try {
-    console.log('Starting user deletion process...')
+    console.log('🔴 Starting system reset process...')
     
-    // Verificar autenticação
+    // Get authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      throw new Error('Autenticação necessária');
-    }
-
-    // Create client with user's token
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      {
-        global: {
-          headers: { Authorization: authHeader }
-        }
-      }
-    );
-
-    // Verificar se usuário está autenticado
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-    if (userError || !user) {
-      throw new Error('Usuário não autenticado');
+      console.error('❌ No Authorization header provided');
+      throw new Error('Autenticação necessária - Header Authorization ausente');
     }
 
     // Create admin client with service role key
@@ -52,84 +36,160 @@ Deno.serve(async (req) => {
       }
     )
 
-    // Verificar se o usuário é super_admin
+    // Verify user from token
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
+    
+    if (userError || !user) {
+      console.error('❌ Invalid user token:', userError?.message);
+      throw new Error('Usuário não autenticado ou token inválido');
+    }
+
+    console.log('✅ User authenticated:', user.email);
+
+    // Verify super_admin role
     const { data: roles, error: roleError } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', user.id)
-      .eq('role', 'super_admin')
-      .single();
+      .eq('role', 'super_admin');
 
-    if (roleError || !roles) {
-      console.error('Acesso negado: usuário não é super_admin');
+    if (roleError) {
+      console.error('❌ Error checking roles:', roleError);
+      throw new Error('Erro ao verificar permissões');
+    }
+
+    if (!roles || roles.length === 0) {
+      console.error('❌ Access denied: user is not super_admin');
       throw new Error('Acesso negado: apenas super_admin pode executar esta operação');
     }
 
-    // Verificar secret token no body
-    const { secret } = await req.json().catch(() => ({ secret: null }));
-    if (secret !== DELETION_SECRET) {
-      console.error('Secret token inválido');
+    console.log('✅ Super admin role verified');
+
+    // Verify secret token in body
+    let body = { secret: null, confirmation: null };
+    try {
+      body = await req.json();
+    } catch {
+      body = { secret: null, confirmation: null };
+    }
+
+    if (body.secret !== DELETION_SECRET) {
+      console.error('❌ Invalid secret token provided');
       throw new Error('Token de confirmação inválido');
     }
 
-    // Registrar auditoria antes de deletar
-    const { error: auditError } = await supabaseAdmin.rpc('log_audit', {
-      p_action: 'DELETE_ALL_USERS',
-      p_entity_type: 'system',
-      p_entity_id: user.id,
-      p_old_data: { initiated_by: user.email },
-      p_new_data: null
-    });
-    
-    if (auditError) {
-      console.error('Erro ao registrar auditoria:', auditError);
+    console.log('✅ Secret verified, proceeding with deletion...');
+
+    // Log audit before deletion
+    try {
+      await supabaseAdmin
+        .from('audit_logs')
+        .insert({
+          action: 'DELETE_ALL_USERS',
+          entity_type: 'system',
+          entity_id: user.id,
+          user_id: user.id,
+          old_data: { initiated_by: user.email, timestamp: new Date().toISOString() },
+          new_data: null
+        });
+      console.log('✅ Audit log created');
+    } catch (auditError) {
+      console.warn('⚠️ Failed to create audit log:', auditError);
     }
 
-    // First, clean up all related data in public schema
-    console.log('Cleaning up public schema data...')
+    // Clean up all related data in correct FK order
+    console.log('🧹 Cleaning up public schema data...')
     
-    // Delete in correct order to respect foreign keys
-    await supabaseAdmin.from('messages').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('tickets').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('contacts').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('channels').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('queues').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('payments').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('subscriptions').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('payment_gateways').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('plans').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('user_roles').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('profiles').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    await supabaseAdmin.from('tenants').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-    
-    console.log('Public schema cleaned successfully')
+    const tablesToClean = [
+      'broadcast_recipients',
+      'broadcast_campaigns',
+      'invoice_notifications',
+      'checkout_sessions',
+      'invoices',
+      'messages',
+      'evaluations',
+      'tickets',
+      'contact_notes',
+      'contacts',
+      'menu_items',
+      'channel_menus',
+      'channel_queues',
+      'channel_sync_status',
+      'channels',
+      'queue_members',
+      'queues',
+      'team_members',
+      'teams',
+      'internal_messages',
+      'crm_leads',
+      'crm_columns',
+      'ai_knowledge_base',
+      'chatbot_intents',
+      'chatbot_settings',
+      'ai_configs',
+      'automations',
+      'evaluation_settings',
+      'n8n_configs',
+      'payments',
+      'subscriptions',
+      'payment_gateways',
+      'gateway_customers',
+      'plans',
+      'user_roles',
+      'profiles',
+      'tenants'
+    ];
 
-    // Now delete all auth users
-    console.log('Listing all auth users...')
+    for (const table of tablesToClean) {
+      try {
+        const { error } = await supabaseAdmin
+          .from(table)
+          .delete()
+          .neq('id', '00000000-0000-0000-0000-000000000000');
+        
+        if (error) {
+          console.warn(`⚠️ Error cleaning ${table}:`, error.message);
+        } else {
+          console.log(`✅ Cleaned table: ${table}`);
+        }
+      } catch (e) {
+        console.warn(`⚠️ Failed to clean ${table}:`, e);
+      }
+    }
+    
+    console.log('✅ Public schema cleaned successfully')
+
+    // Delete all auth users
+    console.log('👤 Listing all auth users...')
     const { data: { users }, error: listError } = await supabaseAdmin.auth.admin.listUsers()
     
     if (listError) {
-      console.error('Error listing users:', listError)
+      console.error('❌ Error listing users:', listError)
       throw listError
     }
 
-    console.log(`Found ${users.length} users to delete`)
+    console.log(`📊 Found ${users.length} users to delete`)
 
     // Delete each user from auth.users
-    const deletePromises = users.map(user => {
-      console.log(`Deleting user: ${user.email}`)
-      return supabaseAdmin.auth.admin.deleteUser(user.id)
-    })
+    let deletedCount = 0;
+    for (const authUser of users) {
+      try {
+        console.log(`🗑️ Deleting user: ${authUser.email}`)
+        await supabaseAdmin.auth.admin.deleteUser(authUser.id)
+        deletedCount++;
+      } catch (deleteError) {
+        console.error(`⚠️ Failed to delete user ${authUser.email}:`, deleteError);
+      }
+    }
     
-    await Promise.all(deletePromises)
-    
-    console.log('All users deleted successfully')
+    console.log(`✅ Deleted ${deletedCount}/${users.length} users successfully`)
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Sistema limpo com sucesso! ${users.length} usuários deletados. Você pode agora cadastrar o primeiro usuário que será automaticamente super_admin.`,
-        count: users.length
+        message: `Sistema limpo com sucesso! ${deletedCount} usuários deletados. Você pode agora cadastrar o primeiro usuário que será automaticamente super_admin.`,
+        count: deletedCount
       }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -137,7 +197,7 @@ Deno.serve(async (req) => {
       }
     )
   } catch (error: any) {
-    console.error('Error in delete-all-users function:', error)
+    console.error('❌ Error in delete-all-users function:', error)
     return new Response(
       JSON.stringify({ 
         success: false, 

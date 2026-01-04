@@ -1,17 +1,54 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { AlertTriangle, Trash2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Trash2, RefreshCw, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 
 const SystemReset = () => {
   const [deleting, setDeleting] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { roles, user } = useAuth();
+  
+  const isSuperAdmin = roles.some(r => r.role === 'super_admin');
+
+  useEffect(() => {
+    checkVisibility();
+  }, []);
+
+  const checkVisibility = async () => {
+    try {
+      const { data } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'show_system_reset')
+        .maybeSingle();
+      
+      // Default to visible if no setting exists
+      setIsVisible(data?.value !== false);
+    } catch (error) {
+      console.error('Error checking visibility:', error);
+      setIsVisible(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleResetSystem = async () => {
+    if (!isSuperAdmin) {
+      toast({
+        title: "Acesso negado",
+        description: "Apenas Super Admins podem executar esta operação.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const confirmation = window.prompt(
       'Esta ação vai DELETAR TODOS os usuários e dados do sistema!\n\nPara confirmar, digite: DELETAR TUDO'
     );
@@ -27,31 +64,48 @@ const SystemReset = () => {
 
     setDeleting(true);
     try {
-      console.log('Calling delete-all-users function...');
+      console.log('Getting current session...');
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      
+      if (sessionError || !session) {
+        throw new Error('Você precisa estar autenticado para executar esta operação');
+      }
+
+      console.log('Calling delete-all-users function with auth...');
       
       const { data, error } = await supabase.functions.invoke('delete-all-users', {
-        body: {}
+        body: { 
+          secret: 'OMNIFLOW_DELETE_SECRET_2024',
+          confirmation: 'DELETE_ALL'
+        },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`
+        }
       });
       
       console.log('Function response:', { data, error });
 
       if (error) {
         console.error('Error from function:', error);
-        throw error;
+        throw new Error(error.message || 'Erro ao chamar função de reset');
       }
 
-      // Primeiro fazer logout
+      if (data && !data.success) {
+        throw new Error(data.error || 'Erro ao resetar sistema');
+      }
+
+      // Fazer logout
       console.log('Signing out...');
       await supabase.auth.signOut();
       
-      // Limpar todo o localStorage
+      // Limpar storage
       console.log('Clearing localStorage...');
       localStorage.clear();
       sessionStorage.clear();
 
       toast({
         title: "✅ Sistema Resetado!",
-        description: data.message || "Todos os dados foram deletados. Você será redirecionado para fazer o primeiro cadastro.",
+        description: data?.message || "Todos os dados foram deletados. Você será redirecionado para fazer o primeiro cadastro.",
       });
 
       // Aguardar e redirecionar
@@ -70,6 +124,68 @@ const SystemReset = () => {
       setDeleting(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen gradient-hero flex items-center justify-center p-4">
+        <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!isVisible && !isSuperAdmin) {
+    return (
+      <div className="min-h-screen gradient-hero flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Shield className="h-6 w-6 text-muted-foreground" />
+              <CardTitle>Acesso Restrito</CardTitle>
+            </div>
+            <CardDescription>
+              Esta funcionalidade está desabilitada pelo administrador.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              onClick={() => navigate('/dashboard')}
+              variant="outline"
+              className="w-full"
+            >
+              Voltar ao Dashboard
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="min-h-screen gradient-hero flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Shield className="h-6 w-6 text-destructive" />
+              <CardTitle className="text-destructive">Acesso Negado</CardTitle>
+            </div>
+            <CardDescription>
+              Apenas Super Admins podem acessar esta página.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              onClick={() => navigate('/dashboard')}
+              variant="outline"
+              className="w-full"
+            >
+              Voltar ao Dashboard
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen gradient-hero flex items-center justify-center p-4">
@@ -125,7 +241,7 @@ const SystemReset = () => {
             </Button>
 
             <Button
-              onClick={() => navigate('/auth')}
+              onClick={() => navigate('/dashboard')}
               variant="outline"
               className="w-full"
               disabled={deleting}

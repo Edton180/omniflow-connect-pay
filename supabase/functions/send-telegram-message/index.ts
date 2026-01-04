@@ -339,14 +339,24 @@ serve(async (req) => {
 
     console.log(`🚀 Sending to Telegram via ${endpoint}:`, JSON.stringify(body, null, 2));
 
-    const response = await fetch(
-      `https://api.telegram.org/bot${telegramBotToken}/${endpoint}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }
-    );
+    // Send with timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+    
+    let response;
+    try {
+      response = await fetch(
+        `https://api.telegram.org/bot${telegramBotToken}/${endpoint}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        }
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = await response.json();
 
