@@ -38,7 +38,17 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
-    const update = await req.json();
+    let update;
+    try {
+      update = await req.json();
+    } catch (parseError) {
+      console.error("❌ Failed to parse webhook body:", parseError);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
+    
     console.log("📨 Telegram webhook recebido:", JSON.stringify(update, null, 2));
 
     // Processar mensagem do Telegram
@@ -592,6 +602,7 @@ serve(async (req) => {
       }
     }
 
+    // Always return 200 OK to Telegram to prevent retry loops
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
@@ -599,11 +610,14 @@ serve(async (req) => {
   } catch (error) {
     console.error("❌ Erro ao processar webhook do Telegram:", error);
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    
+    // IMPORTANT: Always return 200 OK to prevent Telegram retry loops
+    // Log the error but don't fail the webhook
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ ok: true, logged_error: errorMessage }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
+        status: 200,
       }
     );
   }

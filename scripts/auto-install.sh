@@ -6,7 +6,7 @@
 # ============================================================================
 
 # IMPORTANTE: NÃO usar set -e - tratamento de erro manual
-VERSION="8.3.1"
+VERSION="8.3.2"
 APP_NAME="OmniFlow Connect Pay"
 APP_DIR="/opt/omniflow"
 REPO_URL="https://github.com/Edton180/omniflow-connect-pay.git"
@@ -1029,7 +1029,21 @@ install_vps() {
     print_step "=== INSTALAÇÃO VPS COMPLETA ==="
     echo ""
     
-    DOMAIN=$(robust_read "Digite o domínio (ou deixe vazio para IP)" "")
+    # Em modo CLI, usar valores de parâmetros; caso contrário, perguntar interativamente
+    if [ "$CLI_MODE" = true ]; then
+        print_info "Modo não-interativo detectado"
+        if [ -z "$DOMAIN" ]; then
+            DOMAIN=""
+            print_info "Nenhum domínio especificado, usando IP do servidor"
+        else
+            print_info "Domínio: $DOMAIN"
+        fi
+        if [ "$SSL_ENABLED" = true ]; then
+            print_info "SSL: Habilitado"
+        fi
+    else
+        DOMAIN=$(robust_read "Digite o domínio (ou deixe vazio para IP)" "")
+    fi
     
     check_prerequisites || {
         print_error "Pré-requisitos não atendidos"
@@ -1066,20 +1080,30 @@ install_vps() {
         # Verificar DNS
         check_dns_propagation "$DOMAIN"
         
-        local setup_ssl=""
-        setup_ssl=$(robust_read "Configurar SSL com Let's Encrypt? (s/n)" "s")
-        if [ "$setup_ssl" = "s" ] || [ "$setup_ssl" = "S" ]; then
-            configure_ssl
+        # Em modo CLI, usar flag --ssl; caso contrário, perguntar
+        if [ "$CLI_MODE" = true ]; then
+            if [ "$SSL_ENABLED" = true ]; then
+                configure_ssl
+            fi
+        else
+            local setup_ssl=""
+            setup_ssl=$(robust_read "Configurar SSL com Let's Encrypt? (s/n)" "s")
+            if [ "$setup_ssl" = "s" ] || [ "$setup_ssl" = "S" ]; then
+                configure_ssl
+            fi
         fi
     fi
     
     create_maintenance_scripts
     
-    local install_portainer_opt=""
-    install_portainer_opt=$(robust_read "Instalar Portainer para gerenciar containers? (s/n)" "n")
-    if [ "$install_portainer_opt" = "s" ] || [ "$install_portainer_opt" = "S" ]; then
-        ensure_docker
-        install_portainer
+    # Em modo CLI, não instalar Portainer automaticamente (use --mode portainer separado)
+    if [ "$CLI_MODE" != true ]; then
+        local install_portainer_opt=""
+        install_portainer_opt=$(robust_read "Instalar Portainer para gerenciar containers? (s/n)" "n")
+        if [ "$install_portainer_opt" = "s" ] || [ "$install_portainer_opt" = "S" ]; then
+            ensure_docker
+            install_portainer
+        fi
     fi
     
     show_summary
@@ -1186,6 +1210,12 @@ install_virtualbox() {
     echo "    • Rede: Bridge Adapter"
     echo "    • SO: Ubuntu 22.04 LTS"
     echo ""
+    
+    # Em modo CLI, executar VPS diretamente
+    if [ "$CLI_MODE" = true ]; then
+        install_vps
+        return
+    fi
     
     local proceed=""
     proceed=$(robust_read "Continuar com instalação VPS? (s/n)" "s")

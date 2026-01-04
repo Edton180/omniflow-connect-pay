@@ -296,18 +296,27 @@ serve(async (req) => {
 
     console.log("🚀 Sending to WABA:", JSON.stringify(payload, null, 2));
 
-    // Send message via WABA
-    const response = await fetch(
-      `https://graph.facebook.com/v18.0/${wabaPhoneId}/messages`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${wabaAccessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      }
-    );
+    // Send message via WABA with timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+    
+    let response;
+    try {
+      response = await fetch(
+        `https://graph.facebook.com/v18.0/${wabaPhoneId}/messages`,
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${wabaAccessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        }
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = await response.json();
 

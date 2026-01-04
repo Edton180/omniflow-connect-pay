@@ -118,7 +118,18 @@ serve(async (req) => {
     }
 
     // POST request - Process incoming webhook
-    const body = await req.json();
+    // IMPORTANT: Always return 200 OK to Meta to prevent retry loops
+    let body;
+    try {
+      body = await req.json();
+    } catch (parseError) {
+      console.error("❌ Failed to parse webhook body:", parseError);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
+    
     console.log("📨 WABA webhook received:", JSON.stringify(body));
 
     // Process WhatsApp message
@@ -458,6 +469,7 @@ serve(async (req) => {
       }
     }
 
+    // Always return 200 OK to prevent retry loops from Meta
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
@@ -465,11 +477,14 @@ serve(async (req) => {
   } catch (error) {
     console.error("❌ Error processing WABA webhook:", error);
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    
+    // IMPORTANT: Always return 200 OK to prevent Meta retry loops
+    // Log the error but don't fail the webhook
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ success: true, logged_error: errorMessage }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
+        status: 200,
       }
     );
   }
