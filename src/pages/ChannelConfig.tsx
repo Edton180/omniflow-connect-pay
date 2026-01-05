@@ -51,9 +51,16 @@ export default function ChannelConfig() {
         .from("channels")
         .select("*")
         .eq("id", id)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
+      
+      if (!data) {
+        toast.error("Canal não encontrado");
+        navigate("/channels");
+        return;
+      }
+      
       setChannel(data);
 
       // Carregar configurações do chatbot
@@ -69,7 +76,8 @@ export default function ChannelConfig() {
       }
     } catch (error: any) {
       console.error("Error loading channel:", error);
-      toast.error("Erro ao carregar canal");
+      toast.error("Erro ao carregar canal: " + error.message);
+      navigate("/channels");
     }
   };
 

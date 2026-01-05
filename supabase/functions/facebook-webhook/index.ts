@@ -131,18 +131,19 @@ serve(async (req) => {
       }
     }
 
+    // Always return 200 OK to prevent Meta from retrying
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     console.error("❌ Error processing Facebook webhook:", error);
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    // ALWAYS return 200 OK to Meta to prevent retry loops
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ received: true, error: error instanceof Error ? error.message : "Unknown error" }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
+        status: 200,  // Changed from 500 to 200
       }
     );
   }

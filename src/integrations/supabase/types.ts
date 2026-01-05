@@ -3287,6 +3287,7 @@ export type Database = {
           total_tickets: number
         }[]
       }
+      get_user_tenant_id: { Args: { _user_id: string }; Returns: string }
       get_users_with_emails: {
         Args: never
         Returns: {

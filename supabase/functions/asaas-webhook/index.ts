@@ -6,7 +6,21 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, asaas-access-token',
 };
 
+// Timeout helper
+const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> => {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms)
+  );
+  return Promise.race([promise, timeout]);
+};
+
 serve(async (req) => {
+  // Always return 200 OK to prevent webhook retries
+  const successResponse = () => new Response(
+    JSON.stringify({ received: true }),
+    { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+  );
+
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -15,22 +29,29 @@ serve(async (req) => {
     const asaasToken = req.headers.get('asaas-access-token');
     const rawBody = await req.text();
 
-    console.log('✅ ASAAS webhook received');
+    console.log('✅ ASAAS webhook received at', new Date().toISOString());
 
-    // ASAAS pode não enviar token em alguns casos - aceitar sem validação
-    // Para produção, configure ASAAS_WEBHOOK_TOKEN para validação
+    // ASAAS pode não enviar token em alguns casos
     const webhookToken = Deno.env.get('ASAAS_WEBHOOK_TOKEN');
     if (webhookToken && asaasToken && asaasToken !== webhookToken) {
       console.error('❌ Invalid ASAAS webhook token');
-      return new Response('Invalid token', { status: 401, headers: corsHeaders });
+      // Still return 200 to prevent retries
+      return successResponse();
     }
 
     if (!rawBody) {
       console.error('❌ Empty webhook body');
-      return new Response('Empty body', { status: 400, headers: corsHeaders });
+      return successResponse();
     }
 
-    const event = JSON.parse(rawBody);
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch (parseError) {
+      console.error('❌ Failed to parse JSON:', parseError);
+      return successResponse();
+    }
+
     console.log('📋 ASAAS event type:', event.event);
 
     const supabase = createClient(
@@ -38,36 +59,41 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Handle different event types
-    switch (event.event) {
-      case 'PAYMENT_RECEIVED':
-      case 'PAYMENT_CONFIRMED':
-        await handlePaymentReceived(supabase, event.payment);
-        break;
-      
-      case 'PAYMENT_OVERDUE':
-      case 'PAYMENT_DELETED':
-        await handlePaymentFailed(supabase, event.payment);
-        break;
-      
-      default:
-        console.log('Unhandled ASAAS event type:', event.event);
+    // Handle different event types with timeout
+    try {
+      await withTimeout(
+        (async () => {
+          switch (event.event) {
+            case 'PAYMENT_RECEIVED':
+            case 'PAYMENT_CONFIRMED':
+              await handlePaymentReceived(supabase, event.payment);
+              break;
+            
+            case 'PAYMENT_OVERDUE':
+            case 'PAYMENT_DELETED':
+              await handlePaymentFailed(supabase, event.payment);
+              break;
+            
+            default:
+              console.log('ℹ️ Unhandled ASAAS event type:', event.event);
+          }
+        })(),
+        30000 // 30 second timeout
+      );
+    } catch (processingError: any) {
+      console.error('⚠️ Error processing webhook (will return 200 anyway):', processingError.message);
     }
 
-    return new Response(JSON.stringify({ received: true }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return successResponse();
   } catch (error: any) {
-    console.error('ASAAS webhook error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('❌ ASAAS webhook error:', error.message);
+    // Always return 200 to prevent retry loops
+    return successResponse();
   }
 });
 
 async function handlePaymentReceived(supabase: any, payment: any) {
-  console.log('Processing ASAAS payment received:', payment.id);
+  console.log('💰 Processing ASAAS payment received:', payment.id);
 
   let metadata: any = {};
   try {
@@ -75,12 +101,12 @@ async function handlePaymentReceived(supabase: any, payment: any) {
       metadata = JSON.parse(payment.externalReference);
     }
   } catch (e) {
-    console.log('Could not parse metadata from externalReference');
+    console.log('ℹ️ Could not parse metadata from externalReference');
   }
 
   const tenantId = metadata.tenant_id || payment.customer;
   if (!tenantId) {
-    console.log('No tenant_id found, skipping');
+    console.log('⚠️ No tenant_id found, skipping');
     return;
   }
 
@@ -92,7 +118,7 @@ async function handlePaymentReceived(supabase: any, payment: any) {
     .maybeSingle();
 
   if (existing) {
-    console.log('Payment already processed:', payment.id);
+    console.log('ℹ️ Payment already processed:', payment.id);
     return;
   }
 
@@ -117,11 +143,11 @@ async function handlePaymentReceived(supabase: any, payment: any) {
     });
 
   if (paymentError) {
-    console.error('Error creating payment:', paymentError);
+    console.error('❌ Error creating payment:', paymentError.message);
     throw paymentError;
   }
 
-  console.log('Payment created successfully');
+  console.log('✅ Payment created successfully');
 
   // Update checkout session if exists
   if (metadata.checkout_session_id) {
@@ -129,36 +155,36 @@ async function handlePaymentReceived(supabase: any, payment: any) {
       .from('checkout_sessions')
       .update({ status: 'completed' })
       .eq('id', metadata.checkout_session_id);
-    console.log('Checkout session updated');
+    console.log('✅ Checkout session updated');
   }
 
   // Process invoice if present
   if (metadata.invoice_id) {
-    console.log('Processing invoice payment:', metadata.invoice_id);
+    console.log('📄 Processing invoice payment:', metadata.invoice_id);
     const { error: invoiceError } = await supabase.rpc('process_invoice_payment', {
       invoice_id_param: metadata.invoice_id
     });
     if (invoiceError) {
-      console.error('Error processing invoice:', invoiceError);
+      console.error('⚠️ Error processing invoice:', invoiceError.message);
     } else {
-      console.log('Invoice processed successfully');
+      console.log('✅ Invoice processed successfully');
     }
   }
 
   // Process catalog order if present
   if (metadata.order_id) {
-    console.log('Processing catalog order:', metadata.order_id);
+    console.log('🛒 Processing catalog order:', metadata.order_id);
     const { error: orderError } = await supabase.rpc('process_catalog_order_payment', {
       order_id_param: metadata.order_id
     });
     if (orderError) {
-      console.error('Error processing order:', orderError);
+      console.error('⚠️ Error processing order:', orderError.message);
     }
   }
 }
 
 async function handlePaymentFailed(supabase: any, payment: any) {
-  console.log('Processing ASAAS payment failure:', payment.id);
+  console.log('❌ Processing ASAAS payment failure:', payment.id);
 
   // Update payment status if exists
   const { error } = await supabase
@@ -174,9 +200,9 @@ async function handlePaymentFailed(supabase: any, payment: any) {
     .eq('gateway_payment_id', payment.id);
 
   if (error) {
-    console.error('Error updating payment:', error);
+    console.error('⚠️ Error updating payment:', error.message);
   } else {
-    console.log('Payment marked as failed');
+    console.log('✅ Payment marked as failed');
   }
 
   // Update checkout session if linked
@@ -191,6 +217,6 @@ async function handlePaymentFailed(supabase: any, payment: any) {
       .from('checkout_sessions')
       .update({ status: 'failed' })
       .eq('id', checkoutSession.id);
-    console.log('Checkout session marked as failed');
+    console.log('✅ Checkout session marked as failed');
   }
 }
