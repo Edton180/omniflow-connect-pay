@@ -11,6 +11,7 @@ const SystemReset = () => {
   const [deleting, setDeleting] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
   const { roles, user } = useAuth();
@@ -19,7 +20,27 @@ const SystemReset = () => {
 
   useEffect(() => {
     checkVisibility();
+    checkRecoveryMode();
   }, []);
+
+  const checkRecoveryMode = async () => {
+    try {
+      // Check if there's any super_admin in the system
+      const { data: superAdmins, error } = await supabase
+        .from('user_roles')
+        .select('id')
+        .eq('role', 'super_admin')
+        .limit(1);
+      
+      // If no super_admin exists, enable recovery mode
+      if (!error && (!superAdmins || superAdmins.length === 0)) {
+        console.log('⚠️ No super_admin found - enabling recovery mode');
+        setIsRecoveryMode(true);
+      }
+    } catch (error) {
+      console.error('Error checking recovery mode:', error);
+    }
+  };
 
   const checkVisibility = async () => {
     try {
@@ -40,7 +61,8 @@ const SystemReset = () => {
   };
 
   const handleResetSystem = async () => {
-    if (!isSuperAdmin) {
+    // Allow if super_admin OR recovery mode (no super_admin exists)
+    if (!isSuperAdmin && !isRecoveryMode) {
       toast({
         title: "Acesso negado",
         description: "Apenas Super Admins podem executar esta operação.",
@@ -160,7 +182,8 @@ const SystemReset = () => {
     );
   }
 
-  if (!isSuperAdmin) {
+  // Allow access if super_admin OR recovery mode
+  if (!isSuperAdmin && !isRecoveryMode) {
     return (
       <div className="min-h-screen gradient-hero flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
