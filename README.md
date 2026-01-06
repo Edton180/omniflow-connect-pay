@@ -4,8 +4,8 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-8.3.2-green.svg)](CHANGELOG.md)
-[![Installer](https://img.shields.io/badge/Installer-v8.3.2-blue.svg)](scripts/auto-install.sh)
+[![Version](https://img.shields.io/badge/version-8.3.4-green.svg)](CHANGELOG.md)
+[![Installer](https://img.shields.io/badge/Installer-v8.3.4-blue.svg)](scripts/auto-install.sh)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
 Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook) e gestão de tickets.
@@ -451,6 +451,46 @@ Contribuições são bem-vindas! Por favor, leia nosso [Guia de Contribuição](
 
 ---
 
+## 🤖 Assistente de Instalação com IA
+
+Para facilitar a instalação e configuração do OmniFlow, você pode usar o **Google Gemini** ou outra IA como assistente. A IA pode ajudá-lo a entender a documentação e resolver problemas.
+
+### Como Usar
+
+1. Acesse [Google Gemini](https://gemini.google.com/) ou [Claude](https://claude.ai/)
+2. Cole este prompt inicial:
+
+```
+Vou te enviar a documentação técnica do OmniFlow, um sistema de 
+atendimento multi-tenant. Por favor, analise e me ajude com a 
+instalação no meu servidor VPS Ubuntu 22.04.
+```
+
+3. Envie o conteúdo do arquivo `COMPLETE_INSTALLATION_GUIDE.md` ou `INSTALLATION.md`
+4. Faça suas perguntas específicas
+
+### Exemplos de Perguntas
+
+- "Como configurar o SSL com Let's Encrypt?"
+- "Como conectar o WhatsApp Business API?"
+- "Como configurar o Stripe para pagamentos?"
+- "Como fazer backup do banco de dados?"
+- "Como atualizar o sistema para nova versão?"
+- "Como configurar o Nginx como reverse proxy?"
+- "Como resolver erro de permissão no Docker?"
+
+### Alternativas de IA
+
+| IA | Melhor para | Link |
+|----|-------------|------|
+| **Google Gemini** | Análise de documentação longa | [gemini.google.com](https://gemini.google.com/) |
+| **Claude** | Código e explicações técnicas | [claude.ai](https://claude.ai/) |
+| **ChatGPT** | Troubleshooting geral | [chat.openai.com](https://chat.openai.com/) |
+
+> **Dica**: Copie o conteúdo dos arquivos de documentação e peça à IA para explicar passo a passo.
+
+---
+
 ## 🆘 Suporte
 
 - 📚 [Documentação Completa](INSTALLATION.md)
@@ -499,7 +539,7 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 
 **© 2024-2026 OmniFlow. Todos os direitos reservados.**
 
-**Status do Projeto**: ✅ Versão 8.3.0 - Pronto para Produção
+**Status do Projeto**: ✅ Versão 8.3.4 - Pronto para Produção
 
 - ✅ Fase 1: Fundação Multi-tenant
 - ✅ Fase 2: Sistema de Atendimento
@@ -508,4 +548,4 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 - ✅ Fase 5: Marca Branca
 - ✅ Fase 6: Deploy e Infraestrutura
 - ✅ Fase 7: Instalador Profissional v6.0
-- ✅ Fase 8: Melhorias PM2, Node.js 20, Correções v8.3.0
+- ✅ Fase 8: Melhorias PM2, Node.js 20, Correções v8.3.4

@@ -139,22 +139,22 @@ Deno.serve(async (req) => {
     console.log('🧹 ============================================')
     
     const tablesToClean = [
-      // Broadcast system
+      // Broadcast system - depends on campaigns and contacts
       'broadcast_recipients',
       'broadcast_campaigns',
-      // Invoices and payments
+      // Invoices and payments - depends on subscriptions and tenants
       'invoice_notifications',
       'checkout_sessions',
       'invoices',
-      // Messages and tickets
+      // Messages and tickets - core data
       'messages',
       'evaluations',
       'conversation_metadata',
       'tickets',
-      // Contacts
+      // Contacts system
       'contact_notes',
       'contacts',
-      // Channel system
+      // Channel system - complex dependencies
       'menu_items',
       'channel_menus',
       'channel_queues',
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       'chatbot_intents',
       'chatbot_settings',
       'ai_configs',
-      // Automations
+      // Automations and settings
       'automations',
       'evaluation_settings',
       'n8n_configs',
@@ -202,11 +202,9 @@ Deno.serve(async (req) => {
       'plans',
       // Landing page
       'landing_page_settings',
-      // Global themes (keep these as they are global)
-      // 'global_themes', 
-      // Audit logs - keep for history
-      // 'audit_logs',
-      // User roles and profiles - LAST
+      // Audit logs - clean these too for complete reset
+      'audit_logs',
+      // User roles and profiles - LAST before tenants
       'user_roles',
       'profiles',
       // Tenants - VERY LAST
