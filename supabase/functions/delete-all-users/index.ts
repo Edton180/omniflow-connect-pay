@@ -19,15 +19,6 @@ Deno.serve(async (req) => {
     console.log('🔴 Starting COMPLETE system reset process...')
     console.log('🔴 ============================================')
     
-    // Get authorization header
-    const authHeader = req.headers.get('Authorization');
-    console.log('📋 Authorization header present:', !!authHeader);
-    
-    if (!authHeader) {
-      console.error('❌ No Authorization header provided');
-      throw new Error('Autenticação necessária - Header Authorization ausente');
-    }
-
     // Create admin client with service role key
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -40,98 +31,99 @@ Deno.serve(async (req) => {
       }
     )
 
-    // Verify user from token
-    const token = authHeader.replace('Bearer ', '');
-    console.log('🔑 Verifying token...');
+    // Check system status first
+    const { count: profileCount } = await supabaseAdmin
+      .from('profiles')
+      .select('*', { count: 'exact', head: true });
     
-    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (userError) {
-      console.error('❌ Token verification failed:', userError.message);
-      throw new Error('Token inválido: ' + userError.message);
-    }
-    
-    if (!user) {
-      console.error('❌ No user found for token');
-      throw new Error('Usuário não encontrado');
-    }
-
-    console.log('✅ User authenticated:', user.email, 'ID:', user.id);
-
-    // Verify super_admin role with fallback
-    console.log('🔍 Checking super_admin role...');
-    const { data: roles, error: roleError } = await supabaseAdmin
+    const { count: roleCount } = await supabaseAdmin
       .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id);
-
-    if (roleError) {
-      console.error('❌ Error checking roles:', roleError.message);
-      throw new Error('Erro ao verificar permissões: ' + roleError.message);
-    }
-
-    console.log('📋 Roles found:', roles);
-
-    const isSuperAdmin = roles && roles.some(r => r.role === 'super_admin');
-
-    if (!isSuperAdmin) {
-      // Fallback: check if this is the only user in the system (post-partial-reset state)
-      console.log('⚠️ No super_admin role found, checking if single user...');
-      
-      const { count: profileCount } = await supabaseAdmin
-        .from('profiles')
-        .select('*', { count: 'exact', head: true });
-      
-      const { count: roleCount } = await supabaseAdmin
-        .from('user_roles')
-        .select('*', { count: 'exact', head: true });
-      
-      console.log('📊 Profile count:', profileCount, 'Role count:', roleCount);
-      
-      // If there's only 1 profile and no roles, allow reset (broken state recovery)
-      if (profileCount === 1 && (roleCount === 0 || roleCount === null)) {
-        console.log('⚠️ Single user with no roles detected - allowing reset for recovery');
-      } else {
-        console.error('❌ Access denied: user is not super_admin');
-        throw new Error('Acesso negado: apenas super_admin pode executar esta operação');
-      }
-    } else {
-      console.log('✅ Super admin role verified');
-    }
-
-    // Verify secret token in body
-    let body = { secret: null, confirmation: null };
+      .select('*', { count: 'exact', head: true });
+    
+    console.log('📊 Current system state - Profiles:', profileCount, 'Roles:', roleCount);
+    
+    // System is in inconsistent state if profiles or roles are empty
+    const isInconsistentState = (profileCount === 0 || profileCount === null) || 
+                                (roleCount === 0 || roleCount === null);
+    
+    // Get authorization header
+    const authHeader = req.headers.get('Authorization');
+    console.log('📋 Authorization header present:', !!authHeader);
+    console.log('📋 System inconsistent state:', isInconsistentState);
+    
+    // Parse body to get secret
+    let body = { secret: null, confirmation: null, emergency: false };
     try {
       body = await req.json();
-      console.log('📋 Request body received, secret present:', !!body.secret);
+      console.log('📋 Request body - secret present:', !!body.secret, 'emergency:', body.emergency);
     } catch {
       console.log('⚠️ No JSON body or parsing failed');
-      body = { secret: null, confirmation: null };
     }
 
+    // Verify secret token FIRST (required for all access)
     if (body.secret !== DELETION_SECRET) {
-      console.error('❌ Invalid secret token. Expected:', DELETION_SECRET, 'Got:', body.secret);
+      console.error('❌ Invalid secret token');
       throw new Error('Token de confirmação inválido');
     }
+    
+    console.log('✅ Secret verified');
 
-    console.log('✅ Secret verified, proceeding with full deletion...');
+    // ALLOW ACCESS IN EMERGENCY MODE without auth if system is inconsistent
+    if (isInconsistentState && body.emergency === true) {
+      console.log('🚨 EMERGENCY MODE: System is inconsistent and emergency flag is set');
+      console.log('🚨 Allowing access without authentication for system recovery');
+    } else if (!authHeader) {
+      // Normal mode requires authentication
+      console.error('❌ No Authorization header provided and not in emergency mode');
+      throw new Error('Autenticação necessária - faça login como super_admin ou use modo emergência');
+    } else {
+      // Normal auth flow
+      const token = authHeader.replace('Bearer ', '');
+      console.log('🔑 Verifying token...');
+      
+      const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
+      
+      if (userError) {
+        console.error('❌ Token verification failed:', userError.message);
+        throw new Error('Token inválido: ' + userError.message);
+      }
+      
+      if (!user) {
+        console.error('❌ No user found for token');
+        throw new Error('Usuário não encontrado');
+      }
 
-    // Log audit before deletion
-    try {
-      await supabaseAdmin
-        .from('audit_logs')
-        .insert({
-          action: 'DELETE_ALL_USERS',
-          entity_type: 'system',
-          entity_id: user.id,
-          user_id: user.id,
-          old_data: { initiated_by: user.email, timestamp: new Date().toISOString() },
-          new_data: null
-        });
-      console.log('✅ Audit log created');
-    } catch (auditError) {
-      console.warn('⚠️ Failed to create audit log:', auditError);
+      console.log('✅ User authenticated:', user.email, 'ID:', user.id);
+
+      // Verify super_admin role
+      console.log('🔍 Checking super_admin role...');
+      const { data: roles, error: roleError } = await supabaseAdmin
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id);
+
+      if (roleError) {
+        console.error('❌ Error checking roles:', roleError.message);
+      }
+
+      console.log('📋 Roles found:', roles);
+
+      const isSuperAdmin = roles && roles.some(r => r.role === 'super_admin');
+
+      if (!isSuperAdmin) {
+        // Allow if it's the only user with no roles (broken state)
+        if (profileCount === 1 && (roleCount === 0 || roleCount === null)) {
+          console.log('⚠️ Single user with no roles - allowing reset for recovery');
+        } else {
+          console.error('❌ Access denied: user is not super_admin');
+          throw new Error('Acesso negado: apenas super_admin pode executar esta operação');
+        }
+      } else {
+        console.log('✅ Super admin role verified');
+      }
     }
+
+    console.log('✅ Access granted, proceeding with full deletion...');
 
     // COMPLETE list of tables to clean in correct FK order
     console.log('🧹 ============================================')
@@ -139,22 +131,22 @@ Deno.serve(async (req) => {
     console.log('🧹 ============================================')
     
     const tablesToClean = [
-      // Broadcast system - depends on campaigns and contacts
+      // Broadcast system
       'broadcast_recipients',
       'broadcast_campaigns',
-      // Invoices and payments - depends on subscriptions and tenants
+      // Invoices and payments
       'invoice_notifications',
       'checkout_sessions',
       'invoices',
-      // Messages and tickets - core data
+      // Messages and tickets
       'messages',
       'evaluations',
       'conversation_metadata',
       'tickets',
-      // Contacts system
+      // Contacts
       'contact_notes',
       'contacts',
-      // Channel system - complex dependencies
+      // Channel system
       'menu_items',
       'channel_menus',
       'channel_queues',
@@ -179,14 +171,14 @@ Deno.serve(async (req) => {
       'chatbot_intents',
       'chatbot_settings',
       'ai_configs',
-      // Automations and settings
+      // Automations
       'automations',
       'evaluation_settings',
       'n8n_configs',
       // Quick replies and forms
       'quick_replies',
       'pre_chat_forms',
-      // WhatsApp templates
+      // Templates
       'waba_templates',
       // Webhooks
       'webhook_logs',
@@ -202,12 +194,12 @@ Deno.serve(async (req) => {
       'plans',
       // Landing page
       'landing_page_settings',
-      // Audit logs - clean these too for complete reset
+      // Audit logs - MUST be before tenants due to FK
       'audit_logs',
-      // User roles and profiles - LAST before tenants
+      // User roles and profiles
       'user_roles',
       'profiles',
-      // Tenants - VERY LAST
+      // Tenants - LAST
       'tenants'
     ];
 
@@ -218,14 +210,19 @@ Deno.serve(async (req) => {
       try {
         console.log(`🗑️ Cleaning table: ${table}...`);
         
-        const { error, count } = await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from(table)
           .delete()
           .neq('id', '00000000-0000-0000-0000-000000000000');
         
         if (error) {
-          console.warn(`⚠️ Error cleaning ${table}:`, error.message);
-          failedTables.push(`${table}: ${error.message}`);
+          // Check if it's a "table doesn't exist" error
+          if (error.message.includes('does not exist') || error.code === '42P01') {
+            console.log(`⏭️ Table ${table} does not exist, skipping`);
+          } else {
+            console.warn(`⚠️ Error cleaning ${table}:`, error.message);
+            failedTables.push(`${table}: ${error.message}`);
+          }
         } else {
           console.log(`✅ Cleaned table: ${table}`);
           cleanedTables++;

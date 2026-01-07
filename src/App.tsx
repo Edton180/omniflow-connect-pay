@@ -29,6 +29,7 @@ import Settings from "./pages/Settings";
 import SystemReset from "./pages/SystemReset";
 import ForceLogout from "./pages/ForceLogout";
 import TenantSettings from "./pages/TenantSettings";
+import EmergencyReset from "./pages/EmergencyReset";
 import { SetupWizard } from "./components/SetupWizard";
 import Revenue from "./pages/Revenue";
 import CRM from "./pages/CRM";
@@ -79,6 +80,7 @@ const App = () => (
             <Route path="/setup" element={<SetupWizard />} />
             <Route path="/force-logout" element={<ForceLogout />} />
             <Route path="/system-reset" element={<SystemReset />} />
+            <Route path="/emergency-reset" element={<EmergencyReset />} />
             <Route path="/payment-required" element={<PaymentRequired />} />
             <Route path="/manual-payment-proof" element={<ManualPaymentProof />} />
             <Route path="/admin/payment-proofs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ManualPaymentProofs /></AuthGuard>} />
