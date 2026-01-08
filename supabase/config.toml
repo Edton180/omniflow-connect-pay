@@ -95,3 +95,15 @@ verify_jwt = true
 
 [functions.test-ai-provider]
 verify_jwt = true
+
+[functions.send-evolution-message]
+verify_jwt = true
+
+[functions.evolution-webhook]
+verify_jwt = false
+
+[functions.send-twilio-message]
+verify_jwt = true
+
+[functions.twilio-webhook]
+verify_jwt = false

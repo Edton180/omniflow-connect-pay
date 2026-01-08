@@ -296,14 +296,14 @@ serve(async (req) => {
 
     console.log("🚀 Sending to WABA:", JSON.stringify(payload, null, 2));
 
-    // Send message via WABA with timeout
+    // Send message via WABA with timeout (Updated to v24.0)
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
     
     let response;
     try {
       response = await fetch(
-        `https://graph.facebook.com/v18.0/${wabaPhoneId}/messages`,
+        `https://graph.facebook.com/v24.0/${wabaPhoneId}/messages`,
         {
           method: "POST",
           headers: {

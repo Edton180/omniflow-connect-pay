@@ -6,7 +6,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const GRAPH_API_VERSION = "v18.0";
+const GRAPH_API_VERSION = "v21.0";
 
 // Helper function to download media from Facebook/Instagram
 async function downloadFacebookMedia(url: string, accessToken: string): Promise<{ buffer: ArrayBuffer; mimeType: string } | null> {

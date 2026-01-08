@@ -33,7 +33,7 @@ serve(async (req) => {
       throw new Error("Credenciais WABA não configuradas");
     }
 
-    const graphApiUrl = "https://graph.facebook.com/v18.0";
+    const graphApiUrl = "https://graph.facebook.com/v24.0";
     const headers = {
       Authorization: `Bearer ${config.access_token}`,
       "Content-Type": "application/json",
