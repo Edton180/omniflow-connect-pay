@@ -122,19 +122,31 @@ export const ChannelList = () => {
       type: "whatsapp",
       name: "WhatsApp Business API (WABA)",
       icon: "message-circle",
-      description: "WhatsApp Business API Oficial da Meta",
+      description: "WhatsApp Business API Oficial da Meta (v24.0)",
+    },
+    {
+      type: "evolution",
+      name: "Evolution API (WhatsApp)",
+      icon: "smartphone",
+      description: "WhatsApp via Evolution API v2 self-hosted",
+    },
+    {
+      type: "twilio",
+      name: "Twilio WhatsApp",
+      icon: "phone",
+      description: "WhatsApp via Twilio Messaging API",
     },
     {
       type: "telegram",
       name: "Telegram Bot",
       icon: "send",
-      description: "Telegram Bot com token manual",
+      description: "Telegram Bot API v7.0+",
     },
     {
       type: "facebook",
       name: "Facebook Messenger",
       icon: "facebook",
-      description: "Mensagens via Facebook",
+      description: "Mensagens via Facebook Graph API v21.0",
     },
     {
       type: "instagram",
@@ -345,7 +357,9 @@ export const ChannelList = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="telegram">Telegram Bot</SelectItem>
-                  <SelectItem value="whatsapp">WhatsApp Business API</SelectItem>
+                  <SelectItem value="whatsapp">WhatsApp Business API (WABA)</SelectItem>
+                  <SelectItem value="evolution">Evolution API (WhatsApp)</SelectItem>
+                  <SelectItem value="twilio">Twilio WhatsApp</SelectItem>
                   <SelectItem value="webchat">Web Chat</SelectItem>
                   <SelectItem value="facebook">Facebook Messenger</SelectItem>
                   <SelectItem value="instagram">Instagram Direct</SelectItem>

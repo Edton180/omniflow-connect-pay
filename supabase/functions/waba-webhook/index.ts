@@ -6,12 +6,12 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Helper function to download media from WhatsApp Cloud API
+// Helper function to download media from WhatsApp Cloud API (Updated to v24.0)
 async function downloadWhatsAppMedia(mediaId: string, accessToken: string): Promise<{ buffer: ArrayBuffer; mimeType: string } | null> {
   try {
     console.log(`📥 Fetching media URL for ID: ${mediaId}`);
     const mediaResponse = await fetch(
-      `https://graph.facebook.com/v18.0/${mediaId}`,
+      `https://graph.facebook.com/v24.0/${mediaId}`,
       {
         headers: {
           Authorization: `Bearer ${accessToken}`,
