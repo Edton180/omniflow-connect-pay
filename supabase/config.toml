@@ -107,3 +107,18 @@ verify_jwt = true
 
 [functions.twilio-webhook]
 verify_jwt = false
+
+[functions.send-instagram-message]
+verify_jwt = true
+
+[functions.manage-waba-templates]
+verify_jwt = true
+
+[functions.execute-broadcast]
+verify_jwt = true
+
+[functions.init-checkout]
+verify_jwt = true
+
+[functions.n8n-webhook]
+verify_jwt = false

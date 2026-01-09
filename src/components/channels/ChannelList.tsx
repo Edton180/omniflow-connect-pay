@@ -489,6 +489,142 @@ export const ChannelList = () => {
               </>
             )}
 
+            {formData.type === "evolution" && (
+              <>
+                <Alert className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200">
+                  <Info className="h-4 w-4 text-emerald-600" />
+                  <AlertDescription className="text-xs">
+                    Configure seu servidor Evolution API.{" "}
+                    <a 
+                      href="https://doc.evolution-api.com" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="underline font-medium"
+                    >
+                      Ver documentação
+                    </a>
+                  </AlertDescription>
+                </Alert>
+                <div>
+                  <Label>URL do Servidor</Label>
+                  <Input
+                    value={formData.config.server_url || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, server_url: e.target.value },
+                      })
+                    }
+                    placeholder="https://evolution.seuservidor.com"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    URL base do seu servidor Evolution API
+                  </p>
+                </div>
+                <div>
+                  <Label>Nome da Instância</Label>
+                  <Input
+                    value={formData.config.instance_name || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, instance_name: e.target.value },
+                      })
+                    }
+                    placeholder="minha-instancia"
+                  />
+                </div>
+                <div>
+                  <Label>API Key</Label>
+                  <Input
+                    value={formData.config.api_key || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, api_key: e.target.value },
+                      })
+                    }
+                    placeholder="Chave de API do Evolution"
+                  />
+                </div>
+              </>
+            )}
+
+            {formData.type === "twilio" && (
+              <>
+                <Alert className="bg-red-50 dark:bg-red-950/30 border-red-200">
+                  <Info className="h-4 w-4 text-red-600" />
+                  <AlertDescription className="text-xs">
+                    Configure sua conta Twilio.{" "}
+                    <a 
+                      href="https://www.twilio.com/docs/whatsapp" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="underline font-medium"
+                    >
+                      Ver documentação
+                    </a>
+                  </AlertDescription>
+                </Alert>
+                <div>
+                  <Label>Account SID</Label>
+                  <Input
+                    value={formData.config.account_sid || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, account_sid: e.target.value },
+                      })
+                    }
+                    placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  />
+                </div>
+                <div>
+                  <Label>Auth Token</Label>
+                  <Input
+                    type="password"
+                    value={formData.config.auth_token || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, auth_token: e.target.value },
+                      })
+                    }
+                    placeholder="Token de autenticação"
+                  />
+                </div>
+                <div>
+                  <Label>Número WhatsApp</Label>
+                  <Input
+                    value={formData.config.whatsapp_number || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, whatsapp_number: e.target.value },
+                      })
+                    }
+                    placeholder="+5511999999999"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Número do WhatsApp configurado no Twilio (com código do país)
+                  </p>
+                </div>
+                <div>
+                  <Label>Messaging Service SID (Opcional)</Label>
+                  <Input
+                    value={formData.config.messaging_service_sid || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, messaging_service_sid: e.target.value },
+                      })
+                    }
+                    placeholder="MGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  />
+                </div>
+              </>
+            )}
+
             {formData.type === "facebook" && (
               <>
                 <div>

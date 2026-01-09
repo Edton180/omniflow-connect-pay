@@ -1,3 +1,11 @@
+/**
+ * Facebook Messenger & Instagram Message Sender
+ * OmniFlow v8.5.0
+ * 
+ * Facebook Graph API v21.0
+ * Documentation: https://developers.facebook.com/docs/messenger-platform/send-messages
+ */
+
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
@@ -5,6 +13,8 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+const GRAPH_API_VERSION = "v21.0";
 
 // Timeout helper for fetch requests
 const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 30000): Promise<Response> => {
@@ -226,8 +236,8 @@ serve(async (req) => {
         }
     }
 
-    // Determine endpoint based on platform
-    const endpoint = `https://graph.facebook.com/v18.0/me/messages`;
+    // Determine endpoint based on platform - Updated to v21.0
+    const endpoint = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages`;
 
     console.log("🚀 Sending to Facebook/Instagram:", JSON.stringify(messagePayload, null, 2));
 
