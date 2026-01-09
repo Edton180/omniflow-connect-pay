@@ -1,13 +1,15 @@
 /**
  * Evolution API Message Sender
- * OmniFlow v8.4.0
+ * OmniFlow v8.5.0
  * 
- * Documentation: https://doc.evolution-api.com
+ * Documentation: https://doc.evolution-api.com (v2)
  * Supports all message types: text, media, buttons, lists, templates
+ * 
+ * CORRECTED: Payload structure per Evolution API v2 spec
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,9 +75,11 @@ serve(async (req) => {
       replyToMessageId,
       mentionedJid,
       delay,
+      // v8.5.0 additions
+      linkPreview = true,
     } = await req.json();
 
-    console.log("📤 Evolution API request:", { to, type, channelId });
+    console.log("📤 Evolution API v2 request:", { to, type, channelId });
 
     if (!to || !channelId) {
       return new Response(
@@ -126,200 +130,207 @@ serve(async (req) => {
     const instance = config.instance_name;
     const apiKey = config.api_key;
 
-    // Normalize phone number
-    let normalizedTo = to.replace(/[\s\-\(\)]/g, "");
-    if (!normalizedTo.includes("@")) {
-      normalizedTo = normalizedTo.replace(/^\+/, "") + "@s.whatsapp.net";
+    // Normalize phone number - Evolution API v2 expects just the number without @s.whatsapp.net
+    let normalizedNumber = to.replace(/[\s\-\(\)\+]/g, "");
+    if (normalizedNumber.includes("@")) {
+      normalizedNumber = normalizedNumber.split("@")[0];
     }
 
     // Build request based on message type
     let endpoint = "";
     let payload: any = {};
 
-    const basePayload = {
-      number: normalizedTo,
-      options: {
-        delay: delay || 1200,
-        presence: "composing",
+    // Evolution API v2 uses simpler payload structure
+    const messageDelay = delay || 1200;
+
+    // Handle quoted message (reply)
+    const quotedOptions = replyToMessageId ? {
+      quoted: {
+        key: {
+          id: replyToMessageId,
+        },
       },
-    };
+    } : {};
 
-    if (replyToMessageId) {
-      basePayload.options = {
-        ...basePayload.options,
-        quoted: { key: { id: replyToMessageId } },
-      } as any;
-    }
-
-    if (mentionedJid) {
-      basePayload.options = {
-        ...basePayload.options,
-        mentions: { everyOne: false, mentioned: [mentionedJid] },
-      } as any;
-    }
+    // Handle mentions
+    const mentionOptions = mentionedJid ? {
+      mentionsEveryOne: false,
+      mentioned: [mentionedJid],
+    } : {};
 
     switch (type) {
       case "text":
+        // CORRECTED: Evolution API v2 sendText endpoint
         endpoint = `/message/sendText/${instance}`;
         payload = {
-          ...basePayload,
-          textMessage: { text: message || "" },
+          number: normalizedNumber,
+          text: message || "",
+          delay: messageDelay,
+          linkPreview: linkPreview,
+          ...quotedOptions,
+          ...mentionOptions,
         };
-        console.log("💬 Sending text message");
-        break;
+        console.log("💬 Sending text message (v2 format)");
 
       case "image":
+        // CORRECTED: Evolution API v2 sendMedia endpoint for images
         endpoint = `/message/sendMedia/${instance}`;
         payload = {
-          ...basePayload,
-          mediaMessage: {
-            mediatype: "image",
-            media: mediaUrl,
-            caption: mediaCaption || message || "",
-          },
+          number: normalizedNumber,
+          mediatype: "image",
+          media: mediaUrl,
+          caption: mediaCaption || message || "",
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("🖼️ Sending image");
+        console.log("🖼️ Sending image (v2 format)");
         break;
 
       case "video":
         endpoint = `/message/sendMedia/${instance}`;
         payload = {
-          ...basePayload,
-          mediaMessage: {
-            mediatype: "video",
-            media: mediaUrl,
-            caption: mediaCaption || message || "",
-          },
+          number: normalizedNumber,
+          mediatype: "video",
+          media: mediaUrl,
+          caption: mediaCaption || message || "",
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("🎥 Sending video");
+        console.log("🎥 Sending video (v2 format)");
         break;
 
       case "audio":
-        endpoint = `/message/sendWhatsAppAudio/${instance}`;
+        // CORRECTED: Evolution API v2 uses /message/sendAudio (not sendWhatsAppAudio)
+        endpoint = `/message/sendAudio/${instance}`;
         payload = {
-          ...basePayload,
-          audioMessage: {
-            audio: mediaUrl,
-          },
+          number: normalizedNumber,
+          audio: mediaUrl,
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("🎵 Sending audio");
+        console.log("🎵 Sending audio (v2 format)");
         break;
 
       case "document":
         endpoint = `/message/sendMedia/${instance}`;
         payload = {
-          ...basePayload,
-          mediaMessage: {
-            mediatype: "document",
-            media: mediaUrl,
-            caption: mediaCaption || "",
-            fileName: fileName || "document",
-          },
+          number: normalizedNumber,
+          mediatype: "document",
+          media: mediaUrl,
+          caption: mediaCaption || "",
+          fileName: fileName || "document",
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("📄 Sending document");
+        console.log("📄 Sending document (v2 format)");
         break;
 
       case "sticker":
         endpoint = `/message/sendSticker/${instance}`;
         payload = {
-          ...basePayload,
-          stickerMessage: {
-            image: mediaUrl,
-          },
+          number: normalizedNumber,
+          sticker: mediaUrl,
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("😊 Sending sticker");
+        console.log("😊 Sending sticker (v2 format)");
         break;
 
       case "location":
         endpoint = `/message/sendLocation/${instance}`;
         payload = {
-          ...basePayload,
-          locationMessage: {
-            degreesLatitude: latitude,
-            degreesLongitude: longitude,
-            name: locationName || "",
-            address: locationAddress || "",
-          },
+          number: normalizedNumber,
+          latitude: latitude,
+          longitude: longitude,
+          name: locationName || "",
+          address: locationAddress || "",
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("📍 Sending location");
+        console.log("📍 Sending location (v2 format)");
         break;
 
       case "contact":
         endpoint = `/message/sendContact/${instance}`;
         payload = {
-          ...basePayload,
-          contactMessage: [
+          number: normalizedNumber,
+          contact: [
             {
               fullName: contactName,
-              wuid: contactPhone?.replace(/\D/g, "") + "@s.whatsapp.net",
+              wuid: contactPhone?.replace(/\D/g, ""),
               phoneNumber: contactPhone,
             },
           ],
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("👤 Sending contact");
+        console.log("👤 Sending contact (v2 format)");
         break;
 
       case "buttons":
+        // Evolution API v2 button messages
         endpoint = `/message/sendButtons/${instance}`;
         payload = {
-          ...basePayload,
-          buttonMessage: {
-            title: message?.substring(0, 60) || "Selecione uma opção",
-            description: mediaCaption || "",
-            footerText: "",
-            buttons: (buttons || []).slice(0, 3).map((btn: any, i: number) => ({
-              buttonId: btn.id || `btn_${i}`,
-              buttonText: { displayText: btn.text || btn.title },
-              type: 1,
-            })),
-          },
+          number: normalizedNumber,
+          title: message?.substring(0, 60) || "Selecione uma opção",
+          description: mediaCaption || "",
+          footer: "",
+          buttons: (buttons || []).slice(0, 3).map((btn: any, i: number) => ({
+            buttonId: btn.id || `btn_${i}`,
+            buttonText: { displayText: btn.text || btn.title },
+            type: 1,
+          })),
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("🔘 Sending buttons");
+        console.log("🔘 Sending buttons (v2 format)");
         break;
 
       case "list":
         endpoint = `/message/sendList/${instance}`;
         payload = {
-          ...basePayload,
-          listMessage: {
-            title: listTitle || message || "Menu",
-            description: listDescription || "",
-            buttonText: listButtonText || "Ver opções",
-            footerText: "",
-            sections: (listSections || []).map((section: EvolutionListSection) => ({
-              title: section.title,
-              rows: section.rows.map((row: EvolutionListRow) => ({
-                title: row.title,
-                description: row.description || "",
-                rowId: row.rowId,
-              })),
+          number: normalizedNumber,
+          title: listTitle || message || "Menu",
+          description: listDescription || "",
+          buttonText: listButtonText || "Ver opções",
+          footerText: "",
+          sections: (listSections || []).map((section: EvolutionListSection) => ({
+            title: section.title,
+            rows: section.rows.map((row: EvolutionListRow) => ({
+              title: row.title,
+              description: row.description || "",
+              rowId: row.rowId,
             })),
-          },
+          })),
+          delay: messageDelay,
+          ...quotedOptions,
         };
-        console.log("📝 Sending list");
+        console.log("📝 Sending list (v2 format)");
         break;
 
       case "template":
         // For WABA templates via Evolution API
         endpoint = `/message/sendTemplate/${instance}`;
         payload = {
-          ...basePayload,
-          templateMessage: {
-            name: templateName,
-            language: templateLanguage || "pt_BR",
-            components: templateComponents || [],
-          },
+          number: normalizedNumber,
+          name: templateName,
+          language: templateLanguage || "pt_BR",
+          components: templateComponents || [],
+          delay: messageDelay,
         };
-        console.log("📋 Sending template");
+        console.log("📋 Sending template (v2 format)");
         break;
 
       default:
         // Fallback to text
         endpoint = `/message/sendText/${instance}`;
         payload = {
-          ...basePayload,
-          textMessage: { text: message || "Empty message" },
+          number: normalizedNumber,
+          text: message || "Empty message",
+          delay: messageDelay,
+          linkPreview: linkPreview,
         };
+        console.log("💬 Sending text (fallback)");
     }
 
     console.log(`🚀 Sending to Evolution API: ${baseUrl}${endpoint}`);

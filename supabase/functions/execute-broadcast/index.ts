@@ -1,5 +1,18 @@
+/**
+ * Execute Broadcast Campaign
+ * OmniFlow v8.5.0
+ * 
+ * Supports multi-provider broadcasting:
+ * - WABA (WhatsApp Business API)
+ * - Evolution API
+ * - Twilio WhatsApp
+ * - Telegram
+ * - Instagram
+ * - Facebook Messenger
+ */
+
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -137,51 +150,124 @@ serve(async (req) => {
             let functionName = "";
             let body: Record<string, any> = {};
 
-            if (channel?.type === "telegram") {
-              const chatId = contact.metadata?.telegram_chat_id;
-              if (!chatId) {
-                throw new Error("Contato sem chat_id do Telegram");
-              }
-
-              functionName = campaign.media_url ? "send-telegram-media" : "send-telegram-message";
-              body = {
-                chatId: String(chatId),
-                message: personalizedMessage,
-                channelId: channel.id,
-              };
-
-              if (campaign.media_url) {
-                body.mediaUrl = campaign.media_url;
-                body.mediaType = campaign.media_type;
-              }
-            } else if (channel?.type === "whatsapp" || channel?.type === "waba") {
-              if (!contact.phone) {
-                throw new Error("Contato sem telefone");
-              }
-
-              functionName = "send-waba-message";
-              body = {
-                channelId: channel.id,
-                to: contact.phone,
-                message: personalizedMessage,
-              };
-
-              // If using template
-              if (campaign.template_name) {
-                body.type = "template";
-                body.template = {
-                  name: campaign.template_name,
-                  language: { code: "pt_BR" },
-                  components: campaign.template_params || [],
+            // Determine function based on channel type
+            const channelType = channel?.type || "";
+            
+            switch (channelType) {
+              case "telegram":
+                const chatId = contact.metadata?.telegram_chat_id;
+                if (!chatId) {
+                  throw new Error("Contato sem chat_id do Telegram");
+                }
+                functionName = campaign.media_url ? "send-telegram-media" : "send-telegram-message";
+                body = {
+                  chatId: String(chatId),
+                  message: personalizedMessage,
+                  channelId: channel.id,
                 };
-              } else {
-                body.type = "text";
-              }
+                if (campaign.media_url) {
+                  body.mediaUrl = campaign.media_url;
+                  body.mediaType = campaign.media_type;
+                }
+                break;
 
-              if (campaign.media_url && !campaign.template_name) {
-                body.mediaUrl = campaign.media_url;
-                body.mediaType = campaign.media_type;
-              }
+              case "whatsapp":
+              case "waba":
+                if (!contact.phone) {
+                  throw new Error("Contato sem telefone");
+                }
+                functionName = "send-waba-message";
+                body = {
+                  channelId: channel.id,
+                  to: contact.phone,
+                  message: personalizedMessage,
+                };
+                if (campaign.template_name) {
+                  body.type = "template";
+                  body.template = {
+                    name: campaign.template_name,
+                    language: { code: "pt_BR" },
+                    components: campaign.template_params || [],
+                  };
+                } else {
+                  body.type = "text";
+                }
+                if (campaign.media_url && !campaign.template_name) {
+                  body.mediaUrl = campaign.media_url;
+                  body.mediaType = campaign.media_type;
+                }
+                break;
+
+              case "evolution":
+                if (!contact.phone) {
+                  throw new Error("Contato sem telefone");
+                }
+                functionName = "send-evolution-message";
+                body = {
+                  channelId: channel.id,
+                  to: contact.phone,
+                  message: personalizedMessage,
+                  type: campaign.media_url ? campaign.media_type : "text",
+                };
+                if (campaign.media_url) {
+                  body.mediaUrl = campaign.media_url;
+                  body.mediaType = campaign.media_type;
+                }
+                break;
+
+              case "twilio":
+                if (!contact.phone) {
+                  throw new Error("Contato sem telefone");
+                }
+                functionName = "send-twilio-message";
+                body = {
+                  channelId: channel.id,
+                  to: contact.phone,
+                  message: personalizedMessage,
+                };
+                if (campaign.media_url) {
+                  body.mediaUrl = campaign.media_url;
+                }
+                break;
+
+              case "instagram":
+                const igId = contact.metadata?.instagram_id;
+                if (!igId) {
+                  throw new Error("Contato sem ID do Instagram");
+                }
+                functionName = "send-instagram-message";
+                body = {
+                  channelId: channel.id,
+                  recipientId: igId,
+                  message: personalizedMessage,
+                  type: campaign.media_url ? "media" : "text",
+                };
+                if (campaign.media_url) {
+                  body.mediaUrl = campaign.media_url;
+                  body.mediaType = campaign.media_type;
+                }
+                break;
+
+              case "facebook":
+                const fbId = contact.metadata?.facebook_id;
+                if (!fbId) {
+                  throw new Error("Contato sem ID do Facebook");
+                }
+                functionName = "send-facebook-message";
+                body = {
+                  recipientId: fbId,
+                  message: personalizedMessage,
+                  platform: "facebook",
+                };
+                if (campaign.media_url) {
+                  body.type = "media";
+                  body.mediaUrl = campaign.media_url;
+                  body.mediaType = campaign.media_type;
+                }
+                break;
+
+              default:
+                throw new Error(`Tipo de canal não suportado: ${channelType}`);
             }
 
             if (functionName) {

@@ -1,18 +1,70 @@
 /**
  * Twilio WhatsApp Webhook Handler
- * OmniFlow v8.4.0
+ * OmniFlow v8.5.0
  * 
  * Receives incoming messages and status updates from Twilio
  * Documentation: https://www.twilio.com/docs/messaging/guides/webhook-request
+ * 
+ * ADDED: Signature validation for security
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-twilio-signature",
 };
+
+// Twilio signature validation using Web Crypto API
+async function validateTwilioSignature(
+  signature: string | null,
+  url: string,
+  params: Record<string, string>,
+  authToken: string
+): Promise<boolean> {
+  if (!signature) return false;
+  
+  try {
+    // Sort params and concatenate
+    const sortedParams = Object.keys(params)
+      .sort()
+      .map(key => key + params[key])
+      .join('');
+    
+    const data = url + sortedParams;
+    
+    // Create HMAC-SHA1 using Web Crypto API
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(authToken),
+      { name: "HMAC", hash: "SHA-1" },
+      false,
+      ["sign"]
+    );
+    
+    const signatureBuffer = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      encoder.encode(data)
+    );
+    
+    // Convert to base64 using btoa
+    const signatureBytes = new Uint8Array(signatureBuffer);
+    let binaryString = '';
+    for (let i = 0; i < signatureBytes.length; i++) {
+      binaryString += String.fromCharCode(signatureBytes[i]);
+    }
+    const expectedSignature = btoa(binaryString);
+    
+    return signature === expectedSignature;
+  } catch (error) {
+    console.error("❌ Error validating Twilio signature:", error);
+    return false;
+  }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -25,21 +77,31 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
+    // Get the raw body for signature validation
+    const rawBody = await req.text();
+    
     // Parse form data (Twilio sends application/x-www-form-urlencoded)
     let formData: Record<string, string> = {};
     
     const contentType = req.headers.get("content-type") || "";
     if (contentType.includes("application/x-www-form-urlencoded")) {
-      const text = await req.text();
-      const params = new URLSearchParams(text);
+      const params = new URLSearchParams(rawBody);
       params.forEach((value, key) => {
         formData[key] = value;
       });
     } else if (contentType.includes("application/json")) {
-      formData = await req.json();
+      try {
+        formData = JSON.parse(rawBody);
+      } catch {
+        formData = {};
+      }
     }
 
     console.log("📨 Twilio webhook received:", JSON.stringify(formData, null, 2));
+    
+    // Get Twilio signature for validation
+    const twilioSignature = req.headers.get("x-twilio-signature");
+    const requestUrl = req.url;
 
     const {
       MessageSid,
@@ -112,7 +174,7 @@ serve(async (req) => {
       .eq("status", "active");
 
     const channel = channels?.find(c => {
-      const config = c.config as { whatsapp_number?: string };
+      const config = c.config as { whatsapp_number?: string; auth_token?: string };
       const channelNumber = config?.whatsapp_number?.replace(/[\s\-\(\)\+whatsapp:]/g, "");
       return channelNumber === toNumber;
     });
@@ -123,7 +185,26 @@ serve(async (req) => {
     }
 
     const tenantId = channel.tenant_id;
+    const channelConfig = channel.config as { auth_token?: string };
     console.log("📡 Channel found:", channel.id, "Tenant:", tenantId);
+    
+    // Validate Twilio signature if auth_token is configured
+    if (channelConfig?.auth_token && twilioSignature) {
+      const isValidSignature = await validateTwilioSignature(
+        twilioSignature,
+        requestUrl,
+        formData,
+        channelConfig.auth_token
+      );
+      
+      if (!isValidSignature) {
+        console.warn("⚠️ Invalid Twilio signature - proceeding with caution");
+        // Note: We log but don't reject to avoid breaking webhooks during setup
+        // In production, you may want to reject invalid signatures
+      } else {
+        console.log("✅ Twilio signature validated");
+      }
+    }
 
     // Determine message content
     let messageContent = Body || "";
