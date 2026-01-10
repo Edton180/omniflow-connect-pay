@@ -4,8 +4,8 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-8.3.4-green.svg)](CHANGELOG.md)
-[![Installer](https://img.shields.io/badge/Installer-v8.3.4-blue.svg)](scripts/auto-install.sh)
+[![Version](https://img.shields.io/badge/version-8.6.0-green.svg)](CHANGELOG.md)
+[![Installer](https://img.shields.io/badge/Installer-v8.6.0-blue.svg)](scripts/auto-install.sh)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
 Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook) e gestão de tickets.
@@ -35,11 +35,13 @@ Se este projeto foi útil para você, considere fazer uma doação:
 - ✅ Gestão de tenants pelo Super Admin
 
 ### Atendimento Omnichannel
-- ✅ **WhatsApp Business API**: Integração oficial via Cloud API
+- ✅ **WhatsApp Business API (WABA)**: Integração oficial via Cloud API v24.0
+- ✅ **Evolution API v2**: Suporte completo ao Evolution API
+- ✅ **Twilio WhatsApp**: Integração via Twilio com Content API
 - ✅ **Email**: SMTP configurável por tenant
-- ✅ **Telegram**: Bot integration com webhooks
-- ✅ **Instagram**: Direct Messages via Graph API
-- ✅ **Facebook**: Messenger Platform
+- ✅ **Telegram**: Bot integration com webhooks (API v7.2)
+- ✅ **Instagram**: Direct Messages via Graph API v21.0
+- ✅ **Facebook**: Messenger Platform v21.0
 - ✅ **WebChat**: Widget personalizável para seu site
 
 ### Sistema de Tickets

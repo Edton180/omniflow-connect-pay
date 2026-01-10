@@ -5,6 +5,61 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.6.0] - 2026-01-10
+
+### 🚀 Consolidação e Melhorias Gerais
+
+Release focada em consolidação de código, segurança e melhorias de APIs.
+
+### ✨ Adicionado
+- **Shared Utilities Consolidation**: Novo módulo `_shared/index.ts` com re-exports organizados
+- **Twilio Content API**: Nova edge function `manage-twilio-templates` para gestão de templates
+- **Skeleton Loaders**: Componentes de loading para TicketList, Dashboard, ChannelList e ContactList
+- **AI Chatbot Enhanced**: Integração completa com base de conhecimento para respostas diretas
+- **Instagram API v21.0**: Suporte completo para DMs do Instagram
+
+### 🔄 Alterado
+- Padronização de imports em todas edge functions para `supabase-js@2.74.0`
+- AI Chatbot agora usa base de conhecimento para respostas contextuais
+- Atualização do modelo padrão de IA para melhor performance
+- Melhorias no sistema de broadcast multi-provedor
+
+### 🐛 Corrigido
+- Versão inconsistente no README (era 8.3.4, agora 8.6.0)
+- Conflitos de exports em módulos compartilhados
+- config.toml atualizado com função `manage-twilio-templates`
+
+---
+
+## [8.5.0] - 2026-01-09
+
+### 🔧 APIs e Integrações Atualizadas
+
+### ✨ Adicionado
+- **Evolution API v2**: Suporte completo conforme doc.evolution-api.com
+- **Twilio WhatsApp**: Validação de assinatura HMAC-SHA1
+- **Instagram Graph API v21.0**: Edge function dedicada para envio de DMs
+- **Multi-provider Broadcast**: Suporte a WABA, Evolution, Twilio, Telegram, Instagram, Facebook
+
+### 🔄 Alterado
+- Facebook Graph API atualizada para v21.0
+- Evolution API payloads corrigidos conforme documentação v2
+- Rate limiting dinâmico por provedor no broadcast
+
+---
+
+## [8.4.0] - 2026-01-08
+
+### 📱 Evolution API e Twilio
+
+### ✨ Adicionado
+- Integração Evolution API para WhatsApp
+- Integração Twilio WhatsApp
+- Edge functions `send-evolution-message` e `send-twilio-message`
+- Webhooks para ambos provedores
+
+---
+
 ## [8.3.0] - 2026-01-01
 
 ### 🔧 Correção Definitiva dos Instaladores
