@@ -1,5 +1,10 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+
+/**
+ * AI Chatbot - OmniFlow v8.6.0
+ * Intelligent chatbot with knowledge base support
+ */
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +52,7 @@ interface AIConfig {
   is_active: boolean;
 }
 
-async function callOpenAI(apiKey: string, systemPrompt: string, userMessage: string): Promise<string> {
+async function callOpenAI(apiKey: string, systemPrompt: string, userMessage: string, model = "gpt-4o"): Promise<string> {
   const response = await fetchWithTimeout(
     "https://api.openai.com/v1/chat/completions",
     {
@@ -57,19 +62,21 @@ async function callOpenAI(apiKey: string, systemPrompt: string, userMessage: str
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage }
         ],
-        max_tokens: 200,
+        max_tokens: 500,
+        temperature: 0.7,
       }),
     },
     30000
   );
 
   if (!response.ok) {
-    throw new Error(`OpenAI error: ${response.status}`);
+    const errorText = await response.text();
+    throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
   }
 
   const data = await response.json();
@@ -163,26 +170,29 @@ async function callLovableAI(apiKey: string, systemPrompt: string, userMessage: 
   return data.choices?.[0]?.message?.content || "";
 }
 
-// Get knowledge base for context
+// Get knowledge base for context - ENHANCED in v8.6.0
 async function getKnowledgeBase(supabaseAdmin: any, tenantId: string): Promise<string> {
   const { data: knowledge } = await supabaseAdmin
     .from("ai_knowledge_base")
-    .select("title, question, answer, content, type")
+    .select("title, question, answer, content, type, category, tags")
     .eq("tenant_id", tenantId)
     .eq("is_active", true)
     .order("priority", { ascending: false })
-    .limit(10);
+    .limit(20);
 
   if (!knowledge || knowledge.length === 0) return "";
 
   const formattedKnowledge = knowledge.map((item: any) => {
     if (item.type === "faq") {
-      return `Q: ${item.question}\nA: ${item.answer}`;
+      return `[FAQ${item.category ? ` - ${item.category}` : ""}] Q: ${item.question}\nA: ${item.answer}`;
     }
-    return `${item.title || ""}: ${item.content || ""}`;
-  }).join("\n\n");
+    if (item.type === "document") {
+      return `[DOC${item.category ? ` - ${item.category}` : ""}] ${item.title || "Documento"}: ${item.content || ""}`;
+    }
+    return `[INFO] ${item.title || ""}: ${item.content || ""}`;
+  }).join("\n\n---\n\n");
 
-  return `\n\nBase de Conhecimento:\n${formattedKnowledge}`;
+  return `\n\n=== BASE DE CONHECIMENTO ===\nUse as informações abaixo para responder às perguntas do usuário:\n\n${formattedKnowledge}\n\n=== FIM DA BASE ===`;
 }
 
 serve(async (req) => {
@@ -293,29 +303,36 @@ serve(async (req) => {
       activeConfig = aiConfigs?.find((c: AIConfig) => c.provider === aiProvider && c.is_active) || null;
     }
 
-    // Prepare context for AI
+    // Get knowledge base for enhanced responses
+    const knowledgeBase = await getKnowledgeBase(supabaseAdmin, tenantId);
+
+    // Prepare context for AI with knowledge base
     const intentContext = intents.map((i: ChatbotIntent) => ({
       name: i.name,
-      examples: i.examples || []
+      examples: i.examples || [],
+      description: i.response ? i.response.substring(0, 100) : ""
     }));
 
-    const systemPrompt = `Você é um classificador de intenções para um chatbot de atendimento.
-Sua tarefa é analisar a mensagem do usuário e classificar em uma das intenções disponíveis.
+    const systemPrompt = `Você é um assistente virtual inteligente para atendimento ao cliente.
+Sua tarefa é:
+1. Analisar a mensagem do usuário
+2. Classificar em uma das intenções disponíveis
+3. Se possível, responder diretamente usando a base de conhecimento
+
+${knowledgeBase}
 
 Intenções disponíveis:
 ${JSON.stringify(intentContext, null, 2)}
 
-Responda APENAS com um JSON no formato:
+Responda SEMPRE com um JSON válido no formato:
 {
-  "intent": "nome_da_intencao",
-  "confidence": 0.0 a 1.0
+  "intent": "nome_da_intencao_ou_null",
+  "confidence": 0.0 a 1.0,
+  "direct_answer": "resposta_direta_se_possivel_ou_null"
 }
 
-Se a mensagem não se encaixar em nenhuma intenção, responda:
-{
-  "intent": null,
-  "confidence": 0
-}`;
+Se a base de conhecimento contiver a resposta, inclua em "direct_answer".
+Se não conseguir classificar, use "intent": null e "confidence": 0.`;
 
     const userMessage = `Classifique esta mensagem: "${message}"`;
 
@@ -389,17 +406,37 @@ Se a mensagem não se encaixar em nenhuma intenção, responda:
     console.log("📝 Resposta da IA:", aiContent);
 
     // Extract JSON from response
-    let classification = { intent: null as string | null, confidence: 0 };
+    let classification = { intent: null as string | null, confidence: 0, direct_answer: null as string | null };
     try {
       const jsonMatch = aiContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        classification = JSON.parse(jsonMatch[0]);
+        const parsed = JSON.parse(jsonMatch[0]);
+        classification = {
+          intent: parsed.intent || null,
+          confidence: parsed.confidence || 0,
+          direct_answer: parsed.direct_answer || null
+        };
       }
     } catch (e) {
       console.error("❌ Erro ao parsear resposta da IA:", e);
     }
 
     console.log("🎯 Classificação:", classification);
+
+    // If AI provided a direct answer from knowledge base, use it
+    if (classification.direct_answer && classification.confidence >= 0.7) {
+      console.log("✅ Resposta direta da base de conhecimento");
+      return new Response(JSON.stringify({
+        shouldRespond: true,
+        response: classification.direct_answer,
+        transferToAgent: false,
+        intent: classification.intent || "knowledge_base",
+        confidence: classification.confidence,
+        source: "knowledge_base"
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Check if intent was found with sufficient confidence
     if (classification.intent && classification.confidence >= settings.default_confidence_threshold) {
@@ -415,14 +452,13 @@ Se a mensagem não se encaixar em nenhuma intenção, responda:
           response: shouldTransfer ? settings.transfer_message : matchedIntent.response,
           transferToAgent: shouldTransfer,
           intent: matchedIntent.name,
-          confidence: classification.confidence
+          confidence: classification.confidence,
+          source: "intent_match"
         }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
     }
-
-    // No intent found with sufficient confidence
     console.log("⚠️ Confiança baixa ou intenção não encontrada, usando fallback");
     
     return new Response(JSON.stringify({

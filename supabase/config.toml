@@ -114,6 +114,9 @@ verify_jwt = true
 [functions.manage-waba-templates]
 verify_jwt = true
 
+[functions.manage-twilio-templates]
+verify_jwt = true
+
 [functions.execute-broadcast]
 verify_jwt = true
 
