@@ -340,7 +340,7 @@ export default function WhatsAppTemplates() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Templates WhatsApp</h1>
+            <h1 className="text-2xl font-bold">Templates de Mensagem</h1>
             <p className="text-muted-foreground">
               Gerencie templates de mensagens do WhatsApp Business API
             </p>
@@ -362,6 +362,9 @@ export default function WhatsAppTemplates() {
               <li><strong>Campanhas de marketing</strong> - Promoções, novidades (requer opt-in)</li>
               <li><strong>Autenticação</strong> - Códigos OTP, verificação</li>
             </ul>
+            <p className="text-sm mt-2 text-muted-foreground">
+              <strong>Nota:</strong> Evolution API não utiliza templates pré-aprovados - você pode enviar mensagens livremente dentro da janela de 24h.
+            </p>
             <div className="flex gap-2 mt-3">
               <Button variant="outline" size="sm" asChild>
                 <a 
@@ -386,6 +389,46 @@ export default function WhatsAppTemplates() {
             </div>
           </AlertDescription>
         </Alert>
+
+        {/* Channel Selection */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Selecione o Canal</CardTitle>
+            <CardDescription>
+              Escolha um canal WhatsApp Business API para gerenciar templates
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoadingChannels ? (
+              <Skeleton className="h-10 w-full" />
+            ) : channels?.length === 0 ? (
+              <div className="text-center py-4 text-muted-foreground">
+                <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>Nenhum canal WhatsApp configurado</p>
+                <Button 
+                  variant="link" 
+                  onClick={() => navigate("/channels")}
+                  className="mt-2"
+                >
+                  Configurar Canal
+                </Button>
+              </div>
+            ) : (
+              <Select value={selectedChannel} onValueChange={setSelectedChannel}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um canal WhatsApp" />
+                </SelectTrigger>
+                <SelectContent>
+                  {channels?.map((channel) => (
+                    <SelectItem key={channel.id} value={channel.id}>
+                      {channel.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Channel Selection */}
         <Card>
