@@ -177,10 +177,10 @@ export default function BroadcastMessages() {
 
     const { data, error } = await supabase
       .from("channels")
-      .select("id, name, type, status")
+      .select("id, name, type, status, config")
       .eq("tenant_id", tid)
       .eq("status", "active")
-      .in("type", ["telegram", "whatsapp", "waba"]);
+      .in("type", ["telegram", "whatsapp", "waba", "evolution", "twilio"]);
 
     if (error) throw error;
     setChannels(data || []);
@@ -404,6 +404,22 @@ export default function BroadcastMessages() {
           } else if (channel?.type === "whatsapp" || channel?.type === "waba") {
             functionName = "send-waba-message";
             body.to = contact.phone;
+          } else if (channel?.type === "evolution") {
+            functionName = "send-evolution-message";
+            body.to = contact.phone;
+            body.channelId = channel.id;
+            body.type = mediaUrl ? mediaType : "text";
+            if (mediaUrl) {
+              body.media = mediaUrl;
+              body.caption = personalizedMessage;
+            }
+          } else if (channel?.type === "twilio") {
+            functionName = "send-twilio-message";
+            body.to = contact.phone;
+            body.channelId = channel.id;
+            if (mediaUrl) {
+              body.mediaUrls = [mediaUrl];
+            }
           }
 
           if (functionName) {
