@@ -43,10 +43,27 @@ const Auth = () => {
     try {
       const validatedData = authSchema.parse({ email, password, fullName });
 
-      const { error } = await signUp(validatedData.email, validatedData.password, validatedData.fullName || "");
+      // Use edge function for proper role assignment
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/signup-user`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({
+            email: validatedData.email,
+            password: validatedData.password,
+            fullName: validatedData.fullName || "",
+          }),
+        }
+      );
+
+      const result = await response.json();
       
-      if (error) {
-        if (error.message.includes("already registered")) {
+      if (!result.success) {
+        if (result.error?.includes("já cadastrado") || result.error?.includes("already registered")) {
           toast({
             title: t('auth.emailAlreadyRegistered'),
             variant: "destructive",
@@ -54,16 +71,29 @@ const Auth = () => {
         } else {
           toast({
             title: t('auth.signupError'),
-            description: error.message,
+            description: result.error,
             variant: "destructive",
           });
         }
       } else {
-        toast({
-          title: t('auth.accountCreated'),
-          description: t('auth.autoAuthenticated'),
-        });
-        navigate("/dashboard");
+        // Sign in the user after successful signup
+        const { error: signInError } = await signIn(validatedData.email, validatedData.password);
+        
+        if (signInError) {
+          toast({
+            title: t('auth.accountCreated'),
+            description: t('auth.pleaseLogin'),
+          });
+          // Stay on auth page for manual login
+        } else {
+          toast({
+            title: t('auth.accountCreated'),
+            description: result.is_super_admin 
+              ? 'Você é o Super Admin do sistema!' 
+              : t('auth.autoAuthenticated'),
+          });
+          navigate("/dashboard");
+        }
       }
     } catch (error) {
       if (error instanceof z.ZodError) {
