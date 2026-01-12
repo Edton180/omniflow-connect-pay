@@ -5,6 +5,39 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.6.2] - 2026-01-12
+
+### 🔧 Varredura Completa e Correções de Produção
+
+Release focada em correções críticas de autenticação, roles e estabilidade do sistema.
+
+### 🐛 Corrigido
+- **BUG CRÍTICO - Roles**: Novos usuários não recebiam mais role `super_admin` incorretamente
+- **LandingPage PGRST116**: Corrigido erro quando não há configurações da landing page (usa fallback)
+- **useAuth.tsx**: Removida verificação client-side de super_admin que causava falhas com RLS
+- **Auth.tsx**: Signup agora usa edge function para criação segura de usuários
+- **Signup.tsx**: Cadastro completo agora usa edge function `signup-user`
+
+### ✨ Adicionado
+- **signup-user Edge Function**: Nova edge function para registro seguro de usuários
+  - Verifica automaticamente se é o primeiro usuário (super_admin)
+  - Cria tenant e roles apropriados para cadastro completo
+  - Evita problemas de RLS na criação de roles
+- **Fallback Settings**: Landing page agora exibe configurações padrão quando não há dados
+
+### 🔒 Segurança
+- Criação de roles agora é feita exclusivamente via edge functions (service role)
+- Primeiro usuário se torna super_admin automaticamente no servidor
+- Usuários subsequentes recebem role `user` até serem promovidos por admin
+- Tenant admins são criados apenas via cadastro completo com empresa
+
+### 🔄 Alterado
+- `useAuth.signUp`: Simplificado - não tenta mais criar roles no cliente
+- Fluxo de autenticação mais robusto e seguro
+- Edge functions `signup-user` e `create-user` deployadas
+
+---
+
 ## [8.6.1] - 2026-01-12
 
 ### 🔧 Correções Críticas
