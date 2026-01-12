@@ -171,6 +171,7 @@ serve(async (req) => {
           ...mentionOptions,
         };
         console.log("💬 Sending text message (v2 format)");
+        break;
 
       case "image":
         // CORRECTED: Evolution API v2 sendMedia endpoint for images
