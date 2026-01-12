@@ -5,6 +5,36 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.6.1] - 2026-01-12
+
+### 🔧 Correções Críticas
+
+Release focada em correções de bugs críticos e melhorias de segurança.
+
+### 🐛 Corrigido
+- **Bug de Roles**: Corrigido erro "violates RLS policy" ao atualizar roles de usuários
+- **UserManagement**: Atualização de usuários agora usa edge function para bypass de RLS
+- **send-evolution-message**: Adicionado `break` faltando no case "text" (fall-through bug)
+- **evolution-webhook**: Atualizado supabase-js de 2.7.1 para 2.74.0
+- **Políticas RLS**: Corrigidas 5 políticas permissivas com `USING (true)`:
+  - `channels`: Agora requer super_admin ou tenant access
+  - `contacts`: Agora requer super_admin ou tenant access
+  - `tickets`: Agora requer super_admin ou tenant access
+  - `messages`: Agora requer super_admin ou ticket tenant access
+  - `channel_sync_status`: Agora requer super_admin ou tenant access
+  - `checkout_sessions`: Agora requer super_admin para gerenciar
+  - `ticket_metrics`: Agora requer super_admin para gerenciar
+
+### ✨ Adicionado
+- **twilio_templates**: Nova tabela para armazenar templates do Twilio Content API
+- **create-user action=update**: Edge function agora suporta atualização de usuários
+
+### 🔄 Alterado
+- Edge function `create-user` agora suporta ação de update para gerenciamento de usuários
+- Todas as atualizações de roles são feitas via edge function (service role) para evitar conflitos RLS
+
+---
+
 ## [8.6.0] - 2026-01-10
 
 ### 🚀 Consolidação e Melhorias Gerais

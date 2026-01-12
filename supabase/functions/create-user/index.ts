@@ -58,6 +58,8 @@ serve(async (req) => {
     console.log('Request body received');
     
     const { 
+      action,
+      userId,
       email,
       password,
       full_name,
@@ -66,10 +68,85 @@ serve(async (req) => {
       role,
       queue_ids,
       queue_role,
-      can_takeover_ai
+      can_takeover_ai,
+      avatar_url
     } = body;
 
-    // Validate required fields
+    // Handle UPDATE action
+    if (action === 'update' && userId) {
+      console.log('Updating user:', userId);
+      
+      // Update profile
+      const { error: profileError } = await supabaseAdmin
+        .from('profiles')
+        .update({
+          full_name: full_name,
+          phone: phone || null,
+          tenant_id: tenant_id || null,
+          avatar_url: avatar_url || null,
+        })
+        .eq('id', userId);
+
+      if (profileError) {
+        console.error('Profile update error:', profileError);
+        throw profileError;
+      }
+
+      // Update role - delete old and insert new
+      await supabaseAdmin
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId);
+
+      const { error: roleError } = await supabaseAdmin
+        .from('user_roles')
+        .insert({
+          user_id: userId,
+          tenant_id: tenant_id || null,
+          role: role,
+        });
+
+      if (roleError) {
+        console.error('Role update error:', roleError);
+        throw roleError;
+      }
+
+      // Update queue assignments
+      await supabaseAdmin
+        .from('user_queues')
+        .delete()
+        .eq('user_id', userId);
+
+      if (queue_ids && queue_ids.length > 0) {
+        const queueAssignments = queue_ids.map((queue_id: string) => ({
+          user_id: userId,
+          queue_id: queue_id,
+          role: queue_role || 'agent',
+          can_takeover_ai: can_takeover_ai || false,
+          is_active: true,
+        }));
+
+        const { error: queueError } = await supabaseAdmin
+          .from('user_queues')
+          .insert(queueAssignments);
+
+        if (queueError) {
+          console.error('Queue assignment error:', queueError);
+          // Don't throw, just log
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          message: 'User updated successfully',
+          user_id: userId 
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate required fields for CREATE
     if (!email || !password || !full_name || !role) {
       throw new Error('Missing required fields: email, password, full_name, role');
     }
@@ -126,58 +203,58 @@ serve(async (req) => {
     }
     if (!authData.user) throw new Error('Failed to create user');
 
-    const userId = authData.user.id;
-    console.log('User created:', userId);
+    const newUserId = authData.user.id;
+    console.log('User created:', newUserId);
 
     // Create profile
-    const { error: profileError } = await supabaseAdmin
+    const { error: profileError2 } = await supabaseAdmin
       .from('profiles')
       .insert({
-        id: userId,
+        id: newUserId,
         full_name: full_name,
         phone: phone || null,
         tenant_id: tenant_id || null,
       });
 
-    if (profileError) {
-      console.error('Profile error:', profileError);
-      throw profileError;
+    if (profileError2) {
+      console.error('Profile error:', profileError2);
+      throw profileError2;
     }
 
     console.log('Profile created');
 
     // Assign role
-    const { error: roleError } = await supabaseAdmin
+    const { error: roleError2 } = await supabaseAdmin
       .from('user_roles')
       .insert({
-        user_id: userId,
+        user_id: newUserId,
         tenant_id: tenant_id || null,
         role: role,
       });
 
-    if (roleError) {
-      console.error('Role error:', roleError);
-      throw roleError;
+    if (roleError2) {
+      console.error('Role error:', roleError2);
+      throw roleError2;
     }
 
     console.log('Role assigned');
 
     // Assign queues if provided
     if (queue_ids && queue_ids.length > 0) {
-      const queueAssignments = queue_ids.map((queue_id: string) => ({
-        user_id: userId,
+      const queueAssignments2 = queue_ids.map((queue_id: string) => ({
+        user_id: newUserId,
         queue_id: queue_id,
         role: queue_role || 'agent',
         can_takeover_ai: can_takeover_ai || false,
         is_active: true,
       }));
 
-      const { error: queueError } = await supabaseAdmin
+      const { error: queueError2 } = await supabaseAdmin
         .from('user_queues')
-        .insert(queueAssignments);
+        .insert(queueAssignments2);
 
-      if (queueError) {
-        console.error('Queue assignment error:', queueError);
+      if (queueError2) {
+        console.error('Queue assignment error:', queueError2);
         // Don't throw, just log the error
       } else {
         console.log('Queues assigned');
@@ -188,7 +265,7 @@ serve(async (req) => {
       JSON.stringify({ 
         success: true, 
         message: 'User created successfully',
-        user_id: userId 
+        user_id: newUserId 
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

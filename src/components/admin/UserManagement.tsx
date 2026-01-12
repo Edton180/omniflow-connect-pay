@@ -243,55 +243,35 @@ export const UserManagement = () => {
     
     try {
       if (selectedUser) {
-        // Update existing user
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .update({
+        // Update existing user via edge function to bypass RLS
+        const { data, error } = await supabase.functions.invoke('create-user', {
+          body: {
+            action: 'update',
+            userId: selectedUser.id,
             full_name: formData.full_name,
             phone: formData.phone || null,
             tenant_id: formData.tenant_id || null,
-            avatar_url: formData.avatar_url || null,
-          })
-          .eq("id", selectedUser.id);
-
-        if (profileError) throw profileError;
-
-        // Update role
-        await supabase
-          .from("user_roles")
-          .delete()
-          .eq("user_id", selectedUser.id);
-
-        const { error: roleError } = await supabase
-          .from("user_roles")
-          .insert({
-            user_id: selectedUser.id,
-            tenant_id: formData.tenant_id || null,
             role: formData.role,
-          });
-
-        if (roleError) throw roleError;
-
-        // Update queue assignments
-        await supabase
-          .from("user_queues")
-          .delete()
-          .eq("user_id", selectedUser.id);
-
-        if (formData.queue_ids.length > 0) {
-          const queueAssignments = formData.queue_ids.map(queue_id => ({
-            user_id: selectedUser.id,
-            queue_id: queue_id,
-            role: formData.queue_role,
+            queue_ids: formData.queue_ids,
+            queue_role: formData.queue_role,
             can_takeover_ai: formData.can_takeover_ai,
-            is_active: true,
-          }));
+            avatar_url: formData.avatar_url || null,
+          }
+        });
 
-          const { error: queueError } = await supabase
-            .from("user_queues")
-            .insert(queueAssignments);
-
-          if (queueError) throw queueError;
+        if (error) {
+          console.error("Error updating user:", error);
+          throw new Error(error.message || "Erro ao atualizar usuário");
+        }
+        
+        if (data?.error) {
+          console.error("Function returned error:", data.error);
+          throw new Error(data.error);
+        }
+        
+        if (!data?.success) {
+          console.error("Function returned success=false:", data);
+          throw new Error(data?.error || "Erro ao atualizar usuário");
         }
 
         toast({
