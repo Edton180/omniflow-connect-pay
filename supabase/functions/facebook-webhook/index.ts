@@ -1,5 +1,10 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+
+/**
+ * Facebook Webhook - OmniFlow v8.6.4
+ * Facebook Messenger & Instagram DM webhook handler
+ */
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
