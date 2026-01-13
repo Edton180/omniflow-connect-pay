@@ -1,12 +1,12 @@
 /**
  * Evolution API Webhook Handler
- * OmniFlow v8.6.1
+ * OmniFlow v8.6.3
  * 
  * Receives webhooks from Evolution API v2
  * Events: MESSAGES_UPSERT, MESSAGES_UPDATE, CONNECTION_UPDATE, QRCODE_UPDATED
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {

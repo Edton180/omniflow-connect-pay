@@ -1,6 +1,6 @@
 /**
  * Evolution API Message Sender
- * OmniFlow v8.5.0
+ * OmniFlow v8.6.3
  * 
  * Documentation: https://doc.evolution-api.com (v2)
  * Supports all message types: text, media, buttons, lists, templates
@@ -8,7 +8,7 @@
  * CORRECTED: Payload structure per Evolution API v2 spec
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {

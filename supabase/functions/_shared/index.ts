@@ -1,5 +1,5 @@
 /**
- * Shared Utilities Index - OmniFlow v8.6.0
+ * Shared Utilities Index - OmniFlow v8.6.3
  * Consolidated exports for all edge functions
  */
 
