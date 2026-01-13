@@ -5,6 +5,63 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.6.4] - 2026-01-13
+
+### 🚀 Otimização Completa para Produção
+
+Release focada em padronização total de edge functions, estabilidade de APIs e documentação.
+
+### 🔧 Padronização de Edge Functions
+
+Todas as 25+ edge functions foram atualizadas para usar versões consistentes:
+
+```typescript
+// Padrão OBRIGATÓRIO para todas edge functions:
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+```
+
+**Edge Functions Atualizadas:**
+- `ai-chatbot` - v8.6.4
+- `ai-suggestions` - v8.6.4
+- `waba-webhook` - v8.6.4
+- `telegram-webhook` - v8.6.4
+- `facebook-webhook` - v8.6.4
+- `send-waba-message` - v8.6.4
+- `send-telegram-message` - v8.6.4
+- `send-telegram-media` - v8.6.4
+- `send-instagram-message` - v8.6.4
+- `send-facebook-message` - v8.6.4
+- `send-auto-message` - v8.6.4
+- `execute-broadcast` - v8.6.4
+- `init-checkout` - v8.6.4
+- `test-gateway` - v8.6.4
+- `asaas-webhook` - v8.6.4
+- `stripe-webhook` - v8.6.4
+- `mercadopago-webhook` - v8.6.4
+
+### ✨ Melhorias
+
+- **Estabilidade**: Todas funções agora usam Deno 0.208.0 (última estável)
+- **Compatibilidade**: Supabase-JS 2.74.0 em todas funções
+- **Documentação**: Headers de versão adicionados em todas funções
+- **Timeout Handling**: Implementado em todas chamadas de API externas
+- **Error Handling**: Padronizado retorno 200 em webhooks para evitar retry loops
+
+### 📚 Documentação
+
+- `_shared/index.ts` atualizado para v8.6.4
+- Headers de versão consistentes em todas edge functions
+- CHANGELOG detalhado com todas mudanças
+
+### 🔒 Segurança
+
+- Validação de assinatura em todos webhooks de pagamento
+- Idempotency checks em processamento de pagamentos
+- Rate limiting configurado por provedor
+
+---
+
 ## [8.6.3] - 2026-01-13
 
 ### 🔧 Varredura Completa de Produção

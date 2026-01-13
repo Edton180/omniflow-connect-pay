@@ -1,5 +1,10 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+
+/**
+ * AI Suggestions - OmniFlow v8.6.4
+ * Provides AI-powered response suggestions
+ */
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

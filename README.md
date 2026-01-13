@@ -1,4 +1,4 @@
-# 🚀 OmniFlow - Plataforma Multi-Tenant de Atendimento
+# 🚀 OmniFlow v8.6.4 - Plataforma Multi-Tenant de Atendimento
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)

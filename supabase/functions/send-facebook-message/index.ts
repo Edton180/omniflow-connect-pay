@@ -1,12 +1,12 @@
 /**
  * Facebook Messenger & Instagram Message Sender
- * OmniFlow v8.5.0
+ * OmniFlow v8.6.4
  * 
  * Facebook Graph API v21.0
  * Documentation: https://developers.facebook.com/docs/messenger-platform/send-messages
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
