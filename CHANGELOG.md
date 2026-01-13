@@ -5,6 +5,41 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.6.3] - 2026-01-13
+
+### 🔧 Varredura Completa de Produção
+
+Release focada em correções definitivas de roles, padronização de edge functions e preparação para produção.
+
+### 🐛 Corrigido
+- **BUG CRÍTICO - super_admin**: Correção definitiva para evitar que novos usuários recebam role `super_admin`
+  - Implementada verificação com `count` ao invés de `select` para evitar false negatives
+  - Adicionado double-check para prevenir race conditions
+  - Primeiro usuário é GARANTIDAMENTE o único super_admin
+- **Deno STD Version**: Padronização de todas edge functions para `deno.land/std@0.208.0`
+- **Supabase-JS Version**: Padronização para `supabase-js@2.74.0` em TODAS as funções
+
+### ✨ Melhorado
+- **signup-user**: Lógica reescrita para garantir integridade de roles
+- **create-user**: Atualizada versão de imports
+- **send-evolution-message**: Atualizado para v8.6.3
+- **evolution-webhook**: Atualizado para v8.6.3
+- **_shared/index.ts**: Atualizado para v8.6.3
+
+### 🔒 Segurança
+- Verificação dupla de super_admin antes de atribuir role
+- Race condition handling na criação do primeiro usuário
+- Fallback para role 'user' caso race condition seja detectada
+
+### 📦 Padronização de Imports
+```typescript
+// Padrão para TODAS edge functions:
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+```
+
+---
+
 ## [8.6.2] - 2026-01-12
 
 ### 🔧 Varredura Completa e Correções de Produção

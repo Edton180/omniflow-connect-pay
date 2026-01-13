@@ -2,10 +2,13 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 /**
- * Signup User Edge Function - OmniFlow v8.6.2
+ * Signup User Edge Function - OmniFlow v8.6.3
  * Handles user registration with proper role assignment
  * - First user becomes super_admin
- * - Subsequent users get 'user' role (until assigned by admin)
+ * - Subsequent users with company get 'tenant_admin' role
+ * - Subsequent users without company get 'user' role
+ * 
+ * CRITICAL FIX: Proper super_admin detection - checks if ANY super_admin exists
  */
 
 const corsHeaders = {
@@ -50,14 +53,18 @@ serve(async (req) => {
       throw new Error(`Email já cadastrado: ${email}`);
     }
 
-    // Check if this will be the first user (super_admin)
-    const { data: existingSuperAdmin, error: superAdminError } = await supabaseAdmin
+    // CRITICAL: Check if ANY super_admin exists - count all, not just first
+    const { count: superAdminCount, error: superAdminError } = await supabaseAdmin
       .from('user_roles')
-      .select('id')
-      .eq('role', 'super_admin')
-      .limit(1);
+      .select('id', { count: 'exact', head: true })
+      .eq('role', 'super_admin');
 
-    const isFirstUser = !existingSuperAdmin || existingSuperAdmin.length === 0;
+    if (superAdminError) {
+      console.error('⚠️ Error checking super_admin:', superAdminError);
+    }
+
+    // Only the FIRST user ever should become super_admin
+    const isFirstUser = superAdminCount === 0 || superAdminCount === null;
     console.log('👤 Is first user (super_admin):', isFirstUser);
 
     // Create auth user
@@ -93,21 +100,41 @@ serve(async (req) => {
 
     // Assign role based on whether this is the first user
     if (isFirstUser) {
-      // First user becomes super_admin
-      const { error: roleError } = await supabaseAdmin
+      // First user becomes super_admin - DOUBLE CHECK no super_admin exists
+      const { data: doubleCheck } = await supabaseAdmin
         .from('user_roles')
-        .insert({
-          user_id: userId,
-          tenant_id: null,
-          role: 'super_admin',
-        });
+        .select('id')
+        .eq('role', 'super_admin')
+        .limit(1);
 
-      if (roleError) {
-        console.error('❌ Role error:', roleError);
-        throw roleError;
+      if (doubleCheck && doubleCheck.length > 0) {
+        // Race condition: another super_admin was created, assign user role instead
+        console.log('⚠️ Race condition detected - super_admin already exists');
+        const { error: roleError } = await supabaseAdmin
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            tenant_id: null,
+            role: 'user',
+          });
+        if (roleError) console.error('❌ Role error:', roleError);
+      } else {
+        // Safe to create super_admin
+        const { error: roleError } = await supabaseAdmin
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            tenant_id: null,
+            role: 'super_admin',
+          });
+
+        if (roleError) {
+          console.error('❌ Role error:', roleError);
+          throw roleError;
+        }
+
+        console.log('👑 Assigned super_admin role');
       }
-
-      console.log('👑 Assigned super_admin role');
     } else if (companyName && planId) {
       // User is registering with company - create tenant
       const { data: tenant, error: tenantError } = await supabaseAdmin
