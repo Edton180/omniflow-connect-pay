@@ -1,4 +1,4 @@
-# 🔌 OmniFlow - API Reference
+# 🔌 OmniFlow v8.7.0 - API Reference
 
 Documentação completa das APIs e Edge Functions do sistema OmniFlow.
 
@@ -7,49 +7,50 @@ Documentação completa das APIs e Edge Functions do sistema OmniFlow.
 ## 📑 Índice
 
 1. [Visão Geral](#-visão-geral)
-2. [Autenticação](#-autenticação)
-3. [Webhooks de Canais](#-webhooks-de-canais)
-4. [Webhooks de Pagamento](#-webhooks-de-pagamento)
-5. [Funções de IA](#-funções-de-ia)
-6. [Funções Administrativas](#-funções-administrativas)
-7. [Funções de Notificação](#-funções-de-notificação)
-8. [Funções de Broadcast](#-funções-de-broadcast)
-9. [Funções Utilitárias](#-funções-utilitárias)
+2. [Autenticação](#-autenticação-1)
+3. [Edge Functions](#-edge-functions)
+4. [Webhooks de Canais](#-webhooks-de-canais)
+5. [Webhooks de Pagamento](#-webhooks-de-pagamento)
+6. [Funções de IA](#-funções-de-ia)
+7. [Funções de Broadcast](#-funções-de-broadcast)
+8. [Funções Administrativas](#-funções-administrativas)
+9. [Códigos de Erro](#-códigos-de-erro)
+10. [Rate Limiting](#-rate-limiting)
 
 ---
 
 ## 🌐 Visão Geral
 
 ### Base URL
+
+```
+https://[PROJECT_ID].supabase.co/functions/v1/
+```
+
+Para o projeto OmniFlow:
 ```
 https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/
 ```
 
-### Autenticação
-A maioria das Edge Functions requer autenticação via Bearer Token:
+### Headers Padrão
 
 ```http
+Content-Type: application/json
 Authorization: Bearer <SUPABASE_ANON_KEY>
 ```
 
-Funções de webhook (Stripe, Mercado Pago, etc.) são públicas mas validam assinatura.
+### Formato de Resposta
 
-### Headers Padrão
-```http
-Content-Type: application/json
-Authorization: Bearer <token>
-```
-
-### Resposta Padrão
+**Sucesso (2xx):**
 ```json
 {
   "success": true,
-  "data": {},
+  "data": { },
   "message": "Operação realizada com sucesso"
 }
 ```
 
-### Resposta de Erro
+**Erro (4xx/5xx):**
 ```json
 {
   "success": false,
@@ -62,96 +63,93 @@ Authorization: Bearer <token>
 
 ## 🔐 Autenticação
 
-### POST `/create-user`
-Cria um novo usuário no sistema.
+### Tipos de Autenticação
 
-**Permissão**: Super Admin, Tenant Admin
+| Tipo | Uso | Header |
+|------|-----|--------|
+| **Anon Key** | Operações públicas | `Authorization: Bearer <ANON_KEY>` |
+| **User JWT** | Operações autenticadas | `Authorization: Bearer <USER_JWT>` |
+| **Service Role** | Operações administrativas | Apenas server-side |
 
-**Request Body**:
-```json
-{
-  "email": "usuario@exemplo.com",
-  "password": "senhaSegura123",
-  "full_name": "Nome Completo",
-  "tenant_id": "uuid-do-tenant",
-  "role": "agent"
-}
+### Obter Token de Usuário
+
+```typescript
+import { supabase } from '@/integrations/supabase/client';
+
+// Login
+const { data, error } = await supabase.auth.signInWithPassword({
+  email: 'usuario@exemplo.com',
+  password: 'senha123'
+});
+
+// Token JWT
+const token = data.session?.access_token;
 ```
 
-**Roles válidas**: `user`, `agent`, `manager`, `tenant_admin`
+---
 
-**Response**:
-```json
-{
-  "success": true,
-  "user": {
-    "id": "uuid-do-usuario",
-    "email": "usuario@exemplo.com"
-  }
-}
-```
+## 📦 Edge Functions
 
-### POST `/create-tenant`
-Cria um novo tenant (empresa).
+### Lista Completa de Funções
 
-**Permissão**: Super Admin
-
-**Request Body**:
-```json
-{
-  "name": "Empresa Exemplo",
-  "slug": "empresa-exemplo",
-  "plan_id": "uuid-do-plano",
-  "admin_email": "admin@empresa.com",
-  "admin_password": "senhaAdmin123",
-  "admin_name": "Nome do Admin"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "tenant": {
-    "id": "uuid-do-tenant",
-    "name": "Empresa Exemplo",
-    "slug": "empresa-exemplo"
-  },
-  "admin": {
-    "id": "uuid-do-admin",
-    "email": "admin@empresa.com"
-  }
-}
-```
-
-### DELETE `/delete-all-users`
-Remove todos os usuários (CUIDADO - apenas para desenvolvimento).
-
-**Permissão**: Super Admin
-
-**Response**:
-```json
-{
-  "success": true,
-  "deleted_count": 10
-}
-```
+| Função | Método | Descrição | Autenticação |
+|--------|--------|-----------|--------------|
+| `signup-user` | POST | Registro de novos usuários | Público |
+| `create-user` | POST | Criação de usuário por admin | Autenticado |
+| `create-tenant` | POST | Criação de tenant | Super Admin |
+| `delete-all-users` | DELETE | Deletar todos usuários (dev) | Super Admin |
+| `waba-webhook` | POST/GET | Webhook WhatsApp Business | Público |
+| `send-waba-message` | POST | Enviar mensagem WABA | Autenticado |
+| `manage-waba-templates` | POST | Gerenciar templates WABA | Tenant Admin |
+| `telegram-webhook` | POST | Webhook Telegram | Público |
+| `send-telegram-message` | POST | Enviar mensagem Telegram | Autenticado |
+| `send-telegram-media` | POST | Enviar mídia Telegram | Autenticado |
+| `delete-telegram-message` | POST | Deletar mensagem Telegram | Autenticado |
+| `telegram-auto-webhook` | POST | Auto-configurar webhook | Tenant Admin |
+| `telegram-check-online` | POST | Verificar status online | Autenticado |
+| `facebook-webhook` | POST/GET | Webhook Facebook | Público |
+| `send-facebook-message` | POST | Enviar mensagem Facebook | Autenticado |
+| `send-instagram-message` | POST | Enviar DM Instagram | Autenticado |
+| `evolution-webhook` | POST | Webhook Evolution API | Público |
+| `send-evolution-message` | POST | Enviar via Evolution | Autenticado |
+| `webchat-webhook` | POST | Webhook WebChat | Público |
+| `ai-chatbot` | POST | Chatbot com IA | Autenticado |
+| `ai-suggestions` | POST | Sugestões de resposta | Autenticado |
+| `test-ai-provider` | POST | Testar provedor de IA | Tenant Admin |
+| `stripe-webhook` | POST | Webhook Stripe | Público |
+| `mercadopago-webhook` | POST | Webhook Mercado Pago | Público |
+| `asaas-webhook` | POST | Webhook Asaas | Público |
+| `paypal-webhook` | POST | Webhook PayPal | Público |
+| `manual-payment-webhook` | POST | Webhook pagamento manual | Público |
+| `init-checkout` | POST | Iniciar checkout | Autenticado |
+| `process-invoice-payment` | POST | Processar pagamento | Super Admin |
+| `test-gateway` | POST | Testar gateway | Super Admin |
+| `generate-invoice` | POST | Gerar fatura | Tenant Admin |
+| `send-invoice-notification` | POST | Notificar fatura | Autenticado |
+| `check-expired-subscriptions` | POST | Verificar expiração | Cron |
+| `execute-broadcast` | POST | Executar broadcast | Tenant Admin |
+| `send-auto-message` | POST | Mensagem automática | Interno |
+| `send-evaluation` | POST | Enviar avaliação CSAT | Interno |
+| `n8n-webhook` | POST | Webhook n8n | Autenticado |
+| `get-system-secrets` | GET | Obter secrets | Super Admin |
+| `save-system-secrets` | POST | Salvar secrets | Super Admin |
+| `manage-twilio-templates` | POST | Gerenciar templates Twilio | Tenant Admin |
+| `send-twilio-message` | POST | Enviar via Twilio | Autenticado |
+| `twilio-webhook` | POST | Webhook Twilio | Público |
+| `update-contacts-online-status` | POST | Atualizar status online | Cron |
 
 ---
 
 ## 📱 Webhooks de Canais
 
-### POST `/waba-webhook`
-Recebe mensagens do WhatsApp Business API.
+### POST `/waba-webhook` - WhatsApp Business API
 
-**Permissão**: Pública (validação por token do Meta)
-
-**Query Params** (Verificação):
+**Verificação (GET):**
 ```
 GET /waba-webhook?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=<challenge>
 ```
 
-**Webhook Payload**:
+**Webhook Payload:**
 ```json
 {
   "object": "whatsapp_business_account",
@@ -177,31 +175,37 @@ GET /waba-webhook?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=<cha
 }
 ```
 
-**Tipos de mensagem suportados**:
-- `text`: Mensagem de texto
-- `image`: Imagem
-- `audio`: Áudio
-- `video`: Vídeo
-- `document`: Documento
-- `location`: Localização
-- `interactive`: Botões/Listas
+**Tipos de Mensagem Suportados:**
+- `text` - Mensagem de texto
+- `image` - Imagem
+- `audio` - Áudio
+- `video` - Vídeo
+- `document` - Documento
+- `location` - Localização
+- `interactive` - Botões/Listas
+- `reaction` - Reações
 
-### POST `/send-waba-message`
-Envia mensagem via WhatsApp Business API.
+---
 
-**Permissão**: Autenticado
+### POST `/send-waba-message` - Enviar Mensagem WhatsApp
 
-**Request Body**:
-```json
-{
-  "channel_id": "uuid-do-canal",
-  "to": "5511999999999",
-  "type": "text",
-  "content": "Mensagem de texto"
-}
+**Autenticação:** Bearer Token
+
+**Enviar Texto:**
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/send-waba-message' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "channel_id": "uuid-do-canal",
+    "to": "5511999999999",
+    "type": "text",
+    "content": "Olá! Como posso ajudar?"
+  }'
 ```
 
-**Envio de Mídia**:
+**Enviar Mídia:**
 ```json
 {
   "channel_id": "uuid-do-canal",
@@ -212,7 +216,7 @@ Envia mensagem via WhatsApp Business API.
 }
 ```
 
-**Envio de Template**:
+**Enviar Template:**
 ```json
 {
   "channel_id": "uuid-do-canal",
@@ -224,49 +228,32 @@ Envia mensagem via WhatsApp Business API.
 }
 ```
 
-### POST `/manage-waba-templates`
-Gerencia templates do WhatsApp.
-
-**Permissão**: Tenant Admin
-
-**Listar Templates**:
+**Enviar Botões Interativos:**
 ```json
 {
-  "action": "list",
-  "channel_id": "uuid-do-canal"
-}
-```
-
-**Criar Template**:
-```json
-{
-  "action": "create",
   "channel_id": "uuid-do-canal",
-  "template": {
-    "name": "meu_template",
-    "language": "pt_BR",
-    "category": "MARKETING",
-    "components": [
-      {
-        "type": "HEADER",
-        "format": "TEXT",
-        "text": "Olá {{1}}"
-      },
-      {
-        "type": "BODY",
-        "text": "Sua mensagem aqui"
-      }
-    ]
+  "to": "5511999999999",
+  "type": "interactive",
+  "interactive": {
+    "type": "button",
+    "body": {
+      "text": "Escolha uma opção:"
+    },
+    "action": {
+      "buttons": [
+        { "type": "reply", "reply": { "id": "opt1", "title": "Opção 1" } },
+        { "type": "reply", "reply": { "id": "opt2", "title": "Opção 2" } }
+      ]
+    }
   }
 }
 ```
 
-### POST `/telegram-webhook`
-Recebe mensagens do Telegram Bot.
+---
 
-**Permissão**: Pública (validação por bot token na URL)
+### POST `/telegram-webhook` - Webhook Telegram
 
-**Webhook Payload**:
+**Payload:**
 ```json
 {
   "update_id": 123456789,
@@ -287,27 +274,44 @@ Recebe mensagens do Telegram Bot.
 }
 ```
 
-### POST `/send-telegram-message`
-Envia mensagem via Telegram.
+---
 
-**Permissão**: Autenticado
+### POST `/send-telegram-message` - Enviar Mensagem Telegram
 
-**Request Body**:
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/send-telegram-message' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "channel_id": "uuid-do-canal",
+    "chat_id": "123456789",
+    "text": "Mensagem de texto",
+    "parse_mode": "HTML"
+  }'
+```
+
+**Com Inline Keyboard:**
 ```json
 {
   "channel_id": "uuid-do-canal",
   "chat_id": "123456789",
-  "text": "Mensagem de texto",
-  "parse_mode": "HTML"
+  "text": "Escolha uma opção:",
+  "reply_markup": {
+    "inline_keyboard": [
+      [
+        { "text": "Opção 1", "callback_data": "opt1" },
+        { "text": "Opção 2", "callback_data": "opt2" }
+      ]
+    ]
+  }
 }
 ```
 
-### POST `/send-telegram-media`
-Envia mídia via Telegram.
+---
 
-**Permissão**: Autenticado
+### POST `/send-telegram-media` - Enviar Mídia Telegram
 
-**Request Body**:
 ```json
 {
   "channel_id": "uuid-do-canal",
@@ -318,190 +322,147 @@ Envia mídia via Telegram.
 }
 ```
 
-**Tipos**: `photo`, `video`, `audio`, `document`, `voice`
+**Tipos de Mídia:**
+- `photo` - Foto
+- `video` - Vídeo
+- `audio` - Áudio
+- `document` - Documento
+- `voice` - Mensagem de voz
 
-### POST `/delete-telegram-message`
-Deleta mensagem no Telegram.
+---
 
-**Permissão**: Autenticado
+### POST `/evolution-webhook` - Webhook Evolution API
 
-**Request Body**:
 ```json
 {
-  "channel_id": "uuid-do-canal",
-  "chat_id": "123456789",
-  "message_id": 123
-}
-```
-
-### POST `/telegram-auto-webhook`
-Configura webhook do Telegram automaticamente.
-
-**Permissão**: Tenant Admin
-
-**Request Body**:
-```json
-{
-  "channel_id": "uuid-do-canal"
-}
-```
-
-### POST `/telegram-check-online`
-Verifica se usuário está online no Telegram.
-
-**Permissão**: Autenticado
-
-**Request Body**:
-```json
-{
-  "channel_id": "uuid-do-canal",
-  "chat_id": "123456789"
-}
-```
-
-### POST `/facebook-webhook`
-Recebe mensagens do Facebook Messenger.
-
-**Permissão**: Pública (validação por token do Meta)
-
-### POST `/send-facebook-message`
-Envia mensagem via Facebook Messenger.
-
-**Permissão**: Autenticado
-
-**Request Body**:
-```json
-{
-  "channel_id": "uuid-do-canal",
-  "recipient_id": "PSID",
-  "message": {
-    "text": "Mensagem de texto"
+  "event": "messages.upsert",
+  "instance": "instancia123",
+  "data": {
+    "key": {
+      "remoteJid": "5511999999999@s.whatsapp.net",
+      "fromMe": false,
+      "id": "message-id"
+    },
+    "pushName": "João",
+    "message": {
+      "conversation": "Olá!"
+    }
   }
 }
 ```
 
-### POST `/webchat-webhook`
-Recebe mensagens do widget de WebChat.
+---
 
-**Permissão**: Pública (validação por token do widget)
+### POST `/send-evolution-message` - Enviar via Evolution
+
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/send-evolution-message' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "channel_id": "uuid-do-canal",
+    "to": "5511999999999",
+    "type": "text",
+    "content": "Mensagem de texto"
+  }'
+```
 
 ---
 
 ## 💳 Webhooks de Pagamento
 
-### POST `/stripe-webhook`
-Recebe eventos do Stripe.
+### POST `/stripe-webhook` - Webhook Stripe
 
-**Permissão**: Pública (validação por assinatura Stripe)
-
-**Headers Requeridos**:
+**Header Obrigatório:**
 ```http
-Stripe-Signature: <assinatura>
+Stripe-Signature: t=xxx,v1=xxx,v0=xxx
 ```
 
-**Eventos Processados**:
-- `checkout.session.completed`
-- `invoice.paid`
-- `invoice.payment_failed`
-- `customer.subscription.created`
-- `customer.subscription.updated`
-- `customer.subscription.deleted`
+**Eventos Processados:**
 
-### POST `/mercadopago-webhook`
-Recebe eventos do Mercado Pago.
+| Evento | Ação |
+|--------|------|
+| `checkout.session.completed` | Marca pagamento como pago |
+| `invoice.paid` | Atualiza fatura |
+| `invoice.payment_failed` | Marca como falha |
+| `customer.subscription.created` | Cria assinatura |
+| `customer.subscription.updated` | Atualiza assinatura |
+| `customer.subscription.deleted` | Cancela assinatura |
 
-**Permissão**: Pública
+---
 
-**Eventos Processados**:
-- `payment.created`
-- `payment.approved`
-- `payment.pending`
-- `payment.rejected`
+### POST `/mercadopago-webhook` - Webhook Mercado Pago
 
-### POST `/asaas-webhook`
-Recebe eventos do Asaas.
+**Eventos Processados:**
 
-**Permissão**: Pública
+| Evento | Ação |
+|--------|------|
+| `payment.created` | Registra pagamento |
+| `payment.approved` | Marca como pago |
+| `payment.pending` | Marca como pendente |
+| `payment.rejected` | Marca como rejeitado |
 
-**Eventos Processados**:
-- `PAYMENT_RECEIVED`
-- `PAYMENT_OVERDUE`
-- `PAYMENT_CONFIRMED`
-- `PAYMENT_DELETED`
+---
 
-### POST `/paypal-webhook`
-Recebe eventos do PayPal.
+### POST `/asaas-webhook` - Webhook Asaas
 
-**Permissão**: Pública (validação por assinatura PayPal)
+**Eventos Processados:**
 
-**Eventos Processados**:
-- `CHECKOUT.ORDER.COMPLETED`
-- `PAYMENT.CAPTURE.COMPLETED`
-- `BILLING.SUBSCRIPTION.ACTIVATED`
-- `BILLING.SUBSCRIPTION.CANCELLED`
+| Evento | Ação |
+|--------|------|
+| `PAYMENT_RECEIVED` | Marca como pago |
+| `PAYMENT_OVERDUE` | Marca como vencido |
+| `PAYMENT_CONFIRMED` | Confirma pagamento |
+| `PAYMENT_DELETED` | Remove pagamento |
 
-### POST `/manual-payment-webhook`
-Processa pagamentos manuais (PIX/Boleto).
+---
 
-**Permissão**: Pública (com token da fatura)
+### POST `/init-checkout` - Iniciar Checkout
 
-**Request Body**:
-```json
-{
-  "invoice_id": "uuid-da-fatura",
-  "proof_url": "https://storage.../comprovante.pdf"
-}
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/init-checkout' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "invoice_id": "uuid-da-fatura",
+    "gateway": "stripe",
+    "success_url": "https://app.../success",
+    "cancel_url": "https://app.../cancel"
+  }'
 ```
 
-### POST `/init-checkout`
-Inicia sessão de checkout com gateway.
-
-**Permissão**: Autenticado
-
-**Request Body**:
-```json
-{
-  "invoice_id": "uuid-da-fatura",
-  "gateway": "stripe",
-  "success_url": "https://app.../success",
-  "cancel_url": "https://app.../cancel"
-}
-```
-
-**Response**:
+**Resposta:**
 ```json
 {
   "success": true,
-  "checkout_url": "https://checkout.stripe.com/...",
+  "checkout_url": "https://checkout.stripe.com/c/pay/...",
   "session_id": "cs_xxx"
 }
 ```
 
-### POST `/process-invoice-payment`
-Processa pagamento de fatura manualmente.
+---
 
-**Permissão**: Super Admin
+### POST `/test-gateway` - Testar Gateway
 
-**Request Body**:
-```json
-{
-  "invoice_id": "uuid-da-fatura",
-  "payment_id": "uuid-do-pagamento",
-  "gateway": "manual"
-}
-```
-
-### POST `/test-gateway`
-Testa conexão com gateway de pagamento.
-
-**Permissão**: Super Admin
-
-**Request Body**:
 ```json
 {
   "gateway": "stripe",
-  "credentials": {
-    "secret_key": "sk_test_..."
+  "config": {
+    "api_key": "sk_test_..."
+  }
+}
+```
+
+**Resposta:**
+```json
+{
+  "success": true,
+  "message": "Gateway conectado com sucesso",
+  "details": {
+    "account_name": "Minha Empresa",
+    "currency": "BRL"
   }
 }
 ```
@@ -510,66 +471,87 @@ Testa conexão com gateway de pagamento.
 
 ## 🤖 Funções de IA
 
-### POST `/ai-suggestions`
-Gera sugestões de resposta com IA.
+### POST `/ai-chatbot` - Chatbot com IA
 
-**Permissão**: Autenticado
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/ai-chatbot' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenant_id": "uuid-do-tenant",
+    "channel_id": "uuid-do-canal",
+    "contact_id": "uuid-do-contato",
+    "message": "Qual o horário de funcionamento?",
+    "conversation_history": [
+      { "role": "user", "content": "Olá" },
+      { "role": "assistant", "content": "Olá! Como posso ajudar?" }
+    ]
+  }'
+```
 
-**Request Body**:
+**Resposta:**
 ```json
 {
-  "ticket_id": "uuid-do-ticket",
-  "message": "Mensagem do cliente",
-  "context": "Contexto adicional opcional",
-  "count": 3
+  "success": true,
+  "response": "Nosso horário de funcionamento é de segunda a sexta, das 8h às 18h.",
+  "action": null,
+  "confidence": 0.95,
+  "source": "knowledge_base"
 }
 ```
 
-**Response**:
+**Ações Possíveis:**
+- `null` - Resposta normal
+- `transfer_to_human` - Transferir para agente
+- `create_ticket` - Criar ticket
+- `end_conversation` - Encerrar conversa
+
+---
+
+### POST `/ai-suggestions` - Sugestões de Resposta
+
+```bash
+curl -X POST \
+  'https://[PROJECT_ID].supabase.co/functions/v1/ai-suggestions' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenant_id": "uuid-do-tenant",
+    "ticket_id": "uuid-do-ticket",
+    "last_message": "Preciso de ajuda com meu pedido",
+    "context": {
+      "channel": "whatsapp",
+      "contact_name": "João Silva"
+    }
+  }'
+```
+
+**Resposta:**
 ```json
 {
   "success": true,
   "suggestions": [
-    "Sugestão 1...",
-    "Sugestão 2...",
-    "Sugestão 3..."
+    {
+      "text": "Olá João! Claro, ficarei feliz em ajudar com seu pedido. Poderia me informar o número do pedido?",
+      "tone": "professional"
+    },
+    {
+      "text": "Oi João! Sem problemas, vou verificar seu pedido. Qual é o número?",
+      "tone": "friendly"
+    },
+    {
+      "text": "Prezado João, estarei auxiliando com seu pedido. Por gentileza, informe o número de protocolo.",
+      "tone": "formal"
+    }
   ]
 }
 ```
 
-### POST `/ai-chatbot`
-Processa mensagem com chatbot de IA.
+---
 
-**Permissão**: Autenticado (ou público para WebChat)
+### POST `/test-ai-provider` - Testar Provedor de IA
 
-**Request Body**:
-```json
-{
-  "tenant_id": "uuid-do-tenant",
-  "channel_id": "uuid-do-canal",
-  "message": "Pergunta do usuário",
-  "contact_id": "uuid-do-contato",
-  "session_id": "uuid-da-sessao"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "response": "Resposta do chatbot",
-  "intent": "intent_detectada",
-  "confidence": 0.95,
-  "should_transfer": false
-}
-```
-
-### POST `/test-ai-provider`
-Testa conexão com provedor de IA.
-
-**Permissão**: Super Admin, Tenant Admin
-
-**Request Body**:
 ```json
 {
   "provider": "openai",
@@ -578,120 +560,12 @@ Testa conexão com provedor de IA.
 }
 ```
 
----
-
-## 🔧 Funções Administrativas
-
-### POST `/check-expired-subscriptions`
-Verifica e atualiza assinaturas expiradas.
-
-**Permissão**: Cron/Sistema
-
-**Response**:
+**Resposta:**
 ```json
 {
   "success": true,
-  "expired_count": 5,
-  "invoices_generated": 5
-}
-```
-
-### POST `/generate-invoice`
-Gera fatura manualmente.
-
-**Permissão**: Super Admin
-
-**Request Body**:
-```json
-{
-  "tenant_id": "uuid-do-tenant",
-  "amount": 99.90,
-  "description": "Plano Mensal",
-  "due_date": "2024-12-31"
-}
-```
-
-### GET `/get-system-secrets`
-Obtém secrets do sistema.
-
-**Permissão**: Super Admin
-
-**Response**:
-```json
-{
-  "success": true,
-  "secrets": {
-    "STRIPE_SECRET_KEY": "sk_...***",
-    "MERCADOPAGO_ACCESS_TOKEN": "APP_...***"
-  }
-}
-```
-
-### POST `/save-system-secrets`
-Salva secrets do sistema.
-
-**Permissão**: Super Admin
-
-**Request Body**:
-```json
-{
-  "secrets": {
-    "STRIPE_SECRET_KEY": "sk_live_xxx",
-    "STRIPE_WEBHOOK_SECRET": "whsec_xxx"
-  }
-}
-```
-
-### POST `/update-contacts-online-status`
-Atualiza status online dos contatos via Telegram.
-
-**Permissão**: Cron/Sistema
-
----
-
-## 📣 Funções de Notificação
-
-### POST `/send-invoice-notification`
-Envia notificação de fatura.
-
-**Permissão**: Sistema
-
-**Request Body**:
-```json
-{
-  "invoice_id": "uuid-da-fatura",
-  "type": "due_soon"
-}
-```
-
-**Tipos**: `created`, `due_soon`, `overdue`, `paid`
-
-### POST `/send-evaluation`
-Envia pesquisa de satisfação.
-
-**Permissão**: Sistema
-
-**Request Body**:
-```json
-{
-  "ticket_id": "uuid-do-ticket",
-  "channel_id": "uuid-do-canal",
-  "contact_id": "uuid-do-contato"
-}
-```
-
-### POST `/send-auto-message`
-Envia mensagem automática.
-
-**Permissão**: Sistema
-
-**Request Body**:
-```json
-{
-  "channel_id": "uuid-do-canal",
-  "contact_id": "uuid-do-contato",
-  "message_type": "welcome",
-  "message": "Mensagem personalizada"
+  "message": "Provedor conectado com sucesso",
+  "available_models": ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo"]
 }
 ```
 
@@ -699,128 +573,162 @@ Envia mensagem automática.
 
 ## 📢 Funções de Broadcast
 
-### POST `/execute-broadcast`
-Executa campanha de broadcast.
+### POST `/execute-broadcast` - Executar Broadcast
 
-**Permissão**: Tenant Admin, Manager
-
-**Request Body**:
-```json
-{
-  "campaign_id": "uuid-da-campanha"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "total_recipients": 100,
-  "sent": 95,
-  "failed": 5,
-  "errors": [
-    { "contact_id": "xxx", "error": "Número inválido" }
-  ]
-}
-```
-
----
-
-## 🛠️ Funções Utilitárias
-
-### POST `/n8n-webhook`
-Recebe webhooks do n8n para automações.
-
-**Permissão**: Pública (com token)
-
-**Headers**:
-```http
-X-N8N-Token: <token-configurado>
-```
-
-**Request Body**: Qualquer JSON
-
----
-
-## 📊 Códigos de Erro
-
-| Código | Descrição |
-|--------|-----------|
-| `AUTH_REQUIRED` | Autenticação necessária |
-| `PERMISSION_DENIED` | Sem permissão para esta ação |
-| `NOT_FOUND` | Recurso não encontrado |
-| `VALIDATION_ERROR` | Dados de entrada inválidos |
-| `RATE_LIMITED` | Muitas requisições |
-| `GATEWAY_ERROR` | Erro no gateway de pagamento |
-| `CHANNEL_ERROR` | Erro no canal de comunicação |
-| `AI_ERROR` | Erro no provedor de IA |
-| `INTERNAL_ERROR` | Erro interno do servidor |
-
----
-
-## 🔒 Rate Limiting
-
-| Endpoint | Limite |
-|----------|--------|
-| Webhooks públicos | 100 req/min |
-| AI Suggestions | 30 req/min |
-| Send Message | 60 req/min |
-| Broadcast | 5 req/min |
-| Admin APIs | 30 req/min |
-
----
-
-## 📝 Exemplos de Integração
-
-### cURL - Enviar Mensagem WhatsApp
 ```bash
 curl -X POST \
-  'https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/send-waba-message' \
-  -H 'Authorization: Bearer YOUR_TOKEN' \
+  'https://[PROJECT_ID].supabase.co/functions/v1/execute-broadcast' \
+  -H 'Authorization: Bearer <TOKEN>' \
   -H 'Content-Type: application/json' \
   -d '{
-    "channel_id": "uuid-do-canal",
-    "to": "5511999999999",
-    "type": "text",
-    "content": "Olá! Como posso ajudar?"
+    "campaign_id": "uuid-da-campanha"
   }'
 ```
 
-### JavaScript - Sugestões de IA
-```javascript
-const { data, error } = await supabase.functions.invoke('ai-suggestions', {
-  body: {
-    ticket_id: 'uuid-do-ticket',
-    message: 'Preciso de ajuda com meu pedido',
-    count: 3
-  }
-});
-
-if (data?.suggestions) {
-  console.log('Sugestões:', data.suggestions);
+**Resposta:**
+```json
+{
+  "success": true,
+  "total": 150,
+  "sent": 148,
+  "failed": 2,
+  "pending": 0
 }
-```
-
-### Python - Webhook Handler
-```python
-from flask import Flask, request, jsonify
-import hmac
-import hashlib
-
-app = Flask(__name__)
-
-@app.route('/n8n-webhook', methods=['POST'])
-def handle_webhook():
-    token = request.headers.get('X-N8N-Token')
-    if token != 'seu-token-secreto':
-        return jsonify({'error': 'Unauthorized'}), 401
-    
-    data = request.json
-    # Processar dados...
-    
-    return jsonify({'success': True})
 ```
 
 ---
 
-**Última atualização**: Dezembro 2024
+## 🔧 Funções Administrativas
+
+### POST `/signup-user` - Registro de Usuário
+
+```json
+{
+  "email": "usuario@exemplo.com",
+  "password": "senhaSegura123",
+  "full_name": "Nome Completo",
+  "company_name": "Empresa Exemplo",
+  "company_document": "12345678000100"
+}
+```
+
+**Lógica de Roles:**
+1. Primeiro usuário do sistema → `super_admin`
+2. Cadastro com empresa → `tenant_admin`
+3. Cadastro simples → `user`
+
+---
+
+### POST `/create-user` - Criar Usuário (Admin)
+
+```json
+{
+  "email": "agente@empresa.com",
+  "password": "senhaSegura123",
+  "full_name": "Nome do Agente",
+  "tenant_id": "uuid-do-tenant",
+  "role": "agent"
+}
+```
+
+**Roles válidas:** `user`, `agent`, `manager`, `tenant_admin`
+
+---
+
+### POST `/create-tenant` - Criar Tenant
+
+```json
+{
+  "name": "Empresa Exemplo",
+  "slug": "empresa-exemplo",
+  "plan_id": "uuid-do-plano",
+  "admin_email": "admin@empresa.com",
+  "admin_password": "senhaAdmin123",
+  "admin_name": "Nome do Admin"
+}
+```
+
+---
+
+## ❌ Códigos de Erro
+
+| Código | Descrição | Solução |
+|--------|-----------|---------|
+| `UNAUTHORIZED` | Token inválido ou expirado | Renovar autenticação |
+| `FORBIDDEN` | Sem permissão | Verificar role do usuário |
+| `NOT_FOUND` | Recurso não encontrado | Verificar IDs |
+| `VALIDATION_ERROR` | Dados inválidos | Verificar payload |
+| `RATE_LIMITED` | Muitas requisições | Aguardar e tentar novamente |
+| `CHANNEL_ERROR` | Erro no canal | Verificar configuração |
+| `GATEWAY_ERROR` | Erro no gateway | Verificar credenciais |
+| `AI_ERROR` | Erro na IA | Verificar provedor |
+| `INTERNAL_ERROR` | Erro interno | Contatar suporte |
+
+---
+
+## ⚡ Rate Limiting
+
+### Limites por Endpoint
+
+| Endpoint | Limite | Janela |
+|----------|--------|--------|
+| **Webhooks** | 1000 req | 1 min |
+| **Mensagens** | 60 req | 1 min |
+| **IA** | 30 req | 1 min |
+| **Admin** | 100 req | 1 min |
+| **Broadcast** | 5 req | 1 min |
+
+### Headers de Rate Limit
+
+```http
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 45
+X-RateLimit-Reset: 1640000000
+```
+
+### Resposta de Rate Limit (429)
+
+```json
+{
+  "success": false,
+  "error": "Rate limit exceeded",
+  "code": "RATE_LIMITED",
+  "retry_after": 60
+}
+```
+
+---
+
+## 🔒 Segurança
+
+### Validação de Webhooks
+
+**Stripe:**
+```typescript
+const sig = req.headers.get('stripe-signature');
+const event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
+```
+
+**Mercado Pago:**
+```typescript
+const xSignature = req.headers.get('x-signature');
+// Validar HMAC-SHA256
+```
+
+**Telegram:**
+```typescript
+// Token na URL já é validação
+// Verificar IP de origem se necessário
+```
+
+### Boas Práticas
+
+1. ✅ Sempre validar assinaturas de webhooks
+2. ✅ Usar HTTPS em produção
+3. ✅ Não expor service role key no frontend
+4. ✅ Implementar idempotency para pagamentos
+5. ✅ Logar eventos sem dados sensíveis
+
+---
+
+**Última atualização:** v8.7.0 - Janeiro 2026
