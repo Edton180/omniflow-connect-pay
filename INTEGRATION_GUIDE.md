@@ -1,13 +1,7 @@
-# Guia Completo de Integração - OmniFlow v8.6.0
+# Guia Completo de Integração - OmniFlow
 
 ## 📋 Índice
 - [APIs de Mensageria](#apis-de-mensageria)
-  - [WhatsApp Business API (WABA)](#whatsapp-business-api-waba-oficial)
-  - [Evolution API v2](#evolution-api-v2)
-  - [Twilio WhatsApp](#twilio-whatsapp)
-  - [Facebook Messenger & Instagram](#facebook-messenger--instagram)
-  - [Instagram Direct API v21.0](#instagram-direct-api-v210)
-  - [Telegram Bot API v7.2](#telegram-bot-api-v72)
 - [APIs de Pagamento](#apis-de-pagamento)
 - [Troubleshooting](#troubleshooting)
 - [Checklist de Verificação](#checklist-de-verificação)
@@ -36,236 +30,13 @@ Response: CHALLENGE (plain text)
 
 **Eventos Recebidos** (POST):
 - `messages` - Mensagem recebida
-- `messages.status` - Status de envio (sent, delivered, read)
-
-**Tipos de Mensagem Suportados**:
-- Text
-- Image, Video, Audio, Document
-- Location
-- Contact
-- Interactive (buttons, lists)
-- Template (mensagens pré-aprovadas)
+- `messages.status` - Status de envio
 
 **Problemas Comuns**:
 - ❌ URL não acessível publicamente
 - ❌ Webhook não responde em < 5 segundos
 - ❌ Token de verificação incorreto
 - ❌ Certificado SSL inválido
-
----
-
-### Evolution API v2
-
-**Documentação**: [Evolution API Docs](https://doc.evolution-api.com)
-
-**Configuração no OmniFlow**:
-1. **Server URL**: URL do servidor Evolution (ex: `https://evolution.seudominio.com`)
-2. **Instance Name**: Nome da instância criada
-3. **API Key**: Token de autenticação da instância
-
-**Endpoints Principais**:
-
-```bash
-# Enviar mensagem de texto
-POST /message/sendText/{instance}
-{
-  "number": "5511999999999",
-  "text": "Olá!",
-  "linkPreview": true
-}
-
-# Enviar mídia
-POST /message/sendMedia/{instance}
-{
-  "number": "5511999999999",
-  "mediatype": "image",
-  "media": "https://example.com/image.jpg",
-  "caption": "Descrição da imagem"
-}
-
-# Enviar áudio
-POST /message/sendAudio/{instance}
-{
-  "number": "5511999999999",
-  "audio": "https://example.com/audio.mp3"
-}
-
-# Enviar localização
-POST /message/sendLocation/{instance}
-{
-  "number": "5511999999999",
-  "name": "Local",
-  "address": "Endereço completo",
-  "latitude": -23.5505,
-  "longitude": -46.6333
-}
-
-# Enviar contato
-POST /message/sendContact/{instance}
-{
-  "number": "5511999999999",
-  "contact": [{
-    "fullName": "Nome Completo",
-    "wuid": "5511988887777@s.whatsapp.net",
-    "phoneNumber": "+5511988887777"
-  }]
-}
-
-# Enviar botões
-POST /message/sendButtons/{instance}
-{
-  "number": "5511999999999",
-  "title": "Escolha uma opção",
-  "description": "Clique no botão desejado",
-  "footer": "Rodapé",
-  "buttons": [
-    {"buttonId": "1", "buttonText": {"displayText": "Opção 1"}},
-    {"buttonId": "2", "buttonText": {"displayText": "Opção 2"}}
-  ]
-}
-
-# Enviar lista
-POST /message/sendList/{instance}
-{
-  "number": "5511999999999",
-  "title": "Menu Principal",
-  "description": "Selecione uma opção",
-  "buttonText": "Ver opções",
-  "sections": [{
-    "title": "Seção 1",
-    "rows": [
-      {"rowId": "1", "title": "Item 1", "description": "Descrição"}
-    ]
-  }]
-}
-```
-
-**Webhook Configuration**:
-```bash
-# URL do Webhook
-https://seu-projeto.supabase.co/functions/v1/evolution-webhook
-
-# Eventos suportados:
-- MESSAGES_UPSERT (nova mensagem)
-- MESSAGES_UPDATE (status atualizado)
-- CONNECTION_UPDATE (status da conexão)
-- QRCODE_UPDATED (QR Code atualizado)
-```
-
-**Exemplo de Webhook Payload**:
-```json
-{
-  "event": "MESSAGES_UPSERT",
-  "instance": "minha-instancia",
-  "data": {
-    "key": {
-      "remoteJid": "5511999999999@s.whatsapp.net",
-      "fromMe": false,
-      "id": "ABCDEF123456"
-    },
-    "message": {
-      "conversation": "Olá, preciso de ajuda!"
-    },
-    "pushName": "João Silva"
-  }
-}
-```
-
-**Problemas Comuns**:
-- ❌ API Key incorreta ou expirada
-- ❌ Instância desconectada (precisa escanear QR Code)
-- ❌ Server URL com barra no final (remover trailing slash)
-- ❌ Número em formato incorreto (usar apenas números, sem +)
-
----
-
-### Twilio WhatsApp
-
-**Documentação**: [Twilio WhatsApp API](https://www.twilio.com/docs/whatsapp)
-
-**Configuração no OmniFlow**:
-1. **Account SID**: Encontrado no console Twilio
-2. **Auth Token**: Token de autenticação
-3. **WhatsApp Number**: Número Twilio no formato `whatsapp:+14155238886`
-4. **Messaging Service SID** (opcional): Para pool de números
-
-**Envio de Mensagens**:
-```bash
-# Enviar mensagem de texto
-POST https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json
-
-# Form data:
-From=whatsapp:+14155238886
-To=whatsapp:+5511999999999
-Body=Olá, esta é uma mensagem de teste!
-```
-
-**Content API (Templates Ricos)**:
-```bash
-# Criar template de conteúdo
-POST https://content.twilio.com/v1/Content
-{
-  "friendly_name": "template_confirmacao",
-  "language": "pt-BR",
-  "types": {
-    "twilio/quick-reply": {
-      "body": "Confirma o agendamento para {{1}} às {{2}}?",
-      "actions": [
-        {"title": "Confirmar", "id": "confirm"},
-        {"title": "Cancelar", "id": "cancel"}
-      ]
-    }
-  }
-}
-
-# Enviar usando Content SID
-POST /2010-04-01/Accounts/{AccountSid}/Messages.json
-ContentSid=HXXXXXXXXXXX
-ContentVariables={"1": "15/01", "2": "14:00"}
-```
-
-**Webhook Configuration**:
-```bash
-# URL do Webhook
-https://seu-projeto.supabase.co/functions/v1/twilio-webhook
-
-# No console Twilio:
-# Messaging > Settings > WhatsApp Sandbox Settings
-# Configure a URL de webhook para mensagens recebidas
-```
-
-**Validação de Assinatura** (HMAC-SHA1):
-```typescript
-const signature = req.headers['x-twilio-signature'];
-const url = 'https://seu-projeto.supabase.co/functions/v1/twilio-webhook';
-const params = await req.formData();
-
-// Ordenar parâmetros e concatenar
-const sortedParams = Object.keys(params).sort()
-  .map(key => key + params[key]).join('');
-
-const expectedSignature = crypto
-  .createHmac('sha1', TWILIO_AUTH_TOKEN)
-  .update(url + sortedParams)
-  .digest('base64');
-```
-
-**Status Callbacks**:
-```json
-{
-  "MessageSid": "SM1234567890",
-  "MessageStatus": "delivered",
-  "To": "whatsapp:+5511999999999",
-  "From": "whatsapp:+14155238886",
-  "ErrorCode": null
-}
-```
-
-**Problemas Comuns**:
-- ❌ Account SID ou Auth Token incorretos
-- ❌ Número não aprovado no WhatsApp Business
-- ❌ Template não aprovado para mensagens fora da janela de 24h
-- ❌ Sandbox expirado (renovar a cada 24h para testes)
 
 ---
 
@@ -305,121 +76,7 @@ if (signature !== `sha256=${expectedSignature}`) {
 
 ---
 
-### Instagram Direct API v21.0
-
-**Documentação**: [Instagram Messaging API](https://developers.facebook.com/docs/instagram-messaging)
-
-**Pré-requisitos**:
-1. Conta Instagram Business ou Creator
-2. Conta vinculada a uma Página do Facebook
-3. App Facebook com produto Instagram Graph API
-4. Permissão `instagram_manage_messages`
-
-**Configuração no OmniFlow**:
-1. **Page Access Token**: Token com permissões de Instagram
-2. **Instagram User ID**: ID da conta Instagram Business
-3. **App Secret**: Para validar webhooks
-
-**Envio de Mensagens**:
-```bash
-# Enviar mensagem de texto
-POST https://graph.facebook.com/v21.0/{ig-user-id}/messages
-{
-  "recipient": {"id": "IGSID_DO_USUARIO"},
-  "message": {"text": "Olá! Como posso ajudar?"}
-}
-
-# Enviar imagem
-POST https://graph.facebook.com/v21.0/{ig-user-id}/messages
-{
-  "recipient": {"id": "IGSID_DO_USUARIO"},
-  "message": {
-    "attachment": {
-      "type": "image",
-      "payload": {"url": "https://example.com/image.jpg"}
-    }
-  }
-}
-
-# Enviar template genérico (cards)
-POST https://graph.facebook.com/v21.0/{ig-user-id}/messages
-{
-  "recipient": {"id": "IGSID_DO_USUARIO"},
-  "message": {
-    "attachment": {
-      "type": "template",
-      "payload": {
-        "template_type": "generic",
-        "elements": [{
-          "title": "Produto Incrível",
-          "subtitle": "Descrição do produto",
-          "image_url": "https://example.com/product.jpg",
-          "buttons": [
-            {"type": "web_url", "url": "https://loja.com", "title": "Ver"}
-          ]
-        }]
-      }
-    }
-  }
-}
-
-# Enviar reação
-POST https://graph.facebook.com/v21.0/{ig-user-id}/messages
-{
-  "recipient": {"id": "IGSID_DO_USUARIO"},
-  "sender_action": "react",
-  "payload": {
-    "message_id": "MESSAGE_ID",
-    "reaction": "love"
-  }
-}
-```
-
-**Webhook Configuration**:
-```bash
-# URL do Webhook
-https://seu-projeto.supabase.co/functions/v1/instagram-webhook
-
-# Eventos para assinar:
-- messages (mensagens recebidas)
-- messaging_postbacks (cliques em botões)
-- message_reactions (reações)
-```
-
-**Estrutura de Webhook**:
-```json
-{
-  "object": "instagram",
-  "entry": [{
-    "id": "IG_USER_ID",
-    "time": 1234567890,
-    "messaging": [{
-      "sender": {"id": "SENDER_IGSID"},
-      "recipient": {"id": "IG_USER_ID"},
-      "timestamp": 1234567890,
-      "message": {
-        "mid": "MESSAGE_ID",
-        "text": "Mensagem do usuário"
-      }
-    }]
-  }]
-}
-```
-
-**Limitações**:
-- Mensagens só podem ser enviadas dentro de janela de 24h
-- Máximo de 250 mensagens/segundo por app
-- Não suporta templates pré-aprovados como WhatsApp
-
-**Problemas Comuns**:
-- ❌ Conta não é Business/Creator
-- ❌ Falta vinculação com Página Facebook
-- ❌ Permissões insuficientes no app
-- ❌ Token expirado
-
----
-
-### Telegram Bot API v7.2
+### Telegram Bot API
 
 **Documentação**: [Telegram Bot API](https://core.telegram.org/bots/api)
 
@@ -432,50 +89,12 @@ https://seu-projeto.supabase.co/functions/v1/instagram-webhook
 POST https://api.telegram.org/bot<TOKEN>/setWebhook
 {
   "url": "https://seu-projeto.supabase.co/functions/v1/telegram-webhook",
-  "allowed_updates": ["message", "callback_query", "edited_message"],
-  "drop_pending_updates": true,
-  "secret_token": "SEU_SECRET_TOKEN"
+  "allowed_updates": ["message", "callback_query"],
+  "drop_pending_updates": true
 }
 
 # Verificar webhook
 GET https://api.telegram.org/bot<TOKEN>/getWebhookInfo
-```
-
-**Novidades da API v7.2**:
-
-```bash
-# Reply Parameters (novo formato)
-POST /sendMessage
-{
-  "chat_id": 123456789,
-  "text": "Resposta",
-  "reply_parameters": {
-    "message_id": 100,
-    "chat_id": 123456789,
-    "allow_sending_without_reply": true
-  }
-}
-
-# Link Preview Options
-POST /sendMessage
-{
-  "chat_id": 123456789,
-  "text": "Confira: https://example.com",
-  "link_preview_options": {
-    "is_disabled": false,
-    "url": "https://example.com",
-    "prefer_small_media": true,
-    "show_above_text": false
-  }
-}
-
-# Business Connection (Telegram Business)
-POST /sendMessage
-{
-  "business_connection_id": "BUSINESS_ID",
-  "chat_id": 123456789,
-  "text": "Mensagem via Telegram Business"
-}
 ```
 
 **Estrutura de Mensagem**:
@@ -498,38 +117,11 @@ POST /sendMessage
 }
 ```
 
-**Envio de Mídia**:
-```bash
-# Enviar foto
-POST /sendPhoto
-{
-  "chat_id": 123456789,
-  "photo": "https://example.com/photo.jpg",
-  "caption": "Legenda da foto"
-}
-
-# Enviar documento
-POST /sendDocument
-{
-  "chat_id": 123456789,
-  "document": "https://example.com/file.pdf",
-  "caption": "Documento importante"
-}
-
-# Enviar sticker
-POST /sendSticker
-{
-  "chat_id": 123456789,
-  "sticker": "CAACAgIAAxkBAAI..."
-}
-```
-
 **Problemas Comuns**:
 - ❌ Webhook não configurado (usando polling)
 - ❌ URL não é HTTPS
 - ❌ Certificate chain inválido
-- ❌ Timeout ao responder (> 60s)
-- ❌ Bot não adicionado ao chat/grupo
+- ❌ Timeout ao responder
 
 ---
 
@@ -758,10 +350,6 @@ WHERE tenant_id = 'YOUR_TENANT_ID';
 ```bash
 # Telegram
 curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo
-
-# Evolution API
-curl https://evolution.seudominio.com/instance/connectionState/minha-instancia \
-  -H "apikey: SUA_API_KEY"
 ```
 
 **3. Contato Criado?**
@@ -845,7 +433,7 @@ AND metadata->>'auto_generated' = 'true';
 ```sql
 -- Verificar se tenant tem gateway ativo
 SELECT * FROM payment_gateways 
-WHERE tenant_id IS NULL  -- Gateways globais
+WHERE tenant_id = 'YOUR_TENANT_ID' 
 AND is_active = true;
 ```
 
@@ -900,9 +488,6 @@ AND is_active = true;
 - **ASAAS**: https://docs.asaas.com/reference/webhooks
 - **Telegram**: https://core.telegram.org/bots/webhooks
 - **WhatsApp**: https://developers.facebook.com/docs/whatsapp/webhooks
-- **Instagram**: https://developers.facebook.com/docs/instagram-messaging
-- **Evolution API**: https://doc.evolution-api.com
-- **Twilio**: https://www.twilio.com/docs/whatsapp
 
 ### Logs e Debug
 
@@ -915,10 +500,14 @@ ngrok http 54321
 # Usar URL gerada nos webhooks para teste
 ```
 
-### Testador de Mensagens
+### Testes Manuais
 
-Use o componente **MessageTester** no OmniFlow para testar envio manual:
-1. Acesse Canais → Selecione o canal
-2. Clique em "Testar Mensagem"
-3. Insira número/ID e mensagem
-4. Verifique resposta e logs
+Use o **MessageTester** em `/channel-settings` para:
+- Testar envio de mensagens
+- Verificar conectividade
+- Validar credenciais
+- Confirmar webhook funcionando
+
+---
+
+**Última Atualização**: 2025-12-12

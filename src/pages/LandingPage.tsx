@@ -51,68 +51,12 @@ const Index = () => {
       const { data, error } = await supabase
         .from('landing_page_settings')
         .select('*')
-        .maybeSingle();
+        .single();
 
       if (error) throw error;
-      
-      // Use default settings if none exist
-      if (!data) {
-        setSettings({
-          hero_title: 'OmniFlow',
-          hero_subtitle: 'Plataforma completa de atendimento omnichannel',
-          hero_cta_text: 'Começar Agora',
-          primary_color: '#6366f1',
-          secondary_color: '#8b5cf6',
-          feature_1_icon: 'MessageSquare',
-          feature_1_title: 'Chat Multicanal',
-          feature_1_description: 'Atenda via WhatsApp, Telegram, Instagram e mais',
-          feature_2_icon: 'Bot',
-          feature_2_title: 'IA Integrada',
-          feature_2_description: 'Chatbot inteligente com IA avançada',
-          feature_3_icon: 'BarChart3',
-          feature_3_title: 'Relatórios',
-          feature_3_description: 'Dashboard completo com métricas em tempo real',
-          pricing_title: 'Planos',
-          pricing_subtitle: 'Escolha o plano ideal para sua empresa',
-          footer_text: '© 2025 OmniFlow. Todos os direitos reservados.',
-          stats_1_value: '10K+',
-          stats_1_label: 'Mensagens/dia',
-          stats_2_value: '99.9%',
-          stats_2_label: 'Uptime',
-          stats_3_value: '24/7',
-          stats_3_label: 'Suporte',
-        });
-        return;
-      }
       setSettings(data);
     } catch (error) {
       console.error('Error fetching landing page settings:', error);
-      // Set fallback settings on error
-      setSettings({
-        hero_title: 'OmniFlow',
-        hero_subtitle: 'Plataforma completa de atendimento omnichannel',
-        hero_cta_text: 'Começar Agora',
-        primary_color: '#6366f1',
-        secondary_color: '#8b5cf6',
-        feature_1_icon: 'MessageSquare',
-        feature_1_title: 'Chat Multicanal',
-        feature_1_description: 'Atenda via WhatsApp, Telegram, Instagram e mais',
-        feature_2_icon: 'Bot',
-        feature_2_title: 'IA Integrada',
-        feature_2_description: 'Chatbot inteligente com IA avançada',
-        feature_3_icon: 'BarChart3',
-        feature_3_title: 'Relatórios',
-        feature_3_description: 'Dashboard completo com métricas em tempo real',
-        pricing_title: 'Planos',
-        pricing_subtitle: 'Escolha o plano ideal para sua empresa',
-        footer_text: '© 2025 OmniFlow. Todos os direitos reservados.',
-        stats_1_value: '10K+',
-        stats_1_label: 'Mensagens/dia',
-        stats_2_value: '99.9%',
-        stats_2_label: 'Uptime',
-        stats_3_value: '24/7',
-        stats_3_label: 'Suporte',
-      });
     }
   };
 

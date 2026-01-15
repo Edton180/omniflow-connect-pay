@@ -2848,56 +2848,6 @@ export type Database = {
           },
         ]
       }
-      twilio_templates: {
-        Row: {
-          channel_id: string
-          created_at: string | null
-          date_created: string | null
-          date_updated: string | null
-          friendly_name: string
-          id: string
-          language: string | null
-          last_synced_at: string | null
-          template_sid: string
-          types: Json | null
-          variables: Json | null
-        }
-        Insert: {
-          channel_id: string
-          created_at?: string | null
-          date_created?: string | null
-          date_updated?: string | null
-          friendly_name: string
-          id?: string
-          language?: string | null
-          last_synced_at?: string | null
-          template_sid: string
-          types?: Json | null
-          variables?: Json | null
-        }
-        Update: {
-          channel_id?: string
-          created_at?: string | null
-          date_created?: string | null
-          date_updated?: string | null
-          friendly_name?: string
-          id?: string
-          language?: string | null
-          last_synced_at?: string | null
-          template_sid?: string
-          types?: Json | null
-          variables?: Json | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "twilio_templates_channel_id_fkey"
-            columns: ["channel_id"]
-            isOneToOne: false
-            referencedRelation: "channels"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       typing_indicators: {
         Row: {
           conversation_user_id: string | null

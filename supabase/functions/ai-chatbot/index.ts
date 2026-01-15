@@ -2,9 +2,8 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 /**
- * AI Chatbot - OmniFlow v8.6.4
+ * AI Chatbot - OmniFlow v8.6.0
  * Intelligent chatbot with knowledge base support
- * Optimized for production stability
  */
 
 const corsHeaders = {

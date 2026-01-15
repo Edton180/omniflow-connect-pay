@@ -117,9 +117,30 @@ export const useAuth = () => {
       },
     });
 
-    // Role assignment is now handled by database trigger or edge function
-    // The first user (super_admin) creation is managed server-side
-    // This prevents RLS issues and security vulnerabilities
+    // If signup successful and user is confirmed, check if they should be super_admin
+    if (data.user && !error) {
+      try {
+        // Check if any super_admin exists
+        const { data: existingSuperAdmin } = await supabase
+          .from('user_roles')
+          .select('id')
+          .eq('role', 'super_admin')
+          .maybeSingle();
+
+        // If no super_admin exists, make this user the super_admin
+        if (!existingSuperAdmin) {
+          await supabase.from('user_roles').insert({
+            user_id: data.user.id,
+            tenant_id: null,
+            role: 'super_admin'
+          });
+          
+          logger.info('First user registered as super_admin');
+        }
+      } catch (roleError) {
+        logger.error('Error assigning super_admin role:', roleError);
+      }
+    }
 
     return { data, error };
   };

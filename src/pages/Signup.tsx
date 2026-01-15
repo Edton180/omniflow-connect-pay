@@ -6,10 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Zap } from "lucide-react";
 import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
 import { validateCNPJCPF, validatePasswordStrength, sanitizeText } from "@/lib/security";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
 
@@ -52,7 +52,7 @@ const Signup = () => {
   const [plans, setPlans] = useState<any[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
-  const { signUp, signIn, user } = useAuth();
+  const { signUp, user } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -104,54 +104,53 @@ const Signup = () => {
       // Validate input
       const validatedData = signupSchema.parse(sanitizedData);
 
-      // Use edge function for proper signup with role assignment
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/signup-user`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          },
-          body: JSON.stringify({
-            email: validatedData.email,
-            password: validatedData.password,
-            fullName: validatedData.fullName,
-            companyName: validatedData.companyName,
-            cnpjCpf: validatedData.cnpjCpf,
-            address: validatedData.address,
-            city: validatedData.city,
-            state: validatedData.state,
-            zipCode: validatedData.zipCode,
-            planId: validatedData.planId,
-          }),
-        }
+      // Create auth user
+      const { data: authData, error: authError } = await signUp(
+        validatedData.email,
+        validatedData.password,
+        validatedData.fullName
       );
 
-      const result = await response.json();
+      if (authError) throw authError;
 
-      if (!result.success) {
-        throw new Error(result.error || 'Erro ao criar conta');
+      // Create tenant with additional info
+      const { data: tenant, error: tenantError } = await supabase
+        .from("tenants")
+        .insert({
+          name: validatedData.companyName,
+          slug: validatedData.companyName.toLowerCase().replace(/\s+/g, "-"),
+          cnpj_cpf: validatedData.cnpjCpf,
+          address: validatedData.address,
+          city: validatedData.city,
+          state: validatedData.state,
+          zip_code: validatedData.zipCode,
+          plan_id: validatedData.planId,
+          subscription_status: "trial",
+          is_active: true,
+        })
+        .select()
+        .single();
+
+      if (tenantError) throw tenantError;
+
+      // Assign user to tenant as admin
+      if (authData.user && tenant) {
+        await supabase.from("user_roles").insert({
+          user_id: authData.user.id,
+          tenant_id: tenant.id,
+          role: "tenant_admin",
+        });
+
+        await supabase.from("profiles").update({
+          tenant_id: tenant.id,
+        }).eq("id", authData.user.id);
       }
 
-      // Sign in the user after successful signup
-      const { error: signInError } = await signIn(validatedData.email, validatedData.password);
-      
-      if (signInError) {
-        toast({
-          title: "Cadastro realizado!",
-          description: "Faça login com suas credenciais.",
-        });
-        navigate("/auth");
-      } else {
-        toast({
-          title: "Cadastro realizado!",
-          description: result.is_super_admin 
-            ? "Você é o Super Admin do sistema!" 
-            : "Sua conta foi criada com sucesso.",
-        });
-        navigate("/dashboard");
-      }
+      toast({
+        title: "Cadastro realizado!",
+        description: "Sua conta foi criada com sucesso.",
+      });
+      navigate("/dashboard");
     } catch (error) {
       if (error instanceof z.ZodError) {
         const fieldErrors: Record<string, string> = {};

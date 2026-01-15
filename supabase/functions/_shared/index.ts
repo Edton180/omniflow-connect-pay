@@ -1,7 +1,6 @@
 /**
- * Shared Utilities Index - OmniFlow v8.6.4
+ * Shared Utilities Index - OmniFlow v8.6.0
  * Consolidated exports for all edge functions
- * Optimized for production stability
  */
 
 // Re-export from api-utils (primary source for corsHeaders and fetch utilities)
