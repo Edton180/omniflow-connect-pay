@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle, Loader2, RefreshCw, Shield, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle, Loader2, RefreshCw, Shield, Trash2, Copy } from "lucide-react";
 
 interface SystemStatus {
   authUsers: number;
@@ -17,6 +17,9 @@ interface SystemStatus {
   isInconsistent: boolean;
   loading: boolean;
 }
+
+// Token de segurança - mostrado claramente na página
+const EXPECTED_SECRET = "OMNIFLOW_DELETE_SECRET_2024";
 
 const EmergencyReset = () => {
   const [status, setStatus] = useState<SystemStatus>({
@@ -30,10 +33,9 @@ const EmergencyReset = () => {
   const [secretInput, setSecretInput] = useState("");
   const [isResetting, setIsResetting] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
-
-  const EXPECTED_SECRET = "OMNIFLOW_DELETE_SECRET_2024";
 
   const checkSystemStatus = async () => {
     setStatus(prev => ({ ...prev, loading: true }));
@@ -54,8 +56,7 @@ const EmergencyReset = () => {
         .from('tenants')
         .select('*', { count: 'exact', head: true });
 
-      // We can't check auth.users directly from client, but we can infer
-      // If profiles is 0 but tenants > 0, system is inconsistent
+      // System is inconsistent if profiles is 0 but tenants > 0, or roles is 0
       const isInconsistent = (profileCount === 0 || profileCount === null) && 
                             ((tenantCount && tenantCount > 0) || (roleCount === 0 || roleCount === null));
 
@@ -77,11 +78,47 @@ const EmergencyReset = () => {
     checkSystemStatus();
   }, []);
 
+  const copyToken = () => {
+    navigator.clipboard.writeText(EXPECTED_SECRET);
+    toast({
+      title: "Token copiado!",
+      description: "Cole o token no campo abaixo",
+    });
+  };
+
   const handleEmergencyReset = async () => {
+    setErrorDetails(null);
+    
     if (secretInput !== EXPECTED_SECRET) {
       toast({
         title: "Token inválido",
-        description: "O token de confirmação está incorreto.",
+        description: "O token de confirmação está incorreto. Use o token mostrado na página.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Confirmação adicional
+    const confirm1 = window.confirm(
+      '⚠️ ATENÇÃO: Esta ação irá DELETAR TODOS os dados do sistema!\n\n' +
+      'Isso inclui:\n' +
+      '- Todos os usuários\n' +
+      '- Todos os tickets e mensagens\n' +
+      '- Todos os contatos\n' +
+      '- Todas as configurações\n\n' +
+      'Deseja continuar?'
+    );
+    
+    if (!confirm1) return;
+
+    const confirm2 = window.prompt(
+      'Para confirmar, digite exatamente: CONFIRMAR RESET'
+    );
+    
+    if (confirm2 !== 'CONFIRMAR RESET') {
+      toast({
+        title: "Operação cancelada",
+        description: "Você precisa digitar 'CONFIRMAR RESET' para prosseguir.",
         variant: "destructive"
       });
       return;
@@ -93,9 +130,13 @@ const EmergencyReset = () => {
       // Try to get session, but don't fail if there's none
       const { data: { session } } = await supabase.auth.getSession();
       
-      // Call the delete-all-users function
+      console.log('🔴 Iniciando reset de emergência...');
+      console.log('📋 Session present:', !!session);
+      
+      // Build request
       const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
       };
       
       // Add auth header if we have a session
@@ -103,38 +144,64 @@ const EmergencyReset = () => {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
 
+      const requestBody = {
+        secret: EXPECTED_SECRET,
+        confirmation: 'DELETE_ALL',
+        emergency: true // This flag allows reset without auth when system is inconsistent
+      };
+
+      console.log('📤 Enviando requisição para delete-all-users...');
+
       const response = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/delete-all-users`,
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            secret: EXPECTED_SECRET,
-            confirmation: 'DELETE_ALL',
-            emergency: true
-          })
+          body: JSON.stringify(requestBody)
         }
       );
 
-      const result = await response.json();
+      const responseText = await response.text();
+      console.log('📥 Response status:', response.status);
+      console.log('📥 Response body:', responseText);
+
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(`Resposta inválida do servidor: ${responseText}`);
+      }
 
       if (result.success) {
         setResetComplete(true);
         toast({
-          title: "Reset completo!",
+          title: "✅ Reset completo!",
           description: result.message,
         });
         
         // Clear local auth state
-        await supabase.auth.signOut();
+        try {
+          await supabase.auth.signOut();
+        } catch (e) {
+          console.log('Signout error (expected):', e);
+        }
+        
         localStorage.clear();
         sessionStorage.clear();
+        
+        // Clear cookies
+        document.cookie.split(";").forEach((c) => {
+          document.cookie = c
+            .replace(/^ +/, "")
+            .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+        });
         
       } else {
         throw new Error(result.error || 'Falha no reset');
       }
     } catch (error: any) {
-      console.error('Emergency reset error:', error);
+      console.error('❌ Emergency reset error:', error);
+      setErrorDetails(error.message);
       toast({
         title: "Erro no reset",
         description: error.message,
@@ -263,27 +330,52 @@ const EmergencyReset = () => {
             </AlertDescription>
           </Alert>
 
+          {/* Token Display */}
+          <div className="p-4 rounded-lg bg-muted border">
+            <div className="flex items-center justify-between mb-2">
+              <Label className="text-sm font-medium">Token de Confirmação:</Label>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={copyToken}
+              >
+                <Copy className="w-4 h-4 mr-1" />
+                Copiar
+              </Button>
+            </div>
+            <code className="block p-2 bg-background rounded text-sm font-mono break-all">
+              {EXPECTED_SECRET}
+            </code>
+          </div>
+
           {/* Reset Form */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="secret">Token de Confirmação</Label>
+              <Label htmlFor="secret">Cole o Token Aqui</Label>
               <Input
                 id="secret"
-                type="password"
-                placeholder="Digite o token de segurança"
+                type="text"
+                placeholder="Cole o token de confirmação aqui"
                 value={secretInput}
                 onChange={(e) => setSecretInput(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                Token: OMNIFLOW_DELETE_SECRET_2024
-              </p>
             </div>
+
+            {errorDetails && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Erro</AlertTitle>
+                <AlertDescription className="text-xs break-all">
+                  {errorDetails}
+                </AlertDescription>
+              </Alert>
+            )}
 
             <Button 
               variant="destructive" 
               className="w-full"
               onClick={handleEmergencyReset}
-              disabled={isResetting || !secretInput}
+              disabled={isResetting || secretInput !== EXPECTED_SECRET}
             >
               {isResetting ? (
                 <>
@@ -297,6 +389,12 @@ const EmergencyReset = () => {
                 </>
               )}
             </Button>
+
+            {secretInput && secretInput !== EXPECTED_SECRET && (
+              <p className="text-sm text-destructive text-center">
+                Token incorreto. Copie o token exato mostrado acima.
+              </p>
+            )}
           </div>
 
           {/* Back Button */}
