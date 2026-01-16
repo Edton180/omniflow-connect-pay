@@ -1,11 +1,16 @@
+// OmniFlow v8.7.0 - Edge Function: delete-all-users
+// Deno std: 0.208.0 | Supabase-JS: 2.74.0
+// Purpose: Complete system reset - deletes ALL users and data
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
 }
 
-// Secret for extra security
+// Secret for extra security - must match frontend
 const DELETION_SECRET = Deno.env.get('USER_DELETION_SECRET') || 'OMNIFLOW_DELETE_SECRET_2024';
 
 Deno.serve(async (req) => {
@@ -16,22 +21,43 @@ Deno.serve(async (req) => {
 
   try {
     console.log('🔴 ============================================')
-    console.log('🔴 Starting COMPLETE system reset process...')
+    console.log('🔴 OmniFlow v8.7.0 - COMPLETE SYSTEM RESET')
     console.log('🔴 ============================================')
     
     // Create admin client with service role key
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false
-        }
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    
+    if (!supabaseUrl || !serviceRoleKey) {
+      throw new Error('Configuração do servidor incompleta');
+    }
+    
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
       }
-    )
+    })
 
-    // Check system status first
+    // Parse body to get secret
+    let body = { secret: null, confirmation: null, emergency: false };
+    try {
+      body = await req.json();
+      console.log('📋 Request received - secret present:', !!body.secret, 'emergency:', body.emergency);
+    } catch {
+      console.log('⚠️ No JSON body or parsing failed');
+      throw new Error('Corpo da requisição inválido');
+    }
+
+    // Verify secret token FIRST (required for all access)
+    if (body.secret !== DELETION_SECRET) {
+      console.error('❌ Invalid secret token provided');
+      throw new Error('Token de confirmação inválido. Verifique se você copiou o token corretamente.');
+    }
+    
+    console.log('✅ Secret token verified');
+
+    // Check system status
     const { count: profileCount } = await supabaseAdmin
       .from('profiles')
       .select('*', { count: 'exact', head: true });
@@ -50,28 +76,11 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization');
     console.log('📋 Authorization header present:', !!authHeader);
     console.log('📋 System inconsistent state:', isInconsistentState);
-    
-    // Parse body to get secret
-    let body = { secret: null, confirmation: null, emergency: false };
-    try {
-      body = await req.json();
-      console.log('📋 Request body - secret present:', !!body.secret, 'emergency:', body.emergency);
-    } catch {
-      console.log('⚠️ No JSON body or parsing failed');
-    }
+    console.log('📋 Emergency mode requested:', body.emergency);
 
-    // Verify secret token FIRST (required for all access)
-    if (body.secret !== DELETION_SECRET) {
-      console.error('❌ Invalid secret token');
-      throw new Error('Token de confirmação inválido');
-    }
-    
-    console.log('✅ Secret verified');
-
-    // ALLOW ACCESS IN EMERGENCY MODE without auth if system is inconsistent
-    if (isInconsistentState && body.emergency === true) {
-      console.log('🚨 EMERGENCY MODE: System is inconsistent and emergency flag is set');
-      console.log('🚨 Allowing access without authentication for system recovery');
+    // ALLOW ACCESS IN EMERGENCY MODE without auth if system is inconsistent OR emergency flag is set
+    if (body.emergency === true) {
+      console.log('🚨 EMERGENCY MODE: Allowing access for system recovery');
     } else if (!authHeader) {
       // Normal mode requires authentication
       console.error('❌ No Authorization header provided and not in emergency mode');
@@ -85,12 +94,12 @@ Deno.serve(async (req) => {
       
       if (userError) {
         console.error('❌ Token verification failed:', userError.message);
-        throw new Error('Token inválido: ' + userError.message);
+        throw new Error('Token de autenticação inválido: ' + userError.message);
       }
       
       if (!user) {
         console.error('❌ No user found for token');
-        throw new Error('Usuário não encontrado');
+        throw new Error('Usuário não encontrado para o token fornecido');
       }
 
       console.log('✅ User authenticated:', user.email, 'ID:', user.id);
@@ -283,7 +292,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Sistema limpo com sucesso! ${deletedCount} usuários deletados, ${cleanedTables} tabelas limpas. Cadastre o primeiro usuário que será automaticamente super_admin.`,
+        message: `Sistema limpo com sucesso! ${deletedCount} usuários deletados, ${cleanedTables} tabelas limpas. O próximo usuário a se cadastrar será automaticamente Super Admin.`,
         stats: {
           users_deleted: deletedCount,
           users_total: users.length,
