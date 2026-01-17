@@ -1,5 +1,15 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+/**
+ * WhatsApp Business API Message Sender
+ * OmniFlow v8.8.0
+ * 
+ * Documentation: https://developers.facebook.com/docs/whatsapp/cloud-api
+ * Updated to Graph API v24.0
+ * 
+ * UPDATED: Deno 0.208.0 + Supabase-JS 2.74.0
+ */
+
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -296,7 +306,7 @@ serve(async (req) => {
 
     console.log("🚀 Sending to WABA:", JSON.stringify(payload, null, 2));
 
-    // Send message via WABA with timeout (Updated to v24.0)
+    // Send message via WABA with timeout (Graph API v24.0)
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
     

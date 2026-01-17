@@ -1,14 +1,15 @@
 /**
  * Twilio WhatsApp Webhook Handler
- * OmniFlow v8.5.0
+ * OmniFlow v8.8.0
  * 
  * Receives incoming messages and status updates from Twilio
  * Documentation: https://www.twilio.com/docs/messaging/guides/webhook-request
  * 
+ * UPDATED: Deno 0.208.0 + Supabase-JS 2.74.0
  * ADDED: Signature validation for security
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 

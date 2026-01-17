@@ -1,6 +1,8 @@
 /**
  * API Utils - Shared utilities for Edge Functions
- * OmniFlow v8.3.4
+ * OmniFlow v8.8.0
+ * 
+ * UPDATED: v8.8.0 - Standardized across all functions
  */
 
 // Fetch with configurable timeout
@@ -125,5 +127,51 @@ export async function parseBody<T = any>(req: Request): Promise<T | null> {
     return await req.json();
   } catch {
     return null;
+  }
+}
+
+// Rate limit configuration per provider
+export const RATE_LIMITS = {
+  waba_enterprise: 80,  // msgs/segundo
+  waba_standard: 10,
+  evolution: 30,
+  twilio: 1,
+  telegram: 30,
+  instagram: 10,
+  facebook: 10,
+};
+
+// Validate webhook signature (generic)
+export async function validateHmacSignature(
+  payload: string,
+  signature: string,
+  secret: string,
+  algorithm: 'SHA-1' | 'SHA-256' = 'SHA-256'
+): Promise<boolean> {
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: algorithm },
+      false,
+      ["sign"]
+    );
+    
+    const signatureBuffer = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      encoder.encode(payload)
+    );
+    
+    const signatureBytes = new Uint8Array(signatureBuffer);
+    const expectedSignature = Array.from(signatureBytes)
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    
+    return signature === expectedSignature;
+  } catch (error) {
+    console.error("Error validating signature:", error);
+    return false;
   }
 }
