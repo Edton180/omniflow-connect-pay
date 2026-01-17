@@ -1,13 +1,15 @@
 /**
  * Twilio WhatsApp Message Sender
- * OmniFlow v8.4.0
+ * OmniFlow v8.8.0
  * 
  * Documentation: https://www.twilio.com/docs/whatsapp
  * Supports: Text, Media, Templates (Content API)
+ * 
+ * UPDATED: Deno 0.208.0 + Supabase-JS 2.74.0
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

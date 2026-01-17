@@ -46,17 +46,69 @@ const Index = () => {
     }
   }, [settings]);
 
+  // Default settings fallback
+  const defaultSettings = {
+    hero_title: 'OmniFlow',
+    hero_subtitle: 'Plataforma Multi-Canal de Atendimento',
+    hero_cta_text: 'Começar Agora',
+    feature_1_title: 'Multi-Canal',
+    feature_1_description: 'WhatsApp, Telegram, Instagram e mais em um só lugar',
+    feature_1_icon: 'MessageSquare',
+    feature_2_title: 'CRM Integrado',
+    feature_2_description: 'Gerencie leads e contatos de forma inteligente',
+    feature_2_icon: 'Users',
+    feature_3_title: 'Automação IA',
+    feature_3_description: 'Chatbots inteligentes e respostas automáticas',
+    feature_3_icon: 'Bot',
+    feature_4_title: 'Relatórios',
+    feature_4_description: 'Analytics em tempo real para decisões estratégicas',
+    feature_4_icon: 'BarChart',
+    pricing_title: 'Planos e Preços',
+    pricing_subtitle: 'Escolha o melhor plano para sua empresa',
+    footer_text: '© 2025 OmniFlow. Todos os direitos reservados.',
+    primary_color: '#6366f1',
+    secondary_color: '#8b5cf6',
+    meta_description: 'OmniFlow - Plataforma omnichannel de atendimento ao cliente',
+    stats_1_value: '10K+',
+    stats_1_label: 'Empresas Ativas',
+    stats_2_value: '1M+',
+    stats_2_label: 'Mensagens/Dia',
+    stats_3_value: '99.9%',
+    stats_3_label: 'Uptime Garantido',
+    benefit_1_title: 'Aumente suas vendas',
+    benefit_1_description: 'Transforme conversas em oportunidades de negócio',
+    benefit_2_title: 'Respostas rápidas',
+    benefit_2_description: 'Reduza o tempo de espera dos clientes em até 80%',
+    benefit_3_title: 'Escale sem limites',
+    benefit_3_description: 'Atenda milhares de clientes simultaneamente',
+    benefit_4_title: 'Segurança total',
+    benefit_4_description: 'Dados criptografados e conformidade com LGPD',
+  };
+
   const fetchSettings = async () => {
     try {
       const { data, error } = await supabase
         .from('landing_page_settings')
         .select('*')
-        .single();
+        .maybeSingle(); // Changed from .single() to .maybeSingle()
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching landing page settings:', error);
+        setSettings(defaultSettings);
+        return;
+      }
+
+      // If no data found, use default settings
+      if (!data) {
+        console.log('No landing page settings found, using defaults');
+        setSettings(defaultSettings);
+        return;
+      }
+
       setSettings(data);
     } catch (error) {
       console.error('Error fetching landing page settings:', error);
+      setSettings(defaultSettings);
     }
   };
 
@@ -65,6 +117,7 @@ const Index = () => {
     return IconComponent || MessageSquare;
   };
 
+  // Show loading only briefly, then fallback to defaults
   if (!settings) {
     return (
       <div className="min-h-screen flex items-center justify-center">

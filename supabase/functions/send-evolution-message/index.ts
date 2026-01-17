@@ -1,14 +1,15 @@
 /**
  * Evolution API Message Sender
- * OmniFlow v8.5.0
+ * OmniFlow v8.8.0
  * 
  * Documentation: https://doc.evolution-api.com (v2)
  * Supports all message types: text, media, buttons, lists, templates
  * 
- * CORRECTED: Payload structure per Evolution API v2 spec
+ * UPDATED: Deno 0.208.0 + Supabase-JS 2.74.0
+ * FIXED: Added missing break statement in text case
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -171,6 +172,7 @@ serve(async (req) => {
           ...mentionOptions,
         };
         console.log("💬 Sending text message (v2 format)");
+        break; // FIXED: Added missing break statement
 
       case "image":
         // CORRECTED: Evolution API v2 sendMedia endpoint for images

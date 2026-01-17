@@ -1,12 +1,23 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+/**
+ * WhatsApp Business API Webhook Handler
+ * OmniFlow v8.8.0
+ * 
+ * Receives incoming messages and status updates from Meta
+ * Documentation: https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks
+ * Updated to Graph API v24.0
+ * 
+ * UPDATED: Deno 0.208.0 + Supabase-JS 2.74.0
+ */
+
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Helper function to download media from WhatsApp Cloud API (Updated to v24.0)
+// Helper function to download media from WhatsApp Cloud API (Graph API v24.0)
 async function downloadWhatsAppMedia(mediaId: string, accessToken: string): Promise<{ buffer: ArrayBuffer; mimeType: string } | null> {
   try {
     console.log(`📥 Fetching media URL for ID: ${mediaId}`);
@@ -448,7 +459,7 @@ serve(async (req) => {
                 updateData.read_at = new Date(parseInt(timestamp) * 1000).toISOString();
               } else if (statusType === "failed") {
                 updateData.status = "failed";
-                updateData.error_message = errorInfo?.message || "Delivery failed";
+                updateData.error_message = errorInfo?.message || "Unknown error";
               }
 
               if (Object.keys(updateData).length > 0) {
@@ -456,12 +467,6 @@ serve(async (req) => {
                   .from("broadcast_recipients")
                   .update(updateData)
                   .eq("waba_message_id", wabaMessageId);
-
-                // Also update messages table
-                await supabaseAdmin
-                  .from("messages")
-                  .update({ status: statusType })
-                  .eq("id", wabaMessageId); // This might not work if we store differently
               }
             }
           }
@@ -469,23 +474,17 @@ serve(async (req) => {
       }
     }
 
-    // Always return 200 OK to prevent retry loops from Meta
-    return new Response(JSON.stringify({ success: true }), {
+    // Always return 200 to Meta
+    return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     console.error("❌ Error processing WABA webhook:", error);
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    
-    // IMPORTANT: Always return 200 OK to prevent Meta retry loops
-    // Log the error but don't fail the webhook
-    return new Response(
-      JSON.stringify({ success: true, logged_error: errorMessage }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      }
-    );
+    // Always return 200 to prevent Meta from retrying
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
   }
 });
