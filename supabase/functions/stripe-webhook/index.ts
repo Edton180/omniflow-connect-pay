@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -7,7 +7,6 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
-  // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -21,7 +20,6 @@ serve(async (req) => {
 
     if (!signature) {
       console.error('❌ [Stripe] Missing signature header');
-      // Return 200 to prevent Stripe retries for missing signature
       return new Response(JSON.stringify({ received: true, error: 'Missing signature' }), { 
         status: 200, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
@@ -64,7 +62,6 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Handle different event types with individual try-catch
     try {
       switch (event.type) {
         case 'checkout.session.completed':
@@ -89,7 +86,6 @@ serve(async (req) => {
       }
     } catch (handlerError: any) {
       console.error(`⚠️ [Stripe] Handler error for ${event.type}:`, handlerError.message);
-      // Still return 200 to prevent retries
     }
 
     const duration = Date.now() - startTime;
@@ -101,7 +97,6 @@ serve(async (req) => {
     });
   } catch (error: any) {
     console.error('❌ [Stripe] Webhook error:', error.message);
-    // Always return 200 to prevent Stripe retry loops
     return new Response(JSON.stringify({ received: true, error: error.message }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -115,7 +110,6 @@ async function verifyStripeSignature(
   secret: string
 ): Promise<boolean> {
   try {
-    // Parse signature header
     const elements = signature.split(',');
     const timestamp = elements.find(e => e.startsWith('t='))?.split('=')[1];
     const signatures = elements.filter(e => e.startsWith('v1='));
@@ -125,10 +119,16 @@ async function verifyStripeSignature(
       return false;
     }
 
-    // Create signed payload
+    // Check timestamp tolerance (5 minutes)
+    const now = Math.floor(Date.now() / 1000);
+    const signatureTime = parseInt(timestamp);
+    if (Math.abs(now - signatureTime) > 300) {
+      console.error('Signature timestamp expired');
+      return false;
+    }
+
     const signedPayload = `${timestamp}.${payload}`;
     
-    // Compute expected signature
     const encoder = new TextEncoder();
     const key = await crypto.subtle.importKey(
       'raw',
@@ -148,7 +148,6 @@ async function verifyStripeSignature(
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
 
-    // Compare signatures
     const providedSig = signatures[0].split('=')[1];
     return providedSig === expectedSig;
   } catch (error) {
@@ -211,7 +210,6 @@ async function handleCheckoutCompleted(supabase: any, session: any) {
       .from('checkout_sessions')
       .update({ status: 'completed' })
       .eq('id', metadata.checkout_session_id);
-    console.log('Checkout session updated');
   }
 
   // Process invoice if present
@@ -245,7 +243,6 @@ async function handleInvoicePaid(supabase: any, invoice: any) {
   const subscriptionId = invoice.subscription;
   if (!subscriptionId) return;
 
-  // Update subscription in database
   const { error } = await supabase
     .from('subscriptions')
     .update({

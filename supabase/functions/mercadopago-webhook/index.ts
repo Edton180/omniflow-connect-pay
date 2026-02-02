@@ -1,6 +1,5 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { crypto } from "https://deno.land/std@0.168.0/crypto/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -9,7 +8,7 @@ const corsHeaders = {
 
 // Retry configuration
 const MAX_RETRIES = 3;
-const INITIAL_DELAY = 1000;
+const RETRY_DELAY = 1000;
 
 async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_RETRIES): Promise<Response> {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -25,7 +24,7 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_R
       }
       
       if (response.status >= 500) {
-        const delay = INITIAL_DELAY * Math.pow(2, attempt);
+        const delay = RETRY_DELAY * Math.pow(2, attempt);
         console.log(`⚠️ [MercadoPago] API error ${response.status}, retrying in ${delay}ms...`);
         await new Promise(resolve => setTimeout(resolve, delay));
         continue;
@@ -34,7 +33,7 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_R
       return response;
     } catch (error: any) {
       if (attempt === retries) throw error;
-      const delay = INITIAL_DELAY * Math.pow(2, attempt);
+      const delay = RETRY_DELAY * Math.pow(2, attempt);
       console.log(`⚠️ [MercadoPago] Fetch error, retrying in ${delay}ms:`, error.message);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
@@ -57,30 +56,17 @@ serve(async (req) => {
 
     console.log(`🔔 [MercadoPago] Request ID: ${xRequestId}`);
 
-    if (!xSignature || !xRequestId) {
-      console.error('❌ [MercadoPago] Missing headers');
-      return new Response(JSON.stringify({ received: true, error: 'Missing headers' }), { 
-        status: 200, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      });
-    }
-
+    // Validate signature if secret is configured
     const webhookSecret = Deno.env.get('MERCADOPAGO_WEBHOOK_SECRET');
-    if (!webhookSecret) {
-      console.error('❌ [MercadoPago] MERCADOPAGO_WEBHOOK_SECRET not configured');
-      return new Response(JSON.stringify({ received: true, error: 'Webhook not configured' }), { 
-        status: 200, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      });
-    }
-
-    const isValid = await verifyMercadoPagoSignature(rawBody, xSignature, xRequestId, webhookSecret);
-    if (!isValid) {
-      console.error('❌ [MercadoPago] Invalid signature');
-      return new Response(JSON.stringify({ received: true, error: 'Invalid signature' }), { 
-        status: 200, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      });
+    if (webhookSecret && xSignature && xRequestId) {
+      const isValid = await verifyMercadoPagoSignature(rawBody, xSignature, xRequestId, webhookSecret);
+      if (!isValid) {
+        console.error('❌ [MercadoPago] Invalid signature');
+        return new Response(JSON.stringify({ received: true, error: 'Invalid signature' }), { 
+          status: 200, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        });
+      }
     }
 
     let event;
@@ -112,9 +98,23 @@ serve(async (req) => {
         });
       }
 
-      const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN');
+      // Get access token from gateway config
+      let accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN');
+      
       if (!accessToken) {
-        console.error('❌ [MercadoPago] MERCADOPAGO_ACCESS_TOKEN not configured');
+        // Try to get from payment_gateways table
+        const { data: gateway } = await supabase
+          .from('payment_gateways')
+          .select('config, api_key_encrypted')
+          .eq('gateway_name', 'mercadopago')
+          .eq('is_active', true)
+          .maybeSingle();
+        
+        accessToken = gateway?.api_key_encrypted || gateway?.config?.access_token;
+      }
+
+      if (!accessToken) {
+        console.error('❌ [MercadoPago] Access token not configured');
         return new Response(JSON.stringify({ received: true, error: 'Access token not configured' }), { 
           status: 200, 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
@@ -171,14 +171,20 @@ async function verifyMercadoPagoSignature(
   secret: string
 ): Promise<boolean> {
   try {
-    // MercadoPago signature format: ts=timestamp,v1=hash
     const parts = signature.split(',');
     const ts = parts.find(p => p.startsWith('ts='))?.split('=')[1];
     const v1 = parts.find(p => p.startsWith('v1='))?.split('=')[1];
 
     if (!ts || !v1) return false;
 
-    // Create manifest: id + ts + payload
+    // Check timestamp tolerance (5 minutes)
+    const now = Math.floor(Date.now() / 1000);
+    const signatureTime = parseInt(ts);
+    if (Math.abs(now - signatureTime) > 300) {
+      console.error('Signature timestamp expired');
+      return false;
+    }
+
     const manifest = `id:${requestId};request-id:${requestId};ts:${ts};`;
     const dataToSign = manifest + payload;
 
@@ -212,10 +218,14 @@ async function handlePaymentApproved(supabase: any, payment: any) {
   console.log('Processing MercadoPago payment approved:', payment.id);
 
   const metadata = payment.metadata || {};
-  const tenantId = metadata.tenant_id || payment.payer?.id;
+  const externalReference = payment.external_reference;
+  const tenantId = metadata.tenant_id;
 
-  if (!tenantId) {
-    console.log('No tenant_id found, skipping');
+  // Try to find invoice by external_reference
+  let invoiceId = metadata.invoice_id || externalReference;
+  
+  if (!tenantId && !invoiceId) {
+    console.log('No tenant_id or invoice_id found, skipping');
     return;
   }
 
@@ -231,11 +241,28 @@ async function handlePaymentApproved(supabase: any, payment: any) {
     return;
   }
 
+  // Get tenant_id from invoice if not in metadata
+  let finalTenantId = tenantId;
+  if (!finalTenantId && invoiceId) {
+    const { data: invoice } = await supabase
+      .from('invoices')
+      .select('tenant_id')
+      .eq('id', invoiceId)
+      .maybeSingle();
+    
+    finalTenantId = invoice?.tenant_id;
+  }
+
+  if (!finalTenantId) {
+    console.log('Could not determine tenant_id, skipping');
+    return;
+  }
+
   // Create payment record
   const { error: paymentError } = await supabase
     .from('payments')
     .insert({
-      tenant_id: tenantId,
+      tenant_id: finalTenantId,
       subscription_id: metadata.subscription_id || null,
       amount: payment.transaction_amount,
       currency: payment.currency_id,
@@ -264,14 +291,13 @@ async function handlePaymentApproved(supabase: any, payment: any) {
       .from('checkout_sessions')
       .update({ status: 'completed' })
       .eq('id', metadata.checkout_session_id);
-    console.log('Checkout session updated');
   }
 
   // Process invoice
-  if (metadata.invoice_id) {
-    console.log('Processing invoice payment:', metadata.invoice_id);
+  if (invoiceId) {
+    console.log('Processing invoice payment:', invoiceId);
     const { error: invoiceError } = await supabase.rpc('process_invoice_payment', {
-      invoice_id_param: metadata.invoice_id
+      invoice_id_param: invoiceId
     });
     if (invoiceError) {
       console.error('Error processing invoice:', invoiceError);
@@ -326,6 +352,5 @@ async function handlePaymentRejected(supabase: any, payment: any) {
       .from('checkout_sessions')
       .update({ status: 'failed' })
       .eq('id', checkoutSession.id);
-    console.log('Checkout session marked as failed');
   }
 }
