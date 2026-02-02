@@ -1,17 +1,52 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Retry configuration
+const MAX_RETRIES = 3;
+const RETRY_DELAY = 1000;
+
+async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_RETRIES): Promise<Response> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timeoutId);
+      
+      if (response.ok || attempt === retries) {
+        return response;
+      }
+      
+      if (response.status >= 500) {
+        const delay = RETRY_DELAY * Math.pow(2, attempt);
+        console.log(`⚠️ [Telegram] API error ${response.status}, retrying in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      
+      return response;
+    } catch (error: any) {
+      if (attempt === retries) throw error;
+      const delay = RETRY_DELAY * Math.pow(2, attempt);
+      console.log(`⚠️ [Telegram] Fetch error, retrying in ${delay}ms:`, error.message);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw new Error('Max retries exceeded');
+}
+
 // Função para verificar horário de atendimento
 function isWithinBusinessHours(businessHours: any): boolean {
   if (!businessHours?.enabled) return true;
   
   const now = new Date();
-  const dayOfWeek = now.getDay(); // 0 = domingo, 1 = segunda, etc
+  const dayOfWeek = now.getDay();
   const currentTime = now.getHours() * 60 + now.getMinutes();
   
   const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -32,6 +67,9 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const startTime = Date.now();
+  console.log("📨 [Telegram] Webhook received at", new Date().toISOString());
+
   try {
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -42,25 +80,25 @@ serve(async (req) => {
     try {
       update = await req.json();
     } catch (parseError) {
-      console.error("❌ Failed to parse webhook body:", parseError);
+      console.error("❌ [Telegram] Failed to parse webhook body:", parseError);
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
       });
     }
     
-    console.log("📨 Telegram webhook recebido:", JSON.stringify(update, null, 2));
+    console.log("📨 [Telegram] Update received:", JSON.stringify(update, null, 2));
 
-    // Processar mensagem do Telegram
+    // Process Telegram message
     if (update.message) {
       const message = update.message;
       const chatId = message.chat.id.toString();
       const telegramMessageId = message.message_id;
       const from = message.from;
 
-      console.log("👤 Processando mensagem do chat:", chatId, "de:", from.username || from.first_name, "message_id:", telegramMessageId);
+      console.log("👤 [Telegram] Processing message from chat:", chatId, "user:", from.username || from.first_name);
 
-      // Buscar canal do Telegram configurado
+      // Find active Telegram channel
       const { data: channels, error: channelsError } = await supabaseAdmin
         .from("channels")
         .select("*")
@@ -68,12 +106,12 @@ serve(async (req) => {
         .eq("status", "active");
 
       if (channelsError) {
-        console.error("❌ Erro ao buscar canais:", channelsError);
+        console.error("❌ [Telegram] Error fetching channels:", channelsError);
         throw channelsError;
       }
 
       if (!channels || channels.length === 0) {
-        console.log("⚠️ Nenhum canal Telegram ativo encontrado");
+        console.log("⚠️ [Telegram] No active Telegram channel found");
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -84,9 +122,9 @@ serve(async (req) => {
       const botToken = channel.config?.bot_token;
       const chatbotConfig = channel.chatbot_config || {};
       
-      console.log("📡 Usando canal:", channel.id, "tenant:", tenantId);
+      console.log("📡 [Telegram] Using channel:", channel.id, "tenant:", tenantId);
 
-      // Determinar tipo e conteúdo da mensagem
+      // Determine message type and content
       let messageContent = "";
       let mediaUrl: string | null = null;
       let mediaType: string | null = null;
@@ -94,70 +132,61 @@ serve(async (req) => {
 
       if (message.text) {
         messageContent = message.text;
-        console.log("💬 Mensagem de texto recebida");
+        console.log("💬 [Telegram] Text message received");
       } else if (message.photo && message.photo.length > 0) {
         const photo = message.photo[message.photo.length - 1];
         fileId = photo.file_id;
         mediaType = "image";
         messageContent = message.caption || "[Imagem]";
-        console.log("🖼️ Foto recebida, file_id:", fileId);
       } else if (message.audio) {
         fileId = message.audio.file_id;
         mediaType = "audio";
         messageContent = message.caption || "[Áudio]";
-        console.log("🎵 Áudio recebido, file_id:", fileId);
       } else if (message.voice) {
         fileId = message.voice.file_id;
         mediaType = "audio";
         messageContent = message.caption || "[Mensagem de voz]";
-        console.log("🎤 Mensagem de voz recebida, file_id:", fileId);
       } else if (message.document) {
         fileId = message.document.file_id;
         mediaType = "document";
         messageContent = message.caption || `[Documento: ${message.document.file_name || "arquivo"}]`;
-        console.log("📄 Documento recebido, file_id:", fileId);
       } else if (message.sticker) {
         fileId = message.sticker.file_id;
         mediaType = "sticker";
         messageContent = message.sticker.emoji || "[Figurinha]";
-        console.log("😊 Figurinha recebida, file_id:", fileId);
       } else if (message.video) {
         fileId = message.video.file_id;
         mediaType = "video";
         messageContent = message.caption || "[Vídeo]";
-        console.log("🎥 Vídeo recebido, file_id:", fileId);
       } else {
-        console.log("⚠️ Tipo de mensagem não suportado");
         messageContent = "[Mensagem não suportada]";
       }
 
-      // Obter URL do arquivo se houver e fazer upload para Supabase Storage
+      // Download and upload media to Supabase Storage
       if (fileId && botToken) {
         try {
-          console.log("🔄 Obtendo arquivo via getFile API...");
-          const fileResponse = await fetch(
-            `https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`
+          console.log("🔄 [Telegram] Getting file via getFile API...");
+          const fileResponse = await fetchWithRetry(
+            `https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`,
+            {}
           );
           const fileData = await fileResponse.json();
           
           if (fileData.ok && fileData.result.file_path) {
             const telegramFileUrl = `https://api.telegram.org/file/bot${botToken}/${fileData.result.file_path}`;
-            console.log("✅ URL do arquivo obtida, fazendo download...");
+            console.log("✅ [Telegram] File URL obtained, downloading...");
             
-            // Fazer download do arquivo
-            const downloadResponse = await fetch(telegramFileUrl);
+            const downloadResponse = await fetchWithRetry(telegramFileUrl, {});
             const fileBlob = await downloadResponse.blob();
             const fileBuffer = await fileBlob.arrayBuffer();
             
-            // Determinar extensão do arquivo
             const filePath = fileData.result.file_path;
             const fileExtension = filePath.split('.').pop() || 'bin';
             const fileName = `telegram_${Date.now()}_${fileId}.${fileExtension}`;
             const storagePath = `telegram-media/${tenantId}/${fileName}`;
             
-            console.log("📤 Fazendo upload para Supabase Storage:", storagePath);
+            console.log("📤 [Telegram] Uploading to Supabase Storage:", storagePath);
             
-            // Upload para Supabase Storage
             const { data: uploadData, error: uploadError } = await supabaseAdmin
               .storage
               .from('ticket-media')
@@ -167,28 +196,24 @@ serve(async (req) => {
               });
             
             if (uploadError) {
-              console.error("❌ Erro ao fazer upload:", uploadError);
-              // Fallback para URL do Telegram (temporário)
+              console.error("❌ [Telegram] Upload error:", uploadError);
               mediaUrl = telegramFileUrl;
             } else {
-              // Obter URL pública
               const { data: publicUrlData } = supabaseAdmin
                 .storage
                 .from('ticket-media')
                 .getPublicUrl(storagePath);
               
               mediaUrl = publicUrlData.publicUrl;
-              console.log("✅ Arquivo salvo no Storage:", mediaUrl);
+              console.log("✅ [Telegram] File saved to Storage:", mediaUrl);
             }
-          } else {
-            console.error("❌ Erro ao obter arquivo do Telegram:", fileData);
           }
         } catch (error) {
-          console.error("❌ Exceção ao processar arquivo:", error);
+          console.error("❌ [Telegram] Error processing file:", error);
         }
       }
 
-      // Buscar ou criar contato
+      // Find or create contact
       const contactName = from.first_name + (from.last_name ? ` ${from.last_name}` : "");
       const contactPhone = from.username ? `@${from.username}` : chatId;
 
@@ -202,8 +227,7 @@ serve(async (req) => {
 
       if (existingContacts) {
         contact = existingContacts;
-        console.log("👤 Contato existente encontrado:", contact.id);
-        // Atualizar status online
+        console.log("👤 [Telegram] Existing contact found:", contact.id);
         await supabaseAdmin
           .from("contacts")
           .update({
@@ -234,17 +258,17 @@ serve(async (req) => {
           .single();
 
         if (contactError) {
-          console.error("❌ Erro ao criar contato:", contactError);
+          console.error("❌ [Telegram] Error creating contact:", contactError);
           throw contactError;
         }
         contact = newContact;
-        console.log("✅ Novo contato criado:", contact.id);
+        console.log("✅ [Telegram] New contact created:", contact.id);
       }
 
-      // Verificar se é resposta de avaliação
+      // Check if this is an evaluation response
       const isEvaluationResponse = message.text && /^[1-5]$/.test(message.text.trim());
       
-      // Buscar ticket mais recente do contato (incluindo fechados recentes para avaliação)
+      // Get most recent ticket for evaluation handling
       const { data: recentTickets } = await supabaseAdmin
         .from("tickets")
         .select("*, bot_state")
@@ -254,16 +278,15 @@ serve(async (req) => {
       
       const mostRecentTicket = recentTickets?.[0];
       
-      // Se for resposta de avaliação e o ticket mais recente foi fechado recentemente (últimas 2 horas)
+      // Handle evaluation response
       if (isEvaluationResponse && mostRecentTicket?.status === "closed") {
         const closedAt = new Date(mostRecentTicket.closed_at);
         const now = new Date();
         const hoursSinceClosed = (now.getTime() - closedAt.getTime()) / (1000 * 60 * 60);
         
         if (hoursSinceClosed < 2) {
-          console.log("⭐ Resposta de avaliação detectada:", message.text);
+          console.log("⭐ [Telegram] Evaluation response detected:", message.text);
           
-          // Salvar avaliação
           const score = parseInt(message.text.trim());
           const { error: evalError } = await supabaseAdmin
             .from("evaluations")
@@ -275,12 +298,7 @@ serve(async (req) => {
               score: score,
             });
           
-          if (evalError) {
-            console.error("❌ Erro ao salvar avaliação:", evalError);
-          } else {
-            console.log("✅ Avaliação salva com sucesso");
-            
-            // Atualizar ticket com nota
+          if (!evalError) {
             await supabaseAdmin
               .from("tickets")
               .update({ 
@@ -289,7 +307,6 @@ serve(async (req) => {
               })
               .eq("id", mostRecentTicket.id);
             
-            // Buscar mensagem de agradecimento
             const { data: evalSettings } = await supabaseAdmin
               .from("evaluation_settings")
               .select("thank_you_message")
@@ -298,21 +315,17 @@ serve(async (req) => {
             
             const thankYouMessage = evalSettings?.thank_you_message || "Obrigado pela sua avaliação!";
             
-            // Enviar mensagem de agradecimento
             try {
               await supabaseAdmin.functions.invoke("send-telegram-media", {
-                body: {
-                  chatId: chatId,
-                  message: thankYouMessage,
-                },
+                body: { chatId, message: thankYouMessage },
               });
-              console.log("✅ Mensagem de agradecimento enviada");
             } catch (err) {
-              console.error("❌ Erro ao enviar agradecimento:", err);
+              console.error("❌ [Telegram] Error sending thank you:", err);
             }
           }
           
-          // Retornar sem criar novo ticket
+          const duration = Date.now() - startTime;
+          console.log(`✅ [Telegram] Evaluation processed in ${duration}ms`);
           return new Response(JSON.stringify({ ok: true }), {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
             status: 200,
@@ -320,7 +333,7 @@ serve(async (req) => {
         }
       }
       
-      // Buscar ou criar ticket (apenas tickets abertos)
+      // Find or create ticket
       let ticket;
       let isNewTicket = false;
       const { data: existingTickets } = await supabaseAdmin
@@ -336,7 +349,7 @@ serve(async (req) => {
           .from("tickets")
           .update({ last_message: messageContent, updated_at: new Date().toISOString() })
           .eq("id", ticket.id);
-        console.log("📋 Ticket existente atualizado:", ticket.id);
+        console.log("📋 [Telegram] Existing ticket updated:", ticket.id);
       } else {
         isNewTicket = true;
         const { data: newTicket, error: ticketError } = await supabaseAdmin
@@ -354,14 +367,14 @@ serve(async (req) => {
           .single();
 
         if (ticketError) {
-          console.error("❌ Erro ao criar ticket:", ticketError);
+          console.error("❌ [Telegram] Error creating ticket:", ticketError);
           throw ticketError;
         }
         ticket = newTicket;
-        console.log("✅ Novo ticket criado:", ticket.id);
+        console.log("✅ [Telegram] New ticket created:", ticket.id);
       }
 
-      // Criar mensagem com status "delivered"
+      // Create message record
       const { error: messageError } = await supabaseAdmin
         .from("messages")
         .insert({
@@ -376,15 +389,15 @@ serve(async (req) => {
         });
 
       if (messageError) {
-        console.error("❌ Erro ao criar mensagem:", messageError);
+        console.error("❌ [Telegram] Error creating message:", messageError);
         throw messageError;
       }
 
-      console.log(`✅ Mensagem processada com sucesso para o ticket ${ticket.id}`);
+      console.log(`✅ [Telegram] Message processed for ticket ${ticket.id}`);
 
-      // Lógica do bot: Verificar horário de atendimento primeiro
+      // Bot logic: Check business hours
       if (!isWithinBusinessHours(chatbotConfig.business_hours)) {
-        console.log("⏰ Fora do horário de atendimento");
+        console.log("⏰ [Telegram] Outside business hours");
         if (chatbotConfig.offline_message && isNewTicket) {
           try {
             await supabaseAdmin.functions.invoke("send-auto-message", {
@@ -396,16 +409,18 @@ serve(async (req) => {
               },
             });
           } catch (autoError) {
-            console.error("⚠️ Erro ao enviar mensagem de horário:", autoError);
+            console.error("⚠️ [Telegram] Error sending offline message:", autoError);
           }
         }
+        const duration = Date.now() - startTime;
+        console.log(`✅ [Telegram] Webhook processed in ${duration}ms`);
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200,
         });
       }
 
-      // Verificar se há menu ativo (PRIORIDADE sobre chatbot)
+      // Check for active menu
       const { data: activeMenu } = await supabaseAdmin
         .from("channel_menus")
         .select("*, menu_items(*)")
@@ -413,13 +428,13 @@ serve(async (req) => {
         .eq("is_active", true)
         .maybeSingle();
 
-      // Novo ticket: enviar saudação + menu OU chatbot IA
+      // New ticket: send greeting + menu OR AI chatbot
       if (isNewTicket) {
-        console.log("🤖 Novo ticket detectado");
+        console.log("🤖 [Telegram] New ticket detected");
         
-        // Tentar usar chatbot com IA primeiro
+        // Try AI chatbot first
         try {
-          console.log("🤖 Tentando chatbot IA...");
+          console.log("🤖 [Telegram] Trying AI chatbot...");
           const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
             body: {
               message: messageContent,
@@ -431,7 +446,7 @@ serve(async (req) => {
           });
           
           if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
-            console.log("🤖 Chatbot IA respondeu:", chatbotResponse.data.intent);
+            console.log("🤖 [Telegram] AI chatbot responded:", chatbotResponse.data.intent);
             
             await supabaseAdmin.functions.invoke("send-telegram-media", {
               body: {
@@ -440,8 +455,9 @@ serve(async (req) => {
               },
             });
             
-            // Se não transferir, não mostrar menu
             if (!chatbotResponse.data.transferToAgent) {
+              const duration = Date.now() - startTime;
+              console.log(`✅ [Telegram] Webhook processed in ${duration}ms`);
               return new Response(JSON.stringify({ ok: true }), {
                 headers: { ...corsHeaders, "Content-Type": "application/json" },
                 status: 200,
@@ -449,15 +465,14 @@ serve(async (req) => {
             }
           }
         } catch (chatbotError) {
-          console.log("⚠️ Chatbot IA não disponível, usando fluxo padrão:", chatbotError);
+          console.log("⚠️ [Telegram] AI chatbot not available, using default flow:", chatbotError);
         }
         
+        // Send menu or welcome message
         try {
           if (activeMenu) {
-            // MENU ATIVO: usar saudação do menu
-            console.log("📋 Menu ativo encontrado:", activeMenu.name);
+            console.log("📋 [Telegram] Active menu found:", activeMenu.name);
             
-            // Enviar saudação do menu
             if (activeMenu.greeting_message) {
               await supabaseAdmin.functions.invoke("send-telegram-media", {
                 body: {
@@ -465,160 +480,61 @@ serve(async (req) => {
                   message: activeMenu.greeting_message,
                 },
               });
-              
               await new Promise(resolve => setTimeout(resolve, 1000));
             }
             
-            // Construir e enviar opções do menu
-            if (activeMenu.menu_items && activeMenu.menu_items.length > 0) {
-              const menuText = activeMenu.menu_items
-                .filter((item: any) => item.is_active)
-                .sort((a: any, b: any) => a.position - b.position)
-                .map((item: any) => `${item.option_key} - ${item.option_label}`)
-                .join('\n');
-              
-              if (menuText) {
-                await supabaseAdmin.functions.invoke("send-telegram-media", {
-                  body: {
-                    chatId: chatId,
-                    message: menuText,
-                  },
-                });
-              }
-              
-              // Atualizar estado do bot para aguardar resposta do menu
-              await supabaseAdmin
-                .from("tickets")
-                .update({ 
-                  bot_state: { 
-                    step: "awaiting_menu_response", 
-                    menu_id: activeMenu.id,
-                    timestamp: new Date().toISOString() 
-                  }
-                })
-                .eq("id", ticket.id);
-            }
-          } else if (chatbotConfig.is_active) {
-            // CHATBOT ATIVO (sem menu): usar saudação do chatbot
-            console.log("🤖 Chatbot ativo (sem menu)");
+            // Build menu message
+            const menuItems = activeMenu.menu_items?.sort((a: any, b: any) => a.position - b.position) || [];
+            let menuText = "";
             
-            await supabaseAdmin.functions.invoke("send-auto-message", {
-              body: {
-                channelId: channel.id,
-                contactId: contact.id,
-                ticketId: ticket.id,
-                messageType: "greeting",
-              },
+            menuItems.forEach((item: any, index: number) => {
+              menuText += `${index + 1}. ${item.title}\n`;
+              if (item.description) {
+                menuText += `   ${item.description}\n`;
+              }
             });
             
-            // Atualizar estado
-            await supabaseAdmin
-              .from("tickets")
-              .update({ 
-                bot_state: { 
-                  step: "greeted", 
-                  timestamp: new Date().toISOString() 
-                }
-              })
-              .eq("id", ticket.id);
-          }
-        } catch (autoError) {
-          console.error("⚠️ Erro ao enviar mensagens automáticas:", autoError);
-        }
-      } else if (ticket.bot_state?.step === "awaiting_menu_response" && message.text && activeMenu) {
-        // Processar resposta do menu
-        console.log("🔄 Processando resposta do menu:", message.text);
-        
-        const selectedItem = activeMenu.menu_items?.find(
-          (item: any) => item.option_key === message.text.trim() && item.is_active
-        );
-        
-        if (selectedItem) {
-          console.log("✅ Opção válida selecionada:", selectedItem.option_label);
-          
-          // Verificar se é encaminhamento para fila (aceitar ambos os valores)
-          const isQueueAction = selectedItem.action_type === "queue" || 
-                                selectedItem.action_type === "forward_to_queue";
-          
-          if (isQueueAction && selectedItem.target_id) {
-            console.log("🎯 Atribuindo ticket à fila:", selectedItem.target_id);
-            
-            // Buscar informações da fila incluindo mensagem customizável
-            const { data: queueData } = await supabaseAdmin
-              .from("queues")
-              .select("name, routing_message")
-              .eq("id", selectedItem.target_id)
-              .single();
-            console.log("🎯 Fila encontrada:", queueData?.name || "N/A");
-            
-            // Atribuir à fila
-            const { error: updateError } = await supabaseAdmin
-              .from("tickets")
-              .update({ 
-                queue_id: selectedItem.target_id,
-                bot_state: { 
-                  step: "routed", 
-                  timestamp: new Date().toISOString() 
-                }
-              })
-              .eq("id", ticket.id);
-            
-            if (updateError) {
-              console.error("❌ Erro ao atribuir fila:", updateError);
-            } else {
-              console.log(`✅ Ticket atribuído à fila: ${queueData?.name || selectedItem.target_id}`);
-              
-              // Mensagem configurável da fila
-              let routingMessage = queueData?.routing_message || 'Você foi direcionado para: {queue_name}';
-              routingMessage = routingMessage.replace('{queue_name}', selectedItem.option_label);
-              
-              // Confirmar ao usuário
+            if (menuText) {
               await supabaseAdmin.functions.invoke("send-telegram-media", {
                 body: {
                   chatId: chatId,
-                  message: routingMessage,
+                  message: `Escolha uma opção:\n\n${menuText}`,
                 },
               });
             }
-          } else if (selectedItem.action_type === "message" && selectedItem.target_data?.message) {
-            // Enviar mensagem configurada
-            try {
-              await supabaseAdmin.functions.invoke("send-telegram-media", {
-                body: {
-                  chatId: chatId,
-                  message: selectedItem.target_data.message,
-                },
-              });
-            } catch (err) {
-              console.error("⚠️ Erro ao enviar mensagem:", err);
-            }
-          } else if (selectedItem.action_type === "submenu") {
-            // Implementar lógica de submenu aqui se necessário
-            console.log("📋 Submenu solicitado");
+          } else if (chatbotConfig.welcome_message) {
+            await supabaseAdmin.functions.invoke("send-telegram-media", {
+              body: {
+                chatId: chatId,
+                message: chatbotConfig.welcome_message,
+              },
+            });
           }
-        } else {
-          console.log("⚠️ Opção inválida recebida:", message.text);
+        } catch (welcomeError) {
+          console.error("⚠️ [Telegram] Error sending welcome:", welcomeError);
         }
       }
+
+      const duration = Date.now() - startTime;
+      console.log(`✅ [Telegram] Webhook processed in ${duration}ms`);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
     }
 
-    // Always return 200 OK to Telegram to prevent retry loops
+    const duration = Date.now() - startTime;
+    console.log(`✅ [Telegram] Webhook processed in ${duration}ms (no message)`);
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
-  } catch (error) {
-    console.error("❌ Erro ao processar webhook do Telegram:", error);
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    
-    // IMPORTANT: Always return 200 OK to prevent Telegram retry loops
-    // Log the error but don't fail the webhook
-    return new Response(
-      JSON.stringify({ ok: true, logged_error: errorMessage }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      }
-    );
+  } catch (error: any) {
+    console.error("❌ [Telegram] Webhook error:", error.message);
+    // Always return 200 to prevent Telegram retries
+    return new Response(JSON.stringify({ ok: true, error: error.message }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
   }
 });

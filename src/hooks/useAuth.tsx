@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import type { User, Session } from '@supabase/supabase-js';
@@ -13,22 +13,41 @@ export interface UserProfile {
   phone: string | null;
 }
 
+// Session persistence key
+const SESSION_CACHE_KEY = 'omniflow_session_cache';
+
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<{ role: string; tenant_id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
-  const fetchingRef = useRef(false);
+  
+  // Refs to prevent race conditions
   const mountedRef = useRef(true);
+  const fetchingRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+  const lastFetchRef = useRef<number>(0);
+  
+  // Retry configuration
+  const MAX_RETRIES = 3;
+  const RETRY_DELAY = 1000;
 
-  const fetchProfile = async (userId: string) => {
+  // Fetch profile with retry logic - NEVER triggers logout on error
+  const fetchProfile = useCallback(async (userId: string, retryCount = 0): Promise<void> => {
+    // Debounce: don't fetch if we fetched recently
+    const now = Date.now();
+    if (now - lastFetchRef.current < 2000) {
+      return;
+    }
+    
     // Prevent duplicate fetches
     if (fetchingRef.current) {
       return;
     }
     
     fetchingRef.current = true;
+    lastFetchRef.current = now;
     
     try {
       // Fetch profile
@@ -39,7 +58,8 @@ export const useAuth = () => {
         .maybeSingle();
 
       if (profileError) {
-        logger.error('Error fetching profile:', profileError);
+        logger.warn('Error fetching profile (non-fatal):', profileError);
+        // DON'T throw - keep user logged in even if profile fetch fails
       }
 
       // Fetch roles
@@ -49,7 +69,8 @@ export const useAuth = () => {
         .eq('user_id', userId);
 
       if (rolesError) {
-        logger.error('Error fetching roles:', rolesError);
+        logger.warn('Error fetching roles (non-fatal):', rolesError);
+        // DON'T throw - keep user logged in even if roles fetch fails
       }
 
       if (mountedRef.current) {
@@ -57,34 +78,55 @@ export const useAuth = () => {
         setRoles(rolesData || []);
       }
     } catch (error) {
-      logger.error('Error fetching profile:', error);
-      if (mountedRef.current) {
-        setProfile(null);
-        setRoles([]);
+      logger.warn('Exception fetching profile (non-fatal):', error);
+      
+      // Retry with exponential backoff - but NEVER logout
+      if (retryCount < MAX_RETRIES && mountedRef.current) {
+        const delay = RETRY_DELAY * Math.pow(2, retryCount);
+        setTimeout(() => {
+          if (mountedRef.current) {
+            fetchProfile(userId, retryCount + 1);
+          }
+        }, delay);
       }
+      // Even if all retries fail, DON'T logout - user stays authenticated
     } finally {
       fetchingRef.current = false;
     }
-  };
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
     
-    // Check for existing session first
+    // Initialize session
     const initSession = async () => {
       try {
         const { data: { session: currentSession } } = await supabase.auth.getSession();
         
         if (!mountedRef.current) return;
         
-        setSession(currentSession);
-        setUser(currentSession?.user ?? null);
-        
-        if (currentSession?.user) {
-          await fetchProfile(currentSession.user.id);
+        if (currentSession) {
+          sessionRef.current = currentSession;
+          setSession(currentSession);
+          setUser(currentSession.user);
+          
+          // Cache session info (not the token itself for security)
+          try {
+            localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
+              userId: currentSession.user.id,
+              email: currentSession.user.email,
+              timestamp: Date.now()
+            }));
+          } catch (e) {
+            // Ignore localStorage errors
+          }
+          
+          // Fetch profile in background - don't block
+          fetchProfile(currentSession.user.id);
         }
       } catch (error) {
-        logger.error('Error getting session:', error);
+        logger.warn('Error getting session (non-fatal):', error);
+        // DON'T clear state on error - session might still be valid
       } finally {
         if (mountedRef.current) {
           setLoading(false);
@@ -96,42 +138,59 @@ export const useAuth = () => {
     
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, newSession) => {
+      (event, newSession) => {
         if (!mountedRef.current) return;
         
         logger.info('Auth state changed:', event);
         
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
+        // Update session ref
+        sessionRef.current = newSession;
         
-        if (event === 'SIGNED_OUT') {
-          setProfile(null);
-          setRoles([]);
-          setLoading(false);
-        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          if (newSession?.user) {
-            // Use setTimeout to prevent race conditions
-            setTimeout(() => {
-              if (mountedRef.current && newSession?.user) {
-                fetchProfile(newSession.user.id);
-              }
-            }, 100);
-          }
-          setLoading(false);
-        } else if (event === 'INITIAL_SESSION') {
-          // Already handled by initSession
-        } else {
-          if (newSession?.user) {
-            setTimeout(() => {
-              if (mountedRef.current && newSession?.user) {
-                fetchProfile(newSession.user.id);
-              }
-            }, 100);
-          } else {
+        switch (event) {
+          case 'SIGNED_OUT':
+            // Only clear state on explicit sign out
+            setSession(null);
+            setUser(null);
             setProfile(null);
             setRoles([]);
-          }
-          setLoading(false);
+            setLoading(false);
+            try {
+              localStorage.removeItem(SESSION_CACHE_KEY);
+            } catch (e) {}
+            break;
+            
+          case 'SIGNED_IN':
+          case 'TOKEN_REFRESHED':
+            setSession(newSession);
+            setUser(newSession?.user ?? null);
+            setLoading(false);
+            
+            if (newSession?.user) {
+              // Defer profile fetch to avoid race conditions
+              setTimeout(() => {
+                if (mountedRef.current && newSession?.user) {
+                  fetchProfile(newSession.user.id);
+                }
+              }, 100);
+            }
+            break;
+            
+          case 'INITIAL_SESSION':
+            // Already handled by initSession
+            break;
+            
+          default:
+            setSession(newSession);
+            setUser(newSession?.user ?? null);
+            
+            if (newSession?.user) {
+              setTimeout(() => {
+                if (mountedRef.current && newSession?.user) {
+                  fetchProfile(newSession.user.id);
+                }
+              }, 100);
+            }
+            setLoading(false);
         }
       }
     );
@@ -140,7 +199,7 @@ export const useAuth = () => {
       mountedRef.current = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchProfile]);
 
   const signUp = async (email: string, password: string, fullName: string) => {
     const { data, error } = await supabase.auth.signUp({
@@ -190,28 +249,47 @@ export const useAuth = () => {
     return { data, error };
   };
 
-  const signOut = async () => {
+  // CRITICAL: Only clear storage on EXPLICIT user logout
+  const signOut = useCallback(async () => {
     try {
-      await supabase.auth.signOut();
+      // Clear refs first
+      sessionRef.current = null;
+      
+      // Clear state
       setUser(null);
       setSession(null);
       setProfile(null);
       setRoles([]);
-      localStorage.clear();
-      sessionStorage.clear();
+      
+      // Sign out from Supabase
+      await supabase.auth.signOut();
+      
+      // Only clear our session cache, not entire localStorage
+      try {
+        localStorage.removeItem(SESSION_CACHE_KEY);
+      } catch (e) {}
+      
+      // Navigate to auth
       window.location.href = '/auth';
     } catch (error) {
       logger.error('Error signing out:', error);
       // Force redirect anyway
       window.location.href = '/auth';
     }
-  };
+  }, []);
 
-  const hasRole = (role: UserRole) => {
+  const hasRole = useCallback((role: UserRole) => {
     return roles.some(r => r.role === role);
-  };
+  }, [roles]);
 
   const isSuperAdmin = hasRole('super_admin');
+
+  const refetchProfile = useCallback(() => {
+    if (user) {
+      return fetchProfile(user.id);
+    }
+    return Promise.resolve();
+  }, [user, fetchProfile]);
 
   return {
     user,
@@ -224,6 +302,6 @@ export const useAuth = () => {
     signOut,
     hasRole,
     isSuperAdmin,
-    refetchProfile: user ? () => fetchProfile(user.id) : () => Promise.resolve(),
+    refetchProfile,
   };
 };

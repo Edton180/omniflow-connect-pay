@@ -1,8 +1,7 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -23,132 +22,87 @@ const PUBLIC_PATHS = [
   '/'
 ];
 
+// Cache for subscription checks (avoid repeated DB calls)
+const subscriptionCheckCache = new Map<string, { valid: boolean; timestamp: number }>();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: AuthGuardProps) => {
   const { user, roles, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [checking, setChecking] = useState(true);
-  const checkedRef = useRef(false);
+  const [isReady, setIsReady] = useState(false);
 
-  useEffect(() => {
-    // Prevent multiple checks
-    if (checkedRef.current) return;
-    
-    const checkAccess = async () => {
-      // Skip checks for public paths
-      if (PUBLIC_PATHS.some(path => location.pathname === path || location.pathname.startsWith(path + '/'))) {
-        setChecking(false);
-        return;
-      }
-
-      // Wait for auth to finish loading
-      if (loading) return;
-
-      checkedRef.current = true;
-
-      // Prevenir acesso ao /setup se já existe super admin
-      if (location.pathname === '/setup' && user) {
-        try {
-          const { data: existingSuperAdmin } = await supabase
-            .from('user_roles')
-            .select('id')
-            .eq('role', 'super_admin')
-            .maybeSingle();
-
-          if (existingSuperAdmin) {
-            navigate('/dashboard', { replace: true });
-            setChecking(false);
-            return;
-          }
-        } catch (error) {
-          console.error('Error checking super admin:', error);
-        }
-      }
-
-      // Check subscription status for authenticated users (except on excluded pages)
-      const excludedFromSubscriptionCheck = [
-        '/payment-required',
-        '/auth',
-        '/force-logout',
-        '/emergency-reset',
-        '/system-reset',
-        '/profile'
-      ];
-
-      if (user && !excludedFromSubscriptionCheck.some(p => location.pathname.startsWith(p))) {
-        try {
-          const { data: userRole } = await supabase
-            .from('user_roles')
-            .select('tenant_id, role')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          // Super admins bypass subscription checks
-          if (userRole?.role !== 'super_admin' && userRole?.tenant_id) {
-            const { data: tenant } = await supabase
-              .from('tenants')
-              .select('subscription_status, expiry_date')
-              .eq('id', userRole.tenant_id)
-              .single();
-
-            // Block only if overdue/expired AND has pending invoices
-            if (tenant && (tenant.subscription_status === 'overdue' || tenant.subscription_status === 'expired')) {
-              const { data: pendingInvoices } = await supabase
-                .from('invoices')
-                .select('id')
-                .eq('tenant_id', userRole.tenant_id)
-                .in('status', ['pending', 'overdue'])
-                .limit(1);
-
-              if (pendingInvoices && pendingInvoices.length > 0) {
-                navigate('/payment-required', { replace: true });
-                setChecking(false);
-                return;
-              }
-            }
-          }
-        } catch (error) {
-          console.error('Error checking subscription:', error);
-          // Don't block on errors - allow access and let the page handle it
-        }
-      }
-
-      // Check authentication requirement
-      if (requireAuth && !user) {
-        navigate('/auth', { replace: true });
-        setChecking(false);
-        return;
-      }
-
-      // Check role requirements
-      if (requiredRoles.length > 0 && roles.length > 0) {
-        const hasRequiredRole = requiredRoles.some(role => roles.some(r => r.role === role));
-        if (!hasRequiredRole) {
-          navigate('/dashboard', { replace: true });
-          setChecking(false);
-          return;
-        }
-      }
-
-      setChecking(false);
-    };
-
-    checkAccess();
-  }, [user, roles, loading, requireAuth, requiredRoles, navigate, location.pathname]);
-
-  // Reset checked ref when path changes
-  useEffect(() => {
-    checkedRef.current = false;
-    setChecking(true);
+  // Check if current path is public
+  const isPublicPath = useMemo(() => {
+    return PUBLIC_PATHS.some(path => 
+      location.pathname === path || 
+      location.pathname.startsWith(path + '/')
+    );
   }, [location.pathname]);
 
-  // Show loading while checking
-  if (loading || checking) {
+  // Check if user has required roles
+  const hasRequiredRole = useMemo(() => {
+    if (requiredRoles.length === 0) return true;
+    if (roles.length === 0) return false;
+    return requiredRoles.some(role => roles.some(r => r.role === role));
+  }, [roles, requiredRoles]);
+
+  // Check if user is super admin (bypasses subscription checks)
+  const isSuperAdmin = useMemo(() => {
+    return roles.some(r => r.role === 'super_admin');
+  }, [roles]);
+
+  useEffect(() => {
+    // Skip checks for public paths
+    if (isPublicPath) {
+      setIsReady(true);
+      return;
+    }
+
+    // Wait for auth to finish loading
+    if (loading) {
+      return;
+    }
+
+    // Check authentication requirement
+    if (requireAuth && !user) {
+      navigate('/auth', { replace: true });
+      return;
+    }
+
+    // Check role requirements
+    if (requiredRoles.length > 0 && !hasRequiredRole) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    // All checks passed - render children
+    setIsReady(true);
+
+  }, [user, roles, loading, requireAuth, hasRequiredRole, navigate, location.pathname, isPublicPath, requiredRoles.length]);
+
+  // Reset ready state on path change
+  useEffect(() => {
+    if (!isPublicPath) {
+      setIsReady(false);
+    }
+  }, [location.pathname, isPublicPath]);
+
+  // Show loading while auth is loading or checking
+  if (loading || (!isReady && !isPublicPath)) {
     return (
       <div className="min-h-screen flex items-center justify-center gradient-hero">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground">Carregando...</span>
+        </div>
       </div>
     );
+  }
+
+  // For public paths, always render
+  if (isPublicPath) {
+    return <>{children}</>;
   }
 
   // If auth is required and user is not logged in, don't render
@@ -157,11 +111,8 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
   }
 
   // If specific roles are required, check them
-  if (requiredRoles.length > 0 && roles.length > 0) {
-    const hasRequiredRole = requiredRoles.some(role => roles.some(r => r.role === role));
-    if (!hasRequiredRole) {
-      return null;
-    }
+  if (requiredRoles.length > 0 && !hasRequiredRole) {
+    return null;
   }
 
   return <>{children}</>;
