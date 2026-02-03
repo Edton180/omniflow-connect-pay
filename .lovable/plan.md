@@ -1,135 +1,87 @@
 
-# OmniFlow v8.9.0 - Correção Definitiva de Autenticação + Design Nativo + APIs Atualizadas
+# Plano de Correção OmniFlow v8.9.1 - Correção Crítica
 
-## Diagnóstico Completo
+## Problemas Identificados
 
-### 1. Problema de Logout Automático (CRÍTICO)
+### 1. Super Admin Sem Role (CRÍTICO)
+O usuário `admin@admin.com` (ID: `020100a6-7dbb-4e65-aa8a-fb773565eac2`) não possui nenhum registro na tabela `user_roles`. Isso acontece porque o trigger `ensure_first_user_is_super_admin` só funciona para NOVOS usuários criados após a migration, mas o usuário existente não recebeu a role.
 
-**Causa Raiz Identificada:**
-O problema está em múltiplos lugares que causam conflito:
+**Resultado**: O sistema não reconhece o usuário como super_admin, não exibindo as funções administrativas.
 
-1. **useAuth.tsx - Race Condition**: O `onAuthStateChange` está chamando `fetchProfile` com `setTimeout(100)` que pode falhar e disparar logout inadvertidamente quando as queries do profile/roles retornam erro (RLS blocks, etc.)
+### 2. Botão "Sair" Não Funciona
+O `signOut` no `useAuth.tsx` está com problema de fluxo:
+- Chama `await supabase.auth.signOut()` mas o estado já foi limpo antes
+- O `window.location.href = '/auth'` pode ser interrompido por re-renders
+- Possível race condition entre estados React e navegação
 
-2. **AuthGuard.tsx - Verificações Agressivas**: 
-   - A cada mudança de rota, `checkedRef` é resetado e novas verificações de subscription são feitas
-   - Se qualquer query falhar (tenants, invoices), pode redirecionar para `/auth` ou `/payment-required`
-   - O estado `checking` causa re-renderização excessiva
+### 3. Sistema Travando e Demorando Carregar
+- Páginas como `BroadcastMessages` verificam `tenantId` e redirecionam super_admin sem tenant para dashboard
+- Múltiplas queries simultâneas sem tratamento adequado de loading
+- AuthGuard resetando `isReady` em cada mudança de rota (linha 84-89)
 
-3. **localStorage.clear() no signOut**: Quando acontece qualquer erro, o sistema limpa todo o localStorage, incluindo tokens de sessão válidos, causando logout
-
-4. **Múltiplos botões de signOut em várias páginas**: Existem 18+ arquivos com lógica de signOut duplicada, sem controle centralizado
-
-### 2. Design Atual vs Design Nativo
-
-**Problemas:**
-- Layout básico sem hierarquia visual clara
-- Sidebar sem animações suaves
-- Falta de indicadores de loading consistentes
-- Cards sem profundidade/elevação adequada
-- Ausência de transições entre páginas
-
-### 3. APIs Desatualizadas
-
-**Edge Functions com versões antigas:**
-- `telegram-webhook`: Deno 0.168.0 + Supabase-JS 2.7.1
-- `init-checkout`: Deno 0.168.0 + Supabase-JS 2.7.1
-- `stripe-webhook`: Deno 0.168.0
-- `mercadopago-webhook`: Deno 0.168.0
+### 4. Sobreposição de Elementos (Layout Mobile)
+Nas screenshots, o botão do menu mobile está sobrepondo o título "Painel de Controle". Isso é causado por:
+- O botão de menu fixo (`fixed top-4 left-4`) sobrepondo o conteúdo
+- Falta de padding-left no container principal para dispositivos móveis
 
 ---
 
 ## Plano de Implementação
 
-### FASE 1: Correção Definitiva de Autenticação (Prioridade Máxima)
+### FASE 1: Correção do Super Admin (Migração SQL)
 
-#### 1.1 Reescrever useAuth.tsx
-```typescript
-// Mudanças principais:
-1. Manter sessão em ref para evitar re-renders desnecessários
-2. Nunca fazer logout automático por erro de fetch
-3. Separar lógica de refresh de token
-4. Adicionar retry logic para fetchProfile
-5. Nunca limpar localStorage exceto em logout explícito
-6. Adicionar flag `isAuthenticating` para evitar race conditions
+**Ação**: Inserir manualmente a role `super_admin` para o usuário existente.
+
+```sql
+-- Inserir super_admin role para o usuário admin existente
+INSERT INTO public.user_roles (user_id, tenant_id, role)
+SELECT 
+  '020100a6-7dbb-4e65-aa8a-fb773565eac2',
+  NULL,
+  'super_admin'
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.user_roles 
+  WHERE user_id = '020100a6-7dbb-4e65-aa8a-fb773565eac2' 
+  AND role = 'super_admin'
+);
 ```
 
-#### 1.2 Simplificar AuthGuard.tsx
-```typescript
-// Mudanças principais:
-1. Remover verificação de subscription do AuthGuard (mover para página específica)
-2. Usar useMemo para evitar re-cálculos
-3. Remover checkedRef que causa inconsistências
-4. Adicionar cache de verificações por sessão
-5. Não redirecionar em caso de erro de fetch
-```
+### FASE 2: Correção do Logout (useAuth.tsx)
 
-#### 1.3 Criar SessionManager centralizado
-```typescript
-// Novo componente que gerencia:
-1. Refresh automático de token antes de expirar
-2. Detectar inatividade sem forçar logout
-3. Sincronizar estado entre abas
-4. Persistir estado de forma segura
-```
+**Problema**: O `signOut` atual mistura limpeza de estado com navegação, causando race conditions.
 
-### FASE 2: Design Nativo (App-like)
+**Correção**:
+1. Primeiro chamar `supabase.auth.signOut()`
+2. Usar `window.location.replace('/auth')` em vez de `window.location.href`
+3. Adicionar flag para evitar múltiplos cliques
+4. Não limpar estados manualmente antes do signOut
 
-#### 2.1 Atualizar index.css
-```css
-/* Adicionar:
-1. Variáveis para safe-area-inset (mobile)
-2. Transições suaves globais
-3. Skeleton loading padrão
-4. Focus states acessíveis
-5. Backdrop-blur para overlays
-6. Animações de entrada/saída
-*/
-```
+### FASE 3: Correção do AuthGuard (AuthGuard.tsx)
 
-#### 2.2 Melhorar AppLayout.tsx
-```typescript
-// Adicionar:
-1. Animação de transição entre páginas
-2. Safe area para dispositivos móveis
-3. Pull-to-refresh gesture
-4. Skeleton loading global
-5. Toast notifications posicionados
-```
+**Problema**: O `setIsReady(false)` na linha 84-89 causa re-verificações desnecessárias.
 
-#### 2.3 Redesenhar AppSidebar.tsx
-```typescript
-// Melhorias:
-1. Animação suave de collapse/expand
-2. Indicador de item ativo animado
-3. Agrupamento visual melhorado
-4. Mobile drawer com gestos
-5. Hover effects elegantes
-6. Tooltips quando colapsado
-```
+**Correção**:
+1. Remover o reset de `isReady` em mudança de rota
+2. Usar `useMemo` para calcular estados derivados
+3. Simplificar a lógica de verificação
 
-### FASE 3: Atualizar APIs de Comunicação
+### FASE 4: Correção do Layout Mobile (AppLayout.tsx)
 
-#### 3.1 telegram-webhook/index.ts
-- Atualizar para Deno 0.208.0 + Supabase-JS 2.74.0
-- Adicionar retry logic
-- Melhorar handling de erros
+**Problema**: Botão de menu sobrepõe o conteúdo.
 
-#### 3.2 Outros webhooks
-- Padronizar todas as Edge Functions
-- Usar `_shared/api-utils.ts` consistentemente
+**Correção**:
+1. Adicionar `pt-16` ou `pt-[72px]` no container principal para mobile
+2. Ajustar o z-index do header da sidebar
+3. Usar safe-area-insets corretamente
 
-### FASE 4: Atualizar APIs de Pagamento
+### FASE 5: Otimização de Páginas Lentas
 
-#### 4.1 init-checkout/index.ts
-- Atualizar versões
-- Melhorar handling de erros por gateway
+**Problema**: Páginas fazem muitas queries simultâneas.
 
-#### 4.2 stripe-webhook/index.ts
-- Atualizar para Deno 0.208.0
-
-#### 4.3 mercadopago-webhook/index.ts
-- Atualizar imports
-- Melhorar verificação de assinatura
+**Correção**:
+1. Adicionar loading states adequados
+2. Usar Suspense e lazy loading
+3. Otimizar queries com cache do React Query
 
 ---
 
@@ -137,61 +89,73 @@ O problema está em múltiplos lugares que causam conflito:
 
 | Arquivo | Mudança |
 |---------|---------|
-| `src/hooks/useAuth.tsx` | Reescrever com proteção contra logout |
-| `src/components/AuthGuard.tsx` | Simplificar e remover verificações agressivas |
-| `src/components/layout/AppLayout.tsx` | Adicionar design nativo |
-| `src/components/layout/AppSidebar.tsx` | Redesenhar com animações |
-| `src/index.css` | Adicionar estilos nativos |
-| `supabase/functions/telegram-webhook/index.ts` | Atualizar versões |
-| `supabase/functions/init-checkout/index.ts` | Atualizar versões |
-| `supabase/functions/stripe-webhook/index.ts` | Atualizar versões |
-| `supabase/functions/mercadopago-webhook/index.ts` | Atualizar versões |
+| Migração SQL | Inserir role super_admin para usuário existente |
+| `src/hooks/useAuth.tsx` | Corrigir função signOut |
+| `src/components/AuthGuard.tsx` | Remover reset de isReady em mudança de rota |
+| `src/components/layout/AppLayout.tsx` | Adicionar padding-top para mobile |
+| `src/components/layout/AppSidebar.tsx` | Ajustar z-index do botão de menu |
+| `src/pages/Dashboard.tsx` | Verificar fluxo de loading |
 
 ---
 
 ## Detalhes Técnicos
 
-### useAuth.tsx - Nova Implementação
+### useAuth.tsx - Nova Função signOut
 
 ```typescript
-// Princípios:
-1. Nunca chamar signOut() automaticamente por erro
-2. Usar AbortController para cancelar fetches em desmonte
-3. Retry com exponential backoff para fetchProfile
-4. Separar estados: isLoading, isAuthenticating, isRefreshing
-5. Manter última sessão válida em ref mesmo se fetch falhar
-6. Só limpar localStorage em signOut explícito pelo usuário
+const signOut = useCallback(async () => {
+  try {
+    // Sign out from Supabase FIRST
+    await supabase.auth.signOut();
+    
+    // Clear session cache
+    try {
+      localStorage.removeItem(SESSION_CACHE_KEY);
+    } catch (e) {}
+    
+    // Force full page reload to /auth
+    window.location.replace('/auth');
+  } catch (error) {
+    logger.error('Error signing out:', error);
+    // Force redirect anyway
+    window.location.replace('/auth');
+  }
+}, []);
 ```
 
-### AuthGuard.tsx - Nova Implementação
+### AuthGuard.tsx - Remover Reset Problemático
 
 ```typescript
-// Princípios:
-1. Apenas verificar autenticação, não subscription
-2. Cache verificações por 5 minutos
-3. Em caso de erro, assumir acesso permitido (fail-open)
-4. Usar Suspense para loading
-5. Não resetar estado em mudança de rota
+// REMOVER este useEffect:
+// useEffect(() => {
+//   if (!isPublicPath) {
+//     setIsReady(false);
+//   }
+// }, [location.pathname, isPublicPath]);
 ```
 
-### AppSidebar.tsx - Melhorias de Design
+### AppLayout.tsx - Padding Mobile
 
-```typescript
-// Adições:
-1. Framer Motion para animações
-2. Drawer para mobile com gestos
-3. Glassmorphism effect
-4. Active indicator pill animado
-5. Notification badges
-6. User avatar e quick actions
+```tsx
+<main className="flex-1 overflow-y-auto pt-16 md:pt-0">
+  {/* conteúdo */}
+</main>
 ```
 
 ---
 
 ## Resultado Esperado
 
-1. **Autenticação Estável**: Usuário permanece logado indefinidamente até fazer logout explícito
-2. **Design Nativo**: Interface com aparência de app nativo (iOS/Android)
-3. **APIs Atualizadas**: Todas as Edge Functions usando versões mais recentes
-4. **Zero Erros**: Sistema robusto com tratamento de erros adequado
-5. **Performance**: Menos re-renders e verificações desnecessárias
+1. **Super Admin Funcional**: Usuário `admin@admin.com` terá role `super_admin` e verá todas as funções administrativas
+2. **Logout Funcionando**: Botão "Sair" deslogará corretamente e redirecionará para `/auth`
+3. **Sistema Mais Rápido**: Menos re-renders e verificações redundantes
+4. **Layout Mobile Correto**: Sem sobreposição de elementos
+
+---
+
+## Atualização de Documentação
+
+Atualizar os seguintes documentos:
+- `CHANGELOG.md` - Adicionar v8.9.1 com correções
+- `TROUBLESHOOTING.md` - Adicionar seção sobre problemas de super_admin
+- `SUPER_ADMIN_SETUP.md` - Atualizar instruções para recuperação de conta
