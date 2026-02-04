@@ -35,6 +35,29 @@ Se você já criou uma conta anteriormente:
 3. Se foi o primeiro usuário cadastrado, você já é super_admin
 4. Todos os botões do painel agora funcionam corretamente
 
+### 🚨 Recuperação de Super Admin
+
+Se você não está vendo as funções de super_admin mesmo sendo o primeiro usuário:
+
+1. **Verifique se a role existe** executando no SQL Editor:
+   ```sql
+   SELECT * FROM user_roles WHERE role = 'super_admin';
+   ```
+
+2. **Se não existir**, insira manualmente:
+   ```sql
+   INSERT INTO user_roles (user_id, tenant_id, role)
+   SELECT id, NULL, 'super_admin'
+   FROM auth.users
+   WHERE email = 'SEU_EMAIL_AQUI'
+   AND NOT EXISTS (
+     SELECT 1 FROM user_roles 
+     WHERE user_id = auth.users.id AND role = 'super_admin'
+   );
+   ```
+
+3. **Faça logout e login novamente** para recarregar as roles
+
 ### 📝 Importante
 
 - ❌ Não existe mais a rota `/setup` separada

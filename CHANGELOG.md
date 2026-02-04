@@ -5,6 +5,46 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [8.9.1] - 2026-02-04
+
+### 🔧 Correção Crítica de Autenticação e Super Admin
+
+### 🐛 Corrigido
+- **Super Admin sem role**: Inserido manualmente role `super_admin` para usuário existente que não recebeu automaticamente
+- **Logout não funcionando**: Corrigido race condition no `signOut` - agora chama `supabase.auth.signOut()` primeiro e usa `window.location.replace()`
+- **Sistema travando/carregando lentamente**: Removido reset de `isReady` no AuthGuard que causava re-verificações desnecessárias em cada mudança de rota
+- **Sobreposição de elementos mobile**: Adicionado `pt-16 md:pt-0` no AppLayout para evitar botão de menu sobrepor conteúdo
+
+### 📚 Documentação
+- Atualizado TROUBLESHOOTING.md com seção sobre problemas de super_admin
+- Atualizado SUPER_ADMIN_SETUP.md com instruções de recuperação de conta
+
+---
+
+## [8.9.0] - 2026-02-03
+
+### 🚀 Autenticação Estável + Design Nativo + APIs Atualizadas
+
+### ✨ Adicionado
+- **Session refs**: Prevenção de re-renders desnecessários com refs
+- **Retry logic**: Exponential backoff para fetch de profile
+- **Framer Motion transitions**: Animações suaves entre páginas
+- **Mobile gestures**: Drawer com suporte a gestos na sidebar
+- **Glassmorphism UI**: Efeitos visuais modernos
+
+### 🔄 Alterado
+- `useAuth.tsx`: Nunca faz logout automático por erro de fetch
+- `AuthGuard.tsx`: Simplificado para apenas verificar autenticação
+- `AppLayout.tsx` e `AppSidebar.tsx`: Design nativo com animações
+- Edge Functions atualizadas para Deno 0.208.0 + Supabase-JS 2.74.0
+
+### 🐛 Corrigido
+- Race conditions no gerenciamento de sessão
+- Múltiplos re-renders no AuthGuard
+- Layout mobile com safe-area-insets
+
+---
+
 ## [8.6.0] - 2026-01-10
 
 ### 🚀 Consolidação e Melhorias Gerais

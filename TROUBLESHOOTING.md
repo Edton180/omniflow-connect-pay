@@ -1,4 +1,4 @@
-# 🔧 Guia de Troubleshooting - OmniFlow v8.3.0
+# 🔧 Guia de Troubleshooting - OmniFlow v8.9.1
 
 Guia completo para resolver problemas de instalação e operação do OmniFlow.
 
@@ -627,7 +627,81 @@ docker-compose logs -f
 
 ---
 
-## 🔄 Comandos de Manutenção v8.3.0
+## 🔐 Problemas de Super Admin
+
+### Funções de Super Admin Não Aparecem
+
+**Sintomas:**
+- Usuário que deveria ser super_admin não vê as opções administrativas
+- Dashboard mostra apenas funções de tenant normal
+- Botões de gerenciamento de tenants/usuários não aparecem
+
+**Diagnóstico:**
+
+```sql
+-- Verificar se o usuário tem a role super_admin
+SELECT ur.*, au.email 
+FROM user_roles ur 
+JOIN auth.users au ON ur.user_id = au.id 
+WHERE ur.role = 'super_admin';
+
+-- Se retornar vazio, o problema é confirmado
+```
+
+**Solução:**
+
+```sql
+-- Inserir role super_admin para o usuário
+INSERT INTO user_roles (user_id, tenant_id, role)
+SELECT id, NULL, 'super_admin'
+FROM auth.users
+WHERE email = 'SEU_EMAIL_AQUI'
+AND NOT EXISTS (
+  SELECT 1 FROM user_roles 
+  WHERE user_id = auth.users.id AND role = 'super_admin'
+);
+```
+
+**Após inserir:**
+1. Faça logout no sistema
+2. Faça login novamente
+3. As funções de super_admin devem aparecer
+
+### Botão "Sair" Não Funciona
+
+**Sintomas:**
+- Clicar em "Sair" não desloga
+- Página recarrega mas continua logado
+- Erro no console
+
+**Causa:** Race condition entre limpeza de estado e navegação.
+
+**Solução:** Atualizado na versão 8.9.1 - se ainda estiver ocorrendo:
+
+1. Limpar localStorage do navegador
+2. Acessar `/force-logout` diretamente
+3. Limpar cookies do site
+
+### Sistema Travando ao Carregar
+
+**Sintomas:**
+- Loading infinito
+- Sistema demora muito para carregar
+- Página fica em branco
+
+**Causas Comuns:**
+1. AuthGuard fazendo verificações excessivas
+2. Múltiplas queries simultâneas falhando
+3. RLS bloqueando queries necessárias
+
+**Solução:**
+1. Verificar logs do console (F12 → Console)
+2. Verificar logs das Edge Functions
+3. Acessar `/force-logout` e fazer login novamente
+
+---
+
+## 🔄 Comandos de Manutenção v8.9.1
 
 ```bash
 # Atualizar o sistema

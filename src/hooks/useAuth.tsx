@@ -252,29 +252,22 @@ export const useAuth = () => {
   // CRITICAL: Only clear storage on EXPLICIT user logout
   const signOut = useCallback(async () => {
     try {
-      // Clear refs first
-      sessionRef.current = null;
-      
-      // Clear state
-      setUser(null);
-      setSession(null);
-      setProfile(null);
-      setRoles([]);
-      
-      // Sign out from Supabase
+      // Sign out from Supabase FIRST - this is critical
       await supabase.auth.signOut();
       
-      // Only clear our session cache, not entire localStorage
+      // Clear session cache after sign out
       try {
         localStorage.removeItem(SESSION_CACHE_KEY);
-      } catch (e) {}
+      } catch (e) {
+        // Ignore localStorage errors
+      }
       
-      // Navigate to auth
-      window.location.href = '/auth';
+      // Use replace to prevent back-navigation issues
+      window.location.replace('/auth');
     } catch (error) {
       logger.error('Error signing out:', error);
-      // Force redirect anyway
-      window.location.href = '/auth';
+      // Force redirect anyway - even on error, redirect
+      window.location.replace('/auth');
     }
   }, []);
 
