@@ -3,21 +3,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe } from "lucide-react";
+import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BrandingPreview } from "@/components/branding/BrandingPreview";
 
 export default function Branding() {
   const { signOut, session } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [tenant, setTenant] = useState<any>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
+  const [faviconFile, setFaviconFile] = useState<File | null>(null);
+  const [faviconPreview, setFaviconPreview] = useState<string>("");
   const [formData, setFormData] = useState({
     name: "",
     primary_color: "#8B5CF6",
@@ -35,7 +39,6 @@ export default function Branding() {
 
   const loadTenantData = async () => {
     try {
-      // Verificar se é super admin
       const { data: isSuperAdmin } = await supabase
         .from("user_roles")
         .select("role")
@@ -43,29 +46,26 @@ export default function Branding() {
         .eq("role", "super_admin")
         .maybeSingle();
 
-      // Super admins podem personalizar a landing page settings ao invés de tenant
       if (isSuperAdmin) {
         toast({
           title: "Super Admin",
-          description: "Como super admin, você pode personalizar a landing page em vez de tenant específico",
+          description: "Redirecionando para editor da landing page",
         });
         navigate("/landing-page-editor");
         return;
       }
 
-      const { data: userRole, error: roleError} = await supabase
+      const { data: userRole } = await supabase
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", session?.user?.id)
         .maybeSingle();
 
-      if (roleError) throw roleError;
-
       if (!userRole?.tenant_id) {
         setLoading(false);
         toast({
           title: "Aviso",
-          description: "Você precisa estar associado a uma empresa para personalizar a marca",
+          description: "Você precisa estar associado a uma empresa",
           variant: "destructive",
         });
         return;
@@ -104,45 +104,44 @@ export default function Branding() {
     if (file) {
       setLogoFile(file);
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string);
-      };
+      reader.onloadend = () => setLogoPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleFaviconChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setFaviconFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setFaviconPreview(reader.result as string);
       reader.readAsDataURL(file);
     }
   };
 
   const uploadLogo = async () => {
     if (!logoFile || !tenant) return null;
-
     const fileExt = logoFile.name.split(".").pop();
     const fileName = `${tenant.id}/logo.${fileExt}`;
 
-    const { error: uploadError } = await supabase.storage
+    const { error } = await supabase.storage
       .from("tenant-logos")
       .upload(fileName, logoFile, { upsert: true });
 
-    if (uploadError) throw uploadError;
+    if (error) throw error;
 
-    const { data } = supabase.storage
-      .from("tenant-logos")
-      .getPublicUrl(fileName);
-
+    const { data } = supabase.storage.from("tenant-logos").getPublicUrl(fileName);
     return data.publicUrl;
   };
 
   const handleSave = async () => {
     if (!tenant) return;
-
-    setLoading(true);
+    setSaving(true);
     try {
       let logoUrl = tenant.logo_url;
-
       if (logoFile) {
         logoUrl = await uploadLogo();
       }
-
-      const oldDomain = tenant.custom_domain;
-      const newDomain = formData.custom_domain;
 
       const { error } = await supabase
         .from("tenants")
@@ -157,66 +156,19 @@ export default function Branding() {
 
       if (error) throw error;
 
-      // Se o domínio foi alterado, atualizar webhooks do Telegram automaticamente
-      if (oldDomain !== newDomain) {
-        try {
-          // Buscar canais Telegram do tenant
-          const { data: telegramChannels } = await supabase
-            .from("channels")
-            .select("id, config")
-            .eq("tenant_id", tenant.id)
-            .eq("type", "telegram")
-            .eq("status", "active");
-
-          if (telegramChannels && telegramChannels.length > 0) {
-            toast({
-              title: "Atualizando webhooks",
-              description: "Atualizando webhooks do Telegram com o novo domínio...",
-            });
-
-            // Atualizar webhook para cada canal Telegram
-            for (const channel of telegramChannels) {
-              const config = channel.config as any;
-              if (config?.bot_token) {
-                await supabase.functions.invoke("telegram-auto-webhook", {
-                  body: {
-                    botToken: config.bot_token,
-                    customDomain: newDomain,
-                  },
-                });
-              }
-            }
-
-            toast({
-              title: "Webhooks atualizados",
-              description: "Webhooks do Telegram atualizados com sucesso!",
-            });
-          }
-        } catch (webhookError: any) {
-          console.error("Error updating Telegram webhooks:", webhookError);
-          toast({
-            title: "Aviso",
-            description: "Configurações salvas, mas houve erro ao atualizar webhooks do Telegram.",
-            variant: "destructive",
-          });
-        }
-      }
-
       toast({
-        title: "Configurações salvas",
-        description: "Suas personalizações foram aplicadas com sucesso.",
+        title: "Sucesso",
+        description: "Configurações salvas com sucesso!",
       });
-
       loadTenantData();
     } catch (error: any) {
-      console.error("Error saving branding:", error);
       toast({
         title: "Erro ao salvar",
         description: error.message,
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -224,6 +176,25 @@ export default function Branding() {
     await signOut();
     navigate("/");
   };
+
+  const exportConfig = () => {
+    const config = JSON.stringify(formData, null, 2);
+    const blob = new Blob([config], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "branding-config.json";
+    a.click();
+    toast({ title: "Exportado", description: "Configuração exportada com sucesso" });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -233,7 +204,7 @@ export default function Branding() {
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-white shadow-glow">
+            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white">
               <Zap className="w-6 h-6" />
             </div>
             <div>
@@ -241,220 +212,198 @@ export default function Branding() {
               <p className="text-xs text-muted-foreground">Personalize sua plataforma</p>
             </div>
           </div>
-          <Button variant="outline" size="icon" onClick={handleSignOut}>
-            <LogOut className="h-4 w-4" />
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={exportConfig}>
+              <Download className="h-4 w-4 mr-1" />
+              Exportar
+            </Button>
+            <Button variant="outline" size="icon" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </header>
 
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2 text-gradient">Personalização de Marca</h2>
-          <p className="text-muted-foreground">
-            Configure a identidade visual da sua plataforma
-          </p>
-        </div>
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Editor */}
+          <div className="lg:col-span-2">
+            <Tabs defaultValue="branding" className="space-y-6">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="branding">
+                  <Palette className="w-4 h-4 mr-2" />
+                  Marca
+                </TabsTrigger>
+                <TabsTrigger value="colors">
+                  <Palette className="w-4 h-4 mr-2" />
+                  Cores
+                </TabsTrigger>
+                <TabsTrigger value="favicon">
+                  <Image className="w-4 h-4 mr-2" />
+                  Favicon
+                </TabsTrigger>
+                <TabsTrigger value="domain">
+                  <Globe className="w-4 h-4 mr-2" />
+                  Domínio
+                </TabsTrigger>
+              </TabsList>
 
-        <Tabs defaultValue="branding" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="branding">
-              <Palette className="w-4 h-4 mr-2" />
-              Marca
-            </TabsTrigger>
-            <TabsTrigger value="colors">
-              <Palette className="w-4 h-4 mr-2" />
-              Cores
-            </TabsTrigger>
-            <TabsTrigger value="domain">
-              <Globe className="w-4 h-4 mr-2" />
-              Domínio
-            </TabsTrigger>
-          </TabsList>
+              <TabsContent value="branding" className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Informações da Marca</CardTitle>
+                    <CardDescription>Nome e logo da sua plataforma</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Nome da Plataforma</Label>
+                      <Input
+                        id="name"
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        placeholder="Nome da sua empresa"
+                      />
+                    </div>
 
-          <TabsContent value="branding" className="space-y-6">
-            <Card className="gradient-card">
-              <CardHeader>
-                <CardTitle>Informações da Marca</CardTitle>
-                <CardDescription>Nome e logo da sua plataforma</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nome da Plataforma</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Nome da sua empresa"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Logo da Plataforma</Label>
-                  <div className="flex items-center gap-4">
-                    {logoPreview && (
-                      <div className="w-32 h-32 border-2 border-border rounded-lg overflow-hidden bg-card flex items-center justify-center">
-                        <img
-                          src={logoPreview}
-                          alt="Logo preview"
-                          className="max-w-full max-h-full object-contain"
-                        />
+                    <div className="space-y-2">
+                      <Label>Logo</Label>
+                      <div className="flex items-center gap-4">
+                        {logoPreview && (
+                          <div className="w-24 h-24 border rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+                            <img src={logoPreview} alt="Logo" className="max-w-full max-h-full object-contain" />
+                          </div>
+                        )}
+                        <div>
+                          <Label htmlFor="logo-upload" className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted">
+                            <Upload className="w-4 h-4" />
+                            {logoFile ? "Trocar Logo" : "Upload"}
+                          </Label>
+                          <Input id="logo-upload" type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
+                          <p className="text-xs text-muted-foreground mt-1">PNG, JPG ou SVG</p>
+                        </div>
                       </div>
-                    )}
-                    <div className="flex-1">
-                      <Label
-                        htmlFor="logo-upload"
-                        className="cursor-pointer inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2"
-                      >
-                        <Upload className="w-4 h-4 mr-2" />
-                        {logoFile ? "Trocar Logo" : "Upload Logo"}
-                      </Label>
-                      <Input
-                        id="logo-upload"
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleLogoChange}
-                      />
-                      <p className="text-xs text-muted-foreground mt-2">
-                        PNG, JPG ou SVG. Máximo 2MB.
-                      </p>
                     </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
-          <TabsContent value="colors" className="space-y-6">
-            <Card className="gradient-card">
-              <CardHeader>
-                <CardTitle>Paleta de Cores</CardTitle>
-                <CardDescription>Defina as cores da sua marca</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="primary_color">Cor Primária</Label>
-                    <div className="flex gap-2">
+              <TabsContent value="colors" className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Paleta de Cores</CardTitle>
+                    <CardDescription>Defina as cores da sua marca</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label>Cor Primária</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            type="color"
+                            value={formData.primary_color}
+                            onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
+                            className="w-16 h-10"
+                          />
+                          <Input
+                            value={formData.primary_color}
+                            onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
+                          />
+                        </div>
+                        <div className="h-16 rounded-lg" style={{ backgroundColor: formData.primary_color }} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Cor Secundária</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            type="color"
+                            value={formData.secondary_color}
+                            onChange={(e) => setFormData({ ...formData, secondary_color: e.target.value })}
+                            className="w-16 h-10"
+                          />
+                          <Input
+                            value={formData.secondary_color}
+                            onChange={(e) => setFormData({ ...formData, secondary_color: e.target.value })}
+                          />
+                        </div>
+                        <div className="h-16 rounded-lg" style={{ backgroundColor: formData.secondary_color }} />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="favicon" className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Favicon</CardTitle>
+                    <CardDescription>Ícone do navegador</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-center gap-4">
+                      {faviconPreview && (
+                        <div className="w-16 h-16 border rounded-lg flex items-center justify-center bg-muted">
+                          <img src={faviconPreview} alt="Favicon" className="w-8 h-8 object-contain" />
+                        </div>
+                      )}
+                      <div>
+                        <Label htmlFor="favicon-upload" className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted">
+                          <Upload className="w-4 h-4" />
+                          Upload Favicon
+                        </Label>
+                        <Input id="favicon-upload" type="file" accept="image/*" className="hidden" onChange={handleFaviconChange} />
+                        <p className="text-xs text-muted-foreground mt-1">Recomendado: 32x32 ou 64x64 pixels</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="domain" className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Domínio Personalizado</CardTitle>
+                    <CardDescription>Configure seu domínio próprio</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Seu Domínio</Label>
                       <Input
-                        id="primary_color"
-                        type="color"
-                        value={formData.primary_color}
-                        onChange={(e) =>
-                          setFormData({ ...formData, primary_color: e.target.value })
-                        }
-                        className="w-20 h-10"
-                      />
-                      <Input
-                        type="text"
-                        value={formData.primary_color}
-                        onChange={(e) =>
-                          setFormData({ ...formData, primary_color: e.target.value })
-                        }
-                        className="flex-1"
+                        value={formData.custom_domain}
+                        onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })}
+                        placeholder="seudominio.com.br"
                       />
                     </div>
-                    <div
-                      className="h-20 rounded-lg border-2 border-border"
-                      style={{ backgroundColor: formData.primary_color }}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="secondary_color">Cor Secundária</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="secondary_color"
-                        type="color"
-                        value={formData.secondary_color}
-                        onChange={(e) =>
-                          setFormData({ ...formData, secondary_color: e.target.value })
-                        }
-                        className="w-20 h-10"
-                      />
-                      <Input
-                        type="text"
-                        value={formData.secondary_color}
-                        onChange={(e) =>
-                          setFormData({ ...formData, secondary_color: e.target.value })
-                        }
-                        className="flex-1"
-                      />
+                    <div className="p-4 bg-muted rounded-lg">
+                      <h4 className="font-semibold flex items-center gap-2 mb-2">
+                        <Globe className="w-4 h-4" />
+                        Como configurar
+                      </h4>
+                      <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                        <li>Acesse o painel do seu provedor de domínio</li>
+                        <li>Adicione um registro CNAME apontando para nosso servidor</li>
+                        <li>Aguarde a propagação DNS (até 48h)</li>
+                      </ol>
                     </div>
-                    <div
-                      className="h-20 rounded-lg border-2 border-border"
-                      style={{ backgroundColor: formData.secondary_color }}
-                    />
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
 
-                <div className="p-4 bg-muted rounded-lg">
-                  <p className="text-sm text-muted-foreground mb-2">Preview:</p>
-                  <div className="flex gap-2">
-                    <Button style={{ backgroundColor: formData.primary_color }}>
-                      Botão Primário
-                    </Button>
-                    <Button
-                      variant="outline"
-                      style={{ borderColor: formData.secondary_color, color: formData.secondary_color }}
-                    >
-                      Botão Secundário
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+            <div className="flex justify-end gap-4 mt-6">
+              <Button variant="outline" onClick={() => navigate("/dashboard")}>Cancelar</Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                {saving ? "Salvando..." : "Salvar"}
+              </Button>
+            </div>
+          </div>
 
-          <TabsContent value="domain" className="space-y-6">
-            <Card className="gradient-card">
-              <CardHeader>
-                <CardTitle>Domínio Personalizado</CardTitle>
-                <CardDescription>Configure seu domínio próprio</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <Label htmlFor="custom_domain">Seu Domínio</Label>
-                  <Input
-                    id="custom_domain"
-                    value={formData.custom_domain}
-                    onChange={(e) =>
-                      setFormData({ ...formData, custom_domain: e.target.value })
-                    }
-                    placeholder="seudominio.com.br"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Ex: atendimento.suaempresa.com.br
-                  </p>
-                </div>
-
-                <div className="p-4 bg-accent/10 border border-accent/20 rounded-lg space-y-4">
-                  <h4 className="font-semibold flex items-center gap-2">
-                    <Globe className="w-4 h-4" />
-                    Como configurar seu domínio
-                  </h4>
-                  <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside">
-                    <li>Acesse o painel do seu provedor de domínio</li>
-                    <li>Adicione um registro A apontando para: 185.158.133.1</li>
-                    <li>Aguarde a propagação DNS (até 48 horas)</li>
-                    <li>O SSL será configurado automaticamente</li>
-                  </ol>
-                  <p className="text-xs text-muted-foreground">
-                    Para mais detalhes, consulte a documentação do Lovable sobre domínios personalizados.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-
-        <div className="flex justify-end gap-4 mt-8">
-          <Button variant="outline" onClick={() => navigate("/dashboard")}>
-            Cancelar
-          </Button>
-          <Button onClick={handleSave} disabled={loading}>
-            {loading ? "Salvando..." : "Salvar Alterações"}
-          </Button>
+          {/* Preview */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-24">
+              <BrandingPreview formData={formData} logoPreview={logoPreview} />
+            </div>
+          </div>
         </div>
       </div>
     </div>

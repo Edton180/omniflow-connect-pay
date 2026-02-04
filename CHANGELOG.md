@@ -1,5 +1,25 @@
 # Changelog
 
+## [8.9.2] - 2025-02-04
+
+### Added
+- Landing Page Editor: Real-time preview with desktop/mobile toggle
+- Branding: Live preview, favicon upload, export config feature
+- Broadcast: BroadcastStats and ContactSelector components
+- Tickets: TicketCard component with compact/default/detailed variants
+- useDebounce hook for performance optimization
+
+### Improved
+- Landing Page Editor reorganized to 5 tabs (Content, Features, CTA, Style, SEO)
+- Branding page with side-by-side preview
+- WhatsApp Templates with library and preview (v8.9.1)
+- All payment/channel Edge Functions updated to Deno 0.208.0 + Supabase-JS 2.74.0
+- Facebook/Instagram APIs updated to Graph API v24.0
+
+### Fixed
+- System reset now guarantees first user becomes super_admin
+- signup-user Edge Function for atomic user creation
+
 ## [8.9.2] - 2026-02-04
 
 ### Added
