@@ -1,12 +1,12 @@
 /**
  * Facebook Messenger & Instagram Message Sender
- * OmniFlow v8.5.0
+ * OmniFlow v8.9.2
  * 
- * Facebook Graph API v21.0
- * Documentation: https://developers.facebook.com/docs/messenger-platform/send-messages
+ * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
+ * Facebook Graph API v24.0
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -14,7 +14,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const GRAPH_API_VERSION = "v21.0";
+const GRAPH_API_VERSION = "v24.0";
 
 // Timeout helper for fetch requests
 const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 30000): Promise<Response> => {
@@ -69,20 +69,19 @@ serve(async (req) => {
     const { 
       recipientId, 
       message, 
-      platform = "facebook", // facebook or instagram
+      platform = "facebook",
       pageAccessToken,
       messageId,
-      // New advanced features
-      type = "text", // text, template, media, action
-      quickReplies, // Array of quick reply options
-      templateType, // button, generic, receipt, airline
-      buttons, // For button template
-      elements, // For generic template (carousel)
+      type = "text",
+      quickReplies,
+      templateType,
+      buttons,
+      elements,
       mediaUrl,
-      mediaType, // image, video, audio, file
-      action, // mark_seen, typing_on, typing_off
-      tag, // Message tag for sending outside 24h window
-      notificationType = "REGULAR", // REGULAR, SILENT_PUSH, NO_PUSH
+      mediaType,
+      action,
+      tag,
+      notificationType = "REGULAR",
     } = await req.json();
 
     console.log("📤 Facebook/Instagram message request:", { recipientId, platform, type, message });
@@ -149,7 +148,6 @@ serve(async (req) => {
     // Handle different message types
     switch (type) {
       case "action":
-        // Sender action (typing indicator, mark as read)
         messagePayload = {
           recipient: { id: recipientId },
           sender_action: action || "typing_on",
@@ -159,7 +157,6 @@ serve(async (req) => {
 
       case "template":
         if (templateType === "button") {
-          // Button template
           messagePayload.message = {
             attachment: {
               type: "template",
@@ -177,7 +174,6 @@ serve(async (req) => {
           };
           console.log("🔘 Sending button template");
         } else if (templateType === "generic") {
-          // Generic template (carousel)
           messagePayload.message = {
             attachment: {
               type: "template",
@@ -198,7 +194,6 @@ serve(async (req) => {
         break;
 
       case "media":
-        // Media message
         let attachmentType = mediaType === "file" ? "file" : mediaType;
         if (!["image", "video", "audio", "file"].includes(attachmentType)) {
           attachmentType = "file";
@@ -217,12 +212,10 @@ serve(async (req) => {
         break;
 
       default:
-        // Text message with optional quick replies
         messagePayload.message = {
           text: message,
         };
 
-        // Add quick replies if provided
         if (quickReplies && quickReplies.length > 0) {
           messagePayload.message.quick_replies = quickReplies.slice(0, 13).map((qr: QuickReply) => ({
             content_type: qr.content_type || "text",
@@ -236,10 +229,9 @@ serve(async (req) => {
         }
     }
 
-    // Determine endpoint based on platform - Updated to v21.0
     const endpoint = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages`;
 
-    console.log("🚀 Sending to Facebook/Instagram:", JSON.stringify(messagePayload, null, 2));
+    console.log("🚀 Sending to Facebook/Instagram:", JSON.stringify(messagePayload, null, 2).substring(0, 500));
 
     const response = await fetchWithTimeout(
       `${endpoint}?access_token=${accessToken}`,
@@ -248,7 +240,7 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(messagePayload),
       },
-      30000 // 30 second timeout
+      30000
     );
 
     const data = await response.json();
@@ -272,7 +264,7 @@ serve(async (req) => {
         .from("messages")
         .update({ 
           status: "sent",
-          telegram_message_id: parseInt(data.message_id) // Reusing field
+          telegram_message_id: parseInt(data.message_id)
         })
         .eq("id", messageId);
     }

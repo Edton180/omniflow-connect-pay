@@ -1,12 +1,20 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+/**
+ * Facebook Messenger & Instagram Webhook Handler
+ * OmniFlow v8.9.2
+ * 
+ * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
+ * Facebook Graph API v24.0
+ */
+
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const GRAPH_API_VERSION = "v21.0";
+const GRAPH_API_VERSION = "v24.0";
 
 // Helper function to download media from Facebook/Instagram
 async function downloadFacebookMedia(url: string, accessToken: string): Promise<{ buffer: ArrayBuffer; mimeType: string } | null> {
@@ -40,9 +48,12 @@ function getExtensionFromMimeType(mimeType: string): string {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/gif": "gif",
+    "image/webp": "webp",
     "video/mp4": "mp4",
+    "video/quicktime": "mov",
     "audio/mpeg": "mp3",
     "audio/aac": "aac",
+    "audio/ogg": "ogg",
   };
   return mimeMap[mimeType] || "bin";
 }
@@ -93,7 +104,7 @@ serve(async (req) => {
 
     // POST request - Process webhook
     const body = await req.json();
-    console.log("📨 Facebook webhook received:", JSON.stringify(body));
+    console.log("📨 Facebook webhook received:", JSON.stringify(body).substring(0, 500));
 
     if (body.entry) {
       for (const entry of body.entry) {
@@ -103,7 +114,6 @@ serve(async (req) => {
             if (event.message) {
               await processMessengerMessage(supabaseAdmin, event, "facebook");
             }
-            // Handle message delivery and read receipts
             if (event.delivery) {
               console.log("📬 Message delivered:", event.delivery.mids);
             }
@@ -113,13 +123,12 @@ serve(async (req) => {
           }
         }
 
-        // Process Instagram messages (Graph API v18.0 format)
+        // Process Instagram messages
         if (entry.changes) {
           for (const change of entry.changes) {
             if (change.field === "messages" && change.value) {
               await processInstagramMessage(supabaseAdmin, change.value);
             }
-            // Handle other Instagram events
             if (change.field === "comments") {
               console.log("💬 Instagram comment received:", change.value);
             }
@@ -138,12 +147,11 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error("❌ Error processing Facebook webhook:", error);
-    // ALWAYS return 200 OK to Meta to prevent retry loops
     return new Response(
       JSON.stringify({ received: true, error: error instanceof Error ? error.message : "Unknown error" }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,  // Changed from 500 to 200
+        status: 200,
       }
     );
   }
@@ -204,7 +212,6 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 
   if (existingContacts) {
     contact = existingContacts;
-    // Update contact info if profile picture changed
     if (profilePicture && contact.avatar_url !== profilePicture) {
       await supabaseAdmin
         .from("contacts")
@@ -295,7 +302,6 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
     if (attachment.type === "image" && attachment.payload?.url) {
       messageData.media_type = "image";
       
-      // Download and upload image
       if (accessToken) {
         const mediaResult = await downloadFacebookMedia(attachment.payload.url, accessToken);
         if (mediaResult) {
@@ -359,7 +365,6 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 }
 
 async function processInstagramMessage(supabaseAdmin: any, value: any) {
-  // Instagram messaging webhook format (Graph API v18.0)
   const senderId = value.sender?.id || value.from?.id;
   const messageText = value.message?.text || "";
   const attachments = value.message?.attachments || [];
@@ -485,7 +490,7 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
     });
   }
 
-  // Process Instagram attachments (stories, reels, posts, images)
+  // Process Instagram attachments
   for (const attachment of attachments) {
     const messageData: any = {
       ticket_id: ticket.id,
@@ -500,12 +505,11 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
     } else if (attachment.type === "video" || attachment.type === "reel") {
       messageData.media_type = "video";
       messageData.media_url = attachment.payload?.url;
+    } else if (attachment.type === "audio") {
+      messageData.media_type = "audio";
+      messageData.media_url = attachment.payload?.url;
     } else if (attachment.type === "share") {
-      // Shared post
-      messageData.content = `📤 Shared: ${attachment.payload?.url || "post"}`;
-    } else if (attachment.type === "ig_reel") {
-      messageData.media_type = "video";
-      messageData.content = "🎬 Instagram Reel";
+      messageData.content = `📎 Shared: ${attachment.payload?.url || "[Instagram post]"}`;
       messageData.media_url = attachment.payload?.url;
     }
 
