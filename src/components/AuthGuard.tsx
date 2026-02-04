@@ -81,12 +81,8 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
 
   }, [user, roles, loading, requireAuth, hasRequiredRole, navigate, location.pathname, isPublicPath, requiredRoles.length]);
 
-  // Reset ready state on path change
-  useEffect(() => {
-    if (!isPublicPath) {
-      setIsReady(false);
-    }
-  }, [location.pathname, isPublicPath]);
+  // NOTE: Removed reset of isReady on path change to prevent loading loops
+  // The state is now persistent across route changes for better UX
 
   // Show loading while auth is loading or checking
   if (loading || (!isReady && !isPublicPath)) {
