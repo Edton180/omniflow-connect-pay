@@ -1,12 +1,12 @@
 /**
  * Instagram Direct Message Sender
- * OmniFlow v8.5.0
+ * OmniFlow v8.9.2
  * 
- * Instagram Graph API v21.0
- * Documentation: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/direct-messages
+ * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
+ * Instagram Graph API v24.0
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -14,7 +14,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const GRAPH_API_VERSION = "v21.0";
+const GRAPH_API_VERSION = "v24.0";
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
 
 // Timeout helper
@@ -48,24 +48,17 @@ serve(async (req) => {
 
   try {
     const {
-      // Required
-      recipientId, // Instagram-scoped ID (IGSID)
+      recipientId,
       channelId,
-      // Message content
       message,
-      messageId, // Internal message ID for status tracking
-      // Message type
-      type = "text", // text, image, video, sticker, media_share
-      // Media
+      messageId,
+      type = "text",
       mediaUrl,
-      mediaType, // image, video
-      // Interactive
-      quickReplies, // Array of quick reply options
-      // Generic template
-      elements, // For generic template (carousel)
-      // Reaction
-      reactionType, // For sending reactions (love, haha, wow, sad, angry, like)
-      reactionMessageId, // Message to react to
+      mediaType,
+      quickReplies,
+      elements,
+      reactionType,
+      reactionMessageId,
     } = await req.json();
 
     console.log("📸 Instagram DM request:", { recipientId, type, channelId });
@@ -127,7 +120,6 @@ serve(async (req) => {
       case "text":
         messagePayload.message = { text: message || "" };
         
-        // Add quick replies if provided (max 13)
         if (quickReplies && quickReplies.length > 0) {
           messagePayload.message.quick_replies = quickReplies.slice(0, 13).map((qr: InstagramQuickReply) => ({
             content_type: "text",
@@ -167,7 +159,6 @@ serve(async (req) => {
         break;
 
       case "sticker":
-        // Instagram stickers are sent as images
         messagePayload.message = {
           attachment: {
             type: "image",
@@ -181,7 +172,6 @@ serve(async (req) => {
         break;
 
       case "generic_template":
-        // Generic template (carousel) - Max 10 elements
         messagePayload.message = {
           attachment: {
             type: "template",
@@ -209,7 +199,6 @@ serve(async (req) => {
         break;
 
       case "reaction":
-        // Send reaction to a message
         if (!reactionMessageId) {
           return new Response(
             JSON.stringify({ error: "reactionMessageId required for reaction type" }),
@@ -228,7 +217,6 @@ serve(async (req) => {
         break;
 
       case "media":
-        // Generic media based on mediaType
         const attachmentType = mediaType === "video" ? "video" : "image";
         messagePayload.message = {
           attachment: {
@@ -243,7 +231,6 @@ serve(async (req) => {
         break;
 
       default:
-        // Default to text
         messagePayload.message = { text: message || "Empty message" };
         console.log("💬 Sending text (default)");
     }
@@ -252,7 +239,7 @@ serve(async (req) => {
     const endpoint = `${GRAPH_API_BASE}/${igUserId}/messages`;
     
     console.log(`🚀 Sending to Instagram API: ${endpoint}`);
-    console.log("📦 Payload:", JSON.stringify(messagePayload, null, 2));
+    console.log("📦 Payload:", JSON.stringify(messagePayload, null, 2).substring(0, 500));
 
     const response = await fetchWithTimeout(
       `${endpoint}?access_token=${accessToken}`,
@@ -290,7 +277,7 @@ serve(async (req) => {
         .from("messages")
         .update({
           status: "sent",
-          telegram_message_id: parseInt(data.message_id) || null, // Reusing field
+          telegram_message_id: parseInt(data.message_id) || null,
         })
         .eq("id", messageId);
     }

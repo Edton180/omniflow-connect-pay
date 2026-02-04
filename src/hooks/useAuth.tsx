@@ -202,43 +202,93 @@ export const useAuth = () => {
   }, [fetchProfile]);
 
   const signUp = async (email: string, password: string, fullName: string) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/`,
-        data: {
+    try {
+      // Use the robust signup-user edge function
+      const { data: functionData, error: functionError } = await supabase.functions.invoke('signup-user', {
+        body: {
+          email,
+          password,
           full_name: fullName,
         },
-      },
-    });
+      });
 
-    // If signup successful and user is confirmed, check if they should be super_admin
-    if (data.user && !error) {
-      try {
-        // Check if any super_admin exists
-        const { data: existingSuperAdmin } = await supabase
-          .from('user_roles')
-          .select('id')
-          .eq('role', 'super_admin')
-          .maybeSingle();
-
-        // If no super_admin exists, make this user the super_admin
-        if (!existingSuperAdmin) {
-          await supabase.from('user_roles').insert({
-            user_id: data.user.id,
-            tenant_id: null,
-            role: 'super_admin'
-          });
-          
-          logger.info('First user registered as super_admin');
-        }
-      } catch (roleError) {
-        logger.error('Error assigning super_admin role:', roleError);
+      if (functionError) {
+        logger.error('Signup function error:', functionError);
+        return { 
+          data: null, 
+          error: { message: functionError.message || 'Failed to create account' } as any 
+        };
       }
-    }
 
-    return { data, error };
+      if (!functionData?.success) {
+        return { 
+          data: null, 
+          error: { message: functionData?.error || 'Failed to create account' } as any 
+        };
+      }
+
+      // If we got a session back, set it
+      if (functionData.session) {
+        setSession(functionData.session);
+        setUser(functionData.user);
+        
+        // Fetch profile in background
+        if (functionData.user?.id) {
+          setTimeout(() => fetchProfile(functionData.user.id), 100);
+        }
+      }
+
+      // Show special message for super_admin
+      if (functionData.is_super_admin) {
+        logger.info('🎉 First user registered as super_admin');
+      }
+
+      return { 
+        data: { 
+          user: functionData.user, 
+          session: functionData.session 
+        }, 
+        error: null 
+      };
+    } catch (error: any) {
+      logger.error('Signup error:', error);
+      
+      // Fallback to regular signup if edge function fails
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            full_name: fullName,
+          },
+        },
+      });
+
+      // If signup successful, check if first user for super_admin
+      if (data?.user && !authError) {
+        try {
+          const { data: existingSuperAdmin } = await supabase
+            .from('user_roles')
+            .select('id')
+            .eq('role', 'super_admin')
+            .maybeSingle();
+
+          if (!existingSuperAdmin) {
+            await supabase.from('user_roles').insert({
+              user_id: data.user.id,
+              tenant_id: null,
+              role: 'super_admin'
+            });
+            logger.info('First user registered as super_admin (fallback)');
+          }
+        } catch (roleError) {
+          logger.error('Error assigning super_admin role:', roleError);
+        }
+      }
+
+      return { data, error: authError };
+    }
   };
 
   const signIn = async (email: string, password: string) => {

@@ -1,4 +1,11 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+/**
+ * PayPal Payment Webhook Handler
+ * OmniFlow v8.9.2
+ * 
+ * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
+ */
+
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -53,11 +60,10 @@ serve(async (req) => {
         );
         if (!isValid) {
           console.error('❌ Invalid PayPal signature');
-          return successResponse(); // Still return 200
+          return successResponse();
         }
       } catch (verifyError: any) {
         console.warn('⚠️ Signature verification failed:', verifyError.message);
-        // Continue processing anyway for development
       }
     }
 
@@ -92,7 +98,6 @@ serve(async (req) => {
     return successResponse();
   } catch (error: any) {
     console.error('❌ PayPal webhook error:', error.message);
-    // Always return 200 to prevent retry loops
     return successResponse();
   }
 });
@@ -121,7 +126,7 @@ async function verifyPayPalSignature(req: Request, event: any, webhookId: string
     const mode = Deno.env.get('PAYPAL_MODE') || 'sandbox';
     const baseUrl = mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
 
-    // Get access token with timeout
+    // Get access token
     const authResponse = await fetch(`${baseUrl}/v1/oauth2/token`, {
       method: 'POST',
       headers: {

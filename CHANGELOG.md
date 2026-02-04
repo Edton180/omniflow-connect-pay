@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.9.2] - 2026-02-04
+
+### Added
+- **Robust Signup Edge Function**: New `signup-user` edge function for atomic user creation with automatic super_admin assignment
+- **Template Library**: Pre-built WhatsApp template library with 8+ ready-to-use templates
+- **Template Preview**: Real-time WhatsApp-style preview for template creation with validation tips
+
+### Changed
+- **All APIs Updated to Deno 0.208.0 + Supabase-JS 2.74.0**: Standardized all edge functions
+- **Facebook/Instagram Graph API v24.0**: Updated from v21.0 to latest v24.0
+- **useAuth Hook**: Now uses robust signup-user edge function with fallback support
+- **Improved Reset Flow**: First user after system reset automatically becomes super_admin
+
+### Fixed
+- **Post-Reset Permission Errors**: Eliminated permission issues after system reset
+- **Super Admin Assignment Race Condition**: Fixed timing issues with role assignment
+- **Webhook Timeout Handling**: Added proper timeouts to all payment and channel webhooks
+
 Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),

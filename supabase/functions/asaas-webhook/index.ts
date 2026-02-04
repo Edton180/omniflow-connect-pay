@@ -1,4 +1,11 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+/**
+ * ASAAS Payment Webhook Handler
+ * OmniFlow v8.9.2
+ * 
+ * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
+ */
+
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
@@ -35,7 +42,6 @@ serve(async (req) => {
     const webhookToken = Deno.env.get('ASAAS_WEBHOOK_TOKEN');
     if (webhookToken && asaasToken && asaasToken !== webhookToken) {
       console.error('❌ Invalid ASAAS webhook token');
-      // Still return 200 to prevent retries
       return successResponse();
     }
 
@@ -87,7 +93,6 @@ serve(async (req) => {
     return successResponse();
   } catch (error: any) {
     console.error('❌ ASAAS webhook error:', error.message);
-    // Always return 200 to prevent retry loops
     return successResponse();
   }
 });
