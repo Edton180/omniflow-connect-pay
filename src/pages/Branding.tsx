@@ -3,21 +3,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandingPreview } from "@/components/branding/BrandingPreview";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function Branding() {
-  const { signOut, session } = useAuth();
+  const { signOut, session, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tenant, setTenant] = useState<any>(null);
+  const [noTenant, setNoTenant] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -31,43 +33,29 @@ export default function Branding() {
 
   useEffect(() => {
     if (session?.user) {
+      // Super Admin deve usar o Landing Page Editor
+      if (isSuperAdmin) {
+        navigate("/landing-page-editor");
+        return;
+      }
       loadTenantData();
     } else {
       setLoading(false);
     }
-  }, [session]);
+  }, [session, isSuperAdmin, navigate]);
 
   const loadTenantData = async () => {
     try {
-      const { data: isSuperAdmin } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", session?.user?.id)
-        .eq("role", "super_admin")
-        .maybeSingle();
-
-      if (isSuperAdmin) {
-        toast({
-          title: "Super Admin",
-          description: "Redirecionando para editor da landing page",
-        });
-        navigate("/landing-page-editor");
-        return;
-      }
-
       const { data: userRole } = await supabase
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", session?.user?.id)
+        .not("tenant_id", "is", null)
         .maybeSingle();
 
       if (!userRole?.tenant_id) {
         setLoading(false);
-        toast({
-          title: "Aviso",
-          description: "Você precisa estar associado a uma empresa",
-          variant: "destructive",
-        });
+        setNoTenant(true);
         return;
       }
 
@@ -187,6 +175,37 @@ export default function Branding() {
     a.click();
     toast({ title: "Exportado", description: "Configuração exportada com sucesso" });
   };
+
+  // Exibir mensagem para usuários sem tenant
+  if (noTenant) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card sticky top-0 z-50">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div>
+                <h1 className="text-xl font-bold">Marca Branca</h1>
+                <p className="text-xs text-muted-foreground">Personalize sua plataforma</p>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="container mx-auto px-4 py-8">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Acesso Restrito</AlertTitle>
+            <AlertDescription>
+              Você precisa estar associado a uma empresa para acessar a configuração de marca branca.
+              Entre em contato com o administrador do sistema.
+            </AlertDescription>
+          </Alert>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
