@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter } from "lucide-react";
+import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download } from "lucide-react";
 import { ContactDialog } from "./ContactDialog";
+import { ContactImportDialog } from "./ContactImportDialog";
 import { useAuth } from "@/hooks/useAuth";
 import {
   AlertDialog,
@@ -25,7 +26,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat";
 
 export const ContactList = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, roles, isSuperAdmin } = useAuth();
   const { toast } = useToast();
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,14 +36,19 @@ export const ContactList = () => {
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<any>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   const fetchContacts = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("contacts")
         .select("*")
         .order("name");
+ 
+      // Super Admin vê todos os contatos
+      // Usuário normal é filtrado automaticamente por RLS
+      const { data, error } = await query;
 
       if (error) throw error;
       setContacts(data || []);
@@ -131,30 +137,27 @@ export const ContactList = () => {
     }
   };
 
+  const getTenantId = async (): Promise<string | null> => {
+    const role = roles.find(r => r.tenant_id);
+    return role?.tenant_id || null;
+  };
+
   const handleViewConversation = async (contact: any, e: React.MouseEvent) => {
     e.stopPropagation();
     
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", user?.id)
-        .maybeSingle();
-
-      if (!userRole?.tenant_id) {
-        toast({
-          title: "Erro",
-          description: "Tenant não encontrado",
-          variant: "destructive",
-        });
-        return;
+      let tenantId = await getTenantId();
+      
+      // Se super admin, usar o tenant do contato
+      if (isSuperAdmin && contact.tenant_id) {
+        tenantId = contact.tenant_id;
       }
 
       const { data: existingTicket } = await supabase
         .from("tickets")
         .select("*")
         .eq("contact_id", contact.id)
-        .eq("tenant_id", userRole.tenant_id)
+        .eq("tenant_id", tenantId)
         .in("status", ["open", "pending"])
         .maybeSingle();
 
@@ -180,19 +183,11 @@ export const ContactList = () => {
     e.stopPropagation();
 
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", user?.id)
-        .maybeSingle();
-
-      if (!userRole?.tenant_id) {
-        toast({
-          title: "Erro",
-          description: "Tenant não encontrado",
-          variant: "destructive",
-        });
-        return;
+      let tenantId = await getTenantId();
+      
+      // Se super admin, usar o tenant do contato
+      if (isSuperAdmin && contact.tenant_id) {
+        tenantId = contact.tenant_id;
       }
 
       const channel = contact.metadata?.telegram_chat_id ? "telegram" : 
@@ -202,7 +197,7 @@ export const ContactList = () => {
         .from("tickets")
         .insert({
           contact_id: contact.id,
-          tenant_id: userRole.tenant_id,
+          tenant_id: tenantId,
           channel: channel,
           status: "open",
           priority: "medium",
@@ -238,6 +233,28 @@ export const ContactList = () => {
     return matchesSearch && matchesChannel;
   });
 
+  const exportContacts = () => {
+    const csvContent = [
+      ["Nome", "Telefone", "Email", "Tags", "Canal"].join(","),
+      ...filteredContacts.map(c => [
+        `"${c.name || ''}"`,
+        `"${c.phone || ''}"`,
+        `"${c.email || ''}"`,
+        `"${c.tags?.join(';') || ''}"`,
+        `"${getContactChannel(c)}"`,
+      ].join(","))
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `contatos_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    
+    toast({ title: "Exportado", description: `${filteredContacts.length} contatos exportados` });
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4 flex-wrap">
@@ -265,6 +282,16 @@ export const ContactList = () => {
             <SelectItem value="webchat">🌐 WebChat</SelectItem>
           </SelectContent>
         </Select>
+        
+        <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+          <Upload className="mr-2 h-4 w-4" />
+          Importar
+        </Button>
+        
+        <Button variant="outline" onClick={exportContacts} disabled={filteredContacts.length === 0}>
+          <Download className="mr-2 h-4 w-4" />
+          Exportar
+        </Button>
         
         <Button onClick={handleCreate}>
           <Plus className="mr-2 h-4 w-4" />
@@ -395,6 +422,12 @@ export const ContactList = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ContactImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onSuccess={fetchContacts}
+      />
     </div>
   );
 };
