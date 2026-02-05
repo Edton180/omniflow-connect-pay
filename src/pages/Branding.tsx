@@ -188,6 +188,37 @@ export default function Branding() {
     toast({ title: "Exportado", description: "Configuração exportada com sucesso" });
   };
 
+  // Exibir mensagem para usuários sem tenant
+  if (noTenant) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card sticky top-0 z-50">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div>
+                <h1 className="text-xl font-bold">Marca Branca</h1>
+                <p className="text-xs text-muted-foreground">Personalize sua plataforma</p>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="container mx-auto px-4 py-8">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Acesso Restrito</AlertTitle>
+            <AlertDescription>
+              Você precisa estar associado a uma empresa para acessar a configuração de marca branca.
+              Entre em contato com o administrador do sistema.
+            </AlertDescription>
+          </Alert>
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
