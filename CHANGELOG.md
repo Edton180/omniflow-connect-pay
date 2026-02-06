@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.9.3] - 2026-02-06
+
+### Fixed
+- **Super Admin Tenant Access**: All pages now use `useTenantAccess` hook with tenant selector for Super Admin
+- **Sidebar Flickering**: Removed complex `AnimatePresence` animations causing re-render issues
+- **Logout Issues**: Added protection against multiple simultaneous sign-out attempts
+- **WhatsApp Templates**: Now works for Super Admin with tenant selection
+- **WebChat Setup**: Added tenant selector for Super Admin access
+- **Queues Management**: Fixed tenant access for creating/editing queues
+- **Ticket Kanban**: Added tenant selector and proper access control
+- **Broadcast Channels**: Expanded to support all channels (telegram, whatsapp, waba, facebook, instagram, webchat, email)
+
+### Added
+- `TenantSelector` component for consistent tenant selection UI
+- Improved `useTenantAccess` hook with localStorage persistence for Super Admin
+- Better error handling for tenant-restricted pages
+
+
 ## [8.9.2] - 2025-02-04
 
 ### Added

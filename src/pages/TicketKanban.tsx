@@ -2,13 +2,15 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, User, MessageCircle, Clock, LogOut } from "lucide-react";
+import { ArrowLeft, User, Clock, LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -21,19 +23,20 @@ const STATUS_COLUMNS = [
 export default function TicketKanban() {
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const { toast } = useToast();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user?.id) {
+    if (tenantId) {
       loadTickets();
     }
-  }, [user?.id]);
+  }, [tenantId]);
 
   // Realtime subscription
   useEffect(() => {
-    if (!user?.id) return;
+    if (!tenantId) return;
     
     const channel = supabase
       .channel('tickets-kanban-changes')
@@ -44,8 +47,7 @@ export default function TicketKanban() {
           schema: 'public',
           table: 'tickets'
         },
-        (payload) => {
-          console.log('🔄 Ticket change:', payload);
+        () => {
           loadTickets();
         }
       )
@@ -54,19 +56,11 @@ export default function TicketKanban() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [tenantId]);
 
   const loadTickets = async () => {
     try {
-      if (!user?.id) return;
-
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (!userRole?.tenant_id) return;
+      if (!tenantId) return;
 
       const { data, error } = await supabase
         .from("tickets")
@@ -76,7 +70,7 @@ export default function TicketKanban() {
           queue:queues(id, name, color),
           assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)
         `)
-        .eq("tenant_id", userRole.tenant_id)
+        .eq("tenant_id", tenantId)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -99,7 +93,6 @@ export default function TicketKanban() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/');
   };
 
   const getTicketsByStatus = (status: string) => {
@@ -150,6 +143,28 @@ export default function TicketKanban() {
     }
   };
 
+  if (tenantLoading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <h2 className="text-xl font-bold mb-2">Acesso Restrito</h2>
+          <p className="text-muted-foreground">Você não tem permissão para acessar esta página.</p>
+          <Button onClick={() => navigate("/dashboard")} className="mt-4">
+            Voltar ao Dashboard
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
@@ -161,6 +176,13 @@ export default function TicketKanban() {
           <h1 className="text-lg font-bold">Kanban de Atendimentos</h1>
         </div>
         <div className="flex items-center gap-2">
+          {isSuperAdmin && tenants.length > 0 && (
+            <TenantSelector
+              tenants={tenants}
+              value={tenantId}
+              onChange={setSelectedTenantId}
+            />
+          )}
           <ThemeToggle />
           <Button variant="outline" size="icon" onClick={handleSignOut}>
             <LogOut className="h-4 w-4" />
@@ -170,100 +192,106 @@ export default function TicketKanban() {
 
       {/* Kanban Board */}
       <div className="flex-1 overflow-x-auto p-4">
-        <div className="flex gap-4 h-full min-w-max">
-          {STATUS_COLUMNS.map((column) => {
-            const columnTickets = getTicketsByStatus(column.id);
-            
-            return (
-              <div
-                key={column.id}
-                className="flex-1 min-w-[320px] flex flex-col"
-                onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(e, column.id)}
-              >
-                {/* Column Header */}
-                <div className="bg-card rounded-t-lg border-t border-x p-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className={`h-3 w-3 rounded-full ${column.color}`} />
-                    <h3 className="font-semibold">{column.label}</h3>
-                  </div>
-                  <Badge variant="secondary">{columnTickets.length}</Badge>
-                </div>
-
-                {/* Column Content */}
-                <div className="flex-1 bg-muted/30 rounded-b-lg border-b border-x p-2 overflow-y-auto space-y-2">
-                  {columnTickets.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-                      Nenhum ticket
+        {loading ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : (
+          <div className="flex gap-4 h-full min-w-max">
+            {STATUS_COLUMNS.map((column) => {
+              const columnTickets = getTicketsByStatus(column.id);
+              
+              return (
+                <div
+                  key={column.id}
+                  className="flex-1 min-w-[320px] flex flex-col"
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDrop(e, column.id)}
+                >
+                  {/* Column Header */}
+                  <div className="bg-card rounded-t-lg border-t border-x p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className={`h-3 w-3 rounded-full ${column.color}`} />
+                      <h3 className="font-semibold">{column.label}</h3>
                     </div>
-                  ) : (
-                    columnTickets.map((ticket) => (
-                      <Card
-                        key={ticket.id}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, ticket.id)}
-                        onClick={() => handleTicketClick(ticket)}
-                        className="cursor-pointer hover:shadow-lg transition-all hover:scale-[1.02] bg-card"
-                      >
-                        <CardContent className="p-3">
-                          <div className="flex items-start gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={ticket.contact?.avatar_url} />
-                              <AvatarFallback>
-                                <User className="h-5 w-5" />
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <h4 className="font-semibold text-sm truncate">
-                                  {ticket.contact?.name}
-                                </h4>
-                                {ticket.channel && (
-                                  <Badge variant="outline" className="text-xs shrink-0">
-                                    {ticket.channel}
+                    <Badge variant="secondary">{columnTickets.length}</Badge>
+                  </div>
+
+                  {/* Column Content */}
+                  <div className="flex-1 bg-muted/30 rounded-b-lg border-b border-x p-2 overflow-y-auto space-y-2">
+                    {columnTickets.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+                        Nenhum ticket
+                      </div>
+                    ) : (
+                      columnTickets.map((ticket) => (
+                        <Card
+                          key={ticket.id}
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, ticket.id)}
+                          onClick={() => handleTicketClick(ticket)}
+                          className="cursor-pointer hover:shadow-lg transition-all hover:scale-[1.02] bg-card"
+                        >
+                          <CardContent className="p-3">
+                            <div className="flex items-start gap-3">
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={ticket.contact?.avatar_url} />
+                                <AvatarFallback>
+                                  <User className="h-5 w-5" />
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2">
+                                  <h4 className="font-semibold text-sm truncate">
+                                    {ticket.contact?.name}
+                                  </h4>
+                                  {ticket.channel && (
+                                    <Badge variant="outline" className="text-xs shrink-0">
+                                      {ticket.channel}
+                                    </Badge>
+                                  )}
+                                </div>
+                                
+                                {ticket.last_message && (
+                                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                                    {ticket.last_message}
+                                  </p>
+                                )}
+
+                                <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                                  <Clock className="h-3 w-3" />
+                                  <span>
+                                    {formatDistanceToNow(new Date(ticket.created_at), {
+                                      addSuffix: true,
+                                      locale: ptBR,
+                                    })}
+                                  </span>
+                                </div>
+
+                                {ticket.queue && (
+                                  <Badge variant="secondary" className="mt-2 text-xs">
+                                    {ticket.queue.name}
                                   </Badge>
                                 )}
+
+                                {ticket.assigned_user && (
+                                  <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                                    <User className="h-3 w-3" />
+                                    <span>{ticket.assigned_user.full_name}</span>
+                                  </div>
+                                )}
                               </div>
-                              
-                              {ticket.last_message && (
-                                <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-                                  {ticket.last_message}
-                                </p>
-                              )}
-
-                              <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                                <Clock className="h-3 w-3" />
-                                <span>
-                                  {formatDistanceToNow(new Date(ticket.created_at), {
-                                    addSuffix: true,
-                                    locale: ptBR,
-                                  })}
-                                </span>
-                              </div>
-
-                              {ticket.queue && (
-                                <Badge variant="secondary" className="mt-2 text-xs">
-                                  {ticket.queue.name}
-                                </Badge>
-                              )}
-
-                              {ticket.assigned_user && (
-                                <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-                                  <User className="h-3 w-3" />
-                                  <span>{ticket.assigned_user.full_name}</span>
-                                </div>
-                              )}
                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))
-                  )}
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

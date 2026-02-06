@@ -5,20 +5,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, LogOut, Globe, Copy, Check } from "lucide-react";
+import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { useServerDetection } from "@/hooks/useServerDetection";
 
 export default function WebChatSetup() {
   const navigate = useNavigate();
-  const { signOut, user } = useAuth();
+  const { signOut } = useAuth();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [tenantId, setTenantId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { domain, channelCode, loading: detecting } = useServerDetection(tenantId || undefined);
   
@@ -31,27 +33,10 @@ export default function WebChatSetup() {
   });
 
   useEffect(() => {
-    loadTenantInfo();
-  }, [user]);
-
-  const loadTenantInfo = async () => {
-    try {
-      if (!user?.id) return;
-
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (userRole?.tenant_id) {
-        setTenantId(userRole.tenant_id);
-        loadSettings(userRole.tenant_id);
-      }
-    } catch (error: any) {
-      console.error("Error loading tenant info:", error);
+    if (tenantId) {
+      loadSettings(tenantId);
     }
-  };
+  }, [tenantId]);
 
   const loadSettings = async (tid: string) => {
     try {
@@ -164,8 +149,29 @@ export default function WebChatSetup() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate("/");
   };
+
+  if (tenantLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <h2 className="text-xl font-bold mb-2">Acesso Restrito</h2>
+          <p className="text-muted-foreground">Você não tem permissão para acessar esta página.</p>
+          <Button onClick={() => navigate("/dashboard")} className="mt-4">
+            Voltar ao Dashboard
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -183,7 +189,14 @@ export default function WebChatSetup() {
               <p className="text-xs text-foreground/60">Configure o chat para seu site</p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            {isSuperAdmin && tenants.length > 0 && (
+              <TenantSelector
+                tenants={tenants}
+                value={tenantId}
+                onChange={setSelectedTenantId}
+              />
+            )}
             <ThemeToggle />
             <Button variant="outline" size="icon" onClick={handleSignOut}>
               <LogOut className="h-4 w-4" />

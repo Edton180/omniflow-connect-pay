@@ -180,7 +180,7 @@ export default function BroadcastMessages() {
       .select("id, name, type, status")
       .eq("tenant_id", tid)
       .eq("status", "active")
-      .in("type", ["telegram", "whatsapp", "waba"]);
+      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email"]);
 
     if (error) throw error;
     setChannels(data || []);
