@@ -1,365 +1,289 @@
 
-# OmniFlow v8.9.2 - Correções e Melhorias Abrangentes
+# OmniFlow v8.9.3 - Correção Crítica de Erros e Melhorias Abrangentes
 
-## Visão Geral
+## Diagnóstico Completo
 
-Este plano aborda 7 áreas críticas de melhoria para garantir estabilidade total após resets, fluidez do sistema, e atualizações de APIs.
+Após análise detalhada do código, banco de dados e políticas RLS, identifiquei os seguintes problemas:
 
 ---
 
-## FASE 1: Correção do Sistema de Reset e Primeiro Usuário Super Admin
+## PROBLEMA 1: Templates WhatsApp Não Abre
 
-### Problema Atual
-A função `ensure_first_user_is_super_admin` funciona corretamente para novos usuários, mas há inconsistências após reset:
-1. A função trigger só dispara quando um `profile` é criado
-2. Se o perfil é criado antes da tabela `user_roles` estar limpa, pode falhar
-3. O hook `useAuth.tsx` já implementa lógica de fallback, mas pode ter race conditions
+**Causa**: A página `WhatsAppTemplates.tsx` usa `profile?.tenant_id` para buscar canais (linha 112-125), mas o Super Admin não tem `tenant_id` no profile - ele tem `tenant_id: null`.
 
-### Solução
+**Solução**: Implementar o hook `useTenantAccess` para permitir que o Super Admin selecione um tenant antes de gerenciar templates.
 
-**1.1 Criar nova Edge Function `signup-user` robusta**
+---
 
-Criar uma Edge Function dedicada para registro que garanta:
-- Criação atômica de auth user + profile + role
-- Verificação explícita de super_admin existente
-- Tratamento de erros sem corromper dados
+## PROBLEMA 2: WebChat Não Funciona
 
-```typescript
-// supabase/functions/signup-user/index.ts
-- Receber email, password, full_name
-- Verificar se existe super_admin em user_roles
-- Criar usuário via supabase.auth.admin.createUser
-- Criar profile
-- Se não houver super_admin, atribuir role super_admin
-- Retornar sucesso com indicação de role
-```
+**Causas**:
+1. A função `loadTenantInfo` em `WebChatSetup.tsx` busca apenas `user_roles.tenant_id` (linha 41-46), que é null para super_admin
+2. Se `tenantId` é null, o embed code não é gerado e as configurações não são carregadas
 
-**1.2 Melhorar função SQL existente**
+**Solução**: Adicionar seletor de tenant para Super Admin, similar ao CRM.
 
-Adicionar verificações extras para evitar conflitos:
+---
 
+## PROBLEMA 3: Disparo em Massa e Menus Bloqueados
+
+**Causa**: `BroadcastMessages.tsx` verifica `profile?.tenant_id` (linha 111-129) e redireciona para dashboard se não encontrar tenant. O mesmo ocorre em outras páginas.
+
+**Solução**: Usar `useTenantAccess` hook consistentemente em todas as páginas que requerem tenant_id.
+
+---
+
+## PROBLEMA 4: Menu Lateral Piscando/Travando
+
+**Causa**: O `AppSidebar.tsx` usa `AnimatePresence` com `layoutId="activeIndicator"` que causa re-renders excessivos quando há mudança de rota rápida.
+
+**Solução**: 
+- Remover `layoutId` do indicador ativo
+- Simplificar animações
+- Adicionar `key` estável nos NavLinks
+
+---
+
+## PROBLEMA 5: Visualizações de Tickets Não Atualizadas
+
+**Causa**: Os componentes `TicketKanban.tsx` e `TicketList.tsx` verificam `userRole?.tenant_id` e retornam se for null (linhas 63-69 do Kanban).
+
+**Solução**: 
+- Implementar `useTenantAccess` para permitir seleção de tenant
+- Usar o novo `TicketCard.tsx` criado anteriormente
+
+---
+
+## PROBLEMA 6: Disparo em Massa Limitado a Alguns Canais
+
+**Causa**: `BroadcastMessages.tsx` linha 176-186 filtra apenas canais `telegram`, `whatsapp`, `waba`.
+
+**Solução**: Incluir todos os canais suportados: `webchat`, `facebook`, `instagram`, `email`.
+
+---
+
+## PROBLEMA 7: Erro "Não Associado a Empresa" Após Associação
+
+**Causa**: O hook `useTenantAccess` busca `tenant_id` de `roles`, mas muitas páginas buscam direto do `profile.tenant_id` que pode estar desatualizado.
+
+**Análise do `has_tenant_access`**:
 ```sql
-CREATE OR REPLACE FUNCTION public.ensure_first_user_is_super_admin()
-RETURNS TRIGGER AS $$
-DECLARE
-  super_admin_exists BOOLEAN;
-  role_already_assigned BOOLEAN;
-BEGIN
-  -- Verificar se este usuário já tem alguma role
-  SELECT EXISTS (
-    SELECT 1 FROM public.user_roles WHERE user_id = NEW.id
-  ) INTO role_already_assigned;
-  
-  IF role_already_assigned THEN
-    RETURN NEW;
-  END IF;
-
-  -- Verificar se já existe algum super_admin
-  SELECT EXISTS (
-    SELECT 1 FROM public.user_roles WHERE role = 'super_admin'
-  ) INTO super_admin_exists;
-  
-  -- Se não existe super_admin, fazer este o primeiro
-  IF NOT super_admin_exists THEN
-    INSERT INTO public.user_roles (user_id, role, tenant_id)
-    VALUES (NEW.id, 'super_admin', NULL)
-    ON CONFLICT (user_id, role) DO NOTHING;
-  END IF;
-  
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+SELECT EXISTS (
+  SELECT 1 FROM user_roles ur
+  WHERE ur.user_id = _user_id AND ur.tenant_id = _tenant_id
+) OR has_role(_user_id, 'super_admin')
 ```
 
-**1.3 Atualizar páginas de Reset**
+O problema: quando `_tenant_id` é NULL, a função verifica se existe user_role com tenant_id = NULL, que não existe para usuários normais.
 
-- `SystemReset.tsx` e `EmergencyReset.tsx`: Adicionar verificação pós-reset que confirma limpeza completa
-- Garantir que após reset, o sistema esteja em "estado limpo"
+**Solução**: As páginas devem usar o `useTenantAccess` hook que já trata corretamente o acesso.
 
 ---
 
-## FASE 2: Atualização das APIs de Canais
+## PROBLEMA 8: Não Consigo Criar Filas
 
-### Edge Functions a Atualizar (Deno 0.208.0 + Supabase-JS 2.74.0)
+**Causa**: `QueueDialog.tsx` usa `profile?.tenant_id` (linha 63), que é null para Super Admin.
 
-| Edge Function | Versão Atual | Mudanças |
-|--------------|--------------|----------|
-| `facebook-webhook` | 0.168.0 | Atualizar imports, Graph API v24.0 |
-| `send-facebook-message` | Verificar | Atualizar para Graph API v24.0 |
-| `send-instagram-message` | Verificar | Atualizar para Graph API v24.0 |
-| `send-telegram-message` | Verificar | Já atualizado |
-| `send-telegram-media` | Verificar | Sincronizar versões |
-| `webchat-webhook` | Verificar | Padronizar |
-| `twilio-webhook` | Verificar | Padronizar |
-| `send-twilio-message` | Verificar | Padronizar |
-
-### Padrão de Atualização
-
-```typescript
-// Cabeçalho padrão para todas as Edge Functions
-import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-```
+**Solução**: Adicionar seletor de tenant para Super Admin no QueueDialog.
 
 ---
 
-## FASE 3: Atualização das APIs de Pagamento (Gateways)
+## PROBLEMA 9: Menus & Roteamento Não Funciona
 
-### Edge Functions a Atualizar
+**Causa**: A tabela `channel_menus` tem políticas RLS que usam:
+```sql
+channel_id IN (
+  SELECT id FROM channels 
+  WHERE has_tenant_access(auth.uid(), tenant_id)...
+)
+```
+Isso funciona, mas se `selectedMenu` não carregar, o componente não mostra erro claro.
 
-| Edge Function | Versão Atual | Status |
-|--------------|--------------|--------|
-| `asaas-webhook` | 0.168.0 | Atualizar para 0.208.0 |
-| `paypal-webhook` | 0.168.0 | Atualizar para 0.208.0 |
-| `stripe-webhook` | 0.208.0 | ✅ Já atualizado |
-| `mercadopago-webhook` | 0.208.0 | ✅ Já atualizado |
-| `init-checkout` | 0.208.0 | ✅ Já atualizado |
-| `process-invoice-payment` | Verificar | Padronizar |
-
-### Melhorias nos Gateways
-
-1. **Adicionar retry logic** para falhas de rede
-2. **Melhorar logs** para debugging
-3. **Padronizar tratamento de erros** com mensagens claras
-4. **Adicionar timeout configurável** em todas as chamadas
+**Solução**: Adicionar tratamento de erro melhor e verificar se o canal existe antes de criar menus.
 
 ---
 
-## FASE 4: Melhorar Templates WhatsApp
+## PROBLEMA 10: Canais Aparecem Desconectados
 
-### Melhorias na Página `WhatsAppTemplates.tsx`
+**Causa**: O status "connected" é determinado por `channel.status === "active"`. Quando um canal é criado, o status inicial é "inactive".
 
-1. **Adicionar preview em tempo real** do template
-2. **Validação de campos** antes de enviar
-3. **Suporte a mais tipos de componentes** (catálogos, produtos)
-4. **Melhorar UX com skeleton loading**
-5. **Adicionar tutorial inline** sobre boas práticas
-
-### Nova funcionalidade: Biblioteca de Templates
-
-```typescript
-// Adicionar templates prontos para copiar
-const TEMPLATE_LIBRARY = [
-  {
-    name: "Confirmação de Pedido",
-    category: "UTILITY",
-    body: "Olá {{1}}! Seu pedido #{{2}} foi confirmado...",
-    variables: ["nome", "numero_pedido"]
-  },
-  // ... mais templates
-];
-```
+**Solução**: 
+- Criar função de verificação de conexão para cada tipo de canal
+- Atualizar status automaticamente após teste de conexão bem-sucedido
 
 ---
 
-## FASE 5: Melhorar Landing Page Editor
+## PROBLEMA 11: Logout Às Vezes Não Funciona
 
-### Problemas Atuais
+**Causa**: O `signOut` atual pode ter race conditions entre limpar estados e redirecionar.
 
-1. Interface com muitas abas (10 abas)
-2. Não há preview em tempo real
-3. Campos de SEO são básicos
-
-### Melhorias
-
-**5.1 Reorganizar Interface**
-
+**Análise do código atual**:
 ```typescript
-// Reduzir para 5 seções principais:
-const SECTIONS = [
-  "Conteúdo",      // Hero, Stats, Features, Benefits, Testimonials
-  "CTA & Footer",  // CTA e Footer unificados
-  "Cores & Estilo", // Colors e visual
-  "Links",          // Social, Support, Legal
-  "SEO & Meta"      // SEO unificado
-];
+const signOut = useCallback(async () => {
+  try {
+    await supabase.auth.signOut();
+    localStorage.removeItem(SESSION_CACHE_KEY);
+    window.location.replace('/auth');
+  } catch (error) {
+    window.location.replace('/auth');
+  }
+}, []);
 ```
 
-**5.2 Adicionar Preview em Tempo Real**
-
-- Split view com editor à esquerda e preview à direita
-- Preview responsivo (desktop/mobile toggle)
-
-**5.3 Upload de Imagens Direto**
-
-- Integrar com Supabase Storage para upload de logo/hero
-- Drag & drop support
+**Solução**: Adicionar um pequeno delay antes do redirect e garantir que o signOut não seja chamado múltiplas vezes.
 
 ---
 
-## FASE 6: Melhorar Fluidez do Sistema
+## PROBLEMA 12: Importação de Contatos com Canais
 
-### Problemas Identificados
+**Causa**: O `ContactImportDialog.tsx` criado anteriormente não identifica canais compatíveis.
 
-1. Múltiplas queries simultâneas causando lentidão
-2. Re-renders desnecessários em componentes
-3. Falta de loading states consistentes
-
-### Soluções
-
-**6.1 Otimizar Queries com React Query**
-
-```typescript
-// Adicionar staleTime e cacheTime para reduzir refetches
-const { data } = useQuery({
-  queryKey: ["stats"],
-  queryFn: fetchStats,
-  staleTime: 5 * 60 * 1000, // 5 minutos
-  cacheTime: 10 * 60 * 1000, // 10 minutos
-});
-```
-
-**6.2 Lazy Loading de Componentes Pesados**
-
-```typescript
-// Dashboard components
-const TicketsChart = lazy(() => import("./TicketsChart"));
-const ChannelStats = lazy(() => import("./ChannelStats"));
-
-// Usar Suspense
-<Suspense fallback={<ChartSkeleton />}>
-  <TicketsChart />
-</Suspense>
-```
-
-**6.3 Skeleton Loading Consistente**
-
-- Padronizar skeletons em todas as páginas
-- Usar os componentes já existentes em `src/components/skeletons/`
-
-**6.4 Debounce em Inputs de Busca**
-
-```typescript
-const debouncedSearch = useDebouncedValue(searchTerm, 300);
-```
+**Solução**: Ao importar, verificar:
+- Se tem `phone` → compatível com WhatsApp, Twilio, Telegram (se tiver chat_id)
+- Se tem `email` → compatível com Email
+- Se tem `metadata.webchat_session_id` → compatível com WebChat
+- Se tem `metadata.telegram_chat_id` → compatível com Telegram
+- Se tem `metadata.facebook_psid` → compatível com Facebook/Instagram
 
 ---
 
-## FASE 7: Melhorar Marca Branca (White Label)
+## Plano de Implementação
 
-### Melhorias na Página `Branding.tsx`
+### FASE 1: Correção de Acesso do Super Admin (CRÍTICO)
 
-**7.1 Adicionar mais opções de personalização**
+**1.1 Atualizar `useTenantAccess.tsx`**
+- Adicionar lógica mais robusta para Super Admin
+- Garantir que sempre retorne um tenant válido selecionável
 
-- Favicon upload
-- Email templates personalizados
-- Footer customizado
+**1.2 Aplicar hook em páginas críticas:**
+- `WhatsAppTemplates.tsx`
+- `WebChatSetup.tsx`
+- `BroadcastMessages.tsx`
+- `Queues.tsx` / `QueueDialog.tsx`
+- `TicketKanban.tsx`
+- `TicketsImproved.tsx`
 
-**7.2 Preview em tempo real**
+### FASE 2: Correção do Menu Lateral
 
-- Mostrar como ficará o dashboard com as cores escolhidas
+**2.1 Simplificar `AppSidebar.tsx`**
+- Remover `layoutId` que causa conflitos
+- Usar `key` baseada em `pathname` ao invés de animação complexa
+- Reduzir número de `AnimatePresence` aninhados
 
-**7.3 Exportar/Importar configurações**
+### FASE 3: Expandir Disparo em Massa
 
-```typescript
-// Permitir salvar configuração como JSON
-const exportBranding = () => {
-  const config = JSON.stringify(formData, null, 2);
-  downloadAsFile(config, "branding-config.json");
-};
-```
+**3.1 Atualizar `BroadcastMessages.tsx`**
+- Incluir todos os canais na query de canais
+- Adicionar edge functions de envio para cada canal
+- Melhorar filtro de contatos por canal compatível
 
-**7.4 Integração com Landing Page**
+### FASE 4: Corrigir Status de Conexão de Canais
 
-- Sincronizar cores do branding com landing page automaticamente
+**4.1 Criar função de teste de conexão por tipo**
+- Telegram: Verificar bot token via getMe
+- WhatsApp: Verificar phone_number_id válido
+- Facebook/Instagram: Verificar access_token
+- WebChat: Sempre ativo se configurado
+
+**4.2 Atualizar status após configuração**
+
+### FASE 5: Melhorar Logout
+
+**5.1 Adicionar proteção contra múltiplos cliques**
+**5.2 Garantir limpeza completa antes de redirect**
+
+### FASE 6: Contatos com Canais Compatíveis
+
+**6.1 Atualizar `ContactImportDialog.tsx`**
+- Detectar canais durante importação
+- Mostrar badges de canais no `ContactList.tsx`
 
 ---
 
-## Arquivos a Criar/Modificar
-
-### Novos Arquivos
-
-| Arquivo | Descrição |
-|---------|-----------|
-| `supabase/functions/signup-user/index.ts` | Edge Function para registro seguro |
-
-### Arquivos a Modificar
+## Arquivos a Modificar
 
 | Arquivo | Mudanças |
 |---------|----------|
-| `src/hooks/useAuth.tsx` | Usar `signup-user` edge function |
-| `src/pages/Auth.tsx` | Integrar com nova edge function |
-| `src/pages/WhatsAppTemplates.tsx` | Melhorar UX e adicionar preview |
-| `src/pages/LandingPageEditor.tsx` | Reorganizar e adicionar preview |
-| `src/pages/Branding.tsx` | Adicionar mais opções |
-| `src/components/admin/SuperAdminDashboard.tsx` | Otimizar queries |
-| `supabase/functions/asaas-webhook/index.ts` | Atualizar Deno 0.208.0 |
-| `supabase/functions/paypal-webhook/index.ts` | Atualizar Deno 0.208.0 |
-| `supabase/functions/facebook-webhook/index.ts` | Atualizar Graph API v24.0 |
-| `supabase/functions/send-facebook-message/index.ts` | Atualizar Graph API v24.0 |
-| `supabase/functions/send-instagram-message/index.ts` | Atualizar Graph API v24.0 |
-
-### Documentação a Atualizar
-
-| Arquivo | Mudanças |
-|---------|----------|
-| `CHANGELOG.md` | Adicionar v8.9.2 |
-| `TROUBLESHOOTING.md` | Adicionar seções de reset |
-| `SUPER_ADMIN_SETUP.md` | Atualizar instruções |
-
----
-
-## Detalhes Técnicos
-
-### Edge Function signup-user
-
-```typescript
-serve(async (req) => {
-  // 1. Verificar se é POST
-  // 2. Parse body (email, password, full_name)
-  // 3. Verificar se existe super_admin
-  // 4. Criar usuário com supabase.auth.admin.createUser
-  // 5. Criar profile
-  // 6. Se não houver super_admin, criar role
-  // 7. Retornar sucesso com user_id e is_super_admin flag
-});
-```
-
-### Otimização de Queries
-
-```typescript
-// SuperAdminDashboard.tsx
-// Substituir Promise.all individual por uma única query agregada
-const { data: stats } = await supabase.rpc('get_admin_dashboard_stats');
-
-// Criar função SQL:
-CREATE OR REPLACE FUNCTION get_admin_dashboard_stats()
-RETURNS JSON AS $$
-  SELECT json_build_object(
-    'total_tenants', (SELECT COUNT(*) FROM tenants),
-    'total_users', (SELECT COUNT(*) FROM profiles),
-    'active_tickets', (SELECT COUNT(*) FROM tickets WHERE status = 'open'),
-    ...
-  );
-$$ LANGUAGE SQL SECURITY DEFINER;
-```
+| `src/hooks/useTenantAccess.tsx` | Melhorar lógica de seleção para Super Admin |
+| `src/pages/WhatsAppTemplates.tsx` | Usar useTenantAccess |
+| `src/pages/WebChatSetup.tsx` | Usar useTenantAccess |
+| `src/pages/BroadcastMessages.tsx` | Usar useTenantAccess + expandir canais |
+| `src/pages/Queues.tsx` | Usar useTenantAccess |
+| `src/components/queues/QueueDialog.tsx` | Adicionar seletor de tenant |
+| `src/pages/TicketKanban.tsx` | Usar useTenantAccess |
+| `src/pages/TicketsImproved.tsx` | Usar useTenantAccess |
+| `src/components/layout/AppSidebar.tsx` | Simplificar animações |
+| `src/hooks/useAuth.tsx` | Melhorar signOut |
+| `src/components/contacts/ContactList.tsx` | Mostrar canais compatíveis |
+| `src/components/contacts/ContactImportDialog.tsx` | Detectar canais na importação |
+| `src/components/channels/ChannelCard.tsx` | Adicionar teste de conexão |
 
 ---
 
 ## Resultado Esperado
 
-1. **Reset Perfeito**: Após reset, primeiro usuário é automaticamente super_admin sem erros
-2. **APIs Atualizadas**: Todas as Edge Functions usando Deno 0.208.0 + Supabase-JS 2.74.0
-3. **Templates WhatsApp**: Interface melhorada com preview e validação
-4. **Landing Page**: Editor mais intuitivo com preview em tempo real
-5. **Sistema Fluido**: Menos re-renders, loading states consistentes
-6. **Marca Branca**: Mais opções de personalização com preview
+1. **Super Admin acessa TUDO**: Todas as páginas funcionam com seletor de tenant
+2. **Templates WhatsApp**: Abre e funciona corretamente
+3. **WebChat**: Configuração funcional com embed code
+4. **Disparo em Massa**: Todos os canais disponíveis
+5. **Menu Lateral**: Sem travamentos ou piscadas
+6. **Tickets**: Todas as visualizações funcionando
+7. **Filas**: Criação e edição funcionando
+8. **Menus de Canal**: Configuração funcionando
+9. **Canais**: Status de conexão correto
+10. **Logout**: Sempre funciona na primeira tentativa
+11. **Contatos**: Mostram canais compatíveis para iniciar conversa
 
 ---
 
-## Ordem de Implementação
+## Detalhes Técnicos
 
-1. Criar `signup-user` Edge Function (crítico para reset)
-2. Atualizar `useAuth.tsx` para usar nova function
-3. Atualizar webhooks de pagamento (asaas, paypal)
-4. Atualizar webhooks de canais (facebook, instagram)
-5. Melhorar `WhatsAppTemplates.tsx`
-6. Melhorar `LandingPageEditor.tsx`
-7. Melhorar `Branding.tsx`
-8. Otimizar queries do dashboard
-9. Atualizar documentação
+### Hook useTenantAccess Melhorado
+
+```typescript
+export function useTenantAccess(): TenantAccessState {
+  // Se Super Admin sem tenant específico selecionado
+  // - Carregar lista de tenants
+  // - Permitir seleção
+  // - Manter seleção em localStorage
+  
+  // Se usuário normal
+  // - Usar tenant_id da role
+  // - Não mostrar seletor
+}
+```
+
+### Padrão de Uso nas Páginas
+
+```typescript
+const { tenantId, tenants, isSuperAdmin, setSelectedTenantId } = useTenantAccess();
+
+// Renderizar seletor de tenant se Super Admin
+{isSuperAdmin && tenants.length > 0 && (
+  <TenantSelector 
+    tenants={tenants} 
+    value={tenantId} 
+    onChange={setSelectedTenantId} 
+  />
+)}
+
+// Usar tenantId nas queries
+const { data } = useQuery({
+  queryKey: ["data", tenantId],
+  queryFn: () => fetchData(tenantId),
+  enabled: !!tenantId,
+});
+```
+
+### Sidebar Simplificado
+
+```typescript
+// Remover layoutId e simplificar
+<NavLink to={item.href} className={cn(...)}>
+  {isActive && (
+    <div className="absolute inset-0 bg-white/20 rounded-xl" />
+  )}
+  <item.icon className="h-5 w-5" />
+  {!collapsed && <span>{t(item.titleKey)}</span>}
+</NavLink>
+```
