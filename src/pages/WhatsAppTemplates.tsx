@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,7 +19,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Plus, RefreshCw, Trash2, FileText, CheckCircle, XCircle, Clock, 
   AlertCircle, Copy, ExternalLink, Info, Send, Image, Video, 
-  FileIcon, MessageSquare, Phone, Link, Eye
+  FileIcon, MessageSquare, Phone, Link, Eye, Loader2
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
@@ -82,7 +83,7 @@ const languageLabels: Record<string, string> = {
 };
 
 export default function WhatsAppTemplates() {
-  const { profile } = useAuth();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedChannel, setSelectedChannel] = useState<string>("");
@@ -109,19 +110,20 @@ export default function WhatsAppTemplates() {
 
   // Buscar canais WhatsApp
   const { data: channels, isLoading: isLoadingChannels } = useQuery({
-    queryKey: ["whatsapp-channels", profile?.tenant_id],
+    queryKey: ["whatsapp-channels", tenantId],
     queryFn: async () => {
+      if (!tenantId) return [];
       const { data, error } = await supabase
         .from("channels")
         .select("*")
-        .eq("tenant_id", profile?.tenant_id)
+        .eq("tenant_id", tenantId)
         .in("type", ["whatsapp", "waba"])
         .eq("status", "active");
 
       if (error) throw error;
       return data;
     },
-    enabled: !!profile?.tenant_id,
+    enabled: !!tenantId,
   });
 
   // Buscar templates locais
