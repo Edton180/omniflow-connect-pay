@@ -336,17 +336,34 @@ export default function WhatsAppTemplates() {
     return buttons?.buttons || [];
   };
 
+  if (tenantLoading) {
+    return (
+      <AppLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold">Templates WhatsApp</h1>
             <p className="text-muted-foreground">
               Gerencie templates de mensagens do WhatsApp Business API
             </p>
           </div>
+          {isSuperAdmin && tenants.length > 0 && (
+            <TenantSelector
+              tenants={tenants}
+              value={tenantId}
+              onChange={setSelectedTenantId}
+            />
+          )}
         </div>
 
         {/* Info Alert */}
