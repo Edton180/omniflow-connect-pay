@@ -28,6 +28,7 @@ export const useAuth = () => {
   const fetchingRef = useRef(false);
   const sessionRef = useRef<Session | null>(null);
   const lastFetchRef = useRef<number>(0);
+  const signingOutRef = useRef(false);
   
   // Retry configuration
   const MAX_RETRIES = 3;
@@ -299,18 +300,34 @@ export const useAuth = () => {
     return { data, error };
   };
 
-  // CRITICAL: Only clear storage on EXPLICIT user logout
+  // CRITICAL: Only clear storage on EXPLICIT user logout with protection
   const signOut = useCallback(async () => {
+    // Prevent multiple simultaneous sign-out attempts
+    if (signingOutRef.current) {
+      return;
+    }
+    
+    signingOutRef.current = true;
+    
     try {
-      // Sign out from Supabase FIRST - this is critical
-      await supabase.auth.signOut();
+      // Clear local state first
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      setRoles([]);
       
-      // Clear session cache after sign out
+      // Clear session cache
       try {
         localStorage.removeItem(SESSION_CACHE_KEY);
       } catch (e) {
         // Ignore localStorage errors
       }
+      
+      // Sign out from Supabase
+      await supabase.auth.signOut();
+      
+      // Small delay to ensure state is cleared
+      await new Promise(resolve => setTimeout(resolve, 100));
       
       // Use replace to prevent back-navigation issues
       window.location.replace('/auth');
@@ -318,6 +335,8 @@ export const useAuth = () => {
       logger.error('Error signing out:', error);
       // Force redirect anyway - even on error, redirect
       window.location.replace('/auth');
+    } finally {
+      signingOutRef.current = false;
     }
   }, []);
 

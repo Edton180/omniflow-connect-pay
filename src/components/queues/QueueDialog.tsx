@@ -7,19 +7,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 
 interface QueueDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   queue?: any;
+  tenantId?: string | null;
   onSuccess: () => void;
 }
 
-export const QueueDialog = ({ open, onOpenChange, queue, onSuccess }: QueueDialogProps) => {
+export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: QueueDialogProps) => {
   const { toast } = useToast();
-  const { profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -54,12 +53,22 @@ export const QueueDialog = ({ open, onOpenChange, queue, onSuccess }: QueueDialo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!tenantId) {
+      toast({
+        title: "Erro",
+        description: "Nenhuma empresa selecionada",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
       const dataToSave = {
         ...formData,
-        tenant_id: profile?.tenant_id,
+        tenant_id: tenantId,
       };
 
       if (queue) {
@@ -181,7 +190,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, onSuccess }: QueueDialo
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || !tenantId}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {queue ? "Atualizar" : "Criar"}
             </Button>

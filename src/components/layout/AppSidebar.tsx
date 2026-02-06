@@ -16,10 +16,8 @@ import {
   LogOut,
   Zap,
   ChevronLeft,
-  ChevronRight,
   TrendingUp,
   Building2,
-  Kanban,
   Activity,
   Shield,
   Keyboard,
@@ -38,14 +36,13 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useBranding } from "@/hooks/useBranding";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { motion, AnimatePresence } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface NavItem {
@@ -87,7 +84,7 @@ const superAdminItems: NavItem[] = [
   { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: ["super_admin"] },
   { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Globe, roles: ["super_admin"] },
   { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: ["super_admin"] },
-  { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Kanban, roles: ["super_admin"] },
+  { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: ["super_admin"] },
   { titleKey: "navigation.globalAI", href: "/admin/ai-config", icon: Bot, roles: ["super_admin"] },
   { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: ["super_admin"] },
   { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: ["super_admin"] },
@@ -104,43 +101,26 @@ const superAdminItems: NavItem[] = [
   { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
 ];
 
-// NavLink component with animation
-function AnimatedNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed: boolean; isActive: boolean }) {
+// Simple NavLink without complex animations to prevent flickering
+function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed: boolean; isActive: boolean }) {
   const { t } = useLanguage();
   
   const content = (
     <NavLink
       to={item.href}
       className={cn(
-        "relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200",
+        "relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors duration-150",
         isActive
-          ? "text-white font-medium"
+          ? "bg-white/20 text-white font-medium"
           : "hover:bg-white/10 text-primary-foreground/80 hover:text-white"
       )}
     >
-      {/* Active indicator */}
-      {isActive && (
-        <motion.div
-          layoutId="activeIndicator"
-          className="absolute inset-0 bg-white/20 rounded-xl"
-          initial={false}
-          transition={{ type: "spring", stiffness: 500, damping: 35 }}
-        />
+      <item.icon className="h-5 w-5 flex-shrink-0" />
+      {!collapsed && (
+        <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+          {t(item.titleKey)}
+        </span>
       )}
-      <item.icon className="h-5 w-5 flex-shrink-0 relative z-10" />
-      <AnimatePresence>
-        {!collapsed && (
-          <motion.span
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: "auto" }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.15 }}
-            className="relative z-10 whitespace-nowrap overflow-hidden"
-          >
-            {t(item.titleKey)}
-          </motion.span>
-        )}
-      </AnimatePresence>
     </NavLink>
   );
 
@@ -164,6 +144,7 @@ export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const { branding } = useBranding();
   const { hasRole, isSuperAdmin, signOut, roles } = useAuth();
   const { t } = useLanguage();
@@ -173,68 +154,62 @@ export function AppSidebar() {
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
-  
-  // Super Admin pode ter ou não um tenant associado
-  const hasTenant = roles?.some(r => r.tenant_id !== null);
 
-  const hasAccess = (item: NavItem) => {
+  const hasAccess = useCallback((item: NavItem) => {
     if (!item.roles || item.roles.length === 0) return true;
     return item.roles.some(role => {
       if (role === 'tenant_admin') return hasRole('tenant_admin');
       if (role === 'super_admin') return hasRole('super_admin');
       return false;
     });
-  };
+  }, [hasRole]);
+
+  const handleSignOut = useCallback(async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Sign out error:', error);
+    } finally {
+      setIsSigningOut(false);
+    }
+  }, [signOut, isSigningOut]);
 
   const SidebarContent = () => (
     <TooltipProvider>
-      <motion.aside
-        initial={false}
-        animate={{ width: collapsed ? 72 : 256 }}
-        transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+      <aside
+        style={{ width: collapsed ? 72 : 256 }}
         className={cn(
           "flex flex-col h-full bg-gradient-to-b from-primary to-primary-dark text-primary-foreground",
-          "backdrop-blur-xl border-r border-white/10"
+          "backdrop-blur-xl border-r border-white/10 transition-[width] duration-200"
         )}
       >
         {/* Header */}
         <div className="p-4 flex items-center justify-between border-b border-white/10">
-          <AnimatePresence>
-            {!collapsed && (
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.15 }}
-                className="flex items-center gap-3"
-              >
-                {branding.logo_url ? (
-                  <img
-                    src={branding.logo_url}
-                    alt={branding.name}
-                    className="w-8 h-8 rounded-lg object-contain"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-sm">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                )}
-                <span className="font-bold text-lg">{branding.name}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {!collapsed && (
+            <div className="flex items-center gap-3">
+              {branding.logo_url ? (
+                <img
+                  src={branding.logo_url}
+                  alt={branding.name}
+                  className="w-8 h-8 rounded-lg object-contain"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                  <Zap className="w-5 h-5" />
+                </div>
+              )}
+              <span className="font-bold text-lg">{branding.name}</span>
+            </div>
+          )}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setCollapsed(!collapsed)}
             className="hover:bg-white/10 text-primary-foreground shrink-0"
           >
-            <motion.div
-              animate={{ rotate: collapsed ? 180 : 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </motion.div>
+            <ChevronLeft className={cn("h-4 w-4 transition-transform duration-200", collapsed && "rotate-180")} />
           </Button>
         </div>
 
@@ -242,7 +217,7 @@ export function AppSidebar() {
         <nav className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin scrollbar-thumb-white/10">
           {/* Mostrar itens de navegação comum para TODOS os usuários incluindo Super Admin */}
           {navItems.map((item) => (
-            <AnimatedNavLink
+            <SimpleNavLink
               key={item.href}
               item={item}
               collapsed={collapsed}
@@ -253,22 +228,15 @@ export function AppSidebar() {
           {/* Administração da Empresa - para tenant_admin (não super admin) */}
           {hasRole("tenant_admin") && !isSuperAdmin && (
             <>
-              <AnimatePresence>
-                {!collapsed && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="px-3 py-2 mt-4"
-                  >
-                    <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
-                      {t('navigation.administration')}
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {!collapsed && (
+                <div className="px-3 py-2 mt-4">
+                  <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
+                    {t('navigation.administration')}
+                  </span>
+                </div>
+              )}
               {adminItems.filter(hasAccess).map((item) => (
-                <AnimatedNavLink
+                <SimpleNavLink
                   key={item.href}
                   item={item}
                   collapsed={collapsed}
@@ -281,22 +249,15 @@ export function AppSidebar() {
           {/* Painel Super Admin - sempre visível para super admin */}
           {isSuperAdmin && (
             <>
-              <AnimatePresence>
-                {!collapsed && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="px-3 py-2 mt-4"
-                  >
-                    <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
-                      {t('navigation.superAdminPanel')}
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {!collapsed && (
+                <div className="px-3 py-2 mt-4">
+                  <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
+                    {t('navigation.superAdminPanel')}
+                  </span>
+                </div>
+              )}
               {superAdminItems.filter(hasAccess).map((item) => (
-                <AnimatedNavLink
+                <SimpleNavLink
                   key={item.href}
                   item={item}
                   collapsed={collapsed}
@@ -310,32 +271,18 @@ export function AppSidebar() {
         {/* Footer */}
         <div className="p-2 border-t border-white/10 space-y-1">
           {/* Language Selector */}
-          <AnimatePresence>
-            {!collapsed && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="px-2 py-1"
-              >
-                <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-white/10 hover:text-white" />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {!collapsed && (
+            <div className="px-2 py-1">
+              <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-white/10 hover:text-white" />
+            </div>
+          )}
           <div className={cn("flex items-center gap-2", collapsed ? "justify-center" : "px-2")}>
             <ThemeToggle />
-            <AnimatePresence>
-              {!collapsed && (
-                <motion.span
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: "auto" }}
-                  exit={{ opacity: 0, width: 0 }}
-                  className="text-sm text-primary-foreground/80"
-                >
-                  {t('navigation.theme')}
-                </motion.span>
-              )}
-            </AnimatePresence>
+            {!collapsed && (
+              <span className="text-sm text-primary-foreground/80">
+                {t('navigation.theme')}
+              </span>
+            )}
           </div>
           
           {collapsed ? (
@@ -367,7 +314,8 @@ export function AppSidebar() {
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
-                  onClick={signOut}
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
                   className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white"
                 >
                   <LogOut className="h-5 w-5" />
@@ -378,11 +326,12 @@ export function AppSidebar() {
           ) : (
             <Button
               variant="ghost"
-              onClick={signOut}
+              onClick={handleSignOut}
+              disabled={isSigningOut}
               className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white"
             >
               <LogOut className="h-5 w-5 flex-shrink-0" />
-              <span className="ml-3">{t('navigation.logout')}</span>
+              <span className="ml-3">{isSigningOut ? "Saindo..." : t('navigation.logout')}</span>
             </Button>
           )}
         </div>
@@ -391,7 +340,7 @@ export function AppSidebar() {
           open={showShortcutsHelp} 
           onOpenChange={setShowShortcutsHelp} 
         />
-      </motion.aside>
+      </aside>
     </TooltipProvider>
   );
 
@@ -408,42 +357,32 @@ export function AppSidebar() {
       </Button>
 
       {/* Mobile Overlay */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden"
-          />
-        )}
-      </AnimatePresence>
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden"
+        />
+      )}
 
       {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ x: -300 }}
-            animate={{ x: 0 }}
-            exit={{ x: -300 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="fixed left-0 top-0 bottom-0 z-50 md:hidden"
-          >
-            <div className="relative h-full">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileOpen(false)}
-                className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-white/10"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-              <SidebarContent />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mobileOpen && (
+        <div
+          className="fixed left-0 top-0 bottom-0 z-50 md:hidden"
+          style={{ transform: 'translateX(0)' }}
+        >
+          <div className="relative h-full">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileOpen(false)}
+              className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-white/10"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+            <SidebarContent />
+          </div>
+        </div>
+      )}
 
       {/* Desktop Sidebar */}
       <div className="hidden md:block sticky top-0 h-screen">

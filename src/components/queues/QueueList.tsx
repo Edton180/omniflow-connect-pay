@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { Loader2, Search, Plus, Pencil, Trash2, Clock, Users } from "lucide-react";
 import { QueueDialog } from "./QueueDialog";
 import {
@@ -20,6 +22,7 @@ import {
 
 export const QueueList = () => {
   const { toast } = useToast();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const [queues, setQueues] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -29,11 +32,17 @@ export const QueueList = () => {
   const [queueToDelete, setQueueToDelete] = useState<any>(null);
 
   const fetchQueues = async () => {
+    if (!tenantId) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const { data, error } = await supabase
         .from("queues")
         .select("*")
+        .eq("tenant_id", tenantId)
         .order("name");
 
       if (error) throw error;
@@ -50,8 +59,10 @@ export const QueueList = () => {
   };
 
   useEffect(() => {
-    fetchQueues();
-  }, []);
+    if (tenantId) {
+      fetchQueues();
+    }
+  }, [tenantId]);
 
   const handleCreate = () => {
     setSelectedQueue(null);
@@ -104,10 +115,39 @@ export const QueueList = () => {
     queue.description?.toLowerCase().includes(search.toLowerCase())
   );
 
+  if (tenantLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center justify-center h-64">
+          <Users className="h-16 w-16 text-muted-foreground mb-4" />
+          <p className="text-lg font-medium mb-2">Acesso Restrito</p>
+          <p className="text-sm text-muted-foreground">
+            Você não tem permissão para acessar esta página.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1">
+      <div className="flex items-center gap-4 flex-wrap">
+        {isSuperAdmin && tenants.length > 0 && (
+          <TenantSelector
+            tenants={tenants}
+            value={tenantId}
+            onChange={setSelectedTenantId}
+          />
+        )}
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Buscar filas..."
@@ -116,7 +156,7 @@ export const QueueList = () => {
             className="pl-10"
           />
         </div>
-        <Button onClick={handleCreate}>
+        <Button onClick={handleCreate} disabled={!tenantId}>
           <Plus className="mr-2 h-4 w-4" />
           Nova Fila
         </Button>
@@ -126,6 +166,16 @@ export const QueueList = () => {
         <div className="flex items-center justify-center h-64">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
+      ) : !tenantId ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center h-64">
+            <Users className="h-16 w-16 text-muted-foreground mb-4" />
+            <p className="text-lg font-medium mb-2">Selecione uma Empresa</p>
+            <p className="text-sm text-muted-foreground">
+              Escolha uma empresa para gerenciar as filas de atendimento.
+            </p>
+          </CardContent>
+        </Card>
       ) : filteredQueues.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center h-64">
@@ -198,6 +248,7 @@ export const QueueList = () => {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         queue={selectedQueue}
+        tenantId={tenantId}
         onSuccess={fetchQueues}
       />
 
