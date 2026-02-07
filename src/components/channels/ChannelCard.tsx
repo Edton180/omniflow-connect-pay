@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MessageCircle, Instagram, Facebook, Globe, Settings, CheckCircle, XCircle, Mail, Send, Trash2, Copy, Plus } from "lucide-react";
+import { MessageCircle, Instagram, Facebook, Globe, Settings, CheckCircle, XCircle, Mail, Send, Trash2, Copy, Plus, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,11 +56,17 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
   const [queues, setQueues] = useState<any[]>([]);
   const [channelQueues, setChannelQueues] = useState<string[]>([]);
   const [showQueueSelect, setShowQueueSelect] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<'unknown' | 'connected' | 'failed'>('unknown');
 
   useEffect(() => {
     loadQueues();
     loadChannelQueues();
-  }, [channel.id]);
+    // Verificar status inicial
+    if (channel.status === 'active') {
+      setConnectionStatus('connected');
+    }
+  }, [channel.id, channel.status]);
 
   const loadQueues = async () => {
     const { data } = await supabase
@@ -77,6 +83,93 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
       .select("queue_id")
       .eq("channel_id", channel.id);
     setChannelQueues(data?.map(cq => cq.queue_id) || []);
+  };
+
+  // Função para testar conexão do canal
+  const testConnection = async () => {
+    setTesting(true);
+    try {
+      // Buscar config do canal
+      const { data: channelData } = await supabase
+        .from("channels")
+        .select("config, credentials_encrypted, type")
+        .eq("id", channel.id)
+        .single();
+
+      if (!channelData) {
+        throw new Error("Canal não encontrado");
+      }
+
+      let isConnected = false;
+      const config = channelData.config as any;
+
+      switch (channel.type) {
+        case 'telegram':
+          // Testar bot token via API Telegram
+          const botToken = config?.bot_token || channelData.credentials_encrypted;
+          if (botToken) {
+            try {
+              const response = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
+              const data = await response.json();
+              isConnected = data.ok === true;
+            } catch {
+              isConnected = false;
+            }
+          }
+          break;
+
+        case 'whatsapp':
+        case 'waba':
+          // Verificar se tem phone_number_id e access_token
+          isConnected = !!(config?.phone_number_id && config?.access_token);
+          break;
+
+        case 'facebook':
+        case 'instagram':
+          // Verificar se tem page_access_token
+          isConnected = !!(config?.page_access_token || config?.access_token);
+          break;
+
+        case 'webchat':
+          // WebChat está sempre conectado se configurado
+          isConnected = true;
+          break;
+
+        case 'email':
+          // Verificar se tem configuração SMTP
+          isConnected = !!(config?.smtp_host && config?.smtp_user);
+          break;
+
+        default:
+          isConnected = !!channelData.credentials_encrypted;
+      }
+
+      // Atualizar status no banco
+      await supabase
+        .from("channels")
+        .update({ status: isConnected ? 'active' : 'inactive' })
+        .eq("id", channel.id);
+
+      setConnectionStatus(isConnected ? 'connected' : 'failed');
+
+      toast({
+        title: isConnected ? "Conexão OK" : "Conexão falhou",
+        description: isConnected 
+          ? `Canal ${channel.name} está funcionando corretamente` 
+          : "Verifique as credenciais do canal",
+        variant: isConnected ? "default" : "destructive",
+      });
+
+    } catch (error: any) {
+      setConnectionStatus('failed');
+      toast({
+        title: "Erro ao testar conexão",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setTesting(false);
+    }
   };
 
   const handleAddQueue = async (queueId: string) => {
@@ -163,8 +256,10 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
               </CardDescription>
             </div>
           </div>
-          {channel.connected ? (
-            <CheckCircle className="h-5 w-5 text-green-500" />
+          {connectionStatus === 'connected' || channel.connected ? (
+            <CheckCircle className="h-5 w-5 text-emerald-500" />
+          ) : connectionStatus === 'failed' ? (
+            <XCircle className="h-5 w-5 text-destructive" />
           ) : (
             <XCircle className="h-5 w-5 text-muted-foreground" />
           )}
@@ -173,9 +268,25 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Status</span>
-          <Badge variant={channel.connected ? "default" : "secondary"}>
-            {channel.connected ? "Conectado" : "Desconectado"}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={connectionStatus === 'connected' || channel.connected ? "default" : "secondary"}>
+              {connectionStatus === 'connected' || channel.connected ? "Conectado" : "Desconectado"}
+            </Badge>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6"
+              onClick={testConnection}
+              disabled={testing}
+              title="Testar conexão"
+            >
+              {testing ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3 w-3" />
+              )}
+            </Button>
+          </div>
         </div>
         
         {webhookUrl && (

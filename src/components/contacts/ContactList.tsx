@@ -67,6 +67,43 @@ export const ContactList = () => {
     fetchContacts();
   }, []);
 
+  // Detectar TODOS os canais compatíveis com o contato
+  const getCompatibleChannels = (contact: any): string[] => {
+    const channels: string[] = [];
+    
+    // WhatsApp - precisa de telefone
+    if (contact.phone) {
+      channels.push("whatsapp");
+    }
+    
+    // Telegram - precisa de chat_id ou telefone
+    if (contact.metadata?.telegram_chat_id) {
+      channels.push("telegram");
+    }
+    
+    // Email - precisa de email
+    if (contact.email) {
+      channels.push("email");
+    }
+    
+    // WebChat - precisa de session_id
+    if (contact.metadata?.webchat_session_id) {
+      channels.push("webchat");
+    }
+    
+    // Facebook - precisa de PSID
+    if (contact.metadata?.facebook_psid) {
+      channels.push("facebook");
+    }
+    
+    // Instagram - precisa de IGSID
+    if (contact.metadata?.instagram_id || contact.metadata?.igsid) {
+      channels.push("instagram");
+    }
+    
+    return channels;
+  };
+
   const getContactChannel = (contact: any): ChannelFilterType => {
     if (contact.metadata?.telegram_chat_id) return "telegram";
     if (contact.metadata?.whatsapp_id || (contact.phone && !contact.metadata?.telegram_chat_id)) return "whatsapp";
@@ -75,6 +112,43 @@ export const ContactList = () => {
     return "whatsapp";
   };
 
+  // Renderiza múltiplos badges de canais compatíveis
+  const getChannelBadges = (contact: any) => {
+    const channels = getCompatibleChannels(contact);
+    
+    if (channels.length === 0) {
+      return <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">Sem canal</Badge>;
+    }
+
+    const badgeConfig: Record<string, { emoji: string; bg: string; text: string; border: string }> = {
+      whatsapp: { emoji: "💬", bg: "bg-green-500/10", text: "text-green-600", border: "border-green-500/20" },
+      telegram: { emoji: "📱", bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500/20" },
+      email: { emoji: "📧", bg: "bg-orange-500/10", text: "text-orange-600", border: "border-orange-500/20" },
+      webchat: { emoji: "🌐", bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500/20" },
+      facebook: { emoji: "📘", bg: "bg-blue-600/10", text: "text-blue-700", border: "border-blue-600/20" },
+      instagram: { emoji: "📸", bg: "bg-pink-500/10", text: "text-pink-600", border: "border-pink-500/20" },
+    };
+
+    return (
+      <div className="flex flex-wrap gap-1 mt-1">
+        {channels.map((channel) => {
+          const config = badgeConfig[channel];
+          if (!config) return null;
+          return (
+            <Badge
+              key={channel}
+              variant="outline"
+              className={`text-[10px] px-1.5 py-0 ${config.bg} ${config.text} ${config.border}`}
+            >
+              {config.emoji}
+            </Badge>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // Manter compatibilidade - retorna apenas o canal principal
   const getChannelBadge = (contact: any) => {
     const channel = getContactChannel(contact);
     switch (channel) {
@@ -339,7 +413,7 @@ export const ContactList = () => {
                     )}
                     <div>
                       <CardTitle className="text-base">{contact.name}</CardTitle>
-                      {getChannelBadge(contact)}
+                      {getChannelBadges(contact)}
                     </div>
                   </div>
                   <div className="flex gap-1">

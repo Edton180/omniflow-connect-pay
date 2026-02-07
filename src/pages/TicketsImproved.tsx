@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +33,7 @@ export default function TicketsImproved() {
   const navigate = useNavigate();
   const location = useLocation();
   const { signOut, user, profile } = useAuth();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading } = useTenantAccess();
   const { toast } = useToast();
   const [tickets, setTickets] = useState<any[]>([]);
   const [filteredTickets, setFilteredTickets] = useState<any[]>([]);
@@ -51,7 +54,6 @@ export default function TicketsImproved() {
   const [agents, setAgents] = useState<any[]>([]);
   const [queues, setQueues] = useState<any[]>([]);
   const [queueFilter, setQueueFilter] = useState<string>("all");
-  const [userTenantId, setUserTenantId] = useState<string>("");
   const [tenant, setTenant] = useState<any>(null);
   const [isSignatureEnabled, setIsSignatureEnabled] = useState(false);
   const [canToggleSignature, setCanToggleSignature] = useState(true);
@@ -60,12 +62,12 @@ export default function TicketsImproved() {
   useNotifications();
 
   useEffect(() => {
-    console.log("TicketsImproved montado, user:", user?.id);
-    if (user?.id) {
+    console.log("TicketsImproved montado, user:", user?.id, "tenantId:", tenantId);
+    if (user?.id && tenantId) {
       loadTickets();
       loadQueues();
     }
-  }, [user?.id]);
+  }, [user?.id, tenantId]);
 
   // Carregar configuração do tenant quando profile estiver disponível
   useEffect(() => {
@@ -238,12 +240,13 @@ export default function TicketsImproved() {
 
       console.log("User role:", userRole, "Error:", roleError);
 
-      if (!userRole?.tenant_id) {
-      console.log("Sem tenant_id");
+      // Usar tenantId do hook useTenantAccess (já inclui lógica de Super Admin)
+      const effectiveTenantId = tenantId || userRole?.tenant_id;
+
+      if (!effectiveTenantId) {
+        console.log("Sem tenant_id");
         return;
       }
-
-      setUserTenantId(userRole.tenant_id);
 
       const { data, error } = await supabase
         .from("tickets")
@@ -252,7 +255,7 @@ export default function TicketsImproved() {
           contact:contacts(name, phone, avatar_url, metadata, tags),
           queue:queues(id, name, color)
         `)
-        .eq("tenant_id", userRole.tenant_id)
+        .eq("tenant_id", effectiveTenantId)
         .order("updated_at", { ascending: false });
 
       console.log("Tickets carregados:", data?.length, "Error:", error);
@@ -680,10 +683,10 @@ export default function TicketsImproved() {
         console.log("🔐 Ticket fechado, iniciando processo de avaliação...");
         
         try {
-          // Use userTenantId from state first, fallback to query
-          const tenantId = userTenantId || selectedTicket?.tenant_id;
+          // Use tenantId from hook first, fallback to selectedTicket
+          const effectiveTenantId = tenantId || selectedTicket?.tenant_id;
           
-          if (!tenantId) {
+          if (!effectiveTenantId) {
             console.warn("⚠️ tenant_id não disponível, buscando da role do usuário");
             const { data: userRole } = await supabase
               .from("user_roles")
@@ -699,7 +702,7 @@ export default function TicketsImproved() {
             console.log("🔍 Tenant ID obtido da role:", userRole.tenant_id);
           }
 
-          const finalTenantId = tenantId || userTenantId;
+          const finalTenantId = effectiveTenantId || tenantId;
           console.log("🔍 Buscando configurações de avaliação para tenant:", finalTenantId);
 
           const { data: evalSettings, error: evalError } = await supabase
@@ -884,6 +887,15 @@ export default function TicketsImproved() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-lg font-bold">Atendimentos</h1>
+          {/* Super Admin Tenant Selector */}
+          {isSuperAdmin && tenants.length > 0 && (
+            <TenantSelector
+              tenants={tenants}
+              value={tenantId}
+              onChange={setSelectedTenantId}
+              showLabel={false}
+            />
+          )}
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -1286,9 +1298,9 @@ export default function TicketsImproved() {
                     setMediaType(type);
                   }}
                 />
-                {userTenantId && (
+                {tenantId && (
                   <QuickReplies
-                    tenantId={userTenantId}
+                    tenantId={tenantId}
                     onSelectReply={(message) => setMessageText(messageText + message)}
                   />
                 )}
