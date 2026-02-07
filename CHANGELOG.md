@@ -1,5 +1,24 @@
 # Changelog
 
+## [8.9.4] - 2026-02-07
+
+### Fixed
+- **TicketsImproved**: Now uses `useTenantAccess` hook for proper Super Admin access
+- **TicketList**: Added tenant selector for Super Admin, proper filtering by tenant
+- **ContactList**: Improved to show ALL compatible channels for each contact (WhatsApp, Telegram, Email, WebChat, Facebook, Instagram)
+- **ChannelCard**: Added real-time connection testing for all channel types
+
+### Added
+- **Connection Test Button**: Each channel card now has a button to test and update connection status
+- **Multi-Channel Badges**: Contacts now display all available communication channels as compact badges
+- **Channel Detection**: System now detects Facebook PSID, Instagram ID, Telegram chat_id, and WebChat session
+- **Tenant Header in Tickets**: Super Admin sees tenant selector directly in the tickets header
+
+### Improved
+- Channel status now properly updates after connection test (Telegram getMe, WABA validation, etc.)
+- Contact import detects channel compatibility based on phone, email, and metadata fields
+- All ticket views (List, Kanban, Improved) now consistently use `useTenantAccess`
+
 ## [8.9.3] - 2026-02-06
 
 ### Fixed

@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { Loader2, Search, Plus, MessageSquare, Clock, User, Trash2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
@@ -28,6 +30,7 @@ import { Label } from "@/components/ui/label";
 export const TicketList = () => {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading } = useTenantAccess();
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,6 +48,11 @@ export const TicketList = () => {
   const [queues, setQueues] = useState<any[]>([]);
 
   const fetchTickets = async () => {
+    if (!tenantId && !tenantLoading) {
+      setLoading(false);
+      return;
+    }
+    
     setLoading(true);
     try {
       let query = supabase
@@ -56,6 +64,11 @@ export const TicketList = () => {
           assigned:profiles(full_name)
         `)
         .order("created_at", { ascending: false });
+
+      // Filtrar por tenant se disponível
+      if (tenantId) {
+        query = query.eq("tenant_id", tenantId);
+      }
 
       if (statusFilter !== "all") {
         query = query.eq("status", statusFilter);
@@ -77,8 +90,10 @@ export const TicketList = () => {
   };
 
   useEffect(() => {
-    fetchTickets();
-  }, [statusFilter]);
+    if (tenantId || isSuperAdmin) {
+      fetchTickets();
+    }
+  }, [statusFilter, tenantId]);
 
   // Realtime subscription for tickets
   useEffect(() => {
@@ -162,23 +177,14 @@ export const TicketList = () => {
   };
 
   const loadAgentsAndQueues = async () => {
-    if (!user) return;
+    if (!tenantId) return;
 
     try {
-      // Buscar tenant_id do usuário
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("tenant_id")
-        .eq("id", user.id)
-        .single();
-
-      if (!profile?.tenant_id) return;
-
       // Load agents
       const { data: agentsData } = await supabase
         .from("profiles")
         .select("id, full_name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", tenantId)
         .order("full_name");
 
       if (agentsData) setAgents(agentsData);
@@ -187,7 +193,7 @@ export const TicketList = () => {
       const { data: queuesData } = await supabase
         .from("queues")
         .select("id, name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", tenantId)
         .eq("is_active", true)
         .order("name");
 
@@ -249,6 +255,17 @@ export const TicketList = () => {
 
   return (
     <div className="space-y-4">
+      {/* Super Admin Tenant Selector */}
+      {isSuperAdmin && tenants.length > 0 && (
+        <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border">
+          <TenantSelector
+            tenants={tenants}
+            value={tenantId}
+            onChange={setSelectedTenantId}
+          />
+        </div>
+      )}
+
       <div className="flex items-center gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
