@@ -71,34 +71,44 @@ export const ContactList = () => {
   const getCompatibleChannels = (contact: any): string[] => {
     const channels: string[] = [];
     
-    // WhatsApp - precisa de telefone
-    if (contact.phone) {
+    // WhatsApp - telefone válido (formato internacional)
+    if (contact.phone && /^\+?\d{10,15}$/.test(contact.phone.replace(/\D/g, ''))) {
       channels.push("whatsapp");
     }
     
-    // Telegram - precisa de chat_id ou telefone
-    if (contact.metadata?.telegram_chat_id) {
+    // WABA (WhatsApp Business API) - tem whatsapp_id específico
+    if (contact.metadata?.waba_contact_id || contact.metadata?.whatsapp_business_id) {
+      channels.push("waba");
+    }
+    
+    // Telegram - chat_id ou username
+    if (contact.metadata?.telegram_chat_id || contact.metadata?.telegram_username) {
       channels.push("telegram");
     }
     
-    // Email - precisa de email
-    if (contact.email) {
+    // Email - validação básica
+    if (contact.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
       channels.push("email");
     }
     
-    // WebChat - precisa de session_id
-    if (contact.metadata?.webchat_session_id) {
+    // WebChat - session_id ou visitor_id
+    if (contact.metadata?.webchat_session_id || contact.metadata?.visitor_id) {
       channels.push("webchat");
     }
     
-    // Facebook - precisa de PSID
-    if (contact.metadata?.facebook_psid) {
+    // Facebook - PSID ou fb_id
+    if (contact.metadata?.facebook_psid || contact.metadata?.fb_id || contact.metadata?.facebook_id) {
       channels.push("facebook");
     }
     
-    // Instagram - precisa de IGSID
-    if (contact.metadata?.instagram_id || contact.metadata?.igsid) {
+    // Instagram - vários formatos de ID
+    if (contact.metadata?.instagram_id || contact.metadata?.igsid || contact.metadata?.ig_user_id) {
       channels.push("instagram");
+    }
+    
+    // SMS/Twilio
+    if (contact.metadata?.twilio_sid || contact.metadata?.sms_enabled || contact.metadata?.twilio_phone_id) {
+      channels.push("sms");
     }
     
     return channels;
@@ -122,11 +132,13 @@ export const ContactList = () => {
 
     const badgeConfig: Record<string, { emoji: string; bg: string; text: string; border: string }> = {
       whatsapp: { emoji: "💬", bg: "bg-green-500/10", text: "text-green-600", border: "border-green-500/20" },
+      waba: { emoji: "📲", bg: "bg-green-600/10", text: "text-green-700", border: "border-green-600/20" },
       telegram: { emoji: "📱", bg: "bg-blue-500/10", text: "text-blue-600", border: "border-blue-500/20" },
       email: { emoji: "📧", bg: "bg-orange-500/10", text: "text-orange-600", border: "border-orange-500/20" },
       webchat: { emoji: "🌐", bg: "bg-purple-500/10", text: "text-purple-600", border: "border-purple-500/20" },
       facebook: { emoji: "📘", bg: "bg-blue-600/10", text: "text-blue-700", border: "border-blue-600/20" },
       instagram: { emoji: "📸", bg: "bg-pink-500/10", text: "text-pink-600", border: "border-pink-500/20" },
+      sms: { emoji: "💬", bg: "bg-teal-500/10", text: "text-teal-600", border: "border-teal-500/20" },
     };
 
     return (
