@@ -1,5 +1,29 @@
 # Changelog
 
+## [8.9.5] - 2026-02-09
+
+### Fixed - CRITICAL RLS SECURITY
+- **Queues RLS**: Fixed row-level security policies with proper WITH CHECK for Super Admin INSERT operations
+- **Channel Menus RLS**: Added separate policies for Super Admin full access with explicit WITH CHECK
+- **Menu Items RLS**: Corrected policies to allow Super Admin to create/edit menu items
+- **CRM Columns RLS**: Fixed policies to allow Super Admin to create columns for any tenant
+- **CRM Leads RLS**: Fixed policies to allow Super Admin to create leads for any tenant
+
+### Fixed - Application Issues
+- **CRM.tsx**: Refactored to use `useTenantAccess` hook - eliminates "Tenant não encontrado" error
+- **Chat History**: Fixed issue where chat history disappeared after sending message - removed unnecessary `loadTickets()` call
+- **Super Admin Access**: All CRM operations now work correctly for Super Admin
+
+### Added
+- **SMS/Twilio Channel Detection**: Contacts now detect and display SMS channel badge
+- **WABA Channel Detection**: Separate detection for WhatsApp Business API vs Evolution API
+- **Expanded Metadata Detection**: Now detects `waba_contact_id`, `twilio_sid`, `visitor_id`, `facebook_id`
+
+### Improved
+- Contact channel detection now validates phone format with regex for WhatsApp
+- Email validation improved with proper regex pattern
+- CRM uses `effectiveTenantId` from `useTenantAccess` hook for consistent tenant handling
+
 ## [8.9.4] - 2026-02-07
 
 ### Fixed

@@ -527,10 +527,19 @@ export default function TicketsImproved() {
       setMessageText("");
       setMediaUrl(null);
       setMediaType(null);
-      // Aguardar 500ms para garantir que dados foram persistidos
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Aguardar 300ms para garantir que dados foram persistidos
+      await new Promise(resolve => setTimeout(resolve, 300));
       // Recarregar mensagens para garantir que mídia apareça
       await loadMessages(selectedTicket.id);
+      
+      // Atualizar apenas o ticket selecionado localmente para manter UI estável
+      // NÃO chamar loadTickets() aqui - confiar no realtime para atualizar a lista
+      setTickets(prev => prev.map(t => 
+        t.id === selectedTicket.id 
+          ? { ...t, last_message: finalMessage || '[Mídia enviada]', updated_at: new Date().toISOString() }
+          : t
+      ));
+      
       // Scroll para o final
       setTimeout(() => {
         const chatArea = document.getElementById('chat-messages');
@@ -538,7 +547,6 @@ export default function TicketsImproved() {
           chatArea.scrollTop = chatArea.scrollHeight;
         }
       }, 100);
-      loadTickets();
     } catch (error: any) {
       toast({
         title: "Erro ao enviar",

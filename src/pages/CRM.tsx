@@ -5,47 +5,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Plus, LogOut, Users, Pencil, X, MessageSquare, Building2 } from "lucide-react";
+import { ArrowLeft, Plus, LogOut, Users, Pencil, X, MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function CRM() {
   const navigate = useNavigate();
-  const { signOut, user, loading, isSuperAdmin, roles } = useAuth();
+  const { signOut, user, loading } = useAuth();
+  const { 
+    tenantId: effectiveTenantId, 
+    tenants, 
+    isSuperAdmin, 
+    setSelectedTenantId,
+    loading: tenantLoading,
+    selectedTenantId
+  } = useTenantAccess();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [leads, setLeads] = useState<any[]>([]);
   const [columns, setColumns] = useState<any[]>([]);
-  const [tenantId, setTenantId] = useState<string | null>(null);
-  const [tenants, setTenants] = useState<any[]>([]);
-  const [selectedTenantId, setSelectedTenantId] = useState<string>("");
   const [formData, setFormData] = useState({ name: "", email: "", phone: "" });
   const [columnFormData, setColumnFormData] = useState({ name: "", color: "#8B5CF6" });
   const [draggedLead, setDraggedLead] = useState<any>(null);
   const [editingLead, setEditingLead] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
 
+  // Carregar dados quando tenant estiver disponível
   useEffect(() => {
-    if (!loading && user) {
-      initializeData();
+    if (!loading && !tenantLoading && user && effectiveTenantId) {
+      loadColumns(effectiveTenantId);
+      loadLeads(effectiveTenantId);
       setupRealtimeSubscription();
     }
-  }, [loading, user]);
-
-  // Efeito para carregar dados quando Super Admin seleciona um tenant
-  useEffect(() => {
-    if (isSuperAdmin && selectedTenantId) {
-      setTenantId(selectedTenantId);
-      loadColumns(selectedTenantId);
-      loadLeads(selectedTenantId);
-    }
-  }, [selectedTenantId, isSuperAdmin]);
+  }, [loading, tenantLoading, user, effectiveTenantId]);
 
   const setupRealtimeSubscription = () => {
     const leadsChannel = supabase
@@ -72,66 +71,8 @@ export default function CRM() {
     };
   };
 
-  const initializeData = async () => {
-    setDataLoading(true);
-    try {
-      if (!user?.id) {
-        console.log("Aguardando autenticação do usuário...");
-        return;
-      }
-
-      // Check if super admin
-      const userTenantId = roles.find(r => r.tenant_id)?.tenant_id;
-
-      // Super admin - carregar lista de tenants
-      if (isSuperAdmin) {
-        const { data: tenantsData } = await supabase
-          .from("tenants")
-          .select("id, name")
-          .order("name");
-
-        setTenants(tenantsData || []);
-        
-        // Se tiver um tenant do usuário, usar ele como padrão
-        if (userTenantId) {
-          setSelectedTenantId(userTenantId);
-          setTenantId(userTenantId);
-        } else if (tenantsData && tenantsData.length > 0) {
-          // Senão, usar o primeiro tenant disponível
-          setSelectedTenantId(tenantsData[0].id);
-          setTenantId(tenantsData[0].id);
-        }
-        return;
-      }
-      
-      // Usuário normal - usar seu tenant
-      if (userTenantId) {
-        setTenantId(userTenantId);
-        await Promise.all([
-          loadColumns(userTenantId),
-          loadLeads(userTenantId)
-        ]);
-      } else {
-        toast({
-          title: "Aviso",
-          description: "Você não está associado a nenhuma empresa.",
-          variant: "destructive",
-        });
-      }
-    } catch (error: any) {
-      console.error("Error in loadData:", error);
-      toast({
-        title: "Erro",
-        description: error.message || "Erro ao carregar dados",
-        variant: "destructive",
-      });
-    } finally {
-      setDataLoading(false);
-    }
-  };
-
   const loadColumns = async (tid?: string) => {
-    const targetTenantId = tid || tenantId;
+    const targetTenantId = tid || effectiveTenantId;
     if (!targetTenantId) return;
 
     const { data, error } = await supabase
@@ -145,7 +86,7 @@ export default function CRM() {
   };
 
   const loadLeads = async (tid?: string) => {
-    const targetTenantId = tid || tenantId;
+    const targetTenantId = tid || effectiveTenantId;
     if (!targetTenantId) return;
 
     const { data, error } = await supabase
@@ -173,10 +114,10 @@ export default function CRM() {
       return;
     }
 
-    if (!tenantId) {
+    if (!effectiveTenantId) {
       toast({
         title: "Erro",
-        description: "Tenant não encontrado. Recarregue a página.",
+        description: "Tenant não encontrado. Selecione uma empresa.",
         variant: "destructive",
       });
       return;
@@ -215,7 +156,7 @@ export default function CRM() {
           name: formData.name.trim(),
           email: formData.email?.trim() || null,
           phone: formData.phone?.trim() || null,
-          tenant_id: tenantId,
+          tenant_id: effectiveTenantId,
           column_id: columns[0].id,
           position: leads.filter(l => l.column_id === columns[0].id).length,
         };
@@ -257,10 +198,10 @@ export default function CRM() {
       return;
     }
 
-    if (!tenantId) {
+    if (!effectiveTenantId) {
       toast({
         title: "Erro",
-        description: "Tenant não encontrado. Recarregue a página.",
+        description: "Tenant não encontrado. Selecione uma empresa.",
         variant: "destructive",
       });
       return;
@@ -270,7 +211,7 @@ export default function CRM() {
       const columnData = {
         name: columnFormData.name.trim(),
         color: columnFormData.color,
-        tenant_id: tenantId,
+        tenant_id: effectiveTenantId,
         position: columns.length,
       };
       
@@ -421,17 +362,12 @@ export default function CRM() {
           </div>
           <div className="flex gap-2">
             {isSuperAdmin && tenants.length > 0 && (
-              <Select value={selectedTenantId} onValueChange={setSelectedTenantId}>
-                <SelectTrigger className="w-[200px]">
-                  <Building2 className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Selecionar empresa" />
-                </SelectTrigger>
-                <SelectContent>
-                  {tenants.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <TenantSelector 
+                tenants={tenants}
+                value={selectedTenantId || null}
+                onChange={setSelectedTenantId}
+                showLabel={false}
+              />
             )}
             <ThemeToggle />
             <Button variant="outline" onClick={() => setColumnDialogOpen(true)}>
