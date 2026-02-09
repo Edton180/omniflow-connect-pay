@@ -1,202 +1,384 @@
 
-# OmniFlow v8.9.3 - Correção Crítica de Erros e Melhorias Abrangentes
+# OmniFlow v8.9.5 - Correção Crítica de Menus, RLS e Sistema de Atendimento
 
-## Diagnóstico Completo
+## Resumo Executivo
 
-Após análise detalhada do código, banco de dados e políticas RLS, identifiquei os seguintes problemas:
-
----
-
-## PROBLEMA 1: Templates WhatsApp Não Abre
-
-**Causa**: A página `WhatsAppTemplates.tsx` usa `profile?.tenant_id` para buscar canais (linha 112-125), mas o Super Admin não tem `tenant_id` no profile - ele tem `tenant_id: null`.
-
-**Solução**: Implementar o hook `useTenantAccess` para permitir que o Super Admin selecione um tenant antes de gerenciar templates.
+Após análise detalhada do código, banco de dados e políticas de segurança, identifiquei **7 problemas críticos** que impedem o funcionamento correto do sistema. Este plano aborda todas as correções de forma integrada.
 
 ---
 
-## PROBLEMA 2: WebChat Não Funciona
+## Problemas Identificados e Soluções
 
-**Causas**:
-1. A função `loadTenantInfo` em `WebChatSetup.tsx` busca apenas `user_roles.tenant_id` (linha 41-46), que é null para super_admin
-2. Se `tenantId` é null, o embed code não é gerado e as configurações não são carregadas
+### PROBLEMA 1: Menus & Roteamento Não Funciona
 
-**Solução**: Adicionar seletor de tenant para Super Admin, similar ao CRM.
+**Erro**: Não é possível criar menus nos canais
 
----
+**Causa Raiz**: A política RLS da tabela `channel_menus` usa `FOR ALL` apenas com `USING`, sem `WITH CHECK`:
 
-## PROBLEMA 3: Disparo em Massa e Menus Bloqueados
-
-**Causa**: `BroadcastMessages.tsx` verifica `profile?.tenant_id` (linha 111-129) e redireciona para dashboard se não encontrar tenant. O mesmo ocorre em outras páginas.
-
-**Solução**: Usar `useTenantAccess` hook consistentemente em todas as páginas que requerem tenant_id.
-
----
-
-## PROBLEMA 4: Menu Lateral Piscando/Travando
-
-**Causa**: O `AppSidebar.tsx` usa `AnimatePresence` com `layoutId="activeIndicator"` que causa re-renders excessivos quando há mudança de rota rápida.
-
-**Solução**: 
-- Remover `layoutId` do indicador ativo
-- Simplificar animações
-- Adicionar `key` estável nos NavLinks
-
----
-
-## PROBLEMA 5: Visualizações de Tickets Não Atualizadas
-
-**Causa**: Os componentes `TicketKanban.tsx` e `TicketList.tsx` verificam `userRole?.tenant_id` e retornam se for null (linhas 63-69 do Kanban).
-
-**Solução**: 
-- Implementar `useTenantAccess` para permitir seleção de tenant
-- Usar o novo `TicketCard.tsx` criado anteriormente
-
----
-
-## PROBLEMA 6: Disparo em Massa Limitado a Alguns Canais
-
-**Causa**: `BroadcastMessages.tsx` linha 176-186 filtra apenas canais `telegram`, `whatsapp`, `waba`.
-
-**Solução**: Incluir todos os canais suportados: `webchat`, `facebook`, `instagram`, `email`.
-
----
-
-## PROBLEMA 7: Erro "Não Associado a Empresa" Após Associação
-
-**Causa**: O hook `useTenantAccess` busca `tenant_id` de `roles`, mas muitas páginas buscam direto do `profile.tenant_id` que pode estar desatualizado.
-
-**Análise do `has_tenant_access`**:
 ```sql
-SELECT EXISTS (
-  SELECT 1 FROM user_roles ur
-  WHERE ur.user_id = _user_id AND ur.tenant_id = _tenant_id
-) OR has_role(_user_id, 'super_admin')
+-- Política atual (PROBLEMÁTICA)
+USING (channel_id IN ( 
+  SELECT channels.id FROM channels
+  WHERE (has_tenant_access(auth.uid(), channels.tenant_id) AND 
+        (has_role('super_admin') OR has_role('tenant_admin')))
+))
 ```
 
-O problema: quando `_tenant_id` é NULL, a função verifica se existe user_role com tenant_id = NULL, que não existe para usuários normais.
+O problema: `has_tenant_access()` verifica se existe entrada em `user_roles` com `tenant_id` específico. Super Admin tem `tenant_id = NULL`, então a verificação falha para INSERT.
 
-**Solução**: As páginas devem usar o `useTenantAccess` hook que já trata corretamente o acesso.
-
----
-
-## PROBLEMA 8: Não Consigo Criar Filas
-
-**Causa**: `QueueDialog.tsx` usa `profile?.tenant_id` (linha 63), que é null para Super Admin.
-
-**Solução**: Adicionar seletor de tenant para Super Admin no QueueDialog.
+**Solução**: Criar políticas RLS separadas com `WITH CHECK` explícito para operações de escrita.
 
 ---
 
-## PROBLEMA 9: Menus & Roteamento Não Funciona
+### PROBLEMA 2: Filas de Atendimento - Erro RLS
 
-**Causa**: A tabela `channel_menus` tem políticas RLS que usam:
+**Erro**: `new row violates row-level security policy for table "queues"`
+
+**Causa**: Mesma causa do Problema 1 - a política `queues` não tem `WITH CHECK` adequado para Super Admin.
+
+**Política Atual**:
 ```sql
-channel_id IN (
-  SELECT id FROM channels 
-  WHERE has_tenant_access(auth.uid(), tenant_id)...
-)
+USING (has_role('super_admin') OR (has_role('tenant_admin') AND has_tenant_access(tenant_id)))
 ```
-Isso funciona, mas se `selectedMenu` não carregar, o componente não mostra erro claro.
 
-**Solução**: Adicionar tratamento de erro melhor e verificar se o canal existe antes de criar menus.
+**Solução**: Separar em políticas específicas por operação.
 
 ---
 
-## PROBLEMA 10: Canais Aparecem Desconectados
+### PROBLEMA 3: CRM Kanban - "Tenant não encontrado"
 
-**Causa**: O status "connected" é determinado por `channel.status === "active"`. Quando um canal é criado, o status inicial é "inactive".
+**Causa**: Na linha 176-183 do `CRM.tsx`, a verificação `!tenantId` falha porque:
+1. Super Admin inicia com `tenantId = null`
+2. A seleção de tenant atualiza `selectedTenantId` mas há um delay até atualizar `tenantId`
+3. A operação de INSERT acontece antes do state atualizar
+
+**Solução**: Refatorar `CRM.tsx` para usar o hook `useTenantAccess` com verificação síncrona.
+
+---
+
+### PROBLEMA 4: Tickets NÃO Aparecem no CRM Automaticamente
+
+**Análise**: O trigger `trigger_auto_create_crm_lead` existe e está correto, MAS:
+1. Só funciona se já existir pelo menos uma coluna CRM para o tenant
+2. Se não houver colunas, o lead não é criado (comportamento correto, mas não há feedback)
 
 **Solução**: 
-- Criar função de verificação de conexão para cada tipo de canal
-- Atualizar status automaticamente após teste de conexão bem-sucedido
+- Criar coluna CRM padrão automaticamente quando tenant é criado
+- Mostrar mensagem informativa no CRM se não houver colunas
 
 ---
 
-## PROBLEMA 11: Logout Às Vezes Não Funciona
+### PROBLEMA 5: Histórico de Chat Sumindo Após Enviar Mensagem
 
-**Causa**: O `signOut` atual pode ter race conditions entre limpar estados e redirecionar.
-
-**Análise do código atual**:
+**Causa**: Na linha 541 do `TicketsImproved.tsx`:
 ```typescript
-const signOut = useCallback(async () => {
-  try {
-    await supabase.auth.signOut();
-    localStorage.removeItem(SESSION_CACHE_KEY);
-    window.location.replace('/auth');
-  } catch (error) {
-    window.location.replace('/auth');
-  }
-}, []);
+await loadMessages(selectedTicket.id);
+loadTickets(); // <-- PROBLEMA! Isso reseta o estado
 ```
 
-**Solução**: Adicionar um pequeno delay antes do redirect e garantir que o signOut não seja chamado múltiplas vezes.
+O `loadTickets()` causa re-render da lista que pode perder a referência do `selectedTicket`.
+
+**Solução**: Remover `loadTickets()` após envio - confiar na subscrição realtime que já existe.
 
 ---
 
-## PROBLEMA 12: Importação de Contatos com Canais
+### PROBLEMA 6: Contatos Não Mostram Canais Corretamente
 
-**Causa**: O `ContactImportDialog.tsx` criado anteriormente não identifica canais compatíveis.
+**Análise**: O código em `ContactList.tsx` linhas 70-105 está correto, mas:
+- Falta detectar **Twilio/SMS** como canal separado
+- Falta detectar **WABA** (WhatsApp Business API) vs WhatsApp Evolution
+- Não há como iniciar conversa diretamente do badge
 
-**Solução**: Ao importar, verificar:
-- Se tem `phone` → compatível com WhatsApp, Twilio, Telegram (se tiver chat_id)
-- Se tem `email` → compatível com Email
-- Se tem `metadata.webchat_session_id` → compatível com WebChat
-- Se tem `metadata.telegram_chat_id` → compatível com Telegram
-- Se tem `metadata.facebook_psid` → compatível com Facebook/Instagram
+**Solução**: Expandir `getCompatibleChannels()` e adicionar ação de iniciar conversa.
+
+---
+
+### PROBLEMA 7: Conexão de Canais Sempre "Desconectado"
+
+**Análise**: O `ChannelCard.tsx` já tem função `testConnection()`, mas:
+1. Não atualiza o status no banco após teste bem-sucedido
+2. O status inicial é `inactive` por padrão
+
+**Solução**: Garantir que `testConnection` atualize a tabela `channels` com status correto.
 
 ---
 
 ## Plano de Implementação
 
-### FASE 1: Correção de Acesso do Super Admin (CRÍTICO)
+### FASE 1: Migração SQL - Correção de RLS (CRÍTICO)
 
-**1.1 Atualizar `useTenantAccess.tsx`**
-- Adicionar lógica mais robusta para Super Admin
-- Garantir que sempre retorne um tenant válido selecionável
+Migração SQL para corrigir todas as políticas RLS problemáticas:
 
-**1.2 Aplicar hook em páginas críticas:**
-- `WhatsAppTemplates.tsx`
-- `WebChatSetup.tsx`
-- `BroadcastMessages.tsx`
-- `Queues.tsx` / `QueueDialog.tsx`
-- `TicketKanban.tsx`
-- `TicketsImproved.tsx`
+```sql
+-- ========================================
+-- 1. QUEUES - Corrigir RLS
+-- ========================================
+DROP POLICY IF EXISTS "Tenant admins can manage queues" ON public.queues;
+DROP POLICY IF EXISTS "Users can view queues in their tenant" ON public.queues;
 
-### FASE 2: Correção do Menu Lateral
+-- Super Admin - acesso total
+CREATE POLICY "Super admin full access queues" ON public.queues
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'super_admin'));
 
-**2.1 Simplificar `AppSidebar.tsx`**
-- Remover `layoutId` que causa conflitos
-- Usar `key` baseada em `pathname` ao invés de animação complexa
-- Reduzir número de `AnimatePresence` aninhados
+-- Visualização para usuários do tenant
+CREATE POLICY "Users view queues in tenant" ON public.queues
+  FOR SELECT TO authenticated
+  USING (has_tenant_access(auth.uid(), tenant_id));
 
-### FASE 3: Expandir Disparo em Massa
+-- Tenant admin pode gerenciar
+CREATE POLICY "Tenant admin manage queues" ON public.queues
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'tenant_admin') AND has_tenant_access(auth.uid(), tenant_id))
+  WITH CHECK (has_role(auth.uid(), 'tenant_admin') AND has_tenant_access(auth.uid(), tenant_id));
 
-**3.1 Atualizar `BroadcastMessages.tsx`**
-- Incluir todos os canais na query de canais
-- Adicionar edge functions de envio para cada canal
-- Melhorar filtro de contatos por canal compatível
+-- ========================================
+-- 2. CHANNEL_MENUS - Corrigir RLS
+-- ========================================
+DROP POLICY IF EXISTS "Admins can manage menus in their tenant" ON public.channel_menus;
+DROP POLICY IF EXISTS "Users can view menus in their tenant" ON public.channel_menus;
 
-### FASE 4: Corrigir Status de Conexão de Canais
+-- Super Admin - acesso total
+CREATE POLICY "Super admin full access channel_menus" ON public.channel_menus
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'super_admin'));
 
-**4.1 Criar função de teste de conexão por tipo**
-- Telegram: Verificar bot token via getMe
-- WhatsApp: Verificar phone_number_id válido
-- Facebook/Instagram: Verificar access_token
-- WebChat: Sempre ativo se configurado
+-- Visualização para usuários
+CREATE POLICY "Users view channel_menus" ON public.channel_menus
+  FOR SELECT TO authenticated
+  USING (channel_id IN (
+    SELECT id FROM channels WHERE has_tenant_access(auth.uid(), tenant_id)
+  ));
 
-**4.2 Atualizar status após configuração**
+-- Tenant admin pode gerenciar
+CREATE POLICY "Tenant admin manage channel_menus" ON public.channel_menus
+  FOR ALL TO authenticated
+  USING (channel_id IN (
+    SELECT id FROM channels 
+    WHERE has_tenant_access(auth.uid(), tenant_id)
+  ) AND has_role(auth.uid(), 'tenant_admin'))
+  WITH CHECK (channel_id IN (
+    SELECT id FROM channels 
+    WHERE has_tenant_access(auth.uid(), tenant_id)
+  ) AND has_role(auth.uid(), 'tenant_admin'));
 
-### FASE 5: Melhorar Logout
+-- ========================================
+-- 3. MENU_ITEMS - Corrigir RLS  
+-- ========================================
+DROP POLICY IF EXISTS "Admins can manage menu items in their tenant" ON public.menu_items;
+DROP POLICY IF EXISTS "Users can view menu items in their tenant" ON public.menu_items;
 
-**5.1 Adicionar proteção contra múltiplos cliques**
-**5.2 Garantir limpeza completa antes de redirect**
+-- Super Admin - acesso total
+CREATE POLICY "Super admin full access menu_items" ON public.menu_items
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'super_admin'));
 
-### FASE 6: Contatos com Canais Compatíveis
+-- Visualização
+CREATE POLICY "Users view menu_items" ON public.menu_items
+  FOR SELECT TO authenticated
+  USING (menu_id IN (
+    SELECT cm.id FROM channel_menus cm
+    JOIN channels c ON c.id = cm.channel_id
+    WHERE has_tenant_access(auth.uid(), c.tenant_id)
+  ));
 
-**6.1 Atualizar `ContactImportDialog.tsx`**
-- Detectar canais durante importação
-- Mostrar badges de canais no `ContactList.tsx`
+-- Tenant admin gerencia
+CREATE POLICY "Tenant admin manage menu_items" ON public.menu_items
+  FOR ALL TO authenticated
+  USING (menu_id IN (
+    SELECT cm.id FROM channel_menus cm
+    JOIN channels c ON c.id = cm.channel_id
+    WHERE has_tenant_access(auth.uid(), c.tenant_id)
+  ) AND has_role(auth.uid(), 'tenant_admin'))
+  WITH CHECK (menu_id IN (
+    SELECT cm.id FROM channel_menus cm
+    JOIN channels c ON c.id = cm.channel_id
+    WHERE has_tenant_access(auth.uid(), c.tenant_id)
+  ) AND has_role(auth.uid(), 'tenant_admin'));
+
+-- ========================================
+-- 4. CRM_COLUMNS - Garantir WITH CHECK
+-- ========================================
+DROP POLICY IF EXISTS "Super admin can manage all CRM columns" ON public.crm_columns;
+DROP POLICY IF EXISTS "Users can manage columns in their tenant" ON public.crm_columns;
+
+CREATE POLICY "Super admin full access crm_columns" ON public.crm_columns
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'super_admin'));
+
+CREATE POLICY "Tenant users manage crm_columns" ON public.crm_columns
+  FOR ALL TO authenticated
+  USING (has_tenant_access(auth.uid(), tenant_id))
+  WITH CHECK (has_tenant_access(auth.uid(), tenant_id));
+
+-- ========================================
+-- 5. CRM_LEADS - Garantir WITH CHECK
+-- ========================================
+DROP POLICY IF EXISTS "Super admin can manage all CRM leads" ON public.crm_leads;
+DROP POLICY IF EXISTS "Users can manage leads in their tenant" ON public.crm_leads;
+
+CREATE POLICY "Super admin full access crm_leads" ON public.crm_leads
+  FOR ALL TO authenticated
+  USING (has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'super_admin'));
+
+CREATE POLICY "Tenant users manage crm_leads" ON public.crm_leads
+  FOR ALL TO authenticated
+  USING (has_tenant_access(auth.uid(), tenant_id))
+  WITH CHECK (has_tenant_access(auth.uid(), tenant_id));
+```
+
+---
+
+### FASE 2: Refatorar CRM.tsx
+
+Usar o hook `useTenantAccess` de forma consistente:
+
+```typescript
+// Substituir lógica manual por:
+import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { TenantSelector } from "@/components/common/TenantSelector";
+
+// No componente:
+const { 
+  tenantId: effectiveTenantId, 
+  tenants, 
+  isSuperAdmin, 
+  setSelectedTenantId,
+  loading: tenantLoading 
+} = useTenantAccess();
+
+// Remover estados duplicados: tenantId, tenants, selectedTenantId
+// Usar effectiveTenantId em todas as queries
+```
+
+---
+
+### FASE 3: Corrigir Chat - Não Resetar Lista Após Envio
+
+Modificar `TicketsImproved.tsx` linha 541:
+
+```typescript
+// ANTES (problemático):
+await loadMessages(selectedTicket.id);
+loadTickets(); // REMOVER!
+
+// DEPOIS (correto):
+await loadMessages(selectedTicket.id);
+// Não recarregar lista - confiar no realtime
+// Apenas atualizar last_message do ticket selecionado localmente
+setTickets(prev => prev.map(t => 
+  t.id === selectedTicket.id 
+    ? { ...t, last_message: messageText, updated_at: new Date().toISOString() }
+    : t
+));
+```
+
+---
+
+### FASE 4: Expandir Detecção de Canais nos Contatos
+
+Atualizar `ContactList.tsx`:
+
+```typescript
+const getCompatibleChannels = (contact: any): string[] => {
+  const channels: string[] = [];
+  
+  // WhatsApp - telefone válido (formato internacional)
+  if (contact.phone && /^\+?\d{10,15}$/.test(contact.phone.replace(/\D/g, ''))) {
+    channels.push("whatsapp");
+  }
+  
+  // WABA (WhatsApp Business API) - tem whatsapp_id específico
+  if (contact.metadata?.waba_contact_id) {
+    channels.push("waba");
+  }
+  
+  // Telegram - chat_id ou username
+  if (contact.metadata?.telegram_chat_id || contact.metadata?.telegram_username) {
+    channels.push("telegram");
+  }
+  
+  // Email
+  if (contact.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
+    channels.push("email");
+  }
+  
+  // WebChat
+  if (contact.metadata?.webchat_session_id) {
+    channels.push("webchat");
+  }
+  
+  // Facebook
+  if (contact.metadata?.facebook_psid || contact.metadata?.fb_id) {
+    channels.push("facebook");
+  }
+  
+  // Instagram  
+  if (contact.metadata?.instagram_id || contact.metadata?.igsid || contact.metadata?.ig_user_id) {
+    channels.push("instagram");
+  }
+  
+  // SMS/Twilio
+  if (contact.metadata?.twilio_sid || contact.metadata?.sms_enabled) {
+    channels.push("sms");
+  }
+  
+  return channels;
+};
+```
+
+Adicionar badge para SMS e WABA:
+```typescript
+sms: { emoji: "💬", bg: "bg-teal-500/10", text: "text-teal-600", border: "border-teal-500/20" },
+waba: { emoji: "📲", bg: "bg-green-600/10", text: "text-green-700", border: "border-green-600/20" },
+```
+
+---
+
+### FASE 5: Melhorar Teste de Conexão de Canais
+
+Atualizar `ChannelCard.tsx` para salvar status após teste:
+
+```typescript
+const testConnection = async () => {
+  setTesting(true);
+  try {
+    // ... código de teste existente ...
+    
+    // NOVO: Atualizar status no banco após sucesso
+    await supabase
+      .from("channels")
+      .update({ status: "active" })
+      .eq("id", channel.id);
+    
+    setConnectionStatus('connected');
+    toast({
+      title: "Conexão bem-sucedida!",
+      description: "O canal está ativo e funcionando.",
+    });
+  } catch (error) {
+    // Atualizar status para inactive em caso de falha
+    await supabase
+      .from("channels")
+      .update({ status: "inactive" })
+      .eq("id", channel.id);
+    
+    setConnectionStatus('failed');
+    toast({
+      title: "Falha na conexão",
+      description: error.message,
+      variant: "destructive",
+    });
+  } finally {
+    setTesting(false);
+  }
+};
+```
 
 ---
 
@@ -204,86 +386,49 @@ const signOut = useCallback(async () => {
 
 | Arquivo | Mudanças |
 |---------|----------|
-| `src/hooks/useTenantAccess.tsx` | Melhorar lógica de seleção para Super Admin |
-| `src/pages/WhatsAppTemplates.tsx` | Usar useTenantAccess |
-| `src/pages/WebChatSetup.tsx` | Usar useTenantAccess |
-| `src/pages/BroadcastMessages.tsx` | Usar useTenantAccess + expandir canais |
-| `src/pages/Queues.tsx` | Usar useTenantAccess |
-| `src/components/queues/QueueDialog.tsx` | Adicionar seletor de tenant |
-| `src/pages/TicketKanban.tsx` | Usar useTenantAccess |
-| `src/pages/TicketsImproved.tsx` | Usar useTenantAccess |
-| `src/components/layout/AppSidebar.tsx` | Simplificar animações |
-| `src/hooks/useAuth.tsx` | Melhorar signOut |
-| `src/components/contacts/ContactList.tsx` | Mostrar canais compatíveis |
-| `src/components/contacts/ContactImportDialog.tsx` | Detectar canais na importação |
-| `src/components/channels/ChannelCard.tsx` | Adicionar teste de conexão |
+| **Migração SQL** | Corrigir RLS de queues, channel_menus, menu_items, crm_columns, crm_leads |
+| `src/pages/CRM.tsx` | Usar useTenantAccess, remover estados duplicados |
+| `src/pages/TicketsImproved.tsx` | Remover loadTickets() após envio de mensagem |
+| `src/components/contacts/ContactList.tsx` | Expandir getCompatibleChannels com SMS/WABA |
+| `src/components/channels/ChannelCard.tsx` | Salvar status no banco após teste de conexão |
 
 ---
 
 ## Resultado Esperado
 
-1. **Super Admin acessa TUDO**: Todas as páginas funcionam com seletor de tenant
-2. **Templates WhatsApp**: Abre e funciona corretamente
-3. **WebChat**: Configuração funcional com embed code
-4. **Disparo em Massa**: Todos os canais disponíveis
-5. **Menu Lateral**: Sem travamentos ou piscadas
-6. **Tickets**: Todas as visualizações funcionando
-7. **Filas**: Criação e edição funcionando
-8. **Menus de Canal**: Configuração funcionando
-9. **Canais**: Status de conexão correto
-10. **Logout**: Sempre funciona na primeira tentativa
-11. **Contatos**: Mostram canais compatíveis para iniciar conversa
+1. **Menus & Roteamento**: Criação e edição funcionando para Super Admin e Tenant Admin
+2. **Filas de Atendimento**: Criação sem erros RLS
+3. **CRM Kanban**: Colunas e leads criados sem erro de tenant
+4. **Tickets no CRM**: Aparecem automaticamente (quando há colunas)
+5. **Chat Estável**: Histórico persiste após enviar mensagem
+6. **Canais Detectados**: Todos os canais (incluindo SMS/WABA) mostrados corretamente
+7. **Status de Conexão**: Salvo no banco e refletido na UI
 
 ---
 
 ## Detalhes Técnicos
 
-### Hook useTenantAccess Melhorado
+### Por que as políticas RLS atuais falham?
 
-```typescript
-export function useTenantAccess(): TenantAccessState {
-  // Se Super Admin sem tenant específico selecionado
-  // - Carregar lista de tenants
-  // - Permitir seleção
-  // - Manter seleção em localStorage
-  
-  // Se usuário normal
-  // - Usar tenant_id da role
-  // - Não mostrar seletor
-}
+O problema está na diferença entre `USING` e `WITH CHECK`:
+
+- **USING**: Avaliado em SELECT, UPDATE (linhas existentes), DELETE
+- **WITH CHECK**: Avaliado em INSERT e UPDATE (novas linhas)
+
+Quando uma política `FOR ALL` tem apenas `USING`, o PostgreSQL usa o mesmo expression para `WITH CHECK`. Mas a expressão atual:
+
+```sql
+has_tenant_access(auth.uid(), channels.tenant_id)
 ```
 
-### Padrão de Uso nas Páginas
-
-```typescript
-const { tenantId, tenants, isSuperAdmin, setSelectedTenantId } = useTenantAccess();
-
-// Renderizar seletor de tenant se Super Admin
-{isSuperAdmin && tenants.length > 0 && (
-  <TenantSelector 
-    tenants={tenants} 
-    value={tenantId} 
-    onChange={setSelectedTenantId} 
-  />
-)}
-
-// Usar tenantId nas queries
-const { data } = useQuery({
-  queryKey: ["data", tenantId],
-  queryFn: () => fetchData(tenantId),
-  enabled: !!tenantId,
-});
+Falha para Super Admin porque `has_tenant_access` verifica:
+```sql
+SELECT EXISTS (
+  SELECT 1 FROM user_roles ur
+  WHERE ur.user_id = _user_id AND ur.tenant_id = _tenant_id
+) OR has_role(_user_id, 'super_admin')
 ```
 
-### Sidebar Simplificado
+O `OR has_role('super_admin')` só funciona quando NÃO há subconsulta na cláusula. A estrutura complexa da política atual faz com que a verificação `has_role('super_admin')` não seja alcançada corretamente no contexto de INSERT.
 
-```typescript
-// Remover layoutId e simplificar
-<NavLink to={item.href} className={cn(...)}>
-  {isActive && (
-    <div className="absolute inset-0 bg-white/20 rounded-xl" />
-  )}
-  <item.icon className="h-5 w-5" />
-  {!collapsed && <span>{t(item.titleKey)}</span>}
-</NavLink>
-```
+A solução é criar **políticas separadas** onde Super Admin tem sua própria política que SEMPRE passa, independente de joins com outras tabelas.
