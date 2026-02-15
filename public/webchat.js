@@ -564,6 +564,13 @@
     });
   }
 
+
+  function shouldRenderServerMessage(result, requestData) {
+    var responseType = result && result.type ? String(result.type) : '';
+    var requestType = requestData && requestData.type ? String(requestData.type) : '';
+    return requestType !== 'contact' && responseType !== 'contact';
+  }
+
   function sendToServer(data) {
     fetch(apiUrl, {
       method: 'POST',
@@ -580,7 +587,7 @@
       }
       if (result.reply) {
         addMessage(result.reply, false, result.agentName || "Sistema");
-      } else if (result.message && data.type !== "contact") {
+      } else if (result.message && shouldRenderServerMessage(result, data)) {
         addMessage(result.message, false, result.agentName || "Sistema");
       }
     })
@@ -604,7 +611,7 @@
       parsed.forEach(function(msg) {
         addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
 
-        var localKey = (msg.timestamp || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
+        var localKey = buildMessageKey(msg);
         if (localKey) {
           serverMessagesCache[localKey] = true;
         }
@@ -618,6 +625,11 @@
     localStorage.setItem(messageStorageKey, JSON.stringify(messages.slice(-50)));
   }
 
+
+  function buildMessageKey(msg) {
+    return (msg.time || msg.timestamp || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
+  }
+
   function syncMessagesFromServer() {
     fetch(apiUrl + '?tenantId=' + encodeURIComponent(tenantId) + '&sessionId=' + encodeURIComponent(sessionId), {
       method: 'GET',
@@ -628,7 +640,7 @@
         if (!result || !Array.isArray(result.messages)) return;
 
         result.messages.forEach(function(msg) {
-          var key = (msg.time || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
+          var key = buildMessageKey(msg);
           if (!serverMessagesCache[key]) {
             serverMessagesCache[key] = true;
             addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
