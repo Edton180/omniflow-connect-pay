@@ -56,6 +56,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [queues, setQueues] = useState<any[]>([]);
+  const [channelTenantId, setChannelTenantId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; type: string; id: string }>({
     open: false,
     type: "",
@@ -63,9 +64,15 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   });
 
   useEffect(() => {
+    loadChannelTenant();
     loadMenus();
-    loadQueues();
   }, [channelId]);
+
+  useEffect(() => {
+    if (channelTenantId) {
+      loadQueues(channelTenantId);
+    }
+  }, [channelTenantId]);
 
   useEffect(() => {
     if (selectedMenu) {
@@ -73,11 +80,32 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     }
   }, [selectedMenu]);
 
-  const loadQueues = async () => {
+
+  const loadChannelTenant = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("channels")
+        .select("tenant_id")
+        .eq("id", channelId)
+        .maybeSingle();
+
+      if (error) throw error;
+      setChannelTenantId(data?.tenant_id || null);
+    } catch (error: any) {
+      toast({
+        title: "Erro ao identificar empresa do canal",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const loadQueues = async (tenantId: string) => {
     try {
       const { data, error } = await supabase
         .from("queues")
         .select("id, name, color")
+        .eq("tenant_id", tenantId)
         .eq("is_active", true);
 
       if (error) throw error;

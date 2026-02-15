@@ -36,6 +36,10 @@
   var isOpen = autoOpen;
   var unreadCount = 0;
   var ticketId = null;
+  var ticketStorageKey = "omniflow_ticket_id_" + tenantId + "_" + sessionId;
+  var messageStorageKey = "omniflow_messages_" + tenantId + "_" + sessionId;
+  var pollInterval = null;
+  var serverMessagesCache = {};
 
   // Create styles
   var styles = document.createElement('style');
@@ -434,8 +438,9 @@
     if (visitorName) {
       form.style.display = 'none';
       inputArea.style.display = 'flex';
-      loadMessages();
-      addSystemMessage(welcomeMessage);
+      loadSessionState();
+      loadLocalMessages();
+      startPolling();
     } else {
       form.classList.add('active');
       inputArea.style.display = 'none';
@@ -484,6 +489,7 @@
     });
 
     addSystemMessage(welcomeMessage);
+    startPolling();
   });
 
   messageInput.addEventListener('input', function() {
@@ -530,7 +536,7 @@
     messagesContainer.insertBefore(messageEl, typingIndicator);
     scrollToBottom();
 
-    messages.push({ content: content, isVisitor: isVisitor, timestamp: Date.now() });
+    messages.push({ content: content, isVisitor: isVisitor, agentName: agentName || null, timestamp: Date.now() });
     saveMessages();
   }
 
@@ -558,6 +564,13 @@
     });
   }
 
+
+  function shouldRenderServerMessage(result, requestData) {
+    var responseType = result && result.type ? String(result.type) : '';
+    var requestType = requestData && requestData.type ? String(requestData.type) : '';
+    return requestType !== 'contact' && responseType !== 'contact';
+  }
+
   function sendToServer(data) {
     fetch(apiUrl, {
       method: 'POST',
@@ -570,10 +583,12 @@
     .then(function(result) {
       if (result.ticketId) {
         ticketId = result.ticketId;
-        localStorage.setItem('omniflow_ticket_id', ticketId);
+        localStorage.setItem(ticketStorageKey, ticketId);
       }
-      if (result.message) {
-        addMessage(result.message, false, result.agentName);
+      if (result.reply) {
+        addMessage(result.reply, false, result.agentName || "Sistema");
+      } else if (result.message && shouldRenderServerMessage(result, data)) {
+        addMessage(result.message, false, result.agentName || "Sistema");
       }
     })
     .catch(function(error) {
@@ -581,24 +596,72 @@
     });
   }
 
-  function loadMessages() {
-    var saved = localStorage.getItem('omniflow_messages_' + tenantId);
-    if (saved) {
-      try {
-        var parsed = JSON.parse(saved);
-        parsed.forEach(function(msg) {
-          addMessage(msg.content, msg.isVisitor);
-        });
-      } catch (e) {
-        console.error('Error loading messages:', e);
-      }
+  function loadSessionState() {
+    ticketId = localStorage.getItem(ticketStorageKey);
+  }
+
+  function loadLocalMessages() {
+    var saved = localStorage.getItem(messageStorageKey);
+    if (!saved) return;
+
+    try {
+      var parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return;
+
+      parsed.forEach(function(msg) {
+        addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
+
+        var localKey = buildMessageKey(msg);
+        if (localKey) {
+          serverMessagesCache[localKey] = true;
+        }
+      });
+    } catch (e) {
+      console.error('Error loading local webchat messages:', e);
     }
-    
-    ticketId = localStorage.getItem('omniflow_ticket_id');
   }
 
   function saveMessages() {
-    localStorage.setItem('omniflow_messages_' + tenantId, JSON.stringify(messages.slice(-50)));
+    localStorage.setItem(messageStorageKey, JSON.stringify(messages.slice(-50)));
+  }
+
+
+  function buildMessageKey(msg) {
+    return (msg.time || msg.timestamp || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
+  }
+
+  function syncMessagesFromServer() {
+    fetch(apiUrl + '?tenantId=' + encodeURIComponent(tenantId) + '&sessionId=' + encodeURIComponent(sessionId), {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' }
+    })
+      .then(function(response) { return response.json(); })
+      .then(function(result) {
+        if (!result || !Array.isArray(result.messages)) return;
+
+        result.messages.forEach(function(msg) {
+          var key = buildMessageKey(msg);
+          if (!serverMessagesCache[key]) {
+            serverMessagesCache[key] = true;
+            addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
+
+            if (!isOpen && !msg.isVisitor) {
+              unreadCount += 1;
+              updateBadge();
+            }
+          }
+        });
+      })
+      .catch(function(error) {
+        console.error('OmniFlow WebChat Polling Error:', error);
+      });
+  }
+
+  function startPolling() {
+    if (pollInterval) return;
+
+    syncMessagesFromServer();
+    pollInterval = setInterval(syncMessagesFromServer, 3000);
   }
 
   function scrollToBottom() {
@@ -619,6 +682,14 @@
     div.textContent = text;
     return div.innerHTML;
   }
+
+
+  window.addEventListener('beforeunload', function() {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+  });
 
   // Initialize on load
   init();
