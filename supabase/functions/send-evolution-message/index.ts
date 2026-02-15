@@ -11,6 +11,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { updateMessageStatusByInternalId } from "../_shared/message-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -96,7 +97,10 @@ serve(async (req) => {
 
     // Update message status
     if (messageId) {
-      await supabaseAdmin.from("messages").update({ status: "sending" }).eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+        status: "sending",
+        externalChannel: "evolution",
+      });
     }
 
     // Get Evolution API configuration from channel
@@ -362,7 +366,10 @@ serve(async (req) => {
     if (!response.ok) {
       console.error("❌ Evolution API error:", data);
       if (messageId) {
-        await supabaseAdmin.from("messages").update({ status: "failed" }).eq("id", messageId);
+        await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+          status: "failed",
+          externalChannel: "evolution",
+        });
       }
       return new Response(
         JSON.stringify({ error: data.message || "Failed to send message", details: data }),
@@ -374,13 +381,11 @@ serve(async (req) => {
 
     // Update message status
     if (messageId) {
-      await supabaseAdmin
-        .from("messages")
-        .update({
-          status: "sent",
-          telegram_message_id: data.key?.id || null, // Reusing field for external message ID
-        })
-        .eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+        status: "sent",
+        externalMessageId: data.key?.id,
+        externalChannel: "evolution",
+      });
     }
 
     return new Response(

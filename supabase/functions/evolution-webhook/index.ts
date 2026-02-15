@@ -9,6 +9,7 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
+import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -317,10 +318,12 @@ serve(async (req) => {
             console.log(`📊 Message ${messageKey} status: ${newStatus}`);
 
             // Update message status
-            await supabaseAdmin
-              .from("messages")
-              .update({ status: newStatus })
-              .eq("telegram_message_id", messageKey);
+            await updateMessageStatusByExternalId(
+              supabaseAdmin,
+              messageKey,
+              newStatus,
+              "evolution",
+            );
           }
         }
         break;

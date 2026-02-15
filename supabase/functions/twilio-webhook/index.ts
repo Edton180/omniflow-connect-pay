@@ -12,6 +12,7 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
+import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
 
 
 const corsHeaders = {
@@ -137,11 +138,13 @@ serve(async (req) => {
       else if (status === "sent") status = "sent";
       else if (status === "failed" || status === "undelivered") status = "failed";
 
-      // Update message status
-      await supabaseAdmin
-        .from("messages")
-        .update({ status })
-        .eq("telegram_message_id", SmsSid);
+      // Update message status (canonical external ID + legacy fallback)
+      await updateMessageStatusByExternalId(
+        supabaseAdmin,
+        SmsSid,
+        status,
+        "twilio",
+      );
 
       // Also update broadcast_recipients if applicable
       await supabaseAdmin
@@ -340,7 +343,8 @@ serve(async (req) => {
       is_from_contact: true,
       media_url: mediaUrl,
       media_type: mediaType,
-      telegram_message_id: MessageSid, // Storing Twilio SID
+      external_message_id: MessageSid,
+      external_channel: "twilio",
       status: "received",
     });
 

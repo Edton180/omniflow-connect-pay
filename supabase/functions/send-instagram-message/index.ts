@@ -8,6 +8,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { updateMessageStatusByInternalId } from "../_shared/message-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,7 +78,7 @@ serve(async (req) => {
 
     // Update message status
     if (messageId) {
-      await supabaseAdmin.from("messages").update({ status: "sending" }).eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "sending" });
     }
 
     // Get Instagram configuration from channel
@@ -256,7 +257,7 @@ serve(async (req) => {
     if (!response.ok) {
       console.error("❌ Instagram API error:", data);
       if (messageId) {
-        await supabaseAdmin.from("messages").update({ status: "failed" }).eq("id", messageId);
+        await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "failed" });
       }
       return new Response(
         JSON.stringify({ 
@@ -273,13 +274,11 @@ serve(async (req) => {
 
     // Update message status
     if (messageId && data.message_id) {
-      await supabaseAdmin
-        .from("messages")
-        .update({
-          status: "sent",
-          telegram_message_id: parseInt(data.message_id) || null,
-        })
-        .eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+        status: "sent",
+        externalMessageId: data.message_id,
+        externalChannel: "instagram",
+      });
     }
 
     return new Response(

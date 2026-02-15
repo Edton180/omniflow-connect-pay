@@ -10,6 +10,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { updateMessageStatusByInternalId } from "../_shared/message-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,7 +55,7 @@ serve(async (req) => {
 
     // Update message status
     if (messageId) {
-      await supabaseAdmin.from("messages").update({ status: "sending" }).eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "sending" });
     }
 
     // Get Twilio configuration from channel
@@ -169,7 +170,7 @@ serve(async (req) => {
     if (!response.ok) {
       console.error("❌ Twilio API error:", data);
       if (messageId) {
-        await supabaseAdmin.from("messages").update({ status: "failed" }).eq("id", messageId);
+        await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "failed" });
       }
       return new Response(
         JSON.stringify({
@@ -185,13 +186,11 @@ serve(async (req) => {
 
     // Update message status
     if (messageId) {
-      await supabaseAdmin
-        .from("messages")
-        .update({
-          status: "sent",
-          telegram_message_id: data.sid, // Reusing field for external message ID
-        })
-        .eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+        status: "sent",
+        externalMessageId: data.sid,
+        externalChannel: "twilio",
+      });
     }
 
     return new Response(
