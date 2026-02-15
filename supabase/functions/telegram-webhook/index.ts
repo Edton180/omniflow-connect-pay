@@ -62,6 +62,44 @@ function isWithinBusinessHours(businessHours: any): boolean {
   return currentTime >= startTime && currentTime <= endTime;
 }
 
+
+function normalizeChoice(value: string): string {
+  return (value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+function buildMenuMessage(menu: any): string {
+  const menuItems = (menu?.menu_items || [])
+    .filter((item: any) => item?.is_active !== false)
+    .sort((a: any, b: any) => (a.position || 0) - (b.position || 0));
+
+  if (!menuItems.length) return "";
+
+  const lines = menuItems.map((item: any) => {
+    const key = item.option_key || "-";
+    const label = item.option_label || "Opção";
+    return `${key}. ${label}`;
+  });
+
+  return `Escolha uma opção:
+
+${lines.join("\n")}`;
+}
+
+function findSelectedMenuItem(menu: any, userChoice: string): any | null {
+  const normalizedChoice = normalizeChoice(userChoice);
+  const menuItems = (menu?.menu_items || []).filter((item: any) => item?.is_active !== false);
+
+  return (
+    menuItems.find((item: any) => normalizeChoice(item.option_key || "") === normalizedChoice) ||
+    menuItems.find((item: any) => normalizeChoice(item.option_label || "") === normalizedChoice) ||
+    null
+  );
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -483,22 +521,13 @@ serve(async (req) => {
               await new Promise(resolve => setTimeout(resolve, 1000));
             }
             
-            // Build menu message
-            const menuItems = activeMenu.menu_items?.sort((a: any, b: any) => a.position - b.position) || [];
-            let menuText = "";
-            
-            menuItems.forEach((item: any, index: number) => {
-              menuText += `${index + 1}. ${item.title}\n`;
-              if (item.description) {
-                menuText += `   ${item.description}\n`;
-              }
-            });
-            
-            if (menuText) {
+            const menuMessage = buildMenuMessage(activeMenu);
+
+            if (menuMessage) {
               await supabaseAdmin.functions.invoke("send-telegram-media", {
                 body: {
                   chatId: chatId,
-                  message: `Escolha uma opção:\n\n${menuText}`,
+                  message: menuMessage,
                 },
               });
             }
@@ -512,6 +541,106 @@ serve(async (req) => {
           }
         } catch (welcomeError) {
           console.error("⚠️ [Telegram] Error sending welcome:", welcomeError);
+        }
+      }
+
+
+      // Existing ticket: process menu choices and routing actions
+      if (!isNewTicket && activeMenu && message.text) {
+        const selectedItem = findSelectedMenuItem(activeMenu, messageContent);
+
+        if (selectedItem) {
+          console.log("📋 [Telegram] Menu option selected:", selectedItem.option_key, selectedItem.action_type);
+
+          // Track conversation metadata
+          await supabaseAdmin
+            .from("conversation_metadata")
+            .insert({
+              ticket_id: ticket.id,
+              channel_id: channel.id,
+              contact_id: contact.id,
+              menu_id: activeMenu.id,
+              menu_item_id: selectedItem.id,
+              user_choice: messageContent,
+              routed_to: selectedItem.action_type,
+              routed_via: "menu",
+              routed_target_id: selectedItem.target_id || null,
+              metadata: {
+                selected_option: selectedItem.option_label,
+                selected_key: selectedItem.option_key,
+                selected_at: new Date().toISOString(),
+              },
+            });
+
+          if (selectedItem.action_type === "forward_to_queue") {
+            const queueId = selectedItem.target_id || selectedItem.target_data?.queue_id || null;
+
+            if (queueId) {
+              const { data: queue } = await supabaseAdmin
+                .from("queues")
+                .select("id, name, routing_message")
+                .eq("id", queueId)
+                .maybeSingle();
+
+              if (queue?.id) {
+                await supabaseAdmin
+                  .from("tickets")
+                  .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
+                  .eq("id", ticket.id);
+
+                const routingMessage = (queue.routing_message || "Você foi direcionado para: {queue_name}")
+                  .split("{queue_name}").join(queue.name);
+
+                await supabaseAdmin.functions.invoke("send-telegram-media", {
+                  body: {
+                    chatId,
+                    message: routingMessage,
+                  },
+                });
+              }
+            }
+          } else if (selectedItem.action_type === "send_message") {
+            const customMessage = selectedItem.target_data?.message || selectedItem.option_label;
+            if (customMessage) {
+              await supabaseAdmin.functions.invoke("send-telegram-media", {
+                body: {
+                  chatId,
+                  message: String(customMessage),
+                },
+              });
+            }
+          } else if (selectedItem.action_type === "submenu") {
+            const submenuId = selectedItem.target_id;
+            if (submenuId) {
+              const { data: submenu } = await supabaseAdmin
+                .from("channel_menus")
+                .select("*, menu_items(*)")
+                .eq("id", submenuId)
+                .eq("is_active", true)
+                .maybeSingle();
+
+              if (submenu) {
+                if (submenu.greeting_message) {
+                  await supabaseAdmin.functions.invoke("send-telegram-media", {
+                    body: {
+                      chatId,
+                      message: submenu.greeting_message,
+                    },
+                  });
+                }
+
+                const submenuMessage = buildMenuMessage(submenu);
+                if (submenuMessage) {
+                  await supabaseAdmin.functions.invoke("send-telegram-media", {
+                    body: {
+                      chatId,
+                      message: submenuMessage,
+                    },
+                  });
+                }
+              }
+            }
+          }
         }
       }
 

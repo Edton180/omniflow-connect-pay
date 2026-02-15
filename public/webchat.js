@@ -1,39 +1,45 @@
 /**
  * OmniFlow WebChat Widget v2.0
- * Embed this script on your website to enable live chat support
  */
-(function() {
-  'use strict';
+(function () {
+  "use strict";
 
   var config = window.omniflowConfig || {};
-  var apiUrl = config.apiUrl || '';
-  var tenantId = config.tenantId || '';
-  var welcomeMessage = config.welcomeMessage || 'Olá! Como podemos ajudar?';
-  var themeColor = config.themeColor || '#8B5CF6';
-  var position = config.position || 'bottom-right';
+  var apiUrl = config.apiUrl || "";
+  var tenantId = config.tenantId || "";
+  var themeColor = config.themeColor || "#8B5CF6";
+  var position = config.position || "bottom-right";
   var showAgentName = config.showAgentName !== false;
   var autoOpen = config.autoOpen === true;
 
   if (!apiUrl || !tenantId) {
-    console.error('OmniFlow WebChat: apiUrl and tenantId are required');
+    console.error("OmniFlow WebChat: apiUrl and tenantId are required");
     return;
   }
 
-  var sessionId = localStorage.getItem('omniflow_session_id');
-  var visitorName = localStorage.getItem('omniflow_visitor_name') || '';
-  var visitorEmail = localStorage.getItem('omniflow_visitor_email') || '';
+  /* ============================
+     SESSION
+  ============================ */
+
+  var sessionId = localStorage.getItem("omniflow_session_id");
 
   if (!sessionId) {
-    sessionId = 'webchat_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    localStorage.setItem('omniflow_session_id', sessionId);
+    sessionId =
+      "webchat_" +
+      Date.now() +
+      "_" +
+      Math.random().toString(36).substr(2, 9);
+    localStorage.setItem("omniflow_session_id", sessionId);
   }
 
   var messages = [];
   var isOpen = autoOpen;
   var unreadCount = 0;
   var ticketId = null;
-  var ticketStorageKey = "omniflow_ticket_id_" + tenantId + "_" + sessionId;
-  var messageStorageKey = "omniflow_messages_" + tenantId + "_" + sessionId;
+  var ticketStorageKey =
+    "omniflow_ticket_id_" + tenantId + "_" + sessionId;
+  var messageStorageKey =
+    "omniflow_messages_" + tenantId + "_" + sessionId;
   var pollInterval = null;
   var serverMessagesCache = {};
 
@@ -41,13 +47,13 @@
      STYLES
   ============================ */
 
-  var styles = document.createElement('style');
+  var styles = document.createElement("style");
   styles.textContent = `
     #omniflow-webchat-container {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       position: fixed;
       z-index: 999999;
-      ${position === 'bottom-left' ? 'left:20px;' : 'right:20px;'}
+      ${position === "bottom-left" ? "left:20px;" : "right:20px;"}
       bottom: 20px;
     }
 
@@ -98,7 +104,7 @@
       flex-direction:column;
       position:absolute;
       bottom:80px;
-      ${position === 'bottom-left' ? 'left:0;' : 'right:0;'}
+      ${position === "bottom-left" ? "left:0;" : "right:0;"}
     }
 
     #omniflow-webchat-window.open {
@@ -185,8 +191,8 @@
      HTML
   ============================ */
 
-  var container = document.createElement('div');
-  container.id = 'omniflow-webchat-container';
+  var container = document.createElement("div");
+  container.id = "omniflow-webchat-container";
   container.innerHTML = `
     <div id="omniflow-webchat-window">
       <div id="omniflow-webchat-header">
@@ -206,52 +212,81 @@
   `;
   document.body.appendChild(container);
 
-  var bubble = document.getElementById('omniflow-webchat-bubble');
-  var chatWindow = document.getElementById('omniflow-webchat-window');
-  var closeBtn = document.getElementById('omniflow-webchat-close');
-  var messagesContainer = document.getElementById('omniflow-webchat-messages');
-  var messageInput = document.getElementById('omniflow-message-input');
-  var sendBtn = document.getElementById('omniflow-send-btn');
-  var badge = document.getElementById('omniflow-webchat-badge');
+  var bubble = document.getElementById("omniflow-webchat-bubble");
+  var chatWindow = document.getElementById("omniflow-webchat-window");
+  var closeBtn = document.getElementById("omniflow-webchat-close");
+  var messagesContainer = document.getElementById("omniflow-webchat-messages");
+  var messageInput = document.getElementById("omniflow-message-input");
+  var sendBtn = document.getElementById("omniflow-send-btn");
+  var badge = document.getElementById("omniflow-webchat-badge");
 
   function openChat() {
     isOpen = true;
-    chatWindow.classList.add('open');
+    chatWindow.classList.add("open");
     unreadCount = 0;
     updateBadge();
   }
 
   function closeChat() {
     isOpen = false;
-    chatWindow.classList.remove('open');
+    chatWindow.classList.remove("open");
   }
 
-  bubble.addEventListener('click', function() {
+  bubble.addEventListener("click", function () {
     isOpen ? closeChat() : openChat();
   });
 
-  closeBtn.addEventListener('click', closeChat);
+  closeBtn.addEventListener("click", closeChat);
+  sendBtn.addEventListener("click", sendMessage);
 
-  sendBtn.addEventListener('click', sendMessage);
-
-  messageInput.addEventListener('keypress', function(e) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  messageInput.addEventListener("keypress", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
     }
   });
 
   function addMessage(content, isVisitor, agentName) {
-    var div = document.createElement('div');
-    div.className = 'omniflow-message ' + (isVisitor ? 'visitor' : 'agent');
+    var key =
+      Date.now() +
+      "|" +
+      (isVisitor ? "v" : "a") +
+      "|" +
+      content;
+
+    if (serverMessagesCache[key]) return;
+    serverMessagesCache[key] = true;
+
+    var div = document.createElement("div");
+    div.className =
+      "omniflow-message " + (isVisitor ? "visitor" : "agent");
+
     div.innerHTML = `
       <div class="omniflow-message-content">${escapeHtml(content)}</div>
       <div class="omniflow-message-meta">
-        ${(agentName && !isVisitor ? agentName + ' • ' : '') + new Date().toLocaleTimeString()}
+        ${
+          !isVisitor && showAgentName && agentName
+            ? agentName + " • "
+            : ""
+        }${new Date().toLocaleTimeString()}
       </div>
     `;
+
     messagesContainer.appendChild(div);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    messagesContainer.scrollTop =
+      messagesContainer.scrollHeight;
+
+    messages.push({
+      content: content,
+      isVisitor: isVisitor,
+      agentName: agentName || null,
+      timestamp: Date.now(),
+    });
+
+    localStorage.setItem(
+      messageStorageKey,
+      JSON.stringify(messages.slice(-50))
+    );
   }
 
   function sendMessage() {
@@ -259,40 +294,50 @@
     if (!content) return;
 
     addMessage(content, true);
-    messageInput.value = '';
+    messageInput.value = "";
 
     fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        type: 'message',
+        type: "message",
         content: content,
         sessionId: sessionId,
-        tenantId: tenantId
+        tenantId: tenantId,
+      }),
+    })
+      .then(function (res) {
+        return res.json();
       })
-    })
-    .then(res => res.json())
-    .then(result => {
-      if (result.reply) {
-        addMessage(result.reply, false, result.agentName || 'Sistema');
-      }
-    })
-    .catch(err => console.error(err));
+      .then(function (result) {
+        if (result.reply) {
+          addMessage(
+            result.reply,
+            false,
+            result.agentName || "Sistema"
+          );
+        }
+      })
+      .catch(function (err) {
+        console.error(err);
+      });
   }
 
   function updateBadge() {
     if (unreadCount > 0) {
-      badge.style.display = 'flex';
-      badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+      badge.style.display = "flex";
+      badge.textContent =
+        unreadCount > 9 ? "9+" : unreadCount;
     } else {
-      badge.style.display = 'none';
+      badge.style.display = "none";
     }
   }
 
   function escapeHtml(text) {
-    var div = document.createElement('div');
+    var div = document.createElement("div");
     div.textContent = text;
     return div.innerHTML;
   }
 
+  if (autoOpen) openChat();
 })();
