@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
+import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,28 +37,6 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = MAX_R
   }
   throw new Error("Max retries exceeded");
 }
-
-function isWithinBusinessHours(businessHours: any): boolean {
-  if (!businessHours?.enabled) return true;
-
-  const now = new Date();
-  const dayOfWeek = now.getDay();
-  const currentTime = now.getHours() * 60 + now.getMinutes();
-
-  const dayNames = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
-  const daySchedule = businessHours[dayNames[dayOfWeek]];
-
-  if (!daySchedule?.enabled) return false;
-
-  const [startHour, startMin] = daySchedule.start.split(":").map(Number);
-  const [endHour, endMin] = daySchedule.end.split(":").map(Number);
-
-  const startTime = startHour * 60 + startMin;
-  const endTime = endHour * 60 + endMin;
-
-  return currentTime >= startTime && currentTime <= endTime;
-}
-
 
 async function getTelegramProfilePhotoUrl(botToken: string, userId?: number): Promise<string | null> {
   if (!botToken || !userId) return null;
@@ -243,7 +222,25 @@ serve(async (req) => {
       status: "delivered",
     });
 
-    if (!isWithinBusinessHours(chatbotConfig.business_hours)) {
+    const { withinBusinessHours } = evaluateBusinessHours(channel);
+    if (!withinBusinessHours) {
+      const offlineMessage = getOfflineMessageByChannel(channel);
+      await supabaseAdmin.functions.invoke("send-telegram-media", {
+        body: { chatId, message: offlineMessage },
+      });
+
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "business_hours",
+          outcome: "outside_hours",
+          details: { channel: "telegram", offlineMessageSent: true },
+        },
+      });
+
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -267,19 +264,111 @@ serve(async (req) => {
       });
 
       if (menuHandled) {
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "menu_routing",
+            outcome: "handled",
+            details: { channel: "telegram" },
+          },
+        });
+
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
     } catch {}
 
-    if (isNewTicket && chatbotConfig.welcome_message) {
-      await supabaseAdmin.functions.invoke("send-telegram-media", {
-        body: {
-          chatId,
-          message: `👋 ${chatbotConfig.welcome_message}`,
+    if (!isNewTicket) {
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "chatbot",
+          outcome: "skipped_existing_ticket",
+          details: { channel: "telegram" },
         },
       });
+    }
+
+    if (isNewTicket) {
+      try {
+        const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
+          body: {
+            message: message.text || "",
+            tenantId,
+            contactId: contact.id,
+            ticketId: ticket.id,
+            channel: "telegram",
+          },
+        });
+
+        if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
+          await supabaseAdmin.functions.invoke("send-telegram-media", {
+            body: {
+              chatId,
+              message: chatbotResponse.data.response,
+            },
+          });
+
+          await recordDecisionMetadata({
+            supabaseAdmin,
+            ticketId: ticket.id,
+            channelId: channel.id,
+            contactId: contact.id,
+            decision: {
+              stage: "chatbot",
+              outcome: "responded",
+              details: { channel: "telegram" },
+            },
+          });
+        } else if (chatbotConfig.welcome_message) {
+          await supabaseAdmin.functions.invoke("send-telegram-media", {
+            body: {
+              chatId,
+              message: `👋 ${chatbotConfig.welcome_message}`,
+            },
+          });
+
+          await recordDecisionMetadata({
+            supabaseAdmin,
+            ticketId: ticket.id,
+            channelId: channel.id,
+            contactId: contact.id,
+            decision: {
+              stage: "fallback",
+              outcome: "welcome_message",
+              details: { channel: "telegram" },
+            },
+          });
+        }
+      } catch {
+        if (chatbotConfig.welcome_message) {
+          await supabaseAdmin.functions.invoke("send-telegram-media", {
+            body: {
+              chatId,
+              message: `👋 ${chatbotConfig.welcome_message}`,
+            },
+          });
+        }
+
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "chatbot",
+            outcome: "error",
+            details: { channel: "telegram" },
+          },
+        });
+      }
     }
 
     const duration = Date.now() - startTime;

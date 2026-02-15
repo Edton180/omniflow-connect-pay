@@ -10,6 +10,7 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
 import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
+import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -245,6 +246,30 @@ serve(async (req) => {
           console.log("✅ Message saved for ticket:", ticket.id);
         }
 
+        const { withinBusinessHours } = evaluateBusinessHours(channel);
+        if (!withinBusinessHours) {
+          await supabaseAdmin.functions.invoke("send-evolution-message", {
+            body: {
+              channelId: channel.id,
+              to: phoneNumber,
+              message: getOfflineMessageByChannel(channel),
+            },
+          });
+
+          await recordDecisionMetadata({
+            supabaseAdmin,
+            ticketId: ticket.id,
+            channelId: channel.id,
+            contactId: contact.id,
+            decision: {
+              stage: "business_hours",
+              outcome: "outside_hours",
+              details: { channel: "evolution", offlineMessageSent: true },
+            },
+          });
+          break;
+        }
+
         // Menu routing flow
         let menuHandled = false;
         try {
@@ -271,8 +296,23 @@ serve(async (req) => {
           console.log("⚠️ Menu routing not applied:", menuError);
         }
 
+        if (menuHandled) {
+          await recordDecisionMetadata({
+            supabaseAdmin,
+            ticketId: ticket.id,
+            channelId: channel.id,
+            contactId: contact.id,
+            decision: {
+              stage: "menu_routing",
+              outcome: "handled",
+              details: { channel: "evolution" },
+            },
+          });
+          break;
+        }
+
         // Try AI chatbot for new tickets
-        if (isNewTicket && !menuHandled) {
+        if (isNewTicket) {
           try {
             const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
               body: {
@@ -293,9 +333,43 @@ serve(async (req) => {
                   message: chatbotResponse.data.response,
                 },
               });
+              await recordDecisionMetadata({
+                supabaseAdmin,
+                ticketId: ticket.id,
+                channelId: channel.id,
+                contactId: contact.id,
+                decision: {
+                  stage: "chatbot",
+                  outcome: "responded",
+                  details: { channel: "evolution" },
+                },
+              });
+            } else {
+              await recordDecisionMetadata({
+                supabaseAdmin,
+                ticketId: ticket.id,
+                channelId: channel.id,
+                contactId: contact.id,
+                decision: {
+                  stage: "chatbot",
+                  outcome: "no_response",
+                  details: { channel: "evolution" },
+                },
+              });
             }
           } catch (chatbotError) {
             console.log("⚠️ AI Chatbot not available:", chatbotError);
+            await recordDecisionMetadata({
+              supabaseAdmin,
+              ticketId: ticket.id,
+              channelId: channel.id,
+              contactId: contact.id,
+              decision: {
+                stage: "chatbot",
+                outcome: "error",
+                details: { channel: "evolution" },
+              },
+            });
           }
         }
         break;

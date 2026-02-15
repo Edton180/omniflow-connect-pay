@@ -12,6 +12,7 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
+import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -380,6 +381,30 @@ serve(async (req) => {
             await supabaseAdmin.from("messages").insert(messageData);
             console.log(`✅ Message saved for ticket ${ticket.id}`);
 
+            const { withinBusinessHours } = evaluateBusinessHours(channel);
+            if (!withinBusinessHours) {
+              await supabaseAdmin.functions.invoke("send-waba-message", {
+                body: {
+                  channelId: channel.id,
+                  to: phoneNumber,
+                  message: getOfflineMessageByChannel(channel),
+                },
+              });
+
+              await recordDecisionMetadata({
+                supabaseAdmin,
+                ticketId: ticket.id,
+                channelId: channel.id,
+                contactId: contact.id,
+                decision: {
+                  stage: "business_hours",
+                  outcome: "outside_hours",
+                  details: { channel: "waba", offlineMessageSent: true },
+                },
+              });
+              continue;
+            }
+
             let menuHandled = false;
             try {
               menuHandled = await processMenuRouting({
@@ -405,8 +430,23 @@ serve(async (req) => {
               console.log("⚠️ Menu routing not applied:", menuError);
             }
 
+            if (menuHandled) {
+              await recordDecisionMetadata({
+                supabaseAdmin,
+                ticketId: ticket.id,
+                channelId: channel.id,
+                contactId: contact.id,
+                decision: {
+                  stage: "menu_routing",
+                  outcome: "handled",
+                  details: { channel: "waba" },
+                },
+              });
+              continue;
+            }
+
             // Send auto message if new ticket - try AI chatbot first
-            if (isNewTicket && !menuHandled) {
+            if (isNewTicket) {
               console.log("🤖 New ticket detected, trying AI chatbot...");
               
               try {
@@ -431,17 +471,35 @@ serve(async (req) => {
                     },
                   });
                   
-                  if (!chatbotResponse.data.transferToAgent) {
-                    console.log("✅ AI handled the message, no agent transfer needed");
-                  }
+                  await recordDecisionMetadata({
+                    supabaseAdmin,
+                    ticketId: ticket.id,
+                    channelId: channel.id,
+                    contactId: contact.id,
+                    decision: {
+                      stage: "chatbot",
+                      outcome: "responded",
+                      details: { channel: "waba" },
+                    },
+                  });
                 } else {
-                  // Fallback to regular auto message
                   await supabaseAdmin.functions.invoke("send-auto-message", {
                     body: {
                       channelId: channel.id,
                       contactId: contact.id,
                       ticketId: ticket.id,
                       messageType: "greeting",
+                    },
+                  });
+                  await recordDecisionMetadata({
+                    supabaseAdmin,
+                    ticketId: ticket.id,
+                    channelId: channel.id,
+                    contactId: contact.id,
+                    decision: {
+                      stage: "fallback",
+                      outcome: "greeting_message",
+                      details: { channel: "waba" },
                     },
                   });
                 }
@@ -453,6 +511,17 @@ serve(async (req) => {
                     contactId: contact.id,
                     ticketId: ticket.id,
                     messageType: "greeting",
+                  },
+                });
+                await recordDecisionMetadata({
+                  supabaseAdmin,
+                  ticketId: ticket.id,
+                  channelId: channel.id,
+                  contactId: contact.id,
+                  decision: {
+                    stage: "chatbot",
+                    outcome: "error",
+                    details: { channel: "waba" },
                   },
                 });
               }

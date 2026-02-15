@@ -9,6 +9,7 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
+import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -348,8 +349,32 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 
   console.log(`✅ ${channelType} message processed for ticket ${ticket.id}`);
 
-  // Send auto message for new tickets
+  // Unified: business-hours validation -> menu routing -> chatbot fallback
   if (!existingTickets) {
+    const { withinBusinessHours } = evaluateBusinessHours(channel);
+    if (!withinBusinessHours) {
+      await supabaseAdmin.functions.invoke("send-facebook-message", {
+        body: {
+          platform: channelType === "instagram" ? "instagram" : "facebook",
+          recipientId: senderId,
+          channelId: channel.id,
+          message: getOfflineMessageByChannel(channel),
+        },
+      });
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "business_hours",
+          outcome: "outside_hours",
+          details: { channel: channelType, offlineMessageSent: true },
+        },
+      });
+      return;
+    }
+
     let menuHandled = false;
     try {
       menuHandled = await processMenuRouting({
@@ -377,20 +402,74 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
     }
 
     if (menuHandled) {
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "menu_routing",
+          outcome: "handled",
+          details: { channel: channelType },
+        },
+      });
       return;
     }
 
     try {
-      await supabaseAdmin.functions.invoke("send-auto-message", {
+      const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
-          channelId: channel.id,
+          message: messageText,
+          tenantId,
           contactId: contact.id,
           ticketId: ticket.id,
-          messageType: "greeting",
+          channel: channelType,
         },
       });
+
+      if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
+        await supabaseAdmin.functions.invoke("send-facebook-message", {
+          body: {
+            platform: channelType === "instagram" ? "instagram" : "facebook",
+            recipientId: senderId,
+            channelId: channel.id,
+            message: chatbotResponse.data.response,
+          },
+        });
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "chatbot",
+            outcome: "responded",
+            details: { channel: channelType },
+          },
+        });
+      } else {
+        await supabaseAdmin.functions.invoke("send-auto-message", {
+          body: {
+            channelId: channel.id,
+            contactId: contact.id,
+            ticketId: ticket.id,
+            messageType: "greeting",
+          },
+        });
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "fallback",
+            outcome: "greeting_message",
+            details: { channel: channelType },
+          },
+        });
+      }
     } catch (autoError) {
-      console.error("⚠️ Error sending auto message:", autoError);
+      console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
   }
 }
@@ -570,8 +649,32 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   console.log(`✅ Instagram message processed for ticket ${ticket.id}`);
 
-  // Send auto message for new tickets
+  // Unified: business-hours validation -> menu routing -> chatbot fallback
   if (!existingTickets) {
+    const { withinBusinessHours } = evaluateBusinessHours(channel);
+    if (!withinBusinessHours) {
+      await supabaseAdmin.functions.invoke("send-instagram-message", {
+        body: {
+          recipientId: senderId,
+          channelId: channel.id,
+          message: getOfflineMessageByChannel(channel),
+          type: "text",
+        },
+      });
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "business_hours",
+          outcome: "outside_hours",
+          details: { channel: "instagram", offlineMessageSent: true },
+        },
+      });
+      return;
+    }
+
     let menuHandled = false;
     try {
       menuHandled = await processMenuRouting({
@@ -599,20 +702,74 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
     }
 
     if (menuHandled) {
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "menu_routing",
+          outcome: "handled",
+          details: { channel: "instagram" },
+        },
+      });
       return;
     }
 
     try {
-      await supabaseAdmin.functions.invoke("send-auto-message", {
+      const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
-          channelId: channel.id,
+          message: messageText,
+          tenantId,
           contactId: contact.id,
           ticketId: ticket.id,
-          messageType: "greeting",
+          channel: "instagram",
         },
       });
+
+      if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
+        await supabaseAdmin.functions.invoke("send-instagram-message", {
+          body: {
+            recipientId: senderId,
+            channelId: channel.id,
+            message: chatbotResponse.data.response,
+            type: "text",
+          },
+        });
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "chatbot",
+            outcome: "responded",
+            details: { channel: "instagram" },
+          },
+        });
+      } else {
+        await supabaseAdmin.functions.invoke("send-auto-message", {
+          body: {
+            channelId: channel.id,
+            contactId: contact.id,
+            ticketId: ticket.id,
+            messageType: "greeting",
+          },
+        });
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "fallback",
+            outcome: "greeting_message",
+            details: { channel: "instagram" },
+          },
+        });
+      }
     } catch (autoError) {
-      console.error("⚠️ Error sending auto message:", autoError);
+      console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
   }
 }
