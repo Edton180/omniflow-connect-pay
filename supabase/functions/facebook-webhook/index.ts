@@ -455,6 +455,26 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   if (existingContacts) {
     contact = existingContacts;
+
+    if (userName !== contact.name || (profilePicture && contact.avatar_url !== profilePicture)) {
+      const { data: updatedContact } = await supabaseAdmin
+        .from("contacts")
+        .update({
+          name: userName,
+          avatar_url: profilePicture || contact.avatar_url,
+          metadata: {
+            ...contact.metadata,
+            instagram_id: senderId,
+            instagram_username: value.from?.username,
+            last_seen: new Date().toISOString(),
+          },
+        })
+        .eq("id", contact.id)
+        .select()
+        .maybeSingle();
+
+      contact = updatedContact || contact;
+    }
   } else {
     const { data: newContact } = await supabaseAdmin
       .from("contacts")

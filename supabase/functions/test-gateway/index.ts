@@ -95,6 +95,9 @@ async function testAsaas(credentials: any) {
       accountName: data.name,
       email: data.email,
       environment: mode === 'sandbox' ? 'Sandbox' : 'Produção',
+      walletId: data.walletId || null,
+      companyType: data.companyType || null,
+      canReceivePayments: data.canReceivePayments ?? null,
     };
   } catch (error: any) {
     return { success: false, message: `Erro ao conectar: ${error.message}` };
@@ -129,9 +132,13 @@ async function testStripe(credentials: any) {
     return {
       success: true,
       message: 'Conexão estabelecida com sucesso',
-      accountName: data.business_profile?.name || data.email,
+      accountName: data.business_profile?.name || data.settings?.dashboard?.display_name || data.email,
       email: data.email,
       environment: secretKey.includes('_test_') ? 'Teste' : 'Produção',
+      country: data.country || null,
+      defaultCurrency: data.default_currency || null,
+      chargesEnabled: data.charges_enabled ?? null,
+      payoutsEnabled: data.payouts_enabled ?? null,
     };
   } catch (error: any) {
     return { success: false, message: `Erro ao conectar: ${error.message}` };
@@ -166,9 +173,12 @@ async function testMercadoPago(credentials: any) {
     return {
       success: true,
       message: 'Conexão estabelecida com sucesso',
-      accountName: `${data.first_name} ${data.last_name}`,
+      accountName: `${data.first_name} ${data.last_name}`.trim(),
       email: data.email,
       userId: data.id,
+      country: data.country_id || null,
+      siteId: data.site_id || null,
+      status: data.status || null,
     };
   } catch (error: any) {
     return { success: false, message: `Erro ao conectar: ${error.message}` };
