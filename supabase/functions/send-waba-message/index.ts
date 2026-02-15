@@ -10,6 +10,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { updateMessageStatusByInternalId } from "../_shared/message-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -93,10 +94,7 @@ serve(async (req) => {
 
     // Update message status to sending
     if (messageId) {
-      await supabaseAdmin
-        .from("messages")
-        .update({ status: "sending" })
-        .eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "sending" });
     }
 
     // Get credentials from channel_configs if not provided
@@ -113,7 +111,7 @@ serve(async (req) => {
 
       if (!configs || configs.length === 0) {
         if (messageId) {
-          await supabaseAdmin.from("messages").update({ status: "failed" }).eq("id", messageId);
+          await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "failed" });
         }
         return new Response(
           JSON.stringify({ error: "WABA not configured" }),
@@ -333,7 +331,7 @@ serve(async (req) => {
     if (!response.ok) {
       console.error("❌ WABA API error:", data);
       if (messageId) {
-        await supabaseAdmin.from("messages").update({ status: "failed" }).eq("id", messageId);
+        await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "failed" });
       }
       return new Response(
         JSON.stringify({ error: data.error?.message || "Failed to send message", details: data }),
@@ -345,13 +343,11 @@ serve(async (req) => {
 
     // Update message status to sent
     if (messageId && data.messages?.[0]?.id) {
-      await supabaseAdmin
-        .from("messages")
-        .update({ 
-          status: "sent",
-          telegram_message_id: data.messages[0].id // Reusing field for WhatsApp message ID
-        })
-        .eq("id", messageId);
+      await updateMessageStatusByInternalId(supabaseAdmin, messageId, {
+        status: "sent",
+        externalMessageId: data.messages[0].id,
+        externalChannel: "waba",
+      });
     }
 
     return new Response(JSON.stringify({ success: true, data }), {
