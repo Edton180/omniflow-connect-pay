@@ -39,6 +39,7 @@ interface ChannelActionsProps {
   chatId: string;
   phoneNumber?: string;
   ticketId: string;
+  channelId: string;
   onMessageSent?: () => void;
 }
 
@@ -47,6 +48,7 @@ export function ChannelActions({
   chatId,
   phoneNumber,
   ticketId,
+  channelId,
   onMessageSent,
 }: ChannelActionsProps) {
   const { toast } = useToast();
@@ -83,11 +85,11 @@ export function ChannelActions({
     try {
       if (channel === "telegram") {
         await supabase.functions.invoke("send-telegram-message", {
-          body: { chatId, type: "action", action: "typing" },
+          body: { channelId, chatId, type: "action", action: "typing" },
         });
       } else if (channel === "facebook" || channel === "instagram") {
         await supabase.functions.invoke("send-facebook-message", {
-          body: { recipientId: chatId, type: "action", action: "typing_on", platform: channel },
+          body: { channelId, recipientId: chatId, type: "action", action: "typing_on", platform: channel },
         });
       }
     } catch (error) {
@@ -111,6 +113,7 @@ export function ChannelActions({
       if (channel === "telegram") {
         functionName = "send-telegram-message";
         body = {
+          channelId,
           chatId,
           type: "location",
           location: {
@@ -121,6 +124,7 @@ export function ChannelActions({
       } else if (channel === "whatsapp") {
         functionName = "send-waba-message";
         body = {
+          channelId,
           to: phoneNumber,
           type: "location",
           location: {
@@ -168,6 +172,7 @@ export function ChannelActions({
 
       const { error } = await supabase.functions.invoke("send-telegram-message", {
         body: {
+          channelId,
           chatId,
           type: "poll",
           poll: {
@@ -215,6 +220,7 @@ export function ChannelActions({
       if (channel === "telegram") {
         functionName = "send-telegram-message";
         body = {
+          channelId,
           chatId,
           message: buttonMessage,
           buttons: validButtons.map(b => ({ text: b.title, callback_data: b.payload || b.title })),
@@ -222,6 +228,7 @@ export function ChannelActions({
       } else if (channel === "whatsapp") {
         functionName = "send-waba-message";
         body = {
+          channelId,
           to: phoneNumber,
           message: buttonMessage,
           type: "interactive",
@@ -230,6 +237,7 @@ export function ChannelActions({
       } else if (channel === "facebook" || channel === "instagram") {
         functionName = "send-facebook-message";
         body = {
+          channelId,
           recipientId: chatId,
           message: buttonMessage,
           type: "template",
@@ -274,6 +282,7 @@ export function ChannelActions({
 
       const { error } = await supabase.functions.invoke("send-waba-message", {
         body: {
+          channelId,
           to: phoneNumber,
           message: listMessage,
           type: "interactive",

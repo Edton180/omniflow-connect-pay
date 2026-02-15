@@ -57,6 +57,7 @@ serve(async (req) => {
   try {
     const { 
       to, 
+      channelId,
       message, 
       phoneNumberId, 
       accessToken, 
@@ -80,6 +81,13 @@ serve(async (req) => {
 
     console.log("📤 WABA send request:", { to, type, message, mediaUrl, mediaType, messageId });
 
+    if (!channelId) {
+      return new Response(
+        JSON.stringify({ error: "Missing required field: channelId" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (!to) {
       return new Response(
         JSON.stringify({ error: "Missing required field: to" }),
@@ -97,16 +105,65 @@ serve(async (req) => {
       await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "sending" });
     }
 
-    // Get credentials from channel_configs if not provided
+    // Resolve tenant and channel config
+    let tenantId: string | null = null;
+    const authHeader = req.headers.get("authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const token = authHeader.replace("Bearer ", "");
+        const { data: authUser } = await supabaseAdmin.auth.getUser(token);
+        const authUserId = authUser?.user?.id;
+
+        if (authUserId) {
+          const { data: profile } = await supabaseAdmin
+            .from("profiles")
+            .select("tenant_id")
+            .eq("id", authUserId)
+            .maybeSingle();
+          tenantId = profile?.tenant_id ?? null;
+        }
+      } catch (authError) {
+        console.warn("⚠️ Could not resolve tenant from auth token:", authError);
+      }
+    }
+
+    const channelQuery = supabaseAdmin
+      .from("channels")
+      .select("id, tenant_id, config")
+      .eq("id", channelId)
+      .limit(1);
+
+    if (tenantId) {
+      channelQuery.eq("tenant_id", tenantId);
+    }
+
+    const { data: channels, error: channelError } = await channelQuery;
+    if (channelError || !channels?.length) {
+      return new Response(
+        JSON.stringify({ error: "Channel not found or tenant mismatch" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const channelConfig = (channels[0].config || {}) as Record<string, any>;
+
+    // Get credentials from channel config, fallback to channel_configs only for backward compatibility
     let wabaPhoneId = phoneNumberId;
     let wabaAccessToken = accessToken;
 
     if (!wabaPhoneId || !wabaAccessToken) {
+      wabaPhoneId = wabaPhoneId || channelConfig.phone_number_id;
+      wabaAccessToken = wabaAccessToken || channelConfig.access_token;
+    }
+
+    if ((!wabaPhoneId || !wabaAccessToken) && channels[0].tenant_id) {
       const { data: configs } = await supabaseAdmin
         .from("channel_configs")
         .select("api_key_encrypted, config")
         .eq("config_type", "waba")
         .eq("is_active", true)
+        .eq("tenant_id", channels[0].tenant_id)
+        .eq("channel_id", channelId)
         .limit(1);
 
       if (!configs || configs.length === 0) {
@@ -119,8 +176,8 @@ serve(async (req) => {
         );
       }
 
-      wabaAccessToken = configs[0].api_key_encrypted;
-      wabaPhoneId = configs[0].config?.phone_number_id;
+      wabaAccessToken = wabaAccessToken || configs[0].api_key_encrypted || configs[0].config?.access_token;
+      wabaPhoneId = wabaPhoneId || configs[0].config?.phone_number_id;
     }
 
     // Create signed URL if from Supabase Storage

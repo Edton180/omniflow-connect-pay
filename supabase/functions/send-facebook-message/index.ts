@@ -69,6 +69,7 @@ serve(async (req) => {
   try {
     const { 
       recipientId, 
+      channelId,
       message, 
       platform = "facebook",
       pageAccessToken,
@@ -87,6 +88,13 @@ serve(async (req) => {
 
     console.log("📤 Facebook/Instagram message request:", { recipientId, platform, type, message });
 
+    if (!channelId) {
+      return new Response(
+        JSON.stringify({ error: "Missing required field: channelId" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (!recipientId) {
       return new Response(
         JSON.stringify({ error: "Missing required field: recipientId" }),
@@ -104,16 +112,63 @@ serve(async (req) => {
       await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "sending" });
     }
 
-    // Get credentials from channel_configs if not provided
-    let accessToken = pageAccessToken;
+    // Resolve tenant and channel config
+    let tenantId: string | null = null;
+    const authHeader = req.headers.get("authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const token = authHeader.replace("Bearer ", "");
+        const { data: authUser } = await supabaseAdmin.auth.getUser(token);
+        const authUserId = authUser?.user?.id;
+
+        if (authUserId) {
+          const { data: profile } = await supabaseAdmin
+            .from("profiles")
+            .select("tenant_id")
+            .eq("id", authUserId)
+            .maybeSingle();
+          tenantId = profile?.tenant_id ?? null;
+        }
+      } catch (authError) {
+        console.warn("⚠️ Could not resolve tenant from auth token:", authError);
+      }
+    }
+
+    const channelQuery = supabaseAdmin
+      .from("channels")
+      .select("id, tenant_id, config")
+      .eq("id", channelId)
+      .limit(1);
+
+    if (tenantId) {
+      channelQuery.eq("tenant_id", tenantId);
+    }
+
+    const { data: channels, error: channelError } = await channelQuery;
+    if (channelError || !channels?.length) {
+      if (messageId) {
+        await updateMessageStatusByInternalId(supabaseAdmin, messageId, { status: "failed" });
+      }
+      return new Response(
+        JSON.stringify({ error: "Channel not found or tenant mismatch" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const channelConfig = (channels[0].config || {}) as Record<string, any>;
+
+    // Get credentials from channel config, fallback to channel_configs
+    let accessToken = pageAccessToken || channelConfig.page_access_token || channelConfig.access_token;
 
     if (!accessToken) {
       const configType = platform === "instagram" ? "instagram" : "facebook";
       const { data: configs } = await supabaseAdmin
         .from("channel_configs")
-        .select("api_key_encrypted")
+        .select("api_key_encrypted, config")
         .eq("config_type", configType)
         .eq("is_active", true)
+        .eq("tenant_id", channels[0].tenant_id)
+        .eq("channel_id", channelId)
         .limit(1);
 
       if (!configs || configs.length === 0) {
@@ -126,7 +181,7 @@ serve(async (req) => {
         );
       }
 
-      accessToken = configs[0].api_key_encrypted;
+      accessToken = configs[0].api_key_encrypted || configs[0].config?.access_token;
     }
 
     // Build message payload

@@ -379,7 +379,7 @@ export default function BroadcastMessages() {
       for (const contact of selectedContacts) {
         try {
           let functionName = "";
-          let body: any = { message: message.trim() };
+          let body: any = { message: message.trim(), channelId: channel?.id };
 
           let personalizedMessage = message.trim()
             .replace(/\{\{nome\}\}/g, contact.name || "")
