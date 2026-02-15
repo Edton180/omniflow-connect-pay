@@ -14,13 +14,43 @@ function normalizeChoice(input: string): string {
   return (input || "").trim().toLowerCase();
 }
 
+function normalizeActionType(actionType: string | null | undefined): string {
+  const normalized = normalizeChoice(actionType || "");
+  const aliases: Record<string, string> = {
+    queue: "forward_to_queue",
+    assistant: "assistant_gpt",
+    message: "send_message",
+    file: "send_file",
+    webhook: "send_message",
+  };
+
+  return aliases[normalized] || normalized;
+}
+
+function parseIncomingChoice(rawChoice: string): string[] {
+  const choice = normalizeChoice(rawChoice);
+  if (!choice) return [];
+
+  const numericPrefix = choice.match(/^(\d+)\b/)?.[1];
+  const normalizedChoices = [choice];
+  if (numericPrefix && numericPrefix !== choice) {
+    normalizedChoices.push(normalizeChoice(numericPrefix));
+  }
+
+  return Array.from(new Set(normalizedChoices));
+}
+
 function buildMenuText(menu: any): string {
   const items = (menu.menu_items || [])
     .filter((item: any) => item.is_active !== false)
     .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
 
   const body = items
-    .map((item: any) => `${item.option_key}. ${item.option_label}`)
+    .map((item: any) => {
+      const optionKey = item.option_key ?? "-";
+      const optionLabel = item.option_label || item.label || item.name || "Opção";
+      return `${optionKey}. ${optionLabel}`;
+    })
     .join("\n");
 
   return body ? `📋 Escolha uma opção:\n\n${body}` : "";
@@ -83,7 +113,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
     senderDisplayName,
   } = context;
 
-  const incomingChoice = normalizeChoice(messageContent);
+  const incomingChoices = parseIncomingChoice(messageContent);
   const { data: metadata } = await supabaseAdmin
     .from("conversation_metadata")
     .select("*")
@@ -125,7 +155,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
     return true;
   }
 
-  if (!incomingChoice) return false;
+  if (incomingChoices.length === 0) return false;
 
   const menuItems = (activeMenu.menu_items || [])
     .filter((item: any) => item.is_active !== false)
@@ -133,15 +163,15 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
 
   const selectedItem = menuItems.find((item: any) => {
     const key = normalizeChoice(item.option_key);
-    const label = normalizeChoice(item.option_label);
-    return incomingChoice === key || incomingChoice === label;
+    const label = normalizeChoice(item.option_label || item.label || item.name || "");
+    return incomingChoices.includes(key) || incomingChoices.includes(label);
   });
 
   if (!selectedItem) {
     return false;
   }
 
-  const actionType = selectedItem.action_type;
+  const actionType = normalizeActionType(selectedItem.action_type);
 
   await upsertConversationMetadata(
     supabaseAdmin,
@@ -178,8 +208,9 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         ticketId,
       );
 
+      const selectedQueueName = selectedItem.option_label || queue.name || "fila";
       const routingMessage = (queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.")
-        .replace("{queue_name}", queue.name);
+        .replace("{queue_name}", selectedQueueName);
       await sendMessage(`✅ ${routingMessage}`);
       return true;
     }

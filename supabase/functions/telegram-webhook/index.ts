@@ -58,6 +58,42 @@ function isWithinBusinessHours(businessHours: any): boolean {
   return currentTime >= startTime && currentTime <= endTime;
 }
 
+
+async function getTelegramProfilePhotoUrl(botToken: string, userId?: number): Promise<string | null> {
+  if (!botToken || !userId) return null;
+
+  try {
+    const photosResponse = await fetch(
+      `https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${userId}&limit=1`,
+    );
+
+    if (!photosResponse.ok) {
+      console.log("⚠️ Telegram profile photos API unavailable:", await photosResponse.text());
+      return null;
+    }
+
+    const photosData = await photosResponse.json();
+    const firstPhoto = photosData?.result?.photos?.[0];
+    const fileId = firstPhoto?.[firstPhoto.length - 1]?.file_id;
+
+    if (!fileId) return null;
+
+    const fileResponse = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
+    if (!fileResponse.ok) {
+      console.log("⚠️ Telegram getFile API unavailable:", await fileResponse.text());
+      return null;
+    }
+
+    const fileData = await fileResponse.json();
+    const filePath = fileData?.result?.file_path;
+
+    return filePath ? `https://api.telegram.org/file/bot${botToken}/${filePath}` : null;
+  } catch (error) {
+    console.log("⚠️ Could not fetch Telegram profile photo:", error);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -109,9 +145,11 @@ serve(async (req) => {
     const channel = channels[0];
     const tenantId = channel.tenant_id;
     const chatbotConfig = channel.chatbot_config || {};
+    const botToken = channel.config?.bot_token || channel.config?.access_token || channel.config?.token || "";
 
     const contactName = `${fromFirstName}${fromLastName ? ` ${fromLastName}` : ""}`;
     const contactPhone = fromUsername ? `@${fromUsername}` : chatId;
+    const avatarUrl = await getTelegramProfilePhotoUrl(botToken, from.id);
 
     let contact;
     const { data: existingContact } = await supabaseAdmin
@@ -123,6 +161,29 @@ serve(async (req) => {
 
     if (existingContact) {
       contact = existingContact;
+      const shouldUpdateName = existingContact.name !== contactName;
+      const shouldUpdateAvatar = avatarUrl && existingContact.avatar_url !== avatarUrl;
+
+      if (shouldUpdateName || shouldUpdateAvatar || existingContact.metadata?.telegram_username !== fromUsername) {
+        const { data: updatedContact } = await supabaseAdmin
+          .from("contacts")
+          .update({
+            name: contactName,
+            avatar_url: shouldUpdateAvatar ? avatarUrl : existingContact.avatar_url,
+            metadata: {
+              ...existingContact.metadata,
+              telegram_chat_id: chatId,
+              telegram_username: fromUsername,
+              telegram_user_id: from.id,
+              last_seen: new Date().toISOString(),
+            },
+          })
+          .eq("id", existingContact.id)
+          .select()
+          .maybeSingle();
+
+        contact = updatedContact || existingContact;
+      }
     } else {
       const { data: newContact } = await supabaseAdmin
         .from("contacts")
@@ -130,9 +191,11 @@ serve(async (req) => {
           tenant_id: tenantId,
           name: contactName,
           phone: contactPhone,
+          avatar_url: avatarUrl,
           metadata: {
             telegram_chat_id: chatId,
             telegram_username: fromUsername,
+            telegram_user_id: from.id,
             last_seen: new Date().toISOString(),
           },
         })

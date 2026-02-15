@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Trash2, Settings, MessageSquare, GitBranch, Bot, Webhook, FileText } from "lucide-react";
+import { Plus, Trash2, MessageSquare, GitBranch, Bot, Webhook, FileText } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -80,6 +80,13 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     }
   }, [selectedMenu]);
 
+  const getDefaultTargetData = (actionType: MenuItem["action_type"]) => {
+    if (actionType === "send_message") return { message: "Mensagem padrão" };
+    if (actionType === "send_file") return { media_url: "", media_type: "document", message: "" };
+    if (actionType === "forward_to_agent") return { agent_name: "" };
+    if (["assistant_gpt", "assistant_gemini", "assistant_grok"].includes(actionType)) return { prompt: "" };
+    return {};
+  };
 
   const loadChannelTenant = async () => {
     try {
@@ -243,7 +250,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
           action_type: "send_message",
           position: menuItems.length,
           is_active: true,
-          target_data: { message: "Mensagem padrão" },
+          target_data: getDefaultTargetData("send_message"),
         })
         .select()
         .single();
@@ -264,21 +271,20 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const updateMenuItem = async (itemId: string, updates: Partial<MenuItem>) => {
     try {
-      // Validar target_data antes de salvar
-      const validUpdates = { ...updates };
-      
-      // Se mudou o action_type, limpar target_data anterior
+      const validUpdates: Partial<MenuItem> = { ...updates };
+
       if (validUpdates.action_type) {
-        validUpdates.target_data = null;
+        validUpdates.target_data = getDefaultTargetData(validUpdates.action_type);
         validUpdates.target_id = null;
       }
-      
+
       const { error } = await supabase.from("menu_items").update(validUpdates).eq("id", itemId);
 
       if (error) throw error;
-      
-      toast({ title: "Item atualizado!" });
-      loadMenuItems(selectedMenu!.id);
+
+      if (selectedMenu) {
+        await loadMenuItems(selectedMenu.id);
+      }
     } catch (error: any) {
       toast({
         title: "Erro ao atualizar item",
@@ -469,7 +475,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {menuItems.map((item, index) => (
+              {menuItems.map((item) => (
                 <Card key={item.id}>
                   <CardContent className="pt-6 space-y-4">
                     <div className="flex items-center justify-between">
@@ -513,14 +519,18 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                       <Label>Tipo de Ação</Label>
                       <Select
                         value={item.action_type}
-                        onValueChange={async (value: any) => {
-                          // Atualizar imediatamente no state local
-                          const updatedItems = menuItems.map(i => 
-                            i.id === item.id ? { ...i, action_type: value, target_data: null, target_id: null } : i
+                        onValueChange={async (value: MenuItem["action_type"]) => {
+                          const updatedItems = menuItems.map((currentItem) =>
+                            currentItem.id === item.id
+                              ? {
+                                  ...currentItem,
+                                  action_type: value,
+                                  target_data: getDefaultTargetData(value),
+                                  target_id: null,
+                                }
+                              : currentItem,
                           );
                           setMenuItems(updatedItems as MenuItem[]);
-                          
-                          // Salvar no banco
                           await updateMenuItem(item.id, { action_type: value });
                         }}
                       >
