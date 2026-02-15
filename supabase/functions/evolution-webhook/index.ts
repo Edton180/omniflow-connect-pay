@@ -10,6 +10,7 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
 import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
+import { upsertEvolutionContactWithEnrichment } from "../_shared/evolution-contact.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -136,54 +137,23 @@ serve(async (req) => {
           }
         }
 
-        // Find or create contact
+        // Find or create contact with best-effort Evolution enrichment
         let contact;
-        const { data: existingContact } = await supabaseAdmin
-          .from("contacts")
-          .select("*")
-          .eq("tenant_id", tenantId)
-          .eq("phone", phoneNumber)
-          .maybeSingle();
-
-        if (existingContact) {
-          contact = existingContact;
-          // Update contact metadata
-          if (pushName !== contact.name) {
-            await supabaseAdmin
-              .from("contacts")
-              .update({
-                name: pushName,
-                metadata: {
-                  ...contact.metadata,
-                  evolution_jid: remoteJid,
-                  last_seen: new Date().toISOString(),
-                },
-              })
-              .eq("id", contact.id);
-          }
-        } else {
-          const { data: newContact, error: contactError } = await supabaseAdmin
-            .from("contacts")
-            .insert({
-              tenant_id: tenantId,
-              name: pushName,
-              phone: phoneNumber,
-              metadata: {
-                evolution_jid: remoteJid,
-                evolution_instance: instance,
-                source: "evolution",
-                created_via: "evolution_webhook",
-              },
-            })
-            .select()
-            .single();
-
-          if (contactError) {
-            console.error("❌ Error creating contact:", contactError);
-            break;
-          }
-          contact = newContact;
-          console.log("✅ New contact created:", contact.id);
+        try {
+          contact = await upsertEvolutionContactWithEnrichment({
+            supabaseAdmin,
+            tenantId,
+            phoneNumber,
+            fallbackName: pushName,
+            channelConfig: channel.config || {},
+            enrichment: {
+              remoteJid,
+              phoneNumber,
+            },
+          });
+        } catch (contactError) {
+          console.error("❌ Error creating/updating contact:", contactError);
+          break;
         }
 
         // Find or create ticket
