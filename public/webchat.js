@@ -439,6 +439,7 @@
       form.style.display = 'none';
       inputArea.style.display = 'flex';
       loadSessionState();
+      loadLocalMessages();
       startPolling();
     } else {
       form.classList.add('active');
@@ -590,6 +591,27 @@
 
   function loadSessionState() {
     ticketId = localStorage.getItem(ticketStorageKey);
+  }
+
+  function loadLocalMessages() {
+    var saved = localStorage.getItem(messageStorageKey);
+    if (!saved) return;
+
+    try {
+      var parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return;
+
+      parsed.forEach(function(msg) {
+        addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
+
+        var localKey = (msg.timestamp || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
+        if (localKey) {
+          serverMessagesCache[localKey] = true;
+        }
+      });
+    } catch (e) {
+      console.error('Error loading local webchat messages:', e);
+    }
   }
 
   function saveMessages() {
