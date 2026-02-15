@@ -272,6 +272,8 @@ export default function CRM() {
   };
 
   const handleDeleteColumn = async (columnId: string) => {
+    if (!confirm("Tem certeza que deseja excluir esta coluna? Os leads desta coluna também serão excluídos.")) return;
+
     try {
       const { error } = await supabase
         .from("crm_columns")
@@ -404,16 +406,14 @@ export default function CRM() {
                   <Badge variant="secondary">
                     {leads.filter(l => l.column_id === column.id).length}
                   </Badge>
-                  {columns.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => handleDeleteColumn(column.id)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => handleDeleteColumn(column.id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -445,7 +445,7 @@ export default function CRM() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="h-6 w-6 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 navigate(`/tickets/${lead.ticket_id}`);
@@ -458,7 +458,7 @@ export default function CRM() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-6 w-6 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                             onClick={(e) => {
                               e.stopPropagation();
                               setFormData({ name: lead.name, email: lead.email || "", phone: lead.phone || "" });
@@ -472,7 +472,7 @@ export default function CRM() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
+                            className="h-6 w-6 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
                             onClick={(e) => {
                               e.stopPropagation();
                               handleDeleteLead(lead.id);

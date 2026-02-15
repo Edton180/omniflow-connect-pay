@@ -715,12 +715,12 @@ export default function InternalChat() {
                         ? "Tente outro termo de busca" 
                         : "Convide membros para sua equipe"}
                     </p>
-                    {!searchTerm && (
+                    {!searchTerm && (isSuperAdmin || hasRole("tenant_admin")) && (
                       <Button 
                         variant="outline" 
                         size="sm" 
                         className="mt-4"
-                        onClick={() => navigate("/admin/users")}
+                        onClick={() => navigate(isSuperAdmin ? "/admin/users" : "/tenant/settings?tab=users")}
                       >
                         <UserPlus className="h-4 w-4 mr-2" />
                         Convidar Usuários
