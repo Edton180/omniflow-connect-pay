@@ -39,6 +39,7 @@ serve(async (req) => {
   try {
     const { 
       chatId, 
+      channelId,
       message, 
       botToken, 
       mediaUrl, 
@@ -60,6 +61,13 @@ serve(async (req) => {
 
     console.log("📤 Telegram request:", { chatId, type, message, mediaUrl, mediaType });
 
+    if (!channelId) {
+      return new Response(
+        JSON.stringify({ error: "Missing required field: channelId" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (!chatId) {
       return new Response(
         JSON.stringify({ error: "Missing required field: chatId" }),
@@ -80,8 +88,48 @@ serve(async (req) => {
         .eq("id", messageId);
     }
 
-    // Get bot token from channel_configs if not provided
-    let telegramBotToken = botToken;
+    // Resolve tenant and channel config
+    let tenantId: string | null = null;
+    const authHeader = req.headers.get("authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const token = authHeader.replace("Bearer ", "");
+        const { data: authUser } = await supabaseAdmin.auth.getUser(token);
+        const authUserId = authUser?.user?.id;
+
+        if (authUserId) {
+          const { data: profile } = await supabaseAdmin
+            .from("profiles")
+            .select("tenant_id")
+            .eq("id", authUserId)
+            .maybeSingle();
+          tenantId = profile?.tenant_id ?? null;
+        }
+      } catch (authError) {
+        console.warn("⚠️ Could not resolve tenant from auth token:", authError);
+      }
+    }
+
+    const channelQuery = supabaseAdmin
+      .from("channels")
+      .select("id, tenant_id, config")
+      .eq("id", channelId)
+      .limit(1);
+
+    if (tenantId) {
+      channelQuery.eq("tenant_id", tenantId);
+    }
+
+    const { data: channels, error: channelError } = await channelQuery;
+    if (channelError || !channels?.length) {
+      return new Response(
+        JSON.stringify({ error: "Channel not found or tenant mismatch" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get bot token from channel config if not provided
+    let telegramBotToken = botToken || channels[0].config?.bot_token || channels[0].config?.access_token || channels[0].config?.token;
 
     if (!telegramBotToken) {
       const { data: configs } = await supabaseAdmin
@@ -89,21 +137,11 @@ serve(async (req) => {
         .select("api_key_encrypted, config")
         .eq("config_type", "telegram")
         .eq("is_active", true)
+        .eq("tenant_id", channels[0].tenant_id)
+        .eq("channel_id", channelId)
         .limit(1);
 
-      if (!configs || configs.length === 0) {
-        // Try from channels table
-        const { data: channels } = await supabaseAdmin
-          .from("channels")
-          .select("config")
-          .eq("type", "telegram")
-          .eq("status", "active")
-          .limit(1);
-
-        if (channels && channels.length > 0) {
-          telegramBotToken = channels[0].config?.bot_token;
-        }
-      } else {
+      if (configs && configs.length > 0) {
         telegramBotToken = configs[0].config?.bot_token || configs[0].api_key_encrypted;
       }
     }
@@ -119,7 +157,6 @@ serve(async (req) => {
     }
 
     // Auto-assignment logic
-    const authHeader = req.headers.get("authorization");
     let sendingUserId = null;
     
     if (authHeader?.startsWith("Bearer ")) {

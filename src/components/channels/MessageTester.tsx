@@ -35,6 +35,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
         case "telegram":
           functionName = "send-telegram-message";
           body = {
+            channelId: channel.id,
             chatId: phoneNumber,
             message: message,
           };
@@ -43,6 +44,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
         case "whatsapp":
           functionName = "send-waba-message";
           body = {
+            channelId: channel.id,
             to: phoneNumber,
             message: message,
           };
@@ -51,6 +53,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
         case "instagram":
           functionName = "send-facebook-message";
           body = {
+            channelId: channel.id,
             recipientId: phoneNumber,
             message: message,
             platform: channel.type,

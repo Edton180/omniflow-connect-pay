@@ -376,6 +376,7 @@ export default function TicketDetail() {
               "send-waba-message",
               {
                 body: {
+                  channelId: ticket.channel_id,
                   to: phoneNumber,
                   message: finalMessage,
                   mediaUrl: publicMediaUrl || null,
@@ -804,6 +805,7 @@ export default function TicketDetail() {
                 chatId={ticket.contact?.metadata?.telegram_chat_id || ticket.contact?.phone || ""}
                 phoneNumber={ticket.contact?.phone}
                 ticketId={ticket.id}
+                channelId={ticket.channel_id || ""}
                 onMessageSent={fetchMessages}
               />
               <Button
