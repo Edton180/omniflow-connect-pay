@@ -519,6 +519,32 @@
     chatWindow.classList.remove('open');
   }
 
+  function getMessageCacheKeys(content, isVisitor, agentName, time) {
+    var normalizedContent = (content || '').trim();
+    var normalizedAgent = (agentName || '').trim();
+    var role = isVisitor ? 'v' : 'a';
+    var baseKey = role + '|' + normalizedAgent + '|' + normalizedContent;
+    var keys = [baseKey];
+
+    if (time) {
+      keys.push(String(time) + '|' + baseKey);
+    }
+
+    return keys;
+  }
+
+  function cacheMessage(content, isVisitor, agentName, time) {
+    getMessageCacheKeys(content, isVisitor, agentName, time).forEach(function(key) {
+      serverMessagesCache[key] = true;
+    });
+  }
+
+  function hasCachedMessage(content, isVisitor, agentName, time) {
+    return getMessageCacheKeys(content, isVisitor, agentName, time).some(function(key) {
+      return !!serverMessagesCache[key];
+    });
+  }
+
   function addMessage(content, isVisitor, agentName) {
     var messageEl = document.createElement('div');
     messageEl.className = 'omniflow-message ' + (isVisitor ? 'visitor' : 'agent');
@@ -535,6 +561,7 @@
     scrollToBottom();
 
     messages.push({ content: content, isVisitor: isVisitor, agentName: agentName || null, timestamp: Date.now() });
+    cacheMessage(content, isVisitor, agentName);
     saveMessages();
   }
 
@@ -605,9 +632,8 @@
         if (!result || !Array.isArray(result.messages)) return;
 
         result.messages.forEach(function(msg) {
-          var key = (msg.time || '') + '|' + (msg.isVisitor ? 'v' : 'a') + '|' + (msg.content || '');
-          if (!serverMessagesCache[key]) {
-            serverMessagesCache[key] = true;
+          if (!hasCachedMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente', msg.time || '')) {
+            cacheMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente', msg.time || '');
             addMessage(msg.content || '', !!msg.isVisitor, msg.agentName || 'Atendente');
 
             if (!isOpen && !msg.isVisitor) {
