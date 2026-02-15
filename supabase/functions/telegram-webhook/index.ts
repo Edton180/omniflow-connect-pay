@@ -95,9 +95,12 @@ serve(async (req) => {
       const message = update.message;
       const chatId = message.chat.id.toString();
       const telegramMessageId = message.message_id;
-      const from = message.from;
+      const from = message.from || {};
+      const fromUsername = from.username || null;
+      const fromFirstName = from.first_name || "Cliente";
+      const fromLastName = from.last_name || "";
 
-      console.log("👤 [Telegram] Processing message from chat:", chatId, "user:", from.username || from.first_name);
+      console.log("👤 [Telegram] Processing message from chat:", chatId, "user:", fromUsername || fromFirstName);
 
       // Find active Telegram channel
       const { data: channels, error: channelsError } = await supabaseAdmin
@@ -215,8 +218,8 @@ serve(async (req) => {
       }
 
       // Find or create contact
-      const contactName = from.first_name + (from.last_name ? ` ${from.last_name}` : "");
-      const contactPhone = from.username ? `@${from.username}` : chatId;
+      const contactName = `${fromFirstName}${fromLastName ? ` ${fromLastName}` : ""}`;
+      const contactPhone = fromUsername ? `@${fromUsername}` : chatId;
 
       let contact;
       const { data: existingContacts } = await supabaseAdmin
@@ -235,7 +238,7 @@ serve(async (req) => {
             metadata: {
               ...existingContacts.metadata,
               telegram_chat_id: chatId,
-              telegram_username: from.username,
+              telegram_username: fromUsername,
               online: true,
               last_seen: new Date().toISOString(),
             },
@@ -250,7 +253,7 @@ serve(async (req) => {
             phone: contactPhone,
             metadata: {
               telegram_chat_id: chatId,
-              telegram_username: from.username,
+              telegram_username: fromUsername,
               online: true,
               last_seen: new Date().toISOString(),
             },
@@ -431,7 +434,7 @@ serve(async (req) => {
           contactId: contact.id,
           messageContent,
           isNewTicket,
-          senderDisplayName: from.first_name || from.username,
+          senderDisplayName: fromFirstName || fromUsername || "Cliente",
           sendMessage: async (message: string) => {
             await supabaseAdmin.functions.invoke("send-telegram-media", {
               body: { chatId, message },
