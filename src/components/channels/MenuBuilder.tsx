@@ -273,6 +273,18 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     try {
       const validUpdates: Partial<MenuItem> = { ...updates };
 
+      if (validUpdates.target_id) {
+        const queueExists = queues.some((queue) => queue.id === validUpdates.target_id);
+        if (!queueExists) {
+          toast({
+            title: "Fila inválida",
+            description: "Selecione uma fila ativa e válida.",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
       if (validUpdates.action_type) {
         validUpdates.target_data = getDefaultTargetData(validUpdates.action_type);
         validUpdates.target_id = null;
