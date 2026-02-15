@@ -13,10 +13,21 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { EvaluationSettingsTab } from '@/components/settings/EvaluationSettingsTab';
 import { Switch } from '@/components/ui/switch';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+
+const ALLOWED_TABS = ['company', 'users', 'evaluations', 'invoices'] as const;
+type TenantSettingsTab = (typeof ALLOWED_TABS)[number];
+
+const isValidTab = (tab: string | null): tab is TenantSettingsTab => {
+  return !!tab && ALLOWED_TABS.includes(tab as TenantSettingsTab);
+};
 
 export default function TenantSettings() {
   const { user, roles } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabFromQuery = searchParams.get('tab');
+  const initialTab: TenantSettingsTab = isValidTab(tabFromQuery) ? tabFromQuery : 'company';
+  const [activeTab, setActiveTab] = useState<TenantSettingsTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tenant, setTenant] = useState<any>(null);
@@ -37,6 +48,15 @@ export default function TenantSettings() {
   useEffect(() => {
     fetchTenant();
   }, [user, roles]);
+
+  useEffect(() => {
+    const tabFromUrl = searchParams.get('tab');
+    const normalizedTab: TenantSettingsTab = isValidTab(tabFromUrl) ? tabFromUrl : 'company';
+
+    if (normalizedTab !== activeTab) {
+      setActiveTab(normalizedTab);
+    }
+  }, [searchParams, activeTab]);
 
   const fetchTenant = async () => {
     if (!user || !roles || roles.length === 0) return;
@@ -148,7 +168,20 @@ export default function TenantSettings() {
           <p className="text-muted-foreground">Gerencie as configurações e usuários da sua empresa</p>
         </div>
 
-        <Tabs defaultValue="company" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={(value) => {
+          if (!isValidTab(value)) return;
+
+          setActiveTab(value);
+          const next = new URLSearchParams(searchParams);
+
+          if (value === 'company') {
+            next.delete('tab');
+          } else {
+            next.set('tab', value);
+          }
+
+          setSearchParams(next, { replace: true });
+        }} className="space-y-6">
           <TabsList>
             <TabsTrigger value="company">Empresa</TabsTrigger>
             <TabsTrigger value="users">Usuários</TabsTrigger>
