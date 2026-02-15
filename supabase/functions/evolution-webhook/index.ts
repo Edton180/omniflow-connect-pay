@@ -6,8 +6,9 @@
  * Events: MESSAGES_UPSERT, MESSAGES_UPDATE, CONNECTION_UPDATE, QRCODE_UPDATED
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { processMenuRouting } from "../_shared/menu-routing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -243,8 +244,34 @@ serve(async (req) => {
           console.log("✅ Message saved for ticket:", ticket.id);
         }
 
+        // Menu routing flow
+        let menuHandled = false;
+        try {
+          menuHandled = await processMenuRouting({
+            supabaseAdmin,
+            channelId: channel.id,
+            tenantId,
+            ticketId: ticket.id,
+            contactId: contact.id,
+            messageContent,
+            isNewTicket,
+            senderDisplayName: pushName,
+            sendMessage: async (message: string) => {
+              await supabaseAdmin.functions.invoke("send-evolution-message", {
+                body: {
+                  channelId: channel.id,
+                  to: phoneNumber,
+                  message,
+                },
+              });
+            },
+          });
+        } catch (menuError) {
+          console.log("⚠️ Menu routing not applied:", menuError);
+        }
+
         // Try AI chatbot for new tickets
-        if (isNewTicket) {
+        if (isNewTicket && !menuHandled) {
           try {
             const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
               body: {

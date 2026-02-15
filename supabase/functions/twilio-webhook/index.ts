@@ -11,6 +11,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { processMenuRouting } from "../_shared/menu-routing.ts";
 
 
 const corsHeaders = {
@@ -349,8 +350,34 @@ serve(async (req) => {
       console.log("✅ Message saved for ticket:", ticket.id);
     }
 
-    // Try AI chatbot for new tickets
-    if (isNewTicket) {
+    // Menu routing flow (new tickets + option handling)
+    let menuHandled = false;
+    try {
+      menuHandled = await processMenuRouting({
+        supabaseAdmin,
+        channelId: channel.id,
+        tenantId,
+        ticketId: ticket.id,
+        contactId: contact.id,
+        messageContent,
+        isNewTicket,
+        senderDisplayName: ProfileName,
+        sendMessage: async (message: string) => {
+          await supabaseAdmin.functions.invoke("send-twilio-message", {
+            body: {
+              channelId: channel.id,
+              to: fromNumber,
+              message,
+            },
+          });
+        },
+      });
+    } catch (menuError) {
+      console.log("⚠️ Menu routing not applied:", menuError);
+    }
+
+    // Try AI chatbot for new tickets only when menu did not respond
+    if (isNewTicket && !menuHandled) {
       try {
         const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
           body: {
@@ -368,7 +395,7 @@ serve(async (req) => {
             body: {
               channelId: channel.id,
               to: fromNumber,
-              message: chatbotResponse.data.response,
+              message: `🤖 ${chatbotResponse.data.response}`,
             },
           });
         }

@@ -11,6 +11,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { processMenuRouting } from "../_shared/menu-routing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -379,8 +380,33 @@ serve(async (req) => {
             await supabaseAdmin.from("messages").insert(messageData);
             console.log(`✅ Message saved for ticket ${ticket.id}`);
 
+            let menuHandled = false;
+            try {
+              menuHandled = await processMenuRouting({
+                supabaseAdmin,
+                channelId: channel.id,
+                tenantId,
+                ticketId: ticket.id,
+                contactId: contact.id,
+                messageContent: interactiveData?.title || messageText,
+                isNewTicket,
+                senderDisplayName: change.value.contacts?.[0]?.profile?.name,
+                sendMessage: async (text: string) => {
+                  await supabaseAdmin.functions.invoke("send-waba-message", {
+                    body: {
+                      channelId: channel.id,
+                      to: phoneNumber,
+                      message: text,
+                    },
+                  });
+                },
+              });
+            } catch (menuError) {
+              console.log("⚠️ Menu routing not applied:", menuError);
+            }
+
             // Send auto message if new ticket - try AI chatbot first
-            if (isNewTicket) {
+            if (isNewTicket && !menuHandled) {
               console.log("🤖 New ticket detected, trying AI chatbot...");
               
               try {
@@ -400,7 +426,7 @@ serve(async (req) => {
                   await supabaseAdmin.functions.invoke("send-waba-message", {
                     body: {
                       channelId: channel.id,
-                      phoneNumber: phoneNumber,
+                      to: phoneNumber,
                       message: chatbotResponse.data.response,
                     },
                   });

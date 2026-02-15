@@ -8,6 +8,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { processMenuRouting } from "../_shared/menu-routing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -349,6 +350,36 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 
   // Send auto message for new tickets
   if (!existingTickets) {
+    let menuHandled = false;
+    try {
+      menuHandled = await processMenuRouting({
+        supabaseAdmin,
+        channelId: channel.id,
+        tenantId,
+        ticketId: ticket.id,
+        contactId: contact.id,
+        messageContent: messageText,
+        isNewTicket: true,
+        senderDisplayName: userName,
+        sendMessage: async (text: string) => {
+          await supabaseAdmin.functions.invoke("send-facebook-message", {
+            body: {
+              platform: channelType === "instagram" ? "instagram" : "facebook",
+              recipientId: senderId,
+              channelId: channel.id,
+              message: text,
+            },
+          });
+        },
+      });
+    } catch (menuError) {
+      console.log("⚠️ Menu routing unavailable on Messenger:", menuError);
+    }
+
+    if (menuHandled) {
+      return;
+    }
+
     try {
       await supabaseAdmin.functions.invoke("send-auto-message", {
         body: {
@@ -521,6 +552,36 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   // Send auto message for new tickets
   if (!existingTickets) {
+    let menuHandled = false;
+    try {
+      menuHandled = await processMenuRouting({
+        supabaseAdmin,
+        channelId: channel.id,
+        tenantId,
+        ticketId: ticket.id,
+        contactId: contact.id,
+        messageContent: messageText,
+        isNewTicket: true,
+        senderDisplayName: userName,
+        sendMessage: async (text: string) => {
+          await supabaseAdmin.functions.invoke("send-instagram-message", {
+            body: {
+              recipientId: senderId,
+              channelId: channel.id,
+              message: text,
+              type: "text",
+            },
+          });
+        },
+      });
+    } catch (menuError) {
+      console.log("⚠️ Menu routing unavailable on Instagram:", menuError);
+    }
+
+    if (menuHandled) {
+      return;
+    }
+
     try {
       await supabaseAdmin.functions.invoke("send-auto-message", {
         body: {

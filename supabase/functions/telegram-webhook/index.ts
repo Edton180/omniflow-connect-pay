@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { processMenuRouting } from "../_shared/menu-routing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -420,99 +421,44 @@ serve(async (req) => {
         });
       }
 
-      // Check for active menu
-      const { data: activeMenu } = await supabaseAdmin
-        .from("channel_menus")
-        .select("*, menu_items(*)")
-        .eq("channel_id", channel.id)
-        .eq("is_active", true)
-        .maybeSingle();
+      // Menu routing flow (new tickets + option handling)
+      try {
+        const menuHandled = await processMenuRouting({
+          supabaseAdmin,
+          channelId: channel.id,
+          tenantId,
+          ticketId: ticket.id,
+          contactId: contact.id,
+          messageContent,
+          isNewTicket,
+          senderDisplayName: from.first_name || from.username,
+          sendMessage: async (message: string) => {
+            await supabaseAdmin.functions.invoke("send-telegram-media", {
+              body: { chatId, message },
+            });
+          },
+        });
 
-      // New ticket: send greeting + menu OR AI chatbot
-      if (isNewTicket) {
-        console.log("🤖 [Telegram] New ticket detected");
-        
-        // Try AI chatbot first
-        try {
-          console.log("🤖 [Telegram] Trying AI chatbot...");
-          const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
-            body: {
-              message: messageContent,
-              tenantId: tenantId,
-              contactId: contact.id,
-              ticketId: ticket.id,
-              channel: "telegram"
-            }
+        if (menuHandled) {
+          const duration = Date.now() - startTime;
+          console.log(`✅ [Telegram] Menu flow processed in ${duration}ms`);
+          return new Response(JSON.stringify({ ok: true }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            status: 200,
           });
-          
-          if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
-            console.log("🤖 [Telegram] AI chatbot responded:", chatbotResponse.data.intent);
-            
-            await supabaseAdmin.functions.invoke("send-telegram-media", {
-              body: {
-                chatId: chatId,
-                message: chatbotResponse.data.response,
-              },
-            });
-            
-            if (!chatbotResponse.data.transferToAgent) {
-              const duration = Date.now() - startTime;
-              console.log(`✅ [Telegram] Webhook processed in ${duration}ms`);
-              return new Response(JSON.stringify({ ok: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-                status: 200,
-              });
-            }
-          }
-        } catch (chatbotError) {
-          console.log("⚠️ [Telegram] AI chatbot not available, using default flow:", chatbotError);
         }
-        
-        // Send menu or welcome message
-        try {
-          if (activeMenu) {
-            console.log("📋 [Telegram] Active menu found:", activeMenu.name);
-            
-            if (activeMenu.greeting_message) {
-              await supabaseAdmin.functions.invoke("send-telegram-media", {
-                body: {
-                  chatId: chatId,
-                  message: activeMenu.greeting_message,
-                },
-              });
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-            
-            // Build menu message
-            const menuItems = activeMenu.menu_items?.sort((a: any, b: any) => a.position - b.position) || [];
-            let menuText = "";
-            
-            menuItems.forEach((item: any, index: number) => {
-              menuText += `${index + 1}. ${item.title}\n`;
-              if (item.description) {
-                menuText += `   ${item.description}\n`;
-              }
-            });
-            
-            if (menuText) {
-              await supabaseAdmin.functions.invoke("send-telegram-media", {
-                body: {
-                  chatId: chatId,
-                  message: `Escolha uma opção:\n\n${menuText}`,
-                },
-              });
-            }
-          } else if (chatbotConfig.welcome_message) {
-            await supabaseAdmin.functions.invoke("send-telegram-media", {
-              body: {
-                chatId: chatId,
-                message: chatbotConfig.welcome_message,
-              },
-            });
-          }
-        } catch (welcomeError) {
-          console.error("⚠️ [Telegram] Error sending welcome:", welcomeError);
-        }
+      } catch (menuError) {
+        console.error("⚠️ [Telegram] Menu routing error:", menuError);
+      }
+
+      // Fallback for new ticket if menu is not configured
+      if (isNewTicket && chatbotConfig.welcome_message) {
+        await supabaseAdmin.functions.invoke("send-telegram-media", {
+          body: {
+            chatId,
+            message: `👋 ${chatbotConfig.welcome_message}`,
+          },
+        });
       }
 
       const duration = Date.now() - startTime;

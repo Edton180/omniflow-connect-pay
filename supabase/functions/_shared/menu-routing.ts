@@ -1,0 +1,248 @@
+interface MenuRoutingContext {
+  supabaseAdmin: any;
+  channelId: string;
+  tenantId: string;
+  ticketId: string;
+  contactId: string;
+  messageContent: string;
+  isNewTicket: boolean;
+  senderDisplayName?: string;
+  sendMessage: (message: string) => Promise<void>;
+}
+
+function normalizeChoice(input: string): string {
+  return (input || "").trim().toLowerCase();
+}
+
+function buildMenuText(menu: any): string {
+  const items = (menu.menu_items || [])
+    .filter((item: any) => item.is_active !== false)
+    .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+
+  const body = items
+    .map((item: any) => `${item.option_key}. ${item.option_label}`)
+    .join("\n");
+
+  return body ? `📋 Escolha uma opção:\n\n${body}` : "";
+}
+
+async function getActiveMenu(supabaseAdmin: any, channelId: string, menuId?: string | null) {
+  let query = supabaseAdmin
+    .from("channel_menus")
+    .select("*, menu_items(*)")
+    .eq("channel_id", channelId)
+    .eq("is_active", true);
+
+  if (menuId) {
+    query = query.eq("id", menuId);
+  } else {
+    query = query.order("level", { ascending: true }).order("position", { ascending: true }).limit(1);
+  }
+
+  const { data } = await query.maybeSingle();
+  return data;
+}
+
+async function upsertConversationMetadata(
+  supabaseAdmin: any,
+  payload: Record<string, any>,
+  ticketId: string,
+) {
+  const { data: current } = await supabaseAdmin
+    .from("conversation_metadata")
+    .select("id")
+    .eq("ticket_id", ticketId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (current?.id) {
+    await supabaseAdmin
+      .from("conversation_metadata")
+      .update(payload)
+      .eq("id", current.id);
+  } else {
+    await supabaseAdmin
+      .from("conversation_metadata")
+      .insert({
+        ...payload,
+        ticket_id: ticketId,
+      });
+  }
+}
+
+export async function processMenuRouting(context: MenuRoutingContext): Promise<boolean> {
+  const {
+    supabaseAdmin,
+    channelId,
+    ticketId,
+    contactId,
+    messageContent,
+    isNewTicket,
+    sendMessage,
+    senderDisplayName,
+  } = context;
+
+  const incomingChoice = normalizeChoice(messageContent);
+  const { data: metadata } = await supabaseAdmin
+    .from("conversation_metadata")
+    .select("*")
+    .eq("ticket_id", ticketId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const activeMenu = await getActiveMenu(supabaseAdmin, channelId, metadata?.menu_id || null);
+
+  if (!activeMenu) {
+    return false;
+  }
+
+  const menuText = buildMenuText(activeMenu);
+
+  if (isNewTicket) {
+    if (activeMenu.greeting_message) {
+      const personalizedGreeting = senderDisplayName
+        ? activeMenu.greeting_message.replace("{name}", senderDisplayName)
+        : activeMenu.greeting_message;
+      await sendMessage(`✨ ${personalizedGreeting}`);
+    }
+
+    if (menuText) {
+      await sendMessage(menuText);
+    }
+
+    await upsertConversationMetadata(
+      supabaseAdmin,
+      {
+        channel_id: channelId,
+        contact_id: contactId,
+        menu_id: activeMenu.id,
+      },
+      ticketId,
+    );
+
+    return true;
+  }
+
+  if (!incomingChoice) return false;
+
+  const menuItems = (activeMenu.menu_items || [])
+    .filter((item: any) => item.is_active !== false)
+    .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+
+  const selectedItem = menuItems.find((item: any) => {
+    const key = normalizeChoice(item.option_key);
+    const label = normalizeChoice(item.option_label);
+    return incomingChoice === key || incomingChoice === label;
+  });
+
+  if (!selectedItem) {
+    return false;
+  }
+
+  const actionType = selectedItem.action_type;
+
+  await upsertConversationMetadata(
+    supabaseAdmin,
+    {
+      channel_id: channelId,
+      contact_id: contactId,
+      menu_id: activeMenu.id,
+      menu_item_id: selectedItem.id,
+      user_choice: messageContent,
+      routed_via: "menu",
+    },
+    ticketId,
+  );
+
+  if (actionType === "forward_to_queue" && selectedItem.target_id) {
+    const { data: queue } = await supabaseAdmin
+      .from("queues")
+      .select("id, name, routing_message")
+      .eq("id", selectedItem.target_id)
+      .maybeSingle();
+
+    if (queue?.id) {
+      await supabaseAdmin
+        .from("tickets")
+        .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
+        .eq("id", ticketId);
+
+      await upsertConversationMetadata(
+        supabaseAdmin,
+        {
+          routed_to: "queue",
+          routed_target_id: queue.id,
+        },
+        ticketId,
+      );
+
+      const routingMessage = (queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.")
+        .replace("{queue_name}", queue.name);
+      await sendMessage(`✅ ${routingMessage}`);
+      return true;
+    }
+  }
+
+  if (actionType === "submenu" && selectedItem.target_id) {
+    const submenu = await getActiveMenu(supabaseAdmin, channelId, selectedItem.target_id);
+    if (submenu) {
+      await upsertConversationMetadata(
+        supabaseAdmin,
+        {
+          menu_id: submenu.id,
+          menu_item_id: selectedItem.id,
+        },
+        ticketId,
+      );
+
+      if (submenu.greeting_message) {
+        await sendMessage(`📚 ${submenu.greeting_message}`);
+      }
+      const submenuText = buildMenuText(submenu);
+      if (submenuText) {
+        await sendMessage(submenuText);
+      }
+      return true;
+    }
+  }
+
+  if (actionType === "send_message") {
+    const customMessage = selectedItem.target_data?.message || "💬 Mensagem enviada com sucesso.";
+    await sendMessage(customMessage);
+    return true;
+  }
+
+  if (actionType === "send_file") {
+    const mediaUrl = selectedItem.target_data?.media_url;
+    const mediaText = selectedItem.target_data?.message || "📎 Aqui está o arquivo solicitado.";
+    await sendMessage(mediaUrl ? `${mediaText}\n${mediaUrl}` : mediaText);
+    return true;
+  }
+
+  if (actionType === "end_conversation") {
+    await supabaseAdmin
+      .from("tickets")
+      .update({ status: "closed", updated_at: new Date().toISOString() })
+      .eq("id", ticketId);
+    await sendMessage("👋 Conversa encerrada. Se precisar, é só chamar novamente.");
+    return true;
+  }
+
+  if (["forward_to_agent", "forward_to_bot", "assistant_gpt", "assistant_gemini", "assistant_grok", "send_evaluation"].includes(actionType)) {
+    const fallback = {
+      forward_to_agent: "👨‍💼 Certo! Vou encaminhar você para um atendente.",
+      forward_to_bot: "🤖 Perfeito! Vou transferir você para o bot especializado.",
+      assistant_gpt: "🧠 Assistente GPT acionado.",
+      assistant_gemini: "✨ Assistente Gemini acionado.",
+      assistant_grok: "🚀 Assistente Grok acionado.",
+      send_evaluation: "⭐ Sua avaliação é muito importante para nós!",
+    } as Record<string, string>;
+
+    await sendMessage(selectedItem.target_data?.message || fallback[actionType] || "✅ Opção processada com sucesso.");
+    return true;
+  }
+
+  return false;
+}
