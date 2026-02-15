@@ -120,6 +120,8 @@ serve(async (req) => {
       SmsSid,
       ProfileName,
       WaId,
+      ProfilePicUrl,
+      AvatarUrl,
       // Button/List responses
       ButtonText,
       ButtonPayload,
@@ -244,6 +246,11 @@ serve(async (req) => {
       }
     }
 
+
+    const resolvedAvatarUrl = [ProfilePicUrl, AvatarUrl]
+      .find((value) => typeof value === "string" && value.trim() && value.toLowerCase() !== "undefined" && value.toLowerCase() !== "null")
+      ?.trim();
+
     // Find or create contact
     let contact;
     const { data: existingContact } = await supabaseAdmin
@@ -255,12 +262,16 @@ serve(async (req) => {
 
     if (existingContact) {
       contact = existingContact;
-      // Update contact metadata
-      if (ProfileName && ProfileName !== contact.name) {
+      // Update contact metadata/profile when changed
+      const shouldUpdateName = !!ProfileName && ProfileName !== contact.name;
+      const shouldUpdateAvatar = !!resolvedAvatarUrl && resolvedAvatarUrl !== contact.avatar_url;
+
+      if (shouldUpdateName || shouldUpdateAvatar) {
         await supabaseAdmin
           .from("contacts")
           .update({
-            name: ProfileName,
+            name: shouldUpdateName ? ProfileName : contact.name,
+            avatar_url: shouldUpdateAvatar ? resolvedAvatarUrl : contact.avatar_url,
             metadata: {
               ...contact.metadata,
               twilio_wa_id: WaId,
@@ -276,6 +287,7 @@ serve(async (req) => {
           tenant_id: tenantId,
           name: ProfileName || fromNumber,
           phone: fromNumber,
+          avatar_url: resolvedAvatarUrl || null,
           metadata: {
             twilio_wa_id: WaId,
             source: "twilio",
