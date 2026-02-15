@@ -1,5 +1,5 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,30 +49,30 @@ serve(async (req) => {
     // Determinar mensagem baseada no tipo
     switch (messageType) {
       case "greeting":
-        messageToSend = chatbotConfig.greeting_message || "Olá! Bem-vindo ao nosso atendimento.";
+        messageToSend = chatbotConfig.greeting_message || "👋 Olá! Bem-vindo ao nosso atendimento.";
         break;
       case "menu":
         if (chatbotConfig.main_menu_message) {
           messageToSend = chatbotConfig.main_menu_message;
         } else if (chatbotConfig.menu_options && chatbotConfig.menu_options.length > 0) {
           // Construir menu a partir das opções
-          let menuText = "Escolha uma opção:\n\n";
+          let menuText = "📋 Escolha uma opção:\n\n";
           chatbotConfig.menu_options.forEach((opt: any) => {
             menuText += `${opt.key} - ${opt.label}\n`;
           });
           messageToSend = menuText;
         } else {
-          messageToSend = "Como posso ajudar você hoje?";
+          messageToSend = "💬 Como posso ajudar você hoje?";
         }
         break;
       case "timeout":
-        messageToSend = chatbotConfig.timeout_message || "Não recebi resposta. Encerrando atendimento.";
+        messageToSend = chatbotConfig.timeout_message || "⏳ Não recebi resposta. Encerrando atendimento.";
         break;
       case "outside_hours":
-        messageToSend = chatbotConfig.offline_message || "Estamos fora do horário de atendimento.";
+        messageToSend = chatbotConfig.offline_message || "🌙 Estamos fora do horário de atendimento.";
         break;
       default:
-        messageToSend = "Mensagem automática";
+        messageToSend = "🤖 Mensagem automática";
     }
 
     // Buscar contato para obter informações de envio
@@ -122,13 +122,69 @@ serve(async (req) => {
         });
         sendResult = { data, error };
       }
-    } else if (channel.type === "whatsapp") {
+    } else if (channel.type === "whatsapp" || channel.type === "waba") {
       const phoneNumber = contact.phone;
       if (phoneNumber) {
         const { data, error } = await supabaseAdmin.functions.invoke("send-waba-message", {
           body: {
+            channelId,
             to: phoneNumber,
             message: messageToSend,
+            messageId: message.id,
+          },
+        });
+        sendResult = { data, error };
+      }
+    } else if (channel.type === "twilio") {
+      const phoneNumber = contact.phone;
+      if (phoneNumber) {
+        const { data, error } = await supabaseAdmin.functions.invoke("send-twilio-message", {
+          body: {
+            channelId,
+            to: phoneNumber,
+            message: messageToSend,
+            messageId: message.id,
+          },
+        });
+        sendResult = { data, error };
+      }
+    } else if (channel.type === "evolution") {
+      const phoneNumber = contact.phone;
+      if (phoneNumber) {
+        const { data, error } = await supabaseAdmin.functions.invoke("send-evolution-message", {
+          body: {
+            channelId,
+            to: phoneNumber,
+            message: messageToSend,
+            messageId: message.id,
+          },
+        });
+        sendResult = { data, error };
+      }
+    } else if (channel.type === "facebook") {
+      const recipientId = contact.metadata?.messenger_id;
+      if (recipientId) {
+        const { data, error } = await supabaseAdmin.functions.invoke("send-facebook-message", {
+          body: {
+            recipientId,
+            channelId,
+            platform: "facebook",
+            message: messageToSend,
+            messageId: message.id,
+          },
+        });
+        sendResult = { data, error };
+      }
+    } else if (channel.type === "instagram") {
+      const recipientId = contact.metadata?.instagram_id;
+      if (recipientId) {
+        const { data, error } = await supabaseAdmin.functions.invoke("send-instagram-message", {
+          body: {
+            recipientId,
+            channelId,
+            type: "text",
+            message: messageToSend,
+            messageId: message.id,
           },
         });
         sendResult = { data, error };
