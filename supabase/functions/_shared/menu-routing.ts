@@ -11,7 +11,24 @@ interface MenuRoutingContext {
 }
 
 function normalizeChoice(input: string): string {
-  return (input || "").trim().toLowerCase();
+  return (input || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u20E3]/g, "")
+    .replace(/[^\p{L}\p{N}\s._-]/gu, "")
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeTextValue(input: unknown): string {
+  if (typeof input !== "string") return "";
+  const value = input.trim();
+  if (!value) return "";
+
+  const lowered = value.toLowerCase();
+  if (lowered === "undefined" || lowered === "null") return "";
+
+  return value;
 }
 
 function normalizeActionType(actionType: string | null | undefined): string {
@@ -31,7 +48,7 @@ function parseIncomingChoice(rawChoice: string): string[] {
   const choice = normalizeChoice(rawChoice);
   if (!choice) return [];
 
-  const numericPrefix = choice.match(/^(\d+)\b/)?.[1];
+  const numericPrefix = choice.match(/(\d+)/)?.[1];
   const normalizedChoices = [choice];
   if (numericPrefix && numericPrefix !== choice) {
     normalizedChoices.push(normalizeChoice(numericPrefix));
@@ -44,15 +61,48 @@ function interpolateQueueRoutingMessage(template: string, queueName: string): st
   return template.replace(/\{queue_name\}/g, () => queueName);
 }
 
-function buildMenuText(menu: any): string {
+function getResolvedOptionLabel(item: any, fallbackMap: Record<string, string>): string {
+  const directLabel = normalizeTextValue(item.option_label || item.label || item.name);
+  if (directLabel) return directLabel;
+
+  if (item.target_id) {
+    const mappedLabel = normalizeTextValue(fallbackMap[item.target_id]);
+    if (mappedLabel) return mappedLabel;
+  }
+
+  return "Opção";
+}
+
+async function buildMenuText(supabaseAdmin: any, menu: any): Promise<string> {
   const items = (menu.menu_items || [])
     .filter((item: any) => item.is_active !== false)
     .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
 
+  const fallbackMap: Record<string, string> = {};
+  const queueTargetIds = Array.from(new Set(
+    items
+      .filter((item: any) => normalizeActionType(item.action_type) === "forward_to_queue" && item.target_id)
+      .map((item: any) => item.target_id),
+  ));
+
+  if (queueTargetIds.length > 0) {
+    const { data: queues } = await supabaseAdmin
+      .from("queues")
+      .select("id, name")
+      .in("id", queueTargetIds);
+
+    for (const queue of queues || []) {
+      const queueName = normalizeTextValue(queue.name);
+      if (queue.id && queueName) {
+        fallbackMap[queue.id] = queueName;
+      }
+    }
+  }
+
   const body = items
     .map((item: any) => {
       const optionKey = item.option_key ?? "-";
-      const optionLabel = item.option_label || item.label || item.name || "Opção";
+      const optionLabel = getResolvedOptionLabel(item, fallbackMap);
       return `${optionKey}. ${optionLabel}`;
     })
     .join("\n");
@@ -132,7 +182,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
     return false;
   }
 
-  const menuText = buildMenuText(activeMenu);
+  const menuText = await buildMenuText(supabaseAdmin, activeMenu);
 
   if (isNewTicket) {
     if (activeMenu.greeting_message) {
@@ -167,7 +217,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
 
   const selectedItem = menuItems.find((item: any) => {
     const key = normalizeChoice(item.option_key);
-    const label = normalizeChoice(item.option_label || item.label || item.name || "");
+    const label = normalizeChoice(normalizeTextValue(item.option_label || item.label || item.name));
     return incomingChoices.includes(key) || incomingChoices.includes(label);
   });
 
@@ -219,7 +269,9 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         ticketId,
       );
 
-      const resolvedQueueName = queue.name || selectedItem.option_label || "fila";
+      const resolvedQueueName = normalizeTextValue(queue.name)
+        || normalizeTextValue(selectedItem.option_label || selectedItem.label || selectedItem.name)
+        || "fila";
       const queueRoutingTemplate = queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.";
       const routingMessage = interpolateQueueRoutingMessage(queueRoutingTemplate, resolvedQueueName);
       await sendMessage(`✅ ${routingMessage}`);
@@ -242,7 +294,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
       if (submenu.greeting_message) {
         await sendMessage(`📚 ${submenu.greeting_message}`);
       }
-      const submenuText = buildMenuText(submenu);
+      const submenuText = await buildMenuText(supabaseAdmin, submenu);
       if (submenuText) {
         await sendMessage(submenuText);
       }
