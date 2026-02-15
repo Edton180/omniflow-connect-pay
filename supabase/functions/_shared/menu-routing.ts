@@ -40,6 +40,10 @@ function parseIncomingChoice(rawChoice: string): string[] {
   return Array.from(new Set(normalizedChoices));
 }
 
+function interpolateQueueRoutingMessage(template: string, queueName: string): string {
+  return template.replace(/\{queue_name\}/g, () => queueName);
+}
+
 function buildMenuText(menu: any): string {
   const items = (menu.menu_items || [])
     .filter((item: any) => item.is_active !== false)
@@ -194,6 +198,13 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
       .maybeSingle();
 
     if (queue?.id) {
+      console.log("[menu-routing] forward_to_queue", {
+        ticketId,
+        queueId: queue.id,
+        queueName: queue.name,
+        selectedItemId: selectedItem.id,
+      });
+
       await supabaseAdmin
         .from("tickets")
         .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
@@ -208,9 +219,9 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         ticketId,
       );
 
-      const selectedQueueName = selectedItem.option_label || queue.name || "fila";
-      const routingMessage = (queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.")
-        .replace("{queue_name}", selectedQueueName);
+      const resolvedQueueName = queue.name || selectedItem.option_label || "fila";
+      const queueRoutingTemplate = queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.";
+      const routingMessage = interpolateQueueRoutingMessage(queueRoutingTemplate, resolvedQueueName);
       await sendMessage(`✅ ${routingMessage}`);
       return true;
     }
