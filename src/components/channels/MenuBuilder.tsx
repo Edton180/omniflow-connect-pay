@@ -273,7 +273,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     try {
       const validUpdates: Partial<MenuItem> = { ...updates };
 
-      if (validUpdates.target_id) {
+      if (validUpdates.target_id && (validUpdates.action_type ?? itemActionType(itemId)) === "forward_to_queue") {
         const queueExists = queues.some((queue) => queue.id === validUpdates.target_id);
         if (!queueExists) {
           toast({
@@ -305,6 +305,8 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
       });
     }
   };
+
+  const itemActionType = (itemId: string) => menuItems.find((item) => item.id === itemId)?.action_type;
 
   const deleteMenuItem = async (itemId: string) => {
     try {
