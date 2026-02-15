@@ -8,10 +8,8 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { processMenuRouting } from "../_shared/menu-routing.ts";
 import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
-import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
-import { upsertEvolutionContactWithEnrichment } from "../_shared/evolution-contact.ts";
+import { processIncomingMessage } from "../../../src/core/messageProcessor.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,148 +69,42 @@ serve(async (req) => {
     switch (event) {
       case "messages.upsert": {
         const message = data.message;
-        if (!message) break;
-
-        if (message.key?.fromMe) break;
+        if (!message || message.key?.fromMe) break;
 
         const remoteJid = message.key?.remoteJid;
         if (!remoteJid || remoteJid.includes("@g.us")) break;
 
         const phoneNumber = remoteJid.replace("@s.whatsapp.net", "").replace("@c.us", "");
-        const pushName = message.pushName || phoneNumber;
-        const messageId = message.key?.id;
+        const messageId = message.key?.id || crypto.randomUUID();
+        const messageData = message.message || {};
 
-        let messageContent = "";
-        let mediaUrl: string | null = null;
-        let mediaType: string | null = null;
+        let messageContent = "[Mensagem recebida]";
+        if (messageData?.conversation) messageContent = messageData.conversation;
+        else if (messageData?.extendedTextMessage) messageContent = messageData.extendedTextMessage.text;
+        else if (messageData?.imageMessage) messageContent = messageData.imageMessage.caption || "[Imagem]";
+        else if (messageData?.videoMessage) messageContent = messageData.videoMessage.caption || "[Vídeo]";
+        else if (messageData?.audioMessage || messageData?.pttMessage) messageContent = "[Áudio]";
+        else if (messageData?.documentMessage) messageContent = messageData.documentMessage.fileName || "[Documento]";
 
-        const messageData = message.message;
-        if (messageData?.conversation) {
-          messageContent = messageData.conversation;
-        } else if (messageData?.extendedTextMessage) {
-          messageContent = messageData.extendedTextMessage.text;
-        } else if (messageData?.imageMessage) {
-          messageContent = messageData.imageMessage.caption || "[Imagem]";
-          mediaType = "image";
-          mediaUrl = data.media?.url;
-        } else if (messageData?.videoMessage) {
-          messageContent = messageData.videoMessage.caption || "[Vídeo]";
-          mediaType = "video";
-          mediaUrl = data.media?.url;
-        } else if (messageData?.audioMessage || messageData?.pttMessage) {
-          messageContent = "[Áudio]";
-          mediaType = "audio";
-          mediaUrl = data.media?.url;
-        } else if (messageData?.documentMessage) {
-          messageContent = messageData.documentMessage.fileName || "[Documento]";
-          mediaType = "document";
-          mediaUrl = data.media?.url;
-        } else if (messageData?.stickerMessage) {
-          messageContent = "[Figurinha]";
-          mediaType = "sticker";
-        } else {
-          messageContent = "[Mensagem não suportada]";
-        }
-
-        let contact;
-        try {
-          contact = await upsertEvolutionContactWithEnrichment({
-            supabaseAdmin,
-            tenantId,
-            phoneNumber,
-            fallbackName: pushName,
-            channelConfig: channel.config || {},
-            enrichment: { remoteJid, phoneNumber },
-          });
-        } catch (error) {
-          console.error("❌ Error creating contact:", error);
-          break;
-        }
-
-        let ticket;
-        let isNewTicket = false;
-
-        const { data: existingTicket } = await supabaseAdmin
-          .from("tickets")
-          .select("*")
-          .eq("contact_id", contact.id)
-          .in("status", ["open", "in_progress", "pending"])
-          .maybeSingle();
-
-        if (existingTicket) {
-          ticket = existingTicket;
-          await supabaseAdmin
-            .from("tickets")
-            .update({
-              last_message: messageContent,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", ticket.id);
-        } else {
-          isNewTicket = true;
-          const { data: newTicket } = await supabaseAdmin
-            .from("tickets")
-            .insert({
-              tenant_id: tenantId,
-              contact_id: contact.id,
-              channel: "evolution",
-              status: "open",
-              priority: "medium",
-              last_message: messageContent,
-            })
-            .select()
-            .single();
-          ticket = newTicket;
-        }
-
-        await supabaseAdmin.from("messages").insert({
-          ticket_id: ticket.id,
-          contact_id: contact.id,
-          content: messageContent,
-          external_id: messageId,
-          is_from_contact: true,
-          media_url: mediaUrl,
-          media_type: mediaType,
-          status: "received",
-        });
-
-        const { withinBusinessHours } = evaluateBusinessHours(channel);
-
-        if (!withinBusinessHours) {
-          await supabaseAdmin.functions.invoke("send-evolution-message", {
-            body: {
-              channelId: channel.id,
-              to: phoneNumber,
-              message: getOfflineMessageByChannel(channel),
+        await processIncomingMessage(
+          {
+            channel: "evolution",
+            tenant_id: tenantId,
+            channel_id: channel.id,
+            timestamp: new Date().toISOString(),
+            contact: {
+              external_user_id: phoneNumber,
+              profile_picture: null,
             },
-          });
-
-          await recordDecisionMetadata({
-            supabaseAdmin,
-            ticketId: ticket.id,
-            channelId: channel.id,
-            contactId: contact.id,
-            decision: {
-              stage: "business_hours",
-              outcome: "outside_hours",
-              details: { channel: "evolution" },
+            message: {
+              message_id: messageId,
+              type: "text",
+              content: messageContent,
             },
-          });
-          break;
-        }
-
-        let menuHandled = false;
-
-        try {
-          menuHandled = await processMenuRouting({
+            raw_payload: body,
+          },
+          {
             supabaseAdmin,
-            channelId: channel.id,
-            tenantId,
-            ticketId: ticket.id,
-            contactId: contact.id,
-            messageContent,
-            isNewTicket,
-            senderDisplayName: pushName,
             sendMessage: async (text: string) => {
               await supabaseAdmin.functions.invoke("send-evolution-message", {
                 body: {
@@ -222,47 +114,8 @@ serve(async (req) => {
                 },
               });
             },
-          });
-        } catch {}
-
-        if (menuHandled) {
-          await recordDecisionMetadata({
-            supabaseAdmin,
-            ticketId: ticket.id,
-            channelId: channel.id,
-            contactId: contact.id,
-            decision: {
-              stage: "menu_routing",
-              outcome: "handled",
-              details: { channel: "evolution" },
-            },
-          });
-          break;
-        }
-
-        if (isNewTicket) {
-          try {
-            const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
-              body: {
-                message: messageContent,
-                tenantId,
-                contactId: contact.id,
-                ticketId: ticket.id,
-                channel: "evolution",
-              },
-            });
-
-            if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
-              await supabaseAdmin.functions.invoke("send-evolution-message", {
-                body: {
-                  channelId: channel.id,
-                  to: phoneNumber,
-                  message: chatbotResponse.data.response,
-                },
-              });
-            }
-          } catch {}
-        }
+          },
+        );
 
         break;
       }

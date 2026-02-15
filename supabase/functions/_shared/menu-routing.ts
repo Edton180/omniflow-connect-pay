@@ -10,6 +10,11 @@ interface MenuRoutingContext {
   sendMessage: (message: string) => Promise<void>;
 }
 
+
+function isUuid(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
 function normalizeChoice(input: string): string {
   return (input || "")
     .normalize("NFKD")
@@ -202,6 +207,7 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         channel_id: channelId,
         contact_id: contactId,
         menu_id: activeMenu.id,
+        conversation_state: "in_menu",
       },
       ticketId,
     );
@@ -241,11 +247,21 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
   );
 
   if (actionType === "forward_to_queue" && selectedItem.target_id) {
+    if (!isUuid(selectedItem.target_id)) {
+      await sendMessage("❌ Fila inválida. Tente novamente.");
+      return true;
+    }
+
     const { data: queue } = await supabaseAdmin
       .from("queues")
-      .select("id, name, routing_message")
+      .select("id, name, routing_message, is_active")
       .eq("id", selectedItem.target_id)
       .maybeSingle();
+
+    if (!queue?.id || queue.is_active === false) {
+      await sendMessage("⚠️ Esta fila está indisponível no momento. Escolha outra opção.");
+      return true;
+    }
 
     if (queue?.id) {
       console.log("[menu-routing] forward_to_queue", {
@@ -255,16 +271,27 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         selectedItemId: selectedItem.id,
       });
 
-      await supabaseAdmin
-        .from("tickets")
-        .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
-        .eq("id", ticketId);
+      await supabaseAdmin.rpc("route_ticket_transaction", {
+        p_ticket_id: ticketId,
+        p_queue_id: queue.id,
+        p_conversation_id: metadata?.conversation_id || null,
+        p_metadata: {
+          routed_via: "menu",
+          menu_item_id: selectedItem.id,
+        },
+      }).catch(async () => {
+        await supabaseAdmin
+          .from("tickets")
+          .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
+          .eq("id", ticketId);
+      });
 
       await upsertConversationMetadata(
         supabaseAdmin,
         {
           routed_to: "queue",
           routed_target_id: queue.id,
+          conversation_state: "routed_to_queue",
         },
         ticketId,
       );
