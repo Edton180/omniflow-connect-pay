@@ -44,6 +44,71 @@ serve(async (req) => {
     }
 
     const chatbotConfig = channel.chatbot_config || {};
+
+    const normalizeText = (value: unknown): string => {
+      if (typeof value !== "string") return "";
+      const normalized = value.trim();
+      if (!normalized) return "";
+      const lowered = normalized.toLowerCase();
+      if (lowered === "undefined" || lowered === "null") return "";
+      return normalized;
+    };
+
+    const buildMenuFromChannelMenus = async (): Promise<string> => {
+      const { data: menu } = await supabaseAdmin
+        .from("channel_menus")
+        .select("id, menu_items(*)")
+        .eq("channel_id", channelId)
+        .eq("is_active", true)
+        .order("level", { ascending: true })
+        .order("position", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      const items = (menu?.menu_items || [])
+        .filter((item: any) => item.is_active !== false)
+        .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+
+      if (items.length === 0) return "";
+
+      const queueIds = Array.from(new Set(
+        items
+          .filter((item: any) => {
+            const actionType = normalizeText(item.action_type).toLowerCase();
+            return ["forward_to_queue", "queue"].includes(actionType) && !!item.target_id;
+          })
+          .map((item: any) => item.target_id),
+      ));
+
+      const queueNameMap: Record<string, string> = {};
+      if (queueIds.length > 0) {
+        const { data: queues } = await supabaseAdmin
+          .from("queues")
+          .select("id, name")
+          .in("id", queueIds);
+
+        for (const queue of queues || []) {
+          const queueName = normalizeText(queue.name);
+          if (queue.id && queueName) {
+            queueNameMap[queue.id] = queueName;
+          }
+        }
+      }
+
+      const options = items
+        .map((item: any) => {
+          const key = normalizeText(item.option_key) || "-";
+          const label = normalizeText(item.option_label)
+            || normalizeText(item.label)
+            || normalizeText(item.name)
+            || normalizeText(item.target_id ? queueNameMap[item.target_id] : "")
+            || "Opção";
+          return `${key}. ${label}`;
+        })
+        .join("\n");
+
+      return options ? `📋 Escolha uma opção:\n\n${options}` : "";
+    };
     let messageToSend = "";
 
     // Determinar mensagem baseada no tipo
@@ -54,14 +119,25 @@ serve(async (req) => {
       case "menu":
         if (chatbotConfig.main_menu_message) {
           messageToSend = chatbotConfig.main_menu_message;
-        } else if (chatbotConfig.menu_options && chatbotConfig.menu_options.length > 0) {
+        } else {
+          const channelMenuText = await buildMenuFromChannelMenus();
+          if (channelMenuText) {
+            messageToSend = channelMenuText;
+          }
+        }
+
+        if (!messageToSend && chatbotConfig.menu_options && chatbotConfig.menu_options.length > 0) {
           // Construir menu a partir das opções
           let menuText = "📋 Escolha uma opção:\n\n";
           chatbotConfig.menu_options.forEach((opt: any) => {
-            menuText += `${opt.key} - ${opt.label}\n`;
+            const optionKey = normalizeText(opt?.key) || "-";
+            const optionLabel = normalizeText(opt?.label) || normalizeText(opt?.name) || "Opção";
+            menuText += `${optionKey}. ${optionLabel}\n`;
           });
           messageToSend = menuText;
-        } else {
+        }
+
+        if (!messageToSend) {
           messageToSend = "💬 Como posso ajudar você hoje?";
         }
         break;

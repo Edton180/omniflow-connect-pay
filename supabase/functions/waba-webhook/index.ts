@@ -85,6 +85,34 @@ function getExtensionFromMimeType(mimeType: string): string {
   return mimeMap[mimeType] || "bin";
 }
 
+
+function extractContactAvatar(contactPayload: Record<string, any> | undefined): string | null {
+  if (!contactPayload) return null;
+
+  const profile = contactPayload.profile || {};
+  const candidates = [
+    profile.photo,
+    profile.picture,
+    profile.avatar,
+    profile.profile_photo,
+    profile.profile_picture,
+    contactPayload.photo,
+    contactPayload.picture,
+    contactPayload.avatar,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string") {
+      const value = candidate.trim();
+      if (value && value.toLowerCase() !== "undefined" && value.toLowerCase() !== "null") {
+        return value;
+      }
+    }
+  }
+
+  return null;
+}
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -191,7 +219,8 @@ serve(async (req) => {
             }
 
             const tenantId = channel.tenant_id;
-            const accessToken = (channel.config as Record<string, any>)?.access_token;
+            const webhookContactPayload = change.value.contacts?.[0] as Record<string, any> | undefined;
+            const webhookAvatarUrl = extractContactAvatar(webhookContactPayload);
 
             // Find or create contact
             let contact;
@@ -205,15 +234,19 @@ serve(async (req) => {
             if (existingContact) {
               contact = existingContact;
               // Update contact metadata with latest profile info
-              const profileName = change.value.contacts?.[0]?.profile?.name;
-              if (profileName && profileName !== contact.name) {
+              const profileName = webhookContactPayload?.profile?.name;
+              const shouldUpdateName = !!profileName && profileName !== contact.name;
+              const shouldUpdateAvatar = !!webhookAvatarUrl && webhookAvatarUrl !== contact.avatar_url;
+
+              if (shouldUpdateName || shouldUpdateAvatar) {
                 await supabaseAdmin
                   .from("contacts")
                   .update({
-                    name: profileName,
+                    name: shouldUpdateName ? profileName : contact.name,
+                    avatar_url: shouldUpdateAvatar ? webhookAvatarUrl : contact.avatar_url,
                     metadata: {
                       ...contact.metadata,
-                      waba_profile: change.value.contacts[0].profile,
+                      waba_profile: webhookContactPayload?.profile,
                       last_seen: new Date().toISOString(),
                     },
                   })
@@ -224,10 +257,11 @@ serve(async (req) => {
                 .from("contacts")
                 .insert({
                   tenant_id: tenantId,
-                  name: change.value.contacts?.[0]?.profile?.name || phoneNumber,
+                  name: webhookContactPayload?.profile?.name || phoneNumber,
                   phone: phoneNumber,
+                  avatar_url: webhookAvatarUrl,
                   metadata: {
-                    waba_profile: change.value.contacts?.[0]?.profile,
+                    waba_profile: webhookContactPayload?.profile,
                     source: "whatsapp",
                     created_via: "waba_webhook",
                     phone_number_id: phoneNumberId,
