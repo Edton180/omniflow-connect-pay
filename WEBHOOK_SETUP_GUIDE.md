@@ -4,6 +4,7 @@ Este guia detalha como configurar webhooks para todos os canais de comunicação
 
 ## Índice
 - [URLs dos Webhooks](#urls-dos-webhooks)
+- [Fluxo Unificado de Decisão dos Canais](#fluxo-unificado-de-decisão-dos-canais)
 - [Canais de Comunicação](#canais-de-comunicação)
   - [Telegram](#telegram)
   - [WhatsApp Business API (WABA)](#whatsapp-business-api-waba)
@@ -24,6 +25,24 @@ Este guia detalha como configurar webhooks para todos os canais de comunicação
 ## URLs dos Webhooks
 
 **Base URL**: `https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/`
+
+---
+
+## Fluxo Unificado de Decisão dos Canais
+
+Os canais `telegram-webhook`, `evolution-webhook`, `waba-webhook`, `facebook-webhook` e `twilio-webhook` seguem a mesma ordem de decisão para mensagens recebidas:
+
+1. **Validação de horário de atendimento** (`business_hours`)
+   - O sistema calcula a janela ativa via utilitário compartilhado `_shared/business-hours.ts`.
+   - Se estiver fora do horário, envia `offline_message` do canal e interrompe o roteamento.
+2. **Menu routing** (`processMenuRouting`)
+   - Se estiver dentro do horário, tenta primeiro o fluxo de menu.
+3. **Chatbot fallback** (`ai-chatbot`)
+   - Se o menu não tratar a mensagem, o chatbot é usado como fallback.
+4. **Registro para auditoria**
+   - A decisão final (horário/menu/chatbot/fallback) é salva em `conversation_metadata.metadata.channel_decision` e em `tickets.bot_state.channel_decision`.
+
+> Ordem oficial: **horário → menu routing → chatbot fallback**.
 
 ### Canais de Comunicação
 
@@ -582,7 +601,7 @@ curl -X POST https://yfseeexwafzmezufwdxq.supabase.co/functions/v1/stripe-webhoo
 #### Verificar Assinaturas Expiradas
 ```sql
 -- Ver assinaturas que deveriam gerar faturas
-SELECT 
+SELECT
   s.id,
   s.tenant_id,
   s.status,
@@ -593,14 +612,14 @@ SELECT
 FROM subscriptions s
 JOIN plans p ON s.plan_id = p.id
 JOIN tenants t ON s.tenant_id = t.id
-WHERE s.status = 'active' 
+WHERE s.status = 'active'
   AND s.expires_at < NOW();
 ```
 
 #### Verificar Cron Job
 ```sql
 -- Ver se cron job existe
-SELECT * FROM cron.job 
+SELECT * FROM cron.job
 WHERE jobname = 'check-expired-subscriptions-daily';
 
 -- Se não existir, criar conforme seção "Configuração Automática de Faturas"

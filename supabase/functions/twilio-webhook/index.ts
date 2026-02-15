@@ -13,6 +13,7 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 import { processMenuRouting } from "../_shared/menu-routing.ts";
 import { updateMessageStatusByExternalId } from "../_shared/message-status.ts";
+import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
 
 
 const corsHeaders = {
@@ -354,57 +355,125 @@ serve(async (req) => {
       console.log("✅ Message saved for ticket:", ticket.id);
     }
 
-    // Menu routing flow (new tickets + option handling)
-    let menuHandled = false;
-    try {
-      menuHandled = await processMenuRouting({
-        supabaseAdmin,
-        channelId: channel.id,
-        tenantId,
-        ticketId: ticket.id,
-        contactId: contact.id,
-        messageContent,
-        isNewTicket,
-        senderDisplayName: ProfileName,
-        sendMessage: async (message: string) => {
-          await supabaseAdmin.functions.invoke("send-twilio-message", {
-            body: {
-              channelId: channel.id,
-              to: fromNumber,
-              message,
-            },
-          });
+    const { withinBusinessHours } = evaluateBusinessHours(channel);
+    if (!withinBusinessHours) {
+      await supabaseAdmin.functions.invoke("send-twilio-message", {
+        body: {
+          channelId: channel.id,
+          to: fromNumber,
+          message: getOfflineMessageByChannel(channel),
         },
       });
-    } catch (menuError) {
-      console.log("⚠️ Menu routing not applied:", menuError);
-    }
 
-    // Try AI chatbot for new tickets only when menu did not respond
-    if (isNewTicket && !menuHandled) {
+      await recordDecisionMetadata({
+        supabaseAdmin,
+        ticketId: ticket.id,
+        channelId: channel.id,
+        contactId: contact.id,
+        decision: {
+          stage: "business_hours",
+          outcome: "outside_hours",
+          details: { channel: "twilio", offlineMessageSent: true },
+        },
+      });
+    } else {
+      // Menu routing flow (new tickets + option handling)
+      let menuHandled = false;
       try {
-        const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
-          body: {
-            message: messageContent,
-            tenantId,
-            contactId: contact.id,
-            ticketId: ticket.id,
-            channel: "twilio",
+        menuHandled = await processMenuRouting({
+          supabaseAdmin,
+          channelId: channel.id,
+          tenantId,
+          ticketId: ticket.id,
+          contactId: contact.id,
+          messageContent,
+          isNewTicket,
+          senderDisplayName: ProfileName,
+          sendMessage: async (message: string) => {
+            await supabaseAdmin.functions.invoke("send-twilio-message", {
+              body: {
+                channelId: channel.id,
+                to: fromNumber,
+                message,
+              },
+            });
           },
         });
+      } catch (menuError) {
+        console.log("⚠️ Menu routing not applied:", menuError);
+      }
 
-        if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
-          console.log("🤖 AI Chatbot responded");
-          await supabaseAdmin.functions.invoke("send-twilio-message", {
+      if (menuHandled) {
+        await recordDecisionMetadata({
+          supabaseAdmin,
+          ticketId: ticket.id,
+          channelId: channel.id,
+          contactId: contact.id,
+          decision: {
+            stage: "menu_routing",
+            outcome: "handled",
+            details: { channel: "twilio" },
+          },
+        });
+      } else if (isNewTicket) {
+        try {
+          const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
             body: {
+              message: messageContent,
+              tenantId,
+              contactId: contact.id,
+              ticketId: ticket.id,
+              channel: "twilio",
+            },
+          });
+
+          if (chatbotResponse.data?.shouldRespond && chatbotResponse.data?.response) {
+            console.log("🤖 AI Chatbot responded");
+            await supabaseAdmin.functions.invoke("send-twilio-message", {
+              body: {
+                channelId: channel.id,
+                to: fromNumber,
+                message: `🤖 ${chatbotResponse.data.response}`,
+              },
+            });
+            await recordDecisionMetadata({
+              supabaseAdmin,
+              ticketId: ticket.id,
               channelId: channel.id,
-              to: fromNumber,
-              message: `🤖 ${chatbotResponse.data.response}`,
+              contactId: contact.id,
+              decision: {
+                stage: "chatbot",
+                outcome: "responded",
+                details: { channel: "twilio" },
+              },
+            });
+          } else {
+            await recordDecisionMetadata({
+              supabaseAdmin,
+              ticketId: ticket.id,
+              channelId: channel.id,
+              contactId: contact.id,
+              decision: {
+                stage: "chatbot",
+                outcome: "no_response",
+                details: { channel: "twilio" },
+              },
+            });
+          }
+        } catch (chatbotError) {
+          console.log("⚠️ AI Chatbot not available:", chatbotError);
+          await recordDecisionMetadata({
+            supabaseAdmin,
+            ticketId: ticket.id,
+            channelId: channel.id,
+            contactId: contact.id,
+            decision: {
+              stage: "chatbot",
+              outcome: "error",
+              details: { channel: "twilio" },
             },
           });
         }
-      } catch (chatbotError) {
-        console.log("⚠️ AI Chatbot not available:", chatbotError);
       }
     }
 
