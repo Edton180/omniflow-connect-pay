@@ -23,6 +23,40 @@ const channelDocs: Record<string, {
   secondaryUrl?: { label: string; url: string };
   tips?: string[];
 }> = {
+  evolution: {
+    title: "Evolution API (WhatsApp)",
+    description: "Integre sua instância self-hosted da Evolution API",
+    steps: [
+      "Suba a Evolution API v2 no seu servidor",
+      "Crie uma instância e copie o nome da instância",
+      "Gere uma API Key no painel da Evolution",
+      "Informe URL base, nome da instância e API Key no canal",
+      "Conecte o WhatsApp via QR Code no painel da Evolution"
+    ],
+    url: "https://doc.evolution-api.com",
+    tips: [
+      "A URL deve ser pública e acessível pelo Supabase Functions",
+      "Use HTTPS em produção",
+      "Mantenha a API Key em segredo"
+    ]
+  },
+  twilio: {
+    title: "Twilio WhatsApp",
+    description: "Integre WhatsApp via Twilio Messaging API",
+    steps: [
+      "Crie uma conta na Twilio e habilite WhatsApp",
+      "Copie Account SID e Auth Token",
+      "Configure um número WhatsApp de envio",
+      "(Opcional) Crie um Messaging Service e use o SID",
+      "Adicione as credenciais no canal Twilio"
+    ],
+    url: "https://www.twilio.com/docs/whatsapp",
+    tips: [
+      "Use número no formato internacional (+55...)",
+      "Para sandbox, siga as instruções da Twilio para join code",
+      "Em produção, valide o número remetente"
+    ]
+  },
   whatsapp: {
     title: "WhatsApp Business API (WABA)",
     description: "Integre com a API oficial do WhatsApp Business da Meta",
