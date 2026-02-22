@@ -164,6 +164,17 @@ export function AppSidebar() {
     });
   }, [hasRole]);
 
+  const isNavItemActive = useCallback((href: string) => {
+    if (location.pathname === href) return true;
+
+    const nestedRoutes: Record<string, string[]> = {
+      '/channels': ['/channels/'],
+      '/view-tickets': ['/tickets/', '/ticket-kanban'],
+    };
+
+    return (nestedRoutes[href] || []).some((prefix) => location.pathname.startsWith(prefix));
+  }, [location.pathname]);
+
   const handleSignOut = useCallback(async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
@@ -221,7 +232,7 @@ export function AppSidebar() {
               key={item.href}
               item={item}
               collapsed={collapsed}
-              isActive={location.pathname === item.href}
+              isActive={isNavItemActive(item.href)}
             />
           ))}
 
@@ -240,7 +251,7 @@ export function AppSidebar() {
                   key={item.href}
                   item={item}
                   collapsed={collapsed}
-                  isActive={location.pathname === item.href}
+                  isActive={isNavItemActive(item.href)}
                 />
               ))}
             </>
@@ -261,7 +272,7 @@ export function AppSidebar() {
                   key={item.href}
                   item={item}
                   collapsed={collapsed}
-                  isActive={location.pathname === item.href}
+                  isActive={isNavItemActive(item.href)}
                 />
               ))}
             </>

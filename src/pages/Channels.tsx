@@ -32,7 +32,7 @@ export default function Channels() {
           </div>
           <div className="flex gap-2">
             <ThemeToggle />
-            <Link to="/channel-settings">
+            <Link to="/chatbot-settings">
               <Button variant="outline" size="sm">
                 Configurações
               </Button>

@@ -27,6 +27,9 @@ interface ChannelCardProps {
 const getIcon = (type: string) => {
   const icons: Record<string, any> = {
     whatsapp: MessageCircle,
+    waba: MessageCircle,
+    evolution: MessageCircle,
+    twilio: MessageCircle,
     email: Mail,
     telegram: Send,
     instagram: Instagram,
@@ -39,6 +42,9 @@ const getIcon = (type: string) => {
 const getColor = (type: string) => {
   const colors: Record<string, string> = {
     whatsapp: "bg-green-500",
+    waba: "bg-green-500",
+    evolution: "bg-emerald-500",
+    twilio: "bg-red-500",
     email: "bg-red-500",
     telegram: "bg-blue-400",
     instagram: "bg-pink-500",
@@ -122,6 +128,14 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
         case 'waba':
           // Verificar se tem phone_number_id e access_token
           isConnected = !!(config?.phone_number_id && config?.access_token);
+          break;
+
+        case 'twilio':
+          isConnected = !!(config?.account_sid && config?.auth_token && config?.whatsapp_number);
+          break;
+
+        case 'evolution':
+          isConnected = !!(config?.server_url && config?.instance_name && config?.api_key);
           break;
 
         case 'facebook':
@@ -226,6 +240,8 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
     const webhookMap: Record<string, string> = {
       'telegram': `${baseUrl}/functions/v1/telegram-webhook`,
       'whatsapp': `${baseUrl}/functions/v1/waba-webhook`,
+      'waba': `${baseUrl}/functions/v1/waba-webhook`,
+      'twilio': `${baseUrl}/functions/v1/twilio-webhook`,
       'facebook': `${baseUrl}/functions/v1/facebook-webhook`,
       'instagram': `${baseUrl}/functions/v1/facebook-webhook`,
     };
