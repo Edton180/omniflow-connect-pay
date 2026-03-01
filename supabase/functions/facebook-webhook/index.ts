@@ -882,5 +882,4 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
     } catch (autoError) {
       console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
-  }
 }
