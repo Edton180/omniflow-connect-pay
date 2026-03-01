@@ -1,6 +1,6 @@
 /**
  * Facebook Messenger & Instagram Webhook Handler
- * OmniFlow v8.9.2
+ * OmniFlow v8.9.7 - Self-contained (shared modules inlined)
  * 
  * Standardized to Deno 0.208.0 + Supabase-JS 2.74.0
  * Facebook Graph API v24.0
@@ -8,8 +8,117 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { processMenuRouting } from "../_shared/menu-routing.ts";
-import { evaluateBusinessHours, getOfflineMessageByChannel, recordDecisionMetadata } from "../_shared/business-hours.ts";
+
+// ==================== INLINED: business-hours.ts ====================
+const DEFAULT_OFFLINE_MESSAGE = "🌙 Estamos fora do horário de atendimento.";
+const CHANNEL_OFFLINE_DEFAULTS: Record<string, string> = {
+  telegram: "🌙 Estamos offline no momento. Em breve retornamos seu atendimento.",
+  evolution: "🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.",
+  waba: "🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.",
+  whatsapp: "🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.",
+  facebook: "🌙 Estamos fora do horário no Messenger. Retornaremos assim que possível.",
+  instagram: "🌙 Estamos fora do horário no Instagram. Retornaremos assim que possível.",
+  twilio: "🌙 Atendimento indisponível no momento. Retornaremos no próximo horário útil.",
+};
+function evaluateBusinessHours(channel: any, now = new Date()) {
+  const businessHours = channel?.business_hours || channel?.chatbot_config?.business_hours || null;
+  if (!businessHours?.enabled) return { businessHours, withinBusinessHours: true };
+  const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const daySchedule = businessHours?.[dayNames[now.getDay()]];
+  if (!daySchedule?.enabled) return { businessHours, withinBusinessHours: false };
+  const [startHour, startMinute] = String(daySchedule.start || "00:00").split(":").map(Number);
+  const [endHour, endMinute] = String(daySchedule.end || "23:59").split(":").map(Number);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  return { businessHours, withinBusinessHours: currentMinutes >= startHour * 60 + startMinute && currentMinutes <= endHour * 60 + endMinute };
+}
+function getOfflineMessageByChannel(channel: any): string {
+  const channelType = (channel?.type || "").toLowerCase();
+  return channel?.chatbot_config?.offline_message || channel?.config?.offline_message || CHANNEL_OFFLINE_DEFAULTS[channelType] || DEFAULT_OFFLINE_MESSAGE;
+}
+async function recordDecisionMetadata(params: { supabaseAdmin: any; ticketId: string; channelId: string; contactId: string; decision: { stage: string; outcome: string; details?: Record<string, any> } }) {
+  const { supabaseAdmin, ticketId, channelId, contactId, decision } = params;
+  try {
+    const { data: cur } = await supabaseAdmin.from("conversation_metadata").select("id, metadata").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const meta = { ...(cur?.metadata || {}), channel_decision: { ...(cur?.metadata?.channel_decision || {}), stage: decision.stage, outcome: decision.outcome, details: decision.details || {}, updated_at: new Date().toISOString() } };
+    if (cur?.id) { await supabaseAdmin.from("conversation_metadata").update({ metadata: meta }).eq("id", cur.id); }
+    else { await supabaseAdmin.from("conversation_metadata").insert({ ticket_id: ticketId, channel_id: channelId, contact_id: contactId, metadata: meta }); }
+    const { data: ct } = await supabaseAdmin.from("tickets").select("bot_state").eq("id", ticketId).maybeSingle();
+    await supabaseAdmin.from("tickets").update({ bot_state: { ...(ct?.bot_state || {}), channel_decision: { stage: decision.stage, outcome: decision.outcome, details: decision.details || {}, updated_at: new Date().toISOString() } } }).eq("id", ticketId);
+  } catch (e) { console.log("⚠️ Could not record decision metadata:", e); }
+}
+
+// ==================== INLINED: menu-routing.ts ====================
+function isUuid(value: string | null | undefined): boolean { if (!value) return false; return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
+function normalizeChoice(input: string): string { return (input || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\u20E3]/g, "").replace(/[^\p{L}\p{N}\s._-]/gu, "").trim().toLowerCase(); }
+function normalizeTextValue(input: unknown): string { if (typeof input !== "string") return ""; const v = input.trim(); if (!v) return ""; const l = v.toLowerCase(); if (l === "undefined" || l === "null") return ""; return v; }
+function normalizeActionType(actionType: string | null | undefined): string { const n = normalizeChoice(actionType || ""); const a: Record<string, string> = { queue: "forward_to_queue", assistant: "assistant_gpt", message: "send_message", file: "send_file", webhook: "send_message" }; return a[n] || n; }
+function parseIncomingChoice(rawChoice: string): string[] { const c = normalizeChoice(rawChoice); if (!c) return []; const np = c.match(/(\d+)/)?.[1]; const nc = [c]; if (np && np !== c) nc.push(normalizeChoice(np)); return Array.from(new Set(nc)); }
+function interpolateQueueRoutingMessage(template: string, queueName: string): string { return template.replace(/\{queue_name\}/g, () => queueName); }
+function getResolvedOptionLabel(item: any, fallbackMap: Record<string, string>): string { const dl = normalizeTextValue(item.option_label || item.label || item.name); if (dl) return dl; if (item.target_id) { const ml = normalizeTextValue(fallbackMap[item.target_id]); if (ml) return ml; } return "Opção"; }
+
+async function buildMenuText(supabaseAdmin: any, menu: any): Promise<string> {
+  const items = (menu.menu_items || []).filter((i: any) => i.is_active !== false).sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+  const fallbackMap: Record<string, string> = {};
+  const qIds = Array.from(new Set(items.filter((i: any) => normalizeActionType(i.action_type) === "forward_to_queue" && i.target_id).map((i: any) => i.target_id)));
+  if (qIds.length > 0) { const { data: qs } = await supabaseAdmin.from("queues").select("id, name").in("id", qIds); for (const q of qs || []) { const n = normalizeTextValue(q.name); if (q.id && n) fallbackMap[q.id] = n; } }
+  console.log(`[menu-routing] buildMenuText: ${items.length} items, labels: ${JSON.stringify(items.map((i: any) => ({ key: i.option_key, label: i.option_label, name: i.name })))}`);
+  const body = items.map((i: any) => `${i.option_key ?? "-"}. ${getResolvedOptionLabel(i, fallbackMap)}`).join("\n");
+  return body ? `📋 Escolha uma opção:\n\n${body}` : "";
+}
+async function getActiveMenu(supabaseAdmin: any, channelId: string, menuId?: string | null) {
+  let q = supabaseAdmin.from("channel_menus").select("*, menu_items(*)").eq("channel_id", channelId).eq("is_active", true);
+  if (menuId) q = q.eq("id", menuId); else q = q.order("level", { ascending: true }).order("position", { ascending: true }).limit(1);
+  const { data } = await q.maybeSingle(); return data;
+}
+async function upsertConversationMetadata(supabaseAdmin: any, payload: Record<string, any>, ticketId: string) {
+  const { data: cur } = await supabaseAdmin.from("conversation_metadata").select("id").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (cur?.id) await supabaseAdmin.from("conversation_metadata").update(payload).eq("id", cur.id);
+  else await supabaseAdmin.from("conversation_metadata").insert({ ...payload, ticket_id: ticketId });
+}
+async function processMenuRouting(context: { supabaseAdmin: any; channelId: string; tenantId: string; ticketId: string; contactId: string; messageContent: string; isNewTicket: boolean; senderDisplayName?: string; sendMessage: (msg: string) => Promise<void> }): Promise<boolean> {
+  const { supabaseAdmin, channelId, ticketId, contactId, messageContent, isNewTicket, sendMessage, senderDisplayName } = context;
+  const incomingChoices = parseIncomingChoice(messageContent);
+  const { data: metadata } = await supabaseAdmin.from("conversation_metadata").select("*").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const activeMenu = await getActiveMenu(supabaseAdmin, channelId, metadata?.menu_id || null);
+  if (!activeMenu) return false;
+  const menuText = await buildMenuText(supabaseAdmin, activeMenu);
+  if (isNewTicket) {
+    if (activeMenu.greeting_message) { const pg = senderDisplayName ? activeMenu.greeting_message.replace("{name}", senderDisplayName) : activeMenu.greeting_message; await sendMessage(`✨ ${pg}`); }
+    if (menuText) await sendMessage(menuText);
+    await upsertConversationMetadata(supabaseAdmin, { channel_id: channelId, contact_id: contactId, menu_id: activeMenu.id, conversation_state: "in_menu" }, ticketId);
+    return true;
+  }
+  if (incomingChoices.length === 0) return false;
+  const menuItems = (activeMenu.menu_items || []).filter((i: any) => i.is_active !== false).sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+  const selectedItem = menuItems.find((i: any) => { const k = normalizeChoice(i.option_key); const l = normalizeChoice(normalizeTextValue(i.option_label || i.label || i.name)); return incomingChoices.includes(k) || incomingChoices.includes(l); });
+  if (!selectedItem) return false;
+  const actionType = normalizeActionType(selectedItem.action_type);
+  await upsertConversationMetadata(supabaseAdmin, { channel_id: channelId, contact_id: contactId, menu_id: activeMenu.id, menu_item_id: selectedItem.id, user_choice: messageContent, routed_via: "menu" }, ticketId);
+  if (actionType === "forward_to_queue" && selectedItem.target_id) {
+    if (!isUuid(selectedItem.target_id)) { await sendMessage("❌ Fila inválida. Tente novamente."); return true; }
+    const { data: queue } = await supabaseAdmin.from("queues").select("id, name, routing_message, is_active").eq("id", selectedItem.target_id).maybeSingle();
+    if (!queue?.id || queue.is_active === false) { await sendMessage("⚠️ Esta fila está indisponível no momento. Escolha outra opção."); return true; }
+    console.log("[menu-routing] forward_to_queue", { ticketId, queueId: queue.id, queueName: queue.name });
+    await supabaseAdmin.rpc("route_ticket_transaction", { p_ticket_id: ticketId, p_queue_id: queue.id, p_conversation_id: metadata?.conversation_id || null, p_metadata: { routed_via: "menu", menu_item_id: selectedItem.id } }).catch(async () => { await supabaseAdmin.from("tickets").update({ queue_id: queue.id, updated_at: new Date().toISOString() }).eq("id", ticketId); });
+    await upsertConversationMetadata(supabaseAdmin, { routed_to: "queue", routed_target_id: queue.id, conversation_state: "routed_to_queue" }, ticketId);
+    const rn = normalizeTextValue(queue.name) || normalizeTextValue(selectedItem.option_label || selectedItem.label || selectedItem.name) || "fila";
+    await sendMessage(`✅ ${interpolateQueueRoutingMessage(queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.", rn)}`);
+    return true;
+  }
+  if (actionType === "submenu" && selectedItem.target_id) {
+    const sub = await getActiveMenu(supabaseAdmin, channelId, selectedItem.target_id);
+    if (sub) { await upsertConversationMetadata(supabaseAdmin, { menu_id: sub.id, menu_item_id: selectedItem.id }, ticketId); if (sub.greeting_message) await sendMessage(`📚 ${sub.greeting_message}`); const st = await buildMenuText(supabaseAdmin, sub); if (st) await sendMessage(st); return true; }
+  }
+  if (actionType === "send_message") { await sendMessage(selectedItem.target_data?.message || "💬 Mensagem enviada com sucesso."); return true; }
+  if (actionType === "send_file") { const mu = selectedItem.target_data?.media_url; const mt = selectedItem.target_data?.message || "📎 Aqui está o arquivo solicitado."; await sendMessage(mu ? `${mt}\n${mu}` : mt); return true; }
+  if (actionType === "end_conversation") { await supabaseAdmin.from("tickets").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", ticketId); await sendMessage("👋 Conversa encerrada. Se precisar, é só chamar novamente."); return true; }
+  if (["forward_to_agent", "forward_to_bot", "assistant_gpt", "assistant_gemini", "assistant_grok", "send_evaluation"].includes(actionType)) {
+    const fb: Record<string, string> = { forward_to_agent: "👨‍💼 Certo! Vou encaminhar você para um atendente.", forward_to_bot: "🤖 Perfeito!", assistant_gpt: "🧠 Assistente GPT acionado.", assistant_gemini: "✨ Assistente Gemini acionado.", assistant_grok: "🚀 Assistente Grok acionado.", send_evaluation: "⭐ Sua avaliação é muito importante!" };
+    await sendMessage(selectedItem.target_data?.message || fb[actionType] || "✅ Opção processada."); return true;
+  }
+  return false;
+}
+// ==================== END INLINED SHARED MODULES ====================
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
