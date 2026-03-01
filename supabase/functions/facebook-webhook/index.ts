@@ -827,7 +827,7 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
       return;
     }
 
-    try {
+    if (isNewTicket) try {
       const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
           message: messageText,
