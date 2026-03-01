@@ -795,7 +795,7 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
         ticketId: ticket.id,
         contactId: contact.id,
         messageContent: messageText,
-        isNewTicket: true,
+        isNewTicket,
         senderDisplayName: userName,
         sendMessage: async (text: string) => {
           await supabaseAdmin.functions.invoke("send-instagram-message", {
