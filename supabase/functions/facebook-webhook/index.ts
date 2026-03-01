@@ -494,7 +494,7 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
         ticketId: ticket.id,
         contactId: contact.id,
         messageContent: messageText,
-        isNewTicket: true,
+        isNewTicket,
         senderDisplayName: userName,
         sendMessage: async (text: string) => {
           await supabaseAdmin.functions.invoke("send-facebook-message", {
