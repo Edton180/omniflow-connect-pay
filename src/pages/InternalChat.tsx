@@ -720,7 +720,7 @@ export default function InternalChat() {
                         variant="outline" 
                         size="sm" 
                         className="mt-4"
-                        onClick={() => navigate(isSuperAdmin ? "/admin/users" : "/tenant/settings?tab=users")}
+                        onClick={() => navigate(isSuperAdmin ? "/users" : "/users")}
                       >
                         <UserPlus className="h-4 w-4 mr-2" />
                         Convidar Usuários

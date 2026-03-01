@@ -122,14 +122,28 @@ export default function TicketsImproved() {
             status: newData?.status || oldData?.status,
           });
           
-          // Reload tickets to get fresh data
-          await loadTickets();
-          
-          // Pequeno delay para garantir que o estado foi atualizado
-          setTimeout(() => {
-            console.log('🔍 Re-aplicando filtros após mudança de ticket');
-            filterTickets();
-          }, 200);
+          // Update local state instead of full reload to keep UI stable
+          if (payload.eventType === 'INSERT' && newData) {
+            // Fetch the full ticket with relations
+            const { data: fullTicket } = await supabase
+              .from("tickets")
+              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color)")
+              .eq("id", newData.id)
+              .single();
+            if (fullTicket) {
+              setTickets(prev => [fullTicket, ...prev.filter(t => t.id !== fullTicket.id)]);
+            }
+          } else if (payload.eventType === 'UPDATE' && newData) {
+            setTickets(prev => prev.map(t => 
+              t.id === newData.id ? { ...t, ...newData } : t
+            ));
+            // Keep selectedTicket in sync
+            setSelectedTicket((prev: any) => 
+              prev?.id === newData.id ? { ...prev, ...newData } : prev
+            );
+          } else if (payload.eventType === 'DELETE' && oldData) {
+            setTickets(prev => prev.filter(t => t.id !== oldData.id));
+          }
         }
       )
       .subscribe((status) => {
