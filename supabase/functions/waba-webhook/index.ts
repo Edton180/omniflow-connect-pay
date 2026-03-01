@@ -379,6 +379,10 @@ serve(async (req) => {
               messageData.media_type = "image";
             }
 
+            // Get access token from channel config for media downloads
+            const channelConfig = channel.config as Record<string, any>;
+            const accessToken = channelConfig?.access_token || channelConfig?.token || null;
+
             // Download and upload media if present
             if (mediaId && accessToken) {
               console.log(`🔄 Processing ${mediaTypeToProcess} media: ${mediaId}`);

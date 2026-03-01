@@ -1843,8 +1843,6 @@ export type Database = {
           content: string
           created_at: string | null
           deleted_at: string | null
-          external_channel: string | null
-          external_message_id: string | null
           id: string
           is_from_contact: boolean | null
           is_private: boolean | null
@@ -1861,8 +1859,6 @@ export type Database = {
           content: string
           created_at?: string | null
           deleted_at?: string | null
-          external_channel?: string | null
-          external_message_id?: string | null
           id?: string
           is_from_contact?: boolean | null
           is_private?: boolean | null
@@ -1879,8 +1875,6 @@ export type Database = {
           content?: string
           created_at?: string | null
           deleted_at?: string | null
-          external_channel?: string | null
-          external_message_id?: string | null
           id?: string
           is_from_contact?: boolean | null
           is_private?: boolean | null
