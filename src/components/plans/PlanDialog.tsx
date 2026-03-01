@@ -44,6 +44,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
     user_limit: "",
     ticket_limit: "",
   });
+  const [modules, setModules] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (plan) {
