@@ -62,7 +62,9 @@ import ExportReports from "./pages/ExportReports";
 import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminAIConfig from "./pages/SuperAdminAIConfig";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
-
+import ServiceOrders from "./pages/ServiceOrders";
+import SalesFunnel from "./pages/SalesFunnel";
+import AppointmentsCalendar from "./pages/AppointmentsCalendar";
 const queryClient = new QueryClient();
 
 const App = () => (
