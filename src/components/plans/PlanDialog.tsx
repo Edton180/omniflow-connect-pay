@@ -99,6 +99,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
           user_limit: formData.user_limit ? parseInt(formData.user_limit) : null,
           ticket_limit: formData.ticket_limit ? parseInt(formData.ticket_limit) : null,
+          modules: Object.keys(modules).length > 0 ? modules : null,
         },
         currency: "BRL",
         is_active: true,
