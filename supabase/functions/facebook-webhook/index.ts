@@ -458,9 +458,10 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 
   console.log(`✅ ${channelType} message processed for ticket ${ticket.id}`);
 
-  // Unified: business-hours validation -> menu routing -> chatbot fallback
-  if (!existingTickets) {
-    const { withinBusinessHours } = evaluateBusinessHours(channel);
+  const isNewTicket = !existingTickets;
+
+  // Unified: business-hours validation -> menu routing -> chatbot fallback (ALL tickets)
+  const { withinBusinessHours } = evaluateBusinessHours(channel);
     if (!withinBusinessHours) {
       await supabaseAdmin.functions.invoke("send-facebook-message", {
         body: {
