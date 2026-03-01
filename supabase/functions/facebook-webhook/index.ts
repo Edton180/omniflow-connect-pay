@@ -458,9 +458,10 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
 
   console.log(`✅ ${channelType} message processed for ticket ${ticket.id}`);
 
-  // Unified: business-hours validation -> menu routing -> chatbot fallback
-  if (!existingTickets) {
-    const { withinBusinessHours } = evaluateBusinessHours(channel);
+  const isNewTicket = !existingTickets;
+
+  // Unified: business-hours validation -> menu routing -> chatbot fallback (ALL tickets)
+  const { withinBusinessHours } = evaluateBusinessHours(channel);
     if (!withinBusinessHours) {
       await supabaseAdmin.functions.invoke("send-facebook-message", {
         body: {
@@ -493,7 +494,7 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
         ticketId: ticket.id,
         contactId: contact.id,
         messageContent: messageText,
-        isNewTicket: true,
+        isNewTicket,
         senderDisplayName: userName,
         sendMessage: async (text: string) => {
           await supabaseAdmin.functions.invoke("send-facebook-message", {
@@ -525,7 +526,7 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
       return;
     }
 
-    try {
+    if (isNewTicket) try {
       const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
           message: messageText,
@@ -580,7 +581,6 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
     } catch (autoError) {
       console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
-  }
 }
 
 async function processInstagramMessage(supabaseAdmin: any, value: any) {
@@ -758,8 +758,10 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   console.log(`✅ Instagram message processed for ticket ${ticket.id}`);
 
-  // Unified: business-hours validation -> menu routing -> chatbot fallback
-  if (!existingTickets) {
+  const isNewTicket = !existingTickets;
+
+  // Unified: business-hours -> menu routing -> chatbot (ALL tickets)
+  const { withinBusinessHours } = evaluateBusinessHours(channel);
     const { withinBusinessHours } = evaluateBusinessHours(channel);
     if (!withinBusinessHours) {
       await supabaseAdmin.functions.invoke("send-instagram-message", {
@@ -793,7 +795,7 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
         ticketId: ticket.id,
         contactId: contact.id,
         messageContent: messageText,
-        isNewTicket: true,
+        isNewTicket,
         senderDisplayName: userName,
         sendMessage: async (text: string) => {
           await supabaseAdmin.functions.invoke("send-instagram-message", {
@@ -825,7 +827,7 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
       return;
     }
 
-    try {
+    if (isNewTicket) try {
       const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
           message: messageText,
@@ -880,5 +882,4 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
     } catch (autoError) {
       console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
-  }
 }

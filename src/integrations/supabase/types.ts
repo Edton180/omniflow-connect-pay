@@ -3387,6 +3387,15 @@ export type Database = {
             }
             Returns: Json
           }
+      route_ticket_transaction: {
+        Args: {
+          p_conversation_id?: string
+          p_metadata?: Json
+          p_queue_id: string
+          p_ticket_id: string
+        }
+        Returns: undefined
+      }
       sanitize_text_input: { Args: { input_text: string }; Returns: string }
       update_overdue_invoices: { Args: never; Returns: undefined }
     }
