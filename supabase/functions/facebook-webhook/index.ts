@@ -758,8 +758,10 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   console.log(`✅ Instagram message processed for ticket ${ticket.id}`);
 
-  // Unified: business-hours validation -> menu routing -> chatbot fallback
-  if (!existingTickets) {
+  const isNewTicket = !existingTickets;
+
+  // Unified: business-hours -> menu routing -> chatbot (ALL tickets)
+  const { withinBusinessHours } = evaluateBusinessHours(channel);
     const { withinBusinessHours } = evaluateBusinessHours(channel);
     if (!withinBusinessHours) {
       await supabaseAdmin.functions.invoke("send-instagram-message", {
