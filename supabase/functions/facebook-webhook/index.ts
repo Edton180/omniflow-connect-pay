@@ -526,7 +526,7 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
       return;
     }
 
-    try {
+    if (isNewTicket) try {
       const chatbotResponse = await supabaseAdmin.functions.invoke("ai-chatbot", {
         body: {
           message: messageText,
