@@ -258,6 +258,10 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
             </div>
           </div>
 
+          <div className="border-t pt-4">
+            <PlanModulesConfig modules={modules} onChange={setModules} />
+          </div>
+
           <div className="flex justify-end gap-2 pt-4">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
