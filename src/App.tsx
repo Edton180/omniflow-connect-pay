@@ -62,7 +62,9 @@ import ExportReports from "./pages/ExportReports";
 import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminAIConfig from "./pages/SuperAdminAIConfig";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
-
+import ServiceOrders from "./pages/ServiceOrders";
+import SalesFunnel from "./pages/SalesFunnel";
+import AppointmentsCalendar from "./pages/AppointmentsCalendar";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -129,6 +131,9 @@ const App = () => (
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
             <Route path="/export-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ExportReports /></AuthGuard>} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />
+            <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
+            <Route path="/sales-funnel" element={<AuthGuard requireAuth><SalesFunnel /></AuthGuard>} />
+            <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

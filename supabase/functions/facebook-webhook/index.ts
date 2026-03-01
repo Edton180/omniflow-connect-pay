@@ -762,7 +762,6 @@ async function processInstagramMessage(supabaseAdmin: any, value: any) {
 
   // Unified: business-hours -> menu routing -> chatbot (ALL tickets)
   const { withinBusinessHours } = evaluateBusinessHours(channel);
-    const { withinBusinessHours } = evaluateBusinessHours(channel);
     if (!withinBusinessHours) {
       await supabaseAdmin.functions.invoke("send-instagram-message", {
         body: {

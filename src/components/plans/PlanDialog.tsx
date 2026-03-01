@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { PlanModulesConfig } from "@/components/plans/PlanModulesConfig";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,6 +44,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
     user_limit: "",
     ticket_limit: "",
   });
+  const [modules, setModules] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (plan) {
@@ -57,6 +59,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         user_limit: plan.features?.user_limit?.toString() || "",
         ticket_limit: plan.features?.ticket_limit?.toString() || "",
       });
+      setModules(plan.features?.modules || {});
     } else {
       setFormData({
         name: "",
@@ -69,6 +72,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         user_limit: "",
         ticket_limit: "",
       });
+      setModules({});
     }
   }, [plan]);
 
@@ -95,6 +99,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
           user_limit: formData.user_limit ? parseInt(formData.user_limit) : null,
           ticket_limit: formData.ticket_limit ? parseInt(formData.ticket_limit) : null,
+          modules: Object.keys(modules).length > 0 ? modules : null,
         },
         currency: "BRL",
         is_active: true,
@@ -251,6 +256,10 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="border-t pt-4">
+            <PlanModulesConfig modules={modules} onChange={setModules} />
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
