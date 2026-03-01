@@ -59,6 +59,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         user_limit: plan.features?.user_limit?.toString() || "",
         ticket_limit: plan.features?.ticket_limit?.toString() || "",
       });
+      setModules(plan.features?.modules || {});
     } else {
       setFormData({
         name: "",
@@ -71,6 +72,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         user_limit: "",
         ticket_limit: "",
       });
+      setModules({});
     }
   }, [plan]);
 
