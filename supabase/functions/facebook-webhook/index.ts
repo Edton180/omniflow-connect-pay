@@ -581,7 +581,6 @@ async function processMessengerMessage(supabaseAdmin: any, event: any, channelTy
     } catch (autoError) {
       console.error("⚠️ Error sending auto/chatbot message:", autoError);
     }
-  }
 }
 
 async function processInstagramMessage(supabaseAdmin: any, value: any) {
