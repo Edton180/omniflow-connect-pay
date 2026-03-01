@@ -104,6 +104,8 @@ async function buildMenuText(supabaseAdmin: any, menu: any): Promise<string> {
     }
   }
 
+  console.log(`[menu-routing] buildMenuText: ${items.length} items, labels: ${JSON.stringify(items.map((i: any) => ({ key: i.option_key, label: i.option_label, name: i.name })))}`);
+
   const body = items
     .map((item: any) => {
       const optionKey = item.option_key ?? "-";
