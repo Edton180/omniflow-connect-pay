@@ -1059,6 +1059,7 @@ export type Database = {
         Row: {
           channel_id: string
           contact_id: string
+          conversation_state: string | null
           created_at: string | null
           id: string
           menu_id: string | null
@@ -1073,6 +1074,7 @@ export type Database = {
         Insert: {
           channel_id: string
           contact_id: string
+          conversation_state?: string | null
           created_at?: string | null
           id?: string
           menu_id?: string | null
@@ -1087,6 +1089,7 @@ export type Database = {
         Update: {
           channel_id?: string
           contact_id?: string
+          conversation_state?: string | null
           created_at?: string | null
           id?: string
           menu_id?: string | null
@@ -2238,6 +2241,48 @@ export type Database = {
           },
         ]
       }
+      pdv_permissions: {
+        Row: {
+          can_cancel_sale: boolean | null
+          can_change_payment: boolean | null
+          can_change_price: boolean | null
+          can_create_sale: boolean | null
+          can_give_discount: boolean | null
+          can_view_reports: boolean | null
+          created_at: string | null
+          id: string
+          tenant_id: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          can_cancel_sale?: boolean | null
+          can_change_payment?: boolean | null
+          can_change_price?: boolean | null
+          can_create_sale?: boolean | null
+          can_give_discount?: boolean | null
+          can_view_reports?: boolean | null
+          created_at?: string | null
+          id?: string
+          tenant_id: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          can_cancel_sale?: boolean | null
+          can_change_payment?: boolean | null
+          can_change_price?: boolean | null
+          can_create_sale?: boolean | null
+          can_give_discount?: boolean | null
+          can_view_reports?: boolean | null
+          created_at?: string | null
+          id?: string
+          tenant_id?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       plans: {
         Row: {
           billing_period: string
@@ -2441,6 +2486,41 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      queue_members: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          queue_id: string
+          tenant_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          queue_id: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          queue_id?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "queue_members_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "queues"
             referencedColumns: ["id"]
           },
         ]
@@ -2698,16 +2778,24 @@ export type Database = {
       service_orders: {
         Row: {
           assigned_to: string | null
+          checklist: Json | null
           completed_at: string | null
           contact_id: string | null
           created_at: string | null
+          defect_reported: string | null
           description: string | null
+          discount_value: number | null
           due_date: string | null
+          equipment: string | null
           fiscal_data: Json | null
           id: string
+          installments: number | null
           metadata: Json | null
           notes: string | null
           order_number: number
+          payment_details: Json | null
+          payment_method: string | null
+          payment_status: string | null
           priority: string
           receipt_type: string | null
           status: string
@@ -2719,16 +2807,24 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          checklist?: Json | null
           completed_at?: string | null
           contact_id?: string | null
           created_at?: string | null
+          defect_reported?: string | null
           description?: string | null
+          discount_value?: number | null
           due_date?: string | null
+          equipment?: string | null
           fiscal_data?: Json | null
           id?: string
+          installments?: number | null
           metadata?: Json | null
           notes?: string | null
           order_number?: number
+          payment_details?: Json | null
+          payment_method?: string | null
+          payment_status?: string | null
           priority?: string
           receipt_type?: string | null
           status?: string
@@ -2740,16 +2836,24 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          checklist?: Json | null
           completed_at?: string | null
           contact_id?: string | null
           created_at?: string | null
+          defect_reported?: string | null
           description?: string | null
+          discount_value?: number | null
           due_date?: string | null
+          equipment?: string | null
           fiscal_data?: Json | null
           id?: string
+          installments?: number | null
           metadata?: Json | null
           notes?: string | null
           order_number?: number
+          payment_details?: Json | null
+          payment_method?: string | null
+          payment_status?: string | null
           priority?: string
           receipt_type?: string | null
           status?: string
@@ -3035,6 +3139,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "tenant_feature_overrides_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_payment_connections: {
+        Row: {
+          api_key_encrypted: string | null
+          config: Json | null
+          created_at: string | null
+          gateway_name: string
+          id: string
+          is_active: boolean | null
+          tenant_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          api_key_encrypted?: string | null
+          config?: Json | null
+          created_at?: string | null
+          gateway_name: string
+          id?: string
+          is_active?: boolean | null
+          tenant_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          api_key_encrypted?: string | null
+          config?: Json | null
+          created_at?: string | null
+          gateway_name?: string
+          id?: string
+          is_active?: boolean | null
+          tenant_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_payment_connections_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
