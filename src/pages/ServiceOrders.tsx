@@ -21,7 +21,7 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/componen
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+
 
 interface ServiceOrderItem {
   description: string;
@@ -200,11 +200,17 @@ export default function ServiceOrders() {
     }
   };
 
-  // Keyboard Shortcuts
-  useKeyboardShortcuts([
-    { key: "p", alt: true, action: () => document.getElementById("product-search")?.focus(), description: t("serviceOrders.quickSearch") },
-    { key: "n", alt: true, action: () => handleNewOrder(), description: t("serviceOrders.newSaleShortcut") },
-  ]);
+  // Keyboard Shortcuts (local implementation - hook doesn't accept args)
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); document.getElementById("product-search")?.focus(); }
+      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder(); }
+      if (e.key === "F2") { e.preventDefault(); saveMutation.mutate(); }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const handleNewOrder = () => {
     if (userPermissions && !userPermissions.can_create_sale) {

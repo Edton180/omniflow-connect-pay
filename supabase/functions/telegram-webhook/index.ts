@@ -173,9 +173,12 @@ async function processMenuRouting(context: MenuRoutingContext): Promise<boolean>
     if (!queue?.id || queue.is_active === false) { await sendMessage("⚠️ Esta fila está indisponível no momento. Escolha outra opção."); return true; }
     if (queue?.id) {
       console.log("[menu-routing] forward_to_queue", { ticketId, queueId: queue.id, queueName: queue.name, selectedItemId: selectedItem.id });
-      await supabaseAdmin.rpc("route_ticket_transaction", { p_ticket_id: ticketId, p_queue_id: queue.id, p_conversation_id: metadata?.conversation_id || null, p_metadata: { routed_via: "menu", menu_item_id: selectedItem.id } }).catch(async () => {
+      try {
+        await supabaseAdmin.rpc("route_ticket_transaction", { p_ticket_id: ticketId, p_queue_id: queue.id, p_conversation_id: metadata?.conversation_id || null, p_metadata: { routed_via: "menu", menu_item_id: selectedItem.id } });
+      } catch (rpcError) {
+        console.log("[menu-routing] RPC fallback, updating ticket directly:", rpcError);
         await supabaseAdmin.from("tickets").update({ queue_id: queue.id, updated_at: new Date().toISOString() }).eq("id", ticketId);
-      });
+      }
       await upsertConversationMetadata(supabaseAdmin, { routed_to: "queue", routed_target_id: queue.id, conversation_state: "routed_to_queue" }, ticketId);
       const resolvedQueueName = normalizeTextValue(queue.name) || normalizeTextValue(selectedItem.option_label || selectedItem.label || selectedItem.name) || "fila";
       const queueRoutingTemplate = queue.routing_message || "🔀 Você foi direcionado para a fila {queue_name}.";

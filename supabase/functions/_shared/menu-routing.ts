@@ -277,20 +277,23 @@ export async function processMenuRouting(context: MenuRoutingContext): Promise<b
         selectedItemId: selectedItem.id,
       });
 
-      await supabaseAdmin.rpc("route_ticket_transaction", {
-        p_ticket_id: ticketId,
-        p_queue_id: queue.id,
-        p_conversation_id: metadata?.conversation_id || null,
-        p_metadata: {
-          routed_via: "menu",
-          menu_item_id: selectedItem.id,
-        },
-      }).catch(async () => {
+      try {
+        await supabaseAdmin.rpc("route_ticket_transaction", {
+          p_ticket_id: ticketId,
+          p_queue_id: queue.id,
+          p_conversation_id: metadata?.conversation_id || null,
+          p_metadata: {
+            routed_via: "menu",
+            menu_item_id: selectedItem.id,
+          },
+        });
+      } catch (rpcError) {
+        console.log("[menu-routing] RPC fallback, updating ticket directly:", rpcError);
         await supabaseAdmin
           .from("tickets")
           .update({ queue_id: queue.id, updated_at: new Date().toISOString() })
           .eq("id", ticketId);
-      });
+      }
 
       await upsertConversationMetadata(
         supabaseAdmin,

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +28,8 @@ export default function ProductCatalog() {
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
+    barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false,
+    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "national", margin: "0",
   });
 
   const { data: products = [], isLoading } = useQuery({
@@ -47,11 +50,17 @@ export default function ProductCatalog() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
-      const data = {
+      const data: any = {
         tenant_id: tenantId, name: formData.name, description: formData.description || null,
         sku: formData.sku || null, category: formData.category || null,
         unit_price: parseFloat(formData.unit_price) || 0, cost_price: parseFloat(formData.cost_price) || 0,
         stock_quantity: parseInt(formData.stock_quantity) || 0, image_url: formData.image_url || null, is_active: formData.is_active,
+        barcode: formData.barcode || null, gtin: formData.gtin || null, internal_code: formData.internal_code || null,
+        product_type: formData.product_type, is_favorite: formData.is_favorite,
+        stock_min: parseInt(formData.stock_min) || 0, stock_location: formData.stock_location || null,
+        batch: formData.batch || null, ncm: formData.ncm || null, cfop: formData.cfop || null,
+        cst: formData.cst || null, cest: formData.cest || null, origin: formData.origin,
+        margin: parseFloat(formData.margin) || 0,
       };
       if (editingProduct) {
         const { error } = await supabase.from("products").update(data).eq("id", editingProduct.id);
@@ -82,7 +91,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "national", margin: "0" });
   };
 
   const openEdit = (p: any) => {
@@ -91,6 +100,12 @@ export default function ProductCatalog() {
       name: p.name, description: p.description || "", sku: p.sku || "", category: p.category || "",
       unit_price: p.unit_price?.toString() || "0", cost_price: p.cost_price?.toString() || "0",
       stock_quantity: p.stock_quantity?.toString() || "0", image_url: p.image_url || "", is_active: p.is_active ?? true,
+      barcode: p.barcode || "", gtin: p.gtin || "", internal_code: p.internal_code || "",
+      product_type: p.product_type || "product", is_favorite: p.is_favorite ?? false,
+      stock_min: p.stock_min?.toString() || "0", stock_location: p.stock_location || "",
+      batch: p.batch || "", ncm: p.ncm || "", cfop: p.cfop || "",
+      cst: p.cst || "", cest: p.cest || "", origin: p.origin || "national",
+      margin: p.margin?.toString() || "0",
     });
     setDialogOpen(true);
   };
@@ -151,43 +166,115 @@ export default function ProductCatalog() {
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingProduct ? t("products.editProduct") : t("products.newProduct")}</DialogTitle>
               <DialogDescription>{t("products.productDetails")}</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="space-y-2"><Label>{t("products.name")} *</Label><Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} /></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>{t("products.sku")}</Label><Input value={formData.sku} onChange={(e) => setFormData({ ...formData, sku: e.target.value })} /></div>
-                <div className="space-y-2"><Label>{t("products.category")}</Label><Input value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} /></div>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2"><Label>{t("products.unitPrice")}</Label><Input type="number" step="0.01" value={formData.unit_price} onChange={(e) => setFormData({ ...formData, unit_price: e.target.value })} /></div>
-                <div className="space-y-2"><Label>{t("products.costPrice")}</Label><Input type="number" step="0.01" value={formData.cost_price} onChange={(e) => setFormData({ ...formData, cost_price: e.target.value })} /></div>
-                <div className="space-y-2"><Label>{t("products.stock")}</Label><Input type="number" value={formData.stock_quantity} onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })} /></div>
-              </div>
-              <div className="space-y-2"><Label>{t("products.image")} (URL)</Label><Input value={formData.image_url} onChange={(e) => setFormData({ ...formData, image_url: e.target.value })} placeholder="https://..." /></div>
-              <div className="space-y-2"><Label>{t("products.description")}</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
-              <div className="flex items-center gap-2">
-                <Switch checked={formData.is_active} onCheckedChange={(v) => setFormData({ ...formData, is_active: v })} />
-                <Label>{formData.is_active ? t("products.active") : t("products.inactive")}</Label>
-              </div>
-              <div className="flex justify-between pt-4">
-                <div>
-                  {editingProduct && (
-                    <Button variant="destructive" size="sm" onClick={(e) => { e.preventDefault(); deleteMutation.mutate(editingProduct.id); setDialogOpen(false); }}>
-                      <Trash2 className="h-4 w-4 mr-1" /> {t("common.delete")}
-                    </Button>
-                  )}
+            <Tabs defaultValue="basic" className="space-y-4">
+              <TabsList className="grid grid-cols-4 w-full">
+                <TabsTrigger value="basic">Identificação</TabsTrigger>
+                <TabsTrigger value="stock">Estoque</TabsTrigger>
+                <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
+                <TabsTrigger value="pricing">Financeiro</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="basic" className="space-y-4">
+                <div className="space-y-2"><Label>{t("products.name")} *</Label><Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} /></div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><Label>SKU</Label><Input value={formData.sku} onChange={(e) => setFormData({ ...formData, sku: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>Código Interno</Label><Input value={formData.internal_code} onChange={(e) => setFormData({ ...formData, internal_code: e.target.value })} /></div>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={resetForm}>{t("products.cancel")}</Button>
-                  <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.name.trim()}>
-                    {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    {editingProduct ? t("products.update") : t("products.create")}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><Label>Código de Barras (EAN)</Label><Input value={formData.barcode} onChange={(e) => setFormData({ ...formData, barcode: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>GTIN</Label><Input value={formData.gtin} onChange={(e) => setFormData({ ...formData, gtin: e.target.value })} /></div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><Label>{t("products.category")}</Label><Input value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} /></div>
+                  <div className="space-y-2">
+                    <Label>Tipo</Label>
+                    <Select value={formData.product_type} onValueChange={(v) => setFormData({ ...formData, product_type: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="product">Produto</SelectItem>
+                        <SelectItem value="service">Serviço</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2"><Label>{t("products.image")} (URL)</Label><Input value={formData.image_url} onChange={(e) => setFormData({ ...formData, image_url: e.target.value })} placeholder="https://..." /></div>
+                <div className="space-y-2"><Label>{t("products.description")}</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <Switch checked={formData.is_active} onCheckedChange={(v) => setFormData({ ...formData, is_active: v })} />
+                    <Label>{formData.is_active ? t("products.active") : t("products.inactive")}</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch checked={formData.is_favorite} onCheckedChange={(v) => setFormData({ ...formData, is_favorite: v })} />
+                    <Label>⭐ Favorito</Label>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="stock" className="space-y-4">
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2"><Label>{t("products.stock")}</Label><Input type="number" value={formData.stock_quantity} onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>Estoque Mínimo</Label><Input type="number" value={formData.stock_min} onChange={(e) => setFormData({ ...formData, stock_min: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>Localização</Label><Input value={formData.stock_location} onChange={(e) => setFormData({ ...formData, stock_location: e.target.value })} placeholder="Ex: Prateleira A3" /></div>
+                </div>
+                <div className="space-y-2"><Label>Lote</Label><Input value={formData.batch} onChange={(e) => setFormData({ ...formData, batch: e.target.value })} /></div>
+              </TabsContent>
+
+              <TabsContent value="fiscal" className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><Label>NCM</Label><Input value={formData.ncm} onChange={(e) => setFormData({ ...formData, ncm: e.target.value })} placeholder="0000.00.00" /></div>
+                  <div className="space-y-2"><Label>CFOP</Label><Input value={formData.cfop} onChange={(e) => setFormData({ ...formData, cfop: e.target.value })} placeholder="5102" /></div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><Label>CST</Label><Input value={formData.cst} onChange={(e) => setFormData({ ...formData, cst: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>CEST</Label><Input value={formData.cest} onChange={(e) => setFormData({ ...formData, cest: e.target.value })} /></div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Origem</Label>
+                  <Select value={formData.origin} onValueChange={(v) => setFormData({ ...formData, origin: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="national">Nacional</SelectItem>
+                      <SelectItem value="imported">Importado</SelectItem>
+                      <SelectItem value="national_imported_content">Nacional c/ conteúdo importado</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="pricing" className="space-y-4">
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2"><Label>{t("products.costPrice")}</Label><Input type="number" step="0.01" value={formData.cost_price} onChange={(e) => setFormData({ ...formData, cost_price: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>{t("products.unitPrice")}</Label><Input type="number" step="0.01" value={formData.unit_price} onChange={(e) => setFormData({ ...formData, unit_price: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>Margem (%)</Label><Input type="number" step="0.01" value={formData.margin} onChange={(e) => setFormData({ ...formData, margin: e.target.value })} /></div>
+                </div>
+                {parseFloat(formData.cost_price) > 0 && parseFloat(formData.unit_price) > 0 && (
+                  <div className="p-3 bg-muted rounded-lg text-sm">
+                    <strong>Margem calculada:</strong> {(((parseFloat(formData.unit_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price)) * 100).toFixed(1)}%
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
+
+            <div className="flex justify-between pt-4 border-t">
+              <div>
+                {editingProduct && (
+                  <Button variant="destructive" size="sm" onClick={(e) => { e.preventDefault(); deleteMutation.mutate(editingProduct.id); setDialogOpen(false); }}>
+                    <Trash2 className="h-4 w-4 mr-1" /> {t("common.delete")}
                   </Button>
-                </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={resetForm}>{t("products.cancel")}</Button>
+                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.name.trim()}>
+                  {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {editingProduct ? t("products.update") : t("products.create")}
+                </Button>
               </div>
             </div>
           </DialogContent>
