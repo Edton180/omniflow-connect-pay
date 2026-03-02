@@ -223,6 +223,22 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
             <Label htmlFor="is_active">Fila Ativa</Label>
           </div>
 
+          {/* Queue Members */}
+          {tenantUsers.length > 0 && (
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2"><Users className="h-4 w-4" /> Membros da Fila ({selectedMembers.length})</Label>
+              <div className="border rounded-lg max-h-40 overflow-y-auto p-2 space-y-1">
+                {tenantUsers.map((user) => (
+                  <div key={user.id} className="flex items-center space-x-2 p-1.5 rounded hover:bg-muted/50">
+                    <Checkbox checked={selectedMembers.includes(user.id)} onCheckedChange={() => toggleMember(user.id)} />
+                    <span className="text-sm">{user.full_name || "Sem nome"}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Tickets serão distribuídos automaticamente entre os membros selecionados</p>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
