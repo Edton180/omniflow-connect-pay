@@ -651,7 +651,7 @@ export default function ServiceOrders() {
                     <Button variant="outline" size="sm" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>{t("serviceOrders.printReceipt")}</Button>
                     <Button variant="outline" size="sm" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom Fiscal</Button>
                     <Button variant="destructive" size="sm" onClick={async () => {
-                      if (!userPermissions?.can_cancel_sale && !userPermissions?.is_admin) {
+                      if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
                         toast({ title: t("common.unauthorized"), variant: "destructive" });
                         return;
                       }
