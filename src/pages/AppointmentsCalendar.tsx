@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle } from "lucide-react";
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns";
 import { ptBR as ptBRLocale } from "date-fns/locale";
 
@@ -39,6 +39,23 @@ export default function AppointmentsCalendar() {
   const dayNames = [t("calendar.days.mon"), t("calendar.days.tue"), t("calendar.days.wed"), t("calendar.days.thu"), t("calendar.days.fri"), t("calendar.days.sat"), t("calendar.days.sun")];
 
   const statusLabels: Record<string, string> = { scheduled: t("calendar.statusScheduled"), completed: t("calendar.statusCompleted"), cancelled: t("calendar.statusCancelled") };
+
+  // Google Calendar integration status
+  const { data: calendarIntegration } = useQuery({
+    queryKey: ["calendar_integration", user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      const { data } = await supabase
+        .from("calendar_integrations")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  const isGoogleConnected = !!calendarIntegration?.google_refresh_token_encrypted;
 
   const { data: appointments = [], isLoading } = useQuery({
     queryKey: ["appointments", tenantId, rangeStart.toISOString(), rangeEnd.toISOString()],
@@ -96,9 +113,17 @@ export default function AppointmentsCalendar() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary" /> {t("calendar.title")}</h1>
             <p className="text-muted-foreground text-sm">{t("calendar.subtitle")}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Button variant={view === "week" ? "default" : "outline"} size="sm" onClick={() => setView("week")}>{t("calendar.week")}</Button>
             <Button variant={view === "month" ? "default" : "outline"} size="sm" onClick={() => setView("month")}>{t("calendar.month")}</Button>
+            <Button variant={isGoogleConnected ? "outline" : "secondary"} size="sm" onClick={() => {
+              if (!isGoogleConnected) {
+                toast({ title: t("calendar.googleCalendar"), description: t("calendar.googleSetupRequired") });
+              }
+            }}>
+              {isGoogleConnected ? <Check className="h-4 w-4 mr-1 text-green-500" /> : <Link2 className="h-4 w-4 mr-1" />}
+              Google Calendar
+            </Button>
             <Button onClick={() => openNew()}><Plus className="h-4 w-4 mr-2" /> {t("calendar.schedule")}</Button>
           </div>
         </div>

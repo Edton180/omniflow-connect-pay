@@ -513,8 +513,8 @@ export default function ServiceOrders() {
               <Tabs defaultValue="items" className="flex-1 flex flex-col">
                 <div className="px-4 pt-2">
                   <TabsList>
-                    <TabsTrigger value="items"><ShoppingCart className="h-4 w-4 mr-2" /> Itens</TabsTrigger>
-                    <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-2" /> Detalhes OS</TabsTrigger>
+                    <TabsTrigger value="items"><ShoppingCart className="h-4 w-4 mr-2" /> {t("serviceOrders.items")}</TabsTrigger>
+                    <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-2" /> {t("serviceOrders.orderDetails")}</TabsTrigger>
                   </TabsList>
                 </div>
 
@@ -536,7 +536,7 @@ export default function ServiceOrders() {
                           <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       ))}
-                      <Button variant="outline" className="w-full border-dashed" onClick={() => addItem()}><Plus className="h-4 w-4 mr-2" /> Adicionar Item Manual</Button>
+                      <Button variant="outline" className="w-full border-dashed" onClick={() => addItem()}><Plus className="h-4 w-4 mr-2" /> {t("serviceOrders.addManualItem")}</Button>
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -544,21 +544,21 @@ export default function ServiceOrders() {
                 <TabsContent value="details" className="flex-1 p-4 space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Equipamento</Label>
+                      <Label>{t("serviceOrders.equipment")}</Label>
                       <Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} placeholder="Ex: Notebook Dell G15" />
                     </div>
                     <div className="space-y-2">
-                      <Label>Defeito Relatado</Label>
+                      <Label>{t("serviceOrders.defectReported")}</Label>
                       <Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} placeholder="Ex: Não liga, tela azul" />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Observações Técnicas</Label>
+                    <Label>{t("serviceOrders.technicalNotes")}</Label>
                     <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={5} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Status</Label>
+                      <Label>{t("serviceOrders.status")}</Label>
                       <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -569,14 +569,14 @@ export default function ServiceOrders() {
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label>Prioridade</Label>
+                      <Label>{t("serviceOrders.priority")}</Label>
                       <Select value={formData.priority} onValueChange={(v) => setFormData({ ...formData, priority: v })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="low">Baixa</SelectItem>
-                          <SelectItem value="medium">Média</SelectItem>
-                          <SelectItem value="high">Alta</SelectItem>
-                          <SelectItem value="urgent">Urgente</SelectItem>
+                          <SelectItem value="low">{t("serviceOrders.priorityLow")}</SelectItem>
+                          <SelectItem value="medium">{t("serviceOrders.priorityMedium")}</SelectItem>
+                          <SelectItem value="high">{t("serviceOrders.priorityHigh")}</SelectItem>
+                          <SelectItem value="urgent">{t("serviceOrders.priorityUrgent")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -588,16 +588,16 @@ export default function ServiceOrders() {
             {/* Right Panel: Payment & Summary */}
             <div className="w-[25%] flex flex-col bg-muted/10">
               <div className="p-4 border-b bg-card">
-                <h3 className="font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4" /> Pagamento</h3>
+                <h3 className="font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4" /> {t("serviceOrders.paymentMethod")}</h3>
               </div>
               <div className="flex-1 p-4 space-y-4 overflow-y-auto">
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span>Subtotal</span>
+                    <span>{t("serviceOrders.subtotal")}</span>
                     <span>R$ {subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-sm">Desconto</span>
+                    <span className="text-sm">{t("serviceOrders.discount")}</span>
                     <Input 
                       type="number" 
                       className="w-24 h-8 text-right" 
@@ -607,13 +607,13 @@ export default function ServiceOrders() {
                     />
                   </div>
                   <div className="flex justify-between text-lg font-bold pt-2 border-t">
-                    <span>Total</span>
+                    <span>{t("serviceOrders.total")}</span>
                     <span className="text-primary">R$ {total.toFixed(2)}</span>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-4 border-t">
-                  <Label>Pagamentos</Label>
+                  <Label>{t("serviceOrders.splitPayment")}</Label>
                   {payments.map((p, idx) => (
                     <div key={idx} className="p-2 bg-card border rounded flex justify-between items-center">
                       <div>
@@ -629,9 +629,9 @@ export default function ServiceOrders() {
                   
                   {remaining > 0 && (
                     <div className="space-y-2 p-2 border border-dashed rounded bg-background">
-                      <div className="text-xs text-muted-foreground mb-1">Restante: R$ {remaining.toFixed(2)}</div>
+                      <div className="text-xs text-muted-foreground mb-1">{t("serviceOrders.remaining")}: R$ {remaining.toFixed(2)}</div>
                       <Select onValueChange={(v) => addPayment(v)}>
-                        <SelectTrigger><SelectValue placeholder="Adicionar Pagamento" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t("serviceOrders.addPayment")} /></SelectTrigger>
                         <SelectContent>
                           {paymentMethods.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
                         </SelectContent>
@@ -644,12 +644,12 @@ export default function ServiceOrders() {
               <div className="p-4 border-t bg-card space-y-2">
                 <Button className="w-full h-12 text-lg" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title}>
                   {saveMutation.isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-                  Finalizar (F2)
+                  {t("serviceOrders.finalize")} (F2)
                 </Button>
                 {editingOrder && (
                   <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" onClick={() => setReceiptOpen(true)}>Imprimir</Button>
-                    <Button variant="destructive" onClick={() => setDialogOpen(false)}>Cancelar</Button>
+                    <Button variant="outline" onClick={() => setReceiptOpen(true)}>{t("serviceOrders.printReceipt")}</Button>
+                    <Button variant="destructive" onClick={() => setDialogOpen(false)}>{t("serviceOrders.cancel")}</Button>
                   </div>
                 )}
               </div>

@@ -272,9 +272,15 @@ export const UserManagement = () => {
 
         if (roleError) throw roleError;
 
-        // Update queue assignments
+        // Update queue assignments (dual-write: user_queues + queue_members)
         await supabase
           .from("user_queues")
+          .delete()
+          .eq("user_id", selectedUser.id);
+
+        // Also sync queue_members (source of truth for route_ticket_transaction)
+        await supabase
+          .from("queue_members")
           .delete()
           .eq("user_id", selectedUser.id);
 
@@ -292,6 +298,23 @@ export const UserManagement = () => {
             .insert(queueAssignments);
 
           if (queueError) throw queueError;
+
+          // Dual-write to queue_members for routing engine
+          const queueMemberAssignments = formData.queue_ids.map(queue_id => ({
+            user_id: selectedUser.id,
+            queue_id: queue_id,
+            tenant_id: formData.tenant_id,
+            is_active: true,
+          }));
+
+          const { error: memberError } = await supabase
+            .from("queue_members")
+            .insert(queueMemberAssignments);
+
+          if (memberError) {
+            console.error("Error syncing queue_members:", memberError);
+            // Non-blocking: user_queues already saved
+          }
         }
 
         toast({
