@@ -337,6 +337,10 @@ export const ptBR = {
     backup: 'Backup/Restore',
     theme: 'Tema',
     shortcuts: 'Atalhos',
+    serviceOrders: 'Ordens de Serviço',
+    salesFunnel: 'Funil de Vendas',
+    calendar: 'Agenda',
+    products: 'Produtos',
   },
   channels: {
     title: 'Canais de Atendimento',
@@ -700,12 +704,5 @@ export const ptBR = {
     activate: 'Ativar emissão fiscal',
     saved: 'Configuração fiscal salva',
     saveError: 'Erro ao salvar configuração fiscal',
-  },
-  navigation: {
-    ...undefined,
-    serviceOrders: 'Ordens de Serviço',
-    salesFunnel: 'Funil de Vendas',
-    calendar: 'Agenda',
-    products: 'Produtos',
   },
 };

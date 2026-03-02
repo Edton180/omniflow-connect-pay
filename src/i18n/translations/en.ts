@@ -320,6 +320,10 @@ export const en = {
     backup: 'Backup/Restore',
     theme: 'Theme',
     shortcuts: 'Shortcuts',
+    serviceOrders: 'Service Orders',
+    salesFunnel: 'Sales Funnel',
+    calendar: 'Calendar',
+    products: 'Products',
   },
   channels: {
     title: 'Service Channels',
@@ -683,12 +687,5 @@ export const en = {
     activate: 'Activate fiscal issuance',
     saved: 'Fiscal configuration saved',
     saveError: 'Error saving fiscal configuration',
-  },
-  navigation: {
-    ...undefined,
-    serviceOrders: 'Service Orders',
-    salesFunnel: 'Sales Funnel',
-    calendar: 'Calendar',
-    products: 'Products',
   },
 };
