@@ -2386,48 +2386,93 @@ export type Database = {
       }
       products: {
         Row: {
+          barcode: string | null
+          batch: string | null
           category: string | null
+          cest: string | null
+          cfop: string | null
           cost_price: number | null
           created_at: string | null
+          cst: string | null
           description: string | null
+          expiry_date: string | null
+          gtin: string | null
           id: string
           image_url: string | null
+          internal_code: string | null
           is_active: boolean | null
+          is_favorite: boolean | null
+          margin: number | null
           metadata: Json | null
           name: string
+          ncm: string | null
+          origin: string | null
+          product_type: string | null
           sku: string | null
+          stock_location: string | null
+          stock_min: number | null
           stock_quantity: number | null
           tenant_id: string
           unit_price: number | null
           updated_at: string | null
         }
         Insert: {
+          barcode?: string | null
+          batch?: string | null
           category?: string | null
+          cest?: string | null
+          cfop?: string | null
           cost_price?: number | null
           created_at?: string | null
+          cst?: string | null
           description?: string | null
+          expiry_date?: string | null
+          gtin?: string | null
           id?: string
           image_url?: string | null
+          internal_code?: string | null
           is_active?: boolean | null
+          is_favorite?: boolean | null
+          margin?: number | null
           metadata?: Json | null
           name: string
+          ncm?: string | null
+          origin?: string | null
+          product_type?: string | null
           sku?: string | null
+          stock_location?: string | null
+          stock_min?: number | null
           stock_quantity?: number | null
           tenant_id: string
           unit_price?: number | null
           updated_at?: string | null
         }
         Update: {
+          barcode?: string | null
+          batch?: string | null
           category?: string | null
+          cest?: string | null
+          cfop?: string | null
           cost_price?: number | null
           created_at?: string | null
+          cst?: string | null
           description?: string | null
+          expiry_date?: string | null
+          gtin?: string | null
           id?: string
           image_url?: string | null
+          internal_code?: string | null
           is_active?: boolean | null
+          is_favorite?: boolean | null
+          margin?: number | null
           metadata?: Json | null
           name?: string
+          ncm?: string | null
+          origin?: string | null
+          product_type?: string | null
           sku?: string | null
+          stock_location?: string | null
+          stock_min?: number | null
           stock_quantity?: number | null
           tenant_id?: string
           unit_price?: number | null

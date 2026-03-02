@@ -162,7 +162,7 @@ serve(async (req) => {
 
     console.log('Role assigned');
 
-    // Assign queues if provided
+    // Assign queues if provided - Sync to both user_queues (legacy) and queue_members (new)
     if (queue_ids && queue_ids.length > 0) {
       const queueAssignments = queue_ids.map((queue_id: string) => ({
         user_id: userId,
@@ -172,15 +172,31 @@ serve(async (req) => {
         is_active: true,
       }));
 
+      // Legacy table
       const { error: queueError } = await supabaseAdmin
         .from('user_queues')
         .insert(queueAssignments);
 
       if (queueError) {
-        console.error('Queue assignment error:', queueError);
-        // Don't throw, just log the error
+        console.error('Legacy queue assignment error:', queueError);
+      }
+
+      // New table for reliable routing
+      const newQueueMembers = queue_ids.map((queue_id: string) => ({
+        user_id: userId,
+        queue_id: queue_id,
+        tenant_id: tenant_id,
+        is_active: true
+      }));
+
+      const { error: memberError } = await supabaseAdmin
+        .from('queue_members')
+        .insert(newQueueMembers);
+
+      if (memberError) {
+        console.error('Queue member assignment error:', memberError);
       } else {
-        console.log('Queues assigned');
+        console.log('Queues assigned successfully (dual-write)');
       }
     }
 
