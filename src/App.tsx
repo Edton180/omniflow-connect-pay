@@ -65,6 +65,7 @@ import SuperAdminBackup from "./pages/SuperAdminBackup";
 import ServiceOrders from "./pages/ServiceOrders";
 import SalesFunnel from "./pages/SalesFunnel";
 import AppointmentsCalendar from "./pages/AppointmentsCalendar";
+import ProductCatalog from "./pages/ProductCatalog";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -134,6 +135,7 @@ const App = () => (
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><SalesFunnel /></AuthGuard>} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
+            <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
