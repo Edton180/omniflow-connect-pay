@@ -588,6 +588,10 @@ export const ptBR = {
     newSaleShortcut: 'Nova Venda (Alt+N)',
     barCode: 'Código de Barras',
     scanCode: 'Escanear',
+    subtotal: 'Subtotal',
+    finalize: 'Finalizar',
+    addManualItem: 'Adicionar Item Manual',
+    technicalNotes: 'Observações Técnicas',
   },
   salesFunnel: {
     title: 'Funil de Vendas',

@@ -16,6 +16,24 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFeatureAccess, ModuleKey } from "@/hooks/useFeatureAccess";
+
+// Map sidebar href to feature module key
+const hrefToFeatureKey: Record<string, ModuleKey> = {
+  "/crm": "crm",
+  "/service-orders": "service_orders",
+  "/products": "products",
+  "/sales-funnel": "sales_funnel",
+  "/calendar": "calendar",
+  "/internal-chat": "internal_chat",
+  "/broadcast": "broadcast",
+  "/chatbot-settings": "chatbot",
+  "/advanced-analytics": "analytics",
+  "/queues": "queues",
+  "/channels": "channels",
+  "/evaluation-ranking": "evaluations",
+  "/n8n-integration": "n8n",
+};
 
 interface NavItem {
   titleKey: string;
@@ -125,6 +143,7 @@ export function AppSidebar() {
   const { hasRole, isSuperAdmin, signOut, roles } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  const { hasFeature } = useFeatureAccess();
   
   // Close mobile drawer on route change
   useEffect(() => {
@@ -202,8 +221,16 @@ export function AppSidebar() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin scrollbar-thumb-white/10">
-          {/* Mostrar itens de navegação comum para TODOS os usuários incluindo Super Admin */}
-          {navItems.map((item) => (
+          {/* Mostrar itens de navegação comum - com feature gating */}
+          {navItems.filter((item) => {
+            // Super admin sees everything
+            if (isSuperAdmin) return true;
+            // Check feature gating for modules that have a feature key
+            const featureKey = hrefToFeatureKey[item.href];
+            if (featureKey) return hasFeature(featureKey);
+            // Items without feature key are always visible (dashboard, tickets, contacts, etc.)
+            return true;
+          }).map((item) => (
             <SimpleNavLink
               key={item.href}
               item={item}

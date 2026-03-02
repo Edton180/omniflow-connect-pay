@@ -12,10 +12,12 @@ import { InvoicesContent } from '@/components/invoices/InvoicesContent';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { EvaluationSettingsTab } from '@/components/settings/EvaluationSettingsTab';
+import { FiscalConfigTab } from '@/components/settings/FiscalConfigTab';
+import { TenantPaymentConnections } from '@/components/settings/TenantPaymentConnections';
 import { Switch } from '@/components/ui/switch';
 import { Link, useSearchParams } from 'react-router-dom';
 
-const ALLOWED_TABS = ['company', 'users', 'evaluations', 'invoices'] as const;
+const ALLOWED_TABS = ['company', 'users', 'evaluations', 'invoices', 'fiscal', 'payments'] as const;
 type TenantSettingsTab = (typeof ALLOWED_TABS)[number];
 
 const isValidTab = (tab: string | null): tab is TenantSettingsTab => {
@@ -182,11 +184,13 @@ export default function TenantSettings() {
 
           setSearchParams(next, { replace: true });
         }} className="space-y-6">
-          <TabsList>
+          <TabsList className="flex-wrap">
             <TabsTrigger value="company">Empresa</TabsTrigger>
             <TabsTrigger value="users">Usuários</TabsTrigger>
             <TabsTrigger value="evaluations">Avaliações</TabsTrigger>
             <TabsTrigger value="invoices">Faturas</TabsTrigger>
+            <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
+            <TabsTrigger value="payments">Pagamentos PDV</TabsTrigger>
           </TabsList>
 
           <TabsContent value="company">
@@ -395,6 +399,14 @@ export default function TenantSettings() {
 
           <TabsContent value="invoices">
             <InvoicesContent />
+          </TabsContent>
+
+          <TabsContent value="fiscal">
+            <FiscalConfigTab />
+          </TabsContent>
+
+          <TabsContent value="payments">
+            <TenantPaymentConnections />
           </TabsContent>
         </Tabs>
       </div>

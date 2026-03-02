@@ -571,6 +571,10 @@ export const en = {
     newSaleShortcut: 'New Sale (Alt+N)',
     barCode: 'Barcode',
     scanCode: 'Scan',
+    subtotal: 'Subtotal',
+    finalize: 'Finalize',
+    addManualItem: 'Add Manual Item',
+    technicalNotes: 'Technical Notes',
   },
   salesFunnel: {
     title: 'Sales Funnel',
