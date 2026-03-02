@@ -86,12 +86,12 @@ export default function ServiceOrders() {
     { value: "internal_credit", label: t("serviceOrders.internalCredit") || "Crédito Interno" },
   ];
 
-  const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" | "success" }> = {
+  const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string }> = {
     open: { label: t("serviceOrders.statusOpen"), variant: "default" },
     in_progress: { label: t("serviceOrders.statusInProgress"), variant: "secondary" },
-    awaiting_parts: { label: t("serviceOrders.awaitingParts") || "Aguardando Peça", variant: "outline" },
-    completed: { label: t("serviceOrders.statusCompleted"), variant: "success" }, // Using outline as success fallback if needed
-    delivered: { label: t("serviceOrders.delivered") || "Entregue", variant: "success" },
+    awaiting_parts: { label: t("serviceOrders.awaitingParts") || "Aguardando Peça", variant: "outline", className: "text-orange-600 border-orange-600" },
+    completed: { label: t("serviceOrders.statusCompleted"), variant: "outline", className: "text-green-600 border-green-600 bg-green-50" },
+    delivered: { label: t("serviceOrders.delivered") || "Entregue", variant: "outline", className: "text-green-700 border-green-700 bg-green-100" },
     cancelled: { label: t("serviceOrders.statusCancelled"), variant: "destructive" },
   };
 
@@ -413,7 +413,7 @@ export default function ServiceOrders() {
                 }}>
                   <CardHeader className="p-4 pb-2">
                     <div className="flex justify-between items-start">
-                      <Badge variant={statusMap[order.status]?.variant || "secondary"}>{statusMap[order.status]?.label}</Badge>
+                      <Badge variant={statusMap[order.status]?.variant || "secondary"} className={statusMap[order.status]?.className}>{statusMap[order.status]?.label}</Badge>
                       <span className="text-xs text-muted-foreground font-mono">#{order.order_number}</span>
                     </div>
                     <CardTitle className="text-base truncate">{order.title}</CardTitle>
@@ -490,7 +490,7 @@ export default function ServiceOrders() {
                 <div>
                   <h2 className="font-bold text-lg">{formData.title}</h2>
                   <div className="text-sm text-muted-foreground flex gap-2 items-center">
-                    <Badge variant={statusMap[formData.status]?.variant || "secondary"}>{statusMap[formData.status]?.label}</Badge>
+                    <Badge variant={statusMap[formData.status]?.variant || "secondary"} className={statusMap[formData.status]?.className}>{statusMap[formData.status]?.label}</Badge>
                     <span>{format(new Date(), "dd/MM/yyyy HH:mm")}</span>
                   </div>
                 </div>
