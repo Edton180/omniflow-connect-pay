@@ -125,3 +125,6 @@ verify_jwt = true
 
 [functions.n8n-webhook]
 verify_jwt = false
+
+[functions.signup-user]
+verify_jwt = false
