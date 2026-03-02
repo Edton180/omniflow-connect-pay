@@ -31,7 +31,7 @@ export default function SuperAdminProducts() {
       <div className="p-4 md:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <h1 className="text-2xl font-bold flex items-center gap-2"><Package className="h-6 w-6 text-primary" /> Todos os Produtos</h1>
-          <TenantSelector tenants={tenants || []} selectedTenantId={tenantId} onSelect={setSelectedTenantId} />
+          <TenantSelector tenants={tenants || []} value={tenantId} onChange={setSelectedTenantId} />
         </div>
         <div className="relative max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Buscar produto..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" /></div>
         {isLoading ? <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div> : (
