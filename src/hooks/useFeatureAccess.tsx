@@ -8,6 +8,7 @@ export const ALL_MODULES = [
   { key: "contacts", label: "Contatos" },
   { key: "crm", label: "CRM" },
   { key: "service_orders", label: "Ordens de Serviço" },
+  { key: "products", label: "Produtos" },
   { key: "sales_funnel", label: "Funil de Vendas" },
   { key: "calendar", label: "Agenda" },
   { key: "broadcast", label: "Broadcast" },
