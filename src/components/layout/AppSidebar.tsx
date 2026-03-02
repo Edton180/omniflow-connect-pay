@@ -3,7 +3,7 @@ import {
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
-  BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target
+  BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.channels", href: "/channels", icon: Globe },
   { titleKey: "navigation.crm", href: "/crm", icon: Users2 },
   { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList },
+  { titleKey: "navigation.products", href: "/products", icon: Package },
   { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target },
   { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays },
   { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle },
