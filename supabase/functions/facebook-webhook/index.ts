@@ -71,9 +71,10 @@ async function getActiveMenu(supabaseAdmin: any, channelId: string, menuId?: str
   const { data } = await q.maybeSingle(); return data;
 }
 async function upsertConversationMetadata(supabaseAdmin: any, payload: Record<string, any>, ticketId: string) {
-  const { data: cur } = await supabaseAdmin.from("conversation_metadata").select("id").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (cur?.id) await supabaseAdmin.from("conversation_metadata").update(payload).eq("id", cur.id);
-  else await supabaseAdmin.from("conversation_metadata").insert({ ...payload, ticket_id: ticketId });
+  const { data: cur, error: selectError } = await supabaseAdmin.from("conversation_metadata").select("id").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (selectError) console.error("[menu-routing] metadata select error:", selectError);
+  if (cur?.id) { const { error } = await supabaseAdmin.from("conversation_metadata").update(payload).eq("id", cur.id); if (error) console.error("[menu-routing] metadata update error:", error); }
+  else { const { error } = await supabaseAdmin.from("conversation_metadata").insert({ ...payload, ticket_id: ticketId }); if (error) console.error("[menu-routing] metadata insert error:", error); }
 }
 async function processMenuRouting(context: { supabaseAdmin: any; channelId: string; tenantId: string; ticketId: string; contactId: string; messageContent: string; isNewTicket: boolean; senderDisplayName?: string; sendMessage: (msg: string) => Promise<void> }): Promise<boolean> {
   const { supabaseAdmin, channelId, ticketId, contactId, messageContent, isNewTicket, sendMessage, senderDisplayName } = context;

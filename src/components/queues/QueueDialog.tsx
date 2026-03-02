@@ -5,9 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2 } from "lucide-react";
+import { Loader2, Users } from "lucide-react";
 
 interface QueueDialogProps {
   open: boolean;
@@ -28,6 +29,21 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
     is_active: true,
     routing_message: "Você foi direcionado para: {queue_name}",
   });
+  const [tenantUsers, setTenantUsers] = useState<any[]>([]);
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (open && tenantId) {
+      // Fetch tenant users
+      supabase.from("profiles").select("id, full_name").eq("tenant_id", tenantId).then(({ data }) => setTenantUsers(data || []));
+      // Fetch existing queue members
+      if (queue?.id) {
+        supabase.from("queue_members").select("user_id").eq("queue_id", queue.id).then(({ data }) => setSelectedMembers((data || []).map((m: any) => m.user_id)));
+      } else {
+        setSelectedMembers([]);
+      }
+    }
+  }, [open, tenantId, queue?.id]);
 
   useEffect(() => {
     if (queue) {
@@ -51,6 +67,12 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
     }
   }, [queue, open]);
 
+  const toggleMember = (userId: string) => {
+    setSelectedMembers((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -71,6 +93,8 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         tenant_id: tenantId,
       };
 
+      let savedQueueId: string | null = null;
+
       if (queue) {
         const { error } = await supabase
           .from("queues")
@@ -78,22 +102,35 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
           .eq("id", queue.id);
 
         if (error) throw error;
+        savedQueueId = queue.id;
 
         toast({
           title: "Fila atualizada",
           description: "A fila foi atualizada com sucesso.",
         });
       } else {
-        const { error } = await supabase
+        const { data: insertedData, error } = await supabase
           .from("queues")
-          .insert([dataToSave]);
+          .insert([dataToSave])
+          .select("id");
 
         if (error) throw error;
+        savedQueueId = insertedData?.[0]?.id || null;
 
         toast({
           title: "Fila criada",
           description: "A fila foi criada com sucesso.",
         });
+      }
+
+      // Save queue members
+      if (savedQueueId) {
+        await supabase.from("queue_members").delete().eq("queue_id", savedQueueId);
+        if (selectedMembers.length > 0) {
+          await supabase.from("queue_members").insert(
+            selectedMembers.map((userId) => ({ queue_id: savedQueueId!, user_id: userId, tenant_id: tenantId! }))
+          );
+        }
       }
 
       onSuccess();
@@ -185,6 +222,22 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
             />
             <Label htmlFor="is_active">Fila Ativa</Label>
           </div>
+
+          {/* Queue Members */}
+          {tenantUsers.length > 0 && (
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2"><Users className="h-4 w-4" /> Membros da Fila ({selectedMembers.length})</Label>
+              <div className="border rounded-lg max-h-40 overflow-y-auto p-2 space-y-1">
+                {tenantUsers.map((user) => (
+                  <div key={user.id} className="flex items-center space-x-2 p-1.5 rounded hover:bg-muted/50">
+                    <Checkbox checked={selectedMembers.includes(user.id)} onCheckedChange={() => toggleMember(user.id)} />
+                    <span className="text-sm">{user.full_name || "Sem nome"}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Tickets serão distribuídos automaticamente entre os membros selecionados</p>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
