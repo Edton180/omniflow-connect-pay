@@ -289,6 +289,7 @@ export default function ProductCatalog() {
             </div>
           </DialogContent>
         </Dialog>
+        {tenantId && <NFImportDialog open={nfImportOpen} onOpenChange={setNfImportOpen} tenantId={tenantId} onSuccess={() => queryClient.invalidateQueries({ queryKey: ["products"] })} />}
       </div>
     </AppLayout>
   );
