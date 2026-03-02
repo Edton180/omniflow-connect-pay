@@ -93,6 +93,8 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         tenant_id: tenantId,
       };
 
+      let savedQueueId: string | null = null;
+
       if (queue) {
         const { error } = await supabase
           .from("queues")
@@ -100,31 +102,33 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
           .eq("id", queue.id);
 
         if (error) throw error;
+        savedQueueId = queue.id;
 
         toast({
           title: "Fila atualizada",
           description: "A fila foi atualizada com sucesso.",
         });
       } else {
-        const { error } = await supabase
+        const { data: insertedData, error } = await supabase
           .from("queues")
-          .insert([dataToSave]);
+          .insert([dataToSave])
+          .select("id");
 
         if (error) throw error;
+        savedQueueId = insertedData?.[0]?.id || null;
 
         toast({
           title: "Fila criada",
           description: "A fila foi criada com sucesso.",
         });
-        queueId = data?.[0]?.id;
       }
 
       // Save queue members
-      if (queueId) {
-        await supabase.from("queue_members").delete().eq("queue_id", queueId);
+      if (savedQueueId) {
+        await supabase.from("queue_members").delete().eq("queue_id", savedQueueId);
         if (selectedMembers.length > 0) {
           await supabase.from("queue_members").insert(
-            selectedMembers.map((userId) => ({ queue_id: queueId, user_id: userId, tenant_id: tenantId }))
+            selectedMembers.map((userId) => ({ queue_id: savedQueueId!, user_id: userId, tenant_id: tenantId! }))
           );
         }
       }
