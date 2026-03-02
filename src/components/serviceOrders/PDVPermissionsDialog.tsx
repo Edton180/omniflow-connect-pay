@@ -1,0 +1,149 @@
+import { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
+import { useLanguage } from "@/hooks/useLanguage";
+
+interface PDVPermissionsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tenantId: string | null;
+}
+
+const PDV_PERMISSIONS = [
+  { id: "can_create_sale", label: "Criar Venda", description: "Permite criar novas vendas/OS" },
+  { id: "can_cancel_sale", label: "Cancelar Venda", description: "Permite cancelar vendas existentes" },
+  { id: "can_give_discount", label: "Dar Desconto", description: "Permite aplicar descontos" },
+  { id: "can_view_reports", label: "Ver Relatórios", description: "Acesso a relatórios de vendas" },
+  { id: "can_change_payment", label: "Alterar Pagamento", description: "Permite alterar forma de pagamento" },
+  { id: "can_change_price", label: "Alterar Preço", description: "Permite alterar preços de itens" },
+];
+
+export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermissionsDialogProps) {
+  const { toast } = useToast();
+  const { t } = useLanguage();
+  const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState<any[]>([]);
+  const [permissions, setPermissions] = useState<Record<string, Record<string, boolean>>>({});
+
+  useEffect(() => {
+    if (open && tenantId) fetchData();
+  }, [open, tenantId]);
+
+  const fetchData = async () => {
+    if (!tenantId) return;
+    setLoading(true);
+    try {
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name").eq("tenant_id", tenantId);
+      setUsers(profiles || []);
+
+      const { data: perms } = await supabase.from("pdv_permissions").select("*").eq("tenant_id", tenantId);
+      const permMap: Record<string, Record<string, boolean>> = {};
+      for (const p of perms || []) {
+        permMap[p.user_id] = {
+          can_create_sale: p.can_create_sale,
+          can_cancel_sale: p.can_cancel_sale,
+          can_give_discount: p.can_give_discount,
+          can_view_reports: p.can_view_reports,
+          can_change_payment: p.can_change_payment,
+          can_change_price: p.can_change_price,
+        };
+      }
+      setPermissions(permMap);
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const togglePermission = (userId: string, permId: string) => {
+    setPermissions((prev) => ({
+      ...prev,
+      [userId]: { ...prev[userId], [permId]: !prev[userId]?.[permId] },
+    }));
+  };
+
+  const handleSave = async () => {
+    if (!tenantId) return;
+    setLoading(true);
+    try {
+      for (const user of users) {
+        const userPerms = permissions[user.id] || {};
+        await supabase.from("pdv_permissions").upsert({
+          user_id: user.id,
+          tenant_id: tenantId,
+          can_create_sale: userPerms.can_create_sale ?? true,
+          can_cancel_sale: userPerms.can_cancel_sale ?? false,
+          can_give_discount: userPerms.can_give_discount ?? false,
+          can_view_reports: userPerms.can_view_reports ?? false,
+          can_change_payment: userPerms.can_change_payment ?? false,
+          can_change_price: userPerms.can_change_price ?? false,
+        }, { onConflict: "user_id,tenant_id" });
+      }
+      toast({ title: "Permissões salvas", description: "Permissões do PDV atualizadas com sucesso." });
+      onOpenChange(false);
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t("serviceOrders.pdvPermissions") || "Permissões do PDV"}</DialogTitle>
+          <DialogDescription>Configure as permissões de cada operador no PDV</DialogDescription>
+        </DialogHeader>
+
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+        ) : users.length === 0 ? (
+          <p className="text-center text-muted-foreground py-8">Nenhum usuário encontrado nesta empresa.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b">
+                  <th className="text-left py-2 px-3 font-medium">Usuário</th>
+                  {PDV_PERMISSIONS.map((p) => (
+                    <th key={p.id} className="text-center py-2 px-2 font-medium text-xs">{p.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.id} className="border-b hover:bg-muted/50">
+                    <td className="py-2 px-3 font-medium">{user.full_name || "Sem nome"}</td>
+                    {PDV_PERMISSIONS.map((p) => (
+                      <td key={p.id} className="text-center py-2 px-2">
+                        <Checkbox
+                          checked={permissions[user.id]?.[p.id] ?? (p.id === "can_create_sale")}
+                          onCheckedChange={() => togglePermission(user.id, p.id)}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-4">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={handleSave} disabled={loading}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Salvar Permissões
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

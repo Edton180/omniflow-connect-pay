@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench } from "lucide-react";
 import { format } from "date-fns";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 
@@ -37,10 +37,27 @@ export default function ServiceOrders() {
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom">("receipt");
   const [receiptOrder, setReceiptOrder] = useState<any>(null);
   const [receiptItems, setReceiptItems] = useState<any[]>([]);
-  const [formData, setFormData] = useState({ title: "", description: "", status: "open", priority: "medium", due_date: "", notes: "" });
+  const [formData, setFormData] = useState({ title: "", description: "", status: "open", priority: "medium", due_date: "", notes: "", payment_method: "", payment_status: "pending", installments: 1, discount_value: 0, equipment: "", defect_reported: "" });
   const [items, setItems] = useState<ServiceOrderItem[]>([{ description: "", quantity: 1, unit_price: 0 }]);
   const [selectedContactId, setSelectedContactId] = useState("");
   const [productSearch, setProductSearch] = useState("");
+
+  const paymentMethods = [
+    { value: "pix", label: "PIX" },
+    { value: "credit_card", label: t("serviceOrders.creditCard") || "Cartão de Crédito" },
+    { value: "debit_card", label: t("serviceOrders.debitCard") || "Cartão de Débito" },
+    { value: "cash", label: t("serviceOrders.cash") || "Dinheiro" },
+    { value: "transfer", label: t("serviceOrders.transfer") || "Transferência" },
+    { value: "payment_link", label: t("serviceOrders.paymentLink") || "Link de Pagamento" },
+    { value: "credit_installments", label: t("serviceOrders.creditInstallments") || "Crédito Parcelado" },
+    { value: "internal_credit", label: t("serviceOrders.internalCredit") || "Crédito Interno" },
+  ];
+
+  const paymentStatuses = [
+    { value: "pending", label: t("serviceOrders.paymentPending") || "Pendente" },
+    { value: "paid", label: t("serviceOrders.paymentPaid") || "Pago" },
+    { value: "partially_paid", label: t("serviceOrders.paymentPartial") || "Parcialmente Pago" },
+  ];
 
   const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
     open: { label: t("serviceOrders.statusOpen"), variant: "default" },
@@ -112,8 +129,9 @@ export default function ServiceOrders() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
-      const totalValue = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
-      const orderData = { tenant_id: tenantId, title: formData.title, description: formData.description, status: formData.status, priority: formData.priority, due_date: formData.due_date || null, notes: formData.notes, total_value: totalValue, contact_id: selectedContactId || null };
+      const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+      const totalValue = Math.max(0, subtotal - Number(formData.discount_value || 0));
+      const orderData: any = { tenant_id: tenantId, title: formData.title, description: formData.description, status: formData.status, priority: formData.priority, due_date: formData.due_date || null, notes: formData.notes, total_value: totalValue, contact_id: selectedContactId || null, payment_method: formData.payment_method || null, payment_status: formData.payment_status, installments: formData.payment_method === "credit_installments" ? formData.installments : 1, discount_value: formData.discount_value || 0, equipment: formData.equipment || null, defect_reported: formData.defect_reported || null };
       let orderId: string;
       if (editingOrder) {
         const { error } = await supabase.from("service_orders").update(orderData).eq("id", editingOrder.id);
@@ -135,11 +153,11 @@ export default function ServiceOrders() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
-  const resetForm = () => { setDialogOpen(false); setEditingOrder(null); setFormData({ title: "", description: "", status: "open", priority: "medium", due_date: "", notes: "" }); setItems([{ description: "", quantity: 1, unit_price: 0 }]); setSelectedContactId(""); };
+  const resetForm = () => { setDialogOpen(false); setEditingOrder(null); setFormData({ title: "", description: "", status: "open", priority: "medium", due_date: "", notes: "", payment_method: "", payment_status: "pending", installments: 1, discount_value: 0, equipment: "", defect_reported: "" }); setItems([{ description: "", quantity: 1, unit_price: 0 }]); setSelectedContactId(""); };
 
   const openEdit = async (order: any) => {
     setEditingOrder(order);
-    setFormData({ title: order.title, description: order.description || "", status: order.status, priority: order.priority, due_date: order.due_date ? order.due_date.split("T")[0] : "", notes: order.notes || "" });
+    setFormData({ title: order.title, description: order.description || "", status: order.status, priority: order.priority, due_date: order.due_date ? order.due_date.split("T")[0] : "", notes: order.notes || "", payment_method: order.payment_method || "", payment_status: order.payment_status || "pending", installments: order.installments || 1, discount_value: order.discount_value || 0, equipment: order.equipment || "", defect_reported: order.defect_reported || "" });
     setSelectedContactId(order.contact_id || "");
     const { data } = await supabase.from("service_order_items").select("*").eq("service_order_id", order.id);
     setItems(data?.length ? data.map((d: any) => ({ description: d.description, quantity: d.quantity, unit_price: d.unit_price, product_id: d.product_id })) : [{ description: "", quantity: 1, unit_price: 0 }]);
@@ -286,6 +304,52 @@ export default function ServiceOrders() {
                   </div>
                 ))}
                 <div className="text-right font-semibold text-lg">{t("serviceOrders.total")}: R$ {items.reduce((s, i) => s + i.quantity * i.unit_price, 0).toFixed(2)}</div>
+              </div>
+
+              {/* Equipment & Defect (OS fields) */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1"><Wrench className="h-3 w-3" /> {t("serviceOrders.equipment") || "Equipamento"}</Label>
+                  <Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} placeholder="Ex: iPhone 14, Notebook Dell..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>{t("serviceOrders.defectReported") || "Defeito Relatado"}</Label>
+                  <Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} placeholder="Ex: Tela quebrada, não liga..." />
+                </div>
+              </div>
+
+              {/* Payment section */}
+              <div className="border-t pt-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2"><CreditCard className="h-4 w-4" /> {t("serviceOrders.paymentInfo") || "Informações de Pagamento"}</h3>
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t("serviceOrders.paymentMethod") || "Forma de Pagamento"}</Label>
+                    <Select value={formData.payment_method} onValueChange={(v) => setFormData({ ...formData, payment_method: v })}>
+                      <SelectTrigger><SelectValue placeholder={t("serviceOrders.selectPayment") || "Selecionar..."} /></SelectTrigger>
+                      <SelectContent>{paymentMethods.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("serviceOrders.paymentStatus") || "Status Pagamento"}</Label>
+                    <Select value={formData.payment_status} onValueChange={(v) => setFormData({ ...formData, payment_status: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{paymentStatuses.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("serviceOrders.discount") || "Desconto (R$)"}</Label>
+                    <Input type="number" step="0.01" min="0" value={formData.discount_value} onChange={(e) => setFormData({ ...formData, discount_value: Number(e.target.value) })} />
+                  </div>
+                </div>
+                {formData.payment_method === "credit_installments" && (
+                  <div className="space-y-2 max-w-[200px]">
+                    <Label>{t("serviceOrders.installments") || "Parcelas"}</Label>
+                    <Select value={String(formData.installments)} onValueChange={(v) => setFormData({ ...formData, installments: Number(v) })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{Array.from({ length: 12 }, (_, i) => i + 1).map((n) => { const subtotal = items.reduce((s, i) => s + i.quantity * i.unit_price, 0); const total = Math.max(0, subtotal - Number(formData.discount_value || 0)); return <SelectItem key={n} value={String(n)}>{n}x R$ {(total / n).toFixed(2)}</SelectItem>; })}</SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2"><Label>{t("serviceOrders.notes")}</Label><Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={2} /></div>

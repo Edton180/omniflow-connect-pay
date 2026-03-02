@@ -129,9 +129,10 @@ async function getActiveMenu(supabaseAdmin: any, channelId: string, menuId?: str
 }
 
 async function upsertConversationMetadata(supabaseAdmin: any, payload: Record<string, any>, ticketId: string) {
-  const { data: current } = await supabaseAdmin.from("conversation_metadata").select("id").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (current?.id) { await supabaseAdmin.from("conversation_metadata").update(payload).eq("id", current.id); }
-  else { await supabaseAdmin.from("conversation_metadata").insert({ ...payload, ticket_id: ticketId }); }
+  const { data: current, error: selectError } = await supabaseAdmin.from("conversation_metadata").select("id").eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (selectError) console.error("[menu-routing] metadata select error:", selectError);
+  if (current?.id) { const { error } = await supabaseAdmin.from("conversation_metadata").update(payload).eq("id", current.id); if (error) console.error("[menu-routing] metadata update error:", error); }
+  else { const { error } = await supabaseAdmin.from("conversation_metadata").insert({ ...payload, ticket_id: ticketId }); if (error) console.error("[menu-routing] metadata insert error:", error); }
 }
 
 async function processMenuRouting(context: MenuRoutingContext): Promise<boolean> {
