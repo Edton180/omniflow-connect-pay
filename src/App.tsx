@@ -66,6 +66,9 @@ import ServiceOrders from "./pages/ServiceOrders";
 import SalesFunnel from "./pages/SalesFunnel";
 import AppointmentsCalendar from "./pages/AppointmentsCalendar";
 import ProductCatalog from "./pages/ProductCatalog";
+import FiscalReports from "./pages/FiscalReports";
+import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
+import SuperAdminProducts from "./pages/SuperAdminProducts";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -136,6 +139,9 @@ const App = () => (
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><SalesFunnel /></AuthGuard>} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
+            <Route path="/fiscal-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><FiscalReports /></AuthGuard>} />
+            <Route path="/admin/all-service-orders" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminServiceOrders /></AuthGuard>} />
+            <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

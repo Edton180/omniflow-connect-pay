@@ -879,12 +879,10 @@ export default function TicketsImproved() {
         description: "O status do ticket foi atualizado com sucesso.",
       });
 
-      // Update local ticket state immediately
-      setSelectedTicket((prev: any) => prev ? { ...prev, ...updates } : null);
-      
-      // Force reload tickets and re-apply filters
-      await loadTickets();
-      setTimeout(() => filterTickets(), 150);
+      // Optimistic update - immediately reflect in UI
+      const updatedStatus = updates.status;
+      setSelectedTicket((prev: any) => prev ? { ...prev, status: updatedStatus, ...updates } : null);
+      setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, status: updatedStatus, ...updates } : t));
     } catch (error: any) {
       toast({
         title: "Erro ao atualizar status",

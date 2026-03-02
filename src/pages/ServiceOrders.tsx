@@ -89,9 +89,9 @@ export default function ServiceOrders() {
   const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string }> = {
     open: { label: t("serviceOrders.statusOpen"), variant: "default" },
     in_progress: { label: t("serviceOrders.statusInProgress"), variant: "secondary" },
-    awaiting_parts: { label: t("serviceOrders.awaitingParts") || "Aguardando Peça", variant: "outline", className: "text-orange-600 border-orange-600" },
-    completed: { label: t("serviceOrders.statusCompleted"), variant: "outline", className: "text-green-600 border-green-600 bg-green-50" },
-    delivered: { label: t("serviceOrders.delivered") || "Entregue", variant: "outline", className: "text-green-700 border-green-700 bg-green-100" },
+    awaiting_parts: { label: t("serviceOrders.awaitingParts") || "Aguardando Peça", variant: "outline", className: "text-orange-600 dark:text-orange-400 border-orange-600 dark:border-orange-400" },
+    completed: { label: t("serviceOrders.statusCompleted"), variant: "outline", className: "text-green-600 dark:text-green-400 border-green-600 dark:border-green-400 bg-green-50 dark:bg-green-950" },
+    delivered: { label: t("serviceOrders.delivered") || "Entregue", variant: "outline", className: "text-green-700 dark:text-green-300 border-green-700 dark:border-green-300 bg-green-100 dark:bg-green-900" },
     cancelled: { label: t("serviceOrders.statusCancelled"), variant: "destructive" },
   };
 
@@ -442,10 +442,10 @@ export default function ServiceOrders() {
 
       {/* Main PDV/OS Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-[95vw] w-full h-[95vh] p-0 gap-0">
-          <div className="flex h-full">
-            {/* Left Panel: Catalog */}
-            <div className="w-[25%] border-r flex flex-col bg-muted/10">
+        <DialogContent className="max-w-[95vw] w-full h-[95vh] md:h-[90vh] p-0 gap-0 overflow-hidden">
+          <div className="flex flex-col md:flex-row h-full">
+            {/* Left Panel: Catalog - hidden on mobile */}
+            <div className="hidden md:flex w-full md:w-[25%] border-r flex-col bg-muted/10">
               <div className="p-4 border-b space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold flex items-center gap-2"><Box className="h-4 w-4" /> {t("serviceOrders.catalog")}</h3>
@@ -586,7 +586,7 @@ export default function ServiceOrders() {
             </div>
 
             {/* Right Panel: Payment & Summary */}
-            <div className="w-[25%] flex flex-col bg-muted/10">
+            <div className="w-full md:w-[25%] flex flex-col bg-muted/10">
               <div className="p-4 border-b bg-card">
                 <h3 className="font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4" /> {t("serviceOrders.paymentMethod")}</h3>
               </div>
@@ -644,12 +644,28 @@ export default function ServiceOrders() {
               <div className="p-4 border-t bg-card space-y-2">
                 <Button className="w-full h-12 text-lg" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title}>
                   {saveMutation.isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-                  {t("serviceOrders.finalize")} (F2)
+                  {editingOrder ? t("serviceOrders.update") || "Atualizar" : t("serviceOrders.finalize")} (F2)
                 </Button>
                 {editingOrder && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" onClick={() => setReceiptOpen(true)}>{t("serviceOrders.printReceipt")}</Button>
-                    <Button variant="destructive" onClick={() => setDialogOpen(false)}>{t("serviceOrders.cancel")}</Button>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button variant="outline" size="sm" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>{t("serviceOrders.printReceipt")}</Button>
+                    <Button variant="outline" size="sm" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom Fiscal</Button>
+                    <Button variant="destructive" size="sm" onClick={async () => {
+                      if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
+                        toast({ title: t("common.unauthorized"), variant: "destructive" });
+                        return;
+                      }
+                      if (!confirm(t("serviceOrders.confirmDelete") || "Deseja realmente excluir esta OS?")) return;
+                      try {
+                        await supabase.from("service_order_items").delete().eq("service_order_id", editingOrder.id);
+                        await supabase.from("service_orders").delete().eq("id", editingOrder.id);
+                        toast({ title: t("common.success"), description: t("serviceOrders.deleted") || "OS excluída" });
+                        setDialogOpen(false);
+                        queryClient.invalidateQueries({ queryKey: ["service_orders"] });
+                      } catch (err: any) {
+                        toast({ title: t("common.error"), description: err.message, variant: "destructive" });
+                      }
+                    }}><Trash2 className="h-3 w-3 mr-1" /> {t("common.delete")}</Button>
                   </div>
                 )}
               </div>
