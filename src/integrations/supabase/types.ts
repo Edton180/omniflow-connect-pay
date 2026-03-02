@@ -1353,6 +1353,77 @@ export type Database = {
           },
         ]
       }
+      fiscal_config: {
+        Row: {
+          ambiente: string | null
+          certificado_digital_url: string | null
+          cnpj: string | null
+          created_at: string | null
+          csc_id: string | null
+          csc_token: string | null
+          endereco: Json | null
+          id: string
+          inscricao_estadual: string | null
+          is_active: boolean | null
+          nfe_api_key: string | null
+          nfe_provider: string | null
+          nome_fantasia: string | null
+          numero_nfce: number | null
+          razao_social: string | null
+          serie_nfce: number | null
+          tenant_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          ambiente?: string | null
+          certificado_digital_url?: string | null
+          cnpj?: string | null
+          created_at?: string | null
+          csc_id?: string | null
+          csc_token?: string | null
+          endereco?: Json | null
+          id?: string
+          inscricao_estadual?: string | null
+          is_active?: boolean | null
+          nfe_api_key?: string | null
+          nfe_provider?: string | null
+          nome_fantasia?: string | null
+          numero_nfce?: number | null
+          razao_social?: string | null
+          serie_nfce?: number | null
+          tenant_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          ambiente?: string | null
+          certificado_digital_url?: string | null
+          cnpj?: string | null
+          created_at?: string | null
+          csc_id?: string | null
+          csc_token?: string | null
+          endereco?: Json | null
+          id?: string
+          inscricao_estadual?: string | null
+          is_active?: boolean | null
+          nfe_api_key?: string | null
+          nfe_provider?: string | null
+          nome_fantasia?: string | null
+          numero_nfce?: number | null
+          razao_social?: string | null
+          serie_nfce?: number | null
+          tenant_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_config_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gateway_customers: {
         Row: {
           created_at: string | null
@@ -2268,6 +2339,65 @@ export type Database = {
           },
         ]
       }
+      products: {
+        Row: {
+          category: string | null
+          cost_price: number | null
+          created_at: string | null
+          description: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean | null
+          metadata: Json | null
+          name: string
+          sku: string | null
+          stock_quantity: number | null
+          tenant_id: string
+          unit_price: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          category?: string | null
+          cost_price?: number | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean | null
+          metadata?: Json | null
+          name: string
+          sku?: string | null
+          stock_quantity?: number | null
+          tenant_id: string
+          unit_price?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          category?: string | null
+          cost_price?: number | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean | null
+          metadata?: Json | null
+          name?: string
+          sku?: string | null
+          stock_quantity?: number | null
+          tenant_id?: string
+          unit_price?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -2516,6 +2646,8 @@ export type Database = {
           created_at: string | null
           description: string
           id: string
+          image_url: string | null
+          product_id: string | null
           quantity: number
           service_order_id: string
           total: number | null
@@ -2526,6 +2658,8 @@ export type Database = {
           created_at?: string | null
           description: string
           id?: string
+          image_url?: string | null
+          product_id?: string | null
           quantity?: number
           service_order_id: string
           total?: number | null
@@ -2536,6 +2670,8 @@ export type Database = {
           created_at?: string | null
           description?: string
           id?: string
+          image_url?: string | null
+          product_id?: string | null
           quantity?: number
           service_order_id?: string
           total?: number | null
@@ -2543,6 +2679,13 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "service_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "service_order_items_service_order_id_fkey"
             columns: ["service_order_id"]
@@ -2560,10 +2703,13 @@ export type Database = {
           created_at: string | null
           description: string | null
           due_date: string | null
+          fiscal_data: Json | null
           id: string
           metadata: Json | null
           notes: string | null
+          order_number: number
           priority: string
+          receipt_type: string | null
           status: string
           tenant_id: string
           ticket_id: string | null
@@ -2578,10 +2724,13 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           due_date?: string | null
+          fiscal_data?: Json | null
           id?: string
           metadata?: Json | null
           notes?: string | null
+          order_number?: number
           priority?: string
+          receipt_type?: string | null
           status?: string
           tenant_id: string
           ticket_id?: string | null
@@ -2596,10 +2745,13 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           due_date?: string | null
+          fiscal_data?: Json | null
           id?: string
           metadata?: Json | null
           notes?: string | null
+          order_number?: number
           priority?: string
+          receipt_type?: string | null
           status?: string
           tenant_id?: string
           ticket_id?: string | null
