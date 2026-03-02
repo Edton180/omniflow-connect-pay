@@ -15,8 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2 } from "lucide-react";
-
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download } from "lucide-react";
+import { NFImportDialog } from "@/components/products/NFImportDialog";
 export default function ProductCatalog() {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -25,6 +25,7 @@ export default function ProductCatalog() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [nfImportOpen, setNfImportOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
@@ -120,7 +121,16 @@ export default function ProductCatalog() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><Package className="h-6 w-6 text-primary" /> {t("products.title")}</h1>
             <p className="text-muted-foreground text-sm">{t("products.subtitle")}</p>
           </div>
-          <Button onClick={() => { resetForm(); setDialogOpen(true); }}><Plus className="h-4 w-4 mr-2" /> {t("products.newProduct")}</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Importar NF-e</Button>
+            <Button variant="outline" onClick={() => {
+              const header = "Nome,SKU,Categoria,Preço Venda,Preço Custo,Estoque,Barcode,NCM,CFOP,Ativo\n";
+              const rows = products.map((p: any) => `"${p.name}",${p.sku || ""},${p.category || ""},${p.unit_price},${p.cost_price || 0},${p.stock_quantity || 0},${p.barcode || ""},${p.ncm || ""},${p.cfop || ""},${p.is_active}`).join("\n");
+              const blob = new Blob([header + rows], { type: "text/csv" });
+              const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "produtos.csv"; a.click();
+            }}><Download className="h-4 w-4 mr-2" /> Exportar</Button>
+            <Button onClick={() => { resetForm(); setDialogOpen(true); }}><Plus className="h-4 w-4 mr-2" /> {t("products.newProduct")}</Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3">
