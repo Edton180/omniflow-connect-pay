@@ -5,9 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2 } from "lucide-react";
+import { Loader2, Users } from "lucide-react";
 
 interface QueueDialogProps {
   open: boolean;
@@ -28,6 +29,21 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
     is_active: true,
     routing_message: "Você foi direcionado para: {queue_name}",
   });
+  const [tenantUsers, setTenantUsers] = useState<any[]>([]);
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (open && tenantId) {
+      // Fetch tenant users
+      supabase.from("profiles").select("id, full_name").eq("tenant_id", tenantId).then(({ data }) => setTenantUsers(data || []));
+      // Fetch existing queue members
+      if (queue?.id) {
+        supabase.from("queue_members").select("user_id").eq("queue_id", queue.id).then(({ data }) => setSelectedMembers((data || []).map((m: any) => m.user_id)));
+      } else {
+        setSelectedMembers([]);
+      }
+    }
+  }, [open, tenantId, queue?.id]);
 
   useEffect(() => {
     if (queue) {
@@ -50,6 +66,12 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
       });
     }
   }, [queue, open]);
+
+  const toggleMember = (userId: string) => {
+    setSelectedMembers((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,6 +116,17 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
           title: "Fila criada",
           description: "A fila foi criada com sucesso.",
         });
+        queueId = data?.[0]?.id;
+      }
+
+      // Save queue members
+      if (queueId) {
+        await supabase.from("queue_members").delete().eq("queue_id", queueId);
+        if (selectedMembers.length > 0) {
+          await supabase.from("queue_members").insert(
+            selectedMembers.map((userId) => ({ queue_id: queueId, user_id: userId, tenant_id: tenantId }))
+          );
+        }
       }
 
       onSuccess();
