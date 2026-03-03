@@ -12,16 +12,14 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X } from "lucide-react";
 import { format } from "date-fns";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Checkbox } from "@/components/ui/checkbox";
-
 
 interface ServiceOrderItem {
   description: string;
@@ -40,39 +38,41 @@ export default function ServiceOrders() {
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
-  
+
   // State
-  const [activeTab, setActiveTab] = useState("pdv");
   const [search, setSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false); // For new OS/Sale
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom">("receipt");
-  const [receiptOrder, setReceiptOrder] = useState<any>(null);
-  const [receiptItems, setReceiptItems] = useState<any[]>([]);
-  
-  // PDV/OS Form State
+
+  // Cash register state
+  const [selectedStoreId, setSelectedStoreId] = useState<string>("");
+  const [openCashDialog, setOpenCashDialog] = useState(false);
+  const [closeCashDialog, setCloseCashDialog] = useState(false);
+  const [movementDialog, setMovementDialog] = useState(false);
+  const [movementType, setMovementType] = useState<"withdrawal" | "supplement">("withdrawal");
+  const [movementAmount, setMovementAmount] = useState(0);
+  const [movementReason, setMovementReason] = useState("");
+  const [openingBalance, setOpeningBalance] = useState(0);
+  const [closingBalanceReal, setClosingBalanceReal] = useState(0);
+  const [showCashDashboard, setShowCashDashboard] = useState(false);
+
+  // PDV Form State
   const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    status: "open",
-    priority: "medium",
-    due_date: new Date().toISOString().split('T')[0],
-    notes: "",
-    equipment: "",
-    defect_reported: "",
-    checklist: [] as string[],
+    title: "", description: "", status: "open", priority: "medium",
+    due_date: new Date().toISOString().split('T')[0], notes: "",
+    equipment: "", defect_reported: "", checklist: [] as string[],
   });
   const [items, setItems] = useState<ServiceOrderItem[]>([]);
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
-  
-  // Refs for barcode scanning
   const barcodeTimeout = useRef<NodeJS.Timeout>();
 
   const paymentMethods = [
@@ -95,34 +95,63 @@ export default function ServiceOrders() {
     cancelled: { label: t("serviceOrders.statusCancelled"), variant: "destructive" },
   };
 
-  // Queries
+  // ========== QUERIES ==========
   const { data: userPermissions } = useQuery({
     queryKey: ["pdv_permissions", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return null;
-      
-      // Super admin check
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "super_admin");
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (!u) return null;
+      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", u.id).eq("role", "super_admin");
       if (roles && roles.length > 0) return { can_create_sale: true, can_cancel_sale: true, can_give_discount: true, can_view_reports: true, can_change_payment: true, can_change_price: true, is_admin: true };
-
-      const { data } = await supabase.from("pdv_permissions").select("*").eq("user_id", user.id).eq("tenant_id", tenantId).maybeSingle();
-      return data || { can_create_sale: true }; // Default minimal
+      const { data } = await supabase.from("pdv_permissions").select("*").eq("user_id", u.id).eq("tenant_id", tenantId).maybeSingle();
+      return data || { can_create_sale: true };
     },
     enabled: !!tenantId,
   });
 
-  const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["service_orders", tenantId],
+  const { data: stores = [] } = useQuery({
+    queryKey: ["stores", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase
-        .from("service_orders")
-        .select("*, contacts(name, phone)")
-        .eq("tenant_id", tenantId)
-        .order("created_at", { ascending: false })
-        .limit(50);
+      const { data } = await supabase.from("stores").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name");
+      return data || [];
+    },
+    enabled: !!tenantId,
+  });
+
+  // Auto-select first store
+  useEffect(() => {
+    if (stores.length > 0 && !selectedStoreId) setSelectedStoreId(stores[0].id);
+  }, [stores, selectedStoreId]);
+
+  const { data: currentCashRegister, refetch: refetchCash } = useQuery({
+    queryKey: ["current_cash_register", selectedStoreId],
+    queryFn: async () => {
+      if (!selectedStoreId) return null;
+      const { data } = await supabase.from("cash_registers").select("*").eq("store_id", selectedStoreId).eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
+      return data;
+    },
+    enabled: !!selectedStoreId,
+  });
+
+  const { data: cashMovements = [] } = useQuery({
+    queryKey: ["cash_movements", currentCashRegister?.id],
+    queryFn: async () => {
+      if (!currentCashRegister) return [];
+      const { data } = await supabase.from("cash_movements").select("*, profiles:created_by(full_name)").eq("cash_register_id", currentCashRegister.id).order("created_at", { ascending: false });
+      return data || [];
+    },
+    enabled: !!currentCashRegister,
+  });
+
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["service_orders", tenantId, currentCashRegister?.id],
+    queryFn: async () => {
+      if (!tenantId) return [];
+      let query = supabase.from("service_orders").select("*, contacts(name, phone)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
+      if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
+      const { data, error } = await query;
       if (error) throw error;
       return data || [];
     },
@@ -169,18 +198,81 @@ export default function ServiceOrders() {
     enabled: !!tenantId,
   });
 
-  // Barcode Listener
+  // ========== CASH REGISTER MUTATIONS ==========
+  const openCashMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId || !selectedStoreId || !user) throw new Error("Missing data");
+      const { error } = await supabase.from("cash_registers").insert({
+        tenant_id: tenantId, store_id: selectedStoreId,
+        opened_by: user.id, opening_balance: openingBalance, status: "open",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: t("common.success"), description: "Caixa aberto com sucesso!" });
+      setOpenCashDialog(false);
+      setOpeningBalance(0);
+      refetchCash();
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
+  const closeCashMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCashRegister || !user) throw new Error("No open register");
+      const salesTotal = orders.reduce((s, o: any) => s + (Number(o.total_value) || 0), 0);
+      const movementsTotal = cashMovements.reduce((s, m: any) => {
+        return m.type === "supplement" ? s + Number(m.amount) : s - Number(m.amount);
+      }, 0);
+      const expected = Number(currentCashRegister.opening_balance) + salesTotal + movementsTotal;
+      const diff = closingBalanceReal - expected;
+      const { error } = await supabase.from("cash_registers").update({
+        closed_by: user.id, closed_at: new Date().toISOString(),
+        closing_balance: closingBalanceReal, expected_balance: expected,
+        difference: diff, status: "closed",
+      }).eq("id", currentCashRegister.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: t("common.success"), description: "Caixa fechado!" });
+      setCloseCashDialog(false);
+      setClosingBalanceReal(0);
+      refetchCash();
+      queryClient.invalidateQueries({ queryKey: ["service_orders"] });
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
+  const movementMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentCashRegister || !user) throw new Error("No open register");
+      const { error } = await supabase.from("cash_movements").insert({
+        cash_register_id: currentCashRegister.id, type: movementType,
+        amount: movementAmount, reason: movementReason, created_by: user.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: t("common.success"), description: movementType === "withdrawal" ? "Sangria registrada" : "Suprimento registrado" });
+      setMovementDialog(false);
+      setMovementAmount(0);
+      setMovementReason("");
+      queryClient.invalidateQueries({ queryKey: ["cash_movements"] });
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
+  // ========== BARCODE ==========
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!dialogOpen) return;
-      // Basic barcode scanner emulation (rapid input)
       if (e.key.length === 1) {
         setBarcodeInput(prev => prev + e.key);
         clearTimeout(barcodeTimeout.current);
         barcodeTimeout.current = setTimeout(() => {
           if (barcodeInput.length > 3) handleBarcodeScan(barcodeInput);
           setBarcodeInput("");
-        }, 100); // Scanners usually type very fast
+        }, 100);
       } else if (e.key === "Enter" && barcodeInput.length > 0) {
         handleBarcodeScan(barcodeInput);
         setBarcodeInput("");
@@ -191,16 +283,12 @@ export default function ServiceOrders() {
   }, [barcodeInput, dialogOpen, products]);
 
   const handleBarcodeScan = (code: string) => {
-    const product = products.find(p => p.sku === code || p.barcode === code || p.gtin === code);
-    if (product) {
-      addItem(product);
-      toast({ title: t("common.success"), description: `${product.name} adicionado!` });
-    } else {
-      toast({ title: t("common.error"), description: t("products.notFound") || "Produto não encontrado", variant: "destructive" });
-    }
+    const product = products.find((p: any) => p.sku === code || p.barcode === code || p.gtin === code);
+    if (product) { addItem(product); toast({ title: t("common.success"), description: `${product.name} adicionado!` }); }
+    else toast({ title: t("common.error"), description: "Produto não encontrado", variant: "destructive" });
   };
 
-  // Keyboard Shortcuts (local implementation - hook doesn't accept args)
+  // Shortcuts
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -212,7 +300,12 @@ export default function ServiceOrders() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
+  // ========== FORM HELPERS ==========
   const handleNewOrder = () => {
+    if (!currentCashRegister) {
+      toast({ title: "Caixa fechado", description: "Abra o caixa antes de registrar vendas.", variant: "destructive" });
+      return;
+    }
     if (userPermissions && !userPermissions.can_create_sale) {
       toast({ title: t("common.unauthorized"), variant: "destructive" });
       return;
@@ -225,28 +318,18 @@ export default function ServiceOrders() {
     setEditingOrder(null);
     setFormData({
       title: `Venda #${Math.floor(Date.now() / 1000).toString().slice(-6)}`,
-      description: "",
-      status: "open",
-      priority: "medium",
-      due_date: new Date().toISOString().split('T')[0],
-      notes: "",
-      equipment: "",
-      defect_reported: "",
-      checklist: [],
+      description: "", status: "open", priority: "medium",
+      due_date: new Date().toISOString().split('T')[0], notes: "",
+      equipment: "", defect_reported: "", checklist: [],
     });
-    setItems([]);
-    setPayments([]);
-    setDiscount(0);
-    setSelectedContactId(null);
+    setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null);
   };
 
   const addItem = (product?: any) => {
     if (product) {
       setItems(prev => {
         const existing = prev.find(i => i.product_id === product.id);
-        if (existing) {
-          return prev.map(i => i.product_id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
-        }
+        if (existing) return prev.map(i => i.product_id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
         return [...prev, { description: product.name, quantity: 1, unit_price: Number(product.unit_price) || 0, product_id: product.id }];
       });
     } else {
@@ -264,17 +347,9 @@ export default function ServiceOrders() {
   const removeItem = (index: number) => setItems(items.filter((_, i) => i !== index));
 
   const addPayment = (method: string) => {
-    const total = items.reduce((sum, i) => sum + (i.quantity * i.unit_price), 0) - discount;
-    const paid = payments.reduce((sum, p) => sum + p.amount, 0);
-    const remaining = Math.max(0, total - paid);
+    const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
     if (remaining <= 0) return;
     setPayments([...payments, { method, amount: remaining, installments: 1 }]);
-  };
-
-  const updatePayment = (index: number, field: keyof PaymentSplit, value: any) => {
-    const newPayments = [...payments];
-    (newPayments[index] as any)[field] = value;
-    setPayments(newPayments);
   };
 
   const removePayment = (index: number) => setPayments(payments.filter((_, i) => i !== index));
@@ -285,11 +360,11 @@ export default function ServiceOrders() {
   const remaining = Math.max(0, total - totalPaid);
   const paymentStatus = totalPaid >= total ? "paid" : totalPaid > 0 ? "partially_paid" : "pending";
 
+  // ========== SAVE MUTATION (FIX: no JSON.stringify for jsonb) ==========
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
-      
-      const orderData = {
+      const orderData: any = {
         tenant_id: tenantId,
         title: formData.title || "Nova Venda",
         description: formData.description,
@@ -299,14 +374,16 @@ export default function ServiceOrders() {
         notes: formData.notes,
         equipment: formData.equipment,
         defect_reported: formData.defect_reported,
-        checklist: JSON.stringify(formData.checklist),
+        checklist: formData.checklist, // NO JSON.stringify - jsonb column
         contact_id: selectedContactId,
         total_value: total,
         discount_value: discount,
         payment_status: paymentStatus,
-        payment_details: JSON.stringify(payments),
+        payment_details: payments, // NO JSON.stringify - jsonb column
         payment_method: payments.length === 1 ? payments[0].method : (payments.length > 1 ? "split" : null),
         installments: payments.length === 1 ? payments[0].installments : 1,
+        store_id: selectedStoreId || null,
+        cash_register_id: currentCashRegister?.id || null,
       };
 
       let orderId;
@@ -323,12 +400,9 @@ export default function ServiceOrders() {
 
       if (items.length > 0) {
         const { error } = await supabase.from("service_order_items").insert(items.map(i => ({
-          service_order_id: orderId,
-          description: i.description,
-          quantity: i.quantity,
-          unit_price: i.unit_price,
-          product_id: i.product_id,
-          total: i.quantity * i.unit_price
+          service_order_id: orderId, description: i.description,
+          quantity: i.quantity, unit_price: i.unit_price,
+          product_id: i.product_id, total: i.quantity * i.unit_price,
         })));
         if (error) throw error;
       }
@@ -341,96 +415,194 @@ export default function ServiceOrders() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
-  const filteredProducts = products.filter((p: any) => 
-    !productSearch || 
-    p.name.toLowerCase().includes(productSearch.toLowerCase()) || 
-    p.sku?.toLowerCase().includes(productSearch.toLowerCase())
+  const filteredProducts = products.filter((p: any) =>
+    !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase()) || p.sku?.toLowerCase().includes(productSearch.toLowerCase())
   );
+
+  // Cash dashboard calculations
+  const salesToday = orders.reduce((s, o: any) => s + (Number(o.total_value) || 0), 0);
+  const paidToday = orders.filter((o: any) => o.payment_status === "paid").length;
+  const movementsNet = cashMovements.reduce((s, m: any) => m.type === "supplement" ? s + Number(m.amount) : s - Number(m.amount), 0);
+  const paymentBreakdown = orders.reduce((acc: Record<string, number>, o: any) => {
+    const method = o.payment_method || "other";
+    acc[method] = (acc[method] || 0) + (Number(o.total_value) || 0);
+    return acc;
+  }, {});
+
+  const currentStore = stores.find((s: any) => s.id === selectedStoreId);
 
   return (
     <AppLayout>
       <div className="h-[calc(100vh-4rem)] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b bg-card">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <ClipboardList className="h-6 w-6 text-primary" /> {t("serviceOrders.title")}
+        {/* Header Bar - Professional PDV style */}
+        <div className="flex items-center justify-between p-3 border-b bg-card gap-2 flex-wrap">
+          <div className="flex items-center gap-3">
+            <h1 className="text-lg font-bold flex items-center gap-2">
+              <Store className="h-5 w-5 text-primary" /> PDV
             </h1>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={handleNewOrder} className="gap-2">
-                <Plus className="h-4 w-4" /> {t("serviceOrders.newOrder")}
+            {stores.length > 1 && (
+              <Select value={selectedStoreId} onValueChange={setSelectedStoreId}>
+                <SelectTrigger className="w-[180px] h-8"><SelectValue placeholder="Selecionar loja" /></SelectTrigger>
+                <SelectContent>
+                  {stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            {stores.length === 0 && tenantId && (
+              <Button size="sm" variant="outline" onClick={async () => {
+                const { error } = await supabase.from("stores").insert({ tenant_id: tenantId, name: "Loja Principal" });
+                if (!error) { queryClient.invalidateQueries({ queryKey: ["stores"] }); toast({ title: "Loja criada!" }); }
+              }}>
+                <Plus className="h-3 w-3 mr-1" /> Criar Loja
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-2">
-                <Settings className="h-4 w-4" /> {t("serviceOrders.pdvPermissions")}
-              </Button>
-            </div>
+            )}
           </div>
+          
+          {/* Cash register status */}
           <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder={t("serviceOrders.searchPlaceholder")} 
-              value={search} 
-              onChange={(e) => setSearch(e.target.value)} 
-              className="w-64"
-            />
+            {currentCashRegister ? (
+              <>
+                <Badge className="bg-green-600 text-white gap-1"><Unlock className="h-3 w-3" /> Caixa Aberto</Badge>
+                <span className="text-xs text-muted-foreground">
+                  desde {format(new Date(currentCashRegister.opened_at), "HH:mm")}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => { setMovementType("withdrawal"); setMovementDialog(true); }}>
+                  <ArrowDown className="h-3 w-3 mr-1" /> Sangria
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => { setMovementType("supplement"); setMovementDialog(true); }}>
+                  <ArrowUp className="h-3 w-3 mr-1" /> Suprimento
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowCashDashboard(!showCashDashboard)}>
+                  <PieChart className="h-3 w-3 mr-1" /> Resumo
+                </Button>
+                <Button size="sm" variant="destructive" onClick={() => setCloseCashDialog(true)}>
+                  <Lock className="h-3 w-3 mr-1" /> Fechar Caixa
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" onClick={() => selectedStoreId ? setOpenCashDialog(true) : toast({ title: "Selecione uma loja primeiro", variant: "destructive" })}>
+                <Unlock className="h-3 w-3 mr-1" /> Abrir Caixa
+              </Button>
+            )}
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={handleNewOrder} disabled={!currentCashRegister} className="gap-1">
+              <Plus className="h-4 w-4" /> Nova Venda
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
+              <Settings className="h-4 w-4" />
+            </Button>
+            <div className="relative">
+              <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Buscar..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-48 h-8 pl-8" />
+            </div>
           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 p-4 overflow-hidden">
-          {isLoading ? (
+        {/* Cash Dashboard (toggle) */}
+        {showCashDashboard && currentCashRegister && (
+          <div className="p-4 border-b bg-muted/30 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">Resumo do Caixa — {currentStore?.name || "Loja"}</h3>
+              <Button size="sm" variant="ghost" onClick={() => setShowCashDashboard(false)}><X className="h-4 w-4" /></Button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {Number(currentCashRegister.opening_balance).toFixed(2)}</div><div className="text-xs text-muted-foreground">Saldo Inicial</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</div><div className="text-xs text-muted-foreground">Vendas ({orders.length})</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-blue-600 dark:text-blue-400">{paidToday}</div><div className="text-xs text-muted-foreground">Vendas Pagas</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className={`text-lg font-bold ${movementsNet >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {movementsNet.toFixed(2)}</div><div className="text-xs text-muted-foreground">Movimentações</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {(Number(currentCashRegister.opening_balance) + salesToday + movementsNet).toFixed(2)}</div><div className="text-xs text-muted-foreground">Saldo Esperado</div></CardContent></Card>
+              <Card><CardContent className="p-3"><div className="text-xs space-y-1">
+                {Object.entries(paymentBreakdown).map(([k, v]) => (
+                  <div key={k} className="flex justify-between"><span className="capitalize">{k}</span><span className="font-medium">R$ {Number(v).toFixed(2)}</span></div>
+                ))}
+              </div></CardContent></Card>
+            </div>
+            {cashMovements.length > 0 && (
+              <div className="text-sm space-y-1">
+                <h4 className="font-medium text-xs text-muted-foreground uppercase">Movimentações</h4>
+                {cashMovements.slice(0, 5).map((m: any) => (
+                  <div key={m.id} className="flex justify-between items-center text-xs p-1 rounded bg-card">
+                    <span><Badge variant="outline" className={m.type === "withdrawal" ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>{m.type === "withdrawal" ? "Sangria" : "Suprimento"}</Badge> {m.reason}</span>
+                    <span className="font-medium">R$ {Number(m.amount).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Content - Orders list */}
+        <div className="flex-1 p-4 overflow-auto">
+          {!selectedStoreId || stores.length === 0 ? (
+            <Card className="h-full flex items-center justify-center">
+              <div className="text-center space-y-4">
+                <Store className="h-16 w-16 text-muted-foreground mx-auto" />
+                <h3 className="text-lg font-medium">Configure uma loja para começar</h3>
+                <p className="text-sm text-muted-foreground">O PDV precisa de pelo menos uma loja cadastrada.</p>
+              </div>
+            </Card>
+          ) : !currentCashRegister ? (
+            <Card className="h-full flex items-center justify-center">
+              <div className="text-center space-y-4">
+                <Lock className="h-16 w-16 text-muted-foreground mx-auto" />
+                <h3 className="text-lg font-medium">Caixa Fechado</h3>
+                <p className="text-sm text-muted-foreground">Abra o caixa para registrar vendas em "{currentStore?.name}"</p>
+                <Button onClick={() => setOpenCashDialog(true)}><Unlock className="h-4 w-4 mr-2" /> Abrir Caixa</Button>
+              </div>
+            </Card>
+          ) : isLoading ? (
             <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
           ) : orders.length === 0 ? (
             <Card className="h-full flex items-center justify-center">
               <div className="text-center space-y-4">
-                <ClipboardList className="h-16 w-16 text-muted-foreground mx-auto" />
-                <h3 className="text-lg font-medium">{t("serviceOrders.noOrders")}</h3>
-                <Button onClick={handleNewOrder}>{t("serviceOrders.newOrder")}</Button>
+                <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto" />
+                <h3 className="text-lg font-medium">Nenhuma venda neste caixa</h3>
+                <Button onClick={handleNewOrder}><Plus className="h-4 w-4 mr-2" /> Nova Venda</Button>
               </div>
             </Card>
           ) : (
-            <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
-              {orders.filter((o: any) => !search || o.title.toLowerCase().includes(search.toLowerCase())).map((order: any) => (
-                <Card key={order.id} className="cursor-pointer hover:border-primary transition-colors" onClick={() => {
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
+              {orders.filter((o: any) => !search || o.title?.toLowerCase().includes(search.toLowerCase()) || o.order_number?.toString().includes(search)).map((order: any) => (
+                <Card key={order.id} className="cursor-pointer hover:border-primary/50 hover:shadow-md transition-all group" onClick={() => {
                   setEditingOrder(order);
                   setFormData({
-                    title: order.title,
-                    description: order.description || "",
-                    status: order.status,
-                    priority: order.priority,
-                    due_date: order.due_date?.split('T')[0] || "",
-                    notes: order.notes || "",
-                    equipment: order.equipment || "",
+                    title: order.title, description: order.description || "", status: order.status,
+                    priority: order.priority, due_date: order.due_date?.split('T')[0] || "",
+                    notes: order.notes || "", equipment: order.equipment || "",
                     defect_reported: order.defect_reported || "",
-                    checklist: order.checklist ? JSON.parse(order.checklist) : [],
+                    checklist: Array.isArray(order.checklist) ? order.checklist : [],
                   });
                   setSelectedContactId(order.contact_id);
                   setDiscount(Number(order.discount_value) || 0);
-                  setPayments(order.payment_details ? JSON.parse(order.payment_details) : []);
+                  setPayments(Array.isArray(order.payment_details) ? order.payment_details : []);
                   supabase.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
-                    setItems(data?.map((i: any) => ({
-                      description: i.description,
-                      quantity: i.quantity,
-                      unit_price: i.unit_price,
-                      product_id: i.product_id
-                    })) || []);
+                    setItems(data?.map((i: any) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price, product_id: i.product_id })) || []);
                     setDialogOpen(true);
                   });
                 }}>
-                  <CardHeader className="p-4 pb-2">
+                  <CardHeader className="p-3 pb-1">
                     <div className="flex justify-between items-start">
-                      <Badge variant={statusMap[order.status]?.variant || "secondary"} className={statusMap[order.status]?.className}>{statusMap[order.status]?.label}</Badge>
+                      <Badge variant={statusMap[order.status]?.variant || "secondary"} className={`text-xs ${statusMap[order.status]?.className || ""}`}>
+                        {statusMap[order.status]?.label}
+                      </Badge>
                       <span className="text-xs text-muted-foreground font-mono">#{order.order_number}</span>
                     </div>
-                    <CardTitle className="text-base truncate">{order.title}</CardTitle>
+                    <CardTitle className="text-sm truncate">{order.title}</CardTitle>
                   </CardHeader>
-                  <CardContent className="p-4 pt-2 space-y-2">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <User className="h-3 w-3" /> {order.contacts?.name || "Sem cliente"}
+                  <CardContent className="p-3 pt-1 space-y-1">
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <User className="h-3 w-3" /> {order.contacts?.name || "—"}
                     </div>
-                    <div className="flex justify-between items-center pt-2 border-t">
-                      <span className="text-xs text-muted-foreground">{format(new Date(order.created_at), "dd/MM/yyyy")}</span>
-                      <span className="font-bold">R$ {Number(order.total_value).toFixed(2)}</span>
+                    <div className="flex justify-between items-center pt-1 border-t">
+                      <span className="text-xs text-muted-foreground">{format(new Date(order.created_at), "HH:mm")}</span>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className={`text-xs ${order.payment_status === "paid" ? "text-green-600 dark:text-green-400 border-green-500" : order.payment_status === "partially_paid" ? "text-orange-600 dark:text-orange-400 border-orange-500" : "text-muted-foreground"}`}>
+                          {order.payment_status === "paid" ? "Pago" : order.payment_status === "partially_paid" ? "Parcial" : "Pendente"}
+                        </Badge>
+                        <span className="font-bold text-sm">R$ {Number(order.total_value).toFixed(2)}</span>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -440,46 +612,32 @@ export default function ServiceOrders() {
         </div>
       </div>
 
-      {/* Main PDV/OS Dialog */}
+      {/* ========== MAIN PDV DIALOG ========== */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-[95vw] w-full h-[95vh] md:h-[90vh] p-0 gap-0 overflow-hidden">
           <div className="flex flex-col md:flex-row h-full">
-            {/* Left Panel: Catalog - hidden on mobile */}
+            {/* Left: Catalog */}
             <div className="hidden md:flex w-full md:w-[25%] border-r flex-col bg-muted/10">
-              <div className="p-4 border-b space-y-3">
+              <div className="p-3 border-b space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-semibold flex items-center gap-2"><Box className="h-4 w-4" /> {t("serviceOrders.catalog")}</h3>
+                  <h3 className="font-semibold flex items-center gap-2 text-sm"><Box className="h-4 w-4" /> Catálogo</h3>
                   <Badge variant="outline" className="text-xs">Alt+P</Badge>
                 </div>
                 <div className="relative">
                   <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    id="product-search"
-                    placeholder={t("serviceOrders.selectProduct")} 
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className="pl-8"
-                  />
+                  <Input id="product-search" placeholder="Buscar produto..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="pl-8 h-9" />
                 </div>
               </div>
-              <ScrollArea className="flex-1 p-4">
-                <div className="space-y-2">
+              <ScrollArea className="flex-1 p-2">
+                <div className="space-y-1">
                   {filteredProducts.map((product: any) => (
-                    <div 
-                      key={product.id} 
-                      className="p-3 bg-card border rounded-lg hover:border-primary cursor-pointer transition-all flex items-start gap-3"
-                      onClick={() => addItem(product)}
-                    >
-                      {product.image_url ? (
-                        <img src={product.image_url} alt="" className="w-10 h-10 rounded object-cover" />
-                      ) : (
-                        <div className="w-10 h-10 rounded bg-muted flex items-center justify-center">
-                          <Box className="h-5 w-5 text-muted-foreground" />
-                        </div>
-                      )}
+                    <div key={product.id} className="p-2 bg-card border rounded-lg hover:border-primary cursor-pointer transition-all flex items-center gap-2" onClick={() => addItem(product)}>
+                      <div className="w-8 h-8 rounded bg-muted flex items-center justify-center shrink-0">
+                        {product.image_url ? <img src={product.image_url} alt="" className="w-8 h-8 rounded object-cover" /> : <Box className="h-4 w-4 text-muted-foreground" />}
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-medium truncate">{product.name}</div>
-                        <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                        <div className="text-sm font-medium truncate">{product.name}</div>
+                        <div className="flex justify-between text-xs text-muted-foreground">
                           <span>{product.sku}</span>
                           <span className="text-primary font-bold">R$ {Number(product.unit_price).toFixed(2)}</span>
                         </div>
@@ -490,93 +648,64 @@ export default function ServiceOrders() {
               </ScrollArea>
             </div>
 
-            {/* Center Panel: Sale Items & OS Details */}
+            {/* Center: Items + Details */}
             <div className="flex-1 flex flex-col border-r">
-              <div className="p-4 border-b flex justify-between items-center bg-card">
+              <div className="p-3 border-b flex justify-between items-center bg-card">
                 <div>
-                  <h2 className="font-bold text-lg">{formData.title}</h2>
-                  <div className="text-sm text-muted-foreground flex gap-2 items-center">
-                    <Badge variant={statusMap[formData.status]?.variant || "secondary"} className={statusMap[formData.status]?.className}>{statusMap[formData.status]?.label}</Badge>
+                  <h2 className="font-bold">{formData.title}</h2>
+                  <div className="text-xs text-muted-foreground flex gap-2 items-center">
+                    <Badge variant={statusMap[formData.status]?.variant || "secondary"} className={`text-xs ${statusMap[formData.status]?.className || ""}`}>{statusMap[formData.status]?.label}</Badge>
                     <span>{format(new Date(), "dd/MM/yyyy HH:mm")}</span>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Select value={selectedContactId || ""} onValueChange={setSelectedContactId}>
-                    <SelectTrigger className="w-[200px]"><SelectValue placeholder={t("serviceOrders.client")} /></SelectTrigger>
-                    <SelectContent>
-                      {contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Select value={selectedContactId || ""} onValueChange={setSelectedContactId}>
+                  <SelectTrigger className="w-[180px] h-8"><SelectValue placeholder="Cliente" /></SelectTrigger>
+                  <SelectContent>{contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
 
               <Tabs defaultValue="items" className="flex-1 flex flex-col">
-                <div className="px-4 pt-2">
+                <div className="px-3 pt-2">
                   <TabsList>
-                    <TabsTrigger value="items"><ShoppingCart className="h-4 w-4 mr-2" /> {t("serviceOrders.items")}</TabsTrigger>
-                    <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-2" /> {t("serviceOrders.orderDetails")}</TabsTrigger>
+                    <TabsTrigger value="items"><ShoppingCart className="h-4 w-4 mr-1" /> Itens</TabsTrigger>
+                    <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-1" /> Detalhes</TabsTrigger>
                   </TabsList>
                 </div>
-
                 <TabsContent value="items" className="flex-1 flex flex-col p-0 m-0">
-                  <ScrollArea className="flex-1 p-4">
+                  <ScrollArea className="flex-1 p-3">
                     <div className="space-y-2">
                       {items.map((item, idx) => (
                         <div key={idx} className="flex items-center gap-2 p-2 border rounded-md bg-card">
-                          <Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} className="flex-1" />
-                          <div className="w-20">
-                            <Input type="number" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} min="1" />
-                          </div>
-                          <div className="w-24">
-                            <Input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} min="0" step="0.01" />
-                          </div>
-                          <div className="w-24 font-bold text-right">
-                            R$ {(item.quantity * item.unit_price).toFixed(2)}
-                          </div>
-                          <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4" /></Button>
+                          <Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} className="flex-1 h-8" />
+                          <div className="w-16"><Input type="number" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} min="1" className="h-8" /></div>
+                          <div className="w-24"><Input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} min="0" step="0.01" className="h-8" /></div>
+                          <div className="w-24 font-bold text-right text-sm">R$ {(item.quantity * item.unit_price).toFixed(2)}</div>
+                          <Button size="icon" variant="ghost" className="text-destructive h-8 w-8" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       ))}
-                      <Button variant="outline" className="w-full border-dashed" onClick={() => addItem()}><Plus className="h-4 w-4 mr-2" /> {t("serviceOrders.addManualItem")}</Button>
+                      <Button variant="outline" className="w-full border-dashed" onClick={() => addItem()}><Plus className="h-4 w-4 mr-2" /> Adicionar Item</Button>
                     </div>
                   </ScrollArea>
                 </TabsContent>
-
-                <TabsContent value="details" className="flex-1 p-4 space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>{t("serviceOrders.equipment")}</Label>
-                      <Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} placeholder="Ex: Notebook Dell G15" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>{t("serviceOrders.defectReported")}</Label>
-                      <Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} placeholder="Ex: Não liga, tela azul" />
-                    </div>
+                <TabsContent value="details" className="flex-1 p-3 space-y-3 overflow-auto">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1"><Label className="text-xs">Equipamento</Label><Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} className="h-8" /></div>
+                    <div className="space-y-1"><Label className="text-xs">Defeito</Label><Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} className="h-8" /></div>
                   </div>
-                  <div className="space-y-2">
-                    <Label>{t("serviceOrders.technicalNotes")}</Label>
-                    <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={5} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>{t("serviceOrders.status")}</Label>
+                  <div className="space-y-1"><Label className="text-xs">Observações</Label><Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} /></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1"><Label className="text-xs">Status</Label>
                       <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(statusMap).map(([k, v]) => (
-                            <SelectItem key={k} value={k}>{v.label}</SelectItem>
-                          ))}
-                        </SelectContent>
+                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <SelectContent>{Object.entries(statusMap).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label>{t("serviceOrders.priority")}</Label>
+                    <div className="space-y-1"><Label className="text-xs">Prioridade</Label>
                       <Select value={formData.priority} onValueChange={(v) => setFormData({ ...formData, priority: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="low">{t("serviceOrders.priorityLow")}</SelectItem>
-                          <SelectItem value="medium">{t("serviceOrders.priorityMedium")}</SelectItem>
-                          <SelectItem value="high">{t("serviceOrders.priorityHigh")}</SelectItem>
-                          <SelectItem value="urgent">{t("serviceOrders.priorityUrgent")}</SelectItem>
+                          <SelectItem value="low">Baixa</SelectItem><SelectItem value="medium">Média</SelectItem>
+                          <SelectItem value="high">Alta</SelectItem><SelectItem value="urgent">Urgente</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -585,87 +714,71 @@ export default function ServiceOrders() {
               </Tabs>
             </div>
 
-            {/* Right Panel: Payment & Summary */}
+            {/* Right: Payment */}
             <div className="w-full md:w-[25%] flex flex-col bg-muted/10">
-              <div className="p-4 border-b bg-card">
-                <h3 className="font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4" /> {t("serviceOrders.paymentMethod")}</h3>
+              <div className="p-3 border-b bg-card">
+                <h3 className="font-semibold flex items-center gap-2 text-sm"><DollarSign className="h-4 w-4" /> Pagamento</h3>
               </div>
-              <div className="flex-1 p-4 space-y-4 overflow-y-auto">
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>{t("serviceOrders.subtotal")}</span>
-                    <span>R$ {subtotal.toFixed(2)}</span>
-                  </div>
+              <div className="flex-1 p-3 space-y-3 overflow-y-auto">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-sm"><span>Subtotal</span><span>R$ {subtotal.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-sm">{t("serviceOrders.discount")}</span>
-                    <Input 
-                      type="number" 
-                      className="w-24 h-8 text-right" 
-                      value={discount} 
-                      onChange={(e) => setDiscount(Number(e.target.value))} 
-                      disabled={!userPermissions?.can_give_discount}
-                    />
+                    <span className="text-sm">Desconto</span>
+                    <Input type="number" className="w-24 h-7 text-right text-sm" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} disabled={!userPermissions?.can_give_discount} />
                   </div>
-                  <div className="flex justify-between text-lg font-bold pt-2 border-t">
-                    <span>{t("serviceOrders.total")}</span>
-                    <span className="text-primary">R$ {total.toFixed(2)}</span>
-                  </div>
+                  <div className="flex justify-between text-lg font-bold pt-2 border-t"><span>Total</span><span className="text-primary">R$ {total.toFixed(2)}</span></div>
                 </div>
 
-                <div className="space-y-3 pt-4 border-t">
-                  <Label>{t("serviceOrders.splitPayment")}</Label>
+                <div className="space-y-2 pt-3 border-t">
+                  <Label className="text-xs">Formas de Pagamento</Label>
                   {payments.map((p, idx) => (
                     <div key={idx} className="p-2 bg-card border rounded flex justify-between items-center">
                       <div>
-                        <div className="text-sm font-medium">{paymentMethods.find(m => m.value === p.method)?.label}</div>
+                        <div className="text-xs font-medium">{paymentMethods.find(m => m.value === p.method)?.label}</div>
                         {p.installments && p.installments > 1 && <div className="text-xs text-muted-foreground">{p.installments}x</div>}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span>R$ {p.amount.toFixed(2)}</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-sm">R$ {p.amount.toFixed(2)}</span>
                         <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                     </div>
                   ))}
-                  
                   {remaining > 0 && (
-                    <div className="space-y-2 p-2 border border-dashed rounded bg-background">
-                      <div className="text-xs text-muted-foreground mb-1">{t("serviceOrders.remaining")}: R$ {remaining.toFixed(2)}</div>
+                    <div className="space-y-1 p-2 border border-dashed rounded bg-background">
+                      <div className="text-xs text-muted-foreground">Restante: R$ {remaining.toFixed(2)}</div>
                       <Select onValueChange={(v) => addPayment(v)}>
-                        <SelectTrigger><SelectValue placeholder={t("serviceOrders.addPayment")} /></SelectTrigger>
-                        <SelectContent>
-                          {paymentMethods.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
-                        </SelectContent>
+                        <SelectTrigger className="h-8"><SelectValue placeholder="Adicionar forma" /></SelectTrigger>
+                        <SelectContent>{paymentMethods.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="p-4 border-t bg-card space-y-2">
-                <Button className="w-full h-12 text-lg" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title}>
-                  {saveMutation.isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-                  {editingOrder ? t("serviceOrders.update") || "Atualizar" : t("serviceOrders.finalize")} (F2)
+              <div className="p-3 border-t bg-card space-y-2">
+                <Button className="w-full h-10" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title}>
+                  {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {editingOrder ? "Atualizar" : "Finalizar"} (F2)
                 </Button>
                 {editingOrder && (
-                  <div className="grid grid-cols-3 gap-2">
-                    <Button variant="outline" size="sm" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>{t("serviceOrders.printReceipt")}</Button>
-                    <Button variant="outline" size="sm" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom Fiscal</Button>
-                    <Button variant="destructive" size="sm" onClick={async () => {
+                  <div className="grid grid-cols-3 gap-1">
+                    <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>Recibo</Button>
+                    <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom</Button>
+                    <Button variant="destructive" size="sm" className="text-xs" onClick={async () => {
                       if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
-                        toast({ title: t("common.unauthorized"), variant: "destructive" });
-                        return;
+                        toast({ title: t("common.unauthorized"), variant: "destructive" }); return;
                       }
-                      if (!confirm(t("serviceOrders.confirmDelete") || "Deseja realmente excluir esta OS?")) return;
+                      if (!confirm("Deseja realmente excluir esta OS/Venda?")) return;
                       try {
                         await supabase.from("service_order_items").delete().eq("service_order_id", editingOrder.id);
                         await supabase.from("service_orders").delete().eq("id", editingOrder.id);
-                        toast({ title: t("common.success"), description: t("serviceOrders.deleted") || "OS excluída" });
+                        toast({ title: t("common.success"), description: "Excluída com sucesso" });
                         setDialogOpen(false);
                         queryClient.invalidateQueries({ queryKey: ["service_orders"] });
                       } catch (err: any) {
                         toast({ title: t("common.error"), description: err.message, variant: "destructive" });
                       }
-                    }}><Trash2 className="h-3 w-3 mr-1" /> {t("common.delete")}</Button>
+                    }}><Trash2 className="h-3 w-3 mr-1" /> Excluir</Button>
                   </div>
                 )}
               </div>
@@ -674,8 +787,72 @@ export default function ServiceOrders() {
         </DialogContent>
       </Dialog>
 
+      {/* ========== OPEN CASH DIALOG ========== */}
+      <Dialog open={openCashDialog} onOpenChange={setOpenCashDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Abrir Caixa</DialogTitle><DialogDescription>Informe o saldo inicial do caixa para "{currentStore?.name}"</DialogDescription></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2"><Label>Saldo Inicial (R$)</Label><Input type="number" value={openingBalance} onChange={(e) => setOpeningBalance(Number(e.target.value))} min="0" step="0.01" /></div>
+            <Button className="w-full" onClick={() => openCashMutation.mutate()} disabled={openCashMutation.isPending}>
+              {openCashMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Abrir Caixa
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== CLOSE CASH DIALOG ========== */}
+      <Dialog open={closeCashDialog} onOpenChange={setCloseCashDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Fechar Caixa</DialogTitle><DialogDescription>Conferência do caixa — {currentStore?.name}</DialogDescription></DialogHeader>
+          {currentCashRegister && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div><span className="text-muted-foreground">Saldo Inicial:</span> <span className="font-bold">R$ {Number(currentCashRegister.opening_balance).toFixed(2)}</span></div>
+                <div><span className="text-muted-foreground">Vendas:</span> <span className="font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</span></div>
+                <div><span className="text-muted-foreground">Movimentações:</span> <span className="font-bold">R$ {movementsNet.toFixed(2)}</span></div>
+                <div><span className="text-muted-foreground">Esperado:</span> <span className="font-bold">R$ {(Number(currentCashRegister.opening_balance) + salesToday + movementsNet).toFixed(2)}</span></div>
+              </div>
+              <div className="border-t pt-3 space-y-2">
+                <h4 className="font-medium text-sm">Vendas por Forma de Pagamento</h4>
+                {Object.entries(paymentBreakdown).map(([k, v]) => (
+                  <div key={k} className="flex justify-between text-sm"><span className="capitalize">{k}</span><span>R$ {Number(v).toFixed(2)}</span></div>
+                ))}
+              </div>
+              <div className="space-y-2 border-t pt-3">
+                <Label>Saldo Real Conferido (R$)</Label>
+                <Input type="number" value={closingBalanceReal} onChange={(e) => setClosingBalanceReal(Number(e.target.value))} min="0" step="0.01" />
+                {closingBalanceReal > 0 && (
+                  <div className={`text-sm font-bold ${(closingBalanceReal - (Number(currentCashRegister.opening_balance) + salesToday + movementsNet)) === 0 ? "text-green-600" : "text-red-600"}`}>
+                    Diferença: R$ {(closingBalanceReal - (Number(currentCashRegister.opening_balance) + salesToday + movementsNet)).toFixed(2)}
+                  </div>
+                )}
+              </div>
+              <Button className="w-full" variant="destructive" onClick={() => closeCashMutation.mutate()} disabled={closeCashMutation.isPending}>
+                {closeCashMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar Fechamento
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== MOVEMENT DIALOG ========== */}
+      <Dialog open={movementDialog} onOpenChange={setMovementDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>{movementType === "withdrawal" ? "Sangria" : "Suprimento"}</DialogTitle>
+            <DialogDescription>{movementType === "withdrawal" ? "Registrar retirada de dinheiro do caixa" : "Registrar entrada de dinheiro no caixa"}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2"><Label>Valor (R$)</Label><Input type="number" value={movementAmount} onChange={(e) => setMovementAmount(Number(e.target.value))} min="0.01" step="0.01" /></div>
+            <div className="space-y-2"><Label>Motivo</Label><Input value={movementReason} onChange={(e) => setMovementReason(e.target.value)} placeholder="Ex: Troco, pagamento fornecedor..." /></div>
+            <Button className="w-full" onClick={() => movementMutation.mutate()} disabled={movementMutation.isPending || movementAmount <= 0}>
+              {movementMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Registrar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
-      <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={receiptOrder || editingOrder} items={receiptItems.length ? receiptItems : items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} />
+      <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={editingOrder} items={items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} payments={payments} />
     </AppLayout>
   );
 }
