@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle } from "lucide-react";
+import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, ExternalLink } from "lucide-react";
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns";
 import { ptBR as ptBRLocale } from "date-fns/locale";
 
@@ -31,25 +31,21 @@ export default function AppointmentsCalendar() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAppt, setEditingAppt] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", start_time: "", end_time: "", location: "", status: "scheduled", contact_id: "" });
+  const [googleConfigOpen, setGoogleConfigOpen] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleClientSecret, setGoogleClientSecret] = useState("");
 
   const rangeStart = view === "week" ? startOfWeek(currentDate, { weekStartsOn: 1 }) : startOfMonth(currentDate);
   const rangeEnd = view === "week" ? endOfWeek(currentDate, { weekStartsOn: 1 }) : endOfMonth(currentDate);
   const days = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
-
   const dayNames = [t("calendar.days.mon"), t("calendar.days.tue"), t("calendar.days.wed"), t("calendar.days.thu"), t("calendar.days.fri"), t("calendar.days.sat"), t("calendar.days.sun")];
-
   const statusLabels: Record<string, string> = { scheduled: t("calendar.statusScheduled"), completed: t("calendar.statusCompleted"), cancelled: t("calendar.statusCancelled") };
 
-  // Google Calendar integration status
-  const { data: calendarIntegration } = useQuery({
+  const { data: calendarIntegration, refetch: refetchIntegration } = useQuery({
     queryKey: ["calendar_integration", user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const { data } = await supabase
-        .from("calendar_integrations")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data } = await supabase.from("calendar_integrations").select("*").eq("user_id", user.id).maybeSingle();
       return data;
     },
     enabled: !!user,
@@ -89,6 +85,51 @@ export default function AppointmentsCalendar() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
+  const saveGoogleConfigMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId || !user) throw new Error("Missing data");
+      const configData = {
+        tenant_id: tenantId,
+        user_id: user.id,
+        calendar_id: googleClientId, // storing client_id in calendar_id field
+        google_refresh_token_encrypted: googleClientSecret, // storing client_secret temporarily
+        sync_enabled: false,
+      };
+      if (calendarIntegration) {
+        const { error } = await supabase.from("calendar_integrations").update(configData).eq("id", calendarIntegration.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("calendar_integrations").insert(configData);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      toast({ title: t("common.success"), description: "Credenciais do Google Calendar salvas! Agora clique em 'Autorizar' para conectar." });
+      refetchIntegration();
+      setGoogleConfigOpen(false);
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
+  const handleGoogleAuth = async () => {
+    if (!calendarIntegration?.calendar_id) {
+      toast({ title: "Configure as credenciais primeiro", variant: "destructive" });
+      return;
+    }
+    const clientId = calendarIntegration.calendar_id;
+    const redirectUri = `${window.location.origin}/calendar`;
+    const scope = "https://www.googleapis.com/auth/calendar";
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent`;
+    window.open(authUrl, "google-auth", "width=500,height=600");
+  };
+
+  const handleDisconnect = async () => {
+    if (!calendarIntegration) return;
+    await supabase.from("calendar_integrations").update({ google_refresh_token_encrypted: null, sync_enabled: false }).eq("id", calendarIntegration.id);
+    toast({ title: "Google Calendar desconectado" });
+    refetchIntegration();
+  };
+
   const resetForm = () => { setDialogOpen(false); setEditingAppt(null); setFormData({ title: "", description: "", start_time: "", end_time: "", location: "", status: "scheduled", contact_id: "" }); };
 
   const openNew = (day?: Date) => {
@@ -117,13 +158,15 @@ export default function AppointmentsCalendar() {
             <Button variant={view === "week" ? "default" : "outline"} size="sm" onClick={() => setView("week")}>{t("calendar.week")}</Button>
             <Button variant={view === "month" ? "default" : "outline"} size="sm" onClick={() => setView("month")}>{t("calendar.month")}</Button>
             <Button variant={isGoogleConnected ? "outline" : "secondary"} size="sm" onClick={() => {
-              if (!isGoogleConnected) {
-                toast({ title: t("calendar.googleCalendar"), description: t("calendar.googleSetupRequired") });
-              }
+              if (isGoogleConnected) handleGoogleAuth(); // sync
+              else setGoogleConfigOpen(true);
             }}>
               {isGoogleConnected ? <Check className="h-4 w-4 mr-1 text-green-500" /> : <Link2 className="h-4 w-4 mr-1" />}
               Google Calendar
             </Button>
+            {isGoogleConnected && (
+              <Button variant="ghost" size="sm" onClick={handleDisconnect} className="text-destructive"><XCircle className="h-4 w-4 mr-1" /> Desconectar</Button>
+            )}
             <Button onClick={() => openNew()}><Plus className="h-4 w-4 mr-2" /> {t("calendar.schedule")}</Button>
           </div>
         </div>
@@ -134,37 +177,62 @@ export default function AppointmentsCalendar() {
           <Button variant="ghost" size="icon" onClick={() => navigate(1)}><ChevronRight className="h-5 w-5" /></Button>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card><CardContent className="p-4 text-center"><div className="text-2xl font-bold">{appointments.length}</div><div className="text-xs text-muted-foreground">{t("calendar.appointments")}</div></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-blue-600">{appointments.filter((a: any) => a.status === "scheduled").length}</div><div className="text-xs text-muted-foreground">{t("calendar.scheduled")}</div></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-green-600">{appointments.filter((a: any) => a.status === "completed").length}</div><div className="text-xs text-muted-foreground">{t("calendar.completedCount")}</div></CardContent></Card>
+          <Card><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{appointments.filter((a: any) => a.status === "scheduled").length}</div><div className="text-xs text-muted-foreground">{t("calendar.scheduled")}</div></CardContent></Card>
+          <Card><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-green-600 dark:text-green-400">{appointments.filter((a: any) => a.status === "completed").length}</div><div className="text-xs text-muted-foreground">{t("calendar.completedCount")}</div></CardContent></Card>
         </div>
 
         {isLoading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
         ) : (
-          <div className="grid grid-cols-7 gap-1">
-            {dayNames.map((d) => <div key={d} className="text-center text-xs font-semibold text-muted-foreground p-2">{d}</div>)}
-            {days.map((day) => {
-              const dayAppts = appointments.filter((a: any) => isSameDay(new Date(a.start_time), day));
-              const isToday = isSameDay(day, new Date());
-              return (
-                <div key={day.toISOString()} className={`min-h-[100px] border rounded-lg p-1 cursor-pointer hover:bg-muted/50 transition-colors ${isToday ? "border-primary bg-primary/5" : "border-border"}`} onClick={() => openNew(day)}>
-                  <div className={`text-xs font-medium mb-1 ${isToday ? "text-primary font-bold" : "text-muted-foreground"}`}>{format(day, "dd")}</div>
-                  <div className="space-y-1">
-                    {dayAppts.slice(0, 3).map((appt: any) => (
-                      <div key={appt.id} className={`text-xs p-1 rounded text-white truncate cursor-pointer ${STATUS_COLORS[appt.status] || "bg-blue-500"}`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
-                        {format(new Date(appt.start_time), "HH:mm")} {appt.title}
+          <>
+            {/* Desktop grid */}
+            <div className="hidden sm:grid grid-cols-7 gap-1">
+              {dayNames.map((d) => <div key={d} className="text-center text-xs font-semibold text-muted-foreground p-2">{d}</div>)}
+              {days.map((day) => {
+                const dayAppts = appointments.filter((a: any) => isSameDay(new Date(a.start_time), day));
+                const isToday = isSameDay(day, new Date());
+                return (
+                  <div key={day.toISOString()} className={`min-h-[100px] border rounded-lg p-1 cursor-pointer hover:bg-muted/50 transition-colors ${isToday ? "border-primary bg-primary/5" : "border-border"}`} onClick={() => openNew(day)}>
+                    <div className={`text-xs font-medium mb-1 ${isToday ? "text-primary font-bold" : "text-muted-foreground"}`}>{format(day, "dd")}</div>
+                    <div className="space-y-1">
+                      {dayAppts.slice(0, 3).map((appt: any) => (
+                        <div key={appt.id} className={`text-xs p-1 rounded text-white truncate cursor-pointer ${STATUS_COLORS[appt.status] || "bg-blue-500"}`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
+                          {format(new Date(appt.start_time), "HH:mm")} {appt.title}
+                        </div>
+                      ))}
+                      {dayAppts.length > 3 && <div className="text-xs text-muted-foreground text-center">+{dayAppts.length - 3}</div>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {/* Mobile list */}
+            <div className="sm:hidden space-y-2">
+              {days.map((day) => {
+                const dayAppts = appointments.filter((a: any) => isSameDay(new Date(a.start_time), day));
+                const isToday = isSameDay(day, new Date());
+                if (dayAppts.length === 0 && !isToday) return null;
+                return (
+                  <div key={day.toISOString()} className={`border rounded-lg p-3 ${isToday ? "border-primary bg-primary/5" : ""}`}>
+                    <div className={`text-sm font-medium mb-2 ${isToday ? "text-primary" : ""}`}>{format(day, "EEEE, dd MMM", { locale: ptBRLocale })}</div>
+                    {dayAppts.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Sem compromissos</p>
+                    ) : dayAppts.map((appt: any) => (
+                      <div key={appt.id} className={`text-xs p-2 rounded text-white mb-1 cursor-pointer ${STATUS_COLORS[appt.status]}`} onClick={() => openEdit(appt)}>
+                        {format(new Date(appt.start_time), "HH:mm")} - {appt.title}
                       </div>
                     ))}
-                    {dayAppts.length > 3 && <div className="text-xs text-muted-foreground text-center">+{dayAppts.length - 3} {t("calendar.more")}</div>}
+                    <Button size="sm" variant="ghost" className="w-full mt-1 text-xs" onClick={() => openNew(day)}><Plus className="h-3 w-3 mr-1" /> Agendar</Button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </>
         )}
 
+        {/* Appointment dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
@@ -189,7 +257,7 @@ export default function AppointmentsCalendar() {
                   </SelectContent></Select>
                 </div>
               </div>
-              <div className="space-y-2"><Label>{t("calendar.location")}</Label><Input value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder={t("calendar.locationPlaceholder")} /></div>
+              <div className="space-y-2"><Label>{t("calendar.location")}</Label><Input value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} /></div>
               <div className="space-y-2"><Label>{t("calendar.description")}</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
               <div className="flex justify-end gap-2 pt-4">
                 <Button variant="outline" onClick={resetForm}>{t("calendar.cancel")}</Button>
@@ -198,6 +266,49 @@ export default function AppointmentsCalendar() {
                   {editingAppt ? t("calendar.update") : t("calendar.create")}
                 </Button>
               </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Google Calendar Config Dialog */}
+        <Dialog open={googleConfigOpen} onOpenChange={setGoogleConfigOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><Settings className="h-5 w-5" /> Configurar Google Calendar</DialogTitle>
+              <DialogDescription>Conecte sua conta do Google para sincronizar agendamentos automaticamente.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="bg-muted/50 border rounded-lg p-4 text-sm space-y-2">
+                <p className="font-medium">Como obter as credenciais:</p>
+                <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                  <li>Acesse o <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer" className="text-primary underline">Google Cloud Console</a></li>
+                  <li>Crie um projeto (ou selecione um existente)</li>
+                  <li>Ative a <strong>Google Calendar API</strong></li>
+                  <li>Vá em "Credenciais" → "Criar credenciais" → "ID do cliente OAuth"</li>
+                  <li>Tipo: "Aplicativo da Web"</li>
+                  <li>URI de redirecionamento: <code className="bg-muted px-1 rounded text-xs">{window.location.origin}/calendar</code></li>
+                  <li>Copie o Client ID e Client Secret abaixo</li>
+                </ol>
+              </div>
+              <div className="space-y-2">
+                <Label>Client ID *</Label>
+                <Input value={googleClientId} onChange={(e) => setGoogleClientId(e.target.value)} placeholder="xxxxxxxxx.apps.googleusercontent.com" />
+              </div>
+              <div className="space-y-2">
+                <Label>Client Secret *</Label>
+                <Input type="password" value={googleClientSecret} onChange={(e) => setGoogleClientSecret(e.target.value)} placeholder="GOCSPX-xxxxxxxxx" />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <Button variant="outline" onClick={() => setGoogleConfigOpen(false)} className="flex-1">Cancelar</Button>
+                <Button onClick={() => saveGoogleConfigMutation.mutate()} disabled={!googleClientId || !googleClientSecret || saveGoogleConfigMutation.isPending} className="flex-1">
+                  {saveGoogleConfigMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Salvar Credenciais
+                </Button>
+              </div>
+              {calendarIntegration?.calendar_id && (
+                <Button variant="secondary" className="w-full" onClick={handleGoogleAuth}>
+                  <ExternalLink className="h-4 w-4 mr-2" /> Autorizar Acesso ao Google
+                </Button>
+              )}
             </div>
           </DialogContent>
         </Dialog>
