@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle } from "lucide-react";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
 export default function ProductCatalog() {
   const { toast } = useToast();
@@ -47,6 +47,53 @@ export default function ProductCatalog() {
   });
 
   const categories = [...new Set(products.map((p: any) => p.category).filter(Boolean))];
+  const [activeTab, setActiveTab] = useState("products");
+  const [transferDialog, setTransferDialog] = useState(false);
+  const [transferData, setTransferData] = useState({ product_id: "", from_store_id: "", to_store_id: "", quantity: "1" });
+
+  const { data: stores = [] } = useQuery({
+    queryKey: ["stores_inv", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return [];
+      const { data } = await supabase.from("stores").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
+      return data || [];
+    },
+    enabled: !!tenantId,
+  });
+
+  const { data: storeInventory = [] } = useQuery({
+    queryKey: ["store_inventory", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return [];
+      const { data } = await supabase.from("store_inventory").select("*, stores(name), products(name, sku)").eq("stores.is_active", true);
+      return data || [];
+    },
+    enabled: !!tenantId && activeTab === "inventory",
+  });
+
+  const transferMutation = useMutation({
+    mutationFn: async () => {
+      const qty = parseInt(transferData.quantity);
+      if (qty <= 0) throw new Error("Quantidade inválida");
+      // Decrease from source
+      const { data: source } = await supabase.from("store_inventory").select("id, quantity").eq("store_id", transferData.from_store_id).eq("product_id", transferData.product_id).maybeSingle();
+      if (!source || source.quantity < qty) throw new Error("Estoque insuficiente na loja de origem");
+      await supabase.from("store_inventory").update({ quantity: source.quantity - qty }).eq("id", source.id);
+      // Increase at destination
+      const { data: dest } = await supabase.from("store_inventory").select("id, quantity").eq("store_id", transferData.to_store_id).eq("product_id", transferData.product_id).maybeSingle();
+      if (dest) {
+        await supabase.from("store_inventory").update({ quantity: dest.quantity + qty }).eq("id", dest.id);
+      } else {
+        await supabase.from("store_inventory").insert({ store_id: transferData.to_store_id, product_id: transferData.product_id, quantity: qty });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["store_inventory"] });
+      toast({ title: "Transferência realizada!" });
+      setTransferDialog(false);
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -147,33 +194,127 @@ export default function ProductCatalog() {
           </Select>
         </div>
 
-        {isLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
-        ) : filtered.length === 0 ? (
-          <Card><CardContent className="p-12 text-center text-muted-foreground">{t("products.noProducts")}</CardContent></Card>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((p: any) => (
-              <Card key={p.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => openEdit(p)}>
-                <CardContent className="p-4">
-                  {p.image_url && <img src={p.image_url} alt={p.name} className="w-full h-32 object-cover rounded-lg mb-3" />}
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-semibold">{p.name}</h3>
-                      {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
-                      {p.category && <Badge variant="outline" className="text-xs mt-1">{p.category}</Badge>}
-                    </div>
-                    <Badge variant={p.is_active ? "default" : "secondary"}>{p.is_active ? t("products.active") : t("products.inactive")}</Badge>
-                  </div>
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-lg font-bold text-primary">R$ {Number(p.unit_price || 0).toFixed(2)}</span>
-                    <span className="text-xs text-muted-foreground">{t("products.stock")}: {p.stock_quantity || 0}</span>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList>
+            <TabsTrigger value="products"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
+            {stores.length > 0 && <TabsTrigger value="inventory"><Store className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
+          </TabsList>
+
+          <TabsContent value="products" className="mt-4">
+            {isLoading ? (
+              <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
+            ) : filtered.length === 0 ? (
+              <Card><CardContent className="p-12 text-center text-muted-foreground">{t("products.noProducts")}</CardContent></Card>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((p: any) => (
+                  <Card key={p.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => openEdit(p)}>
+                    <CardContent className="p-4">
+                      {p.image_url && <img src={p.image_url} alt={p.name} className="w-full h-32 object-cover rounded-lg mb-3" />}
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="font-semibold">{p.name}</h3>
+                          {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
+                          {p.category && <Badge variant="outline" className="text-xs mt-1">{p.category}</Badge>}
+                        </div>
+                        <Badge variant={p.is_active ? "default" : "secondary"}>{p.is_active ? t("products.active") : t("products.inactive")}</Badge>
+                      </div>
+                      <div className="flex items-center justify-between mt-3">
+                        <span className="text-lg font-bold text-primary">R$ {Number(p.unit_price || 0).toFixed(2)}</span>
+                        <div className="flex items-center gap-1">
+                          {p.stock_quantity <= (p.stock_min || 0) && <AlertTriangle className="h-3 w-3 text-orange-500" />}
+                          <span className="text-xs text-muted-foreground">{t("products.stock")}: {p.stock_quantity || 0}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {stores.length > 0 && (
+            <TabsContent value="inventory" className="mt-4 space-y-4">
+              <div className="flex justify-end">
+                <Button variant="outline" onClick={() => setTransferDialog(true)}><ArrowRightLeft className="h-4 w-4 mr-2" /> Transferir entre Lojas</Button>
+              </div>
+              <Card>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b bg-muted/50">
+                          <th className="p-3 text-left">Produto</th>
+                          <th className="p-3 text-left">SKU</th>
+                          {stores.map((s: any) => <th key={s.id} className="p-3 text-center">{s.name}</th>)}
+                          <th className="p-3 text-center">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {products.map((p: any) => {
+                          const inventoryByStore = stores.map((s: any) => {
+                            const inv = storeInventory.find((si: any) => si.product_id === p.id && si.store_id === s.id);
+                            return { storeId: s.id, qty: inv?.quantity || 0, minQty: inv?.min_quantity || 0 };
+                          });
+                          const totalQty = inventoryByStore.reduce((s, i) => s + i.qty, 0);
+                          return (
+                            <tr key={p.id} className="border-b hover:bg-muted/30">
+                              <td className="p-3 font-medium">{p.name}</td>
+                              <td className="p-3 text-muted-foreground">{p.sku || "—"}</td>
+                              {inventoryByStore.map((inv, idx) => (
+                                <td key={idx} className="p-3 text-center">
+                                  <span className={inv.qty <= inv.minQty && inv.minQty > 0 ? "text-orange-600 dark:text-orange-400 font-bold" : ""}>{inv.qty}</span>
+                                </td>
+                              ))}
+                              <td className="p-3 text-center font-bold">{totalQty}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        )}
+            </TabsContent>
+          )}
+        </Tabs>
+
+        {/* Transfer Dialog */}
+        <Dialog open={transferDialog} onOpenChange={setTransferDialog}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Transferência de Estoque</DialogTitle><DialogDescription>Mover produtos entre lojas</DialogDescription></DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Produto</Label>
+                <Select value={transferData.product_id} onValueChange={(v) => setTransferData({ ...transferData, product_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Selecionar produto" /></SelectTrigger>
+                  <SelectContent>{products.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>De (Loja Origem)</Label>
+                <Select value={transferData.from_store_id} onValueChange={(v) => setTransferData({ ...transferData, from_store_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Origem" /></SelectTrigger>
+                  <SelectContent>{stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Para (Loja Destino)</Label>
+                <Select value={transferData.to_store_id} onValueChange={(v) => setTransferData({ ...transferData, to_store_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="Destino" /></SelectTrigger>
+                  <SelectContent>{stores.filter((s: any) => s.id !== transferData.from_store_id).map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Quantidade</Label>
+                <Input type="number" min="1" value={transferData.quantity} onChange={(e) => setTransferData({ ...transferData, quantity: e.target.value })} />
+              </div>
+              <Button className="w-full" onClick={() => transferMutation.mutate()} disabled={transferMutation.isPending || !transferData.product_id || !transferData.from_store_id || !transferData.to_store_id}>
+                {transferMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Transferir
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
