@@ -1,102 +1,64 @@
 
-# Varredura Completa e Correção Final - OmniFlow v8.10.3
+# OmniFlow v9.0 - Status Final
 
-## Auditoria Real (o que funciona vs o que falta)
+## Implementado ✅
 
-### Funcionando corretamente
-- Motor de roteamento: `_shared/menu-routing.ts` e todas as copias inlined nos webhooks usam `try/catch` (sem `.catch(async)`)
-- `ServiceOrders.tsx`: layout 3 painéis, split payment, barcode scanner, checklist, permissoes PDV
-- `ProductCatalog.tsx`: campos fiscais completos (NCM, CFOP, CST, CEST, barcode, GTIN, tabs)
-- Chaves i18n `serviceOrders.*` existem no pt-BR e en
-- `QueueDialog` salva em `queue_members`
+### PDV Profissional
+- ✅ Fix JSON.stringify em colunas jsonb (checklist, payment_details)
+- ✅ Tabelas: stores, store_users, cash_registers, cash_movements, store_inventory
+- ✅ Fluxo de caixa: abrir/fechar com saldo inicial e conferência
+- ✅ Sangrias e suprimentos com registro de motivo
+- ✅ Dashboard do caixa (vendas do dia, por forma de pagamento, movimentações)
+- ✅ Seleção de loja no PDV
+- ✅ Criação automática de loja se nenhuma existe
+- ✅ Delete de OS/Venda com verificação de permissão
+- ✅ Edição de OS existente
+- ✅ 3 painéis: Catálogo, Itens, Pagamento
+- ✅ Barcode scanner via teclado
+- ✅ Split payment (múltiplas formas)
 
-### Lacunas confirmadas (5 itens criticos)
+### Cupom Fiscal/Não Fiscal
+- ✅ NFC-e com logo, razão social, CNPJ, IE, endereço
+- ✅ Itens com código, descrição, UN, qtd, valor
+- ✅ Formas de pagamento com códigos SAT/NFC-e
+- ✅ Tributos (Lei 12.741) - federal, estadual, municipal
+- ✅ QR Code real com biblioteca qrcode
+- ✅ Chave de acesso formatada
+- ✅ Recibo não fiscal com assinatura do cliente
 
-1. **UserManagement nao sincroniza `queue_members`** - Ao editar usuario e atribuir filas, salva APENAS em `user_queues` (linhas 276-293). A funcao `route_ticket_transaction` usa `queue_members` para auto-assign. Resultado: agentes editados pelo admin nao recebem tickets roteados.
+### Estoque por Loja
+- ✅ Aba "Estoque por Loja" no ProductCatalog
+- ✅ Tabela cruzada produto x loja com quantidades
+- ✅ Transferência entre lojas (dialog com origem/destino/quantidade)
+- ✅ Alerta de estoque mínimo visual
 
-2. **TenantSettings sem abas Fiscal e Pagamento** - Componentes `FiscalConfigTab` e `TenantPaymentConnections` existem como arquivos separados mas NAO estao importados nem renderizados em `TenantSettings.tsx`. Abas atuais: Empresa, Usuarios, Avaliacoes, Faturas.
+### Relatórios Fiscais
+- ✅ Filtro por período (hoje, 7d, mês, customizado)
+- ✅ Filtro por loja
+- ✅ KPIs: faturamento, ticket médio, total vendas, impostos
+- ✅ Gráficos: vendas por dia (barras), formas de pagamento (pizza)
+- ✅ Tabela detalhada com export CSV
+- ✅ Acessível para tenant_admin E super_admin
 
-3. **AppSidebar sem feature gating** - O hook `useFeatureAccess` existe mas NAO eh usado no sidebar. Todos os modulos aparecem independentemente do plano/override do tenant.
+### Google Calendar
+- ✅ UI de configuração (Client ID / Secret)
+- ✅ Edge function google-calendar-sync (OAuth2 flow)
+- ✅ Status de conexão visual
+- ✅ Botões sincronizar/desconectar
 
-4. **Agenda sem sincronizacao Google Calendar** - `AppointmentsCalendar.tsx` nao tem botao de conexao Google, nao usa `calendar_integrations`, sem OAuth flow.
+### Sidebar e Rotas
+- ✅ Fiscal Reports adicionado para tenant_admin
+- ✅ Super Admin: OS globais, Produtos globais, Relatórios fiscais
+- ✅ Feature gating com useFeatureAccess
+- ✅ Todas as rotas protegidas com AuthGuard
 
-5. **Strings hardcoded no dialog do PDV** - Textos como "Itens", "Detalhes OS", "Pagamento", "Subtotal", "Desconto", "Finalizar (F2)", "Adicionar Item Manual" estao em portugues direto no codigo em vez de usar `t()`.
+### Branding/White Label
+- ✅ Upload de logo e favicon
+- ✅ Cores primária/secundária
+- ✅ Preview em tempo real
+- ✅ Landing Page Editor com seções customizáveis
+- ✅ SEO meta tags
 
----
-
-## Plano de Implementacao
-
-### 1. Sincronizar UserManagement com queue_members
-**Arquivo:** `src/components/admin/UserManagement.tsx`
-
-Ao salvar filas do usuario (linhas 275-294), apos o insert em `user_queues`, adicionar dual-write para `queue_members`:
-- Deletar registros antigos em `queue_members` para o user
-- Inserir novos registros com queue_id, user_id, tenant_id, is_active
-- Manter `user_queues` para compatibilidade legada
-
-### 2. Integrar FiscalConfigTab e TenantPaymentConnections no TenantSettings
-**Arquivo:** `src/pages/TenantSettings.tsx`
-
-- Importar `FiscalConfigTab` e `TenantPaymentConnections`
-- Adicionar 2 novas abas: "Fiscal" e "Pagamentos PDV"
-- Atualizar array `ALLOWED_TABS` para incluir `fiscal` e `payments`
-- Renderizar componentes nas respectivas TabsContent
-
-### 3. Feature gating no AppSidebar
-**Arquivo:** `src/components/layout/AppSidebar.tsx`
-
-- Importar `useFeatureAccess`
-- No render dos `navItems`, verificar `hasFeature()` para modulos condicionais:
-  - `service-orders`, `products`, `sales-funnel`, `calendar`, `crm`
-- Super admin sempre ve tudo
-- Itens sem feature flag (dashboard, tickets, contacts, queues, channels) ficam sempre visiveis
-
-### 4. Google Calendar - botao de conexao e estado
-**Arquivo:** `src/pages/AppointmentsCalendar.tsx`
-
-- Adicionar botao "Conectar Google Calendar" no header
-- Verificar estado de conexao via `calendar_integrations`
-- Mostrar status (conectado/desconectado)
-- Nota: OAuth real com Google requer credenciais do projeto Google Cloud configuradas por tenant; implementar a UI e estado, com placeholder para fluxo OAuth completo
-
-### 5. Traduzir strings hardcoded do PDV
-**Arquivo:** `src/pages/ServiceOrders.tsx`
-
-Substituir todas as strings hardcoded no dialog de 3 paineis:
-- "Itens" -> `t("serviceOrders.items")`
-- "Detalhes OS" -> `t("serviceOrders.orderDetails")`
-- "Pagamento" -> `t("serviceOrders.paymentMethod")`
-- "Subtotal" / "Desconto" / "Total" / "Finalizar (F2)" / "Adicionar Item Manual"
-- Adicionar chaves faltantes ao pt-BR e en
-
-### 6. Atualizar documentacao
-**Arquivos:** `README.md`, `CHANGELOG.md`
-
-- Documentar roteamento omnichannel unificado
-- Documentar PDV profissional (split payment, permissoes, fiscal)
-- Documentar integracao PIX white-label por tenant
-- Atualizar versao para v8.10.3
-
-### 7. CI workflow basico
-**Arquivo:** `.github/workflows/ci.yml`
-
-- Job de lint + typecheck + build frontend
-- Executar em push para main e PRs
-
----
-
-## Sequencia de execucao
-1. UserManagement dual-write (fix critico de roteamento)
-2. TenantSettings com abas fiscal/pagamento
-3. AppSidebar feature gating
-4. Traducoes do PDV
-5. Calendar Google state
-6. Docs + CI
-
-## Resultado esperado
-- Admin edita filas do usuario e agente recebe tickets roteados corretamente
-- Tenant configura dados fiscais e gateways de pagamento nas configuracoes
-- Modulos aparecem/desaparecem conforme plano do tenant
-- Zero string hardcoded no PDV
-- UI de conexao Google Calendar presente na agenda
-- Documentacao e CI atualizados
+### Dark Mode
+- ✅ Badges com variantes dark: (text-green-400, etc)
+- ✅ Contraste de muted-foreground melhorado
