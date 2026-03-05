@@ -4277,7 +4277,7 @@ export type Database = {
           agent_name: string | null
           avatar_url: string | null
           average_score: number | null
-          avg_resolution_time: unknown
+          avg_resolution_time: string | null
           last_refreshed: string | null
           resolved_tickets: number | null
           tenant_id: string | null
