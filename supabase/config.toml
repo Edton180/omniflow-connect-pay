@@ -128,3 +128,6 @@ verify_jwt = false
 
 [functions.signup-user]
 verify_jwt = false
+
+[functions.google-calendar-sync]
+verify_jwt = false

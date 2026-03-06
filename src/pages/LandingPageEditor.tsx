@@ -217,10 +217,12 @@ export default function LandingPageEditor() {
               <ScrollArea className="h-full">
                 <div className="p-4">
                   <Tabs defaultValue="content">
-                    <TabsList className="grid w-full grid-cols-5 mb-4">
+                    <TabsList className="grid w-full grid-cols-7 mb-4">
                       <TabsTrigger value="content">Conteúdo</TabsTrigger>
                       <TabsTrigger value="features">Recursos</TabsTrigger>
+                      <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
                       <TabsTrigger value="cta">CTA</TabsTrigger>
+                      <TabsTrigger value="links">Links</TabsTrigger>
                       <TabsTrigger value="style">Estilo</TabsTrigger>
                       <TabsTrigger value="seo">SEO</TabsTrigger>
                     </TabsList>
@@ -274,7 +276,22 @@ export default function LandingPageEditor() {
                       ))}
                     </TabsContent>
 
-                    <TabsContent value="cta" className="space-y-4">
+                    <TabsContent value="testimonials" className="space-y-4">
+                      {[1, 2, 3].map((n) => (
+                        <Card key={n}>
+                          <CardHeader><CardTitle>Depoimento {n}</CardTitle></CardHeader>
+                          <CardContent className="space-y-2">
+                            <Textarea placeholder="Texto do depoimento" value={formData[`testimonial_${n}_text` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_text`, e.target.value)} rows={2} />
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input placeholder="Nome do autor" value={formData[`testimonial_${n}_author` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_author`, e.target.value)} />
+                              <Input placeholder="Cargo / Empresa" value={formData[`testimonial_${n}_role` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_role`, e.target.value)} />
+                            </div>
+                            <Input placeholder="URL do avatar" value={formData[`testimonial_${n}_avatar` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_avatar`, e.target.value)} />
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </TabsContent>
+
                       <Card>
                         <CardHeader><CardTitle>Call to Action</CardTitle></CardHeader>
                         <CardContent className="space-y-3">
@@ -304,6 +321,33 @@ export default function LandingPageEditor() {
                             <Label>Descrição</Label>
                             <Textarea value={formData.footer_company_description} onChange={(e) => updateField("footer_company_description", e.target.value)} />
                           </div>
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+
+                    <TabsContent value="links" className="space-y-4">
+                      <Card>
+                        <CardHeader><CardTitle>Redes Sociais</CardTitle></CardHeader>
+                        <CardContent className="space-y-3">
+                          <div><Label>Twitter/X</Label><Input value={formData.social_twitter_url} onChange={(e) => updateField("social_twitter_url", e.target.value)} placeholder="https://twitter.com/..." /></div>
+                          <div><Label>GitHub</Label><Input value={formData.social_github_url} onChange={(e) => updateField("social_github_url", e.target.value)} placeholder="https://github.com/..." /></div>
+                          <div><Label>LinkedIn</Label><Input value={formData.social_linkedin_url} onChange={(e) => updateField("social_linkedin_url", e.target.value)} placeholder="https://linkedin.com/..." /></div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader><CardTitle>Links de Suporte</CardTitle></CardHeader>
+                        <CardContent className="space-y-3">
+                          <div><Label>Central de Ajuda</Label><Input value={formData.support_help_url} onChange={(e) => updateField("support_help_url", e.target.value)} /></div>
+                          <div><Label>Documentação</Label><Input value={formData.support_docs_url} onChange={(e) => updateField("support_docs_url", e.target.value)} /></div>
+                          <div><Label>Status</Label><Input value={formData.support_status_url} onChange={(e) => updateField("support_status_url", e.target.value)} /></div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader><CardTitle>Links Legais</CardTitle></CardHeader>
+                        <CardContent className="space-y-3">
+                          <div><Label>Termos de Uso</Label><Input value={formData.legal_terms_url} onChange={(e) => updateField("legal_terms_url", e.target.value)} /></div>
+                          <div><Label>Política de Privacidade</Label><Input value={formData.legal_privacy_url} onChange={(e) => updateField("legal_privacy_url", e.target.value)} /></div>
+                          <div><Label>Cookies</Label><Input value={formData.legal_cookies_url} onChange={(e) => updateField("legal_cookies_url", e.target.value)} /></div>
                         </CardContent>
                       </Card>
                     </TabsContent>

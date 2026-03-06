@@ -50,6 +50,7 @@ export default function ServiceOrders() {
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom">("receipt");
+  const [showMobileCatalog, setShowMobileCatalog] = useState(false);
 
   // Cash register state
   const [selectedStoreId, setSelectedStoreId] = useState<string>("");
@@ -564,8 +565,16 @@ export default function ServiceOrders() {
             </Card>
           ) : (
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
-              {orders.filter((o: any) => !search || o.title?.toLowerCase().includes(search.toLowerCase()) || o.order_number?.toString().includes(search)).map((order: any) => (
-                <Card key={order.id} className="cursor-pointer hover:border-primary/50 hover:shadow-md transition-all group" onClick={() => {
+              {orders.filter((o: any) => !search || o.title?.toLowerCase().includes(search.toLowerCase()) || o.order_number?.toString().includes(search)).map((order: any) => {
+                const statusGradient = order.payment_status === "paid"
+                  ? "border-t-4 border-t-green-500"
+                  : order.payment_status === "partially_paid"
+                  ? "border-t-4 border-t-orange-500"
+                  : order.status === "cancelled"
+                  ? "border-t-4 border-t-red-500"
+                  : "border-t-4 border-t-blue-500";
+                return (
+                <Card key={order.id} className={`cursor-pointer hover:border-primary/50 hover:shadow-md transition-all group ${statusGradient}`} onClick={() => {
                   setEditingOrder(order);
                   setFormData({
                     title: order.title, description: order.description || "", status: order.status,
@@ -606,7 +615,8 @@ export default function ServiceOrders() {
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -616,8 +626,15 @@ export default function ServiceOrders() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-[95vw] w-full h-[95vh] md:h-[90vh] p-0 gap-0 overflow-hidden">
           <div className="flex flex-col md:flex-row h-full">
+            {/* Mobile catalog toggle */}
+            <div className="md:hidden p-2 border-b">
+              <Button variant="outline" size="sm" className="w-full" onClick={() => setShowMobileCatalog(!showMobileCatalog)}>
+                <Box className="h-4 w-4 mr-2" /> {showMobileCatalog ? "Ocultar Catálogo" : "Mostrar Catálogo"}
+              </Button>
+            </div>
+
             {/* Left: Catalog */}
-            <div className="hidden md:flex w-full md:w-[25%] border-r flex-col bg-muted/10">
+            <div className={`${showMobileCatalog ? "flex" : "hidden"} md:flex w-full md:w-[25%] border-r flex-col bg-muted/10`}>
               <div className="p-3 border-b space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold flex items-center gap-2 text-sm"><Box className="h-4 w-4" /> Catálogo</h3>

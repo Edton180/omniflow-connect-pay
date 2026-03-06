@@ -448,6 +448,7 @@ export type Database = {
           google_refresh_token_encrypted: string | null
           id: string
           sync_enabled: boolean | null
+          sync_token: string | null
           tenant_id: string
           updated_at: string | null
           user_id: string
@@ -458,6 +459,7 @@ export type Database = {
           google_refresh_token_encrypted?: string | null
           id?: string
           sync_enabled?: boolean | null
+          sync_token?: string | null
           tenant_id: string
           updated_at?: string | null
           user_id: string
@@ -468,6 +470,7 @@ export type Database = {
           google_refresh_token_encrypted?: string | null
           id?: string
           sync_enabled?: boolean | null
+          sync_token?: string | null
           tenant_id?: string
           updated_at?: string | null
           user_id?: string
