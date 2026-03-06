@@ -120,6 +120,13 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
 
               <div className="dashed" />
 
+              {/* Homologation warning */}
+              {fiscalConfig?.ambiente !== "producao" && (
+                <div className="center bold" style={{ background: "#ef4444", color: "#fff", padding: "4px 0", margin: "4px 0", fontSize: "12px" }}>
+                  ⚠ AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL ⚠
+                </div>
+              )}
+
               {/* Items table */}
               <table>
                 <thead>
@@ -129,7 +136,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
                   {items.map((item: any, idx: number) => (
                     <tr key={idx} style={{ borderBottom: "1px dotted #ccc" }}>
                       <td>{String(idx + 1).padStart(3, "0")}</td>
-                      <td className="small">{item.product_id?.slice(0, 6) || "---"}</td>
+                      <td className="small">{item.gtin || item.barcode || item.product_id?.slice(0, 6) || "---"}</td>
                       <td style={{ maxWidth: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</td>
                       <td className="right">{item.quantity}</td>
                       <td className="right">{Number(item.unit_price).toFixed(2)}</td>
@@ -210,6 +217,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
               <p className="center tiny bold">www.nfce.fazenda.gov.br</p>
               <div className="dashed" />
               <p className="center small">Obrigado pela preferência!</p>
+              <p className="center tiny" style={{ color: "#999", marginTop: 4 }}>Software emissor: OmniFlow PDV v9.1</p>
             </>
           ) : (
             <>
