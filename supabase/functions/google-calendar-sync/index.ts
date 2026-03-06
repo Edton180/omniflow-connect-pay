@@ -15,11 +15,21 @@ Deno.serve(async (req) => {
     );
 
     const authHeader = req.headers.get("authorization");
-    if (!authHeader) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const token = authHeader.replace("Bearer ", "");
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !user) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const body = await req.json();
     const { action, code, redirect_uri, tenant_id } = body;
@@ -32,20 +42,41 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (!integration) {
-      return new Response(JSON.stringify({ error: "No calendar integration configured" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({ error: "No calendar integration configured. Please save your Google credentials first." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
+    // calendar_id stores the Google OAuth Client ID
     const clientId = integration.calendar_id;
-    const clientSecret = integration.google_refresh_token_encrypted; // stored here during config
+    // sync_token (JSON string) stores the client_secret separately
+    let clientSecret = "";
+    try {
+      const syncData = typeof integration.sync_token === "string"
+        ? JSON.parse(integration.sync_token)
+        : integration.sync_token;
+      clientSecret = syncData?.client_secret || "";
+    } catch {
+      clientSecret = "";
+    }
+
+    if (!clientId || !clientSecret) {
+      return new Response(
+        JSON.stringify({ error: "Missing Google OAuth credentials. Please reconfigure." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     if (action === "get_auth_url") {
       const scope = "https://www.googleapis.com/auth/calendar";
       const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirect_uri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent`;
-      return new Response(JSON.stringify({ auth_url: authUrl }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ auth_url: authUrl }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (action === "exchange_code") {
-      // Exchange authorization code for tokens
       const tokenResp = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -60,21 +91,34 @@ Deno.serve(async (req) => {
 
       const tokens = await tokenResp.json();
       if (tokens.error) {
-        return new Response(JSON.stringify({ error: tokens.error_description || tokens.error }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(
+          JSON.stringify({ error: tokens.error_description || tokens.error }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
-      // Save refresh token
+      // Save ONLY the refresh_token — keep client_secret in sync_token untouched
       await supabase.from("calendar_integrations").update({
-        google_refresh_token_encrypted: tokens.refresh_token || clientSecret,
+        google_refresh_token_encrypted: tokens.refresh_token,
         sync_enabled: true,
       }).eq("id", integration.id);
 
-      return new Response(JSON.stringify({ success: true, message: "Google Calendar connected" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({ success: true, message: "Google Calendar connected successfully!" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     if (action === "sync_events") {
-      // Get fresh access token using refresh token
       const refreshToken = integration.google_refresh_token_encrypted;
+      if (!refreshToken) {
+        return new Response(
+          JSON.stringify({ error: "No refresh token found. Please reconnect Google Calendar." }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Get fresh access token
       const tokenResp = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -88,10 +132,13 @@ Deno.serve(async (req) => {
 
       const tokens = await tokenResp.json();
       if (tokens.error) {
-        return new Response(JSON.stringify({ error: "Failed to refresh token. Please reconnect." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(
+          JSON.stringify({ error: "Failed to refresh token. Please reconnect Google Calendar." }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
-      // Fetch events from Google Calendar
+      // Fetch events
       const now = new Date();
       const timeMin = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
       const timeMax = new Date(now.getFullYear(), now.getMonth() + 2, 0).toISOString();
@@ -102,10 +149,16 @@ Deno.serve(async (req) => {
       );
 
       const eventsData = await eventsResp.json();
-      const googleEvents = eventsData.items || [];
+      if (eventsData.error) {
+        return new Response(
+          JSON.stringify({ error: eventsData.error.message || "Failed to fetch Google events" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
-      // Upsert Google events into appointments
+      const googleEvents = eventsData.items || [];
       let synced = 0;
+
       for (const event of googleEvents) {
         if (!event.start?.dateTime && !event.start?.date) continue;
 
@@ -127,7 +180,10 @@ Deno.serve(async (req) => {
         if (!error) synced++;
       }
 
-      return new Response(JSON.stringify({ success: true, synced, total: googleEvents.length }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({ success: true, synced, total: googleEvents.length }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     if (action === "disconnect") {
@@ -136,11 +192,19 @@ Deno.serve(async (req) => {
         sync_enabled: false,
       }).eq("id", integration.id);
 
-      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    return new Response(JSON.stringify({ error: "Unknown action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ error: "Unknown action" }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });

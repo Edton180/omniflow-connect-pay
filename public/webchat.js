@@ -1,5 +1,6 @@
 /**
- * OmniFlow WebChat Widget v2.0
+ * OmniFlow WebChat Widget v3.0
+ * Features: polling, pre-chat form, typing indicator, history, animations, sound
  */
 (function () {
   "use strict";
@@ -11,6 +12,8 @@
   var position = config.position || "bottom-right";
   var showAgentName = config.showAgentName !== false;
   var autoOpen = config.autoOpen === true;
+  var welcomeMessage = config.welcomeMessage || "";
+  var preChatEnabled = config.preChatEnabled !== false;
 
   if (!apiUrl || !tenantId) {
     console.error("OmniFlow WebChat: apiUrl and tenantId are required");
@@ -18,283 +21,205 @@
   }
 
   /* ============================
-     SESSION
+     SESSION & STATE
   ============================ */
-
   var sessionId = localStorage.getItem("omniflow_session_id");
-
   if (!sessionId) {
-    sessionId =
-      "webchat_" +
-      Date.now() +
-      "_" +
-      Math.random().toString(36).substr(2, 9);
+    sessionId = "webchat_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
     localStorage.setItem("omniflow_session_id", sessionId);
   }
 
-  var messages = [];
-  var isOpen = autoOpen;
+  var storageKey = "omniflow_" + tenantId + "_" + sessionId;
+  var isOpen = false;
   var unreadCount = 0;
-  var ticketId = null;
-  var ticketStorageKey =
-    "omniflow_ticket_id_" + tenantId + "_" + sessionId;
-  var messageStorageKey =
-    "omniflow_messages_" + tenantId + "_" + sessionId;
-  var pollInterval = null;
-  var serverMessagesCache = {};
+  var pollTimer = null;
+  var typingTimer = null;
+  var hasIdentified = !!localStorage.getItem(storageKey + "_identified");
+  var renderedIds = {};
+  var lastMessageCount = 0;
 
   /* ============================
      STYLES
   ============================ */
-
-  var styles = document.createElement("style");
-  styles.textContent = `
-    #omniflow-webchat-container {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      position: fixed;
-      z-index: 999999;
-      ${position === "bottom-left" ? "left:20px;" : "right:20px;"}
-      bottom: 20px;
-    }
-
-    #omniflow-webchat-bubble {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      background: ${themeColor};
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-      position: relative;
-      transition: transform .3s;
-    }
-
-    #omniflow-webchat-bubble:hover {
-      transform: scale(1.1);
-    }
-
-    #omniflow-webchat-badge {
-      position:absolute;
-      top:-5px;
-      right:-5px;
-      background:#ef4444;
-      color:white;
-      font-size:12px;
-      width:22px;
-      height:22px;
-      border-radius:50%;
-      display:none;
-      align-items:center;
-      justify-content:center;
-    }
-
-    #omniflow-webchat-window {
-      display:none;
-      width:380px;
-      max-width:calc(100vw - 40px);
-      height:550px;
-      max-height:calc(100vh - 100px);
-      background:white;
-      border-radius:16px;
-      box-shadow:0 10px 40px rgba(0,0,0,0.2);
-      overflow:hidden;
-      flex-direction:column;
-      position:absolute;
-      bottom:80px;
-      ${position === "bottom-left" ? "left:0;" : "right:0;"}
-    }
-
-    #omniflow-webchat-window.open {
-      display:flex;
-    }
-
-    #omniflow-webchat-header {
-      background:${themeColor};
-      color:white;
-      padding:16px;
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-    }
-
-    #omniflow-webchat-messages {
-      flex:1;
-      overflow-y:auto;
-      padding:16px;
-      background:#f8f9fa;
-    }
-
-    .omniflow-message {
-      margin-bottom:12px;
-      max-width:85%;
-    }
-
-    .omniflow-message.visitor { margin-left:auto; }
-    .omniflow-message.agent { margin-right:auto; }
-
-    .omniflow-message-content {
-      padding:10px 14px;
-      border-radius:12px;
-      word-wrap:break-word;
-    }
-
-    .visitor .omniflow-message-content {
-      background:${themeColor};
-      color:white;
-    }
-
-    .agent .omniflow-message-content {
-      background:white;
-      color:#1f2937;
-      box-shadow:0 1px 3px rgba(0,0,0,.1);
-    }
-
-    .omniflow-message-meta {
-      font-size:11px;
-      color:#9ca3af;
-      margin-top:4px;
-    }
-
-    #omniflow-webchat-input {
-      display:flex;
-      padding:12px;
-      border-top:1px solid #e5e7eb;
-      gap:10px;
-      background:white;
-    }
-
-    #omniflow-webchat-input textarea {
-      flex:1;
-      border:1px solid #d1d5db;
-      border-radius:20px;
-      padding:10px 16px;
-      resize:none;
-      max-height:100px;
-    }
-
-    #omniflow-webchat-input button {
-      background:${themeColor};
-      border:none;
-      width:40px;
-      height:40px;
-      border-radius:50%;
-      color:white;
-      cursor:pointer;
-    }
-  `;
-  document.head.appendChild(styles);
+  var css = document.createElement("style");
+  css.textContent = "\n\
+#omf-wc{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;position:fixed;z-index:999999;" + (position === "bottom-left" ? "left:20px;" : "right:20px;") + "bottom:20px;}\n\
+#omf-bubble{width:60px;height:60px;border-radius:50%;background:" + themeColor + ";color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(0,0,0,.2);position:relative;transition:transform .3s;font-size:24px;}\n\
+#omf-bubble:hover{transform:scale(1.1);}\n\
+#omf-badge{position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:11px;min-width:20px;height:20px;border-radius:10px;display:none;align-items:center;justify-content:center;padding:0 5px;}\n\
+#omf-win{display:none;width:380px;max-width:calc(100vw - 40px);height:560px;max-height:calc(100vh - 100px);background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.2);overflow:hidden;flex-direction:column;position:absolute;bottom:75px;" + (position === "bottom-left" ? "left:0;" : "right:0;") + "animation:omfSlideUp .3s ease;}\n\
+@keyframes omfSlideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}\n\
+#omf-win.open{display:flex;}\n\
+#omf-hdr{background:" + themeColor + ";color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;}\n\
+#omf-hdr h3{margin:0;font-size:15px;font-weight:600;}\n\
+#omf-hdr p{margin:2px 0 0;font-size:11px;opacity:.85;}\n\
+#omf-close{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0 4px;opacity:.8;}\n\
+#omf-close:hover{opacity:1;}\n\
+#omf-msgs{flex:1;overflow-y:auto;padding:16px;background:#f8f9fa;}\n\
+.omf-m{margin-bottom:10px;max-width:85%;animation:omfFadeIn .2s ease;}\n\
+@keyframes omfFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}\n\
+.omf-m.v{margin-left:auto;}\n\
+.omf-m.a{margin-right:auto;}\n\
+.omf-mc{padding:10px 14px;border-radius:14px;word-wrap:break-word;font-size:14px;line-height:1.4;}\n\
+.v .omf-mc{background:" + themeColor + ";color:#fff;border-bottom-right-radius:4px;}\n\
+.a .omf-mc{background:#fff;color:#1f2937;box-shadow:0 1px 3px rgba(0,0,0,.1);border-bottom-left-radius:4px;}\n\
+.omf-mt{font-size:10px;color:#9ca3af;margin-top:3px;}\n\
+.v .omf-mt{text-align:right;}\n\
+#omf-typing{display:none;margin-bottom:10px;max-width:85%;}\n\
+#omf-typing .omf-mc{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1);padding:12px 18px;display:flex;gap:4px;align-items:center;border-bottom-left-radius:4px;border-radius:14px;}\n\
+.omf-dot{width:7px;height:7px;background:#9ca3af;border-radius:50%;animation:omfBounce 1.4s infinite ease-in-out both;}\n\
+.omf-dot:nth-child(1){animation-delay:-.32s;}\n\
+.omf-dot:nth-child(2){animation-delay:-.16s;}\n\
+@keyframes omfBounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}\n\
+#omf-typing .omf-tn{font-size:10px;color:#9ca3af;margin-left:6px;}\n\
+#omf-inp{display:flex;padding:10px 12px;border-top:1px solid #e5e7eb;gap:8px;background:#fff;}\n\
+#omf-inp textarea{flex:1;border:1px solid #d1d5db;border-radius:20px;padding:8px 14px;resize:none;max-height:80px;font-size:14px;font-family:inherit;outline:none;transition:border .2s;}\n\
+#omf-inp textarea:focus{border-color:" + themeColor + ";}\n\
+#omf-send{background:" + themeColor + ";border:none;width:38px;height:38px;border-radius:50%;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s;}\n\
+#omf-send:hover{transform:scale(1.1);}\n\
+#omf-send:active{transform:scale(.95);}\n\
+#omf-prechat{padding:20px;display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center;}\n\
+#omf-prechat h4{margin:0;font-size:16px;font-weight:600;color:#1f2937;text-align:center;}\n\
+#omf-prechat p{margin:0;font-size:13px;color:#6b7280;text-align:center;}\n\
+#omf-prechat input{border:1px solid #d1d5db;border-radius:10px;padding:10px 14px;font-size:14px;font-family:inherit;outline:none;transition:border .2s;}\n\
+#omf-prechat input:focus{border-color:" + themeColor + ";}\n\
+#omf-prechat button{background:" + themeColor + ";color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .2s;}\n\
+#omf-prechat button:hover{opacity:.9;}\n\
+";
+  document.head.appendChild(css);
 
   /* ============================
      HTML
   ============================ */
+  var el = document.createElement("div");
+  el.id = "omf-wc";
+  el.innerHTML = '\
+<div id="omf-win">\
+  <div id="omf-hdr"><div><h3>\uD83D\uDCAC Suporte</h3><p>Online agora</p></div><button id="omf-close">\u2715</button></div>\
+  <div id="omf-prechat">\
+    <h4>Olá! \uD83D\uDC4B</h4>\
+    <p>Preencha seus dados para iniciar o atendimento</p>\
+    <input id="omf-name" placeholder="Seu nome *" />\
+    <input id="omf-email" placeholder="Seu e-mail" type="email" />\
+    <button id="omf-start">Iniciar Conversa</button>\
+  </div>\
+  <div id="omf-msgs" style="display:none"></div>\
+  <div id="omf-typing"><div class="omf-mc"><span class="omf-dot"></span><span class="omf-dot"></span><span class="omf-dot"></span><span class="omf-tn"></span></div></div>\
+  <div id="omf-inp" style="display:none"><textarea id="omf-ta" placeholder="Digite sua mensagem..." rows="1"></textarea><button id="omf-send">\u27A4</button></div>\
+</div>\
+<div id="omf-bubble">\uD83D\uDCAC<span id="omf-badge">0</span></div>';
+  document.body.appendChild(el);
 
-  var container = document.createElement("div");
-  container.id = "omniflow-webchat-container";
-  container.innerHTML = `
-    <div id="omniflow-webchat-window">
-      <div id="omniflow-webchat-header">
-        <strong>💬 Suporte</strong>
-        <button id="omniflow-webchat-close">✕</button>
-      </div>
-      <div id="omniflow-webchat-messages"></div>
-      <div id="omniflow-webchat-input">
-        <textarea id="omniflow-message-input" placeholder="Digite sua mensagem..."></textarea>
-        <button id="omniflow-send-btn">➤</button>
-      </div>
-    </div>
-    <div id="omniflow-webchat-bubble">
-      💬
-      <span id="omniflow-webchat-badge">0</span>
-    </div>
-  `;
-  document.body.appendChild(container);
+  var bubble = document.getElementById("omf-bubble");
+  var win = document.getElementById("omf-win");
+  var closeBtn = document.getElementById("omf-close");
+  var msgsEl = document.getElementById("omf-msgs");
+  var ta = document.getElementById("omf-ta");
+  var sendBtn = document.getElementById("omf-send");
+  var badge = document.getElementById("omf-badge");
+  var preChatEl = document.getElementById("omf-prechat");
+  var inpEl = document.getElementById("omf-inp");
+  var typingEl = document.getElementById("omf-typing");
+  var startBtn = document.getElementById("omf-start");
+  var nameInput = document.getElementById("omf-name");
+  var emailInput = document.getElementById("omf-email");
 
-  var bubble = document.getElementById("omniflow-webchat-bubble");
-  var chatWindow = document.getElementById("omniflow-webchat-window");
-  var closeBtn = document.getElementById("omniflow-webchat-close");
-  var messagesContainer = document.getElementById("omniflow-webchat-messages");
-  var messageInput = document.getElementById("omniflow-message-input");
-  var sendBtn = document.getElementById("omniflow-send-btn");
-  var badge = document.getElementById("omniflow-webchat-badge");
-
+  /* ============================
+     OPEN / CLOSE
+  ============================ */
   function openChat() {
     isOpen = true;
-    chatWindow.classList.add("open");
+    win.classList.add("open");
     unreadCount = 0;
     updateBadge();
+    if (hasIdentified || !preChatEnabled) {
+      showChatUI();
+      loadHistory();
+    }
   }
 
   function closeChat() {
     isOpen = false;
-    chatWindow.classList.remove("open");
+    win.classList.remove("open");
   }
 
-  bubble.addEventListener("click", function () {
-    isOpen ? closeChat() : openChat();
-  });
+  function showChatUI() {
+    preChatEl.style.display = "none";
+    msgsEl.style.display = "block";
+    inpEl.style.display = "flex";
+    startPolling();
+  }
 
-  closeBtn.addEventListener("click", closeChat);
-  sendBtn.addEventListener("click", sendMessage);
+  bubble.onclick = function () { isOpen ? closeChat() : openChat(); };
+  closeBtn.onclick = closeChat;
 
-  messageInput.addEventListener("keypress", function (e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  });
+  /* ============================
+     PRE-CHAT FORM
+  ============================ */
+  startBtn.onclick = function () {
+    var name = nameInput.value.trim();
+    if (!name) { nameInput.style.borderColor = "#ef4444"; return; }
+    hasIdentified = true;
+    localStorage.setItem(storageKey + "_identified", "1");
 
-  function addMessage(content, isVisitor, agentName) {
-    var key =
-      Date.now() +
-      "|" +
-      (isVisitor ? "v" : "a") +
-      "|" +
-      content;
+    // Send contact info to backend
+    fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "contact",
+        sessionId: sessionId,
+        tenantId: tenantId,
+        visitorName: name,
+        visitorEmail: emailInput.value.trim() || null,
+      }),
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.channelConfig?.welcomeMessage) {
+        addMessage(res.channelConfig.welcomeMessage, false, "Sistema");
+      }
+    }).catch(function () {});
 
-    if (serverMessagesCache[key]) return;
-    serverMessagesCache[key] = true;
+    showChatUI();
+  };
+
+  // Skip pre-chat if already identified
+  if (hasIdentified || !preChatEnabled) {
+    preChatEl.style.display = "none";
+  }
+
+  /* ============================
+     MESSAGES
+  ============================ */
+  function addMessage(content, isVisitor, agentName, time) {
+    var key = (isVisitor ? "v" : "a") + "|" + content + "|" + (time || "");
+    if (renderedIds[key]) return;
+    renderedIds[key] = true;
 
     var div = document.createElement("div");
-    div.className =
-      "omniflow-message " + (isVisitor ? "visitor" : "agent");
+    div.className = "omf-m " + (isVisitor ? "v" : "a");
 
-    div.innerHTML = `
-      <div class="omniflow-message-content">${escapeHtml(content)}</div>
-      <div class="omniflow-message-meta">
-        ${
-          !isVisitor && showAgentName && agentName
-            ? agentName + " • "
-            : ""
-        }${new Date().toLocaleTimeString()}
-      </div>
-    `;
+    var t = time ? new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-    messagesContainer.appendChild(div);
-    messagesContainer.scrollTop =
-      messagesContainer.scrollHeight;
+    div.innerHTML = '<div class="omf-mc">' + escapeHtml(content) + "</div>" +
+      '<div class="omf-mt">' + (!isVisitor && showAgentName && agentName ? agentName + " \u2022 " : "") + t + "</div>";
 
-    messages.push({
-      content: content,
-      isVisitor: isVisitor,
-      agentName: agentName || null,
-      timestamp: Date.now(),
-    });
+    msgsEl.appendChild(div);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
 
-    localStorage.setItem(
-      messageStorageKey,
-      JSON.stringify(messages.slice(-50))
-    );
+    if (!isVisitor && !isOpen) {
+      unreadCount++;
+      updateBadge();
+      playNotificationSound();
+    }
   }
 
   function sendMessage() {
-    var content = messageInput.value.trim();
+    var content = ta.value.trim();
     if (!content) return;
 
     addMessage(content, true);
-    messageInput.value = "";
+    ta.value = "";
+    ta.style.height = "auto";
 
     fetch(apiUrl, {
       method: "POST",
@@ -305,39 +230,130 @@
         sessionId: sessionId,
         tenantId: tenantId,
       }),
-    })
+    }).then(function (r) { return r.json(); })
       .then(function (res) {
-        return res.json();
-      })
-      .then(function (result) {
-        if (result.reply) {
-          addMessage(
-            result.reply,
-            false,
-            result.agentName || "Sistema"
-          );
+        if (res.replies && res.replies.length > 0) {
+          res.replies.forEach(function (r) { addMessage(r, false, "Sistema"); });
+        } else if (res.reply) {
+          addMessage(res.reply, false, res.agentName || "Sistema");
         }
       })
-      .catch(function (err) {
-        console.error(err);
-      });
+      .catch(function (err) { console.error("WebChat send error:", err); });
   }
 
+  sendBtn.onclick = sendMessage;
+  ta.onkeypress = function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  };
+
+  // Auto-resize textarea
+  ta.oninput = function () {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 80) + "px";
+  };
+
+  /* ============================
+     POLLING (messages + typing)
+  ============================ */
+  function startPolling() {
+    if (pollTimer) return;
+    pollMessages();
+    pollTimer = setInterval(pollMessages, 3000);
+    pollTyping();
+    typingTimer = setInterval(pollTyping, 2500);
+  }
+
+  function pollMessages() {
+    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
+      method: "GET",
+    }).then(function (r) { return r.json(); })
+      .then(function (res) {
+        var msgs = res.messages || [];
+        if (msgs.length > lastMessageCount) {
+          msgs.forEach(function (m) {
+            addMessage(m.content, m.isVisitor, m.agentName, m.time);
+          });
+          lastMessageCount = msgs.length;
+        }
+      })
+      .catch(function () {});
+  }
+
+  function pollTyping() {
+    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId) + "&action=typing", {
+      method: "GET",
+    }).then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.typing) {
+          typingEl.style.display = "block";
+          var tn = typingEl.querySelector(".omf-tn");
+          if (tn) tn.textContent = (res.agentName || "Atendente") + " digitando...";
+          msgsEl.scrollTop = msgsEl.scrollHeight;
+        } else {
+          typingEl.style.display = "none";
+        }
+      })
+      .catch(function () {});
+  }
+
+  function loadHistory() {
+    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
+      method: "GET",
+    }).then(function (r) { return r.json(); })
+      .then(function (res) {
+        var msgs = res.messages || [];
+        lastMessageCount = msgs.length;
+        msgs.forEach(function (m) {
+          addMessage(m.content, m.isVisitor, m.agentName, m.time);
+        });
+      })
+      .catch(function () {});
+  }
+
+  /* ============================
+     UTILS
+  ============================ */
   function updateBadge() {
     if (unreadCount > 0) {
       badge.style.display = "flex";
-      badge.textContent =
-        unreadCount > 9 ? "9+" : unreadCount;
+      badge.textContent = unreadCount > 9 ? "9+" : unreadCount;
     } else {
       badge.style.display = "none";
     }
   }
 
   function escapeHtml(text) {
-    var div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
+    var d = document.createElement("div");
+    d.textContent = text;
+    return d.innerHTML;
   }
+
+  function playNotificationSound() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 800;
+      gain.gain.value = 0.1;
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  /* ============================
+     OFFLINE HANDLER
+  ============================ */
+  window.addEventListener("beforeunload", function () {
+    if (hasIdentified) {
+      navigator.sendBeacon(apiUrl, JSON.stringify({
+        type: "offline",
+        sessionId: sessionId,
+        tenantId: tenantId,
+      }));
+    }
+  });
 
   if (autoOpen) openChat();
 })();

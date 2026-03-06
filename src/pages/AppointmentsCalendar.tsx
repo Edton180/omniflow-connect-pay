@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, ExternalLink } from "lucide-react";
+import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, ExternalLink, RefreshCw } from "lucide-react";
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns";
 import { ptBR as ptBRLocale } from "date-fns/locale";
 
@@ -34,6 +34,7 @@ export default function AppointmentsCalendar() {
   const [googleConfigOpen, setGoogleConfigOpen] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
+  const [syncing, setSyncing] = useState(false);
 
   const rangeStart = view === "week" ? startOfWeek(currentDate, { weekStartsOn: 1 }) : startOfMonth(currentDate);
   const rangeEnd = view === "week" ? endOfWeek(currentDate, { weekStartsOn: 1 }) : endOfMonth(currentDate);
@@ -51,7 +52,8 @@ export default function AppointmentsCalendar() {
     enabled: !!user,
   });
 
-  const isGoogleConnected = !!calendarIntegration?.google_refresh_token_encrypted;
+  // Connected = has a real refresh token AND sync_enabled
+  const isGoogleConnected = !!calendarIntegration?.sync_enabled && !!calendarIntegration?.google_refresh_token_encrypted;
 
   const { data: appointments = [], isLoading } = useQuery({
     queryKey: ["appointments", tenantId, rangeStart.toISOString(), rangeEnd.toISOString()],
@@ -85,17 +87,19 @@ export default function AppointmentsCalendar() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
+  // Save Google config: client_id in calendar_id, client_secret in sync_token as JSON
   const saveGoogleConfigMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !user) throw new Error("Missing data");
-      const configData = {
+      const configData: any = {
         tenant_id: tenantId,
         user_id: user.id,
-        calendar_id: googleClientId, // storing client_id in calendar_id field
-        google_refresh_token_encrypted: googleClientSecret, // storing client_secret temporarily
+        calendar_id: googleClientId,
+        sync_token: JSON.stringify({ client_secret: googleClientSecret }),
         sync_enabled: false,
       };
       if (calendarIntegration) {
+        // Preserve existing refresh token if present
         const { error } = await supabase.from("calendar_integrations").update(configData).eq("id", calendarIntegration.id);
         if (error) throw error;
       } else {
@@ -104,14 +108,49 @@ export default function AppointmentsCalendar() {
       }
     },
     onSuccess: () => {
-      toast({ title: t("common.success"), description: "Credenciais do Google Calendar salvas! Agora clique em 'Autorizar' para conectar." });
+      toast({ title: "Sucesso", description: "Credenciais salvas! Clique em 'Autorizar' para conectar." });
       refetchIntegration();
       setGoogleConfigOpen(false);
     },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
-  const handleGoogleAuth = async () => {
+  // Handle OAuth code from redirect
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const code = urlParams.get("code");
+    if (code && user) {
+      // Exchange code for tokens via edge function
+      const exchangeCode = async () => {
+        try {
+          const { data: session } = await supabase.auth.getSession();
+          const resp = await supabase.functions.invoke("google-calendar-sync", {
+            body: {
+              action: "exchange_code",
+              code,
+              redirect_uri: `${window.location.origin}/calendar`,
+              tenant_id: tenantId,
+            },
+          });
+          if (resp.error) throw new Error(resp.error.message || "Exchange failed");
+          const result = resp.data;
+          if (result?.success) {
+            toast({ title: "Google Calendar conectado com sucesso!" });
+            refetchIntegration();
+            // Clean URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } else if (result?.error) {
+            toast({ title: "Erro", description: result.error, variant: "destructive" });
+          }
+        } catch (err: any) {
+          toast({ title: "Erro ao conectar", description: err.message, variant: "destructive" });
+        }
+      };
+      exchangeCode();
+    }
+  }, [user]);
+
+  const handleGoogleAuth = () => {
     if (!calendarIntegration?.calendar_id) {
       toast({ title: "Configure as credenciais primeiro", variant: "destructive" });
       return;
@@ -120,14 +159,41 @@ export default function AppointmentsCalendar() {
     const redirectUri = `${window.location.origin}/calendar`;
     const scope = "https://www.googleapis.com/auth/calendar";
     const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent`;
-    window.open(authUrl, "google-auth", "width=500,height=600");
+    window.location.href = authUrl;
+  };
+
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      const resp = await supabase.functions.invoke("google-calendar-sync", {
+        body: { action: "sync_events", tenant_id: tenantId },
+      });
+      if (resp.error) throw new Error(resp.error.message);
+      const result = resp.data;
+      if (result?.success) {
+        toast({ title: "Sincronizado!", description: `${result.synced} de ${result.total} eventos sincronizados.` });
+        queryClient.invalidateQueries({ queryKey: ["appointments"] });
+      } else {
+        toast({ title: "Erro", description: result?.error || "Falha na sincronização", variant: "destructive" });
+      }
+    } catch (err: any) {
+      toast({ title: "Erro ao sincronizar", description: err.message, variant: "destructive" });
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const handleDisconnect = async () => {
     if (!calendarIntegration) return;
-    await supabase.from("calendar_integrations").update({ google_refresh_token_encrypted: null, sync_enabled: false }).eq("id", calendarIntegration.id);
-    toast({ title: "Google Calendar desconectado" });
-    refetchIntegration();
+    try {
+      await supabase.functions.invoke("google-calendar-sync", {
+        body: { action: "disconnect" },
+      });
+      toast({ title: "Google Calendar desconectado" });
+      refetchIntegration();
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    }
   };
 
   const resetForm = () => { setDialogOpen(false); setEditingAppt(null); setFormData({ title: "", description: "", start_time: "", end_time: "", location: "", status: "scheduled", contact_id: "" }); };
@@ -157,15 +223,20 @@ export default function AppointmentsCalendar() {
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant={view === "week" ? "default" : "outline"} size="sm" onClick={() => setView("week")}>{t("calendar.week")}</Button>
             <Button variant={view === "month" ? "default" : "outline"} size="sm" onClick={() => setView("month")}>{t("calendar.month")}</Button>
-            <Button variant={isGoogleConnected ? "outline" : "secondary"} size="sm" onClick={() => {
-              if (isGoogleConnected) handleGoogleAuth(); // sync
-              else setGoogleConfigOpen(true);
-            }}>
-              {isGoogleConnected ? <Check className="h-4 w-4 mr-1 text-green-500" /> : <Link2 className="h-4 w-4 mr-1" />}
-              Google Calendar
-            </Button>
-            {isGoogleConnected && (
-              <Button variant="ghost" size="sm" onClick={handleDisconnect} className="text-destructive"><XCircle className="h-4 w-4 mr-1" /> Desconectar</Button>
+            
+            {isGoogleConnected ? (
+              <>
+                <Badge className="bg-green-600 text-white gap-1"><Check className="h-3 w-3" /> Google Calendar</Badge>
+                <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
+                  <RefreshCw className={`h-4 w-4 mr-1 ${syncing ? "animate-spin" : ""}`} /> Sincronizar
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setGoogleConfigOpen(true)}><Settings className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="sm" onClick={handleDisconnect} className="text-destructive"><XCircle className="h-4 w-4 mr-1" /> Desconectar</Button>
+              </>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setGoogleConfigOpen(true)}>
+                <Link2 className="h-4 w-4 mr-1" /> Google Calendar
+              </Button>
             )}
             <Button onClick={() => openNew()}><Plus className="h-4 w-4 mr-2" /> {t("calendar.schedule")}</Button>
           </div>
@@ -275,7 +346,7 @@ export default function AppointmentsCalendar() {
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2"><Settings className="h-5 w-5" /> Configurar Google Calendar</DialogTitle>
-              <DialogDescription>Conecte sua conta do Google para sincronizar agendamentos automaticamente.</DialogDescription>
+              <DialogDescription>Conecte sua conta do Google para sincronizar agendamentos.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="bg-muted/50 border rounded-lg p-4 text-sm space-y-2">
@@ -290,6 +361,13 @@ export default function AppointmentsCalendar() {
                   <li>Copie o Client ID e Client Secret abaixo</li>
                 </ol>
               </div>
+              
+              {isGoogleConnected && (
+                <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg p-3 text-sm text-green-700 dark:text-green-300 flex items-center gap-2">
+                  <Check className="h-4 w-4" /> Google Calendar está conectado e sincronizando.
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label>Client ID *</Label>
                 <Input value={googleClientId} onChange={(e) => setGoogleClientId(e.target.value)} placeholder="xxxxxxxxx.apps.googleusercontent.com" />
@@ -304,7 +382,7 @@ export default function AppointmentsCalendar() {
                   {saveGoogleConfigMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Salvar Credenciais
                 </Button>
               </div>
-              {calendarIntegration?.calendar_id && (
+              {calendarIntegration?.calendar_id && !isGoogleConnected && (
                 <Button variant="secondary" className="w-full" onClick={handleGoogleAuth}>
                   <ExternalLink className="h-4 w-4 mr-2" /> Autorizar Acesso ao Google
                 </Button>
