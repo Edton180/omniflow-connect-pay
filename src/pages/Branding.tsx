@@ -221,6 +221,22 @@ export default function Branding() {
     toast({ title: "Exportado", description: "Configuração exportada com sucesso" });
   };
 
+  const importConfig = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const imported = JSON.parse(ev.target?.result as string);
+        setFormData(prev => ({ ...prev, ...imported }));
+        toast({ title: "Importado", description: "Configuração carregada com sucesso" });
+      } catch {
+        toast({ title: "Erro", description: "Arquivo JSON inválido", variant: "destructive" });
+      }
+    };
+    reader.readAsText(file);
+  };
+
   if (noTenant) {
     return (
       <div className="min-h-screen bg-background">
@@ -261,6 +277,10 @@ export default function Branding() {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={exportConfig}><Download className="h-4 w-4 mr-1" />Exportar</Button>
+            <div>
+              <Label htmlFor="import-config" className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 border rounded-md text-sm hover:bg-muted"><Upload className="h-4 w-4" />Importar</Label>
+              <Input id="import-config" type="file" accept=".json" className="hidden" onChange={importConfig} />
+            </div>
             <Button variant="outline" size="icon" onClick={handleSignOut}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
