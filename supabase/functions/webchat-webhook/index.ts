@@ -1,13 +1,13 @@
 /**
  * WebChat Webhook Handler
- * OmniFlow v8.9.8 - Self-contained with menu routing
+ * OmniFlow v9.2 - Fixed CORS + message IDs for dedup
  */
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
@@ -30,7 +30,7 @@ async function processMenuRouting(ctx: {supabaseAdmin:any;channelId:string;tenan
 // ==================== END INLINED ====================
 
 serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
     const supabaseAdmin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
@@ -63,7 +63,7 @@ serve(async (req) => {
       const { data: ticket } = await supabaseAdmin.from("tickets").select("id").eq("contact_id", contact.id).in("status", ["open", "in_progress", "pending"]).maybeSingle();
       if (!ticket) return new Response(JSON.stringify({ messages: [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-      const { data: messages } = await supabaseAdmin.from("messages").select("content, is_from_contact, created_at, sender_id, media_url, media_type, is_private").eq("ticket_id", ticket.id).eq("is_private", false).order("created_at", { ascending: true });
+      const { data: messages } = await supabaseAdmin.from("messages").select("id, content, is_from_contact, created_at, sender_id, media_url, media_type, is_private").eq("ticket_id", ticket.id).eq("is_private", false).order("created_at", { ascending: true });
 
       const formattedMessages = await Promise.all(
         (messages || []).map(async (msg: any) => {
@@ -72,7 +72,15 @@ serve(async (req) => {
             const { data: profile } = await supabaseAdmin.from("profiles").select("full_name").eq("id", msg.sender_id).maybeSingle();
             agentName = profile?.full_name || "Atendente";
           }
-          return { content: msg.content, isVisitor: msg.is_from_contact, agentName, time: msg.created_at, mediaUrl: msg.media_url, mediaType: msg.media_type };
+          return {
+            id: msg.id, // unique ID for client dedup
+            content: msg.content,
+            isVisitor: msg.is_from_contact,
+            agentName,
+            time: msg.created_at,
+            mediaUrl: msg.media_url,
+            mediaType: msg.media_type,
+          };
         })
       );
 
@@ -150,7 +158,6 @@ serve(async (req) => {
 
       console.log(`✅ WebChat message saved for ticket ${ticket.id}`);
 
-      // Collect auto-replies to return in response
       const replies: string[] = [];
 
       const saveBotReply = async (text: string) => {
@@ -166,7 +173,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ success: true, ticketId: ticket.id, replies, isNewTicket }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // Menu routing (all tickets)
+      // Menu routing
       let menuHandled = false;
       try {
         menuHandled = await processMenuRouting({
@@ -180,7 +187,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ success: true, ticketId: ticket.id, replies, isNewTicket }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // Chatbot/auto-message for new tickets only
+      // Welcome for new tickets
       if (isNewTicket) {
         const channelConfig = channel.config as any;
         if (channelConfig?.welcome_message) {
