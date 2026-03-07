@@ -7,6 +7,8 @@ import { AuthGuard } from "./components/AuthGuard";
 import { AppLayout } from "./components/layout/AppLayout";
 import { CommandPalette } from "./components/CommandPalette";
 import { LanguageProvider } from "./hooks/useLanguage";
+import { useGlobalTheme } from "./hooks/useGlobalTheme";
+import { ThemeEffects } from "./components/theme/ThemeEffects";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Signup from "./pages/Signup";
@@ -71,9 +73,15 @@ import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
 import SuperAdminProducts from "./pages/SuperAdminProducts";
 const queryClient = new QueryClient();
 
+function ThemeEffectsWrapper() {
+  const { activeTheme, effectsEnabled } = useGlobalTheme();
+  return activeTheme ? <ThemeEffects themeSlug={activeTheme.slug} enabled={effectsEnabled} /> : null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <LanguageProvider>
+      <ThemeEffectsWrapper />
       <TooltipProvider>
         <Toaster />
         <Sonner />
