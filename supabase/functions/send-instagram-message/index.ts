@@ -8,7 +8,22 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { updateMessageStatusByInternalId } from "../_shared/message-status.ts";
+// Inline message status update to avoid shared module bundling issues
+async function updateMessageStatusByInternalId(
+  supabaseAdmin: any,
+  messageId: string,
+  payload: { status: string; externalMessageId?: string | null; externalChannel?: string | null },
+): Promise<void> {
+  const updatePayload: Record<string, unknown> = { status: payload.status };
+  if (payload.externalMessageId) {
+    updatePayload.external_message_id = payload.externalMessageId;
+  }
+  if (payload.externalChannel) {
+    updatePayload.external_channel = payload.externalChannel;
+  }
+  const { error } = await supabaseAdmin.from("messages").update(updatePayload).eq("id", messageId);
+  if (error) throw error;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
