@@ -1,6 +1,6 @@
 /**
- * OmniFlow WebChat Widget v3.0
- * Features: polling, pre-chat form, typing indicator, history, animations, sound
+ * OmniFlow WebChat Widget v3.2
+ * Features: CORS fix, dedup by ID, offline message, pre-chat form, typing, history, sound
  */
 (function () {
   "use strict";
@@ -14,6 +14,8 @@
   var autoOpen = config.autoOpen === true;
   var welcomeMessage = config.welcomeMessage || "";
   var preChatEnabled = config.preChatEnabled !== false;
+  var offlineMessage = config.offlineMessage || "";
+  var anonKey = config.anonKey || "";
 
   if (!apiUrl || !tenantId) {
     console.error("OmniFlow WebChat: apiUrl and tenantId are required");
@@ -37,6 +39,23 @@
   var hasIdentified = !!localStorage.getItem(storageKey + "_identified");
   var renderedIds = {};
   var lastMessageCount = 0;
+  var msgIdCounter = 0;
+
+  /* ============================
+     FETCH HELPER (CORS fix)
+  ============================ */
+  function apiFetch(url, options) {
+    var headers = Object.assign({
+      "Content-Type": "application/json",
+    }, options && options.headers || {});
+
+    // Always include apikey for Supabase CORS
+    if (anonKey) {
+      headers["apikey"] = anonKey;
+    }
+
+    return fetch(url, Object.assign({}, options, { headers: headers }));
+  }
 
   /* ============================
      STYLES
@@ -162,10 +181,8 @@
     hasIdentified = true;
     localStorage.setItem(storageKey + "_identified", "1");
 
-    // Send contact info to backend
-    fetch(apiUrl, {
+    apiFetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "contact",
         sessionId: sessionId,
@@ -174,24 +191,24 @@
         visitorEmail: emailInput.value.trim() || null,
       }),
     }).then(function (r) { return r.json(); }).then(function (res) {
-      if (res.channelConfig?.welcomeMessage) {
-        addMessage(res.channelConfig.welcomeMessage, false, "Sistema");
+      if (res.channelConfig && res.channelConfig.welcomeMessage) {
+        addMessage(res.channelConfig.welcomeMessage, false, "Sistema", null, "welcome_" + Date.now());
       }
     }).catch(function () {});
 
     showChatUI();
   };
 
-  // Skip pre-chat if already identified
   if (hasIdentified || !preChatEnabled) {
     preChatEl.style.display = "none";
   }
 
   /* ============================
-     MESSAGES
+     MESSAGES (dedup by unique ID)
   ============================ */
-  function addMessage(content, isVisitor, agentName, time) {
-    var key = (isVisitor ? "v" : "a") + "|" + content + "|" + (time || "");
+  function addMessage(content, isVisitor, agentName, time, msgId) {
+    // Use msgId for dedup; fallback to generated key
+    var key = msgId || ("local_" + (++msgIdCounter) + "_" + Date.now());
     if (renderedIds[key]) return;
     renderedIds[key] = true;
 
@@ -217,13 +234,13 @@
     var content = ta.value.trim();
     if (!content) return;
 
-    addMessage(content, true);
+    var localId = "sent_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6);
+    addMessage(content, true, null, null, localId);
     ta.value = "";
     ta.style.height = "auto";
 
-    fetch(apiUrl, {
+    apiFetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "message",
         content: content,
@@ -233,9 +250,11 @@
     }).then(function (r) { return r.json(); })
       .then(function (res) {
         if (res.replies && res.replies.length > 0) {
-          res.replies.forEach(function (r) { addMessage(r, false, "Sistema"); });
+          res.replies.forEach(function (r, idx) {
+            addMessage(r, false, "Sistema", null, "reply_" + Date.now() + "_" + idx);
+          });
         } else if (res.reply) {
-          addMessage(res.reply, false, res.agentName || "Sistema");
+          addMessage(res.reply, false, res.agentName || "Sistema", null, "reply_" + Date.now());
         }
       })
       .catch(function (err) { console.error("WebChat send error:", err); });
@@ -246,7 +265,6 @@
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
-  // Auto-resize textarea
   ta.oninput = function () {
     ta.style.height = "auto";
     ta.style.height = Math.min(ta.scrollHeight, 80) + "px";
@@ -264,14 +282,15 @@
   }
 
   function pollMessages() {
-    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
+    apiFetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
       method: "GET",
     }).then(function (r) { return r.json(); })
       .then(function (res) {
         var msgs = res.messages || [];
         if (msgs.length > lastMessageCount) {
           msgs.forEach(function (m) {
-            addMessage(m.content, m.isVisitor, m.agentName, m.time);
+            // Use server-provided id for dedup
+            addMessage(m.content, m.isVisitor, m.agentName, m.time, m.id || null);
           });
           lastMessageCount = msgs.length;
         }
@@ -280,7 +299,7 @@
   }
 
   function pollTyping() {
-    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId) + "&action=typing", {
+    apiFetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId) + "&action=typing", {
       method: "GET",
     }).then(function (r) { return r.json(); })
       .then(function (res) {
@@ -297,14 +316,14 @@
   }
 
   function loadHistory() {
-    fetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
+    apiFetch(apiUrl + "?sessionId=" + encodeURIComponent(sessionId) + "&tenantId=" + encodeURIComponent(tenantId), {
       method: "GET",
     }).then(function (r) { return r.json(); })
       .then(function (res) {
         var msgs = res.messages || [];
         lastMessageCount = msgs.length;
         msgs.forEach(function (m) {
-          addMessage(m.content, m.isVisitor, m.agentName, m.time);
+          addMessage(m.content, m.isVisitor, m.agentName, m.time, m.id || null);
         });
       })
       .catch(function () {});

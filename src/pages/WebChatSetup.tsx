@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
@@ -26,16 +26,16 @@ export default function WebChatSetup() {
   
   const [settings, setSettings] = useState({
     welcome_message: "Olá! Como podemos ajudar?",
+    offline_message: "No momento não temos atendentes disponíveis. Deixe sua mensagem!",
     theme_color: "#8B5CF6",
     position: "bottom-right",
     show_agent_name: true,
     auto_open: false,
+    pre_chat_enabled: true,
   });
 
   useEffect(() => {
-    if (tenantId) {
-      loadSettings(tenantId);
-    }
+    if (tenantId) loadSettings(tenantId);
   }, [tenantId]);
 
   const loadSettings = async (tid: string) => {
@@ -51,10 +51,12 @@ export default function WebChatSetup() {
         const config = channel.config as any;
         setSettings({
           welcome_message: config.welcome_message || settings.welcome_message,
+          offline_message: config.offline_message || settings.offline_message,
           theme_color: config.theme_color || settings.theme_color,
           position: config.position || settings.position,
           show_agent_name: config.show_agent_name ?? settings.show_agent_name,
           auto_open: config.auto_open ?? settings.auto_open,
+          pre_chat_enabled: config.pre_chat_enabled ?? settings.pre_chat_enabled,
         });
       }
     } catch (error: any) {
@@ -64,9 +66,8 @@ export default function WebChatSetup() {
 
   const generateEmbedCode = () => {
     if (!tenantId) return "";
-
-    // Usar a URL do Supabase para a API
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://yfseeexwafzmezufwdxq.supabase.co";
+    const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
     const projectUrl = window.location.origin;
 
     return `<!-- OmniFlow Web Chat -->
@@ -74,12 +75,15 @@ export default function WebChatSetup() {
   (function() {
     window.omniflowConfig = {
       apiUrl: '${supabaseUrl}/functions/v1/webchat-webhook',
+      anonKey: '${anonKey}',
       tenantId: '${tenantId}',
       welcomeMessage: '${settings.welcome_message.replace(/'/g, "\\'")}',
+      offlineMessage: '${settings.offline_message.replace(/'/g, "\\'")}',
       themeColor: '${settings.theme_color}',
       position: '${settings.position}',
       showAgentName: ${settings.show_agent_name},
-      autoOpen: ${settings.auto_open}
+      autoOpen: ${settings.auto_open},
+      preChatEnabled: ${settings.pre_chat_enabled}
     };
     
     var script = document.createElement('script');
@@ -101,244 +105,158 @@ export default function WebChatSetup() {
 
   const handleSave = async () => {
     if (!tenantId) return;
-
     setLoading(true);
     try {
-      // Check if webchat channel exists
       const { data: existing } = await supabase
-        .from("channels")
-        .select("id")
-        .eq("tenant_id", tenantId)
-        .eq("type", "webchat")
-        .maybeSingle();
+        .from("channels").select("id").eq("tenant_id", tenantId).eq("type", "webchat").maybeSingle();
 
-      const channelData = {
-        tenant_id: tenantId,
-        name: "Web Chat",
-        type: "webchat",
-        status: "active",
-        config: settings,
-      };
+      const channelData = { tenant_id: tenantId, name: "Web Chat", type: "webchat", status: "active", config: settings };
 
       if (existing) {
-        const { error } = await supabase
-          .from("channels")
-          .update({ config: settings })
-          .eq("id", existing.id);
-
+        const { error } = await supabase.from("channels").update({ config: settings }).eq("id", existing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from("channels")
-          .insert(channelData);
-
+        const { error } = await supabase.from("channels").insert(channelData);
         if (error) throw error;
       }
-
       toast({ title: "Configurações salvas com sucesso!" });
     } catch (error: any) {
-      toast({
-        title: "Erro ao salvar",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-  };
-
-  if (tenantLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  if (tenantLoading) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  if (!hasAccess) return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="text-center">
+        <h2 className="text-xl font-bold mb-2">Acesso Restrito</h2>
+        <p className="text-muted-foreground">Você não tem permissão para acessar esta página.</p>
+        <Button onClick={() => navigate("/dashboard")} className="mt-4">Voltar ao Dashboard</Button>
       </div>
-    );
-  }
-
-  if (!hasAccess) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <h2 className="text-xl font-bold mb-2">Acesso Restrito</h2>
-          <p className="text-muted-foreground">Você não tem permissão para acessar esta página.</p>
-          <Button onClick={() => navigate("/dashboard")} className="mt-4">
-            Voltar ao Dashboard
-          </Button>
-        </div>
-      </div>
-    );
-  }
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/channels")}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-white shadow-glow">
-              <Globe className="w-6 h-6" />
-            </div>
+            <Button variant="ghost" size="icon" onClick={() => navigate("/channels")}><ArrowLeft className="h-5 w-5" /></Button>
+            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-white shadow-glow"><Globe className="w-6 h-6" /></div>
             <div>
               <h1 className="text-xl font-bold">Web Chat</h1>
               <p className="text-xs text-foreground/60">Configure o chat para seu site</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isSuperAdmin && tenants.length > 0 && (
-              <TenantSelector
-                tenants={tenants}
-                value={tenantId}
-                onChange={setSelectedTenantId}
-              />
-            )}
+            {isSuperAdmin && tenants.length > 0 && <TenantSelector tenants={tenants} value={tenantId} onChange={setSelectedTenantId} />}
             <ThemeToggle />
-            <Button variant="outline" size="icon" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4" />
-            </Button>
+            <Button variant="outline" size="icon" onClick={() => signOut()}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Detecção Automática</CardTitle>
-              <CardDescription>
-                Informações detectadas automaticamente do seu servidor
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label>Domínio</Label>
-                <Input value={domain || "Detectando..."} readOnly />
-              </div>
-              <div>
-                <Label>Código do Canal</Label>
-                <Input value={channelCode || "Gerando..."} readOnly />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Personalização</CardTitle>
-              <CardDescription>Customize a aparência do chat</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label>Mensagem de Boas-vindas</Label>
-                <Textarea
-                  value={settings.welcome_message}
-                  onChange={(e) => setSettings({ ...settings, welcome_message: e.target.value })}
-                  rows={2}
-                />
-              </div>
-
-              <div>
-                <Label>Cor do Tema</Label>
-                <div className="flex gap-2">
-                  <Input
-                    type="color"
-                    value={settings.theme_color}
-                    onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })}
-                    className="w-20 h-10"
-                  />
-                  <Input
-                    value={settings.theme_color}
-                    onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Settings column */}
+          <div className="lg:col-span-2 space-y-6">
+            <Card>
+              <CardHeader><CardTitle>Personalização</CardTitle><CardDescription>Customize a aparência e comportamento do chat</CardDescription></CardHeader>
+              <CardContent className="space-y-4">
                 <div>
-                  <Label>Mostrar Nome do Atendente</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Exibir quem está respondendo
-                  </p>
+                  <Label>Mensagem de Boas-vindas</Label>
+                  <Textarea value={settings.welcome_message} onChange={(e) => setSettings({ ...settings, welcome_message: e.target.value })} rows={2} />
                 </div>
-                <Switch
-                  checked={settings.show_agent_name}
-                  onCheckedChange={(checked) => 
-                    setSettings({ ...settings, show_agent_name: checked })
-                  }
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
                 <div>
-                  <Label>Abrir Automaticamente</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Chat abre ao carregar a página
-                  </p>
+                  <Label>Mensagem Offline</Label>
+                  <Textarea value={settings.offline_message} onChange={(e) => setSettings({ ...settings, offline_message: e.target.value })} rows={2} placeholder="Mensagem quando fora do horário de atendimento" />
                 </div>
-                <Switch
-                  checked={settings.auto_open}
-                  onCheckedChange={(checked) => 
-                    setSettings({ ...settings, auto_open: checked })
-                  }
-                />
-              </div>
-            </CardContent>
-          </Card>
+                <div>
+                  <Label>Cor do Tema</Label>
+                  <div className="flex gap-2">
+                    <Input type="color" value={settings.theme_color} onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })} className="w-20 h-10" />
+                    <Input value={settings.theme_color} onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div><Label>Mostrar Nome do Atendente</Label><p className="text-xs text-muted-foreground">Exibir quem está respondendo</p></div>
+                  <Switch checked={settings.show_agent_name} onCheckedChange={(checked) => setSettings({ ...settings, show_agent_name: checked })} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div><Label>Formulário Pré-Chat</Label><p className="text-xs text-muted-foreground">Solicitar nome/email antes de iniciar</p></div>
+                  <Switch checked={settings.pre_chat_enabled} onCheckedChange={(checked) => setSettings({ ...settings, pre_chat_enabled: checked })} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div><Label>Abrir Automaticamente</Label><p className="text-xs text-muted-foreground">Chat abre ao carregar a página</p></div>
+                  <Switch checked={settings.auto_open} onCheckedChange={(checked) => setSettings({ ...settings, auto_open: checked })} />
+                </div>
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Código de Instalação</CardTitle>
-              <CardDescription>
-                Cole este código no seu site antes do tag {`</body>`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="relative">
-                <Textarea
-                  value={embedCode || "Aguardando detecção..."}
-                  readOnly
-                  rows={15}
-                  className="font-mono text-xs"
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="absolute top-2 right-2"
-                  onClick={handleCopy}
-                  disabled={!embedCode || detecting}
-                >
-                  {copied ? (
-                    <><Check className="h-4 w-4 mr-1" />Copiado</>
-                  ) : (
-                    <><Copy className="h-4 w-4 mr-1" />Copiar</>
-                  )}
-                </Button>
-              </div>
+            <Card>
+              <CardHeader><CardTitle>Código de Instalação</CardTitle><CardDescription>Cole este código no seu site antes do tag {`</body>`}</CardDescription></CardHeader>
+              <CardContent className="space-y-4">
+                <div className="relative">
+                  <Textarea value={embedCode || "Aguardando..."} readOnly rows={15} className="font-mono text-xs" />
+                  <Button variant="outline" size="sm" className="absolute top-2 right-2" onClick={handleCopy} disabled={!embedCode || detecting}>
+                    {copied ? <><Check className="h-4 w-4 mr-1" />Copiado</> : <><Copy className="h-4 w-4 mr-1" />Copiar</>}
+                  </Button>
+                </div>
+                <div className="rounded-lg bg-primary/5 p-4 space-y-2">
+                  <h4 className="font-semibold text-sm">Como instalar:</h4>
+                  <ol className="text-xs text-muted-foreground space-y-1 list-decimal list-inside">
+                    <li>Copie o código acima</li>
+                    <li>Abra o HTML do seu site</li>
+                    <li>Cole o código antes do tag {`</body>`}</li>
+                    <li>Salve e atualize seu site</li>
+                    <li>O chat aparecerá automaticamente</li>
+                  </ol>
+                </div>
+              </CardContent>
+            </Card>
 
-              <div className="rounded-lg bg-primary/5 p-4 space-y-2">
-                <h4 className="font-semibold text-sm">Como instalar:</h4>
-                <ol className="text-xs text-muted-foreground space-y-1 list-decimal list-inside">
-                  <li>Copie o código acima</li>
-                  <li>Abra o HTML do seu site</li>
-                  <li>Cole o código antes do tag {`</body>`}</li>
-                  <li>Salve e atualize seu site</li>
-                  <li>O chat aparecerá automaticamente</li>
-                </ol>
-              </div>
-            </CardContent>
-          </Card>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => navigate("/channels")} className="flex-1">Cancelar</Button>
+              <Button onClick={handleSave} disabled={loading || detecting} className="flex-1">{loading ? "Salvando..." : "Salvar Configurações"}</Button>
+            </div>
+          </div>
 
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/channels")} className="flex-1">
-              Cancelar
-            </Button>
-            <Button onClick={handleSave} disabled={loading || detecting} className="flex-1">
-              {loading ? "Salvando..." : "Salvar Configurações"}
-            </Button>
+          {/* Preview column */}
+          <div className="lg:col-span-1">
+            <Card className="sticky top-24">
+              <CardHeader><CardTitle className="flex items-center gap-2"><MessageCircle className="h-4 w-4" />Preview do Widget</CardTitle></CardHeader>
+              <CardContent>
+                <div className="relative bg-muted/50 rounded-lg p-4 min-h-[400px] flex flex-col justify-end items-end">
+                  {/* Mini preview of chat window */}
+                  <div className="w-full bg-background rounded-xl shadow-lg overflow-hidden border mb-3">
+                    <div className="px-3 py-2 text-white text-sm font-semibold flex justify-between items-center" style={{ background: settings.theme_color }}>
+                      <span>💬 Suporte</span>
+                      <span className="text-xs opacity-75">✕</span>
+                    </div>
+                    <div className="p-3 bg-muted/30 space-y-2 min-h-[120px]">
+                      <div className="flex">
+                        <div className="bg-background rounded-xl px-3 py-2 text-xs shadow-sm max-w-[80%]">
+                          {settings.welcome_message || "Olá!"}
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <div className="rounded-xl px-3 py-2 text-xs text-white max-w-[80%]" style={{ background: settings.theme_color }}>
+                          Preciso de ajuda
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-2 border-t flex gap-1">
+                      <div className="flex-1 border rounded-full px-3 py-1 text-xs text-muted-foreground">Digite...</div>
+                      <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs" style={{ background: settings.theme_color }}>➤</div>
+                    </div>
+                  </div>
+                  {/* Bubble */}
+                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-white text-lg shadow-lg cursor-default" style={{ background: settings.theme_color }}>💬</div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>
