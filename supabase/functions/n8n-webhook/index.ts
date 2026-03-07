@@ -23,22 +23,29 @@ serve(async (req) => {
       throw new Error("tenant_id é obrigatório");
     }
 
-    // Verificar API Key se configurado
+    // ALWAYS require API key - no unauthenticated access
+    const providedKey = req.headers.get("x-n8n-api-key");
+    if (!providedKey) {
+      return new Response(JSON.stringify({ error: "API Key obrigatória no header x-n8n-api-key" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Verify API Key AND that it belongs to the specified tenant
     const { data: n8nConfig } = await supabase
       .from("n8n_configs")
-      .select("api_key, is_active")
+      .select("api_key, is_active, tenant_id")
       .eq("tenant_id", tenant_id)
+      .eq("is_active", true)
       .maybeSingle();
 
-    if (n8nConfig?.api_key) {
-      const providedKey = req.headers.get("x-n8n-api-key");
-      if (providedKey !== n8nConfig.api_key) {
-        console.warn("N8N Webhook: API Key inválida");
-        return new Response(JSON.stringify({ error: "API Key inválida" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    if (!n8nConfig || n8nConfig.api_key !== providedKey) {
+      console.warn("N8N Webhook: API Key inválida ou tenant_id não corresponde");
+      return new Response(JSON.stringify({ error: "API Key inválida para este tenant" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     switch (event) {
