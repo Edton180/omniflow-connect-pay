@@ -278,6 +278,11 @@ export const ja = {
     backup: 'バックアップ/復元',
     theme: 'テーマ',
     shortcuts: 'ショートカット',
+    serviceOrders: 'サービスオーダー',
+    salesFunnel: '販売ファネル',
+    calendar: 'カレンダー',
+    products: '商品',
+    fiscalReports: '税務レポート',
   },
   channels: {
     title: 'サービスチャネル',

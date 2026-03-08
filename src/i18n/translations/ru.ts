@@ -208,6 +208,11 @@ export const ru = {
     backup: 'Резервное копирование',
     theme: 'Тема',
     shortcuts: 'Горячие клавиши',
+    serviceOrders: 'Заказы на обслуживание',
+    salesFunnel: 'Воронка продаж',
+    calendar: 'Календарь',
+    products: 'Товары',
+    fiscalReports: 'Налоговые отчёты',
   },
   channels: {
     title: 'Каналы обслуживания',

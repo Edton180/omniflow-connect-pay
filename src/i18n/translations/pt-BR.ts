@@ -341,6 +341,9 @@ export const ptBR = {
     salesFunnel: 'Funil de Vendas',
     calendar: 'Agenda',
     products: 'Produtos',
+    fiscalReports: 'Relatórios Fiscais',
+    allServiceOrders: 'Todas Ordens de Serviço',
+    allProducts: 'Todos Produtos',
   },
   channels: {
     title: 'Canais de Atendimento',

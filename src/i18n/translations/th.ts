@@ -214,6 +214,11 @@ export const th = {
     backup: 'สำรอง/กู้คืน',
     theme: 'ธีม',
     shortcuts: 'ทางลัด',
+    serviceOrders: 'ใบสั่งบริการ',
+    salesFunnel: 'ช่องทางการขาย',
+    calendar: 'ปฏิทิน',
+    products: 'สินค้า',
+    fiscalReports: 'รายงานภาษี',
   },
   channels: {
     title: 'ช่องทางบริการ',

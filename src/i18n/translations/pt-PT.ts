@@ -208,6 +208,13 @@ export const ptPT = {
     backup: 'Backup/Restauro',
     theme: 'Tema',
     shortcuts: 'Atalhos',
+    serviceOrders: 'Ordens de Serviço',
+    salesFunnel: 'Funil de Vendas',
+    calendar: 'Agenda',
+    products: 'Produtos',
+    fiscalReports: 'Relatórios Fiscais',
+    allServiceOrders: 'Todas as Ordens',
+    allProducts: 'Todos os Produtos',
   },
   channels: {
     title: 'Canais de Atendimento',

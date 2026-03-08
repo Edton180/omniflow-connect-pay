@@ -324,6 +324,9 @@ export const en = {
     salesFunnel: 'Sales Funnel',
     calendar: 'Calendar',
     products: 'Products',
+    fiscalReports: 'Fiscal Reports',
+    allServiceOrders: 'All Service Orders',
+    allProducts: 'All Products',
   },
   channels: {
     title: 'Service Channels',

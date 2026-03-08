@@ -214,6 +214,11 @@ export const fi = {
     backup: 'Varmuuskopiointi/Palautus',
     theme: 'Teema',
     shortcuts: 'Pikakuvakkeet',
+    serviceOrders: 'Palvelutilaukset',
+    salesFunnel: 'Myyntisuppilo',
+    calendar: 'Kalenteri',
+    products: 'Tuotteet',
+    fiscalReports: 'Verotusraportit',
   },
   channels: {
     title: 'Palvelukanavat',

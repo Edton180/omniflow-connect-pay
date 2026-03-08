@@ -214,6 +214,11 @@ export const nl = {
     backup: 'Backup/Herstel',
     theme: 'Thema',
     shortcuts: 'Sneltoetsen',
+    serviceOrders: 'Serviceorders',
+    salesFunnel: 'Verkooptrechter',
+    calendar: 'Agenda',
+    products: 'Producten',
+    fiscalReports: 'Fiscale Rapporten',
   },
   channels: {
     title: 'Servicekanalen',

@@ -214,6 +214,11 @@ export const he = {
     backup: 'גיבוי/שחזור',
     theme: 'ערכת נושא',
     shortcuts: 'קיצורי דרך',
+    serviceOrders: 'הזמנות שירות',
+    salesFunnel: 'משפך מכירות',
+    calendar: 'יומן',
+    products: 'מוצרים',
+    fiscalReports: 'דוחות מס',
   },
   channels: {
     title: 'ערוצי שירות',

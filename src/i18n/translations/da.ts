@@ -214,6 +214,11 @@ export const da = {
     backup: 'Backup/Gendannelse',
     theme: 'Tema',
     shortcuts: 'Genveje',
+    serviceOrders: 'Serviceordrer',
+    salesFunnel: 'Salgstragt',
+    calendar: 'Kalender',
+    products: 'Produkter',
+    fiscalReports: 'Skatterapporter',
   },
   channels: {
     title: 'Servicekanaler',

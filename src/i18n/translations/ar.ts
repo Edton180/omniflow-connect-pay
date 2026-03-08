@@ -208,6 +208,11 @@ export const ar = {
     backup: 'النسخ الاحتياطي/الاستعادة',
     theme: 'السمة',
     shortcuts: 'الاختصارات',
+    serviceOrders: 'أوامر الخدمة',
+    salesFunnel: 'قمع المبيعات',
+    calendar: 'التقويم',
+    products: 'المنتجات',
+    fiscalReports: 'التقارير المالية',
   },
   channels: {
     title: 'قنوات الخدمة',

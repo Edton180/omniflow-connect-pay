@@ -14,12 +14,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit } from "lucide-react";
 import { format } from "date-fns";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 interface ServiceOrderItem {
   description: string;
@@ -64,6 +65,13 @@ export default function ServiceOrders() {
   const [closingBalanceReal, setClosingBalanceReal] = useState(0);
   const [showCashDashboard, setShowCashDashboard] = useState(false);
 
+  // New states
+  const [newContactDialog, setNewContactDialog] = useState(false);
+  const [newContactData, setNewContactData] = useState({ name: "", phone: "", email: "", cpf_cnpj: "" });
+  const [closedRegistersDialog, setClosedRegistersDialog] = useState(false);
+  const [selectedClosedRegister, setSelectedClosedRegister] = useState<any>(null);
+  const [cashReceived, setCashReceived] = useState(0);
+
   // PDV Form State
   const [formData, setFormData] = useState({
     title: "", description: "", status: "open", priority: "medium",
@@ -77,14 +85,16 @@ export default function ServiceOrders() {
   const barcodeTimeout = useRef<NodeJS.Timeout>();
 
   const paymentMethods = [
-    { value: "pix", label: "PIX" },
-    { value: "credit_card", label: t("serviceOrders.creditCard") || "Cartão de Crédito" },
-    { value: "debit_card", label: t("serviceOrders.debitCard") || "Cartão de Débito" },
-    { value: "cash", label: t("serviceOrders.cash") || "Dinheiro" },
-    { value: "transfer", label: t("serviceOrders.transfer") || "Transferência" },
-    { value: "payment_link", label: t("serviceOrders.paymentLink") || "Link de Pagamento" },
-    { value: "credit_installments", label: t("serviceOrders.creditInstallments") || "Crédito Parcelado" },
-    { value: "internal_credit", label: t("serviceOrders.internalCredit") || "Crédito Interno" },
+    { value: "pix_gateway", label: "PIX (Gateway)", icon: "💳" },
+    { value: "pix_manual", label: "PIX (Manual)", icon: "📱" },
+    { value: "credit_card", label: t("serviceOrders.creditCard") || "Cartão Crédito", icon: "💳" },
+    { value: "debit_card", label: t("serviceOrders.debitCard") || "Cartão Débito", icon: "💳" },
+    { value: "cash", label: t("serviceOrders.cash") || "Dinheiro", icon: "💵" },
+    { value: "carne", label: "Carnê", icon: "📋" },
+    { value: "boleto", label: "Boleto", icon: "📄" },
+    { value: "transfer", label: t("serviceOrders.transfer") || "Transferência", icon: "🏦" },
+    { value: "credit_installments", label: t("serviceOrders.creditInstallments") || "Crédito Parcelado", icon: "💳" },
+    { value: "internal_credit", label: t("serviceOrders.internalCredit") || "Crédito Interno", icon: "🏷️" },
   ];
 
   const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string }> = {
@@ -121,7 +131,6 @@ export default function ServiceOrders() {
     enabled: !!tenantId,
   });
 
-  // Auto-select first store
   useEffect(() => {
     if (stores.length > 0 && !selectedStoreId) setSelectedStoreId(stores[0].id);
   }, [stores, selectedStoreId]);
@@ -150,7 +159,7 @@ export default function ServiceOrders() {
     queryKey: ["service_orders", tenantId, currentCashRegister?.id],
     queryFn: async () => {
       if (!tenantId) return [];
-      let query = supabase.from("service_orders").select("*, contacts(name, phone)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
+      let query = supabase.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
       if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
       const { data, error } = await query;
       if (error) throw error;
@@ -169,11 +178,11 @@ export default function ServiceOrders() {
     enabled: !!tenantId,
   });
 
-  const { data: contacts = [] } = useQuery({
+  const { data: contacts = [], refetch: refetchContacts } = useQuery({
     queryKey: ["contacts_pdv", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("contacts").select("id, name, phone").eq("tenant_id", tenantId).order("name").limit(100);
+      const { data } = await supabase.from("contacts").select("id, name, phone").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -197,6 +206,17 @@ export default function ServiceOrders() {
       return data;
     },
     enabled: !!tenantId,
+  });
+
+  // Closed cash registers query
+  const { data: closedRegisters = [] } = useQuery({
+    queryKey: ["closed_cash_registers", selectedStoreId],
+    queryFn: async () => {
+      if (!selectedStoreId) return [];
+      const { data } = await supabase.from("cash_registers").select("*, opened_by_profile:profiles!cash_registers_opened_by_fkey(full_name), closed_by_profile:profiles!cash_registers_closed_by_fkey(full_name)").eq("store_id", selectedStoreId).eq("status", "closed").order("closed_at", { ascending: false }).limit(50);
+      return data || [];
+    },
+    enabled: !!selectedStoreId && closedRegistersDialog,
   });
 
   // ========== CASH REGISTER MUTATIONS ==========
@@ -263,6 +283,30 @@ export default function ServiceOrders() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
+  // New contact mutation
+  const newContactMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId || !newContactData.name) throw new Error("Nome é obrigatório");
+      const { data, error } = await supabase.from("contacts").insert({
+        tenant_id: tenantId,
+        name: newContactData.name,
+        phone: newContactData.phone || null,
+        email: newContactData.email || null,
+        metadata: newContactData.cpf_cnpj ? { cpf_cnpj: newContactData.cpf_cnpj } : {},
+      }).select("id").single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      toast({ title: "Cliente cadastrado!", description: `${newContactData.name} adicionado com sucesso.` });
+      setSelectedContactId(data.id);
+      setNewContactDialog(false);
+      setNewContactData({ name: "", phone: "", email: "", cpf_cnpj: "" });
+      refetchContacts();
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
   // ========== BARCODE ==========
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -289,7 +333,6 @@ export default function ServiceOrders() {
     else toast({ title: t("common.error"), description: "Produto não encontrado", variant: "destructive" });
   };
 
-  // Shortcuts
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -308,7 +351,7 @@ export default function ServiceOrders() {
       return;
     }
     if (userPermissions && !userPermissions.can_create_sale) {
-      toast({ title: t("common.unauthorized"), variant: "destructive" });
+      toast({ title: "Sem permissão", description: "Você não tem permissão para criar vendas.", variant: "destructive" });
       return;
     }
     resetForm();
@@ -323,7 +366,7 @@ export default function ServiceOrders() {
       due_date: new Date().toISOString().split('T')[0], notes: "",
       equipment: "", defect_reported: "", checklist: [],
     });
-    setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null);
+    setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0);
   };
 
   const addItem = (product?: any) => {
@@ -350,7 +393,12 @@ export default function ServiceOrders() {
   const addPayment = (method: string) => {
     const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
     if (remaining <= 0) return;
-    setPayments([...payments, { method, amount: remaining, installments: 1 }]);
+    const installments = (method === "credit_card" || method === "credit_installments") ? 1 : undefined;
+    setPayments([...payments, { method, amount: remaining, installments }]);
+  };
+
+  const updatePayment = (index: number, field: string, value: any) => {
+    setPayments(prev => prev.map((p, i) => i === index ? { ...p, [field]: value } : p));
   };
 
   const removePayment = (index: number) => setPayments(payments.filter((_, i) => i !== index));
@@ -361,7 +409,11 @@ export default function ServiceOrders() {
   const remaining = Math.max(0, total - totalPaid);
   const paymentStatus = totalPaid >= total ? "paid" : totalPaid > 0 ? "partially_paid" : "pending";
 
-  // ========== SAVE MUTATION (FIX: no JSON.stringify for jsonb) ==========
+  // Cash change calculation
+  const cashPayment = payments.find(p => p.method === "cash");
+  const cashChange = cashPayment && cashReceived > 0 ? cashReceived - cashPayment.amount : 0;
+
+  // ========== SAVE MUTATION ==========
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
@@ -375,12 +427,12 @@ export default function ServiceOrders() {
         notes: formData.notes,
         equipment: formData.equipment,
         defect_reported: formData.defect_reported,
-        checklist: formData.checklist, // NO JSON.stringify - jsonb column
+        checklist: formData.checklist,
         contact_id: selectedContactId,
         total_value: total,
         discount_value: discount,
         payment_status: paymentStatus,
-        payment_details: payments, // NO JSON.stringify - jsonb column
+        payment_details: payments,
         payment_method: payments.length === 1 ? payments[0].method : (payments.length > 1 ? "split" : null),
         installments: payments.length === 1 ? payments[0].installments : 1,
         store_id: selectedStoreId || null,
@@ -430,12 +482,42 @@ export default function ServiceOrders() {
     return acc;
   }, {});
 
+  // Sales by seller
+  const sellerBreakdown = orders.reduce((acc: Record<string, { name: string; total: number; count: number }>, o: any) => {
+    const sellerId = o.created_by || "unknown";
+    const sellerName = (o as any).profiles?.full_name || "Sem vendedor";
+    if (!acc[sellerId]) acc[sellerId] = { name: sellerName, total: 0, count: 0 };
+    acc[sellerId].total += Number(o.total_value) || 0;
+    acc[sellerId].count += 1;
+    return acc;
+  }, {});
+  const sellerChartData = Object.values(sellerBreakdown).map(s => ({ name: s.name, value: s.total, count: s.count }));
+
   const currentStore = stores.find((s: any) => s.id === selectedStoreId);
+
+  // Export closed register CSV
+  const exportClosedRegisterCSV = (register: any) => {
+    const rows = [
+      `Caixa,${register.id}`,
+      `Loja,${currentStore?.name || ""}`,
+      `Aberto por,${register.opened_by_profile?.full_name || ""}`,
+      `Aberto em,${register.opened_at ? format(new Date(register.opened_at), "dd/MM/yyyy HH:mm") : ""}`,
+      `Fechado por,${register.closed_by_profile?.full_name || ""}`,
+      `Fechado em,${register.closed_at ? format(new Date(register.closed_at), "dd/MM/yyyy HH:mm") : ""}`,
+      `Saldo Inicial,${Number(register.opening_balance).toFixed(2)}`,
+      `Saldo Esperado,${Number(register.expected_balance || 0).toFixed(2)}`,
+      `Saldo Real,${Number(register.closing_balance || 0).toFixed(2)}`,
+      `Diferença,${Number(register.difference || 0).toFixed(2)}`,
+    ].join("\n");
+    const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `caixa-${format(new Date(register.closed_at || new Date()), "yyyy-MM-dd")}.csv`; a.click();
+  };
 
   return (
     <AppLayout>
       <div className="h-[calc(100vh-4rem)] flex flex-col">
-        {/* Header Bar - Professional PDV style */}
+        {/* Header Bar */}
         <div className="flex items-center justify-between p-3 border-b bg-card gap-2 flex-wrap">
           <div className="flex items-center gap-3">
             <h1 className="text-lg font-bold flex items-center gap-2">
@@ -460,7 +542,7 @@ export default function ServiceOrders() {
           </div>
           
           {/* Cash register status */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {currentCashRegister ? (
               <>
                 <Badge className="bg-green-600 text-white gap-1"><Unlock className="h-3 w-3" /> Caixa Aberto</Badge>
@@ -476,14 +558,22 @@ export default function ServiceOrders() {
                 <Button size="sm" variant="outline" onClick={() => setShowCashDashboard(!showCashDashboard)}>
                   <PieChart className="h-3 w-3 mr-1" /> Resumo
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => setClosedRegistersDialog(true)}>
+                  <History className="h-3 w-3 mr-1" /> Histórico
+                </Button>
                 <Button size="sm" variant="destructive" onClick={() => setCloseCashDialog(true)}>
                   <Lock className="h-3 w-3 mr-1" /> Fechar Caixa
                 </Button>
               </>
             ) : (
-              <Button size="sm" onClick={() => selectedStoreId ? setOpenCashDialog(true) : toast({ title: "Selecione uma loja primeiro", variant: "destructive" })}>
-                <Unlock className="h-3 w-3 mr-1" /> Abrir Caixa
-              </Button>
+              <>
+                <Button size="sm" onClick={() => selectedStoreId ? setOpenCashDialog(true) : toast({ title: "Selecione uma loja primeiro", variant: "destructive" })}>
+                  <Unlock className="h-3 w-3 mr-1" /> Abrir Caixa
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setClosedRegistersDialog(true)}>
+                  <History className="h-3 w-3 mr-1" /> Histórico
+                </Button>
+              </>
             )}
           </div>
           
@@ -516,16 +606,53 @@ export default function ServiceOrders() {
               <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {(Number(currentCashRegister.opening_balance) + salesToday + movementsNet).toFixed(2)}</div><div className="text-xs text-muted-foreground">Saldo Esperado</div></CardContent></Card>
               <Card><CardContent className="p-3"><div className="text-xs space-y-1">
                 {Object.entries(paymentBreakdown).map(([k, v]) => (
-                  <div key={k} className="flex justify-between"><span className="capitalize">{k}</span><span className="font-medium">R$ {Number(v).toFixed(2)}</span></div>
+                  <div key={k} className="flex justify-between"><span className="capitalize">{paymentMethods.find(m => m.value === k)?.label || k}</span><span className="font-medium">R$ {Number(v).toFixed(2)}</span></div>
                 ))}
               </div></CardContent></Card>
             </div>
+
+            {/* Seller chart */}
+            {sellerChartData.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <Card>
+                  <CardHeader className="p-3 pb-1"><CardTitle className="text-sm">Vendas por Vendedor</CardTitle></CardHeader>
+                  <CardContent className="p-3 h-48">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={sellerChartData}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="name" fontSize={10} />
+                        <YAxis fontSize={10} />
+                        <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                        <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="p-3 pb-1"><CardTitle className="text-sm">Detalhes por Vendedor</CardTitle></CardHeader>
+                  <CardContent className="p-3">
+                    <div className="space-y-2">
+                      {sellerChartData.map((s, i) => (
+                        <div key={i} className="flex justify-between items-center p-2 rounded bg-muted/50">
+                          <div>
+                            <span className="font-medium text-sm">{s.name}</span>
+                            <span className="text-xs text-muted-foreground ml-2">({s.count} vendas)</span>
+                          </div>
+                          <span className="font-bold text-sm text-primary">R$ {s.value.toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
             {cashMovements.length > 0 && (
               <div className="text-sm space-y-1">
                 <h4 className="font-medium text-xs text-muted-foreground uppercase">Movimentações</h4>
                 {cashMovements.slice(0, 5).map((m: any) => (
                   <div key={m.id} className="flex justify-between items-center text-xs p-1 rounded bg-card">
-                    <span><Badge variant="outline" className={m.type === "withdrawal" ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>{m.type === "withdrawal" ? "Sangria" : "Suprimento"}</Badge> {m.reason}</span>
+                    <span><Badge variant="outline" className={m.type === "withdrawal" ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>{m.type === "withdrawal" ? "Sangria" : "Suprimento"}</Badge> {m.reason} <span className="text-muted-foreground">— {(m as any).profiles?.full_name}</span></span>
                     <span className="font-medium">R$ {Number(m.amount).toFixed(2)}</span>
                   </div>
                 ))}
@@ -667,7 +794,7 @@ export default function ServiceOrders() {
 
             {/* Center: Items + Details */}
             <div className="flex-1 flex flex-col border-r">
-              <div className="p-3 border-b flex justify-between items-center bg-card">
+              <div className="p-3 border-b flex justify-between items-center bg-card gap-2">
                 <div>
                   <h2 className="font-bold">{formData.title}</h2>
                   <div className="text-xs text-muted-foreground flex gap-2 items-center">
@@ -675,10 +802,15 @@ export default function ServiceOrders() {
                     <span>{format(new Date(), "dd/MM/yyyy HH:mm")}</span>
                   </div>
                 </div>
-                <Select value={selectedContactId || ""} onValueChange={setSelectedContactId}>
-                  <SelectTrigger className="w-[180px] h-8"><SelectValue placeholder="Cliente" /></SelectTrigger>
-                  <SelectContent>{contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                </Select>
+                <div className="flex items-center gap-1">
+                  <Select value={selectedContactId || ""} onValueChange={setSelectedContactId}>
+                    <SelectTrigger className="w-[160px] h-8"><SelectValue placeholder="Cliente" /></SelectTrigger>
+                    <SelectContent>{contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => setNewContactDialog(true)} title="Novo Cliente">
+                    <UserPlus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
 
               <Tabs defaultValue="items" className="flex-1 flex flex-col">
@@ -732,7 +864,7 @@ export default function ServiceOrders() {
             </div>
 
             {/* Right: Payment */}
-            <div className="w-full md:w-[25%] flex flex-col bg-muted/10">
+            <div className="w-full md:w-[28%] flex flex-col bg-muted/10">
               <div className="p-3 border-b bg-card">
                 <h3 className="font-semibold flex items-center gap-2 text-sm"><DollarSign className="h-4 w-4" /> Pagamento</h3>
               </div>
@@ -747,26 +879,56 @@ export default function ServiceOrders() {
                 </div>
 
                 <div className="space-y-2 pt-3 border-t">
-                  <Label className="text-xs">Formas de Pagamento</Label>
+                  <Label className="text-xs font-semibold">Formas de Pagamento</Label>
                   {payments.map((p, idx) => (
-                    <div key={idx} className="p-2 bg-card border rounded flex justify-between items-center">
-                      <div>
-                        <div className="text-xs font-medium">{paymentMethods.find(m => m.value === p.method)?.label}</div>
-                        {p.installments && p.installments > 1 && <div className="text-xs text-muted-foreground">{p.installments}x</div>}
+                    <div key={idx} className="p-2 bg-card border rounded space-y-1">
+                      <div className="flex justify-between items-center">
+                        <div className="text-xs font-medium">{paymentMethods.find(m => m.value === p.method)?.label || p.method}</div>
+                        <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <span className="text-sm">R$ {p.amount.toFixed(2)}</span>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
+                      <div className="flex items-center gap-2">
+                        <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
+                        {(p.method === "credit_card" || p.method === "credit_installments") && (
+                          <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
+                            <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {[1,2,3,4,5,6,7,8,9,10,11,12].map(n => (
+                                <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                       </div>
+                      {p.method === "cash" && (
+                        <div className="space-y-1 pt-1">
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs whitespace-nowrap">Recebido:</Label>
+                            <Input type="number" className="h-7 text-sm" value={cashReceived} onChange={(e) => setCashReceived(Number(e.target.value))} min="0" step="0.01" />
+                          </div>
+                          {cashReceived > 0 && (
+                            <div className={`text-xs font-bold ${cashReceived >= p.amount ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                              Troco: R$ {Math.max(0, cashReceived - p.amount).toFixed(2)}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {(p.method === "credit_card" || p.method === "credit_installments") && p.installments && p.installments > 1 && (
+                        <div className="text-xs text-muted-foreground">
+                          {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
+                        </div>
+                      )}
                     </div>
                   ))}
                   {remaining > 0 && (
                     <div className="space-y-1 p-2 border border-dashed rounded bg-background">
-                      <div className="text-xs text-muted-foreground">Restante: R$ {remaining.toFixed(2)}</div>
-                      <Select onValueChange={(v) => addPayment(v)}>
-                        <SelectTrigger className="h-8"><SelectValue placeholder="Adicionar forma" /></SelectTrigger>
-                        <SelectContent>{paymentMethods.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <div className="text-xs text-muted-foreground font-medium">Restante: R$ {remaining.toFixed(2)}</div>
+                      <div className="grid grid-cols-2 gap-1">
+                        {paymentMethods.map(m => (
+                          <Button key={m.value} variant="outline" size="sm" className="text-xs h-7 justify-start" onClick={() => addPayment(m.value)}>
+                            <span className="mr-1">{m.icon}</span> {m.label}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -783,7 +945,7 @@ export default function ServiceOrders() {
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom</Button>
                     <Button variant="destructive" size="sm" className="text-xs" onClick={async () => {
                       if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
-                        toast({ title: t("common.unauthorized"), variant: "destructive" }); return;
+                        toast({ title: "Sem permissão", variant: "destructive" }); return;
                       }
                       if (!confirm("Deseja realmente excluir esta OS/Venda?")) return;
                       try {
@@ -801,6 +963,69 @@ export default function ServiceOrders() {
               </div>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== NEW CONTACT DIALOG ========== */}
+      <Dialog open={newContactDialog} onOpenChange={setNewContactDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle><UserPlus className="h-5 w-5 inline mr-2" />Novo Cliente</DialogTitle><DialogDescription>Cadastre um novo cliente para esta venda</DialogDescription></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1"><Label>Nome *</Label><Input value={newContactData.name} onChange={(e) => setNewContactData({ ...newContactData, name: e.target.value })} placeholder="Nome completo" /></div>
+            <div className="space-y-1"><Label>Telefone</Label><Input value={newContactData.phone} onChange={(e) => setNewContactData({ ...newContactData, phone: e.target.value })} placeholder="(11) 99999-9999" /></div>
+            <div className="space-y-1"><Label>CPF/CNPJ</Label><Input value={newContactData.cpf_cnpj} onChange={(e) => setNewContactData({ ...newContactData, cpf_cnpj: e.target.value })} placeholder="000.000.000-00" /></div>
+            <div className="space-y-1"><Label>E-mail</Label><Input type="email" value={newContactData.email} onChange={(e) => setNewContactData({ ...newContactData, email: e.target.value })} placeholder="email@exemplo.com" /></div>
+            <Button className="w-full" onClick={() => newContactMutation.mutate()} disabled={newContactMutation.isPending || !newContactData.name}>
+              {newContactMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Cadastrar Cliente
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== CLOSED REGISTERS HISTORY ========== */}
+      <Dialog open={closedRegistersDialog} onOpenChange={setClosedRegistersDialog}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle><History className="h-5 w-5 inline mr-2" />Histórico de Caixas Fechados</DialogTitle><DialogDescription>{currentStore?.name || "Loja"}</DialogDescription></DialogHeader>
+          {closedRegisters.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">Nenhum caixa fechado encontrado.</p>
+          ) : selectedClosedRegister ? (
+            <div className="space-y-4">
+              <Button variant="ghost" size="sm" onClick={() => setSelectedClosedRegister(null)}>← Voltar</Button>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Aberto por</span><span className="font-medium">{selectedClosedRegister.opened_by_profile?.full_name || "—"}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Data Abertura</span><span className="font-medium">{selectedClosedRegister.opened_at ? format(new Date(selectedClosedRegister.opened_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Fechado por</span><span className="font-medium">{selectedClosedRegister.closed_by_profile?.full_name || "—"}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Data Fechamento</span><span className="font-medium">{selectedClosedRegister.closed_at ? format(new Date(selectedClosedRegister.closed_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Inicial</span><span className="font-bold">R$ {Number(selectedClosedRegister.opening_balance).toFixed(2)}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Esperado</span><span className="font-bold">R$ {Number(selectedClosedRegister.expected_balance || 0).toFixed(2)}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Real</span><span className="font-bold">R$ {Number(selectedClosedRegister.closing_balance || 0).toFixed(2)}</span></div>
+                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Diferença</span><span className={`font-bold ${Number(selectedClosedRegister.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {Number(selectedClosedRegister.difference || 0).toFixed(2)}</span></div>
+              </div>
+              <Button variant="outline" onClick={() => exportClosedRegisterCSV(selectedClosedRegister)}>
+                <Download className="h-4 w-4 mr-2" /> Exportar CSV
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {closedRegisters.map((reg: any) => (
+                <div key={reg.id} className="p-3 border rounded-lg hover:bg-muted/50 cursor-pointer flex justify-between items-center" onClick={() => setSelectedClosedRegister(reg)}>
+                  <div>
+                    <div className="font-medium text-sm">{reg.opened_at ? format(new Date(reg.opened_at), "dd/MM/yyyy") : "—"}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {reg.opened_at ? format(new Date(reg.opened_at), "HH:mm") : ""} → {reg.closed_at ? format(new Date(reg.closed_at), "HH:mm") : ""}
+                      {" — "}{reg.opened_by_profile?.full_name || ""}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-sm">R$ {Number(reg.closing_balance || 0).toFixed(2)}</div>
+                    <div className={`text-xs ${Number(reg.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                      Dif: R$ {Number(reg.difference || 0).toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -832,9 +1057,17 @@ export default function ServiceOrders() {
               <div className="border-t pt-3 space-y-2">
                 <h4 className="font-medium text-sm">Vendas por Forma de Pagamento</h4>
                 {Object.entries(paymentBreakdown).map(([k, v]) => (
-                  <div key={k} className="flex justify-between text-sm"><span className="capitalize">{k}</span><span>R$ {Number(v).toFixed(2)}</span></div>
+                  <div key={k} className="flex justify-between text-sm"><span>{paymentMethods.find(m => m.value === k)?.label || k}</span><span>R$ {Number(v).toFixed(2)}</span></div>
                 ))}
               </div>
+              {sellerChartData.length > 0 && (
+                <div className="border-t pt-3 space-y-2">
+                  <h4 className="font-medium text-sm">Vendas por Vendedor</h4>
+                  {sellerChartData.map((s, i) => (
+                    <div key={i} className="flex justify-between text-sm"><span>{s.name} ({s.count})</span><span className="font-bold">R$ {s.value.toFixed(2)}</span></div>
+                  ))}
+                </div>
+              )}
               <div className="space-y-2 border-t pt-3">
                 <Label>Saldo Real Conferido (R$)</Label>
                 <Input type="number" value={closingBalanceReal} onChange={(e) => setClosingBalanceReal(Number(e.target.value))} min="0" step="0.01" />

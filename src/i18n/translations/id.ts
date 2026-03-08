@@ -214,6 +214,11 @@ export const id = {
     backup: 'Cadangan/Pemulihan',
     theme: 'Tema',
     shortcuts: 'Pintasan',
+    serviceOrders: 'Pesanan Layanan',
+    salesFunnel: 'Corong Penjualan',
+    calendar: 'Kalender',
+    products: 'Produk',
+    fiscalReports: 'Laporan Pajak',
   },
   channels: {
     title: 'Saluran Layanan',

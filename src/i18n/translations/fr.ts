@@ -278,6 +278,13 @@ export const fr = {
     backup: 'Sauvegarde/Restauration',
     theme: 'Thème',
     shortcuts: 'Raccourcis',
+    serviceOrders: 'Ordres de Service',
+    salesFunnel: 'Entonnoir de Ventes',
+    calendar: 'Agenda',
+    products: 'Produits',
+    fiscalReports: 'Rapports Fiscaux',
+    allServiceOrders: 'Tous les Ordres',
+    allProducts: 'Tous les Produits',
   },
   channels: {
     title: 'Canaux de service',

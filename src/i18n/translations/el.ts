@@ -214,6 +214,11 @@ export const el = {
     backup: 'Αντίγραφο/Επαναφορά',
     theme: 'Θέμα',
     shortcuts: 'Συντομεύσεις',
+    serviceOrders: 'Παραγγελίες Υπηρεσιών',
+    salesFunnel: 'Χοάνη Πωλήσεων',
+    calendar: 'Ημερολόγιο',
+    products: 'Προϊόντα',
+    fiscalReports: 'Φορολογικές Αναφορές',
   },
   channels: {
     title: 'Κανάλια εξυπηρέτησης',
