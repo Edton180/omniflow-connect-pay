@@ -1,64 +1,43 @@
 
-# OmniFlow v9.0 - Status Final
 
-## Implementado ✅
+# Email Channel Backend Implementation
 
-### PDV Profissional
-- ✅ Fix JSON.stringify em colunas jsonb (checklist, payment_details)
-- ✅ Tabelas: stores, store_users, cash_registers, cash_movements, store_inventory
-- ✅ Fluxo de caixa: abrir/fechar com saldo inicial e conferência
-- ✅ Sangrias e suprimentos com registro de motivo
-- ✅ Dashboard do caixa (vendas do dia, por forma de pagamento, movimentações)
-- ✅ Seleção de loja no PDV
-- ✅ Criação automática de loja se nenhuma existe
-- ✅ Delete de OS/Venda com verificação de permissão
-- ✅ Edição de OS existente
-- ✅ 3 painéis: Catálogo, Itens, Pagamento
-- ✅ Barcode scanner via teclado
-- ✅ Split payment (múltiplas formas)
+## Current State
+- **UI exists**: `ChannelList.tsx` has full IMAP/SMTP config fields (lines 729-811) for creating email channels
+- **No backend**: No `send-email-message` or `email-webhook` edge functions exist
+- **MessageTester broken for email**: Falls to `default` case throwing "Tipo de canal não suportado"
+- **Validation supports it**: `_shared/validation.ts` already lists `"email"` as valid channel type
 
-### Cupom Fiscal/Não Fiscal
-- ✅ NFC-e com logo, razão social, CNPJ, IE, endereço
-- ✅ Itens com código, descrição, UN, qtd, valor
-- ✅ Formas de pagamento com códigos SAT/NFC-e
-- ✅ Tributos (Lei 12.741) - federal, estadual, municipal
-- ✅ QR Code real com biblioteca qrcode
-- ✅ Chave de acesso formatada
-- ✅ Recibo não fiscal com assinatura do cliente
+## Implementation Plan
 
-### Estoque por Loja
-- ✅ Aba "Estoque por Loja" no ProductCatalog
-- ✅ Tabela cruzada produto x loja com quantidades
-- ✅ Transferência entre lojas (dialog com origem/destino/quantidade)
-- ✅ Alerta de estoque mínimo visual
+### 1. Create `send-email-message` Edge Function
+**File**: `supabase/functions/send-email-message/index.ts`
+- Read SMTP config from the channel's `config` JSON (smtp_host, smtp_port, email, password)
+- Use Deno's `npm:nodemailer` to send emails via tenant's SMTP server
+- Accept: `channelId`, `to`, `subject`, `message`, optional `html`
+- Save sent message to `messages` table with `channel = 'email'`
+- Register in `config.toml` with `verify_jwt = true`
 
-### Relatórios Fiscais
-- ✅ Filtro por período (hoje, 7d, mês, customizado)
-- ✅ Filtro por loja
-- ✅ KPIs: faturamento, ticket médio, total vendas, impostos
-- ✅ Gráficos: vendas por dia (barras), formas de pagamento (pizza)
-- ✅ Tabela detalhada com export CSV
-- ✅ Acessível para tenant_admin E super_admin
+### 2. Create `email-webhook` Edge Function
+**File**: `supabase/functions/email-webhook/index.ts`
+- Polling-on-demand approach (edge functions are stateless, no persistent IMAP)
+- Connects to IMAP using channel config, fetches unread messages
+- For each unread email: find or create contact by email address, create/update ticket, insert message
+- Can be triggered manually from UI or via scheduled cron
+- Register in `config.toml` with `verify_jwt = true`
 
-### Google Calendar
-- ✅ UI de configuração (Client ID / Secret)
-- ✅ Edge function google-calendar-sync (OAuth2 flow)
-- ✅ Status de conexão visual
-- ✅ Botões sincronizar/desconectar
+### 3. Update `MessageTester.tsx`
+- Add `case "email"` in the switch to call `send-email-message`
+- Add a "Subject" field visible only when channel type is `email`
+- Update label/placeholder for email recipient field
 
-### Sidebar e Rotas
-- ✅ Fiscal Reports adicionado para tenant_admin
-- ✅ Super Admin: OS globais, Produtos globais, Relatórios fiscais
-- ✅ Feature gating com useFeatureAccess
-- ✅ Todas as rotas protegidas com AuthGuard
+### 4. Update `ChannelList.tsx`
+- Add a "Test SMTP Connection" button for email channels (calls `send-email-message` with a test flag)
 
-### Branding/White Label
-- ✅ Upload de logo e favicon
-- ✅ Cores primária/secundária
-- ✅ Preview em tempo real
-- ✅ Landing Page Editor com seções customizáveis
-- ✅ SEO meta tags
+### Files to Create/Modify
+1. **Create** `supabase/functions/send-email-message/index.ts`
+2. **Create** `supabase/functions/email-webhook/index.ts`
+3. **Edit** `src/components/channels/MessageTester.tsx` — add email case + subject field
+4. **Edit** `src/components/channels/ChannelList.tsx` — minor: no changes needed (config fields already exist)
+5. **Auto** `supabase/config.toml` — register both new functions
 
-### Dark Mode
-- ✅ Badges com variantes dark: (text-green-400, etc)
-- ✅ Contraste de muted-foreground melhorado
