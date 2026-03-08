@@ -208,6 +208,11 @@ export const ko = {
     backup: '백업/복원',
     theme: '테마',
     shortcuts: '바로가기',
+    serviceOrders: '서비스 주문',
+    salesFunnel: '판매 퍼널',
+    calendar: '일정',
+    products: '상품',
+    fiscalReports: '세무 보고서',
   },
   channels: {
     title: '서비스 채널',

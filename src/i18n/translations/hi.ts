@@ -214,6 +214,11 @@ export const hi = {
     backup: 'बैकअप/रिस्टोर',
     theme: 'थीम',
     shortcuts: 'शॉर्टकट',
+    serviceOrders: 'सेवा आदेश',
+    salesFunnel: 'बिक्री फ़नल',
+    calendar: 'कैलेंडर',
+    products: 'उत्पाद',
+    fiscalReports: 'कर रिपोर्ट',
   },
   channels: {
     title: 'सेवा चैनल',

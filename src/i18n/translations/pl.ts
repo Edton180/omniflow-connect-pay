@@ -214,6 +214,11 @@ export const pl = {
     backup: 'Backup/Przywracanie',
     theme: 'Motyw',
     shortcuts: 'Skróty',
+    serviceOrders: 'Zlecenia serwisowe',
+    salesFunnel: 'Lejek sprzedaży',
+    calendar: 'Kalendarz',
+    products: 'Produkty',
+    fiscalReports: 'Raporty podatkowe',
   },
   channels: {
     title: 'Kanały obsługi',

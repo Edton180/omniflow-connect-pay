@@ -214,6 +214,11 @@ export const vi = {
     backup: 'Sao lưu/Khôi phục',
     theme: 'Chủ đề',
     shortcuts: 'Phím tắt',
+    serviceOrders: 'Đơn dịch vụ',
+    salesFunnel: 'Phễu bán hàng',
+    calendar: 'Lịch',
+    products: 'Sản phẩm',
+    fiscalReports: 'Báo cáo thuế',
   },
   channels: {
     title: 'Kênh dịch vụ',

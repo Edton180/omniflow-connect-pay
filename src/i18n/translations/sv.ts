@@ -214,6 +214,11 @@ export const sv = {
     backup: 'Backup/Återställning',
     theme: 'Tema',
     shortcuts: 'Genvägar',
+    serviceOrders: 'Serviceorder',
+    salesFunnel: 'Försäljningstratt',
+    calendar: 'Kalender',
+    products: 'Produkter',
+    fiscalReports: 'Skatterapporter',
   },
   channels: {
     title: 'Servicekanaler',

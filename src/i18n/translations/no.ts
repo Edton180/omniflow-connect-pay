@@ -214,6 +214,11 @@ export const no = {
     backup: 'Backup/Gjenoppretting',
     theme: 'Tema',
     shortcuts: 'Snarveier',
+    serviceOrders: 'Tjenesteordrer',
+    salesFunnel: 'Salgstrakt',
+    calendar: 'Kalender',
+    products: 'Produkter',
+    fiscalReports: 'Skatterapporter',
   },
   channels: {
     title: 'Servicekanaler',

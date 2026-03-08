@@ -214,6 +214,11 @@ export const cs = {
     backup: 'Záloha/Obnova',
     theme: 'Motiv',
     shortcuts: 'Zkratky',
+    serviceOrders: 'Servisní zakázky',
+    salesFunnel: 'Prodejní trychtýř',
+    calendar: 'Kalendář',
+    products: 'Produkty',
+    fiscalReports: 'Daňové zprávy',
   },
   channels: {
     title: 'Kanály podpory',

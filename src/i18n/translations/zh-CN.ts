@@ -320,6 +320,11 @@ export const zhCN = {
     backup: '备份/恢复',
     theme: '主题',
     shortcuts: '快捷键',
+    serviceOrders: '服务订单',
+    salesFunnel: '销售漏斗',
+    calendar: '日历',
+    products: '产品',
+    fiscalReports: '财务报告',
   },
   channels: {
     title: '服务渠道',

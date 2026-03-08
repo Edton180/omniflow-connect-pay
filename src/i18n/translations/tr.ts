@@ -214,6 +214,11 @@ export const tr = {
     backup: 'Yedekleme/Geri Yükleme',
     theme: 'Tema',
     shortcuts: 'Kısayollar',
+    serviceOrders: 'Servis Siparişleri',
+    salesFunnel: 'Satış Hunisi',
+    calendar: 'Takvim',
+    products: 'Ürünler',
+    fiscalReports: 'Mali Raporlar',
   },
   channels: {
     title: 'Hizmet Kanalları',
