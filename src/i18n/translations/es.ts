@@ -320,6 +320,13 @@ export const es = {
     backup: 'Backup/Restore',
     theme: 'Tema',
     shortcuts: 'Atajos',
+    serviceOrders: 'Órdenes de Servicio',
+    salesFunnel: 'Embudo de Ventas',
+    calendar: 'Agenda',
+    products: 'Productos',
+    fiscalReports: 'Informes Fiscales',
+    allServiceOrders: 'Todas las Órdenes',
+    allProducts: 'Todos los Productos',
   },
   channels: {
     title: 'Canales de Atención',
