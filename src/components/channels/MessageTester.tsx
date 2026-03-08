@@ -16,6 +16,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
   const [loading, setLoading] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [message, setMessage] = useState("");
+  const [subject, setSubject] = useState("");
 
   const handleSendTest = async (e: React.FormEvent) => {
     e.preventDefault();
