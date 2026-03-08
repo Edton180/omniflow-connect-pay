@@ -21,6 +21,9 @@ const PDV_PERMISSIONS = [
   { id: "can_view_reports", label: "Ver Relatórios", description: "Acesso a relatórios de vendas" },
   { id: "can_change_payment", label: "Alterar Pagamento", description: "Permite alterar forma de pagamento" },
   { id: "can_change_price", label: "Alterar Preço", description: "Permite alterar preços de itens" },
+  { id: "can_edit_closed_sale", label: "Editar Venda Fechada", description: "Permite editar vendas já finalizadas" },
+  { id: "can_view_cash_history", label: "Ver Histórico Caixa", description: "Acesso ao histórico de caixas fechados" },
+  { id: "can_export_reports", label: "Exportar Relatórios", description: "Permite exportar relatórios em CSV" },
 ];
 
 export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermissionsDialogProps) {
