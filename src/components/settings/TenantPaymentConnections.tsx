@@ -19,7 +19,7 @@ const SUPPORTED_GATEWAYS = [
   { value: "stripe", label: "Stripe", description: "Cartão, PIX" },
   { value: "paypal", label: "PayPal", description: "PayPal, Cartão" },
   { value: "banco_inter", label: "Banco Inter", description: "PIX, Boleto" },
-  { value: "edibank", label: "Edi Bank", description: "PIX" },
+  { value: "efi_bank", label: "EFI Bank", description: "PIX" },
 ];
 
 export function TenantPaymentConnections() {
