@@ -82,6 +82,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
       toast.success("Mensagem de teste enviada com sucesso!");
       setPhoneNumber("");
       setMessage("");
+      setSubject("");
     } catch (error: any) {
       console.error("Error sending test message:", error);
       toast.error(error.message || "Erro ao enviar mensagem de teste");
