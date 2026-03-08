@@ -60,6 +60,15 @@ export function MessageTester({ channel }: MessageTesterProps) {
             platform: channel.type,
           };
           break;
+        case "email":
+          functionName = "send-email-message";
+          body = {
+            channelId: channel.id,
+            to: phoneNumber,
+            subject: subject,
+            message: message,
+          };
+          break;
         default:
           throw new Error("Tipo de canal não suportado");
       }
