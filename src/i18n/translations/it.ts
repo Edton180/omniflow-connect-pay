@@ -278,6 +278,13 @@ export const it = {
     backup: 'Backup/Ripristino',
     theme: 'Tema',
     shortcuts: 'Scorciatoie',
+    serviceOrders: 'Ordini di Servizio',
+    salesFunnel: 'Imbuto Vendite',
+    calendar: 'Agenda',
+    products: 'Prodotti',
+    fiscalReports: 'Report Fiscali',
+    allServiceOrders: 'Tutti gli Ordini',
+    allProducts: 'Tutti i Prodotti',
   },
   channels: {
     title: 'Canali di servizio',
