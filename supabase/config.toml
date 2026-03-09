@@ -131,3 +131,12 @@ verify_jwt = false
 
 [functions.google-calendar-sync]
 verify_jwt = false
+
+[functions.send-email-message]
+verify_jwt = true
+
+[functions.email-webhook]
+verify_jwt = false
+
+[functions.send-auto-message]
+verify_jwt = true
