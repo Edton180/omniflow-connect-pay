@@ -208,15 +208,48 @@ export default function ServiceOrders() {
     enabled: !!tenantId,
   });
 
-  // Closed cash registers query
-  const { data: closedRegisters = [] } = useQuery({
-    queryKey: ["closed_cash_registers", selectedStoreId],
+  // All cash registers query (open + closed)
+  const { data: allRegisters = [], refetch: refetchAllRegisters } = useQuery({
+    queryKey: ["all_cash_registers", selectedStoreId],
     queryFn: async () => {
       if (!selectedStoreId) return [];
-      const { data } = await supabase.from("cash_registers").select("*, opened_by_profile:profiles!cash_registers_opened_by_fkey(full_name), closed_by_profile:profiles!cash_registers_closed_by_fkey(full_name)").eq("store_id", selectedStoreId).eq("status", "closed").order("closed_at", { ascending: false }).limit(50);
+      const { data } = await supabase.from("cash_registers").select("*, opened_by_profile:profiles!cash_registers_opened_by_fkey(full_name), closed_by_profile:profiles!cash_registers_closed_by_fkey(full_name)").eq("store_id", selectedStoreId).order("opened_at", { ascending: false }).limit(50);
       return data || [];
     },
     enabled: !!selectedStoreId && closedRegistersDialog,
+  });
+
+  const closedRegisters = allRegisters.filter((r: any) => r.status === "closed");
+  const openRegisters = allRegisters.filter((r: any) => r.status === "open");
+
+  // Sales for selected closed register
+  const { data: closedRegisterSales = [] } = useQuery({
+    queryKey: ["closed_register_sales", selectedClosedRegister?.id],
+    queryFn: async () => {
+      if (!selectedClosedRegister) return [];
+      const { data } = await supabase.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("cash_register_id", selectedClosedRegister.id).order("created_at", { ascending: false });
+      return data || [];
+    },
+    enabled: !!selectedClosedRegister,
+  });
+
+  // Delete cash register mutation
+  const deleteCashRegisterMutation = useMutation({
+    mutationFn: async (registerId: string) => {
+      // Delete movements first
+      await supabase.from("cash_movements").delete().eq("cash_register_id", registerId);
+      // Unlink service orders
+      await supabase.from("service_orders").update({ cash_register_id: null }).eq("cash_register_id", registerId);
+      const { error } = await supabase.from("cash_registers").delete().eq("id", registerId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: t("common.success"), description: "Caixa excluído com sucesso!" });
+      queryClient.invalidateQueries({ queryKey: ["all_cash_registers"] });
+      refetchCash();
+      setSelectedClosedRegister(null);
+    },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
   // ========== CASH REGISTER MUTATIONS ==========
