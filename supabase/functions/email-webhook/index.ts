@@ -1,5 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { IMAPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,14 +12,22 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return new Response(
+        JSON.stringify({ error: "Server configuration error" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
     const body = await req.json();
-    const { channelId, maxMessages } = body;
+    const { channelId, from, subject, text, html, messageId } = body;
 
     if (!channelId) {
       return new Response(
@@ -43,202 +50,120 @@ Deno.serve(async (req) => {
       );
     }
 
-    const config = channel.config || {};
-    const imapHost = config.imap_host;
-    const imapPort = parseInt(config.imap_port || "993", 10);
-    const email = config.email;
-    const password = config.password;
     const tenantId = channel.tenant_id;
+    const senderEmail = from;
+    const emailSubject = subject || "(Sem assunto)";
+    const emailBody = text || html || "";
 
-    if (!imapHost || !email || !password) {
+    if (!senderEmail) {
       return new Response(
-        JSON.stringify({ error: "IMAP configuration incomplete. Configure imap_host, email, and password." }),
+        JSON.stringify({ error: "Sender email (from) is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log(`📧 Fetching emails for channel ${channelId} from ${imapHost}:${imapPort}`);
+    console.log(`📧 Processing inbound email from ${senderEmail} for channel ${channelId}`);
 
-    // Since denomailer's IMAP support is limited in Deno edge functions,
-    // we use a simplified approach: connect via raw TLS and fetch headers
-    // For production, consider using a mail forwarding service with webhooks
-    
-    let fetchedCount = 0;
-    const limit = maxMessages || 20;
-    const processedEmails: any[] = [];
+    // Find or create contact
+    let contactId: string;
+    const { data: existingContact } = await supabaseAdmin
+      .from("contacts")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("email", senderEmail)
+      .maybeSingle();
 
-    try {
-      // Connect to IMAP server
-      const conn = await Deno.connectTls({
-        hostname: imapHost,
-        port: imapPort,
-      });
+    if (existingContact) {
+      contactId = existingContact.id;
+    } else {
+      const fromName = senderEmail.split("@")[0];
+      const { data: newContact, error: contactErr } = await supabaseAdmin
+        .from("contacts")
+        .insert({
+          tenant_id: tenantId,
+          name: fromName,
+          email: senderEmail,
+        })
+        .select("id")
+        .single();
 
-      const encoder = new TextEncoder();
-      const decoder = new TextDecoder();
-      const buf = new Uint8Array(8192);
-
-      // Helper to send command and read response
-      async function sendCommand(cmd: string): Promise<string> {
-        await conn.write(encoder.encode(cmd + "\r\n"));
-        const n = await conn.read(buf);
-        return n ? decoder.decode(buf.subarray(0, n)) : "";
-      }
-
-      // Read server greeting
-      await conn.read(buf);
-
-      // Login
-      const loginResp = await sendCommand(`a1 LOGIN "${email}" "${password}"`);
-      if (!loginResp.includes("OK")) {
-        conn.close();
+      if (contactErr || !newContact) {
+        console.error("Error creating contact:", contactErr);
         return new Response(
-          JSON.stringify({ error: "IMAP login failed. Check credentials.", details: loginResp }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ error: "Failed to create contact" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-
-      // Select INBOX
-      const selectResp = await sendCommand("a2 SELECT INBOX");
-      
-      // Search for unseen messages
-      const searchResp = await sendCommand("a3 SEARCH UNSEEN");
-      const searchMatch = searchResp.match(/\* SEARCH ([\d\s]+)/);
-      
-      if (searchMatch) {
-        const messageIds = searchMatch[1].trim().split(/\s+/).slice(0, limit);
-        
-        for (const msgId of messageIds) {
-          try {
-            // Fetch envelope and body
-            const fetchResp = await sendCommand(
-              `a4 FETCH ${msgId} (ENVELOPE BODY[TEXT] FLAGS)`
-            );
-
-            // Parse basic info from ENVELOPE
-            const fromMatch = fetchResp.match(/FROM \(\("?([^"]*)"?\s/);
-            const subjectMatch = fetchResp.match(/SUBJECT "([^"]*)"/i);
-            const senderEmail = extractEmailFromEnvelope(fetchResp);
-            const subject = subjectMatch ? subjectMatch[1] : "(Sem assunto)";
-            const fromName = fromMatch ? fromMatch[1] : senderEmail || "Unknown";
-
-            // Extract body text
-            const bodyMatch = fetchResp.match(/BODY\[TEXT\]\s*\{(\d+)\}/);
-            let bodyText = "";
-            if (bodyMatch) {
-              const bodyStart = fetchResp.indexOf(bodyMatch[0]) + bodyMatch[0].length;
-              bodyText = fetchResp.substring(bodyStart, bodyStart + parseInt(bodyMatch[1])).trim();
-            }
-
-            if (!senderEmail) continue;
-
-            // Find or create contact
-            let contact;
-            const { data: existingContact } = await supabaseAdmin
-              .from("contacts")
-              .select("id")
-              .eq("tenant_id", tenantId)
-              .eq("email", senderEmail)
-              .maybeSingle();
-
-            if (existingContact) {
-              contact = existingContact;
-            } else {
-              const { data: newContact } = await supabaseAdmin
-                .from("contacts")
-                .insert({
-                  tenant_id: tenantId,
-                  name: fromName,
-                  email: senderEmail,
-                })
-                .select("id")
-                .single();
-              contact = newContact;
-            }
-
-            if (!contact) continue;
-
-            // Find open ticket for this contact+channel or create new one
-            const { data: existingTicket } = await supabaseAdmin
-              .from("tickets")
-              .select("id")
-              .eq("tenant_id", tenantId)
-              .eq("contact_id", contact.id)
-              .eq("channel", "email")
-              .in("status", ["open", "in_progress", "pending"])
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            let ticketId;
-            if (existingTicket) {
-              ticketId = existingTicket.id;
-            } else {
-              const { data: newTicket } = await supabaseAdmin
-                .from("tickets")
-                .insert({
-                  tenant_id: tenantId,
-                  contact_id: contact.id,
-                  channel: "email",
-                  channel_id: channelId,
-                  subject: subject,
-                  status: "open",
-                  priority: "medium",
-                })
-                .select("id")
-                .single();
-              ticketId = newTicket?.id;
-            }
-
-            if (!ticketId) continue;
-
-            // Insert message
-            await supabaseAdmin.from("messages").insert({
-              ticket_id: ticketId,
-              contact_id: contact.id,
-              content: bodyText || subject,
-              is_from_contact: true,
-              channel: "email",
-              status: "received",
-              metadata: { subject, from: senderEmail, imap_msg_id: msgId },
-            });
-
-            // Mark as seen
-            await sendCommand(`a5 STORE ${msgId} +FLAGS (\\Seen)`);
-
-            fetchedCount++;
-            processedEmails.push({
-              from: senderEmail,
-              subject,
-              ticketId,
-            });
-          } catch (msgErr: any) {
-            console.error(`Error processing message ${msgId}:`, msgErr.message);
-          }
-        }
-      }
-
-      // Logout
-      await sendCommand("a6 LOGOUT");
-      conn.close();
-    } catch (imapErr: any) {
-      console.error("IMAP connection error:", imapErr);
-      return new Response(
-        JSON.stringify({ 
-          error: `IMAP connection failed: ${imapErr.message}`,
-          hint: "Verify IMAP host, port, and credentials. For Gmail, use App Passwords."
-        }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      contactId = newContact.id;
     }
 
-    console.log(`✅ Fetched ${fetchedCount} emails for channel ${channelId}`);
+    // Find open ticket or create new one
+    const { data: existingTicket } = await supabaseAdmin
+      .from("tickets")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("contact_id", contactId)
+      .eq("channel", "email")
+      .in("status", ["open", "in_progress", "pending"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let ticketId: string;
+    if (existingTicket) {
+      ticketId = existingTicket.id;
+    } else {
+      const { data: newTicket, error: ticketErr } = await supabaseAdmin
+        .from("tickets")
+        .insert({
+          tenant_id: tenantId,
+          contact_id: contactId,
+          channel: "email",
+          channel_id: channelId,
+          subject: emailSubject,
+          status: "open",
+          priority: "medium",
+        })
+        .select("id")
+        .single();
+
+      if (ticketErr || !newTicket) {
+        console.error("Error creating ticket:", ticketErr);
+        return new Response(
+          JSON.stringify({ error: "Failed to create ticket" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      ticketId = newTicket.id;
+    }
+
+    // Insert message
+    const { error: msgErr } = await supabaseAdmin.from("messages").insert({
+      ticket_id: ticketId,
+      contact_id: contactId,
+      content: emailBody,
+      is_from_contact: true,
+      channel: "email",
+      status: "received",
+      metadata: {
+        subject: emailSubject,
+        from: senderEmail,
+        message_id: messageId || null,
+        has_html: !!html,
+      },
+    });
+
+    if (msgErr) {
+      console.error("Error inserting message:", msgErr);
+    }
+
+    console.log(`✅ Email processed: ticket ${ticketId}, contact ${contactId}`);
 
     return new Response(
       JSON.stringify({
         success: true,
-        fetched: fetchedCount,
-        emails: processedEmails,
+        ticketId,
+        contactId,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
@@ -250,9 +175,3 @@ Deno.serve(async (req) => {
     );
   }
 });
-
-function extractEmailFromEnvelope(envelope: string): string | null {
-  // Try to find email pattern in the ENVELOPE response
-  const emailMatch = envelope.match(/[\w.+-]+@[\w.-]+\.\w{2,}/);
-  return emailMatch ? emailMatch[0] : null;
-}
