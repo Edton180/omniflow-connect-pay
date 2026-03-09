@@ -15,7 +15,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, RefreshCw, Clock, MapPin, User } from "lucide-react";
+import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, RefreshCw, Clock, MapPin, User, Trash2 } from "lucide-react";
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, addMonths, subMonths, differenceInMinutes } from "date-fns";
 import { ptBR as ptBRLocale } from "date-fns/locale";
 
@@ -79,6 +79,15 @@ export default function AppointmentsCalendar() {
       return data || [];
     },
     enabled: !!tenantId,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("appointments").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["appointments"] }); toast({ title: "Compromisso excluído" }); resetForm(); },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
   const saveMutation = useMutation({
@@ -210,17 +219,23 @@ export default function AppointmentsCalendar() {
                 <div className="p-2 text-xs text-muted-foreground" />
                 {days.slice(0, 7).map((day, i) => {
                   const isToday = isSameDay(day, new Date());
+                  const dayApptCount = appointments.filter((a: any) => isSameDay(new Date(a.start_time), day)).length;
                   return (
-                    <div key={i} className={`p-2 text-center border-l ${isToday ? "bg-primary/5" : ""}`}>
+                    <div key={i} className={`p-2 text-center border-l ${isToday ? "bg-primary/10 border-b-2 border-b-primary" : ""}`}>
                       <div className="text-xs text-muted-foreground">{dayNames[i]}</div>
                       <div className={`text-lg font-bold ${isToday ? "text-primary" : ""}`}>{format(day, "dd")}</div>
+                      {dayApptCount > 0 && <Badge variant="secondary" className="text-xs mt-0.5">{dayApptCount}</Badge>}
                     </div>
                   );
                 })}
               </div>
               {/* Time rows */}
-              {HOURS.map(hour => (
-                <div key={hour} className="grid grid-cols-8 border-b min-h-[48px]">
+              {HOURS.map(hour => {
+                const now = new Date();
+                const isCurrentHour = now.getHours() === hour;
+                const currentMinuteOffset = isCurrentHour ? (now.getMinutes() / 60) * 100 : 0;
+                return (
+                <div key={hour} className="grid grid-cols-8 border-b min-h-[48px] relative">
                   <div className="p-1 text-xs text-muted-foreground text-right pr-2 pt-1">{String(hour).padStart(2, "0")}:00</div>
                   {days.slice(0, 7).map((day, di) => {
                     const dayAppts = appointments.filter((a: any) => {
@@ -228,6 +243,7 @@ export default function AppointmentsCalendar() {
                       return isSameDay(aDate, day) && aDate.getHours() === hour;
                     });
                     const isToday = isSameDay(day, new Date());
+                    const showTimeLine = isToday && isCurrentHour;
                     return (
                       <div key={di} className={`border-l p-0.5 cursor-pointer hover:bg-muted/30 transition-colors relative ${isToday ? "bg-primary/5" : ""}`} onClick={() => {
                         const dateStr = format(day, "yyyy-MM-dd");
@@ -235,6 +251,15 @@ export default function AppointmentsCalendar() {
                         setFormData(f => ({ ...f, start_time: `${dateStr}T${String(hour).padStart(2, "0")}:00`, end_time: `${dateStr}T${String(hour + 1).padStart(2, "0")}:00` }));
                         setDialogOpen(true);
                       }}>
+                        {/* Current time indicator */}
+                        {showTimeLine && (
+                          <div className="absolute left-0 right-0 z-10 pointer-events-none" style={{ top: `${currentMinuteOffset}%` }}>
+                            <div className="flex items-center">
+                              <div className="w-2 h-2 rounded-full bg-red-500 -ml-1" />
+                              <div className="flex-1 h-[2px] bg-red-500" />
+                            </div>
+                          </div>
+                        )}
                         <TooltipProvider>
                           {dayAppts.map((appt: any) => {
                             const config = STATUS_CONFIG[appt.status] || STATUS_CONFIG.scheduled;
@@ -242,7 +267,7 @@ export default function AppointmentsCalendar() {
                             return (
                               <Tooltip key={appt.id}>
                                 <TooltipTrigger asChild>
-                                  <div className={`text-xs p-1 rounded mb-0.5 cursor-pointer truncate ${config.bg} ${config.border} ${config.text}`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
+                                  <div className={`text-xs p-1 rounded mb-0.5 cursor-pointer truncate ${config.bg} ${config.border} ${config.text} hover:shadow-md transition-shadow`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
                                     <div className="font-medium truncate">{appt.title}</div>
                                     <div className="flex items-center gap-1 opacity-75">
                                       <Clock className="h-2.5 w-2.5" />
@@ -267,7 +292,8 @@ export default function AppointmentsCalendar() {
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : null}
@@ -363,11 +389,20 @@ export default function AppointmentsCalendar() {
               </div>
               <div className="space-y-2"><Label>{t("calendar.location")}</Label><Input value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="Local do compromisso" /></div>
               <div className="space-y-2"><Label>{t("calendar.description")}</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={resetForm}>{t("common.cancel")}</Button>
-                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title || !formData.start_time || !formData.end_time}>
-                  {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("common.save")}
-                </Button>
+              <div className="flex justify-between gap-2">
+                <div>
+                  {editingAppt && (
+                    <Button variant="destructive" size="sm" onClick={() => { if (confirm("Excluir este compromisso?")) deleteMutation.mutate(editingAppt.id); }} disabled={deleteMutation.isPending}>
+                      <Trash2 className="h-4 w-4 mr-1" /> Excluir
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={resetForm}>{t("common.cancel")}</Button>
+                  <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title || !formData.start_time || !formData.end_time}>
+                    {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("common.save")}
+                  </Button>
+                </div>
               </div>
             </div>
           </DialogContent>
