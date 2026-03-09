@@ -219,17 +219,23 @@ export default function AppointmentsCalendar() {
                 <div className="p-2 text-xs text-muted-foreground" />
                 {days.slice(0, 7).map((day, i) => {
                   const isToday = isSameDay(day, new Date());
+                  const dayApptCount = appointments.filter((a: any) => isSameDay(new Date(a.start_time), day)).length;
                   return (
-                    <div key={i} className={`p-2 text-center border-l ${isToday ? "bg-primary/5" : ""}`}>
+                    <div key={i} className={`p-2 text-center border-l ${isToday ? "bg-primary/10 border-b-2 border-b-primary" : ""}`}>
                       <div className="text-xs text-muted-foreground">{dayNames[i]}</div>
                       <div className={`text-lg font-bold ${isToday ? "text-primary" : ""}`}>{format(day, "dd")}</div>
+                      {dayApptCount > 0 && <Badge variant="secondary" className="text-xs mt-0.5">{dayApptCount}</Badge>}
                     </div>
                   );
                 })}
               </div>
               {/* Time rows */}
-              {HOURS.map(hour => (
-                <div key={hour} className="grid grid-cols-8 border-b min-h-[48px]">
+              {HOURS.map(hour => {
+                const now = new Date();
+                const isCurrentHour = now.getHours() === hour;
+                const currentMinuteOffset = isCurrentHour ? (now.getMinutes() / 60) * 100 : 0;
+                return (
+                <div key={hour} className="grid grid-cols-8 border-b min-h-[48px] relative">
                   <div className="p-1 text-xs text-muted-foreground text-right pr-2 pt-1">{String(hour).padStart(2, "0")}:00</div>
                   {days.slice(0, 7).map((day, di) => {
                     const dayAppts = appointments.filter((a: any) => {
@@ -237,6 +243,7 @@ export default function AppointmentsCalendar() {
                       return isSameDay(aDate, day) && aDate.getHours() === hour;
                     });
                     const isToday = isSameDay(day, new Date());
+                    const showTimeLine = isToday && isCurrentHour;
                     return (
                       <div key={di} className={`border-l p-0.5 cursor-pointer hover:bg-muted/30 transition-colors relative ${isToday ? "bg-primary/5" : ""}`} onClick={() => {
                         const dateStr = format(day, "yyyy-MM-dd");
@@ -244,6 +251,15 @@ export default function AppointmentsCalendar() {
                         setFormData(f => ({ ...f, start_time: `${dateStr}T${String(hour).padStart(2, "0")}:00`, end_time: `${dateStr}T${String(hour + 1).padStart(2, "0")}:00` }));
                         setDialogOpen(true);
                       }}>
+                        {/* Current time indicator */}
+                        {showTimeLine && (
+                          <div className="absolute left-0 right-0 z-10 pointer-events-none" style={{ top: `${currentMinuteOffset}%` }}>
+                            <div className="flex items-center">
+                              <div className="w-2 h-2 rounded-full bg-red-500 -ml-1" />
+                              <div className="flex-1 h-[2px] bg-red-500" />
+                            </div>
+                          </div>
+                        )}
                         <TooltipProvider>
                           {dayAppts.map((appt: any) => {
                             const config = STATUS_CONFIG[appt.status] || STATUS_CONFIG.scheduled;
@@ -251,7 +267,7 @@ export default function AppointmentsCalendar() {
                             return (
                               <Tooltip key={appt.id}>
                                 <TooltipTrigger asChild>
-                                  <div className={`text-xs p-1 rounded mb-0.5 cursor-pointer truncate ${config.bg} ${config.border} ${config.text}`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
+                                  <div className={`text-xs p-1 rounded mb-0.5 cursor-pointer truncate ${config.bg} ${config.border} ${config.text} hover:shadow-md transition-shadow`} onClick={(e) => { e.stopPropagation(); openEdit(appt); }}>
                                     <div className="font-medium truncate">{appt.title}</div>
                                     <div className="flex items-center gap-1 opacity-75">
                                       <Clock className="h-2.5 w-2.5" />
@@ -276,7 +292,8 @@ export default function AppointmentsCalendar() {
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : null}
