@@ -417,6 +417,12 @@ export default function ServiceOrders() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
+      
+      // PAYMENT VALIDATION: Block save without payment when items exist
+      if (items.length > 0 && payments.length === 0 && formData.status !== "cancelled") {
+        throw new Error("Selecione uma forma de pagamento antes de finalizar a venda.");
+      }
+
       const orderData: any = {
         tenant_id: tenantId,
         title: formData.title || "Nova Venda",
