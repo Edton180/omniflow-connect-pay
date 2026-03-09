@@ -15,7 +15,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, RefreshCw, Clock, MapPin, User } from "lucide-react";
+import { Plus, Loader2, CalendarDays, ChevronLeft, ChevronRight, Link2, Check, XCircle, Settings, RefreshCw, Clock, MapPin, User, Trash2 } from "lucide-react";
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, startOfMonth, endOfMonth, addMonths, subMonths, differenceInMinutes } from "date-fns";
 import { ptBR as ptBRLocale } from "date-fns/locale";
 
