@@ -1032,49 +1032,181 @@ export default function ServiceOrders() {
         </DialogContent>
       </Dialog>
 
-      {/* ========== CLOSED REGISTERS HISTORY ========== */}
-      <Dialog open={closedRegistersDialog} onOpenChange={setClosedRegistersDialog}>
-        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle><History className="h-5 w-5 inline mr-2" />Histórico de Caixas Fechados</DialogTitle><DialogDescription>{currentStore?.name || "Loja"}</DialogDescription></DialogHeader>
-          {closedRegisters.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">Nenhum caixa fechado encontrado.</p>
-          ) : selectedClosedRegister ? (
-            <div className="space-y-4">
-              <Button variant="ghost" size="sm" onClick={() => setSelectedClosedRegister(null)}>← Voltar</Button>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Aberto por</span><span className="font-medium">{selectedClosedRegister.opened_by_profile?.full_name || "—"}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Data Abertura</span><span className="font-medium">{selectedClosedRegister.opened_at ? format(new Date(selectedClosedRegister.opened_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Fechado por</span><span className="font-medium">{selectedClosedRegister.closed_by_profile?.full_name || "—"}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Data Fechamento</span><span className="font-medium">{selectedClosedRegister.closed_at ? format(new Date(selectedClosedRegister.closed_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Inicial</span><span className="font-bold">R$ {Number(selectedClosedRegister.opening_balance).toFixed(2)}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Esperado</span><span className="font-bold">R$ {Number(selectedClosedRegister.expected_balance || 0).toFixed(2)}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Saldo Real</span><span className="font-bold">R$ {Number(selectedClosedRegister.closing_balance || 0).toFixed(2)}</span></div>
-                <div className="p-3 border rounded"><span className="text-muted-foreground block text-xs">Diferença</span><span className={`font-bold ${Number(selectedClosedRegister.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {Number(selectedClosedRegister.difference || 0).toFixed(2)}</span></div>
-              </div>
-              <Button variant="outline" onClick={() => exportClosedRegisterCSV(selectedClosedRegister)}>
-                <Download className="h-4 w-4 mr-2" /> Exportar CSV
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {closedRegisters.map((reg: any) => (
-                <div key={reg.id} className="p-3 border rounded-lg hover:bg-muted/50 cursor-pointer flex justify-between items-center" onClick={() => setSelectedClosedRegister(reg)}>
-                  <div>
-                    <div className="font-medium text-sm">{reg.opened_at ? format(new Date(reg.opened_at), "dd/MM/yyyy") : "—"}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {reg.opened_at ? format(new Date(reg.opened_at), "HH:mm") : ""} → {reg.closed_at ? format(new Date(reg.closed_at), "HH:mm") : ""}
-                      {" — "}{reg.opened_by_profile?.full_name || ""}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold text-sm">R$ {Number(reg.closing_balance || 0).toFixed(2)}</div>
-                    <div className={`text-xs ${Number(reg.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                      Dif: R$ {Number(reg.difference || 0).toFixed(2)}
-                    </div>
+      {/* ========== CASH REGISTERS HISTORY ========== */}
+      <Dialog open={closedRegistersDialog} onOpenChange={(o) => { setClosedRegistersDialog(o); if (!o) setSelectedClosedRegister(null); }}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle><History className="h-5 w-5 inline mr-2" />Histórico de Caixas</DialogTitle>
+            <DialogDescription>{currentStore?.name || "Loja"} — Abertos e Fechados</DialogDescription>
+          </DialogHeader>
+
+          {selectedClosedRegister ? (() => {
+            const regSales = closedRegisterSales;
+            const regTotal = regSales.reduce((s: number, o: any) => s + (Number(o.total_value) || 0), 0);
+            const regPaid = regSales.filter((o: any) => o.payment_status === "paid").length;
+            const regPaymentBreakdown: Record<string, number> = {};
+            regSales.forEach((o: any) => {
+              const details = Array.isArray(o.payment_details) ? o.payment_details : [];
+              details.forEach((p: any) => { regPaymentBreakdown[p.method] = (regPaymentBreakdown[p.method] || 0) + Number(p.amount || 0); });
+            });
+            const regSellerMap: Record<string, { name: string; total: number; count: number }> = {};
+            regSales.forEach((o: any) => {
+              const sid = o.created_by || "unknown";
+              if (!regSellerMap[sid]) regSellerMap[sid] = { name: o.profiles?.full_name || "—", total: 0, count: 0 };
+              regSellerMap[sid].total += Number(o.total_value) || 0;
+              regSellerMap[sid].count++;
+            });
+            const regSellerChart = Object.values(regSellerMap).map(s => ({ name: s.name, value: s.total, count: s.count }));
+            const regPaymentChart = Object.entries(regPaymentBreakdown).map(([k, v]) => ({ name: paymentMethods.find(m => m.value === k)?.label || k, value: v }));
+            const isOpen = selectedClosedRegister.status === "open";
+
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedClosedRegister(null)}>← Voltar</Button>
+                  <div className="flex items-center gap-2">
+                    <Badge className={isOpen ? "bg-green-600 text-white" : "bg-muted text-muted-foreground"}>
+                      {isOpen ? "🟢 Aberto" : "🔴 Fechado"}
+                    </Badge>
+                    <Button variant="outline" size="sm" onClick={() => exportClosedRegisterCSV(selectedClosedRegister)}>
+                      <Download className="h-3 w-3 mr-1" /> CSV
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => {
+                      if (!confirm("Deseja realmente excluir este caixa e desvincular todas as vendas?")) return;
+                      deleteCashRegisterMutation.mutate(selectedClosedRegister.id);
+                    }} disabled={deleteCashRegisterMutation.isPending}>
+                      <Trash2 className="h-3 w-3 mr-1" /> Excluir
+                    </Button>
                   </div>
                 </div>
+
+                {/* Summary cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Aberto por</span><span className="font-medium">{selectedClosedRegister.opened_by_profile?.full_name || "—"}</span><span className="block text-xs text-muted-foreground">{selectedClosedRegister.opened_at ? format(new Date(selectedClosedRegister.opened_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">{isOpen ? "Status" : "Fechado por"}</span><span className="font-medium">{isOpen ? "Em operação" : selectedClosedRegister.closed_by_profile?.full_name || "—"}</span>{!isOpen && <span className="block text-xs text-muted-foreground">{selectedClosedRegister.closed_at ? format(new Date(selectedClosedRegister.closed_at), "dd/MM/yyyy HH:mm") : "—"}</span>}</div>
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Inicial</span><span className="font-bold">R$ {Number(selectedClosedRegister.opening_balance).toFixed(2)}</span></div>
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">{isOpen ? "Vendas" : "Saldo Real"}</span><span className="font-bold">{isOpen ? `R$ ${regTotal.toFixed(2)}` : `R$ ${Number(selectedClosedRegister.closing_balance || 0).toFixed(2)}`}</span></div>
+                </div>
+
+                {!isOpen && (
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Esperado</span><span className="font-bold">R$ {Number(selectedClosedRegister.expected_balance || 0).toFixed(2)}</span></div>
+                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Diferença</span><span className={`font-bold ${Number(selectedClosedRegister.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {Number(selectedClosedRegister.difference || 0).toFixed(2)}</span></div>
+                  </div>
+                )}
+
+                {/* Charts */}
+                {regSales.length > 0 && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    {regPaymentChart.length > 0 && (
+                      <Card>
+                        <CardHeader className="p-3 pb-1"><CardTitle className="text-sm">Vendas por Forma de Pagamento</CardTitle></CardHeader>
+                        <CardContent className="p-3 h-48">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={regPaymentChart}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="name" fontSize={10} />
+                              <YAxis fontSize={10} />
+                              <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                              <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                    )}
+                    {regSellerChart.length > 0 && (
+                      <Card>
+                        <CardHeader className="p-3 pb-1"><CardTitle className="text-sm">Vendas por Vendedor</CardTitle></CardHeader>
+                        <CardContent className="p-3 h-48">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={regSellerChart}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="name" fontSize={10} />
+                              <YAxis fontSize={10} />
+                              <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                              <Bar dataKey="value" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )}
+
+                {/* Sales summary */}
+                <div className="border-t pt-3">
+                  <h4 className="font-semibold text-sm mb-2">Vendas deste Caixa ({regSales.length} vendas — R$ {regTotal.toFixed(2)} — {regPaid} pagas)</h4>
+                  {regSales.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">Nenhuma venda registrada neste caixa.</p>
+                  ) : (
+                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                      {regSales.map((o: any) => (
+                        <div key={o.id} className="flex justify-between items-center p-2 rounded bg-muted/30 text-sm">
+                          <div>
+                            <span className="font-medium">#{o.order_number}</span>
+                            <span className="text-muted-foreground ml-2">{o.title}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{o.contacts?.name || ""}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className={`text-xs ${o.payment_status === "paid" ? "text-green-600 border-green-500" : "text-muted-foreground"}`}>
+                              {o.payment_status === "paid" ? "Pago" : "Pendente"}
+                            </Badge>
+                            <span className="font-bold">R$ {Number(o.total_value).toFixed(2)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })() : (
+            <Tabs defaultValue="all" className="space-y-3">
+              <TabsList>
+                <TabsTrigger value="all">Todos ({allRegisters.length})</TabsTrigger>
+                <TabsTrigger value="open">Abertos ({openRegisters.length})</TabsTrigger>
+                <TabsTrigger value="closed">Fechados ({closedRegisters.length})</TabsTrigger>
+              </TabsList>
+              {["all", "open", "closed"].map(tab => (
+                <TabsContent key={tab} value={tab} className="space-y-2">
+                  {(tab === "all" ? allRegisters : tab === "open" ? openRegisters : closedRegisters).length === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">Nenhum caixa encontrado.</p>
+                  ) : (
+                    (tab === "all" ? allRegisters : tab === "open" ? openRegisters : closedRegisters).map((reg: any) => (
+                      <div key={reg.id} className="p-3 border rounded-lg hover:bg-muted/50 cursor-pointer flex justify-between items-center group" onClick={() => setSelectedClosedRegister(reg)}>
+                        <div className="flex items-center gap-3">
+                          <Badge className={reg.status === "open" ? "bg-green-600 text-white" : "bg-muted text-muted-foreground"}>
+                            {reg.status === "open" ? <><Unlock className="h-3 w-3 mr-1" />Aberto</> : <><Lock className="h-3 w-3 mr-1" />Fechado</>}
+                          </Badge>
+                          <div>
+                            <div className="font-medium text-sm">{reg.opened_at ? format(new Date(reg.opened_at), "dd/MM/yyyy") : "—"}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {reg.opened_at ? format(new Date(reg.opened_at), "HH:mm") : ""} {reg.closed_at ? `→ ${format(new Date(reg.closed_at), "HH:mm")}` : "→ agora"}
+                              {" — "}{reg.opened_by_profile?.full_name || ""}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <div className="font-bold text-sm">R$ {Number(reg.closing_balance || reg.opening_balance || 0).toFixed(2)}</div>
+                            {reg.status === "closed" && (
+                              <div className={`text-xs ${Number(reg.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                                Dif: R$ {Number(reg.difference || 0).toFixed(2)}
+                              </div>
+                            )}
+                          </div>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 text-destructive" onClick={(e) => {
+                            e.stopPropagation();
+                            if (!confirm("Excluir este caixa?")) return;
+                            deleteCashRegisterMutation.mutate(reg.id);
+                          }}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </TabsContent>
               ))}
-            </div>
+            </Tabs>
           )}
         </DialogContent>
       </Dialog>
