@@ -1,5 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,11 +12,19 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return new Response(
+        JSON.stringify({ error: "Server configuration error" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
     const body = await req.json();
     const { channelId, to, subject, message, html, ticketId, testConnection } = body;
@@ -51,7 +58,9 @@ Deno.serve(async (req) => {
 
     if (!smtpHost || !email || !password) {
       return new Response(
-        JSON.stringify({ error: "SMTP configuration incomplete. Configure smtp_host, email, and password." }),
+        JSON.stringify({
+          error: "SMTP configuration incomplete. Configure smtp_host, email, and password in the channel config.",
+        }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -59,17 +68,14 @@ Deno.serve(async (req) => {
     // Test connection mode
     if (testConnection) {
       try {
-        const client = new SMTPClient({
-          connection: {
-            hostname: smtpHost,
-            port: smtpPort,
-            tls: smtpPort === 465,
-            auth: { username: email, password },
-          },
+        // Try connecting to SMTP server via TLS
+        const conn = await Deno.connectTls({
+          hostname: smtpHost,
+          port: smtpPort === 465 ? 465 : 587,
         });
-        await client.close();
+        conn.close();
         return new Response(
-          JSON.stringify({ success: true, message: "SMTP connection successful" }),
+          JSON.stringify({ success: true, message: "SMTP connection test passed" }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       } catch (err: any) {
@@ -88,56 +94,125 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Send email via SMTP
-    const client = new SMTPClient({
-      connection: {
-        hostname: smtpHost,
-        port: smtpPort,
-        tls: smtpPort === 465,
-        auth: { username: email, password },
-      },
-    });
+    console.log(`📧 Sending email to ${to} via ${smtpHost}:${smtpPort}`);
 
-    await client.send({
-      from: email,
-      to,
-      subject: subject || "(Sem assunto)",
-      content: html || undefined,
-      html: html ? undefined : undefined,
-    });
+    // Build SMTP connection and send email using raw TLS
+    const useTls = smtpPort === 465;
+    let conn: Deno.TlsConn | Deno.TcpConn;
 
-    // denomailer uses 'content' for plain text
-    // If no HTML, send as plain text
-    if (!html) {
-      await client.close();
-      // Re-send with text content
-      const client2 = new SMTPClient({
-        connection: {
-          hostname: smtpHost,
-          port: smtpPort,
-          tls: smtpPort === 465,
-          auth: { username: email, password },
-        },
-      });
-      await client2.send({
-        from: email,
-        to,
-        subject: subject || "(Sem assunto)",
-        content: message,
-      });
-      await client2.close();
+    if (useTls) {
+      conn = await Deno.connectTls({ hostname: smtpHost, port: smtpPort });
     } else {
-      await client.close();
+      conn = await Deno.connect({ hostname: smtpHost, port: smtpPort });
+    }
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const buf = new Uint8Array(4096);
+
+    async function readResponse(): Promise<string> {
+      const n = await conn.read(buf);
+      return n ? decoder.decode(buf.subarray(0, n)) : "";
+    }
+
+    async function sendCmd(cmd: string): Promise<string> {
+      await conn.write(encoder.encode(cmd + "\r\n"));
+      return await readResponse();
+    }
+
+    // Read greeting
+    await readResponse();
+
+    // EHLO
+    await sendCmd(`EHLO localhost`);
+
+    // STARTTLS for port 587
+    if (!useTls && smtpPort === 587) {
+      const starttlsResp = await sendCmd("STARTTLS");
+      if (starttlsResp.startsWith("220")) {
+        conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: smtpHost });
+        await sendCmd(`EHLO localhost`);
+      }
+    }
+
+    // AUTH LOGIN
+    await sendCmd("AUTH LOGIN");
+    await sendCmd(btoa(email));
+    const authResp = await sendCmd(btoa(password));
+
+    if (!authResp.includes("235") && !authResp.includes("Authentication successful")) {
+      conn.close();
+      return new Response(
+        JSON.stringify({ error: "SMTP authentication failed. Check email and password." }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // MAIL FROM
+    await sendCmd(`MAIL FROM:<${email}>`);
+
+    // RCPT TO
+    await sendCmd(`RCPT TO:<${to}>`);
+
+    // DATA
+    await sendCmd("DATA");
+
+    // Build email content
+    const boundary = `boundary_${Date.now()}`;
+    const emailContent = [
+      `From: ${email}`,
+      `To: ${to}`,
+      `Subject: ${subject || "(Sem assunto)"}`,
+      `MIME-Version: 1.0`,
+      html
+        ? `Content-Type: multipart/alternative; boundary="${boundary}"`
+        : `Content-Type: text/plain; charset=UTF-8`,
+      `Date: ${new Date().toUTCString()}`,
+      "",
+    ];
+
+    if (html) {
+      emailContent.push(
+        `--${boundary}`,
+        "Content-Type: text/plain; charset=UTF-8",
+        "",
+        message,
+        "",
+        `--${boundary}`,
+        "Content-Type: text/html; charset=UTF-8",
+        "",
+        html,
+        "",
+        `--${boundary}--`
+      );
+    } else {
+      emailContent.push(message);
+    }
+
+    emailContent.push("", ".");
+
+    const sendResp = await sendCmd(emailContent.join("\r\n"));
+
+    // QUIT
+    await sendCmd("QUIT");
+    conn.close();
+
+    if (!sendResp.includes("250")) {
+      return new Response(
+        JSON.stringify({ error: "Email delivery failed", details: sendResp }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Save message to database if ticketId provided
     if (ticketId) {
-      // Get auth user from JWT
       const authHeader = req.headers.get("Authorization");
       let senderId = null;
       if (authHeader) {
         const token = authHeader.replace("Bearer ", "");
-        const { data: { user } } = await supabaseAdmin.auth.getUser(token);
+        const {
+          data: { user },
+        } = await supabaseAdmin.auth.getUser(token);
         senderId = user?.id || null;
       }
 
