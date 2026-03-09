@@ -266,6 +266,32 @@ serve(async (req) => {
                 }
                 break;
 
+              case "email":
+                if (!contact.email) {
+                  throw new Error("Contato sem e-mail");
+                }
+                functionName = "send-email-message";
+                body = {
+                  channelId: channel.id,
+                  to: contact.email,
+                  subject: campaign.name || "Broadcast",
+                  message: personalizedMessage,
+                };
+                if (campaign.media_url) {
+                  body.html = `<p>${personalizedMessage}</p><img src="${campaign.media_url}" alt="media" />`;
+                }
+                break;
+
+              case "webchat":
+                functionName = "webchat-webhook";
+                body = {
+                  action: "send_message",
+                  channelId: channel.id,
+                  message: personalizedMessage,
+                  contactId: contact.id,
+                };
+                break;
+
               default:
                 throw new Error(`Tipo de canal não suportado: ${channelType}`);
             }

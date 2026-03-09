@@ -404,6 +404,30 @@ export default function BroadcastMessages() {
           } else if (channel?.type === "whatsapp" || channel?.type === "waba") {
             functionName = "send-waba-message";
             body.to = contact.phone;
+          } else if (channel?.type === "email") {
+            if (!contact.email) {
+              throw new Error("Contato sem e-mail");
+            }
+            functionName = "send-email-message";
+            body = {
+              channelId: channel.id,
+              to: contact.email,
+              subject: campaignName || "Mensagem",
+              message: personalizedMessage,
+            };
+            if (mediaUrl) {
+              body.html = `<p>${personalizedMessage}</p><img src="${mediaUrl}" alt="media" />`;
+            }
+          } else if (channel?.type === "facebook") {
+            const fbId = contact.metadata?.facebook_id;
+            if (!fbId) throw new Error("Contato sem ID do Facebook");
+            functionName = "send-facebook-message";
+            body = { recipientId: fbId, message: personalizedMessage, platform: "facebook" };
+          } else if (channel?.type === "instagram") {
+            const igId = contact.metadata?.instagram_id;
+            if (!igId) throw new Error("Contato sem ID do Instagram");
+            functionName = "send-instagram-message";
+            body = { channelId: channel.id, recipientId: igId, message: personalizedMessage, type: "text" };
           }
 
           if (functionName) {

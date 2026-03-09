@@ -884,8 +884,13 @@ export default function ServiceOrders() {
                   <div className="flex justify-between text-lg font-bold pt-2 border-t"><span>Total</span><span className="text-primary">R$ {total.toFixed(2)}</span></div>
                 </div>
 
-                <div className="space-y-2 pt-3 border-t">
-                  <Label className="text-xs font-semibold">Formas de Pagamento</Label>
+                <div className={`space-y-2 pt-3 border-t ${items.length > 0 && payments.length === 0 && total > 0 ? "ring-2 ring-destructive/50 rounded-lg p-2 animate-pulse" : ""}`}>
+                  <Label className="text-xs font-semibold flex items-center gap-1">
+                    Formas de Pagamento
+                    {items.length > 0 && payments.length === 0 && total > 0 && (
+                      <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
+                    )}
+                  </Label>
                   {payments.map((p, idx) => (
                     <div key={idx} className="p-2 bg-card border rounded space-y-1">
                       <div className="flex justify-between items-center">
@@ -935,6 +940,12 @@ export default function ServiceOrders() {
                           </Button>
                         ))}
                       </div>
+                    </div>
+                  )}
+                  {items.length > 0 && payments.length === 0 && total > 0 && (
+                    <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-xs text-destructive font-medium text-center">
+                      <AlertCircle className="h-3 w-3 inline mr-1" />
+                      Selecione pelo menos uma forma de pagamento
                     </div>
                   )}
                 </div>

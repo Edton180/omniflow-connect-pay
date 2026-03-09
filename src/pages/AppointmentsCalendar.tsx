@@ -389,11 +389,20 @@ export default function AppointmentsCalendar() {
               </div>
               <div className="space-y-2"><Label>{t("calendar.location")}</Label><Input value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="Local do compromisso" /></div>
               <div className="space-y-2"><Label>{t("calendar.description")}</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={resetForm}>{t("common.cancel")}</Button>
-                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title || !formData.start_time || !formData.end_time}>
-                  {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("common.save")}
-                </Button>
+              <div className="flex justify-between gap-2">
+                <div>
+                  {editingAppt && (
+                    <Button variant="destructive" size="sm" onClick={() => { if (confirm("Excluir este compromisso?")) deleteMutation.mutate(editingAppt.id); }} disabled={deleteMutation.isPending}>
+                      <Trash2 className="h-4 w-4 mr-1" /> Excluir
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={resetForm}>{t("common.cancel")}</Button>
+                  <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title || !formData.start_time || !formData.end_time}>
+                    {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("common.save")}
+                  </Button>
+                </div>
               </div>
             </div>
           </DialogContent>
