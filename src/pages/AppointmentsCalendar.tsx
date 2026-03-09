@@ -81,6 +81,15 @@ export default function AppointmentsCalendar() {
     enabled: !!tenantId,
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("appointments").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["appointments"] }); toast({ title: "Compromisso excluído" }); resetForm(); },
+    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+  });
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !user) throw new Error("Missing data");
