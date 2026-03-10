@@ -197,7 +197,8 @@ export default function ProductCatalog() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
             <TabsTrigger value="products"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
-            {stores.length > 0 && <TabsTrigger value="inventory"><Store className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
+            <TabsTrigger value="stores"><Store className="h-4 w-4 mr-1" /> Lojas</TabsTrigger>
+            {stores.length > 0 && <TabsTrigger value="inventory"><ArrowRightLeft className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="products" className="mt-4">
