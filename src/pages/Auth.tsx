@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Zap } from "lucide-react";
+import { lovable } from "@/integrations/lovable/index";
 import { z } from "zod";
 
 const Auth = () => {
