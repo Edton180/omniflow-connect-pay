@@ -3,7 +3,8 @@ import {
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
-  BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package
+  BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
+  HelpCircle, Wallet
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
