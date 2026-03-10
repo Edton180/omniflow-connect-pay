@@ -71,6 +71,8 @@ import ProductCatalog from "./pages/ProductCatalog";
 import FiscalReports from "./pages/FiscalReports";
 import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
 import SuperAdminProducts from "./pages/SuperAdminProducts";
+import AccountsReceivable from "./pages/AccountsReceivable";
+import SupportHub from "./pages/SupportHub";
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
