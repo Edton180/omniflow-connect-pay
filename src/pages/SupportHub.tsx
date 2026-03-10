@@ -7,12 +7,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
-import { Search, Loader2, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink } from "lucide-react";
+import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink } from "lucide-react";
 
 export default function SupportHub() {
   const { toast } = useToast();
