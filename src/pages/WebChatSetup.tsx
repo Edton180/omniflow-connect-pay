@@ -227,9 +227,8 @@ export default function WebChatSetup() {
           <div className="lg:col-span-1">
             <Card className="sticky top-24">
               <CardHeader><CardTitle className="flex items-center gap-2"><MessageCircle className="h-4 w-4" />Preview do Widget</CardTitle></CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <div className="relative bg-muted/50 rounded-lg p-4 min-h-[400px] flex flex-col justify-end items-end">
-                  {/* Mini preview of chat window */}
                   <div className="w-full bg-background rounded-xl shadow-lg overflow-hidden border mb-3">
                     <div className="px-3 py-2 text-white text-sm font-semibold flex justify-between items-center" style={{ background: settings.theme_color }}>
                       <span>💬 Suporte</span>
@@ -252,8 +251,22 @@ export default function WebChatSetup() {
                       <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs" style={{ background: settings.theme_color }}>➤</div>
                     </div>
                   </div>
-                  {/* Bubble */}
                   <div className="w-12 h-12 rounded-full flex items-center justify-center text-white text-lg shadow-lg cursor-default" style={{ background: settings.theme_color }}>💬</div>
+                </div>
+                
+                {/* Live Test Widget */}
+                <div className="border-t pt-4">
+                  <h4 className="font-semibold text-sm mb-2">🧪 Teste ao Vivo</h4>
+                  <p className="text-xs text-muted-foreground mb-3">Teste o webchat real com as configurações atuais diretamente aqui.</p>
+                  <Button variant="outline" className="w-full" onClick={() => {
+                    const testWindow = window.open("", "webchat_test", "width=420,height=650");
+                    if (testWindow) {
+                      testWindow.document.write(`<!DOCTYPE html><html><head><title>Teste WebChat</title><style>body{margin:0;font-family:sans-serif;background:#f5f5f5;display:flex;align-items:center;justify-content:center;min-height:100vh}</style></head><body><div style="text-align:center;padding:20px"><h2>WebChat Test</h2><p>O widget aparecerá no canto inferior direito.</p></div>${embedCode?.replace?.(/</g,"<") || ""}</body></html>`);
+                      testWindow.document.close();
+                    }
+                  }}>
+                    <Globe className="h-4 w-4 mr-2" /> Abrir Teste em Nova Janela
+                  </Button>
                 </div>
               </CardContent>
             </Card>
