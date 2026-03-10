@@ -234,6 +234,44 @@ export default function ProductCatalog() {
             )}
           </TabsContent>
 
+          <TabsContent value="stores" className="mt-4 space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={() => {
+                const name = prompt("Nome da loja:");
+                if (name && tenantId) {
+                  supabase.from("stores").insert({ tenant_id: tenantId, name }).then(({ error }) => {
+                    if (!error) { queryClient.invalidateQueries({ queryKey: ["stores_inv"] }); toast({ title: "Loja criada!" }); }
+                    else toast({ title: "Erro", description: error.message, variant: "destructive" });
+                  });
+                }
+              }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
+            </div>
+            {stores.length === 0 ? (
+              <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhuma loja cadastrada. Crie uma para gerenciar estoque por local.</CardContent></Card>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {stores.map((s: any) => (
+                  <Card key={s.id}>
+                    <CardContent className="p-4 flex justify-between items-center">
+                      <div>
+                        <h3 className="font-semibold flex items-center gap-2"><Store className="h-4 w-4 text-primary" /> {s.name}</h3>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button variant="outline" size="sm" onClick={() => {
+                          const newName = prompt("Novo nome:", s.name);
+                          if (newName) supabase.from("stores").update({ name: newName }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                        }}>Editar</Button>
+                        <Button variant="destructive" size="sm" onClick={() => {
+                          if (confirm("Excluir loja?")) supabase.from("stores").update({ is_active: false }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                        }}><Trash2 className="h-3 w-3" /></Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
           {stores.length > 0 && (
             <TabsContent value="inventory" className="mt-4 space-y-4">
               <div className="flex justify-end">
