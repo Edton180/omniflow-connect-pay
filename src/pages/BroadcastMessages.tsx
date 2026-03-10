@@ -69,7 +69,7 @@ interface Campaign {
   channel: { name: string; type: string } | null;
 }
 
-type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat";
+type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" | "facebook" | "instagram";
 
 export default function BroadcastMessages() {
   const navigate = useNavigate();
@@ -596,6 +596,8 @@ export default function BroadcastMessages() {
                           <SelectItem value="whatsapp">WhatsApp</SelectItem>
                           <SelectItem value="email">Email</SelectItem>
                           <SelectItem value="webchat">WebChat</SelectItem>
+                          <SelectItem value="facebook">Facebook</SelectItem>
+                          <SelectItem value="instagram">Instagram</SelectItem>
                         </SelectContent>
                       </Select>
 

@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
 
 interface AuthGuardProps {
@@ -31,6 +32,7 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
   const navigate = useNavigate();
   const location = useLocation();
   const [isReady, setIsReady] = useState(false);
+  const hasInitialized = useRef(false);
 
   // Check if current path is public
   const isPublicPath = useMemo(() => {
@@ -51,6 +53,42 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
   const isSuperAdmin = useMemo(() => {
     return roles.some(r => r.role === 'super_admin');
   }, [roles]);
+
+  // Subscription check
+  useEffect(() => {
+    if (isPublicPath || loading || !user || isSuperAdmin) return;
+
+    const checkSubscription = async () => {
+      const tenantId = roles.find(r => r.tenant_id)?.tenant_id;
+      if (!tenantId) return;
+
+      const cacheKey = `sub_${tenantId}`;
+      const cached = subscriptionCheckCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+        if (!cached.valid) navigate('/payment-required', { replace: true });
+        return;
+      }
+
+      try {
+        const { data: tenant } = await supabase
+          .from('tenants')
+          .select('subscription_status, expiry_date')
+          .eq('id', tenantId)
+          .maybeSingle();
+
+        if (tenant) {
+          const isExpired = tenant.subscription_status === 'expired' || tenant.subscription_status === 'past_due' ||
+            (tenant.expiry_date && new Date(tenant.expiry_date) < new Date());
+          subscriptionCheckCache.set(cacheKey, { valid: !isExpired, timestamp: Date.now() });
+          if (isExpired) navigate('/payment-required', { replace: true });
+        }
+      } catch {
+        // Silently fail subscription check
+      }
+    };
+
+    checkSubscription();
+  }, [user, roles, loading, isPublicPath, isSuperAdmin, navigate]);
 
   useEffect(() => {
     // Skip checks for public paths
@@ -77,17 +115,22 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
     }
 
     // All checks passed - render children
+    if (!hasInitialized.current) {
+      hasInitialized.current = true;
+    }
     setIsReady(true);
 
   }, [user, roles, loading, requireAuth, hasRequiredRole, navigate, location.pathname, isPublicPath, requiredRoles.length]);
 
-  // NOTE: Removed reset of isReady on path change to prevent loading loops
-  // The state is now persistent across route changes for better UX
+  // For public paths, always render immediately
+  if (isPublicPath) {
+    return <>{children}</>;
+  }
 
-  // Show loading while auth is loading or checking
-  if (loading || (!isReady && !isPublicPath)) {
+  // Only show loading on initial load, not on route changes
+  if (loading && !hasInitialized.current) {
     return (
-      <div className="min-h-screen flex items-center justify-center gradient-hero">
+      <div className="min-h-screen flex items-center justify-center gradient-hero transition-opacity duration-300">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <span className="text-sm text-muted-foreground">Carregando...</span>
@@ -96,9 +139,20 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
     );
   }
 
-  // For public paths, always render
-  if (isPublicPath) {
+  // If still not ready but already initialized, show children (prevents flicker)
+  if (!isReady && hasInitialized.current) {
     return <>{children}</>;
+  }
+
+  if (!isReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center gradient-hero transition-opacity duration-300">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground">Carregando...</span>
+        </div>
+      </div>
+    );
   }
 
   // If auth is required and user is not logged in, don't render
