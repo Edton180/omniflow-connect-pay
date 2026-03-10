@@ -152,6 +152,8 @@ const App = () => (
             <Route path="/fiscal-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><FiscalReports /></AuthGuard>} />
             <Route path="/admin/all-service-orders" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminServiceOrders /></AuthGuard>} />
             <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
+            <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
+            <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

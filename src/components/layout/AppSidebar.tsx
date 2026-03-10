@@ -59,6 +59,8 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode },
   { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp },
+  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet },
+  { titleKey: "navigation.support", href: "/support", icon: HelpCircle },
 ];
 
 // Administração da Empresa (apenas tenant_admin, NÃO super admin)
