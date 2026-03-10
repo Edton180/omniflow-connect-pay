@@ -13,17 +13,14 @@ import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, Extern
 
 export default function SupportHub() {
   const { toast } = useToast();
-  const { tenantId, isSuperAdmin } = useTenantAccess();
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
+  const { isSuperAdmin } = useTenantAccess();
   const navigate = useNavigate();
-  const [tutorials, setTutorials] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [addDialog, setAddDialog] = useState(false);
+  const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
 
-  // Use localStorage for tutorials since help_resources table may not exist
-  useState(() => {
-    const saved = localStorage.getItem("omniflow_tutorials");
-    if (saved) setTutorials(JSON.parse(saved));
+  const [tutorials, setTutorials] = useState<any[]>(() => {
+    try { return JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]"); } catch { return []; }
   });
 
   const saveTutorial = () => {
@@ -72,7 +69,6 @@ export default function SupportHub() {
           </div>
         </div>
 
-        {/* Support chat card */}
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center">
@@ -82,9 +78,7 @@ export default function SupportHub() {
               <h3 className="text-lg font-bold">Precisa de ajuda?</h3>
               <p className="text-sm text-muted-foreground">Fale diretamente com nossa equipe de suporte pelo chat interno do sistema.</p>
             </div>
-            <Button size="lg" onClick={() => navigate("/internal-chat")}>
-              Abrir Chat de Suporte
-            </Button>
+            <Button size="lg" onClick={() => navigate("/internal-chat")}>Abrir Chat de Suporte</Button>
           </CardContent>
         </Card>
 
@@ -93,9 +87,7 @@ export default function SupportHub() {
           <Input placeholder="Buscar tutoriais..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
 
-        {isLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <Card><CardContent className="p-12 text-center text-muted-foreground">
             <BookOpen className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
             <p>Nenhum tutorial disponível ainda.</p>
@@ -128,7 +120,7 @@ export default function SupportHub() {
                       <ExternalLink className="h-3 w-3 mr-1" /> Assistir
                     </Button>
                     {isSuperAdmin && (
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { if (confirm("Remover tutorial?")) deleteMutation.mutate(t.id); }}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { if (confirm("Remover tutorial?")) deleteTutorial(t.id); }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -151,9 +143,7 @@ export default function SupportHub() {
             <div className="space-y-2"><Label>URL do YouTube *</Label><Input value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://youtube.com/watch?v=..." /></div>
             <div className="space-y-2"><Label>Descrição</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
             <div className="space-y-2"><Label>Categoria</Label><Input value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} placeholder="geral" /></div>
-            <Button className="w-full" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title || !formData.url}>
-              {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar Tutorial
-            </Button>
+            <Button className="w-full" onClick={saveTutorial} disabled={!formData.title || !formData.url}>Salvar Tutorial</Button>
           </div>
         </DialogContent>
       </Dialog>
