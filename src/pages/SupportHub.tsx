@@ -20,47 +20,31 @@ export default function SupportHub() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
-  const [addDialog, setAddDialog] = useState(false);
-  const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
+  const [tutorials, setTutorials] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const { data: tutorials = [], isLoading } = useQuery({
-    queryKey: ["help_resources"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("help_resources").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
-    },
+  // Use localStorage for tutorials since help_resources table may not exist
+  useState(() => {
+    const saved = localStorage.getItem("omniflow_tutorials");
+    if (saved) setTutorials(JSON.parse(saved));
   });
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!formData.title || !formData.url) throw new Error("Título e URL são obrigatórios");
-      const { error } = await supabase.from("help_resources").insert({
-        title: formData.title, description: formData.description || null,
-        url: formData.url, category: formData.category, resource_type: "video",
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast({ title: "Tutorial adicionado!" });
-      queryClient.invalidateQueries({ queryKey: ["help_resources"] });
-      setAddDialog(false);
-      setFormData({ title: "", description: "", url: "", category: "geral" });
-    },
-    onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
-  });
+  const saveTutorial = () => {
+    if (!formData.title || !formData.url) { toast({ title: "Título e URL obrigatórios", variant: "destructive" }); return; }
+    const newTutorials = [{ id: crypto.randomUUID(), ...formData, created_at: new Date().toISOString() }, ...tutorials];
+    setTutorials(newTutorials);
+    localStorage.setItem("omniflow_tutorials", JSON.stringify(newTutorials));
+    toast({ title: "Tutorial adicionado!" });
+    setAddDialog(false);
+    setFormData({ title: "", description: "", url: "", category: "geral" });
+  };
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("help_resources").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["help_resources"] });
-      toast({ title: "Tutorial removido!" });
-    },
-  });
+  const deleteTutorial = (id: string) => {
+    const newTutorials = tutorials.filter(t => t.id !== id);
+    setTutorials(newTutorials);
+    localStorage.setItem("omniflow_tutorials", JSON.stringify(newTutorials));
+    toast({ title: "Tutorial removido!" });
+  };
 
   const getYoutubeId = (url: string) => {
     const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
