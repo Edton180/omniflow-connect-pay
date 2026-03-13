@@ -972,7 +972,8 @@ export default function ServiceOrders() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                   {remaining > 0 && (
                     <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
                       <div className="flex items-center justify-between">
