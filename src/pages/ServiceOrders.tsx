@@ -924,11 +924,21 @@ export default function ServiceOrders() {
                       <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
                     )}
                   </Label>
-                  {payments.map((p, idx) => (
-                    <div key={idx} className="p-2 bg-card border rounded space-y-1">
+                  {payments.map((p, idx) => {
+                    const methodInfo = paymentMethods.find(m => m.value === p.method);
+                    const iconMap: Record<string, string> = {
+                      pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                      cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                      credit_installments: "🔄", internal_credit: "🏷️",
+                    };
+                    return (
+                    <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
                       <div className="flex justify-between items-center">
-                        <div className="text-xs font-medium">{paymentMethods.find(m => m.value === p.method)?.label || p.method}</div>
-                        <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
+                        <div className="flex items-center gap-2">
+                          <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
+                          <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
+                        </div>
+                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                       <div className="flex items-center gap-2">
                         <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
@@ -962,16 +972,33 @@ export default function ServiceOrders() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                   {remaining > 0 && (
-                    <div className="space-y-1 p-2 border border-dashed rounded bg-background">
-                      <div className="text-xs text-muted-foreground font-medium">Restante: R$ {remaining.toFixed(2)}</div>
-                      <div className="grid grid-cols-2 gap-1">
-                        {paymentMethods.map(m => (
-                          <Button key={m.value} variant="outline" size="sm" className="text-xs h-7 justify-start" onClick={() => addPayment(m.value)}>
-                            <span className="mr-1">{m.icon}</span> {m.label}
-                          </Button>
-                        ))}
+                    <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-primary">Restante</span>
+                        <span className="text-sm font-bold text-primary">R$ {remaining.toFixed(2)}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {paymentMethods.map(m => {
+                          const iconMap: Record<string, string> = {
+                            pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                            cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                            credit_installments: "🔄", internal_credit: "🏷️",
+                          };
+                          const isSelected = payments.some(p => p.method === m.value);
+                          return (
+                            <button
+                              key={m.value}
+                              className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
+                              onClick={() => addPayment(m.value)}
+                            >
+                              <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
+                              <span className="font-medium truncate">{m.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

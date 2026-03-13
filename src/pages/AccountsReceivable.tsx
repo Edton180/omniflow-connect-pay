@@ -6,12 +6,16 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar } from "lucide-react";
+import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText } from "lucide-react";
 import { format } from "date-fns";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
+
+const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4444", "#10B981", "#8B5CF6"];
 
 export default function AccountsReceivable() {
   const { toast } = useToast();
@@ -57,6 +61,35 @@ export default function AccountsReceivable() {
   const totalPending = filtered.filter((r: any) => r.status === "pending").reduce((s: number, r: any) => s + Number(r.amount), 0);
   const totalOverdue = filtered.filter((r: any) => r.status === "overdue" || (r.status === "pending" && new Date(r.due_date) < new Date())).reduce((s: number, r: any) => s + Number(r.amount), 0);
   const totalPaid = filtered.filter((r: any) => r.status === "paid").reduce((s: number, r: any) => s + Number(r.amount), 0);
+  const totalAll = totalPending + totalOverdue + totalPaid;
+
+  // Charts data
+  const clientBreakdown: Record<string, number> = {};
+  filtered.forEach((r: any) => {
+    const name = r.contacts?.name || "Sem cliente";
+    clientBreakdown[name] = (clientBreakdown[name] || 0) + Number(r.amount);
+  });
+  const clientChartData = Object.entries(clientBreakdown)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([name, value]) => ({ name, value }));
+
+  const monthlyBreakdown: Record<string, { pending: number; paid: number }> = {};
+  filtered.forEach((r: any) => {
+    const month = format(new Date(r.due_date), "MMM/yy");
+    if (!monthlyBreakdown[month]) monthlyBreakdown[month] = { pending: 0, paid: 0 };
+    if (r.status === "paid") monthlyBreakdown[month].paid += Number(r.amount);
+    else monthlyBreakdown[month].pending += Number(r.amount);
+  });
+  const monthlyChartData = Object.entries(monthlyBreakdown).map(([month, v]) => ({ month, ...v }));
+
+  const statusPieData = [
+    { name: "Pendentes", value: totalPending, color: "#F59E0B" },
+    { name: "Vencidas", value: totalOverdue, color: "#EF4444" },
+    { name: "Pagas", value: totalPaid, color: "#10B981" },
+  ].filter(d => d.value > 0);
+
+  const uniqueClients = new Set(filtered.map((r: any) => r.contact_id)).size;
 
   return (
     <AppLayout>
@@ -68,12 +101,97 @@ export default function AccountsReceivable() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card><CardContent className="p-4 text-center"><Clock className="h-5 w-5 text-orange-500 mx-auto mb-1" /><div className="text-2xl font-bold">R$ {totalPending.toFixed(2)}</div><div className="text-xs text-muted-foreground">Pendentes</div></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><AlertTriangle className="h-5 w-5 text-destructive mx-auto mb-1" /><div className="text-2xl font-bold text-destructive">R$ {totalOverdue.toFixed(2)}</div><div className="text-xs text-muted-foreground">Vencidas</div></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><CheckCircle className="h-5 w-5 text-green-600 mx-auto mb-1" /><div className="text-2xl font-bold text-green-600">R$ {totalPaid.toFixed(2)}</div><div className="text-xs text-muted-foreground">Pagas</div></CardContent></Card>
+        {/* Stats Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Card className="border-l-4 border-l-orange-500">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Clock className="h-4 w-4 text-orange-500" />
+                <span className="text-xs text-muted-foreground">Pendentes</span>
+              </div>
+              <div className="text-xl font-bold">R$ {totalPending.toFixed(2)}</div>
+            </CardContent>
+          </Card>
+          <Card className="border-l-4 border-l-destructive">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <span className="text-xs text-muted-foreground">Vencidas</span>
+              </div>
+              <div className="text-xl font-bold text-destructive">R$ {totalOverdue.toFixed(2)}</div>
+            </CardContent>
+          </Card>
+          <Card className="border-l-4 border-l-green-500">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <span className="text-xs text-muted-foreground">Pagas</span>
+              </div>
+              <div className="text-xl font-bold text-green-600">R$ {totalPaid.toFixed(2)}</div>
+            </CardContent>
+          </Card>
+          <Card className="border-l-4 border-l-primary">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Users className="h-4 w-4 text-primary" />
+                <span className="text-xs text-muted-foreground">Clientes</span>
+              </div>
+              <div className="text-xl font-bold">{uniqueClients}</div>
+            </CardContent>
+          </Card>
         </div>
 
+        {/* Charts */}
+        {filtered.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <Card>
+              <CardHeader className="p-4 pb-2"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Por Mês</CardTitle></CardHeader>
+              <CardContent className="p-4 h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyChartData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" fontSize={10} />
+                    <YAxis fontSize={10} />
+                    <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                    <Bar dataKey="pending" name="Pendente" fill="#F59E0B" radius={[2, 2, 0, 0]} stackId="a" />
+                    <Bar dataKey="paid" name="Pago" fill="#10B981" radius={[2, 2, 0, 0]} stackId="a" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="p-4 pb-2"><CardTitle className="text-sm flex items-center gap-2"><FileText className="h-4 w-4" /> Status</CardTitle></CardHeader>
+              <CardContent className="p-4 h-48 flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={statusPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} fontSize={10}>
+                      {statusPieData.map((entry, index) => (
+                        <Cell key={index} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="p-4 pb-2"><CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4" /> Top Clientes</CardTitle></CardHeader>
+              <CardContent className="p-4 h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={clientChartData} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" fontSize={10} />
+                    <YAxis dataKey="name" type="category" fontSize={9} width={80} />
+                    <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                    <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -82,7 +200,7 @@ export default function AccountsReceivable() {
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="all">Todos ({filtered.length})</SelectItem>
               <SelectItem value="pending">Pendentes</SelectItem>
               <SelectItem value="paid">Pagas</SelectItem>
               <SelectItem value="overdue">Vencidas</SelectItem>
@@ -90,6 +208,7 @@ export default function AccountsReceivable() {
           </Select>
         </div>
 
+        {/* List */}
         {isLoading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
         ) : filtered.length === 0 ? (
@@ -98,30 +217,39 @@ export default function AccountsReceivable() {
           <div className="space-y-2">
             {filtered.map((r: any) => {
               const isOverdue = r.status === "pending" && new Date(r.due_date) < new Date();
+              const daysUntilDue = Math.ceil((new Date(r.due_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
               return (
-                <Card key={r.id} className={`${isOverdue ? "border-destructive/50" : ""}`}>
+                <Card key={r.id} className={`transition-all hover:shadow-md ${isOverdue ? "border-destructive/50 bg-destructive/5" : r.status === "paid" ? "bg-green-50/50 dark:bg-green-950/10" : ""}`}>
                   <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex-1">
-                      <div className="font-semibold">{r.contacts?.name || "Cliente não identificado"}</div>
-                      <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
-                        <span>Parcela {r.installment_number}/{r.total_installments}</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Venc: {format(new Date(r.due_date), "dd/MM/yyyy")}</span>
-                        {r.notes && <><span>•</span><span>{r.notes}</span></>}
+                      <div className="font-semibold flex items-center gap-2">
+                        {r.contacts?.name || "Cliente não identificado"}
+                        {r.contacts?.phone && <span className="text-xs text-muted-foreground font-normal">({r.contacts.phone})</span>}
+                      </div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap mt-1">
+                        <Badge variant="outline" className="text-xs">Parcela {r.installment_number}/{r.total_installments}</Badge>
+                        <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {format(new Date(r.due_date), "dd/MM/yyyy")}</span>
+                        {r.status !== "paid" && !isOverdue && daysUntilDue <= 7 && daysUntilDue > 0 && (
+                          <Badge className="bg-amber-100 text-amber-800 text-xs">Vence em {daysUntilDue}d</Badge>
+                        )}
+                        {r.notes && <span className="text-xs italic">{r.notes}</span>}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-lg font-bold">R$ {Number(r.amount).toFixed(2)}</span>
+                      <div className="text-right">
+                        <span className="text-lg font-bold">R$ {Number(r.amount).toFixed(2)}</span>
+                        {r.paid_at && <div className="text-xs text-muted-foreground">Pago: {format(new Date(r.paid_at), "dd/MM/yy")}</div>}
+                      </div>
                       {r.status === "paid" ? (
-                        <Badge className="bg-green-600 text-white">Paga</Badge>
+                        <Badge className="bg-green-600 text-white gap-1"><CheckCircle className="h-3 w-3" /> Paga</Badge>
                       ) : isOverdue ? (
-                        <Badge variant="destructive">Vencida</Badge>
+                        <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" /> Vencida</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-orange-600 border-orange-500">Pendente</Badge>
+                        <Badge variant="outline" className="text-orange-600 border-orange-500 gap-1"><Clock className="h-3 w-3" /> Pendente</Badge>
                       )}
                       {r.status !== "paid" && (
-                        <Button size="sm" onClick={() => setPayDialog(r)}>
-                          <CheckCircle className="h-4 w-4 mr-1" /> Baixar
+                        <Button size="sm" className="gap-1" onClick={() => setPayDialog(r)}>
+                          <CheckCircle className="h-4 w-4" /> Baixar
                         </Button>
                       )}
                     </div>
@@ -133,6 +261,7 @@ export default function AccountsReceivable() {
         )}
       </div>
 
+      {/* Pay Dialog */}
       <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -142,16 +271,24 @@ export default function AccountsReceivable() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-              <SelectTrigger><SelectValue placeholder="Forma de pagamento" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">Dinheiro</SelectItem>
-                <SelectItem value="pix">PIX</SelectItem>
-                <SelectItem value="credit_card">Cartão Crédito</SelectItem>
-                <SelectItem value="debit_card">Cartão Débito</SelectItem>
-                <SelectItem value="transfer">Transferência</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: "cash", label: "💵 Dinheiro" },
+                { value: "pix", label: "⚡ PIX" },
+                { value: "credit_card", label: "💳 Crédito" },
+                { value: "debit_card", label: "💳 Débito" },
+                { value: "transfer", label: "🏦 Transferência" },
+                { value: "boleto", label: "📄 Boleto" },
+              ].map(m => (
+                <button
+                  key={m.value}
+                  className={`p-2.5 rounded-lg border-2 text-sm font-medium transition-all ${paymentMethod === m.value ? "border-primary bg-primary/10 shadow-sm" : "border-border hover:border-primary/50"}`}
+                  onClick={() => setPaymentMethod(m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <Button className="w-full" onClick={() => markPaidMutation.mutate(payDialog.id)} disabled={markPaidMutation.isPending}>
               {markPaidMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar Pagamento
             </Button>

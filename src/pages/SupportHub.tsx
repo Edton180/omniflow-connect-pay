@@ -6,109 +6,234 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink } from "lucide-react";
+import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink, Edit, Loader2, Lightbulb, Video, FileText, Headphones } from "lucide-react";
+
+const CATEGORIES = [
+  { value: "inicio", label: "🚀 Início Rápido", icon: Lightbulb },
+  { value: "canais", label: "📱 Canais", icon: MessageCircle },
+  { value: "tickets", label: "🎫 Tickets", icon: FileText },
+  { value: "pagamentos", label: "💳 Pagamentos", icon: FileText },
+  { value: "relatorios", label: "📊 Relatórios", icon: FileText },
+  { value: "configuracao", label: "⚙️ Configuração", icon: FileText },
+  { value: "geral", label: "📌 Geral", icon: BookOpen },
+];
 
 export default function SupportHub() {
   const { toast } = useToast();
   const { isSuperAdmin } = useTenantAccess();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [addDialog, setAddDialog] = useState(false);
+  const [editingTutorial, setEditingTutorial] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
 
-  const [tutorials, setTutorials] = useState<any[]>(() => {
-    try { return JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]"); } catch { return []; }
+  // Use DB-backed help_resources if available, fallback to localStorage
+  const { data: tutorials = [], isLoading } = useQuery({
+    queryKey: ["support_tutorials"],
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase.from("help_resources" as any).select("*").order("created_at", { ascending: false });
+        if (error) throw error;
+        return data || [];
+      } catch {
+        // Fallback to localStorage
+        try { return JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]"); } catch { return []; }
+      }
+    },
   });
 
-  const saveTutorial = () => {
-    if (!formData.title || !formData.url) { toast({ title: "Título e URL obrigatórios", variant: "destructive" }); return; }
-    const newTutorials = [{ id: crypto.randomUUID(), ...formData, created_at: new Date().toISOString() }, ...tutorials];
-    setTutorials(newTutorials);
-    localStorage.setItem("omniflow_tutorials", JSON.stringify(newTutorials));
-    toast({ title: "Tutorial adicionado!" });
-    setAddDialog(false);
-    setFormData({ title: "", description: "", url: "", category: "geral" });
-  };
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!formData.title || !formData.url) throw new Error("Título e URL obrigatórios");
+      try {
+        if (editingTutorial) {
+          const { error } = await supabase.from("help_resources" as any).update({
+            title: formData.title, description: formData.description, url: formData.url, category: formData.category,
+          }).eq("id", editingTutorial.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.from("help_resources" as any).insert({
+            title: formData.title, description: formData.description, url: formData.url, category: formData.category,
+          });
+          if (error) throw error;
+        }
+      } catch {
+        // Fallback to localStorage
+        const stored = JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]");
+        if (editingTutorial) {
+          const updated = stored.map((t: any) => t.id === editingTutorial.id ? { ...t, ...formData } : t);
+          localStorage.setItem("omniflow_tutorials", JSON.stringify(updated));
+        } else {
+          stored.unshift({ id: crypto.randomUUID(), ...formData, created_at: new Date().toISOString() });
+          localStorage.setItem("omniflow_tutorials", JSON.stringify(stored));
+        }
+      }
+    },
+    onSuccess: () => {
+      toast({ title: editingTutorial ? "Tutorial atualizado!" : "Tutorial adicionado!" });
+      queryClient.invalidateQueries({ queryKey: ["support_tutorials"] });
+      setAddDialog(false);
+      setEditingTutorial(null);
+      setFormData({ title: "", description: "", url: "", category: "geral" });
+    },
+    onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
+  });
 
-  const deleteTutorial = (id: string) => {
-    const newTutorials = tutorials.filter(t => t.id !== id);
-    setTutorials(newTutorials);
-    localStorage.setItem("omniflow_tutorials", JSON.stringify(newTutorials));
-    toast({ title: "Tutorial removido!" });
-  };
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      try {
+        const { error } = await supabase.from("help_resources" as any).delete().eq("id", id);
+        if (error) throw error;
+      } catch {
+        const stored = JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]");
+        localStorage.setItem("omniflow_tutorials", JSON.stringify(stored.filter((t: any) => t.id !== id)));
+      }
+    },
+    onSuccess: () => {
+      toast({ title: "Tutorial removido!" });
+      queryClient.invalidateQueries({ queryKey: ["support_tutorials"] });
+    },
+  });
 
   const getYoutubeId = (url: string) => {
     const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     return match?.[1] || null;
   };
 
-  const filtered = tutorials.filter((t: any) =>
-    !search || t.title?.toLowerCase().includes(search.toLowerCase()) || t.category?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = tutorials.filter((t: any) => {
+    const matchSearch = !search || t.title?.toLowerCase().includes(search.toLowerCase()) || t.description?.toLowerCase().includes(search.toLowerCase());
+    const matchCategory = categoryFilter === "all" || t.category === categoryFilter;
+    return matchSearch && matchCategory;
+  });
+
+  const categoryCounts: Record<string, number> = {};
+  tutorials.forEach((t: any) => {
+    categoryCounts[t.category || "geral"] = (categoryCounts[t.category || "geral"] || 0) + 1;
+  });
 
   return (
     <AppLayout>
       <div className="p-4 md:p-6 space-y-6">
+        {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> Central de Suporte</h1>
             <p className="text-muted-foreground text-sm">Tutoriais, guias e suporte ao vivo</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/internal-chat")}>
-              <MessageCircle className="h-4 w-4 mr-2" /> Chat com Suporte
+            <Button variant="outline" onClick={() => navigate("/internal-chat")} className="gap-2">
+              <Headphones className="h-4 w-4" /> Chat com Suporte
             </Button>
             {isSuperAdmin && (
-              <Button onClick={() => setAddDialog(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Novo Tutorial
+              <Button onClick={() => { setEditingTutorial(null); setFormData({ title: "", description: "", url: "", category: "geral" }); setAddDialog(true); }} className="gap-2">
+                <Plus className="h-4 w-4" /> Novo Tutorial
               </Button>
             )}
           </div>
         </div>
 
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center">
-              <MessageCircle className="h-8 w-8 text-primary" />
+        {/* Support CTA Banner */}
+        <Card className="overflow-hidden border-primary/20">
+          <div className="flex flex-col sm:flex-row">
+            <div className="flex-1 p-6 flex flex-col sm:flex-row items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shrink-0">
+                <MessageCircle className="h-7 w-7 text-primary-foreground" />
+              </div>
+              <div className="text-center sm:text-left flex-1">
+                <h3 className="text-lg font-bold">Precisa de ajuda?</h3>
+                <p className="text-sm text-muted-foreground">Fale diretamente com nossa equipe de suporte pelo chat interno.</p>
+              </div>
+              <Button size="lg" onClick={() => navigate("/internal-chat")} className="gap-2 shrink-0">
+                <MessageCircle className="h-4 w-4" /> Abrir Chat
+              </Button>
             </div>
-            <div className="flex-1 text-center sm:text-left">
-              <h3 className="text-lg font-bold">Precisa de ajuda?</h3>
-              <p className="text-sm text-muted-foreground">Fale diretamente com nossa equipe de suporte pelo chat interno do sistema.</p>
+            <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
+              <div className="text-center">
+                <Video className="h-8 w-8 text-primary mx-auto mb-1" />
+                <p className="text-xs text-muted-foreground font-medium">{tutorials.length} tutoriais</p>
+              </div>
             </div>
-            <Button size="lg" onClick={() => navigate("/internal-chat")}>Abrir Chat de Suporte</Button>
-          </CardContent>
+          </div>
         </Card>
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Buscar tutoriais..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+        {/* Filters */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Buscar tutoriais..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          </div>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-[200px]"><SelectValue placeholder="Todas categorias" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas ({tutorials.length})</SelectItem>
+              {CATEGORIES.map(c => (
+                <SelectItem key={c.value} value={c.value}>{c.label} ({categoryCounts[c.value] || 0})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
-        {filtered.length === 0 ? (
+        {/* Category pills */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${categoryFilter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-border hover:border-primary/50"}`}
+            onClick={() => setCategoryFilter("all")}
+          >
+            Todos
+          </button>
+          {CATEGORIES.map(c => (
+            <button
+              key={c.value}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${categoryFilter === c.value ? "bg-primary text-primary-foreground border-primary" : "border-border hover:border-primary/50"}`}
+              onClick={() => setCategoryFilter(c.value)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>
+        ) : filtered.length === 0 ? (
           <Card><CardContent className="p-12 text-center text-muted-foreground">
             <BookOpen className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
-            <p>Nenhum tutorial disponível ainda.</p>
+            <p className="font-medium">Nenhum tutorial encontrado.</p>
+            <p className="text-sm mt-1">Tente outra busca ou categoria.</p>
             {isSuperAdmin && <Button className="mt-4" onClick={() => setAddDialog(true)}><Plus className="h-4 w-4 mr-2" /> Adicionar Tutorial</Button>}
           </CardContent></Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((t: any) => {
               const ytId = getYoutubeId(t.url || "");
+              const cat = CATEGORIES.find(c => c.value === t.category);
               return (
-                <Card key={t.id} className="overflow-hidden hover:shadow-md transition-shadow group">
+                <Card key={t.id} className="overflow-hidden hover:shadow-lg transition-all group border-border/50 hover:border-primary/30">
                   {ytId ? (
-                    <div className="aspect-video bg-muted relative cursor-pointer" onClick={() => window.open(t.url, "_blank")}>
-                      <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt={t.title} className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Play className="h-12 w-12 text-white" />
+                    <div className="aspect-video bg-muted relative cursor-pointer overflow-hidden" onClick={() => window.open(t.url, "_blank")}>
+                      <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt={t.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center">
+                          <Play className="h-7 w-7 text-primary ml-1" />
+                        </div>
                       </div>
+                      {cat && (
+                        <Badge className="absolute top-2 left-2 text-xs bg-black/60 text-white border-0">{cat.label}</Badge>
+                      )}
                     </div>
                   ) : (
-                    <div className="aspect-video bg-muted flex items-center justify-center">
-                      <BookOpen className="h-12 w-12 text-muted-foreground" />
+                    <div className="aspect-video bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center">
+                      <BookOpen className="h-12 w-12 text-muted-foreground/50" />
                     </div>
                   )}
                   <CardHeader className="p-4 pb-2">
@@ -116,13 +241,20 @@ export default function SupportHub() {
                     {t.description && <CardDescription className="text-xs line-clamp-2">{t.description}</CardDescription>}
                   </CardHeader>
                   <CardContent className="p-4 pt-0 flex justify-between items-center">
-                    <Button variant="outline" size="sm" onClick={() => window.open(t.url, "_blank")}>
-                      <ExternalLink className="h-3 w-3 mr-1" /> Assistir
+                    <Button variant="outline" size="sm" onClick={() => window.open(t.url, "_blank")} className="gap-1">
+                      <ExternalLink className="h-3 w-3" /> Assistir
                     </Button>
                     {isSuperAdmin && (
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { if (confirm("Remover tutorial?")) deleteTutorial(t.id); }}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {
+                          setEditingTutorial(t);
+                          setFormData({ title: t.title, description: t.description || "", url: t.url, category: t.category || "geral" });
+                          setAddDialog(true);
+                        }}><Edit className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { if (confirm("Remover tutorial?")) deleteMutation.mutate(t.id); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -132,18 +264,35 @@ export default function SupportHub() {
         )}
       </div>
 
-      <Dialog open={addDialog} onOpenChange={setAddDialog}>
+      {/* Add/Edit Dialog */}
+      <Dialog open={addDialog} onOpenChange={(o) => { setAddDialog(o); if (!o) setEditingTutorial(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Novo Tutorial</DialogTitle>
+            <DialogTitle>{editingTutorial ? "Editar Tutorial" : "Novo Tutorial"}</DialogTitle>
             <DialogDescription>Adicione um vídeo ou link de tutorial para os usuários</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2"><Label>Título *</Label><Input value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Como configurar canais" /></div>
-            <div className="space-y-2"><Label>URL do YouTube *</Label><Input value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://youtube.com/watch?v=..." /></div>
+            <div className="space-y-2"><Label>URL *</Label><Input value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://youtube.com/watch?v=..." /></div>
             <div className="space-y-2"><Label>Descrição</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
-            <div className="space-y-2"><Label>Categoria</Label><Input value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} placeholder="geral" /></div>
-            <Button className="w-full" onClick={saveTutorial} disabled={!formData.title || !formData.url}>Salvar Tutorial</Button>
+            <div className="space-y-2">
+              <Label>Categoria</Label>
+              <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            {formData.url && getYoutubeId(formData.url) && (
+              <div className="rounded-lg overflow-hidden border">
+                <img src={`https://img.youtube.com/vi/${getYoutubeId(formData.url)}/mqdefault.jpg`} alt="Preview" className="w-full aspect-video object-cover" />
+              </div>
+            )}
+            <Button className="w-full" onClick={() => saveMutation.mutate()} disabled={!formData.title || !formData.url || saveMutation.isPending}>
+              {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {editingTutorial ? "Salvar Alterações" : "Adicionar Tutorial"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
