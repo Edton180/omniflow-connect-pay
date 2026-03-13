@@ -964,14 +964,30 @@ export default function ServiceOrders() {
                     </div>
                   ))}
                   {remaining > 0 && (
-                    <div className="space-y-1 p-2 border border-dashed rounded bg-background">
-                      <div className="text-xs text-muted-foreground font-medium">Restante: R$ {remaining.toFixed(2)}</div>
-                      <div className="grid grid-cols-2 gap-1">
-                        {paymentMethods.map(m => (
-                          <Button key={m.value} variant="outline" size="sm" className="text-xs h-7 justify-start" onClick={() => addPayment(m.value)}>
-                            <span className="mr-1">{m.icon}</span> {m.label}
-                          </Button>
-                        ))}
+                    <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-primary">Restante</span>
+                        <span className="text-sm font-bold text-primary">R$ {remaining.toFixed(2)}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {paymentMethods.map(m => {
+                          const iconMap: Record<string, string> = {
+                            pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                            cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                            credit_installments: "🔄", internal_credit: "🏷️",
+                          };
+                          const isSelected = payments.some(p => p.method === m.value);
+                          return (
+                            <button
+                              key={m.value}
+                              className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
+                              onClick={() => addPayment(m.value)}
+                            >
+                              <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
+                              <span className="font-medium truncate">{m.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
