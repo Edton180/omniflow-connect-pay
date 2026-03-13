@@ -344,6 +344,28 @@ export default function Branding() {
                       <Label>Mensagem de Boas-vindas</Label>
                       <Input value={formData.login_welcome_text} onChange={(e) => setFormData({ ...formData, login_welcome_text: e.target.value })} placeholder="Bem-vindo! Faça login para continuar." />
                     </div>
+                    <div className="border-t pt-3">
+                      <Label className="text-xs text-muted-foreground mb-2 block">Temas de Login Pré-definidos</Label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { name: "Claro", bg: "#FFFFFF" },
+                          { name: "Cinza", bg: "#F1F5F9" },
+                          { name: "Escuro", bg: "#1E293B" },
+                          { name: "Azul", bg: "#EFF6FF" },
+                          { name: "Verde", bg: "#ECFDF5" },
+                          { name: "Roxo", bg: "#FAF5FF" },
+                        ].map(preset => (
+                          <button
+                            key={preset.name}
+                            className={`p-2 rounded-lg border-2 text-xs font-medium transition-all ${formData.login_bg_color === preset.bg ? "border-primary shadow-sm" : "border-border hover:border-primary/50"}`}
+                            onClick={() => setFormData({ ...formData, login_bg_color: preset.bg })}
+                          >
+                            <div className="w-full h-8 rounded mb-1 border" style={{ backgroundColor: preset.bg }} />
+                            {preset.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               </TabsContent>
