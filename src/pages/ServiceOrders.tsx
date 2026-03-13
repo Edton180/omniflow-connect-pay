@@ -924,11 +924,21 @@ export default function ServiceOrders() {
                       <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
                     )}
                   </Label>
-                  {payments.map((p, idx) => (
-                    <div key={idx} className="p-2 bg-card border rounded space-y-1">
+                  {payments.map((p, idx) => {
+                    const methodInfo = paymentMethods.find(m => m.value === p.method);
+                    const iconMap: Record<string, string> = {
+                      pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                      cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                      credit_installments: "🔄", internal_credit: "🏷️",
+                    };
+                    return (
+                    <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
                       <div className="flex justify-between items-center">
-                        <div className="text-xs font-medium">{paymentMethods.find(m => m.value === p.method)?.label || p.method}</div>
-                        <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
+                        <div className="flex items-center gap-2">
+                          <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
+                          <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
+                        </div>
+                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                       <div className="flex items-center gap-2">
                         <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
