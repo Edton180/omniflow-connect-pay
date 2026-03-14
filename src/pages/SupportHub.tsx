@@ -152,11 +152,11 @@ export default function SupportHub() {
                 <MessageCircle className="h-7 w-7 text-primary-foreground" />
               </div>
               <div className="text-center sm:text-left flex-1">
-                <h3 className="text-lg font-bold">Precisa de ajuda?</h3>
-                <p className="text-sm text-muted-foreground">Fale diretamente com nossa equipe de suporte pelo chat interno.</p>
+                <h3 className="text-lg font-bold">{t("support.needHelp") || "Precisa de ajuda?"}</h3>
+                <p className="text-sm text-muted-foreground">{t("support.needHelpDesc") || "Fale diretamente com nossa equipe de suporte pelo chat interno."}</p>
               </div>
-              <Button size="lg" onClick={() => navigate("/internal-chat")} className="gap-2 shrink-0">
-                <MessageCircle className="h-4 w-4" /> Abrir Chat
+              <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
+                <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
               </Button>
             </div>
             <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
