@@ -217,15 +217,23 @@ export default function LandingPageEditor() {
               <ScrollArea className="h-full">
                 <div className="p-4">
                   <Tabs defaultValue="content">
-                    <TabsList className="grid w-full grid-cols-7 mb-4">
+                    <TabsList className="grid w-full grid-cols-4 mb-4">
                       <TabsTrigger value="content">Conteúdo</TabsTrigger>
                       <TabsTrigger value="features">Recursos</TabsTrigger>
                       <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
-                      <TabsTrigger value="cta">CTA</TabsTrigger>
-                      <TabsTrigger value="links">Links</TabsTrigger>
-                      <TabsTrigger value="style">Estilo</TabsTrigger>
-                      <TabsTrigger value="seo">SEO</TabsTrigger>
+                      <TabsTrigger value="banners">Banners</TabsTrigger>
                     </TabsList>
+
+                    <div className="mb-4">
+                      <Tabs defaultValue="cta">
+                        <TabsList className="grid w-full grid-cols-4">
+                          <TabsTrigger value="cta">CTA</TabsTrigger>
+                          <TabsTrigger value="links">Links</TabsTrigger>
+                          <TabsTrigger value="style">Estilo</TabsTrigger>
+                          <TabsTrigger value="seo">SEO</TabsTrigger>
+                        </TabsList>
+                      </Tabs>
+                    </div>
 
                     <TabsContent value="content" className="space-y-4">
                       <Card>
