@@ -1,6 +1,6 @@
 import { ParticleSystem } from "./ParticleSystem";
 
-export function FloatingHearts() {
+export function FloatingHearts({ contained = false }: { contained?: boolean }) {
   return (
     <ParticleSystem
       count={40}
@@ -10,6 +10,7 @@ export function FloatingHearts() {
       wind={0.08}
       sizeRange={[16, 32]}
       speedRange={[0.8, 2.5]}
+      contained={contained}
     />
   );
 }
