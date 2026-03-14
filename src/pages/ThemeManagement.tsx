@@ -155,7 +155,7 @@ export default function ThemeManagement() {
                   {previewTheme === theme.slug && (
                     <div className="relative h-40 border rounded-lg overflow-hidden bg-muted/30 mb-4">
                       <div className="absolute inset-0 z-0 overflow-hidden opacity-60">
-                        <ThemeEffects themeSlug={theme.slug} />
+                        <ThemeEffects themeSlug={theme.slug} contained />
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                         <Badge variant="outline" className="bg-background/80">
