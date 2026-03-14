@@ -22,6 +22,7 @@ interface ParticleSystemProps {
   wind?: number;
   sizeRange?: [number, number];
   speedRange?: [number, number];
+  contained?: boolean;
 }
 
 export function ParticleSystem({
