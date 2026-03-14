@@ -129,12 +129,12 @@ export default function SupportHub() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> Central de Suporte</h1>
-            <p className="text-muted-foreground text-sm">Tutoriais, guias e suporte ao vivo</p>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> {t("navigation.support") || "Central de Suporte"}</h1>
+            <p className="text-muted-foreground text-sm">{t("support.subtitle") || "Tutoriais, guias e suporte ao vivo"}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/internal-chat")} className="gap-2">
-              <Headphones className="h-4 w-4" /> Chat com Suporte
+            <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
+              <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat com Suporte"}
             </Button>
             {isSuperAdmin && (
               <Button onClick={() => { setEditingTutorial(null); setFormData({ title: "", description: "", url: "", category: "geral" }); setAddDialog(true); }} className="gap-2">
