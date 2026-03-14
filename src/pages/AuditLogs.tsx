@@ -245,10 +245,7 @@ export default function AuditLogs() {
                         })}
                       </TableCell>
                       <TableCell>
-                        {(() => {
-                          const profile = log.profiles as { full_name?: string } | null;
-                          return profile?.full_name || "Sistema";
-                        })()}
+                        {log.user_id ? log.user_id.substring(0, 8) + "..." : "Sistema"}
                       </TableCell>
                       {isSuperAdmin && (
                         <TableCell>
