@@ -344,6 +344,8 @@ export const ptBR = {
     fiscalReports: 'Relatórios Fiscais',
     allServiceOrders: 'Todas Ordens de Serviço',
     allProducts: 'Todos Produtos',
+    accountsReceivable: 'Contas a Receber',
+    support: 'Central de Suporte',
   },
   channels: {
     title: 'Canais de Atendimento',

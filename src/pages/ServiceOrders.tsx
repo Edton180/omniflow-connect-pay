@@ -494,7 +494,7 @@ export default function ServiceOrders() {
         const { error } = await supabase.from("service_order_items").insert(items.map(i => ({
           service_order_id: orderId, description: i.description,
           quantity: i.quantity, unit_price: i.unit_price,
-          product_id: i.product_id, total: i.quantity * i.unit_price,
+          product_id: i.product_id,
         })));
         if (error) throw error;
       }
