@@ -30,6 +30,7 @@ const CATEGORIES = [
 export default function SupportHub() {
   const { toast } = useToast();
   const { isSuperAdmin } = useTenantAccess();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
