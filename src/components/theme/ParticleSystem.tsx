@@ -33,6 +33,7 @@ export function ParticleSystem({
   wind = 0,
   sizeRange = [8, 24],
   speedRange = [1, 3],
+  contained = false,
 }: ParticleSystemProps) {
   const [particles, setParticles] = useState<Particle[]>([]);
 
