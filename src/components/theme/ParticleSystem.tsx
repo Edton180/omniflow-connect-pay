@@ -178,7 +178,7 @@ export function ParticleSystem({
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-40">
+    <div className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden opacity-40`}>
       {particles.map(renderShape)}
     </div>
   );
