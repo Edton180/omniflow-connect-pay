@@ -95,6 +95,15 @@ export default function LandingPageEditor() {
     favicon_url: "",
     meta_description: "",
     og_image_url: "",
+    banner_1_image: "",
+    banner_1_title: "",
+    banner_1_link: "",
+    banner_2_image: "",
+    banner_2_title: "",
+    banner_2_link: "",
+    banner_3_image: "",
+    banner_3_title: "",
+    banner_3_link: "",
   });
 
   useEffect(() => {
