@@ -293,6 +293,30 @@ export default function LandingPageEditor() {
                       ))}
                     </TabsContent>
 
+                    <TabsContent value="banners" className="space-y-4">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Banners / Carrossel</CardTitle>
+                          <CardDescription>Adicione imagens promocionais que serão exibidas na landing page</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          {[1, 2, 3].map((n) => (
+                            <div key={n} className="space-y-2 p-3 border rounded-lg">
+                              <Label className="font-medium">Banner {n}</Label>
+                              <Input placeholder="URL da imagem" value={formData[`banner_${n}_image` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_image`, e.target.value)} />
+                              <Input placeholder="Título do banner" value={formData[`banner_${n}_title` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_title`, e.target.value)} />
+                              <Input placeholder="Link (URL de destino)" value={formData[`banner_${n}_link` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_link`, e.target.value)} />
+                              {formData[`banner_${n}_image` as keyof typeof formData] && (
+                                <div className="rounded-lg overflow-hidden border aspect-[3/1]">
+                                  <img src={formData[`banner_${n}_image` as keyof typeof formData]} alt={`Banner ${n}`} className="w-full h-full object-cover" />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+
                     <TabsContent value="cta" className="space-y-4">
                       <Card>
                         <CardHeader><CardTitle>Call to Action</CardTitle></CardHeader>
