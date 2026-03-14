@@ -1,6 +1,6 @@
 import { ParticleSystem } from "./ParticleSystem";
 
-export function Confetti() {
+export function Confetti({ contained = false }: { contained?: boolean }) {
   return (
     <ParticleSystem
       count={100}
@@ -10,6 +10,7 @@ export function Confetti() {
       wind={0.05}
       sizeRange={[6, 18]}
       speedRange={[2, 5]}
+      contained={contained}
     />
   );
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -95,6 +95,15 @@ export default function LandingPageEditor() {
     favicon_url: "",
     meta_description: "",
     og_image_url: "",
+    banner_1_image: "",
+    banner_1_title: "",
+    banner_1_link: "",
+    banner_2_image: "",
+    banner_2_title: "",
+    banner_2_link: "",
+    banner_3_image: "",
+    banner_3_title: "",
+    banner_3_link: "",
   });
 
   useEffect(() => {
@@ -217,10 +226,11 @@ export default function LandingPageEditor() {
               <ScrollArea className="h-full">
                 <div className="p-4">
                   <Tabs defaultValue="content">
-                    <TabsList className="grid w-full grid-cols-7 mb-4">
+                    <TabsList className="flex flex-wrap gap-1 h-auto mb-4">
                       <TabsTrigger value="content">Conteúdo</TabsTrigger>
                       <TabsTrigger value="features">Recursos</TabsTrigger>
                       <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
+                      <TabsTrigger value="banners">Banners</TabsTrigger>
                       <TabsTrigger value="cta">CTA</TabsTrigger>
                       <TabsTrigger value="links">Links</TabsTrigger>
                       <TabsTrigger value="style">Estilo</TabsTrigger>
@@ -290,6 +300,30 @@ export default function LandingPageEditor() {
                           </CardContent>
                         </Card>
                       ))}
+                    </TabsContent>
+
+                    <TabsContent value="banners" className="space-y-4">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Banners / Carrossel</CardTitle>
+                          <CardDescription>Adicione imagens promocionais que serão exibidas na landing page</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          {[1, 2, 3].map((n) => (
+                            <div key={n} className="space-y-2 p-3 border rounded-lg">
+                              <Label className="font-medium">Banner {n}</Label>
+                              <Input placeholder="URL da imagem" value={formData[`banner_${n}_image` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_image`, e.target.value)} />
+                              <Input placeholder="Título do banner" value={formData[`banner_${n}_title` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_title`, e.target.value)} />
+                              <Input placeholder="Link (URL de destino)" value={formData[`banner_${n}_link` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_link`, e.target.value)} />
+                              {formData[`banner_${n}_image` as keyof typeof formData] && (
+                                <div className="rounded-lg overflow-hidden border aspect-[3/1]">
+                                  <img src={formData[`banner_${n}_image` as keyof typeof formData]} alt={`Banner ${n}`} className="w-full h-full object-cover" />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
                     </TabsContent>
 
                     <TabsContent value="cta" className="space-y-4">

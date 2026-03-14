@@ -1,6 +1,6 @@
 import { ParticleSystem } from "./ParticleSystem";
 
-export function Snowfall() {
+export function Snowfall({ contained = false }: { contained?: boolean }) {
   return (
     <ParticleSystem
       count={25}
@@ -10,6 +10,7 @@ export function Snowfall() {
       wind={0.1}
       sizeRange={[8, 16]}
       speedRange={[0.3, 1.5]}
+      contained={contained}
     />
   );
 }

@@ -61,7 +61,6 @@ export default function AuditLogs() {
         .from("audit_logs")
         .select(`
           *,
-          profiles!audit_logs_user_id_fkey(full_name, tenant_id),
           tenants!audit_logs_tenant_id_fkey(name)
         `, { count: 'exact' })
         .order("created_at", { ascending: false })
@@ -246,10 +245,7 @@ export default function AuditLogs() {
                         })}
                       </TableCell>
                       <TableCell>
-                        {(() => {
-                          const profile = log.profiles as { full_name?: string } | null;
-                          return profile?.full_name || "Sistema";
-                        })()}
+                        {log.user_id ? log.user_id.substring(0, 8) + "..." : "Sistema"}
                       </TableCell>
                       {isSuperAdmin && (
                         <TableCell>

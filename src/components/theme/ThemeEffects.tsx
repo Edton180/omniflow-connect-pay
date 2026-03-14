@@ -6,26 +6,23 @@ import { ParticleSystem } from "./ParticleSystem";
 interface ThemeEffectsProps {
   themeSlug: string;
   enabled?: boolean;
+  contained?: boolean;
 }
 
-export function ThemeEffects({ themeSlug, enabled = true }: ThemeEffectsProps) {
+export function ThemeEffects({ themeSlug, enabled = true, contained = false }: ThemeEffectsProps) {
   if (!enabled) return null;
 
   switch (themeSlug) {
     case "christmas":
-      return <Snowfall />;
-    
     case "winter":
-      return <Snowfall />;
+      return <Snowfall contained={contained} />;
     
     case "new-year":
-      return <Confetti />;
-    
     case "carnival":
-      return <Confetti />;
+      return <Confetti contained={contained} />;
     
     case "valentines":
-      return <FloatingHearts />;
+      return <FloatingHearts contained={contained} />;
     
     case "halloween":
       return (
@@ -37,6 +34,7 @@ export function ThemeEffects({ themeSlug, enabled = true }: ThemeEffectsProps) {
           wind={0.15}
           sizeRange={[16, 24]}
           speedRange={[0.3, 1]}
+          contained={contained}
         />
       );
     
@@ -50,6 +48,21 @@ export function ThemeEffects({ themeSlug, enabled = true }: ThemeEffectsProps) {
           wind={0.02}
           sizeRange={[12, 20]}
           speedRange={[0.5, 2]}
+          contained={contained}
+        />
+      );
+
+    case "summer":
+      return (
+        <ParticleSystem
+          count={10}
+          colors={["#FBBF24", "#F59E0B", "#FDE68A"]}
+          shapes={["star", "circle"]}
+          gravity={0.01}
+          wind={0.05}
+          sizeRange={[6, 14]}
+          speedRange={[0.2, 0.8]}
+          contained={contained}
         />
       );
     

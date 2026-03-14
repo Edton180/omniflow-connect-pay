@@ -82,7 +82,7 @@ export default function ServiceOrders() {
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
-  const barcodeTimeout = useRef<NodeJS.Timeout>();
+  const barcodeTimeout = useRef<ReturnType<typeof setTimeout>>();
 
   const paymentMethods = [
     { value: "pix_gateway", label: "PIX (Gateway)", icon: "💳" },
@@ -494,7 +494,7 @@ export default function ServiceOrders() {
         const { error } = await supabase.from("service_order_items").insert(items.map(i => ({
           service_order_id: orderId, description: i.description,
           quantity: i.quantity, unit_price: i.unit_price,
-          product_id: i.product_id, total: i.quantity * i.unit_price,
+          product_id: i.product_id,
         })));
         if (error) throw error;
       }

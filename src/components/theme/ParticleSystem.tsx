@@ -22,6 +22,7 @@ interface ParticleSystemProps {
   wind?: number;
   sizeRange?: [number, number];
   speedRange?: [number, number];
+  contained?: boolean;
 }
 
 export function ParticleSystem({
@@ -32,6 +33,7 @@ export function ParticleSystem({
   wind = 0,
   sizeRange = [8, 24],
   speedRange = [1, 3],
+  contained = false,
 }: ParticleSystemProps) {
   const [particles, setParticles] = useState<Particle[]>([]);
 
@@ -176,7 +178,7 @@ export function ParticleSystem({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-40">
+    <div className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden opacity-40`}>
       {particles.map(renderShape)}
     </div>
   );

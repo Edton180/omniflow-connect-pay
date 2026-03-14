@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useLanguage } from "@/hooks/useLanguage";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -29,6 +30,7 @@ const CATEGORIES = [
 export default function SupportHub() {
   const { toast } = useToast();
   const { isSuperAdmin } = useTenantAccess();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -127,12 +129,12 @@ export default function SupportHub() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> Central de Suporte</h1>
-            <p className="text-muted-foreground text-sm">Tutoriais, guias e suporte ao vivo</p>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> {t("navigation.support") || "Central de Suporte"}</h1>
+            <p className="text-muted-foreground text-sm">{t("support.subtitle") || "Tutoriais, guias e suporte ao vivo"}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/internal-chat")} className="gap-2">
-              <Headphones className="h-4 w-4" /> Chat com Suporte
+            <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
+              <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat com Suporte"}
             </Button>
             {isSuperAdmin && (
               <Button onClick={() => { setEditingTutorial(null); setFormData({ title: "", description: "", url: "", category: "geral" }); setAddDialog(true); }} className="gap-2">
@@ -150,11 +152,11 @@ export default function SupportHub() {
                 <MessageCircle className="h-7 w-7 text-primary-foreground" />
               </div>
               <div className="text-center sm:text-left flex-1">
-                <h3 className="text-lg font-bold">Precisa de ajuda?</h3>
-                <p className="text-sm text-muted-foreground">Fale diretamente com nossa equipe de suporte pelo chat interno.</p>
+                <h3 className="text-lg font-bold">{t("support.needHelp") || "Precisa de ajuda?"}</h3>
+                <p className="text-sm text-muted-foreground">{t("support.needHelpDesc") || "Fale diretamente com nossa equipe de suporte pelo chat interno."}</p>
               </div>
-              <Button size="lg" onClick={() => navigate("/internal-chat")} className="gap-2 shrink-0">
-                <MessageCircle className="h-4 w-4" /> Abrir Chat
+              <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
+                <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
               </Button>
             </div>
             <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
