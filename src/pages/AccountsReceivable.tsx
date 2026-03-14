@@ -20,6 +20,7 @@ const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4
 
 export default function AccountsReceivable() {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
