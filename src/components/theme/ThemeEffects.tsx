@@ -15,14 +15,14 @@ export function ThemeEffects({ themeSlug, enabled = true, contained = false }: T
   switch (themeSlug) {
     case "christmas":
     case "winter":
-      return <Snowfall />;
+      return <Snowfall contained={contained} />;
     
     case "new-year":
     case "carnival":
-      return <Confetti />;
+      return <Confetti contained={contained} />;
     
     case "valentines":
-      return <FloatingHearts />;
+      return <FloatingHearts contained={contained} />;
     
     case "halloween":
       return (
