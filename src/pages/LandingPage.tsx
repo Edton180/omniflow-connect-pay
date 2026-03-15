@@ -222,6 +222,19 @@ const Index = () => {
         </div>
       </section>
 
+      {/* Banner Carousel Section */}
+      {(() => {
+        const banners = [
+          { image: settings.banner_1_image, title: settings.banner_1_title, link: settings.banner_1_link },
+          { image: settings.banner_2_image, title: settings.banner_2_title, link: settings.banner_2_link },
+          { image: settings.banner_3_image, title: settings.banner_3_title, link: settings.banner_3_link },
+        ].filter(b => b.image);
+
+        if (banners.length === 0) return null;
+
+        return <BannerCarousel banners={banners} />;
+      })()}
+
       {/* Stats Section - Responsive Grid */}
       <section className="py-12 sm:py-16 md:py-20 bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
