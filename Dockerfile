@@ -1,5 +1,5 @@
 # ========================================
-# OmniFlow Connect Pay - Dockerfile v8.2.0
+# OmniFlow Connect Pay - Dockerfile v9.6.0
 # Multi-stage build otimizado para produção
 # ========================================
 
