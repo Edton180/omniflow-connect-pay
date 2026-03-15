@@ -1,4 +1,4 @@
-# 🔧 Guia de Troubleshooting - OmniFlow v8.9.1
+# 🔧 Guia de Troubleshooting - OmniFlow v9.6.0
 
 Guia completo para resolver problemas de instalação e operação do OmniFlow.
 
