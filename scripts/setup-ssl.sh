@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # =============================================================================
-# OmniFlow SSL/HTTPS Setup Script v8.3.0
+# OmniFlow SSL/HTTPS Setup Script v9.6.0
 # Standalone script for configuring Let's Encrypt SSL certificates
 # =============================================================================
 #
@@ -26,7 +26,7 @@ WHITE='\033[1;37m'
 NC='\033[0m'
 
 # Variáveis
-VERSION="8.3.0"
+VERSION="9.6.0"
 PIX_KEY="04646947285"
 
 print_success() { echo -e "${GREEN}✓${NC} $1"; }

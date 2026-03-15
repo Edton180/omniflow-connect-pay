@@ -1,11 +1,11 @@
 #!/bin/bash
 # ============================================================================
-# OmniFlow Connect Pay - Bootstrap Installer v8.3.0
+# OmniFlow Connect Pay - Bootstrap Installer v9.6.0
 # Copyright 2024-2026 - Todos os direitos reservados
 # ============================================================================
 
 # IMPORTANTE: NÃO usar set -e
-VERSION="8.3.0"
+VERSION="9.6.0"
 REPO_URL="https://raw.githubusercontent.com/aginfranco/omniflow-connect-pay/main"
 INSTALL_SCRIPT="scripts/auto-install.sh"
 TMP_FILE="/tmp/omniflow-install.sh"

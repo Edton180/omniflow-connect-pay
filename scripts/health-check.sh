@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ╔══════════════════════════════════════════════════════════════════════════════╗
-# ║                    OmniFlow Health Check Script v8.3.0                       ║
+# ║                    OmniFlow Health Check Script v9.6.0                       ║
 # ║              Verifica se todos os componentes estão funcionando              ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
 #
@@ -24,7 +24,7 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 
 # Variáveis
-VERSION="8.3.0"
+VERSION="9.6.0"
 APP_DIR="${OMNIFLOW_DIR:-/opt/omniflow}"
 
 print_check() { echo -e "${YELLOW}[CHECK]${NC} $1"; }

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # =============================================================================
-# OmniFlow Portainer Deploy Script v8.3.0
+# OmniFlow Portainer Deploy Script v9.6.0
 # Deploy e gerenciamento de stacks via API do Portainer
 # =============================================================================
 #
@@ -16,7 +16,7 @@
 tput init 2>/dev/null || true
 
 # Configurações
-VERSION="8.3.0"
+VERSION="9.6.0"
 PIX_KEY="04646947285"
 PORTAINER_URL="${PORTAINER_URL:-https://localhost:9443}"
 PORTAINER_API_KEY="${PORTAINER_API_KEY:-}"

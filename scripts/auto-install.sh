@@ -1,12 +1,12 @@
 #!/bin/bash
 # ============================================================================
-# OmniFlow Connect Pay - Instalador Automático v8.3.1
+# OmniFlow Connect Pay - Instalador Automático v9.6.0
 # Copyright 2024-2026 - Todos os direitos reservados
 # Baseado no modelo Whazing-SaaS para máxima confiabilidade
 # ============================================================================
 
 # IMPORTANTE: NÃO usar set -e - tratamento de erro manual
-VERSION="8.3.2"
+VERSION="9.6.0"
 APP_NAME="OmniFlow Connect Pay"
 APP_DIR="/opt/omniflow"
 REPO_URL="https://github.com/Edton180/omniflow-connect-pay.git"

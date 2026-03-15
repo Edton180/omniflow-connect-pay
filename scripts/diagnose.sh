@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ╔══════════════════════════════════════════════════════════════════════════════╗
-# ║                    OmniFlow Diagnostic Script v8.3.0                         ║
+# ║                    OmniFlow Diagnostic Script v9.6.0                         ║
 # ║              Verifica problemas comuns de instalação                         ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
 #
@@ -26,7 +26,7 @@ WHITE='\033[1;37m'
 NC='\033[0m'
 
 # Variáveis
-VERSION="8.3.0"
+VERSION="9.6.0"
 PIX_KEY="04646947285"
 APP_DIR="/opt/omniflow"
 NODE_VERSION_REQUIRED="20"
