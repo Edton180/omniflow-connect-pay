@@ -61,7 +61,7 @@ export default function AuditLogs() {
         .from("audit_logs")
         .select(`
           *,
-          tenants!audit_logs_tenant_id_fkey(name)
+          tenants(name)
         `, { count: 'exact' })
         .order("created_at", { ascending: false })
         .range((page - 1) * itemsPerPage, page * itemsPerPage - 1);
