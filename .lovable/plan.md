@@ -1,64 +1,96 @@
 
-# OmniFlow v9.0 - Status Final
 
-## Implementado ✅
+# OmniFlow v9.6 — Landing Page Fixes, Carousel, Whitelabel & System Corrections
 
-### PDV Profissional
-- ✅ Fix JSON.stringify em colunas jsonb (checklist, payment_details)
-- ✅ Tabelas: stores, store_users, cash_registers, cash_movements, store_inventory
-- ✅ Fluxo de caixa: abrir/fechar com saldo inicial e conferência
-- ✅ Sangrias e suprimentos com registro de motivo
-- ✅ Dashboard do caixa (vendas do dia, por forma de pagamento, movimentações)
-- ✅ Seleção de loja no PDV
-- ✅ Criação automática de loja se nenhuma existe
-- ✅ Delete de OS/Venda com verificação de permissão
-- ✅ Edição de OS existente
-- ✅ 3 painéis: Catálogo, Itens, Pagamento
-- ✅ Barcode scanner via teclado
-- ✅ Split payment (múltiplas formas)
+## Root Cause Analysis
 
-### Cupom Fiscal/Não Fiscal
-- ✅ NFC-e com logo, razão social, CNPJ, IE, endereço
-- ✅ Itens com código, descrição, UN, qtd, valor
-- ✅ Formas de pagamento com códigos SAT/NFC-e
-- ✅ Tributos (Lei 12.741) - federal, estadual, municipal
-- ✅ QR Code real com biblioteca qrcode
-- ✅ Chave de acesso formatada
-- ✅ Recibo não fiscal com assinatura do cliente
+### 1. Landing Page Banners/Carousel NOT Working
+The `LandingPageEditor.tsx` has banner fields (`banner_1_image`, `banner_1_title`, `banner_1_link`) but:
+- **DB columns don't exist** — the `landing_page_settings` table has no `banner_*` columns. Saving these fields silently fails.
+- **LandingPage.tsx never renders banners** — there is no carousel/banner section in the public landing page.
 
-### Estoque por Loja
-- ✅ Aba "Estoque por Loja" no ProductCatalog
-- ✅ Tabela cruzada produto x loja com quantidades
-- ✅ Transferência entre lojas (dialog com origem/destino/quantidade)
-- ✅ Alerta de estoque mínimo visual
+**Fix**: Add `banner_*` columns via migration + render a carousel section in `LandingPage.tsx` between Hero and Stats.
 
-### Relatórios Fiscais
-- ✅ Filtro por período (hoje, 7d, mês, customizado)
-- ✅ Filtro por loja
-- ✅ KPIs: faturamento, ticket médio, total vendas, impostos
-- ✅ Gráficos: vendas por dia (barras), formas de pagamento (pizza)
-- ✅ Tabela detalhada com export CSV
-- ✅ Acessível para tenant_admin E super_admin
+### 2. Landing Page Editor Changes Not Reflecting
+The save function in `LandingPageEditor.tsx` spreads ALL `formData` including `banner_*` fields into the update/insert. Since those columns don't exist in DB, the entire save operation fails silently (Supabase rejects unknown columns).
 
-### Google Calendar
-- ✅ UI de configuração (Client ID / Secret)
-- ✅ Edge function google-calendar-sync (OAuth2 flow)
-- ✅ Status de conexão visual
-- ✅ Botões sincronizar/desconectar
+**Fix**: After adding DB columns, saves will work. Also add error toast on save failure.
 
-### Sidebar e Rotas
-- ✅ Fiscal Reports adicionado para tenant_admin
-- ✅ Super Admin: OS globais, Produtos globais, Relatórios fiscais
-- ✅ Feature gating com useFeatureAccess
-- ✅ Todas as rotas protegidas com AuthGuard
+### 3. Branding (Whitelabel) Changes Not Persisting
+The `Branding.tsx` page saves to `tenants` table (for tenant mode) and `landing_page_settings` (for super admin mode). Need to verify the save logic handles both modes correctly and that RLS allows super_admin writes.
 
-### Branding/White Label
-- ✅ Upload de logo e favicon
-- ✅ Cores primária/secundária
-- ✅ Preview em tempo real
-- ✅ Landing Page Editor com seções customizáveis
-- ✅ SEO meta tags
+### 4. Theme Preview Not Working
+`ThemeManagement.tsx` passes `contained` prop to `ThemeEffects`, which was added in v9.5.1. The preview renders inside a small container — this should work. Need to verify `ThemeEffects` component actually renders particles with `contained` mode and the `slug` matching logic works.
 
-### Dark Mode
-- ✅ Badges com variantes dark: (text-green-400, etc)
-- ✅ Contraste de muted-foreground melhorado
+### 5. Audit Logs Always Empty
+The query joins `tenants` via `audit_logs_tenant_id_fkey`. If the `log_audit` trigger function sets `tenant_id = NULL` (e.g., for super_admin operations), rows exist but the join may filter them. Also, the `log_audit()` trigger function exists but **no triggers are actually attached** (the `<db-triggers>` section says "There are no triggers in the database"). This means no audit events are being generated automatically.
+
+**Fix**: Create triggers to attach `log_audit()` to key tables (tenants, user_roles, invoices). Fix query to handle NULL tenant_id.
+
+### 6. Sidebar Resetting on Navigation
+The sidebar collapsed state persistence was added in v9.5.1. The remaining issue is that the `useFeatureAccess` hook or `useBranding` hook inside `AppSidebar` may cause re-renders. Need to verify these hooks are stable.
+
+## Implementation Plan
+
+### Phase 1: DB Migration — Banner Columns + Audit Triggers
+```sql
+-- Add banner columns to landing_page_settings
+ALTER TABLE landing_page_settings 
+  ADD COLUMN IF NOT EXISTS banner_1_image text,
+  ADD COLUMN IF NOT EXISTS banner_1_title text,
+  ADD COLUMN IF NOT EXISTS banner_1_link text,
+  ADD COLUMN IF NOT EXISTS banner_2_image text,
+  ADD COLUMN IF NOT EXISTS banner_2_title text,
+  ADD COLUMN IF NOT EXISTS banner_2_link text,
+  ADD COLUMN IF NOT EXISTS banner_3_image text,
+  ADD COLUMN IF NOT EXISTS banner_3_title text,
+  ADD COLUMN IF NOT EXISTS banner_3_link text;
+
+-- Create audit triggers on key tables
+CREATE TRIGGER audit_tenants AFTER INSERT OR UPDATE OR DELETE ON tenants
+  FOR EACH ROW EXECUTE FUNCTION log_audit();
+CREATE TRIGGER audit_user_roles AFTER INSERT OR UPDATE OR DELETE ON user_roles
+  FOR EACH ROW EXECUTE FUNCTION log_audit();
+CREATE TRIGGER audit_invoices AFTER INSERT OR UPDATE OR DELETE ON invoices
+  FOR EACH ROW EXECUTE FUNCTION log_audit();
+CREATE TRIGGER audit_channels AFTER INSERT OR UPDATE OR DELETE ON channels
+  FOR EACH ROW EXECUTE FUNCTION log_audit();
+```
+
+### Phase 2: Landing Page — Render Banners/Carousel
+- Add a banner carousel section in `LandingPage.tsx` between the Hero and Stats sections
+- Auto-rotate banners with dots navigation
+- Only render if at least one banner has an image URL set
+
+### Phase 3: Fix Audit Logs Query
+- In `AuditLogs.tsx`, change the join to use `LEFT JOIN` pattern (already using `tenants!audit_logs_tenant_id_fkey` which should be left join by default in PostgREST)
+- Add fallback display for logs with NULL tenant_id (show "Sistema" instead of empty)
+
+### Phase 4: Whitelabel Improvements
+- Verify `Branding.tsx` save logic for super_admin mode correctly writes to `landing_page_settings`
+- Add visual feedback when save succeeds/fails
+- Add JSON export/import for theme configuration
+
+### Phase 5: Documentation Updates
+- Update `README.md` with current v9.6 features, badges, architecture diagram
+- Update `INSTALLATION.md` and `scripts/auto-install.sh` with improved error handling
+- Update `DEPLOY.md` with current stack information
+
+## Files to Modify
+
+1. **DB Migration** — Add banner columns + audit triggers
+2. `src/pages/LandingPage.tsx` — Add banner carousel section
+3. `src/pages/AuditLogs.tsx` — Fix empty data (handle NULL tenant_id, improve query)
+4. `src/pages/LandingPageEditor.tsx` — Better error handling on save
+5. `src/pages/Branding.tsx` — Verify/fix super_admin save path
+6. `src/pages/ThemeManagement.tsx` — Verify theme preview rendering
+7. `README.md` — Update documentation
+8. `scripts/auto-install.sh` — Improve installer
+
+## Execution Order
+1. DB migration (banner columns + audit triggers)
+2. Landing page carousel rendering
+3. Audit logs fix
+4. Branding/whitelabel save verification
+5. Documentation updates
+
