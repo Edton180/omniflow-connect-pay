@@ -1,15 +1,15 @@
 #!/bin/bash
 # ============================================================================
-# OmniFlow Connect Pay - Enhanced Auto Installer v8.3.0
+# OmniFlow Connect Pay - Enhanced Auto Installer v9.6.0
 # Copyright 2024-2026 - Todos os direitos reservados
 # Versão avançada com suporte a flags CLI
 # ============================================================================
 
 # IMPORTANTE: NÃO usar set -e
-VERSION="8.3.0"
+VERSION="9.6.0"
 APP_NAME="OmniFlow Connect Pay"
 APP_DIR="/opt/omniflow"
-REPO_URL="https://github.com/aginfranco/omniflow-connect-pay.git"
+REPO_URL="https://github.com/Edton180/omniflow-connect-pay.git"
 INSTALL_LOG="/var/log/omniflow-install.log"
 NODE_VERSION="20"
 

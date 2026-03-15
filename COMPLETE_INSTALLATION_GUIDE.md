@@ -1,4 +1,4 @@
-# Guia Completo de Instalação do OmniFlow v8.3.0
+# Guia Completo de Instalação do OmniFlow v9.6.0
 
 Este guia detalha todas as formas possíveis de instalação do OmniFlow.
 
@@ -54,17 +54,24 @@ Este guia detalha todas as formas possíveis de instalação do OmniFlow.
 | Portainer | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Docker | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Localhost | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Windows | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | cPanel | ✅ (local) | ✅ (local) | ✅ (local) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | VirtualBox | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 
-## Instalação Automática v8.3.0 (Recomendado)
+## Instalação Automática v9.6.0 (Recomendado)
 
+### Linux
 ```bash
-# Download e execução
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
+```
+
+### Windows (PowerShell)
+```powershell
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/install-windows.ps1" -OutFile "install-windows.ps1"
+PowerShell -ExecutionPolicy Bypass -File install-windows.ps1
 ```
 
 ### Argumentos CLI
@@ -86,32 +93,24 @@ sudo bash auto-install.sh
 ### Ubuntu/Debian
 
 ```bash
-# Atualizar sistema
 sudo apt update && sudo apt upgrade -y
-
-# Instalar dependências base
 sudo apt install -y curl wget git build-essential libvips-dev
-
-# Instalar Node.js 20 LTS
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
-
-# Verificar versão
 node -v  # Deve mostrar v20.x.x
-
-# Instalar PM2
 sudo npm install -g pm2
-
-# Instalar Docker
 curl -fsSL https://get.docker.com | sudo sh
-sudo systemctl enable docker
-sudo systemctl start docker
+sudo systemctl enable docker && sudo systemctl start docker
+sudo apt install -y nginx certbot python3-certbot-nginx
+```
 
-# Instalar Nginx
-sudo apt install -y nginx
+### Windows
 
-# Instalar Certbot
-sudo apt install -y certbot python3-certbot-nginx
+```powershell
+winget install OpenJS.NodeJS.LTS
+winget install Git.Git
+# Reiniciar terminal
+node -v  # Deve mostrar v20.x.x
 ```
 
 ---
@@ -125,7 +124,6 @@ cd omniflow-connect-pay
 
 # 2. Configure ambiente
 cp .env.example .env
-nano .env
 
 # 3. Instale dependências
 npm install
@@ -138,7 +136,20 @@ npm run dev
 
 ---
 
-## Comandos de Manutenção v8.3.0
+## Primeiro Acesso - Super Admin
+
+O primeiro usuário que criar uma conta se torna **Super Admin** automaticamente. Após login:
+
+1. **Landing Page**: Editor Landing Page → Personalizar textos, banners e imagens
+2. **Branding**: Upload logo, cores primárias/secundárias, nome do sistema
+3. **Planos**: Criar planos de assinatura (Básico, Pro, Enterprise)
+4. **Pagamentos**: Configurar Stripe, Mercado Pago, ASAAS ou PayPal
+5. **Primeiro Tenant**: Criar empresa cliente e atribuir plano
+6. **Canais**: Configurar WhatsApp, Telegram, Email, Instagram ou WebChat
+
+---
+
+## Comandos de Manutenção v9.6.0
 
 ```bash
 omniflow-update      # Atualizar aplicação
@@ -153,10 +164,11 @@ omniflow-diagnose    # Diagnosticar problemas
 
 - [INSTALLATION.md](./INSTALLATION.md) - Guia detalhado
 - [DEPLOY.md](./DEPLOY.md) - Deploy em produção
+- [QUICK_START.md](./QUICK_START.md) - Início rápido
 - [MANUAL_INSTALL_CPANEL.md](./MANUAL_INSTALL_CPANEL.md) - cPanel
 - [MANUAL_INSTALL_VIRTUALBOX.md](./MANUAL_INSTALL_VIRTUALBOX.md) - VirtualBox
 - [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) - Solução de problemas
 
 ---
 
-**© 2024-2026 OmniFlow v8.3.0**
+**© 2024-2026 OmniFlow v9.6.0**

@@ -1,5 +1,5 @@
 # ========================================
-# OmniFlow Connect Pay - Dockerfile v8.2.0
+# OmniFlow Connect Pay - Dockerfile v9.6.0
 # Multi-stage build otimizado para produção
 # ========================================
 
@@ -50,8 +50,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 # Labels para documentação
 LABEL maintainer="OmniFlow Team" \
-      version="8.2.0" \
-      description="OmniFlow Connect Pay - Sistema de Atendimento"
+      version="9.6.0" \
+      description="OmniFlow Connect Pay - Sistema de Atendimento Omnichannel"
 
 # Iniciar nginx em foreground
 CMD ["nginx", "-g", "daemon off;"]

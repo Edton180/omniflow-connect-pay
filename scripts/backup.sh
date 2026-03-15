@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # =============================================================================
-# OmniFlow Backup Script v8.3.0
+# OmniFlow Backup Script v9.6.0
 # Creates comprehensive backups with optional cloud upload
 # =============================================================================
 #
@@ -27,7 +27,7 @@ NC='\033[0m'
 BOLD='\033[1m'
 
 # Variáveis
-VERSION="8.3.0"
+VERSION="9.6.0"
 PIX_KEY="04646947285"
 APP_DIR="${OMNIFLOW_DIR:-/opt/omniflow}"
 BACKUP_DIR="${BACKUP_DIR:-/opt/omniflow-backups}"

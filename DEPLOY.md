@@ -1,4 +1,4 @@
-# 🚀 Guia de Deploy - OmniFlow v8.3.0
+# 🚀 Guia de Deploy - OmniFlow v9.6.0
 
 Documentação completa para deploy do OmniFlow em produção.
 

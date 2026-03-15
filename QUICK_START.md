@@ -1,4 +1,4 @@
-# 🚀 Quick Start - OmniFlow v8.3.0
+# 🚀 Quick Start - OmniFlow v9.6.0
 
 Guia rápido para iniciar com o OmniFlow em menos de 10 minutos.
 
@@ -25,8 +25,8 @@ Guia rápido para iniciar com o OmniFlow em menos de 10 minutos.
 
 - **Node.js 20 LTS** (obrigatório)
 - npm 10+
+- Git
 - Navegador moderno (Chrome, Firefox, Edge, Safari)
-- Conexão com internet
 
 ### Verificar Node.js
 
@@ -35,61 +35,61 @@ node -v  # Deve mostrar v20.x.x
 npm -v   # Deve mostrar 10.x.x
 
 # Se não tiver Node.js 20:
+# Ubuntu/Debian:
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
+
+# Windows (PowerShell):
+winget install OpenJS.NodeJS.LTS
+
+# macOS:
+brew install node@20
 ```
 
 ---
 
 ## ⚡ Instalação Rápida
 
-### Método 1: Lovable (Mais Fácil - Zero Configuração)
+### Método 1: Lovable (Zero Configuração)
 
 1. Acesse o projeto no Lovable
 2. Clique em "Fork" para criar sua cópia
-3. O sistema já estará funcionando com banco de dados, autenticação e storage configurados
+3. O sistema já estará funcionando com banco de dados, autenticação e storage
 4. Clique em "Share → Publish" para publicar
 
-### Método 2: Instalador Automático v8.3.0 (VPS)
+### Método 2: Instalador Automático v9.6.0 (Linux VPS)
 
 ```bash
-# Download e execução
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
-
 # Escolha a opção desejada no menu (1-7)
 ```
 
-### Método 3: Desenvolvimento Local
+### Método 3: Windows (PowerShell)
 
-```bash
-# 1. Clone o repositório
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-
-# 2. Configure o ambiente
-cp .env.example .env
-
-# 3. Instale dependências
-npm install
-
-# 4. Inicie o servidor de desenvolvimento
-npm run dev
-
-# 5. Acesse http://localhost:5173
+```powershell
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/install-windows.ps1" -OutFile "install-windows.ps1"
+PowerShell -ExecutionPolicy Bypass -File install-windows.ps1
 ```
 
-### Método 4: Docker (Produção)
+### Método 4: Desenvolvimento Local (Manual)
 
 ```bash
-# 1. Clone o repositório
 git clone https://github.com/Edton180/omniflow-connect-pay.git
 cd omniflow-connect-pay
+cp .env.example .env
+npm install
+npm run dev
+# Acesse http://localhost:5173
+```
 
-# 2. Inicie com Docker
-docker-compose up -d --build
+### Método 5: Docker (Produção)
 
-# 3. Acesse http://localhost:80
+```bash
+git clone https://github.com/Edton180/omniflow-connect-pay.git
+cd omniflow-connect-pay
+docker compose up -d --build
+# Acesse http://localhost:80
 ```
 
 ---
@@ -97,93 +97,46 @@ docker-compose up -d --build
 ## 👤 Primeiro Acesso
 
 1. Acesse a aplicação
-2. Clique em **"Criar Conta"** ou **"Começar Agora"**
-3. Preencha seus dados:
-   - Email
-   - Senha (mínimo 6 caracteres)
-   - Nome completo
-4. Confirme a criação da conta
-5. **O primeiro usuário será automaticamente Super Admin**
+2. Clique em **"Criar Conta"**
+3. Preencha email, senha (mínimo 6 caracteres), nome completo
+4. **O primeiro usuário será automaticamente Super Admin**
 
 ---
 
 ## ⚙️ Configuração Inicial (Super Admin)
 
-Após criar sua conta e fazer login:
-
 ### 1. Configurar Landing Page
-- Acesse **Dashboard → Editor Landing Page**
-- Personalize textos, cores e imagens
-- Salve as alterações
+- Dashboard → Editor Landing Page → Personalizar textos, cores, banners
 
-### 2. Configurar Branding
-- Acesse **Dashboard → Branding**
-- Faça upload do logo
-- Configure cores primárias e secundárias
-- Defina o nome do sistema
+### 2. Configurar Branding (Marca Branca)
+- Dashboard → Branding → Upload logo, cores, nome do sistema
 
 ### 3. Criar Planos
-- Acesse **Dashboard → Planos**
-- Clique em **"Novo Plano"**
-- Configure:
-  - Nome (ex: Básico, Profissional, Enterprise)
-  - Preço mensal
-  - Limite de usuários
-  - Limite de tickets
-  - Features incluídas
+- Dashboard → Planos → Novo Plano (Básico, Profissional, Enterprise)
 
 ### 4. Configurar Gateways de Pagamento
-- Acesse **Dashboard → Pagamentos**
-- Ative os gateways desejados:
-  - **Stripe**: Para pagamentos internacionais
-  - **Mercado Pago**: Para PIX, cartão e boleto
-  - **ASAAS**: Gateway brasileiro completo
-  - **PayPal**: Pagamentos globais
-- Configure as API keys de cada gateway
+- Dashboard → Pagamentos → Ativar Stripe, Mercado Pago, ASAAS ou PayPal
 
 ### 5. Criar Primeiro Tenant (Empresa)
-- Acesse **Dashboard → Gerenciar Tenants**
-- Clique em **"Novo Tenant"**
-- Preencha:
-  - Nome da empresa
-  - Slug (URL única)
-  - Plano selecionado
-- Crie o primeiro usuário admin do tenant
+- Dashboard → Gerenciar Tenants → Novo Tenant
 
 ---
 
 ## 📱 Canais de Atendimento
 
-### WhatsApp Business API
-1. Configure uma conta no Meta Business
-2. Obtenha o access token e phone number ID
-3. Em **Canais**, adicione novo canal WhatsApp
-4. Configure o webhook URL fornecido
-
-### Telegram
-1. Crie um bot no @BotFather
-2. Copie o token do bot
-3. Em **Canais**, adicione novo canal Telegram
-4. O webhook é configurado automaticamente
-
-### Email
-1. Em **Canais**, adicione novo canal Email
-2. Configure SMTP:
-   - Host (ex: smtp.gmail.com)
-   - Porta (465 ou 587)
-   - Usuário e senha
+| Canal | Configuração |
+|-------|-------------|
+| **WhatsApp** | Meta Business → Access Token + Phone Number ID → Canais → WhatsApp |
+| **Telegram** | @BotFather → Token do Bot → Canais → Telegram (webhook automático) |
+| **Email** | Canais → Email → SMTP (host, porta, user, senha) |
+| **Instagram** | Meta Developers → Graph API → Canais → Instagram |
+| **WebChat** | Canais → WebChat → Copiar snippet JS para seu site |
 
 ---
 
 ## 🤖 Configurar IA
 
-O OmniFlow usa **Lovable AI** por padrão, que não requer API key.
-
-Para usar outros provedores:
-1. Acesse **Configurações → Chatbot/IA**
-2. Selecione o provedor (OpenAI, Google, xAI)
-3. Insira a API key
-4. Configure o tom e comportamento
+O OmniFlow usa **Lovable AI** por padrão (sem API key necessária). Para outros provedores: Configurações → Chatbot/IA → Selecionar provedor → API Key.
 
 ---
 
@@ -200,46 +153,26 @@ Para usar outros provedores:
 
 ---
 
-## 🔧 Comandos de Manutenção (v8.3.0)
-
-Após instalar via instalador automático:
+## 🔧 Comandos de Manutenção (v9.6.0)
 
 ```bash
-# Atualizar sistema
-omniflow-update
-
-# Criar backup
-omniflow-backup
-
-# Verificar saúde
-omniflow-health
-
-# Diagnosticar problemas
-omniflow-diagnose
+omniflow-update      # Atualizar sistema
+omniflow-backup      # Criar backup
+omniflow-health      # Verificar saúde
+omniflow-diagnose    # Diagnosticar problemas
 ```
 
 ---
 
 ## 🆘 Problemas Comuns
 
-### "Não consigo criar conta"
-- Verifique se o email é válido
-- A senha deve ter pelo menos 6 caracteres
-
-### "Página em branco após login"
-- Limpe o cache do navegador
-- Tente em modo anônimo/privado
-
-### "Erro ao conectar banco de dados"
-- Se usando Lovable: já está configurado automaticamente
-- Se self-hosted: verifique as variáveis de ambiente
-
-### "Node.js version not supported"
-- Instale Node.js 20 LTS:
-```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-```
+| Problema | Solução |
+|----------|---------|
+| Não consigo criar conta | Verifique email válido e senha 6+ caracteres |
+| Página em branco após login | Limpe cache do navegador ou tente modo anônimo |
+| Erro ao conectar banco | Se Lovable: já configurado. Se self-hosted: verifique `.env` |
+| Node.js version not supported | Instale Node.js 20 LTS |
+| Erro 502 Bad Gateway | Verifique `pm2 status` e `pm2 logs omniflow` |
 
 ---
 
@@ -253,18 +186,4 @@ sudo apt install -y nodejs
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌────────────────────────────────────────────────────────────────┐
-│                                                                │
-│   🔑 PIX: 046.469.472-85 (CPF)                                 │
-│                                                                │
-│   Sua doação ajuda a manter este projeto open source!          │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
-```
-
----
-
-**© 2024-2026 OmniFlow v8.3.0 - Todos os direitos reservados.**
+**© 2024-2026 OmniFlow v9.6.0 - Todos os direitos reservados.**

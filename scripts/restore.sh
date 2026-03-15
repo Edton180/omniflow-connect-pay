@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # =============================================================================
-# OmniFlow Restore Script v8.3.0
+# OmniFlow Restore Script v9.6.0
 # Restauração de backups do sistema
 # =============================================================================
 #
@@ -16,7 +16,7 @@
 tput init 2>/dev/null || true
 
 # Configurações
-VERSION="8.3.0"
+VERSION="9.6.0"
 PIX_KEY="04646947285"
 BACKUP_DIR="${BACKUP_DIR:-/opt/omniflow-backups}"
 APP_DIR="${APP_DIR:-/opt/omniflow}"

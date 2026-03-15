@@ -1,4 +1,4 @@
-# 📦 Guia de Instalação - OmniFlow v8.3.0
+# 📦 Guia de Instalação - OmniFlow v9.6.0
 
 Guia completo de instalação do OmniFlow para desenvolvimento e produção.
 
@@ -40,12 +40,18 @@ Guia completo de instalação do OmniFlow para desenvolvimento e produção.
 - 2 vCPUs
 - Acesso root (sudo)
 
-### Para Desenvolvimento Local
+### Para Desenvolvimento Local (Linux/macOS)
 - Node.js 20 LTS (obrigatório)
 - npm 10+ ou Bun
 - 4GB RAM disponível
 - 10GB de espaço em disco
-- macOS / Linux / Windows (WSL2)
+
+### Para Desenvolvimento Local (Windows)
+- Windows 10+ com PowerShell 5.1+
+- Node.js 20 LTS (obrigatório)
+- Git para Windows
+- Docker Desktop (opcional, para testes com containers)
+- Ou WSL2 com Ubuntu 22.04
 
 ### Para cPanel/Hospedagem Compartilhada
 - Node.js 20+ (local para build)
@@ -56,7 +62,7 @@ Guia completo de instalação do OmniFlow para desenvolvimento e produção.
 
 ## 🚀 Instalação Rápida (Recomendado)
 
-### Instalador Automático v8.3.0
+### Instalador Automático v9.6.0
 
 O OmniFlow possui um instalador profissional que **detecta e instala TODAS as dependências automaticamente**:
 
@@ -75,30 +81,28 @@ sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.
 
 ### 📋 Menu de Instalação (8 opções)
 
-O instalador v8.3.0 mostra um menu profissional com **8 opções**:
-
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║                 📦 OMNIFLOW CONNECT PAY - INSTALADOR v8.3.0                  ║
+║                 📦 OMNIFLOW CONNECT PAY - INSTALADOR v9.6.0                  ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║   🖥️  [1] VPS / Cloud Server                                 ⭐ RECOMENDADO ║
 ║       Instalação completa com Docker, Nginx, PM2, SSL, Backups              ║
 ║                                                                              ║
-║   🐳  [2] Apenas Portainer                                                   ║
-║       Instala Docker + Docker Compose + Portainer (gerenciamento)            ║
-║                                                                              ║
-║   📦  [3] Apenas Docker Compose                                              ║
+║   🐳  [2] Apenas Docker Compose                                              ║
 ║       Instalação rápida apenas com Docker (sem Nginx/SSL)                    ║
+║                                                                              ║
+║   💻  [3] Localhost (Desenvolvimento)                                        ║
+║       Configuração para desenvolvimento local                                ║
 ║                                                                              ║
 ║   🌐  [4] cPanel / Hospedagem Compartilhada                                  ║
 ║       Instruções passo a passo para upload manual                            ║
 ║                                                                              ║
-║   💻  [5] Localhost (Desenvolvimento)                                        ║
-║       Configuração para desenvolvimento local                                ║
-║                                                                              ║
-║   📀  [6] VirtualBox (Teste/Staging)                                         ║
+║   📀  [5] VirtualBox (Teste/Staging)                                         ║
 ║       Instalação em máquina virtual                                          ║
+║                                                                              ║
+║   🐳  [6] Apenas Portainer                                                   ║
+║       Instala Docker + Docker Compose + Portainer (gerenciamento)            ║
 ║                                                                              ║
 ║   🔍  [7] Diagnóstico do Sistema                                             ║
 ║       Verificar problemas e status dos serviços                              ║
@@ -110,21 +114,64 @@ O instalador v8.3.0 mostra um menu profissional com **8 opções**:
 
 ---
 
-## ✅ O que o Instalador v8.3.0 Faz Automaticamente
+## 🪟 Instalação no Windows
+
+### Método 1: PowerShell (Recomendado)
+
+```powershell
+# Baixar e executar o script de instalação para Windows
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/install-windows.ps1" -OutFile "install-windows.ps1"
+PowerShell -ExecutionPolicy Bypass -File install-windows.ps1
+```
+
+O script:
+- ✅ Verifica Node.js 20, npm e Git
+- ✅ Instala dependências faltantes via `winget`
+- ✅ Clona o repositório
+- ✅ Configura o ambiente e inicia o servidor
+
+### Método 2: WSL2 (Para produção local)
+
+```powershell
+# Instalar WSL2
+wsl --install -d Ubuntu-22.04
+
+# Dentro do Ubuntu WSL2:
+wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
+sudo bash auto-install.sh --mode localhost
+```
+
+### Método 3: Manual
+
+```powershell
+# Pré-requisitos
+winget install OpenJS.NodeJS.LTS
+winget install Git.Git
+
+# Reiniciar terminal, depois:
+git clone https://github.com/Edton180/omniflow-connect-pay.git
+cd omniflow-connect-pay
+copy .env.example .env
+npm install
+npm run dev
+# Acesse http://localhost:5173
+```
+
+---
+
+## ✅ O que o Instalador v9.6.0 Faz Automaticamente
 
 ### Detecção e Instalação de Dependências
 
-| Dependência | Ubuntu/Debian | CentOS/RHEL | Fedora | macOS |
-|-------------|---------------|-------------|--------|-------|
-| **Git** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
-| **Node.js 20 LTS** | ✅ NodeSource | ✅ NodeSource | ✅ NodeSource | ✅ Homebrew |
-| **PM2** | ✅ npm global | ✅ npm global | ✅ npm global | ✅ npm global |
-| **Docker** | ✅ docker.io | ✅ docker-ce | ✅ docker-ce | ✅ Docker Desktop |
-| **Docker Compose** | ✅ v2.20+ | ✅ v2.20+ | ✅ v2.20+ | ✅ Incluído |
-| **Nginx** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
-| **Certbot** | ✅ apt | ✅ epel-release | ✅ dnf | ✅ brew |
-| **build-essential** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select |
-| **libvips-dev** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew |
+| Dependência | Ubuntu/Debian | CentOS/RHEL | Fedora | macOS | Windows |
+|-------------|---------------|-------------|--------|-------|---------|
+| **Git** | ✅ apt | ✅ yum | ✅ dnf | ✅ xcode-select | ✅ winget |
+| **Node.js 20 LTS** | ✅ NodeSource | ✅ NodeSource | ✅ NodeSource | ✅ Homebrew | ✅ winget |
+| **PM2** | ✅ npm global | ✅ npm global | ✅ npm global | ✅ npm global | ✅ npm global |
+| **Docker** | ✅ docker.io | ✅ docker-ce | ✅ docker-ce | ✅ Docker Desktop | ✅ Docker Desktop |
+| **Docker Compose** | ✅ v2.20+ | ✅ v2.20+ | ✅ v2.20+ | ✅ Incluído | ✅ Incluído |
+| **Nginx** | ✅ apt | ✅ yum | ✅ dnf | ✅ brew | N/A |
+| **Certbot** | ✅ apt | ✅ epel-release | ✅ dnf | ✅ brew | N/A |
 
 ### Dependências por Modo de Instalação
 
@@ -134,115 +181,64 @@ O instalador v8.3.0 mostra um menu profissional com **8 opções**:
 | **Portainer** | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Docker** | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Localhost** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Windows** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **VirtualBox** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 
 ## 🔧 Instalação Manual de Dependências
 
-Se preferir instalar manualmente ANTES de usar o instalador:
-
 ### Ubuntu/Debian
 
 ```bash
-# Atualizar sistema
 sudo apt update && sudo apt upgrade -y
-
-# Instalar dependências base
 sudo apt install -y curl wget git build-essential libvips-dev
-
-# Instalar Node.js 20 LTS
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
-
-# Verificar versão
-node -v  # Deve mostrar v20.x.x
-npm -v
-
-# Instalar PM2
+node -v && npm -v
 sudo npm install -g pm2
-
-# Instalar Docker
 curl -fsSL https://get.docker.com | sudo sh
-sudo systemctl enable docker
-sudo systemctl start docker
-sudo usermod -aG docker $USER
-
-# Instalar Nginx
-sudo apt install -y nginx
-
-# Instalar Certbot (SSL)
-sudo apt install -y certbot python3-certbot-nginx
+sudo systemctl enable docker && sudo systemctl start docker
+sudo apt install -y nginx certbot python3-certbot-nginx
 ```
 
 ### CentOS/RHEL
 
 ```bash
-# Atualizar sistema
 sudo yum update -y
-
-# Instalar dependências base
 sudo yum install -y curl wget git gcc make
-
-# Instalar Node.js 20 LTS
 curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
 sudo yum install -y nodejs
-
-# Instalar PM2
 sudo npm install -g pm2
-
-# Instalar Docker
 sudo yum install -y yum-utils
 sudo yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
 sudo yum install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-sudo systemctl enable docker
-sudo systemctl start docker
-
-# Instalar Nginx
-sudo yum install -y nginx
-
-# Instalar Certbot
-sudo yum install -y epel-release
-sudo yum install -y certbot python3-certbot-nginx
+sudo systemctl enable docker && sudo systemctl start docker
+sudo yum install -y nginx epel-release certbot python3-certbot-nginx
 ```
 
 ---
 
 ## 🎛️ Argumentos de Linha de Comando
 
-Para instalação não-interativa ou automatizada:
-
 ```bash
-# Sintaxe completa
 sudo bash auto-install.sh [OPÇÕES]
 
 # Exemplos:
-# VPS completo com SSL
 sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@meusite.com --ssl
-
-# Apenas Docker Compose
-sudo bash auto-install.sh --mode docker --repo https://github.com/Edton180/omniflow-connect-pay.git
-
-# Localhost para desenvolvimento
+sudo bash auto-install.sh --mode docker
 sudo bash auto-install.sh --mode localhost
-
-# VPS com Portainer
-sudo bash auto-install.sh --mode vps --domain meusite.com --email admin@email.com --ssl --portainer
-
-# Executar diagnóstico
 sudo bash auto-install.sh --mode diagnose
 ```
-
-### Lista de Argumentos
 
 | Argumento | Descrição | Valores |
 |-----------|-----------|---------|
 | `--mode` | Modo de instalação | `vps`, `portainer`, `docker`, `cpanel`, `localhost`, `virtualbox`, `diagnose` |
 | `--domain` | Domínio para configuração | Ex: `meusite.com` |
 | `--email` | Email para SSL Let's Encrypt | Ex: `admin@meusite.com` |
-| `--ssl` | Instalar certificado SSL | Flag (sem valor) |
-| `--portainer` | Incluir Portainer | Flag (sem valor) |
-| `--repo` | URL do repositório Git | Ex: `https://github.com/Edton180/omniflow-connect-pay.git` |
+| `--ssl` | Instalar certificado SSL | Flag |
+| `--portainer` | Incluir Portainer | Flag |
+| `--repo` | URL do repositório Git | URL |
 | `--help` | Mostrar ajuda | Flag |
 
 ---
@@ -251,525 +247,78 @@ sudo bash auto-install.sh --mode diagnose
 
 ### 1️⃣ VPS / Cloud Server (Recomendado)
 
-Instalação completa para produção:
+**O que instala:** Git, Node.js 20 LTS, PM2, Docker CE, Nginx, Certbot, Firewall, Scripts de manutenção, Backup automático diário.
 
-**O que instala:**
-- Git, Node.js 20 LTS, npm
-- PM2 com ecosystem.config.js
-- Docker CE + Docker Compose v2
-- Nginx com configuração otimizada
-- Certbot para SSL Let's Encrypt
-- Firewall (UFW/Firewalld)
-- Scripts de manutenção (`omniflow-backup`, `omniflow-update`, `omniflow-health`, `omniflow-diagnose`)
-- Backup automático diário (cron)
-- Portainer (opcional)
-
-**Passos:**
+**Passos automáticos:**
 1. Coleta domínio e email
 2. Instala todas as dependências
 3. Clona repositório em `/opt/omniflow`
-4. Configura PM2 com ecosystem.config.js
-5. Configura Nginx com rate limiting e headers de segurança
-6. Obtém certificado SSL
-7. Configura backup automático às 3h da manhã
+4. Build da aplicação (`npm run build`)
+5. Configura PM2 com ecosystem.config.js
+6. Configura Nginx com rate limiting e headers de segurança
+7. Obtém certificado SSL via Let's Encrypt
+8. Configura backup automático às 3h da manhã
+9. Cria scripts de manutenção globais
 
----
+### 2️⃣ Docker Compose
 
-### 2️⃣ Apenas Portainer
+Instala Docker CE + Compose e executa `docker-compose up -d --build`.
 
-Para quem quer gerenciar containers via interface web:
+### 3️⃣ Localhost (Desenvolvimento)
 
-**O que instala:**
-- Docker CE + Docker Compose v2
-- Portainer CE na porta 9000
-
-**Acesso:**
-```
-http://SEU-IP:9000
-```
-
----
-
-### 3️⃣ Apenas Docker Compose
-
-Instalação rápida sem Nginx/SSL (ideal para staging):
-
-**O que instala:**
-- Git
-- Docker CE + Docker Compose v2
-
-**O que faz:**
-- Clona repositório
-- Executa `docker-compose up -d --build`
-
----
+Clona, instala dependências e exibe instruções para `npm run dev`.
 
 ### 4️⃣ cPanel / Hospedagem Compartilhada
 
-O instalador mostra instruções passo a passo para upload manual:
+Mostra instruções passo a passo. Consulte: [MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)
 
-1. Fazer build local (`npm run build`) com Node.js 20+
-2. Upload da pasta `dist` via File Manager
-3. Configurar `.htaccess` para SPA
-4. Ativar SSL via cPanel
+### 5️⃣ VirtualBox (Teste/Staging)
 
-Consulte: [MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)
+Igual ao VPS, otimizado para VM. Consulte: [MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)
 
----
+### 6️⃣ Apenas Portainer
 
-### 5️⃣ Localhost (Desenvolvimento)
+Instala Docker + Portainer CE na porta 9443.
 
-**Pré-requisitos (instale manualmente antes):**
-- Node.js 20 LTS
-- npm 10+
-- Git
+### 7️⃣ Diagnóstico
 
-**O que faz:**
-1. Verifica Node.js 20+
-2. Clona repositório
-3. Instala dependências (`npm install`)
-4. Inicia servidor de desenvolvimento (`npm run dev`)
-
-**Acesso:**
-```
-http://localhost:5173
-```
+Verificação completa de serviços, portas, disco, memória e containers.
 
 ---
 
-### 6️⃣ VirtualBox (Teste/Staging)
+## 👤 Primeiro Acesso (Super Admin)
 
-Igual ao VPS, mas otimizado para máquinas virtuais:
-
-- Configurações de rede para VirtualBox
-- Instruções para NAT ou Bridge Adapter
-- Port forwarding automático
-
-Consulte: [MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)
-
----
-
-### 7️⃣ Diagnóstico do Sistema
-
-Executa verificação completa:
-
-- Status de serviços (Docker, Nginx, PM2)
-- Conectividade de rede
-- Uso de disco e memória
-- Verificação de portas
-- Status de containers
+1. Acesse a aplicação (URL ou IP)
+2. Clique em **"Criar Conta"**
+3. Preencha email, senha e nome
+4. **O primeiro usuário se torna Super Admin automaticamente**
+5. Configure Landing Page, Branding, Planos e Gateways de Pagamento
+6. Crie o primeiro Tenant (empresa cliente)
 
 ---
 
-## 🖥️ Instalação Manual em VPS
+## 🔧 Comandos de Manutenção (v9.6.0)
 
-Se preferir instalar manualmente:
+Após instalação via instalador automático:
 
 ```bash
-# 1. Atualize o sistema
-apt update && apt upgrade -y
-
-# 2. Instale dependências
-apt install -y git curl wget nginx build-essential libvips-dev
-
-# 3. Instale Node.js 20 LTS
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-apt install -y nodejs
-
-# 4. Instale PM2
-npm install -g pm2
-
-# 5. Instale Docker
-curl -fsSL https://get.docker.com | bash
-systemctl enable docker
-systemctl start docker
-
-# 6. Instale Docker Compose v2
-apt install -y docker-compose-plugin
-
-# 7. Clone o repositório
-git clone https://github.com/Edton180/omniflow-connect-pay.git /opt/omniflow
-cd /opt/omniflow
-
-# 8. Configure ambiente
-cp .env.example .env
-nano .env
-
-# 9. Instale dependências e build
-npm install
-npm run build
-
-# 10. Configure PM2
-pm2 start ecosystem.config.js
-pm2 startup
-pm2 save
+omniflow-update      # Atualizar aplicação (com backup automático)
+omniflow-backup      # Criar backup completo (app + .env criptografado)
+omniflow-health      # Verificar saúde do sistema
+omniflow-diagnose    # Diagnóstico detalhado
 ```
 
 ---
 
-## 🌐 Instalação em cPanel (Hospedagem Compartilhada)
+## 📚 Documentação Relacionada
 
-### Pré-requisitos
-- Node.js 20+ instalado **localmente** (no seu computador)
-- Acesso ao cPanel com File Manager
-- Domínio configurado
-- SSL ativo (Let's Encrypt gratuito via cPanel)
-
-### Passo 1: Prepare os Arquivos (No seu computador)
-
-```bash
-# Clone o repositório localmente
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-
-# Configure o .env
-cp .env.example .env
-nano .env
-
-# Instale dependências e faça o build
-npm install
-npm run build
-
-# O resultado estará na pasta 'dist'
-```
-
-### Passo 2: Upload via cPanel File Manager
-
-1. Acesse seu cPanel
-2. Vá em **File Manager**
-3. Navegue até `public_html` (ou subdomínio desejado)
-4. Faça upload de todos os arquivos da pasta `dist`
-
-### Passo 3: Configure o .htaccess
-
-Crie um arquivo `.htaccess` na raiz com:
-
-```apache
-<IfModule mod_rewrite.c>
-  RewriteEngine On
-  RewriteBase /
-  RewriteRule ^index\.html$ - [L]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
-</IfModule>
-
-# Compressão Gzip
-<IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/json
-</IfModule>
-
-# Cache de assets
-<IfModule mod_expires.c>
-  ExpiresActive On
-  ExpiresByType image/jpg "access plus 1 year"
-  ExpiresByType image/jpeg "access plus 1 year"
-  ExpiresByType image/gif "access plus 1 year"
-  ExpiresByType image/png "access plus 1 year"
-  ExpiresByType image/svg+xml "access plus 1 year"
-  ExpiresByType text/css "access plus 1 month"
-  ExpiresByType application/javascript "access plus 1 month"
-</IfModule>
-
-# Headers de segurança
-<IfModule mod_headers.c>
-  Header always set X-Content-Type-Options nosniff
-  Header always set X-Frame-Options SAMEORIGIN
-  Header always set X-XSS-Protection "1; mode=block"
-</IfModule>
-```
-
-### Passo 4: Ative SSL
-
-1. No cPanel, vá em **SSL/TLS Status**
-2. Clique em **Run AutoSSL** ou configure Let's Encrypt
+- [README.md](README.md) - Visão geral e arquitetura
+- [DEPLOY.md](DEPLOY.md) - Deploy em produção
+- [QUICK_START.md](QUICK_START.md) - Início rápido
+- [MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md) - cPanel
+- [MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md) - VirtualBox
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) - Solução de problemas
 
 ---
 
-## 💻 Instalação em Localhost (Desenvolvimento)
-
-### Pré-requisitos OBRIGATÓRIOS
-
-Instale **ANTES** de usar o instalador:
-
-```bash
-# Ubuntu/Debian
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs git
-
-# macOS (com Homebrew)
-brew install node@20 git
-
-# Windows (WSL2)
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs git
-
-# Verificar versão (DEVE ser 20.x.x)
-node -v
-npm -v
-```
-
-### Opção A: Via Instalador Automático
-
-```bash
-wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
-sudo bash auto-install.sh
-# Selecione opção 5 (Localhost)
-```
-
-### Opção B: Via Lovable (Mais Fácil)
-
-Simplesmente acesse o projeto no Lovable:
-```
-https://lovable.dev/projects/bdc96e6e-0aab-497c-8a71-bacaedb7aa56
-```
-
-### Opção C: Clone Local Manual
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-
-# 2. Configure o ambiente
-cp .env.example .env
-nano .env
-
-# 3. Instale dependências
-npm install
-
-# 4. Inicie o servidor de desenvolvimento
-npm run dev
-
-# 5. Acesse http://localhost:5173
-```
-
-### Opção D: Com Docker
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-
-# 2. Inicie com Docker Compose
-docker-compose up -d
-
-# 3. Acesse http://localhost:80
-```
-
----
-
-## 🗄️ Configuração do Banco de Dados
-
-### Opção A: Lovable Cloud (Recomendado)
-
-Se você está usando o Lovable, o banco de dados já está configurado automaticamente. Não precisa fazer nada!
-
-### Opção B: Supabase Cloud
-
-1. Crie conta em [supabase.com](https://supabase.com)
-2. Crie novo projeto
-3. Copie as credenciais:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-4. Configure no `.env`:
-
-```env
-VITE_SUPABASE_URL=https://seu-projeto.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-anon
-VITE_SUPABASE_PROJECT_ID=seu-project-id
-```
-
----
-
-## 👤 Setup Inicial do Sistema
-
-### 1. Primeiro Acesso
-
-1. Acesse `https://seu-dominio.com`
-2. Clique em **Criar Conta** ou **Começar Agora**
-3. Preencha seus dados (email, senha e nome completo)
-4. Você será automaticamente redirecionado para a página de **Setup**
-5. Clique em **Complete Setup** para ser configurado como **Super Admin**
-
-### 2. Configure a Plataforma (Super Admin)
-
-1. No painel Super Admin, configure:
-   - **Landing Page**: Edite textos, cores e imagens
-   - **Branding**: Logo e cores da marca
-   - **Planos**: Configure planos e preços
-   - **Gateways**: Configure gateways de pagamento
-
-### 3. Crie Seu Primeiro Tenant
-
-1. Vá em **Gerenciar Tenants**
-2. Clique em **Novo Tenant**
-3. Preencha os dados da empresa
-4. Configure o plano e limites
-
----
-
-## 🔄 Manutenção e Atualizações
-
-### Comandos de Manutenção (Após instalação v8.3.0)
-
-```bash
-# Atualizar o sistema
-omniflow-update
-
-# Criar backup manual
-omniflow-backup
-
-# Verificar saúde do sistema
-omniflow-health
-
-# Diagnosticar problemas
-omniflow-diagnose
-```
-
-### Atualizar Manualmente
-
-```bash
-cd /opt/omniflow
-git pull origin main
-npm install
-npm run build
-pm2 restart all
-```
-
-### PM2 - Gerenciamento de Processos
-
-```bash
-# Ver status
-pm2 status
-
-# Ver logs
-pm2 logs omniflow
-
-# Reiniciar
-pm2 restart omniflow
-
-# Monitor em tempo real
-pm2 monit
-```
-
-### Backup Automático
-
-O instalador v8.3.0 configura backup automático diário às 3h da manhã:
-
-```bash
-# Ver cron jobs configurados
-crontab -l
-
-# Backups são salvos em
-ls /opt/omniflow/backups/
-```
-
----
-
-## 🌐 Verificação de Propagação DNS
-
-Antes de instalar o SSL, verifique se o DNS está propagado:
-
-```bash
-# Verificar propagação
-nslookup seu-dominio.com
-dig seu-dominio.com
-
-# Ou use ferramentas online:
-# https://dnschecker.org
-# https://whatsmydns.net
-```
-
-**Tempo de Propagação:** 4-48 horas após configurar os registros DNS.
-
----
-
-## 🆘 Troubleshooting
-
-### Problema: ENTER não funciona no menu
-
-**Causa**: Script executado via pipe sem TTY.
-
-**Solução:**
-```bash
-# ❌ Pode ter problemas
-curl -s URL | bash
-
-# ✅ RECOMENDADO - baixar e executar
-wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
-sudo bash auto-install.sh
-```
-
-### Problema: Node.js versão errada
-
-**Sintomas:**
-- Erro: "Node.js version X.X.X not supported"
-- Build falha com erros de sintaxe
-
-**Solução:**
-```bash
-# Remover versão antiga
-sudo apt remove nodejs
-
-# Instalar Node.js 20 LTS
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# Verificar
-node -v  # Deve mostrar v20.x.x
-```
-
-### Problema: Porta já em uso
-
-```bash
-# Encontrar processo na porta
-sudo lsof -i :80
-sudo lsof -i :443
-
-# Matar processo
-sudo kill -9 <PID>
-```
-
-### Problema: Docker não inicia
-
-```bash
-# Verificar status
-sudo systemctl status docker
-
-# Reiniciar
-sudo systemctl restart docker
-
-# Ver logs
-sudo journalctl -u docker -f
-```
-
-Consulte: [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-
----
-
-## 📚 Documentação
-
-- **[DEPLOY.md](DEPLOY.md)** - Deploy em produção
-- **[MANUAL_INSTALL_CPANEL.md](MANUAL_INSTALL_CPANEL.md)** - Instalação cPanel
-- **[MANUAL_INSTALL_VIRTUALBOX.md](MANUAL_INSTALL_VIRTUALBOX.md)** - Instalação VirtualBox
-- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Solução de problemas
-- **[SUPER_ADMIN_SETUP.md](SUPER_ADMIN_SETUP.md)** - Configuração Super Admin
-
----
-
-## 💝 Apoie o Projeto
-
-```
-┌────────────────────────────────────────────────────────────────┐
-│                                                                │
-│   🔑 PIX: 046.469.472-85 (CPF)                                 │
-│                                                                │
-│   Sua doação ajuda a manter este projeto open source!          │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
-```
-
----
-
-**© 2024-2026 OmniFlow v8.3.0 - Todos os direitos reservados.**
+**© 2024-2026 OmniFlow v9.6.0 - Todos os direitos reservados.**

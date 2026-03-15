@@ -1,4 +1,4 @@
-# 🖥️ Guia de Instalação - VirtualBox v8.3.0
+# 🖥️ Guia de Instalação - VirtualBox v9.6.0
 
 Guia completo para instalar o OmniFlow em uma máquina virtual VirtualBox.
 
@@ -70,15 +70,13 @@ Guia completo para instalar o OmniFlow em uma máquina virtual VirtualBox.
 ## 🚀 Passo 3: Instalação Automática
 
 ```bash
-# Atualize o sistema
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y curl wget
 
-# Execute o instalador automático
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
 sudo bash auto-install.sh
 
-# Escolha a opção 6: VirtualBox
+# Escolha a opção 5: VirtualBox
 ```
 
 O instalador irá:
@@ -86,9 +84,10 @@ O instalador irá:
 - ✅ Instalar Node.js 20 LTS
 - ✅ Instalar PM2
 - ✅ Clonar o repositório
+- ✅ Build da aplicação
 - ✅ Configurar Nginx
 - ✅ Configurar firewall
-- ✅ Criar backups automáticos
+- ✅ Criar scripts de manutenção e backups automáticos
 
 ---
 
@@ -125,4 +124,4 @@ omniflow-diagnose    # Diagnosticar
 
 ---
 
-**© 2024-2026 OmniFlow v8.3.0**
+**© 2024-2026 OmniFlow v9.6.0**
