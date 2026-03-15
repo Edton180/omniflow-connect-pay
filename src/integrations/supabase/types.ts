@@ -1953,6 +1953,15 @@ export type Database = {
       landing_page_settings: {
         Row: {
           accent_color: string | null
+          banner_1_image: string | null
+          banner_1_link: string | null
+          banner_1_title: string | null
+          banner_2_image: string | null
+          banner_2_link: string | null
+          banner_2_title: string | null
+          banner_3_image: string | null
+          banner_3_link: string | null
+          banner_3_title: string | null
           benefit_1_description: string | null
           benefit_1_title: string | null
           benefit_2_description: string | null
@@ -2032,6 +2041,15 @@ export type Database = {
         }
         Insert: {
           accent_color?: string | null
+          banner_1_image?: string | null
+          banner_1_link?: string | null
+          banner_1_title?: string | null
+          banner_2_image?: string | null
+          banner_2_link?: string | null
+          banner_2_title?: string | null
+          banner_3_image?: string | null
+          banner_3_link?: string | null
+          banner_3_title?: string | null
           benefit_1_description?: string | null
           benefit_1_title?: string | null
           benefit_2_description?: string | null
@@ -2111,6 +2129,15 @@ export type Database = {
         }
         Update: {
           accent_color?: string | null
+          banner_1_image?: string | null
+          banner_1_link?: string | null
+          banner_1_title?: string | null
+          banner_2_image?: string | null
+          banner_2_link?: string | null
+          banner_2_title?: string | null
+          banner_3_image?: string | null
+          banner_3_link?: string | null
+          banner_3_title?: string | null
           benefit_1_description?: string | null
           benefit_1_title?: string | null
           benefit_2_description?: string | null

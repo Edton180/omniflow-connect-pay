@@ -61,7 +61,7 @@ export default function AuditLogs() {
         .from("audit_logs")
         .select(`
           *,
-          tenants!audit_logs_tenant_id_fkey(name)
+          tenants(name)
         `, { count: 'exact' })
         .order("created_at", { ascending: false })
         .range((page - 1) * itemsPerPage, page * itemsPerPage - 1);
@@ -251,7 +251,7 @@ export default function AuditLogs() {
                         <TableCell>
                           {(() => {
                             const tenant = log.tenants as { name?: string } | null;
-                            return tenant?.name || "N/A";
+                            return tenant?.name || (log.tenant_id ? log.tenant_id.substring(0, 8) + "..." : "Sistema");
                           })()}
                         </TableCell>
                       )}
