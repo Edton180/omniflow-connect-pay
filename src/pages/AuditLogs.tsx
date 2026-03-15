@@ -251,7 +251,7 @@ export default function AuditLogs() {
                         <TableCell>
                           {(() => {
                             const tenant = log.tenants as { name?: string } | null;
-                            return tenant?.name || "N/A";
+                            return tenant?.name || (log.tenant_id ? log.tenant_id.substring(0, 8) + "..." : "Sistema");
                           })()}
                         </TableCell>
                       )}

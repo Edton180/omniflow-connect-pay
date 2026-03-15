@@ -10,6 +10,62 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback } from "react";
+
+function BannerCarousel({ banners }: { banners: { image: string; title?: string; link?: string }[] }) {
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const timer = setInterval(() => setCurrent(p => (p + 1) % banners.length), 5000);
+    return () => clearInterval(timer);
+  }, [banners.length]);
+
+  const goTo = useCallback((i: number) => setCurrent(i), []);
+
+  const banner = banners[current];
+  const Wrapper = banner.link ? 'a' : 'div';
+  const wrapperProps = banner.link ? { href: banner.link, target: "_blank", rel: "noopener noreferrer" } : {};
+
+  return (
+    <section className="py-6 sm:py-10 bg-background">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
+        <div className="relative rounded-2xl overflow-hidden shadow-xl group">
+          <Wrapper {...wrapperProps} className="block">
+            <div className="aspect-[3/1] sm:aspect-[4/1] relative">
+              <img
+                src={banner.image}
+                alt={banner.title || 'Banner'}
+                className="w-full h-full object-cover transition-opacity duration-500"
+              />
+              {banner.title && (
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4 sm:p-8">
+                  <h3 className="text-white text-lg sm:text-2xl md:text-3xl font-bold drop-shadow-lg">{banner.title}</h3>
+                </div>
+              )}
+            </div>
+          </Wrapper>
+          {banners.length > 1 && (
+            <>
+              <button onClick={() => setCurrent(p => (p - 1 + banners.length) % banners.length)} className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button onClick={() => setCurrent(p => (p + 1) % banners.length)} className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <ChevronRight className="h-5 w-5" />
+              </button>
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+                {banners.map((_, i) => (
+                  <button key={i} onClick={() => goTo(i)} className={`w-2.5 h-2.5 rounded-full transition-all ${i === current ? 'bg-white scale-125' : 'bg-white/50 hover:bg-white/80'}`} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const Index = () => {
   const { user, profile, loading } = useAuth();
