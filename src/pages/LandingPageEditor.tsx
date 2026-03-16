@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +17,40 @@ import { LandingPreview } from "@/components/landing/LandingPreview";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
+interface BannerItem {
+  image_url: string;
+  title: string;
+  link: string;
+}
+
+// Known DB columns for landing_page_settings to filter saves
+const KNOWN_DB_COLUMNS = [
+  "hero_title", "hero_subtitle", "hero_cta_text", "hero_image_url", "logo_url",
+  "feature_1_title", "feature_1_description", "feature_1_icon",
+  "feature_2_title", "feature_2_description", "feature_2_icon",
+  "feature_3_title", "feature_3_description", "feature_3_icon",
+  "feature_4_title", "feature_4_description", "feature_4_icon",
+  "stats_1_value", "stats_1_label", "stats_2_value", "stats_2_label", "stats_3_value", "stats_3_label",
+  "benefit_1_title", "benefit_1_description", "benefit_2_title", "benefit_2_description",
+  "benefit_3_title", "benefit_3_description", "benefit_4_title", "benefit_4_description",
+  "testimonial_1_text", "testimonial_1_author", "testimonial_1_role", "testimonial_1_avatar",
+  "testimonial_2_text", "testimonial_2_author", "testimonial_2_role", "testimonial_2_avatar",
+  "testimonial_3_text", "testimonial_3_author", "testimonial_3_role", "testimonial_3_avatar",
+  "cta_title", "cta_subtitle", "cta_button_text",
+  "footer_company_description", "footer_link_1_text", "footer_link_1_url",
+  "footer_link_2_text", "footer_link_2_url", "footer_link_3_text", "footer_link_3_url",
+  "footer_link_4_text", "footer_link_4_url", "footer_text",
+  "primary_color", "secondary_color", "accent_color",
+  "social_twitter_url", "social_github_url", "social_linkedin_url",
+  "support_help_url", "support_docs_url", "support_status_url", "support_contact_url",
+  "legal_terms_url", "legal_privacy_url", "legal_cookies_url",
+  "favicon_url", "meta_description", "og_image_url",
+  "banner_1_image", "banner_1_title", "banner_1_link",
+  "banner_2_image", "banner_2_title", "banner_2_link",
+  "banner_3_image", "banner_3_title", "banner_3_link",
+  "banners", "banner_rotation_speed", "show_support_chat",
+];
+
 export default function LandingPageEditor() {
   const navigate = useNavigate();
   const { signOut } = useAuth();
@@ -22,6 +58,9 @@ export default function LandingPageEditor() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
+  const [banners, setBanners] = useState<BannerItem[]>([]);
+  const [bannerRotationSpeed, setBannerRotationSpeed] = useState(5);
+  const [showSupportChat, setShowSupportChat] = useState(false);
   const [formData, setFormData] = useState({
     hero_title: "OmniFlow - Plataforma de Atendimento Multicanal",
     hero_subtitle: "Gerencie todos os seus canais de atendimento em um só lugar",
@@ -95,15 +134,6 @@ export default function LandingPageEditor() {
     favicon_url: "",
     meta_description: "",
     og_image_url: "",
-    banner_1_image: "",
-    banner_1_title: "",
-    banner_1_link: "",
-    banner_2_image: "",
-    banner_2_title: "",
-    banner_2_link: "",
-    banner_3_image: "",
-    banner_3_title: "",
-    banner_3_link: "",
   });
 
   useEffect(() => {
@@ -124,9 +154,29 @@ export default function LandingPageEditor() {
         setFormData(prev => ({
           ...prev,
           ...Object.fromEntries(
-            Object.entries(data).filter(([_, v]) => v !== null)
+            Object.entries(data).filter(([k, v]) => v !== null && k !== "banners" && k !== "banner_rotation_speed" && k !== "show_support_chat" && k !== "id" && k !== "created_at" && k !== "updated_at")
           ),
         }));
+        // Load JSONB banners
+        if (data.banners && Array.isArray(data.banners) && (data.banners as any[]).length > 0) {
+          setBanners(data.banners as BannerItem[]);
+        } else {
+          // Migrate from old banner_1/2/3 fields if present
+          const migrated: BannerItem[] = [];
+          for (let i = 1; i <= 3; i++) {
+            const img = (data as any)[`banner_${i}_image`];
+            if (img) {
+              migrated.push({
+                image_url: img,
+                title: (data as any)[`banner_${i}_title`] || "",
+                link: (data as any)[`banner_${i}_link`] || "",
+              });
+            }
+          }
+          setBanners(migrated);
+        }
+        setBannerRotationSpeed((data as any).banner_rotation_speed || 5);
+        setShowSupportChat((data as any).show_support_chat || false);
       }
     } catch (error: any) {
       toast({
@@ -142,6 +192,18 @@ export default function LandingPageEditor() {
   const handleSave = async () => {
     setSaving(true);
     try {
+      // Filter formData to only include known DB columns
+      const filteredData: Record<string, any> = {};
+      for (const [key, value] of Object.entries(formData)) {
+        if (KNOWN_DB_COLUMNS.includes(key)) {
+          filteredData[key] = value;
+        }
+      }
+      // Add JSONB banners and settings
+      filteredData.banners = banners;
+      filteredData.banner_rotation_speed = bannerRotationSpeed;
+      filteredData.show_support_chat = showSupportChat;
+
       const { data: existing } = await supabase
         .from("landing_page_settings")
         .select("id")
@@ -150,21 +212,36 @@ export default function LandingPageEditor() {
       if (existing) {
         const { error } = await supabase
           .from("landing_page_settings")
-          .update({ ...formData, updated_at: new Date().toISOString() })
+          .update({ ...filteredData, updated_at: new Date().toISOString() })
           .eq("id", existing.id);
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from("landing_page_settings")
-          .insert({ ...formData });
+          .insert({ ...filteredData });
         if (error) throw error;
       }
 
       toast({ title: "Sucesso", description: "Landing page atualizada!" });
     } catch (error: any) {
-      toast({ title: "Erro", description: error.message, variant: "destructive" });
+      toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleBannerImageUpload = async (index: number, file: File) => {
+    try {
+      const path = `banners/banner_${Date.now()}_${index}.${file.name.split(".").pop() || "png"}`;
+      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      const updated = [...banners];
+      updated[index] = { ...updated[index], image_url: `${data.publicUrl}?v=${Date.now()}` };
+      setBanners(updated);
+      toast({ title: "Imagem enviada!" });
+    } catch (error: any) {
+      toast({ title: "Erro no upload", description: error.message, variant: "destructive" });
     }
   };
 
