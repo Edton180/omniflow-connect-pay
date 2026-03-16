@@ -146,6 +146,7 @@ export default function Branding() {
           hero_title: formData.name,
           primary_color: formData.primary_color,
           secondary_color: formData.secondary_color,
+          accent_color: formData.accent_color,
           logo_url: logoUrl,
           favicon_url: faviconUrl,
           updated_at: new Date().toISOString(),

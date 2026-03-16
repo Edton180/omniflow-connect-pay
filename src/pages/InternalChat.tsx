@@ -683,7 +683,13 @@ export default function InternalChat() {
           <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h1 className="text-lg font-bold">Chat Interno</h1>
+          <h1 className="text-lg font-bold">{isSupportContext ? "Suporte ao Administrador" : "Chat Interno"}</h1>
+          {isSupportContext && (
+            <Badge variant="outline" className="ml-2 text-xs">
+              <Headset className="h-3 w-3 mr-1" />
+              Suporte
+            </Badge>
+          )}
           {!loading && (
             <Badge variant="secondary" className="ml-2">
               {onlineCount} online
