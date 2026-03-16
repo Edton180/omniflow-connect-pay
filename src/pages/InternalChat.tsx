@@ -6,8 +6,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Search, Send, Users as UsersIcon, LogOut, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Search, Send, Users as UsersIcon, LogOut, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2, Headset } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -43,6 +43,8 @@ interface Tenant {
 
 export default function InternalChat() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isSupportContext = searchParams.get("context") === "support";
   const { signOut, user, isSuperAdmin, hasRole } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<UserWithRoles[]>([]);
@@ -61,6 +63,7 @@ export default function InternalChat() {
   const [editingTeam, setEditingTeam] = useState<{ id: string; name: string } | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
+  const [supportAdminsLoaded, setSupportAdminsLoaded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Presence and typing hooks
@@ -94,6 +97,63 @@ export default function InternalChat() {
     }
   }, [isSuperAdmin, selectedTenantId]);
 
+  // Load super admin users for support context
+  const loadSupportAdmins = useCallback(async () => {
+    if (!user?.id || supportAdminsLoaded) return;
+    setLoading(true);
+    try {
+      // Get all super_admin role entries
+      const { data: adminRoles, error: rolesError } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "super_admin");
+      
+      if (rolesError) throw rolesError;
+      
+      const adminIds = adminRoles?.map(r => r.user_id).filter(id => id !== user.id) || [];
+      
+      if (adminIds.length === 0) {
+        toast({ title: "Nenhum administrador disponível", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("*")
+        .in("id", adminIds);
+      
+      if (profilesError) throw profilesError;
+
+      const adminsWithRoles: UserWithRoles[] = (profiles || []).map(p => ({
+        ...p,
+        roles: ["super_admin"],
+        isOnline: false,
+        status: "available" as const,
+      }));
+
+      setUsers(adminsWithRoles);
+      setSupportAdminsLoaded(true);
+      
+      // Auto-select first admin
+      if (adminsWithRoles.length > 0) {
+        setSelectedUser(adminsWithRoles[0]);
+      }
+
+      // Set tenant from profile for messaging
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("tenant_id")
+        .eq("id", user.id)
+        .single();
+      if (profile?.tenant_id) setTenantId(profile.tenant_id);
+    } catch (error: any) {
+      console.error("Error loading support admins:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, supportAdminsLoaded]);
+
   // Main initialization effect - depends on user being loaded
   useEffect(() => {
     if (!user?.id) {
@@ -101,12 +161,14 @@ export default function InternalChat() {
       return;
     }
 
-    if (isSuperAdmin) {
+    if (isSupportContext) {
+      loadSupportAdmins();
+    } else if (isSuperAdmin) {
       loadTenants();
     } else {
       loadUsers();
     }
-  }, [user?.id, isSuperAdmin, loadTenants]);
+  }, [user?.id, isSuperAdmin, isSupportContext, loadTenants, loadSupportAdmins]);
 
   // Effect for Super Admin tenant selection
   useEffect(() => {
@@ -621,7 +683,13 @@ export default function InternalChat() {
           <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h1 className="text-lg font-bold">Chat Interno</h1>
+          <h1 className="text-lg font-bold">{isSupportContext ? "Suporte ao Administrador" : "Chat Interno"}</h1>
+          {isSupportContext && (
+            <Badge variant="outline" className="ml-2 text-xs">
+              <Headset className="h-3 w-3 mr-1" />
+              Suporte
+            </Badge>
+          )}
           {!loading && (
             <Badge variant="secondary" className="ml-2">
               {onlineCount} online

@@ -1962,6 +1962,8 @@ export type Database = {
           banner_3_image: string | null
           banner_3_link: string | null
           banner_3_title: string | null
+          banner_rotation_speed: number | null
+          banners: Json | null
           benefit_1_description: string | null
           benefit_1_title: string | null
           benefit_2_description: string | null
@@ -2012,6 +2014,7 @@ export type Database = {
           pricing_title: string
           primary_color: string
           secondary_color: string
+          show_support_chat: boolean | null
           social_github_url: string | null
           social_linkedin_url: string | null
           social_twitter_url: string | null
@@ -2050,6 +2053,8 @@ export type Database = {
           banner_3_image?: string | null
           banner_3_link?: string | null
           banner_3_title?: string | null
+          banner_rotation_speed?: number | null
+          banners?: Json | null
           benefit_1_description?: string | null
           benefit_1_title?: string | null
           benefit_2_description?: string | null
@@ -2100,6 +2105,7 @@ export type Database = {
           pricing_title?: string
           primary_color?: string
           secondary_color?: string
+          show_support_chat?: boolean | null
           social_github_url?: string | null
           social_linkedin_url?: string | null
           social_twitter_url?: string | null
@@ -2138,6 +2144,8 @@ export type Database = {
           banner_3_image?: string | null
           banner_3_link?: string | null
           banner_3_title?: string | null
+          banner_rotation_speed?: number | null
+          banners?: Json | null
           benefit_1_description?: string | null
           benefit_1_title?: string | null
           benefit_2_description?: string | null
@@ -2188,6 +2196,7 @@ export type Database = {
           pricing_title?: string
           primary_color?: string
           secondary_color?: string
+          show_support_chat?: boolean | null
           social_github_url?: string | null
           social_linkedin_url?: string | null
           social_twitter_url?: string | null

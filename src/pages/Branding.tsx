@@ -68,7 +68,7 @@ export default function Branding() {
     try {
       const { data, error } = await supabase
         .from("landing_page_settings")
-        .select("id, hero_title, logo_url, favicon_url, primary_color, secondary_color")
+        .select("id, hero_title, logo_url, favicon_url, primary_color, secondary_color, accent_color")
         .maybeSingle();
       if (error) throw error;
       setLandingSettingsId(data?.id || null);
@@ -77,6 +77,7 @@ export default function Branding() {
         name: data?.hero_title || "OmniFlow",
         primary_color: data?.primary_color || "#8B5CF6",
         secondary_color: data?.secondary_color || "#3B82F6",
+        accent_color: data?.accent_color || "#F59E0B",
         favicon_url: data?.favicon_url || "",
       }));
       setLogoPreview(data?.logo_url || "");
@@ -146,6 +147,7 @@ export default function Branding() {
           hero_title: formData.name,
           primary_color: formData.primary_color,
           secondary_color: formData.secondary_color,
+          accent_color: formData.accent_color,
           logo_url: logoUrl,
           favicon_url: faviconUrl,
           updated_at: new Date().toISOString(),
