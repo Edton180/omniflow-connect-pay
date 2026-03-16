@@ -68,7 +68,7 @@ export default function Branding() {
     try {
       const { data, error } = await supabase
         .from("landing_page_settings")
-        .select("id, hero_title, logo_url, favicon_url, primary_color, secondary_color")
+        .select("id, hero_title, logo_url, favicon_url, primary_color, secondary_color, accent_color")
         .maybeSingle();
       if (error) throw error;
       setLandingSettingsId(data?.id || null);
