@@ -159,7 +159,7 @@ export default function LandingPageEditor() {
         }));
         // Load JSONB banners
         if (data.banners && Array.isArray(data.banners) && (data.banners as any[]).length > 0) {
-          setBanners(data.banners as BannerItem[]);
+          setBanners(data.banners as unknown as BannerItem[]);
         } else {
           // Migrate from old banner_1/2/3 fields if present
           const migrated: BannerItem[] = [];

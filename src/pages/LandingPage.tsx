@@ -281,16 +281,33 @@ const Index = () => {
 
       {/* Banner Carousel Section */}
       {(() => {
-        const banners = [
-          { image: settings.banner_1_image, title: settings.banner_1_title, link: settings.banner_1_link },
-          { image: settings.banner_2_image, title: settings.banner_2_title, link: settings.banner_2_link },
-          { image: settings.banner_3_image, title: settings.banner_3_title, link: settings.banner_3_link },
-        ].filter(b => b.image);
+        // Prefer JSONB banners array, fallback to legacy banner_1/2/3 fields
+        let bannerList: any[] = [];
+        if (settings.banners && Array.isArray(settings.banners) && settings.banners.length > 0) {
+          bannerList = (settings.banners as any[]).filter((b: any) => b.image_url);
+        } else {
+          bannerList = [
+            { image_url: settings.banner_1_image, title: settings.banner_1_title, link: settings.banner_1_link },
+            { image_url: settings.banner_2_image, title: settings.banner_2_title, link: settings.banner_2_link },
+            { image_url: settings.banner_3_image, title: settings.banner_3_title, link: settings.banner_3_link },
+          ].filter(b => b.image_url);
+        }
 
-        if (banners.length === 0) return null;
+        if (bannerList.length === 0) return null;
 
-        return <BannerCarousel banners={banners} />;
+        return <BannerCarousel banners={bannerList} rotationSpeed={settings.banner_rotation_speed || 5} />;
       })()}
+
+      {/* Floating Support Chat Widget */}
+      {settings.show_support_chat && (
+        <a
+          href="/internal-chat?context=support"
+          className="fixed bottom-6 right-6 z-50 bg-primary text-primary-foreground rounded-full p-4 shadow-2xl hover:scale-110 transition-transform"
+          title="Chat com Suporte"
+        >
+          <MessageSquare className="h-6 w-6" />
+        </a>
+      )}
 
       {/* Stats Section - Responsive Grid */}
       <section className="py-12 sm:py-16 md:py-20 bg-background">
