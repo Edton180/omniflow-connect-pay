@@ -43,6 +43,8 @@ interface Tenant {
 
 export default function InternalChat() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isSupportContext = searchParams.get("context") === "support";
   const { signOut, user, isSuperAdmin, hasRole } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<UserWithRoles[]>([]);
@@ -61,6 +63,7 @@ export default function InternalChat() {
   const [editingTeam, setEditingTeam] = useState<{ id: string; name: string } | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
+  const [supportAdminsLoaded, setSupportAdminsLoaded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Presence and typing hooks
