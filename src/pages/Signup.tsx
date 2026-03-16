@@ -12,6 +12,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { validateCNPJCPF, validatePasswordStrength, sanitizeText } from "@/lib/security";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
+import { lovable } from "@/integrations/lovable/index";
 
 const signupSchema = z.object({
   email: z.string().email("Email inválido").min(1, "Email é obrigatório"),
