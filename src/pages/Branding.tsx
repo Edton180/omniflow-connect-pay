@@ -77,6 +77,7 @@ export default function Branding() {
         name: data?.hero_title || "OmniFlow",
         primary_color: data?.primary_color || "#8B5CF6",
         secondary_color: data?.secondary_color || "#3B82F6",
+        accent_color: data?.accent_color || "#F59E0B",
         favicon_url: data?.favicon_url || "",
       }));
       setLogoPreview(data?.logo_url || "");
