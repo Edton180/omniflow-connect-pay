@@ -383,18 +383,104 @@ export default function LandingPageEditor() {
                       <Card>
                         <CardHeader>
                           <CardTitle>Banners / Carrossel</CardTitle>
-                          <CardDescription>Adicione imagens promocionais que serão exibidas na landing page</CardDescription>
+                          <CardDescription>Adicione até 30 imagens promocionais com upload ou URL</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                          {[1, 2, 3].map((n) => (
-                            <div key={n} className="space-y-2 p-3 border rounded-lg">
-                              <Label className="font-medium">Banner {n}</Label>
-                              <Input placeholder="URL da imagem" value={formData[`banner_${n}_image` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_image`, e.target.value)} />
-                              <Input placeholder="Título do banner" value={formData[`banner_${n}_title` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_title`, e.target.value)} />
-                              <Input placeholder="Link (URL de destino)" value={formData[`banner_${n}_link` as keyof typeof formData] || ""} onChange={(e) => updateField(`banner_${n}_link`, e.target.value)} />
-                              {formData[`banner_${n}_image` as keyof typeof formData] && (
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <Label>Velocidade de Rotação: {bannerRotationSpeed}s</Label>
+                              <Slider
+                                value={[bannerRotationSpeed]}
+                                onValueChange={([v]) => setBannerRotationSpeed(v)}
+                                min={2}
+                                max={15}
+                                step={1}
+                                className="w-48"
+                              />
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                if (banners.length >= 30) {
+                                  toast({ title: "Limite atingido", description: "Máximo de 30 banners", variant: "destructive" });
+                                  return;
+                                }
+                                setBanners([...banners, { image_url: "", title: "", link: "" }]);
+                              }}
+                              disabled={banners.length >= 30}
+                            >
+                              <Plus className="h-4 w-4 mr-1" />
+                              Adicionar ({banners.length}/30)
+                            </Button>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-2 border-t">
+                            <Switch checked={showSupportChat} onCheckedChange={setShowSupportChat} />
+                            <Label>Exibir chat de suporte na landing page</Label>
+                          </div>
+
+                          {banners.length === 0 && (
+                            <p className="text-sm text-muted-foreground text-center py-4">
+                              Nenhum banner adicionado. Clique em "Adicionar" para começar.
+                            </p>
+                          )}
+
+                          {banners.map((banner, i) => (
+                            <div key={i} className="space-y-2 p-3 border rounded-lg relative">
+                              <div className="flex items-center justify-between">
+                                <Label className="font-medium">Banner {i + 1}</Label>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                              <div className="flex gap-2">
+                                <Input
+                                  placeholder="URL da imagem ou faça upload"
+                                  value={banner.image_url}
+                                  onChange={(e) => {
+                                    const updated = [...banners];
+                                    updated[i] = { ...updated[i], image_url: e.target.value };
+                                    setBanners(updated);
+                                  }}
+                                  className="flex-1"
+                                />
+                                <div>
+                                  <Label htmlFor={`banner-upload-${i}`} className="cursor-pointer inline-flex items-center gap-1 px-3 py-2 border rounded-md text-sm hover:bg-muted">
+                                    <Upload className="h-4 w-4" />
+                                  </Label>
+                                  <Input
+                                    id={`banner-upload-${i}`}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) handleBannerImageUpload(i, file);
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                              <Input
+                                placeholder="Título do banner"
+                                value={banner.title}
+                                onChange={(e) => {
+                                  const updated = [...banners];
+                                  updated[i] = { ...updated[i], title: e.target.value };
+                                  setBanners(updated);
+                                }}
+                              />
+                              <Input
+                                placeholder="Link (URL de destino)"
+                                value={banner.link}
+                                onChange={(e) => {
+                                  const updated = [...banners];
+                                  updated[i] = { ...updated[i], link: e.target.value };
+                                  setBanners(updated);
+                                }}
+                              />
+                              {banner.image_url && (
                                 <div className="rounded-lg overflow-hidden border aspect-[3/1]">
-                                  <img src={formData[`banner_${n}_image` as keyof typeof formData]} alt={`Banner ${n}`} className="w-full h-full object-cover" />
+                                  <img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" />
                                 </div>
                               )}
                             </div>
