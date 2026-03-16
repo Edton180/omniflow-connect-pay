@@ -13,18 +13,19 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback } from "react";
 
-function BannerCarousel({ banners }: { banners: { image: string; title?: string; link?: string }[] }) {
+function BannerCarousel({ banners, rotationSpeed = 5 }: { banners: { image_url?: string; image?: string; title?: string; link?: string }[]; rotationSpeed?: number }) {
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
     if (banners.length <= 1) return;
-    const timer = setInterval(() => setCurrent(p => (p + 1) % banners.length), 5000);
+    const timer = setInterval(() => setCurrent(p => (p + 1) % banners.length), rotationSpeed * 1000);
     return () => clearInterval(timer);
-  }, [banners.length]);
+  }, [banners.length, rotationSpeed]);
 
   const goTo = useCallback((i: number) => setCurrent(i), []);
 
   const banner = banners[current];
+  const imgSrc = banner.image_url || banner.image || "";
   const Wrapper = banner.link ? 'a' : 'div';
   const wrapperProps = banner.link ? { href: banner.link, target: "_blank", rel: "noopener noreferrer" } : {};
 
@@ -35,7 +36,7 @@ function BannerCarousel({ banners }: { banners: { image: string; title?: string;
           <Wrapper {...wrapperProps} className="block">
             <div className="aspect-[3/1] sm:aspect-[4/1] relative">
               <img
-                src={banner.image}
+                src={imgSrc}
                 alt={banner.title || 'Banner'}
                 className="w-full h-full object-cover transition-opacity duration-500"
               />
