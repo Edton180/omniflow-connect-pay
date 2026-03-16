@@ -97,6 +97,63 @@ export default function InternalChat() {
     }
   }, [isSuperAdmin, selectedTenantId]);
 
+  // Load super admin users for support context
+  const loadSupportAdmins = useCallback(async () => {
+    if (!user?.id || supportAdminsLoaded) return;
+    setLoading(true);
+    try {
+      // Get all super_admin role entries
+      const { data: adminRoles, error: rolesError } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "super_admin");
+      
+      if (rolesError) throw rolesError;
+      
+      const adminIds = adminRoles?.map(r => r.user_id).filter(id => id !== user.id) || [];
+      
+      if (adminIds.length === 0) {
+        toast({ title: "Nenhum administrador disponível", variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("*")
+        .in("id", adminIds);
+      
+      if (profilesError) throw profilesError;
+
+      const adminsWithRoles: UserWithRoles[] = (profiles || []).map(p => ({
+        ...p,
+        roles: ["super_admin"],
+        isOnline: false,
+        status: "available" as const,
+      }));
+
+      setUsers(adminsWithRoles);
+      setSupportAdminsLoaded(true);
+      
+      // Auto-select first admin
+      if (adminsWithRoles.length > 0) {
+        setSelectedUser(adminsWithRoles[0]);
+      }
+
+      // Set tenant from profile for messaging
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("tenant_id")
+        .eq("id", user.id)
+        .single();
+      if (profile?.tenant_id) setTenantId(profile.tenant_id);
+    } catch (error: any) {
+      console.error("Error loading support admins:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, supportAdminsLoaded]);
+
   // Main initialization effect - depends on user being loaded
   useEffect(() => {
     if (!user?.id) {
@@ -104,12 +161,14 @@ export default function InternalChat() {
       return;
     }
 
-    if (isSuperAdmin) {
+    if (isSupportContext) {
+      loadSupportAdmins();
+    } else if (isSuperAdmin) {
       loadTenants();
     } else {
       loadUsers();
     }
-  }, [user?.id, isSuperAdmin, loadTenants]);
+  }, [user?.id, isSuperAdmin, isSupportContext, loadTenants, loadSupportAdmins]);
 
   // Effect for Super Admin tenant selection
   useEffect(() => {
