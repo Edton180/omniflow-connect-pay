@@ -493,7 +493,60 @@ export default function LandingPageEditor() {
                       </Card>
                     </TabsContent>
 
-                    <TabsContent value="cta" className="space-y-4">
+                    <TabsContent value="support" className="space-y-4">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Configuração de Suporte</CardTitle>
+                          <CardDescription>Configure como o suporte aparece na landing page e no sistema</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-5">
+                          <div className="flex items-center gap-3">
+                            <Switch checked={showSupportChat} onCheckedChange={setShowSupportChat} />
+                            <div>
+                              <Label className="font-medium">Exibir widget de suporte</Label>
+                              <p className="text-xs text-muted-foreground">Mostra botão flutuante na landing page e sistema</p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="font-medium">Modo de Suporte</Label>
+                            <select
+                              value={supportChatMode}
+                              onChange={(e) => setSupportChatMode(e.target.value)}
+                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <option value="direct">Chat Direto — Abre conversa com Super Admin</option>
+                              <option value="webchat">Webchat Customizado — Usa código injetado</option>
+                              <option value="both">Ambos — Chat direto + Webchat customizado</option>
+                              <option value="disabled">Desabilitado</option>
+                            </select>
+                            <p className="text-xs text-muted-foreground">
+                              {supportChatMode === "direct" && "Usuários serão direcionados ao chat interno com Super Admins."}
+                              {supportChatMode === "webchat" && "O código de webchat que você inserir abaixo será injetado na página."}
+                              {supportChatMode === "both" && "Tanto o chat direto quanto o webchat customizado estarão disponíveis."}
+                              {supportChatMode === "disabled" && "Nenhuma opção de suporte será exibida."}
+                            </p>
+                          </div>
+
+                          {(supportChatMode === "webchat" || supportChatMode === "both") && (
+                            <div className="space-y-2">
+                              <Label className="font-medium">Código do Webchat (HTML/JS)</Label>
+                              <p className="text-xs text-muted-foreground">
+                                Cole aqui o código embed do seu webchat (ex: widget próprio, Chatwoot, Tawk.to, etc.)
+                              </p>
+                              <Textarea
+                                value={customWebchatScript}
+                                onChange={(e) => setCustomWebchatScript(e.target.value)}
+                                rows={8}
+                                placeholder={'<script src="https://seu-webchat.com/widget.js"></script>\n<script>\n  WebChat.init({\n    url: "https://seu-servidor.com",\n    channel: "support"\n  });\n</script>'}
+                                className="font-mono text-xs"
+                              />
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+
                       <Card>
                         <CardHeader><CardTitle>Call to Action</CardTitle></CardHeader>
                         <CardContent className="space-y-3">
