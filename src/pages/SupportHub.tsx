@@ -185,9 +185,11 @@ export default function SupportHub() {
                 <h3 className="text-lg font-bold">{t("support.needHelp") || "Precisa de ajuda?"}</h3>
                 <p className="text-sm text-muted-foreground">{t("support.needHelpDesc") || "Fale diretamente com nossa equipe de suporte pelo chat interno."}</p>
               </div>
-              <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
-                <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
-              </Button>
+              {(!supportConfig?.support_chat_mode || supportConfig.support_chat_mode === "direct" || supportConfig.support_chat_mode === "both") && (
+                <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
+                  <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
+                </Button>
+              )}
             </div>
             <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
               <div className="text-center">
