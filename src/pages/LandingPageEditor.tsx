@@ -208,6 +208,8 @@ export default function LandingPageEditor() {
       filteredData.banners = banners;
       filteredData.banner_rotation_speed = bannerRotationSpeed;
       filteredData.show_support_chat = showSupportChat;
+      filteredData.custom_webchat_script = customWebchatScript;
+      filteredData.support_chat_mode = supportChatMode;
 
       const { data: existing } = await supabase
         .from("landing_page_settings")
