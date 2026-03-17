@@ -330,6 +330,52 @@ export default function SupportHub() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Webchat Script Injector for Support */}
+      {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
+        <SupportWebchatInjector script={supportConfig.custom_webchat_script} />
+      )}
     </AppLayout>
   );
+}
+
+function SupportWebchatInjector({ script }: { script: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!script || !containerRef.current) return;
+    const container = containerRef.current;
+    container.innerHTML = '';
+    
+    const temp = document.createElement('div');
+    temp.innerHTML = script;
+    const scripts = temp.querySelectorAll('script');
+    const nonScriptContent = script.replace(/<script[\s\S]*?<\/script>/gi, '');
+    
+    if (nonScriptContent.trim()) {
+      container.innerHTML = nonScriptContent;
+    }
+    
+    const addedScripts: HTMLScriptElement[] = [];
+    scripts.forEach((oldScript) => {
+      const newScript = document.createElement('script');
+      if (oldScript.src) {
+        newScript.src = oldScript.src;
+      } else {
+        newScript.textContent = oldScript.textContent;
+      }
+      Array.from(oldScript.attributes).forEach(attr => {
+        if (attr.name !== 'src') newScript.setAttribute(attr.name, attr.value);
+      });
+      document.body.appendChild(newScript);
+      addedScripts.push(newScript);
+    });
+
+    return () => {
+      container.innerHTML = '';
+      addedScripts.forEach(s => s.remove());
+    };
+  }, [script]);
+
+  return <div ref={containerRef} id="support-webchat-injector" />;
 }
