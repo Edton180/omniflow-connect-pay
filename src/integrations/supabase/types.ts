@@ -1976,6 +1976,7 @@ export type Database = {
           cta_button_text: string | null
           cta_subtitle: string | null
           cta_title: string | null
+          custom_webchat_script: string | null
           favicon_url: string | null
           feature_1_description: string
           feature_1_icon: string
@@ -2024,6 +2025,7 @@ export type Database = {
           stats_2_value: string | null
           stats_3_label: string | null
           stats_3_value: string | null
+          support_chat_mode: string | null
           support_contact_url: string | null
           support_docs_url: string | null
           support_help_url: string | null
@@ -2067,6 +2069,7 @@ export type Database = {
           cta_button_text?: string | null
           cta_subtitle?: string | null
           cta_title?: string | null
+          custom_webchat_script?: string | null
           favicon_url?: string | null
           feature_1_description?: string
           feature_1_icon?: string
@@ -2115,6 +2118,7 @@ export type Database = {
           stats_2_value?: string | null
           stats_3_label?: string | null
           stats_3_value?: string | null
+          support_chat_mode?: string | null
           support_contact_url?: string | null
           support_docs_url?: string | null
           support_help_url?: string | null
@@ -2158,6 +2162,7 @@ export type Database = {
           cta_button_text?: string | null
           cta_subtitle?: string | null
           cta_title?: string | null
+          custom_webchat_script?: string | null
           favicon_url?: string | null
           feature_1_description?: string
           feature_1_icon?: string
@@ -2206,6 +2211,7 @@ export type Database = {
           stats_2_value?: string | null
           stats_3_label?: string | null
           stats_3_value?: string | null
+          support_chat_mode?: string | null
           support_contact_url?: string | null
           support_docs_url?: string | null
           support_help_url?: string | null
