@@ -39,6 +39,23 @@ export default function SupportHub() {
   const [editingTutorial, setEditingTutorial] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
 
+  // Load support configuration
+  const { data: supportConfig } = useQuery({
+    queryKey: ["support_config"],
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase
+          .from("landing_page_settings" as any)
+          .select("support_chat_mode, custom_webchat_script, show_support_chat")
+          .maybeSingle();
+        if (error) throw error;
+        return data as { support_chat_mode?: string; custom_webchat_script?: string; show_support_chat?: boolean } | null;
+      } catch {
+        return null;
+      }
+    },
+  });
+
   // Use DB-backed help_resources if available, fallback to localStorage
   const { data: tutorials = [], isLoading } = useQuery({
     queryKey: ["support_tutorials"],

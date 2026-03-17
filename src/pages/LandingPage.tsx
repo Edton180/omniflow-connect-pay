@@ -299,14 +299,24 @@ const Index = () => {
       })()}
 
       {/* Floating Support Chat Widget */}
-      {settings.show_support_chat && (
-        <a
-          href="/internal-chat?context=support"
-          className="fixed bottom-6 right-6 z-50 bg-primary text-primary-foreground rounded-full p-4 shadow-2xl hover:scale-110 transition-transform"
-          title="Chat com Suporte"
-        >
-          <MessageSquare className="h-6 w-6" />
-        </a>
+      {settings.show_support_chat && settings.support_chat_mode !== 'disabled' && (
+        <>
+          {/* Custom Webchat Script Injection */}
+          {(settings.support_chat_mode === 'webchat' || settings.support_chat_mode === 'both') && settings.custom_webchat_script && (
+            <WebchatScriptInjector script={settings.custom_webchat_script} />
+          )}
+
+          {/* Direct Chat Floating Button */}
+          {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
+            <a
+              href="/internal-chat?context=support"
+              className="fixed bottom-6 right-6 z-50 w-16 h-16 bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center animate-pulse hover:animate-none"
+              title="Chat com Suporte"
+            >
+              <MessageSquare className="h-8 w-8" />
+            </a>
+          )}
+        </>
       )}
 
       {/* Stats Section - Responsive Grid */}
