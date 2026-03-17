@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,23 @@ export default function SupportHub() {
   const [addDialog, setAddDialog] = useState(false);
   const [editingTutorial, setEditingTutorial] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
+
+  // Load support configuration
+  const { data: supportConfig } = useQuery({
+    queryKey: ["support_config"],
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase
+          .from("landing_page_settings" as any)
+          .select("support_chat_mode, custom_webchat_script, show_support_chat")
+          .maybeSingle();
+        if (error) throw error;
+        return data as { support_chat_mode?: string; custom_webchat_script?: string; show_support_chat?: boolean } | null;
+      } catch {
+        return null;
+      }
+    },
+  });
 
   // Use DB-backed help_resources if available, fallback to localStorage
   const { data: tutorials = [], isLoading } = useQuery({
@@ -132,10 +149,23 @@ export default function SupportHub() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> {t("navigation.support") || "Central de Suporte"}</h1>
             <p className="text-muted-foreground text-sm">{t("support.subtitle") || "Tutoriais, guias e suporte ao vivo"}</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
-              <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat com Suporte"}
-            </Button>
+          <div className="flex gap-2 flex-wrap">
+            {(!supportConfig?.support_chat_mode || supportConfig.support_chat_mode === "direct" || supportConfig.support_chat_mode === "both") && (
+              <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
+                <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat Direto"}
+              </Button>
+            )}
+            {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
+              <Button variant="outline" onClick={() => {
+                // Trigger webchat widget if injected
+                const webchatContainer = document.getElementById("support-webchat-injector");
+                if (webchatContainer) {
+                  webchatContainer.style.display = webchatContainer.style.display === "none" ? "block" : "none";
+                }
+              }} className="gap-2">
+                <MessageCircle className="h-4 w-4" /> {t("support.webchat") || "Webchat"}
+              </Button>
+            )}
             {isSuperAdmin && (
               <Button onClick={() => { setEditingTutorial(null); setFormData({ title: "", description: "", url: "", category: "geral" }); setAddDialog(true); }} className="gap-2">
                 <Plus className="h-4 w-4" /> Novo Tutorial
@@ -155,9 +185,11 @@ export default function SupportHub() {
                 <h3 className="text-lg font-bold">{t("support.needHelp") || "Precisa de ajuda?"}</h3>
                 <p className="text-sm text-muted-foreground">{t("support.needHelpDesc") || "Fale diretamente com nossa equipe de suporte pelo chat interno."}</p>
               </div>
-              <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
-                <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
-              </Button>
+              {(!supportConfig?.support_chat_mode || supportConfig.support_chat_mode === "direct" || supportConfig.support_chat_mode === "both") && (
+                <Button size="lg" onClick={() => navigate("/internal-chat?context=support")} className="gap-2 shrink-0">
+                  <MessageCircle className="h-4 w-4" /> {t("support.openChat") || "Abrir Chat"}
+                </Button>
+              )}
             </div>
             <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
               <div className="text-center">
@@ -298,6 +330,52 @@ export default function SupportHub() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Webchat Script Injector for Support */}
+      {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
+        <SupportWebchatInjector script={supportConfig.custom_webchat_script} />
+      )}
     </AppLayout>
   );
+}
+
+function SupportWebchatInjector({ script }: { script: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!script || !containerRef.current) return;
+    const container = containerRef.current;
+    container.innerHTML = '';
+    
+    const temp = document.createElement('div');
+    temp.innerHTML = script;
+    const scripts = temp.querySelectorAll('script');
+    const nonScriptContent = script.replace(/<script[\s\S]*?<\/script>/gi, '');
+    
+    if (nonScriptContent.trim()) {
+      container.innerHTML = nonScriptContent;
+    }
+    
+    const addedScripts: HTMLScriptElement[] = [];
+    scripts.forEach((oldScript) => {
+      const newScript = document.createElement('script');
+      if (oldScript.src) {
+        newScript.src = oldScript.src;
+      } else {
+        newScript.textContent = oldScript.textContent;
+      }
+      Array.from(oldScript.attributes).forEach(attr => {
+        if (attr.name !== 'src') newScript.setAttribute(attr.name, attr.value);
+      });
+      document.body.appendChild(newScript);
+      addedScripts.push(newScript);
+    });
+
+    return () => {
+      container.innerHTML = '';
+      addedScripts.forEach(s => s.remove());
+    };
+  }, [script]);
+
+  return <div ref={containerRef} id="support-webchat-injector" />;
 }

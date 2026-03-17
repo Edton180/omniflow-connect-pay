@@ -11,7 +11,53 @@ import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare 
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
+
+function WebchatScriptInjector({ script }: { script: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!script || !containerRef.current) return;
+    const container = containerRef.current;
+    // Clear previous
+    container.innerHTML = '';
+    
+    // Parse and inject scripts properly
+    const temp = document.createElement('div');
+    temp.innerHTML = script;
+    
+    // Extract and execute script tags
+    const scripts = temp.querySelectorAll('script');
+    const nonScriptContent = script.replace(/<script[\s\S]*?<\/script>/gi, '');
+    
+    // Add non-script HTML
+    if (nonScriptContent.trim()) {
+      container.innerHTML = nonScriptContent;
+    }
+    
+    // Execute scripts
+    scripts.forEach((oldScript) => {
+      const newScript = document.createElement('script');
+      if (oldScript.src) {
+        newScript.src = oldScript.src;
+      } else {
+        newScript.textContent = oldScript.textContent;
+      }
+      // Copy attributes
+      Array.from(oldScript.attributes).forEach(attr => {
+        if (attr.name !== 'src') newScript.setAttribute(attr.name, attr.value);
+      });
+      document.body.appendChild(newScript);
+    });
+
+    return () => {
+      // Cleanup injected scripts
+      container.innerHTML = '';
+    };
+  }, [script]);
+
+  return <div ref={containerRef} id="webchat-injector" />;
+}
 
 function BannerCarousel({ banners, rotationSpeed = 5 }: { banners: { image_url?: string; image?: string; title?: string; link?: string }[]; rotationSpeed?: number }) {
   const [current, setCurrent] = useState(0);
@@ -299,14 +345,24 @@ const Index = () => {
       })()}
 
       {/* Floating Support Chat Widget */}
-      {settings.show_support_chat && (
-        <a
-          href="/internal-chat?context=support"
-          className="fixed bottom-6 right-6 z-50 bg-primary text-primary-foreground rounded-full p-4 shadow-2xl hover:scale-110 transition-transform"
-          title="Chat com Suporte"
-        >
-          <MessageSquare className="h-6 w-6" />
-        </a>
+      {settings.show_support_chat && settings.support_chat_mode !== 'disabled' && (
+        <>
+          {/* Custom Webchat Script Injection */}
+          {(settings.support_chat_mode === 'webchat' || settings.support_chat_mode === 'both') && settings.custom_webchat_script && (
+            <WebchatScriptInjector script={settings.custom_webchat_script} />
+          )}
+
+          {/* Direct Chat Floating Button */}
+          {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
+            <a
+              href="/internal-chat?context=support"
+              className="fixed bottom-6 right-6 z-50 w-16 h-16 bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center animate-pulse hover:animate-none"
+              title="Chat com Suporte"
+            >
+              <MessageSquare className="h-8 w-8" />
+            </a>
+          )}
+        </>
       )}
 
       {/* Stats Section - Responsive Grid */}
