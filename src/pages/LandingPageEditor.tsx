@@ -315,6 +315,7 @@ export default function LandingPageEditor() {
                       <TabsTrigger value="features">Recursos</TabsTrigger>
                       <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
                       <TabsTrigger value="banners">Banners</TabsTrigger>
+                      <TabsTrigger value="support">Suporte</TabsTrigger>
                       <TabsTrigger value="cta">CTA</TabsTrigger>
                       <TabsTrigger value="links">Links</TabsTrigger>
                       <TabsTrigger value="style">Estilo</TabsTrigger>
