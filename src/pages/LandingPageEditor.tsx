@@ -547,6 +547,7 @@ export default function LandingPageEditor() {
                       </Card>
                     </TabsContent>
 
+                    <TabsContent value="cta" className="space-y-4">
                       <Card>
                         <CardHeader><CardTitle>Call to Action</CardTitle></CardHeader>
                         <CardContent className="space-y-3">
