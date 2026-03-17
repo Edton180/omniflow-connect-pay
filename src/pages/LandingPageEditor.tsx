@@ -157,7 +157,7 @@ export default function LandingPageEditor() {
         setFormData(prev => ({
           ...prev,
           ...Object.fromEntries(
-            Object.entries(data).filter(([k, v]) => v !== null && k !== "banners" && k !== "banner_rotation_speed" && k !== "show_support_chat" && k !== "id" && k !== "created_at" && k !== "updated_at")
+            Object.entries(data).filter(([k, v]) => v !== null && k !== "banners" && k !== "banner_rotation_speed" && k !== "show_support_chat" && k !== "custom_webchat_script" && k !== "support_chat_mode" && k !== "id" && k !== "created_at" && k !== "updated_at")
           ),
         }));
         // Load JSONB banners
