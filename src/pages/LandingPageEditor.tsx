@@ -180,6 +180,8 @@ export default function LandingPageEditor() {
         }
         setBannerRotationSpeed((data as any).banner_rotation_speed || 5);
         setShowSupportChat((data as any).show_support_chat || false);
+        setCustomWebchatScript((data as any).custom_webchat_script || "");
+        setSupportChatMode((data as any).support_chat_mode || "direct");
       }
     } catch (error: any) {
       toast({
