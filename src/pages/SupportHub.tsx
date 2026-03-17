@@ -149,10 +149,23 @@ export default function SupportHub() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><HelpCircle className="h-6 w-6 text-primary" /> {t("navigation.support") || "Central de Suporte"}</h1>
             <p className="text-muted-foreground text-sm">{t("support.subtitle") || "Tutoriais, guias e suporte ao vivo"}</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
-              <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat com Suporte"}
-            </Button>
+          <div className="flex gap-2 flex-wrap">
+            {(!supportConfig?.support_chat_mode || supportConfig.support_chat_mode === "direct" || supportConfig.support_chat_mode === "both") && (
+              <Button variant="outline" onClick={() => navigate("/internal-chat?context=support")} className="gap-2">
+                <Headphones className="h-4 w-4" /> {t("support.chatWithSupport") || "Chat Direto"}
+              </Button>
+            )}
+            {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
+              <Button variant="outline" onClick={() => {
+                // Trigger webchat widget if injected
+                const webchatContainer = document.getElementById("support-webchat-injector");
+                if (webchatContainer) {
+                  webchatContainer.style.display = webchatContainer.style.display === "none" ? "block" : "none";
+                }
+              }} className="gap-2">
+                <MessageCircle className="h-4 w-4" /> {t("support.webchat") || "Webchat"}
+              </Button>
+            )}
             {isSuperAdmin && (
               <Button onClick={() => { setEditingTutorial(null); setFormData({ title: "", description: "", url: "", category: "geral" }); setAddDialog(true); }} className="gap-2">
                 <Plus className="h-4 w-4" /> Novo Tutorial
