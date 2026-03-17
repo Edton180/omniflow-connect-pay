@@ -49,6 +49,7 @@ const KNOWN_DB_COLUMNS = [
   "banner_2_image", "banner_2_title", "banner_2_link",
   "banner_3_image", "banner_3_title", "banner_3_link",
   "banners", "banner_rotation_speed", "show_support_chat",
+  "custom_webchat_script", "support_chat_mode",
 ];
 
 export default function LandingPageEditor() {
