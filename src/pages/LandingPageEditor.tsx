@@ -422,10 +422,6 @@ export default function LandingPageEditor() {
                             </Button>
                           </div>
 
-                          <div className="flex items-center gap-2 pt-2 border-t">
-                            <Switch checked={showSupportChat} onCheckedChange={setShowSupportChat} />
-                            <Label>Exibir chat de suporte na landing page</Label>
-                          </div>
 
                           {banners.length === 0 && (
                             <p className="text-sm text-muted-foreground text-center py-4">
