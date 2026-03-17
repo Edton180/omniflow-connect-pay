@@ -62,6 +62,8 @@ export default function LandingPageEditor() {
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [bannerRotationSpeed, setBannerRotationSpeed] = useState(5);
   const [showSupportChat, setShowSupportChat] = useState(false);
+  const [customWebchatScript, setCustomWebchatScript] = useState("");
+  const [supportChatMode, setSupportChatMode] = useState("direct");
   const [formData, setFormData] = useState({
     hero_title: "OmniFlow - Plataforma de Atendimento Multicanal",
     hero_subtitle: "Gerencie todos os seus canais de atendimento em um só lugar",
