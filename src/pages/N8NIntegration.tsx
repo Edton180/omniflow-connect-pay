@@ -28,6 +28,9 @@ interface N8NConfig {
     ticket_closed: boolean;
     ticket_assigned: boolean;
     evaluation_received: boolean;
+    new_contact: boolean;
+    invoice_paid: boolean;
+    queue_transfer: boolean;
   };
 }
 
@@ -38,6 +41,9 @@ const defaultTriggers = {
   ticket_closed: false,
   ticket_assigned: false,
   evaluation_received: false,
+  new_contact: false,
+  invoice_paid: false,
+  queue_transfer: false,
 };
 
 export default function N8NIntegration() {
