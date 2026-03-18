@@ -123,7 +123,8 @@ export default function SuperAdminBackup() {
           break;
       }
 
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const jsonStr = JSON.stringify(exportData, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -133,6 +134,18 @@ export default function SuperAdminBackup() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
+      // Persist to backup history
+      const entry: BackupInfo = {
+        id: crypto.randomUUID(),
+        type,
+        status: 'completed',
+        created_at: new Date().toISOString(),
+        size_mb: parseFloat((new Blob([jsonStr]).size / (1024 * 1024)).toFixed(2)),
+        tables_count: type === 'full' ? 5 : 1,
+      };
+      saveBackupEntry(entry);
+      setBackupHistory(loadBackupHistory());
+
       toast.success(`Backup exportado: ${filename}`);
     } catch (error: any) {
       console.error("Error exporting data:", error);
@@ -140,6 +153,32 @@ export default function SuperAdminBackup() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoreFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target?.result as string);
+        const preview: Record<string, number> = {};
+        if (Array.isArray(parsed)) {
+          preview['registros'] = parsed.length;
+        } else {
+          Object.entries(parsed).forEach(([key, val]) => {
+            if (Array.isArray(val)) preview[key] = val.length;
+          });
+        }
+        setRestorePreview(preview);
+      } catch {
+        toast.error("Arquivo JSON inválido");
+        setRestoreFile(null);
+        setRestorePreview(null);
+      }
+    };
+    reader.readAsText(file);
   };
 
   const getStatusBadge = (status: string) => {
