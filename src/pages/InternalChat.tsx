@@ -110,10 +110,16 @@ export default function InternalChat() {
       
       if (rolesError) throw rolesError;
       
-      const adminIds = adminRoles?.map(r => r.user_id).filter(id => id !== user.id) || [];
+      const allAdminIds = adminRoles?.map(r => r.user_id) || [];
+      
+      // If current user is super_admin, don't filter them out — include self
+      // If current user is NOT super_admin, show all admins (don't filter)
+      const adminIds = isSuperAdmin 
+        ? allAdminIds // Include self so super_admin can see themselves
+        : allAdminIds;
       
       if (adminIds.length === 0) {
-        toast({ title: "Nenhum administrador disponível", variant: "destructive" });
+        toast({ title: "Nenhum administrador cadastrado no sistema", description: "Configure um super administrador primeiro.", variant: "destructive" });
         setLoading(false);
         return;
       }
@@ -135,24 +141,36 @@ export default function InternalChat() {
       setUsers(adminsWithRoles);
       setSupportAdminsLoaded(true);
       
-      // Auto-select first admin
+      // Auto-select first admin (prefer someone other than self if possible)
       if (adminsWithRoles.length > 0) {
-        setSelectedUser(adminsWithRoles[0]);
+        const otherAdmin = adminsWithRoles.find(a => a.id !== user.id);
+        setSelectedUser(otherAdmin || adminsWithRoles[0]);
       }
 
-      // Set tenant from profile for messaging
+      // Set tenant from profile for messaging — use fallback if no tenant
       const { data: profile } = await supabase
         .from("profiles")
         .select("tenant_id")
         .eq("id", user.id)
         .single();
-      if (profile?.tenant_id) setTenantId(profile.tenant_id);
+      if (profile?.tenant_id) {
+        setTenantId(profile.tenant_id);
+      } else {
+        // Fallback: use first available tenant for support context messaging
+        const { data: firstTenant } = await supabase
+          .from("tenants")
+          .select("id")
+          .eq("is_active", true)
+          .limit(1)
+          .maybeSingle();
+        if (firstTenant?.id) setTenantId(firstTenant.id);
+      }
     } catch (error: any) {
       console.error("Error loading support admins:", error);
     } finally {
       setLoading(false);
     }
-  }, [user?.id, supportAdminsLoaded]);
+  }, [user?.id, supportAdminsLoaded, isSuperAdmin]);
 
   // Main initialization effect - depends on user being loaded
   useEffect(() => {

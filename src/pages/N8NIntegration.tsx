@@ -393,6 +393,54 @@ export default function N8NIntegration() {
                     onCheckedChange={(checked) => updateTrigger("evaluation_received", checked)}
                   />
                 </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <UserPlus className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <Label>Novo Contato</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Quando um novo contato é criado
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={config.triggers?.new_contact}
+                    onCheckedChange={(checked) => updateTrigger("new_contact", checked)}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <Label>Fatura Paga</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Quando uma fatura é confirmada como paga
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={config.triggers?.invoice_paid}
+                    onCheckedChange={(checked) => updateTrigger("invoice_paid", checked)}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <Label>Transferência de Fila</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Quando um ticket é transferido para outra fila
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={config.triggers?.queue_transfer}
+                    onCheckedChange={(checked) => updateTrigger("queue_transfer", checked)}
+                  />
+                </div>
               </CardContent>
             </Card>
 

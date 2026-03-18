@@ -360,21 +360,38 @@ export default function SuperAdminBackup() {
               Restaurar Dados
             </CardTitle>
             <CardDescription>
-              Importe dados de um backup anterior (funcionalidade em desenvolvimento)
+              Importe dados de um backup anterior — valide antes de restaurar
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="border-2 border-dashed rounded-lg p-8 text-center">
               <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
               <p className="text-muted-foreground mb-4">
-                Arraste um arquivo de backup ou clique para selecionar
+                Selecione um arquivo de backup JSON para pré-visualizar
               </p>
-              <Button variant="outline" disabled>
-                Selecionar Arquivo
-              </Button>
+              <label htmlFor="restore-file">
+                <input id="restore-file" type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
+                <Button variant="outline" asChild><span>Selecionar Arquivo</span></Button>
+              </label>
               <p className="text-xs text-muted-foreground mt-4">
-                Formatos suportados: .json, .sql
+                Formatos suportados: .json
               </p>
+              {restorePreview && (
+                <div className="mt-4 p-4 bg-muted rounded-lg text-left">
+                  <p className="font-semibold mb-2 text-sm">Pré-visualização do backup:</p>
+                  <div className="space-y-1">
+                    {Object.entries(restorePreview).map(([key, count]) => (
+                      <div key={key} className="flex justify-between text-sm">
+                        <span className="capitalize">{key}</span>
+                        <Badge variant="secondary">{count} registros</Badge>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    ⚠️ A restauração real requer integração com o backend. Os dados acima são apenas pré-visualização.
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
