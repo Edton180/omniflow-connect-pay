@@ -347,19 +347,23 @@ const Index = () => {
       {/* Floating Support Chat Widget */}
       {settings.show_support_chat && settings.support_chat_mode !== 'disabled' && (
         <>
-          {/* Custom Webchat Script Injection */}
+          {/* Custom Webchat Script Injection — stable full-viewport container */}
           {(settings.support_chat_mode === 'webchat' || settings.support_chat_mode === 'both') && settings.custom_webchat_script && (
-            <WebchatScriptInjector script={settings.custom_webchat_script} />
+            <div className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto' }}>
+              <WebchatScriptInjector script={settings.custom_webchat_script} />
+            </div>
           )}
 
-          {/* Direct Chat Floating Button */}
+          {/* Direct Chat Floating Button — large, stable, visible on all devices */}
           {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
             <a
               href="/internal-chat?context=support"
-              className="fixed bottom-6 right-6 z-50 w-16 h-16 bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center animate-pulse hover:animate-none"
+              className="fixed bottom-6 right-6 z-[9998] w-16 h-16 sm:w-20 sm:h-20 bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center group"
               title="Chat com Suporte"
             >
-              <MessageSquare className="h-8 w-8" />
+              <MessageSquare className="h-8 w-8 sm:h-10 sm:w-10" />
+              {/* Pulse ring animation */}
+              <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2s' }} />
             </a>
           )}
         </>

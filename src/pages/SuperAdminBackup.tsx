@@ -22,26 +22,26 @@ interface BackupInfo {
   tables_count: number;
 }
 
+const BACKUP_HISTORY_KEY = 'omniflow_backup_history';
+
+function loadBackupHistory(): BackupInfo[] {
+  try {
+    return JSON.parse(localStorage.getItem(BACKUP_HISTORY_KEY) || '[]');
+  } catch { return []; }
+}
+
+function saveBackupEntry(entry: BackupInfo) {
+  const history = loadBackupHistory();
+  history.unshift(entry);
+  // Keep last 20
+  localStorage.setItem(BACKUP_HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+}
+
 export default function SuperAdminBackup() {
   const [exporting, setExporting] = useState(false);
-  const [backupHistory] = useState<BackupInfo[]>([
-    {
-      id: '1',
-      type: 'full',
-      status: 'completed',
-      created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-      size_mb: 45.2,
-      tables_count: 28
-    },
-    {
-      id: '2',
-      type: 'incremental',
-      status: 'completed',
-      created_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
-      size_mb: 12.8,
-      tables_count: 15
-    }
-  ]);
+  const [backupHistory, setBackupHistory] = useState<BackupInfo[]>(loadBackupHistory);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restorePreview, setRestorePreview] = useState<Record<string, number> | null>(null);
 
   const [tableStats, setTableStats] = useState<Record<string, number>>({});
   const [loadingStats, setLoadingStats] = useState(false);
@@ -123,7 +123,8 @@ export default function SuperAdminBackup() {
           break;
       }
 
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const jsonStr = JSON.stringify(exportData, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -133,6 +134,18 @@ export default function SuperAdminBackup() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
+      // Persist to backup history
+      const entry: BackupInfo = {
+        id: crypto.randomUUID(),
+        type,
+        status: 'completed',
+        created_at: new Date().toISOString(),
+        size_mb: parseFloat((new Blob([jsonStr]).size / (1024 * 1024)).toFixed(2)),
+        tables_count: type === 'full' ? 5 : 1,
+      };
+      saveBackupEntry(entry);
+      setBackupHistory(loadBackupHistory());
+
       toast.success(`Backup exportado: ${filename}`);
     } catch (error: any) {
       console.error("Error exporting data:", error);
@@ -140,6 +153,32 @@ export default function SuperAdminBackup() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoreFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target?.result as string);
+        const preview: Record<string, number> = {};
+        if (Array.isArray(parsed)) {
+          preview['registros'] = parsed.length;
+        } else {
+          Object.entries(parsed).forEach(([key, val]) => {
+            if (Array.isArray(val)) preview[key] = val.length;
+          });
+        }
+        setRestorePreview(preview);
+      } catch {
+        toast.error("Arquivo JSON inválido");
+        setRestoreFile(null);
+        setRestorePreview(null);
+      }
+    };
+    reader.readAsText(file);
   };
 
   const getStatusBadge = (status: string) => {
@@ -321,21 +360,38 @@ export default function SuperAdminBackup() {
               Restaurar Dados
             </CardTitle>
             <CardDescription>
-              Importe dados de um backup anterior (funcionalidade em desenvolvimento)
+              Importe dados de um backup anterior — valide antes de restaurar
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="border-2 border-dashed rounded-lg p-8 text-center">
               <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
               <p className="text-muted-foreground mb-4">
-                Arraste um arquivo de backup ou clique para selecionar
+                Selecione um arquivo de backup JSON para pré-visualizar
               </p>
-              <Button variant="outline" disabled>
-                Selecionar Arquivo
-              </Button>
+              <label htmlFor="restore-file">
+                <input id="restore-file" type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
+                <Button variant="outline" asChild><span>Selecionar Arquivo</span></Button>
+              </label>
               <p className="text-xs text-muted-foreground mt-4">
-                Formatos suportados: .json, .sql
+                Formatos suportados: .json
               </p>
+              {restorePreview && (
+                <div className="mt-4 p-4 bg-muted rounded-lg text-left">
+                  <p className="font-semibold mb-2 text-sm">Pré-visualização do backup:</p>
+                  <div className="space-y-1">
+                    {Object.entries(restorePreview).map(([key, count]) => (
+                      <div key={key} className="flex justify-between text-sm">
+                        <span className="capitalize">{key}</span>
+                        <Badge variant="secondary">{count} registros</Badge>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    ⚠️ A restauração real requer integração com o backend. Os dados acima são apenas pré-visualização.
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

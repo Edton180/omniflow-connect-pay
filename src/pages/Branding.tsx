@@ -168,7 +168,12 @@ export default function Branding() {
       const { error } = await supabase.from("tenants").update({
         name: formData.name, logo_url: logoUrl,
         primary_color: formData.primary_color, secondary_color: formData.secondary_color,
+        accent_color: formData.accent_color,
         custom_domain: formData.custom_domain,
+        login_bg_color: formData.login_bg_color,
+        login_welcome_text: formData.login_welcome_text,
+        font_family: formData.font_family,
+        custom_css: formData.custom_css,
       }).eq("id", tenant.id);
       if (error) throw error;
       toast({ title: "Sucesso", description: "Configurações salvas com sucesso!" });

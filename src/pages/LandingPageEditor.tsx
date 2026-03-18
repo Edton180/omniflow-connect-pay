@@ -654,7 +654,7 @@ export default function LandingPageEditor() {
             </ResizablePanel>
             <ResizableHandle withHandle />
             <ResizablePanel defaultSize={50} minSize={30}>
-              <LandingPreview formData={formData} />
+              <LandingPreview formData={formData} banners={banners} showSupportChat={showSupportChat} supportChatMode={supportChatMode} />
             </ResizablePanel>
           </ResizablePanelGroup>
         ) : (

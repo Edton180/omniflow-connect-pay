@@ -377,5 +377,5 @@ function SupportWebchatInjector({ script }: { script: string }) {
     };
   }, [script]);
 
-  return <div ref={containerRef} id="support-webchat-injector" />;
+  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto' }} />;
 }
