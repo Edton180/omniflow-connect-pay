@@ -22,26 +22,26 @@ interface BackupInfo {
   tables_count: number;
 }
 
+const BACKUP_HISTORY_KEY = 'omniflow_backup_history';
+
+function loadBackupHistory(): BackupInfo[] {
+  try {
+    return JSON.parse(localStorage.getItem(BACKUP_HISTORY_KEY) || '[]');
+  } catch { return []; }
+}
+
+function saveBackupEntry(entry: BackupInfo) {
+  const history = loadBackupHistory();
+  history.unshift(entry);
+  // Keep last 20
+  localStorage.setItem(BACKUP_HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+}
+
 export default function SuperAdminBackup() {
   const [exporting, setExporting] = useState(false);
-  const [backupHistory] = useState<BackupInfo[]>([
-    {
-      id: '1',
-      type: 'full',
-      status: 'completed',
-      created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-      size_mb: 45.2,
-      tables_count: 28
-    },
-    {
-      id: '2',
-      type: 'incremental',
-      status: 'completed',
-      created_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
-      size_mb: 12.8,
-      tables_count: 15
-    }
-  ]);
+  const [backupHistory, setBackupHistory] = useState<BackupInfo[]>(loadBackupHistory);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restorePreview, setRestorePreview] = useState<Record<string, number> | null>(null);
 
   const [tableStats, setTableStats] = useState<Record<string, number>>({});
   const [loadingStats, setLoadingStats] = useState(false);
