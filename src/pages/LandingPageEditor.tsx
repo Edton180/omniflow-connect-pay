@@ -313,6 +313,7 @@ export default function LandingPageEditor() {
                     <TabsList className="flex flex-wrap gap-1 h-auto mb-4">
                       <TabsTrigger value="content">Conteúdo</TabsTrigger>
                       <TabsTrigger value="features">Recursos</TabsTrigger>
+                      <TabsTrigger value="benefits">Benefícios</TabsTrigger>
                       <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
                       <TabsTrigger value="banners">Banners</TabsTrigger>
                       <TabsTrigger value="support">Suporte</TabsTrigger>
