@@ -372,7 +372,18 @@ export default function LandingPageEditor() {
                       ))}
                     </TabsContent>
 
-                    <TabsContent value="testimonials" className="space-y-4">
+                    <TabsContent value="benefits" className="space-y-4">
+                      {[1, 2, 3, 4].map((n) => (
+                        <Card key={n}>
+                          <CardHeader><CardTitle>Benefício {n}</CardTitle></CardHeader>
+                          <CardContent className="space-y-2">
+                            <Input placeholder="Título" value={formData[`benefit_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`benefit_${n}_title`, e.target.value)} />
+                            <Textarea placeholder="Descrição" value={formData[`benefit_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`benefit_${n}_description`, e.target.value)} rows={2} />
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </TabsContent>
+
                       {[1, 2, 3].map((n) => (
                         <Card key={n}>
                           <CardHeader><CardTitle>Depoimento {n}</CardTitle></CardHeader>
