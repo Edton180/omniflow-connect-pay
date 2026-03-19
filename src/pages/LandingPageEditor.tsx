@@ -661,10 +661,13 @@ export default function LandingPageEditor() {
           <ScrollArea className="h-[calc(100vh-57px)]">
             <div className="container mx-auto p-4 max-w-4xl">
               <Tabs defaultValue="content">
-                <TabsList className="grid w-full grid-cols-7 mb-4">
+                <TabsList className="flex flex-wrap gap-1 h-auto mb-4">
                   <TabsTrigger value="content">Conteúdo</TabsTrigger>
                   <TabsTrigger value="features">Recursos</TabsTrigger>
+                  <TabsTrigger value="benefits">Benefícios</TabsTrigger>
                   <TabsTrigger value="testimonials">Depoimentos</TabsTrigger>
+                  <TabsTrigger value="banners">Banners</TabsTrigger>
+                  <TabsTrigger value="support">Suporte</TabsTrigger>
                   <TabsTrigger value="cta">CTA</TabsTrigger>
                   <TabsTrigger value="links">Links</TabsTrigger>
                   <TabsTrigger value="style">Estilo</TabsTrigger>
@@ -687,6 +690,21 @@ export default function LandingPageEditor() {
                         <Label>Texto do Botão</Label>
                         <Input value={formData.hero_cta_text} onChange={(e) => updateField("hero_cta_text", e.target.value)} />
                       </div>
+                      <div>
+                        <Label>URL do Logo</Label>
+                        <Input value={formData.logo_url} onChange={(e) => updateField("logo_url", e.target.value)} placeholder="https://..." />
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader><CardTitle>Estatísticas</CardTitle></CardHeader>
+                    <CardContent className="space-y-3">
+                      {[1, 2, 3].map((n) => (
+                        <div key={n} className="grid grid-cols-2 gap-2">
+                          <Input placeholder={`Valor ${n}`} value={formData[`stats_${n}_value` as keyof typeof formData]} onChange={(e) => updateField(`stats_${n}_value`, e.target.value)} />
+                          <Input placeholder={`Label ${n}`} value={formData[`stats_${n}_label` as keyof typeof formData]} onChange={(e) => updateField(`stats_${n}_label`, e.target.value)} />
+                        </div>
+                      ))}
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -698,6 +716,19 @@ export default function LandingPageEditor() {
                       <CardContent className="space-y-2">
                         <Input placeholder="Título" value={formData[`feature_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_title`, e.target.value)} />
                         <Input placeholder="Descrição" value={formData[`feature_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_description`, e.target.value)} />
+                        <Input placeholder="Ícone (ex: MessageSquare, Users, BarChart)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </TabsContent>
+
+                <TabsContent value="benefits" className="space-y-4">
+                  {[1, 2, 3, 4].map((n) => (
+                    <Card key={n}>
+                      <CardHeader><CardTitle>Benefício {n}</CardTitle></CardHeader>
+                      <CardContent className="space-y-2">
+                        <Input placeholder="Título" value={formData[`benefit_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`benefit_${n}_title`, e.target.value)} />
+                        <Textarea placeholder="Descrição" value={formData[`benefit_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`benefit_${n}_description`, e.target.value)} rows={2} />
                       </CardContent>
                     </Card>
                   ))}
@@ -713,9 +744,79 @@ export default function LandingPageEditor() {
                           <Input placeholder="Nome do autor" value={formData[`testimonial_${n}_author` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_author`, e.target.value)} />
                           <Input placeholder="Cargo / Empresa" value={formData[`testimonial_${n}_role` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_role`, e.target.value)} />
                         </div>
+                        <Input placeholder="URL do avatar" value={formData[`testimonial_${n}_avatar` as keyof typeof formData]} onChange={(e) => updateField(`testimonial_${n}_avatar`, e.target.value)} />
                       </CardContent>
                     </Card>
                   ))}
+                </TabsContent>
+
+                <TabsContent value="banners" className="space-y-4">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Banners / Carrossel</CardTitle>
+                      <CardDescription>Adicione imagens promocionais com upload ou URL</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <Label>Velocidade: {bannerRotationSpeed}s</Label>
+                          <Slider value={[bannerRotationSpeed]} onValueChange={([v]) => setBannerRotationSpeed(v)} min={2} max={15} step={1} className="w-48" />
+                        </div>
+                        <Button size="sm" onClick={() => { if (banners.length >= 30) return; setBanners([...banners, { image_url: "", title: "", link: "" }]); }} disabled={banners.length >= 30}>
+                          <Plus className="h-4 w-4 mr-1" /> Adicionar ({banners.length}/30)
+                        </Button>
+                      </div>
+                      {banners.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">Nenhum banner. Clique em "Adicionar".</p>}
+                      {banners.map((banner, i) => (
+                        <div key={i} className="space-y-2 p-3 border rounded-lg relative">
+                          <div className="flex items-center justify-between">
+                            <Label className="font-medium">Banner {i + 1}</Label>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}><Trash2 className="h-4 w-4" /></Button>
+                          </div>
+                          <div className="flex gap-2">
+                            <Input placeholder="URL da imagem ou faça upload" value={banner.image_url} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], image_url: e.target.value }; setBanners(u); }} className="flex-1" />
+                            <div>
+                              <Label htmlFor={`nb-upload-${i}`} className="cursor-pointer inline-flex items-center gap-1 px-3 py-2 border rounded-md text-sm hover:bg-muted"><Upload className="h-4 w-4" /></Label>
+                              <Input id={`nb-upload-${i}`} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleBannerImageUpload(i, f); }} />
+                            </div>
+                          </div>
+                          <Input placeholder="Título do banner" value={banner.title} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], title: e.target.value }; setBanners(u); }} />
+                          <Input placeholder="Link (URL de destino)" value={banner.link} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], link: e.target.value }; setBanners(u); }} />
+                          {banner.image_url && <div className="rounded-lg overflow-hidden border aspect-[3/1]"><img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" /></div>}
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="support" className="space-y-4">
+                  <Card>
+                    <CardHeader><CardTitle>Configuração de Suporte</CardTitle></CardHeader>
+                    <CardContent className="space-y-5">
+                      <div className="flex items-center gap-3">
+                        <Switch checked={showSupportChat} onCheckedChange={setShowSupportChat} />
+                        <div>
+                          <Label className="font-medium">Exibir widget de suporte</Label>
+                          <p className="text-xs text-muted-foreground">Mostra botão flutuante na landing page</p>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="font-medium">Modo de Suporte</Label>
+                        <select value={supportChatMode} onChange={(e) => setSupportChatMode(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                          <option value="direct">Chat Direto</option>
+                          <option value="webchat">Webchat Customizado</option>
+                          <option value="both">Ambos</option>
+                          <option value="disabled">Desabilitado</option>
+                        </select>
+                      </div>
+                      {(supportChatMode === "webchat" || supportChatMode === "both") && (
+                        <div className="space-y-2">
+                          <Label>Código do Webchat (HTML/JS)</Label>
+                          <Textarea value={customWebchatScript} onChange={(e) => setCustomWebchatScript(e.target.value)} rows={6} placeholder={'<script src="..."></script>'} className="font-mono text-xs" />
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
                 </TabsContent>
 
                 <TabsContent value="cta" className="space-y-4">
@@ -726,6 +827,18 @@ export default function LandingPageEditor() {
                       <Input placeholder="Subtítulo" value={formData.cta_subtitle} onChange={(e) => updateField("cta_subtitle", e.target.value)} />
                       <Input placeholder="Botão" value={formData.cta_button_text} onChange={(e) => updateField("cta_button_text", e.target.value)} />
                       <Input placeholder="Footer" value={formData.footer_text} onChange={(e) => updateField("footer_text", e.target.value)} />
+                      <Textarea placeholder="Descrição da empresa (footer)" value={formData.footer_company_description} onChange={(e) => updateField("footer_company_description", e.target.value)} rows={2} />
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader><CardTitle>Links do Footer</CardTitle></CardHeader>
+                    <CardContent className="space-y-3">
+                      {[1, 2, 3, 4].map(n => (
+                        <div key={n} className="grid grid-cols-2 gap-2">
+                          <Input placeholder={`Texto link ${n}`} value={formData[`footer_link_${n}_text` as keyof typeof formData]} onChange={(e) => updateField(`footer_link_${n}_text`, e.target.value)} />
+                          <Input placeholder={`URL link ${n}`} value={formData[`footer_link_${n}_url` as keyof typeof formData]} onChange={(e) => updateField(`footer_link_${n}_url`, e.target.value)} />
+                        </div>
+                      ))}
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -740,10 +853,20 @@ export default function LandingPageEditor() {
                     </CardContent>
                   </Card>
                   <Card>
+                    <CardHeader><CardTitle>Links de Suporte</CardTitle></CardHeader>
+                    <CardContent className="space-y-3">
+                      <div><Label>Central de Ajuda</Label><Input value={formData.support_help_url} onChange={(e) => updateField("support_help_url", e.target.value)} /></div>
+                      <div><Label>Documentação</Label><Input value={formData.support_docs_url} onChange={(e) => updateField("support_docs_url", e.target.value)} /></div>
+                      <div><Label>Status</Label><Input value={formData.support_status_url} onChange={(e) => updateField("support_status_url", e.target.value)} /></div>
+                      <div><Label>Contato</Label><Input value={formData.support_contact_url} onChange={(e) => updateField("support_contact_url", e.target.value)} /></div>
+                    </CardContent>
+                  </Card>
+                  <Card>
                     <CardHeader><CardTitle>Links Legais</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
                       <div><Label>Termos de Uso</Label><Input value={formData.legal_terms_url} onChange={(e) => updateField("legal_terms_url", e.target.value)} /></div>
                       <div><Label>Política de Privacidade</Label><Input value={formData.legal_privacy_url} onChange={(e) => updateField("legal_privacy_url", e.target.value)} /></div>
+                      <div><Label>Cookies</Label><Input value={formData.legal_cookies_url} onChange={(e) => updateField("legal_cookies_url", e.target.value)} /></div>
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -774,6 +897,7 @@ export default function LandingPageEditor() {
                     <CardContent className="space-y-3">
                       <Textarea placeholder="Meta Description" value={formData.meta_description} onChange={(e) => updateField("meta_description", e.target.value)} />
                       <Input placeholder="Favicon URL" value={formData.favicon_url} onChange={(e) => updateField("favicon_url", e.target.value)} />
+                      <Input placeholder="OG Image URL" value={formData.og_image_url} onChange={(e) => updateField("og_image_url", e.target.value)} />
                     </CardContent>
                   </Card>
                 </TabsContent>

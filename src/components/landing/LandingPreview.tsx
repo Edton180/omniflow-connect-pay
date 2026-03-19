@@ -1,18 +1,25 @@
 import { useMemo } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Monitor, Smartphone, Star, MessageSquare, TrendingUp, Zap, Shield, Quote } from "lucide-react";
+import { Monitor, Smartphone, Star, MessageSquare, TrendingUp, Zap, Shield, Quote, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+interface BannerItem {
+  image_url: string;
+  title?: string;
+  link?: string;
+}
 
 interface LandingPreviewProps {
   formData: Record<string, any>;
-  banners?: { image_url: string; title?: string; link?: string }[];
+  banners?: BannerItem[];
   showSupportChat?: boolean;
   supportChatMode?: string;
 }
 
 export function LandingPreview({ formData, banners = [], showSupportChat = false, supportChatMode = "direct" }: LandingPreviewProps) {
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
+  const [currentBanner, setCurrentBanner] = useState(0);
 
   const colors = useMemo(() => ({
     primary: formData.primary_color || "#8B5CF6",
@@ -21,6 +28,21 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
   }), [formData.primary_color, formData.secondary_color, formData.accent_color]);
 
   const isMobile = viewMode === "mobile";
+
+  // Filter banners to only those with actual image URLs
+  const validBanners = useMemo(() => banners.filter(b => b.image_url && b.image_url.trim() !== ""), [banners]);
+
+  // Auto-rotate banners
+  useEffect(() => {
+    if (validBanners.length <= 1) return;
+    const timer = setInterval(() => setCurrentBanner(p => (p + 1) % validBanners.length), 4000);
+    return () => clearInterval(timer);
+  }, [validBanners.length]);
+
+  // Reset current banner when banners change
+  useEffect(() => {
+    if (currentBanner >= validBanners.length) setCurrentBanner(0);
+  }, [validBanners.length, currentBanner]);
 
   return (
     <div className="h-full flex flex-col">
@@ -42,13 +64,13 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
         >
           {/* Hero Section */}
           <div
-            className="p-6 sm:p-8 text-center text-white relative"
-            style={{ background: `linear-gradient(135deg, ${colors.primary}20, ${colors.secondary}20)` }}
+            className="p-6 sm:p-8 text-center relative"
+            style={{ background: `linear-gradient(135deg, ${colors.primary}15, ${colors.secondary}15)` }}
           >
             {formData.logo_url && (
               <img src={formData.logo_url} alt="Logo" className="h-10 mx-auto mb-4 object-contain" />
             )}
-            <h1 className={`font-bold mb-3 bg-clip-text text-transparent bg-gradient-to-r ${isMobile ? "text-xl" : "text-3xl"}`}
+            <h1 className={`font-bold mb-3 bg-clip-text text-transparent ${isMobile ? "text-xl" : "text-3xl"}`}
               style={{ backgroundImage: `linear-gradient(to right, ${colors.primary}, ${colors.secondary})` }}>
               {formData.hero_title || "Título Principal"}
             </h1>
@@ -61,25 +83,34 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
           </div>
 
           {/* Banners Carousel Preview */}
-          {banners.length > 0 && (
+          {validBanners.length > 0 && (
             <div className="p-4 bg-background">
-              <div className="rounded-xl overflow-hidden shadow-md relative">
+              <div className="rounded-xl overflow-hidden shadow-md relative group">
                 <img
-                  src={banners[0].image_url}
-                  alt={banners[0].title || "Banner"}
+                  src={validBanners[currentBanner]?.image_url}
+                  alt={validBanners[currentBanner]?.title || "Banner"}
                   className={`w-full object-cover ${isMobile ? "aspect-[3/1]" : "aspect-[4/1]"}`}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                 />
-                {banners[0].title && (
+                {validBanners[currentBanner]?.title && (
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
-                    <span className="text-white font-bold text-sm">{banners[0].title}</span>
+                    <span className="text-white font-bold text-sm">{validBanners[currentBanner].title}</span>
                   </div>
                 )}
-                {banners.length > 1 && (
-                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-                    {banners.map((_, i) => (
-                      <div key={i} className={`w-2 h-2 rounded-full ${i === 0 ? "bg-white" : "bg-white/50"}`} />
-                    ))}
-                  </div>
+                {validBanners.length > 1 && (
+                  <>
+                    <button onClick={() => setCurrentBanner(p => (p - 1 + validBanners.length) % validBanners.length)} className="absolute left-1 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <button onClick={() => setCurrentBanner(p => (p + 1) % validBanners.length)} className="absolute right-1 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+                      {validBanners.map((_, i) => (
+                        <button key={i} onClick={() => setCurrentBanner(i)} className={`w-2 h-2 rounded-full transition-all ${i === currentBanner ? "bg-white scale-125" : "bg-white/50"}`} />
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -127,11 +158,12 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
             <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
               {[1, 2, 3, 4].map((num) => {
                 const icons = [TrendingUp, Zap, TrendingUp, Shield];
+                const iconColors = [colors.primary, colors.secondary, colors.accent, colors.primary];
                 const Icon = icons[num - 1];
                 return (
                   <div key={num} className="flex gap-3 p-3 border rounded-lg items-start">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${colors.primary}20` }}>
-                      <Icon className="w-4 h-4" style={{ color: colors.primary }} />
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${iconColors[num - 1]}20` }}>
+                      <Icon className="w-4 h-4" style={{ color: iconColors[num - 1] }} />
                     </div>
                     <div>
                       <h3 className="font-semibold text-sm">{formData[`benefit_${num}_title`] || `Benefício ${num}`}</h3>
@@ -151,18 +183,23 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 {[1, 2, 3].map((num) => {
                   const text = formData[`testimonial_${num}_text`];
                   if (!text) return null;
+                  const starColors = [colors.primary, colors.secondary, colors.accent];
                   return (
                     <div key={num} className="p-3 border rounded-lg">
                       <div className="flex gap-0.5 mb-2">
                         {[...Array(5)].map((_, i) => (
-                          <Star key={i} className="w-3 h-3 fill-current" style={{ color: colors.primary }} />
+                          <Star key={i} className="w-3 h-3 fill-current" style={{ color: starColors[num - 1] }} />
                         ))}
                       </div>
                       <p className="text-xs text-muted-foreground mb-2 line-clamp-3">"{text}"</p>
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: colors.primary }}>
-                          {(formData[`testimonial_${num}_author`] || "U").charAt(0)}
-                        </div>
+                        {formData[`testimonial_${num}_avatar`] ? (
+                          <img src={formData[`testimonial_${num}_avatar`]} alt="" className="w-6 h-6 rounded-full object-cover" />
+                        ) : (
+                          <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: starColors[num - 1] }}>
+                            {(formData[`testimonial_${num}_author`] || "U").charAt(0)}
+                          </div>
+                        )}
                         <div>
                           <div className="text-xs font-semibold">{formData[`testimonial_${num}_author`] || "Autor"}</div>
                           <div className="text-[10px] text-muted-foreground">{formData[`testimonial_${num}_role`] || ""}</div>
@@ -188,16 +225,42 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
             </button>
           </div>
 
-          {/* Footer */}
-          <div className="p-4 bg-card border-t text-center text-xs text-muted-foreground">
-            <p>{formData.footer_text || "© 2025 Sua Empresa"}</p>
+          {/* Footer Preview */}
+          <div className="p-4 bg-card border-t">
+            <div className={`grid gap-4 mb-4 ${isMobile ? "grid-cols-1" : "grid-cols-3"}`}>
+              {/* Company */}
+              <div>
+                {formData.logo_url && <img src={formData.logo_url} alt="Logo" className="h-6 mb-2 object-contain" />}
+                <p className="text-[10px] text-muted-foreground line-clamp-2">{formData.footer_company_description || ""}</p>
+              </div>
+              {/* Links */}
+              <div>
+                <h4 className="text-[10px] font-semibold mb-1">Links</h4>
+                {[1, 2, 3, 4].map(n => formData[`footer_link_${n}_text`] && (
+                  <div key={n} className="text-[10px] text-muted-foreground">{formData[`footer_link_${n}_text`]}</div>
+                ))}
+              </div>
+              {/* Social */}
+              <div>
+                <h4 className="text-[10px] font-semibold mb-1">Social</h4>
+                <div className="flex gap-1">
+                  {formData.social_twitter_url && formData.social_twitter_url !== "#" && <div className="w-4 h-4 rounded bg-muted" />}
+                  {formData.social_github_url && formData.social_github_url !== "#" && <div className="w-4 h-4 rounded bg-muted" />}
+                  {formData.social_linkedin_url && formData.social_linkedin_url !== "#" && <div className="w-4 h-4 rounded bg-muted" />}
+                </div>
+              </div>
+            </div>
+            <div className="text-center text-[10px] text-muted-foreground border-t pt-2">
+              <p>{formData.footer_text || "© 2025 Sua Empresa"}</p>
+            </div>
           </div>
 
           {/* Support Chat Indicator */}
           {showSupportChat && supportChatMode !== "disabled" && (
-            <div className="fixed-preview-chat absolute bottom-3 right-3">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-lg" style={{ backgroundColor: colors.primary }}>
-                <MessageSquare className="w-5 h-5" />
+            <div className="sticky bottom-0 flex justify-end p-3">
+              <div className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-lg relative" style={{ backgroundColor: colors.primary }}>
+                <MessageSquare className="w-6 h-6" />
+                <span className="absolute inset-0 rounded-full animate-ping opacity-20" style={{ backgroundColor: colors.primary }} />
               </div>
             </div>
           )}
