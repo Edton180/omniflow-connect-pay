@@ -384,6 +384,7 @@ export default function LandingPageEditor() {
                       ))}
                     </TabsContent>
 
+                    <TabsContent value="testimonials" className="space-y-4">
                       {[1, 2, 3].map((n) => (
                         <Card key={n}>
                           <CardHeader><CardTitle>Depoimento {n}</CardTitle></CardHeader>
