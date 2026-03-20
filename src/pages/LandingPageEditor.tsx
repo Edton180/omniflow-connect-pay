@@ -204,8 +204,8 @@ export default function LandingPageEditor() {
           filteredData[key] = value;
         }
       }
-      // Add JSONB banners and settings
-      filteredData.banners = banners;
+      // Add JSONB banners — CRITICAL: filter out banners with empty image_url before saving
+      filteredData.banners = banners.filter(b => b.image_url && b.image_url.trim() !== '');
       filteredData.banner_rotation_speed = bannerRotationSpeed;
       filteredData.show_support_chat = showSupportChat;
       filteredData.custom_webchat_script = customWebchatScript;

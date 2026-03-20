@@ -110,13 +110,16 @@ export default function InternalChat() {
       
       if (rolesError) throw rolesError;
       
-      const allAdminIds = adminRoles?.map(r => r.user_id) || [];
+      let adminIds = adminRoles?.map(r => r.user_id) || [];
       
-      // If current user is super_admin, don't filter them out — include self
-      // If current user is NOT super_admin, show all admins (don't filter)
-      const adminIds = isSuperAdmin 
-        ? allAdminIds // Include self so super_admin can see themselves
-        : allAdminIds;
+      // Also include tenant_admin users as potential support agents
+      if (adminIds.length === 0) {
+        const { data: tenantAdminRoles } = await supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "tenant_admin");
+        adminIds = tenantAdminRoles?.map(r => r.user_id) || [];
+      }
       
       if (adminIds.length === 0) {
         toast({ title: "Nenhum administrador cadastrado no sistema", description: "Configure um super administrador primeiro.", variant: "destructive" });
