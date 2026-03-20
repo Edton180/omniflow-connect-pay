@@ -358,12 +358,14 @@ const Index = () => {
           {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
             <a
               href="/internal-chat?context=support"
-              className="fixed bottom-6 right-6 z-[9998] w-16 h-16 sm:w-20 sm:h-20 bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center group"
+              className="fixed bottom-6 right-6 z-[9998] flex items-center justify-center group"
               title="Chat com Suporte"
             >
-              <MessageSquare className="h-8 w-8 sm:h-10 sm:w-10" />
-              {/* Pulse ring animation */}
-              <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2s' }} />
+              <span className="w-16 h-16 sm:w-[72px] sm:h-[72px] bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center">
+                <MessageSquare className="h-7 w-7 sm:h-8 sm:w-8" />
+              </span>
+              {/* Stable ring animation — only ring expands, not the button */}
+              <span className="absolute w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full border-2 border-primary/40 animate-ping pointer-events-none" style={{ animationDuration: '2.5s' }} />
             </a>
           )}
         </>

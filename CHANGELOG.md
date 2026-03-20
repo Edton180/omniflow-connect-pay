@@ -2,6 +2,23 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [10.1.0] - 2026-03-20
+
+### 🐛 Corrigido
+- **Banners Landing Page**: Banners com `image_url` vazio eram salvos no banco, causando carrossel invisível. Agora são filtrados antes do save.
+- **Support Chat**: "Nenhum administrador disponível" era exibido falsamente. Agora busca `tenant_admin` como fallback quando não há `super_admin`.
+- **Webchat Widget**: Botão flutuante da landing page agora usa ring animation estável (não faz o botão inteiro pulsar). Ícone maior e mais visível.
+- **Webchat público (webchat.js)**: Responsivo em mobile (fullscreen no celular), bubble 64px, sombra mais forte, padding melhorado.
+- **Branding**: `accent_color` incluído no save do tenant mode. Todos os campos de branding são salvos corretamente.
+
+### 🔄 Alterado
+- Webchat widget: Janela de chat 400px desktop, fullscreen em mobile (<480px)
+- Landing Page: Botão de suporte com animação de anel separada (não faz o ícone tremer)
+- InternalChat: Busca de admins inclui fallback para `tenant_admin` quando não existem `super_admin`
+
+---
+
+
 ## [9.2.0] - 2026-03-07
 
 ### ✨ Adicionado
