@@ -3667,6 +3667,7 @@ export type Database = {
       }
       tenants: {
         Row: {
+          accent_color: string | null
           address: string | null
           allow_agent_signature: boolean | null
           city: string | null
@@ -3675,9 +3676,12 @@ export type Database = {
           custom_css: Json | null
           custom_domain: string | null
           expiry_date: string | null
+          font_family: string | null
           force_agent_signature: boolean | null
           id: string
           is_active: boolean | null
+          login_bg_color: string | null
+          login_welcome_text: string | null
           logo_url: string | null
           max_tickets: number | null
           max_users: number | null
@@ -3693,6 +3697,7 @@ export type Database = {
           zip_code: string | null
         }
         Insert: {
+          accent_color?: string | null
           address?: string | null
           allow_agent_signature?: boolean | null
           city?: string | null
@@ -3701,9 +3706,12 @@ export type Database = {
           custom_css?: Json | null
           custom_domain?: string | null
           expiry_date?: string | null
+          font_family?: string | null
           force_agent_signature?: boolean | null
           id?: string
           is_active?: boolean | null
+          login_bg_color?: string | null
+          login_welcome_text?: string | null
           logo_url?: string | null
           max_tickets?: number | null
           max_users?: number | null
@@ -3719,6 +3727,7 @@ export type Database = {
           zip_code?: string | null
         }
         Update: {
+          accent_color?: string | null
           address?: string | null
           allow_agent_signature?: boolean | null
           city?: string | null
@@ -3727,9 +3736,12 @@ export type Database = {
           custom_css?: Json | null
           custom_domain?: string | null
           expiry_date?: string | null
+          font_family?: string | null
           force_agent_signature?: boolean | null
           id?: string
           is_active?: boolean | null
+          login_bg_color?: string | null
+          login_welcome_text?: string | null
           logo_url?: string | null
           max_tickets?: number | null
           max_users?: number | null

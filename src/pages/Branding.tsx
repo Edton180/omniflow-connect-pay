@@ -99,14 +99,20 @@ export default function Branding() {
         .from("tenants").select("*").eq("id", userRole.tenant_id).single();
       if (error) throw error;
       setTenant(tenantData);
+      const td = tenantData as any;
       setFormData(prev => ({
         ...prev,
-        name: tenantData.name || "",
-        primary_color: tenantData.primary_color || "#8B5CF6",
-        secondary_color: tenantData.secondary_color || "#3B82F6",
-        custom_domain: tenantData.custom_domain || "",
+        name: td.name || "",
+        primary_color: td.primary_color || "#8B5CF6",
+        secondary_color: td.secondary_color || "#3B82F6",
+        accent_color: td.accent_color || "#F59E0B",
+        custom_domain: td.custom_domain || "",
+        login_bg_color: td.login_bg_color || "#f8f9fa",
+        login_welcome_text: td.login_welcome_text || "Bem-vindo! Faça login para continuar.",
+        font_family: td.font_family || "",
+        custom_css: typeof td.custom_css === 'string' ? td.custom_css : (td.custom_css ? JSON.stringify(td.custom_css) : ""),
       }));
-      setLogoPreview(tenantData.logo_url || "");
+      setLogoPreview(td.logo_url || "");
     } catch (error: any) {
       toast({ title: "Erro ao carregar dados", description: error.message, variant: "destructive" });
     } finally {
