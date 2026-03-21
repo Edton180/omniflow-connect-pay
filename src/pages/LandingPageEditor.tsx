@@ -41,6 +41,7 @@ const KNOWN_DB_COLUMNS = [
   "footer_link_2_text", "footer_link_2_url", "footer_link_3_text", "footer_link_3_url",
   "footer_link_4_text", "footer_link_4_url", "footer_text",
   "primary_color", "secondary_color", "accent_color",
+  "pricing_title", "pricing_subtitle",
   "social_twitter_url", "social_github_url", "social_linkedin_url",
   "support_help_url", "support_docs_url", "support_status_url", "support_contact_url",
   "legal_terms_url", "legal_privacy_url", "legal_cookies_url",
