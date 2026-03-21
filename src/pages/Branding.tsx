@@ -179,8 +179,8 @@ export default function Branding() {
         login_bg_color: formData.login_bg_color,
         login_welcome_text: formData.login_welcome_text,
         font_family: formData.font_family,
-        custom_css: formData.custom_css,
-      }).eq("id", tenant.id);
+        custom_css: formData.custom_css ? { css: formData.custom_css } : null,
+      } as any).eq("id", tenant.id);
       if (error) throw error;
       toast({ title: "Sucesso", description: "Configurações salvas com sucesso!" });
       await loadTenantData();
