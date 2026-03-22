@@ -35,11 +35,17 @@ export const DashboardStats = () => {
     try {
       const { data: userRole } = await supabase
         .from("user_roles")
-        .select("tenant_id")
+        .select("tenant_id, role")
         .eq("user_id", session?.user?.id)
-        .single();
+        .maybeSingle();
 
-      if (!userRole?.tenant_id) return;
+      const isSA = userRole?.role === "super_admin";
+
+      // Super admin without tenant: aggregate all or skip tenant filter
+      if (!userRole?.tenant_id && !isSA) {
+        setLoading(false);
+        return;
+      }
 
       // Get open tickets count
       const { count: openTicketsCount } = await supabase
