@@ -69,7 +69,7 @@ interface Campaign {
   channel: { name: string; type: string } | null;
 }
 
-type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" | "facebook" | "instagram";
+type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" | "facebook" | "instagram" | "twilio_sms";
 
 export default function BroadcastMessages() {
   const navigate = useNavigate();
