@@ -96,6 +96,8 @@ export const TicketsChart = () => {
     );
   }
 
+  const hasData = chartData.some(d => d.Abertos > 0 || d.Fechados > 0);
+
   return (
     <Card className="border-border/50 shadow-lg backdrop-blur-sm bg-card/95">
       <CardHeader>
@@ -103,6 +105,15 @@ export const TicketsChart = () => {
         <CardDescription>Distribuição de tickets por canal nos últimos 7 dias</CardDescription>
       </CardHeader>
       <CardContent>
+        {!hasData ? (
+          <div className="h-[300px] flex items-center justify-center">
+            <div className="text-center space-y-2">
+              <BarChart className="h-12 w-12 text-muted-foreground/40 mx-auto" />
+              <p className="text-muted-foreground text-sm">Sem dados para o período</p>
+              <p className="text-muted-foreground/60 text-xs">Os dados aparecerão quando houver tickets registrados</p>
+            </div>
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
