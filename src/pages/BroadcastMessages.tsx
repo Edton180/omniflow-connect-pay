@@ -195,7 +195,7 @@ export default function BroadcastMessages() {
       .select("id, name, type, status")
       .eq("tenant_id", tid)
       .eq("status", "active")
-      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email"]);
+      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email", "twilio_sms"]);
 
     if (error) throw error;
     setChannels(data || []);

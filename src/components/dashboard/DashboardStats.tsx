@@ -83,17 +83,13 @@ export const DashboardStats = () => {
       const lastWeek = new Date();
       lastWeek.setDate(lastWeek.getDate() - 7);
       
-      const { count: lastWeekTickets } = await supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .gte("created_at", lastWeek.toISOString());
+      let trendTicketsQ = supabase.from("tickets").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      if (tenantFilter) trendTicketsQ = trendTicketsQ.eq("tenant_id", tenantFilter);
+      const { count: lastWeekTickets } = await trendTicketsQ;
 
-      const { count: lastWeekContacts } = await supabase
-        .from("contacts")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .gte("created_at", lastWeek.toISOString());
+      let trendContactsQ = supabase.from("contacts").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      if (tenantFilter) trendContactsQ = trendContactsQ.eq("tenant_id", tenantFilter);
+      const { count: lastWeekContacts } = await trendContactsQ;
 
       setStats({
         openTickets: openTicketsCount || 0,
