@@ -366,6 +366,7 @@ export const ChannelList = () => {
                   <SelectItem value="whatsapp">WhatsApp Business API (WABA)</SelectItem>
                   <SelectItem value="evolution">Evolution API (WhatsApp)</SelectItem>
                   <SelectItem value="twilio">Twilio WhatsApp</SelectItem>
+                  <SelectItem value="twilio_sms">Twilio SMS</SelectItem>
                   <SelectItem value="webchat">Web Chat</SelectItem>
                   <SelectItem value="facebook">Facebook Messenger</SelectItem>
                   <SelectItem value="instagram">Instagram Direct</SelectItem>

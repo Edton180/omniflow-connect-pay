@@ -704,10 +704,31 @@ export default function ServiceOrders() {
         <div className="flex-1 p-4 overflow-auto">
           {!selectedStoreId || stores.length === 0 ? (
             <Card className="h-full flex items-center justify-center">
-              <div className="text-center space-y-4">
+              <div className="text-center space-y-4 p-8">
                 <Store className="h-16 w-16 text-muted-foreground mx-auto" />
                 <h3 className="text-lg font-medium">Configure uma loja para começar</h3>
                 <p className="text-sm text-muted-foreground">O PDV precisa de pelo menos uma loja cadastrada.</p>
+                <Button 
+                  size="lg" 
+                  className="mt-4"
+                  onClick={async () => {
+                    if (!tenantId) return;
+                    try {
+                      const { error } = await supabase.from("stores").insert({
+                        tenant_id: tenantId,
+                        name: "Loja Principal",
+                        is_active: true,
+                      });
+                      if (error) throw error;
+                      toast({ title: "Loja criada!", description: "Loja Principal criada com sucesso." });
+                      queryClient.invalidateQueries({ queryKey: ["stores"] });
+                    } catch (err: any) {
+                      toast({ title: "Erro", description: err.message, variant: "destructive" });
+                    }
+                  }}
+                >
+                  <Plus className="h-5 w-5 mr-2" /> Criar Loja
+                </Button>
               </div>
             </Card>
           ) : !currentCashRegister ? (

@@ -45,21 +45,23 @@ export const TicketsChart = () => {
           const endOfDay = new Date(date);
           endOfDay.setHours(23, 59, 59, 999);
 
-          const { count: openCount } = await supabase
+          let openQ = supabase
             .from("tickets")
             .select("*", { count: "exact", head: true })
-            .eq("tenant_id", userRole.tenant_id)
             .gte("created_at", startOfDay.toISOString())
             .lte("created_at", endOfDay.toISOString())
             .eq("status", "open");
+          if (tenantFilter) openQ = openQ.eq("tenant_id", tenantFilter);
+          const { count: openCount } = await openQ;
 
-          const { count: closedCount } = await supabase
+          let closedQ = supabase
             .from("tickets")
             .select("*", { count: "exact", head: true })
-            .eq("tenant_id", userRole.tenant_id)
             .gte("closed_at", startOfDay.toISOString())
             .lte("closed_at", endOfDay.toISOString())
             .eq("status", "closed");
+          if (tenantFilter) closedQ = closedQ.eq("tenant_id", tenantFilter);
+          const { count: closedCount } = await closedQ;
 
           return {
             name: date.toLocaleDateString("pt-BR", { weekday: "short" }),
