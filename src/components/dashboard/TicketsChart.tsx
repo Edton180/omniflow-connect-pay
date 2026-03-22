@@ -19,11 +19,17 @@ export const TicketsChart = () => {
     try {
       const { data: userRole } = await supabase
         .from("user_roles")
-        .select("tenant_id")
+        .select("tenant_id, role")
         .eq("user_id", session?.user?.id)
-        .single();
+        .maybeSingle();
 
-      if (!userRole?.tenant_id) return;
+      const isSA = userRole?.role === "super_admin";
+      const tenantFilter = userRole?.tenant_id;
+
+      if (!tenantFilter && !isSA) {
+        setLoading(false);
+        return;
+      }
 
       // Get tickets from last 7 days
       const last7Days = Array.from({ length: 7 }, (_, i) => {
