@@ -693,7 +693,7 @@ export const ChannelList = () => {
                 </div>
               </>
             )}
-
+            {formData.type === "facebook" && (
               <>
                 <div>
                   <Label>Page ID</Label>
