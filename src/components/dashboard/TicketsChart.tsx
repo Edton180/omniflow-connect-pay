@@ -108,7 +108,7 @@ export const TicketsChart = () => {
         {!hasData ? (
           <div className="h-[300px] flex items-center justify-center">
             <div className="text-center space-y-2">
-              <BarChart className="h-12 w-12 text-muted-foreground/40 mx-auto" />
+              <BarChart3 className="h-12 w-12 text-muted-foreground/40 mx-auto" />
               <p className="text-muted-foreground text-sm">Sem dados para o período</p>
               <p className="text-muted-foreground/60 text-xs">Os dados aparecerão quando houver tickets registrados</p>
             </div>
