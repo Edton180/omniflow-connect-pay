@@ -632,7 +632,68 @@ export const ChannelList = () => {
               </>
             )}
 
-            {formData.type === "facebook" && (
+            {formData.type === "twilio_sms" && (
+              <>
+                <Alert className="bg-purple-50 dark:bg-purple-950/30 border-purple-200">
+                  <Info className="h-4 w-4 text-purple-600" />
+                  <AlertDescription className="text-xs">
+                    Configure sua conta Twilio para SMS.{" "}
+                    <a 
+                      href="https://www.twilio.com/docs/sms" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="underline font-medium"
+                    >
+                      Ver documentação
+                    </a>
+                  </AlertDescription>
+                </Alert>
+                <div>
+                  <Label>Account SID</Label>
+                  <Input
+                    value={formData.config.account_sid || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, account_sid: e.target.value },
+                      })
+                    }
+                    placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  />
+                </div>
+                <div>
+                  <Label>Auth Token</Label>
+                  <Input
+                    type="password"
+                    value={formData.config.auth_token || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, auth_token: e.target.value },
+                      })
+                    }
+                    placeholder="Token de autenticação"
+                  />
+                </div>
+                <div>
+                  <Label>Número de Origem (E.164)</Label>
+                  <Input
+                    value={formData.config.sms_number || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, sms_number: e.target.value },
+                      })
+                    }
+                    placeholder="+15551234567"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Número Twilio no formato E.164 (ex: +15551234567)
+                  </p>
+                </div>
+              </>
+            )}
+
               <>
                 <div>
                   <Label>Page ID</Label>

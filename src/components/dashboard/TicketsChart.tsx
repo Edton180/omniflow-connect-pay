@@ -74,6 +74,7 @@ export const TicketsChart = () => {
       setChartData(data);
     } catch (error) {
       console.error("Error loading chart data:", error);
+      setChartData([]);
     } finally {
       setLoading(false);
     }
