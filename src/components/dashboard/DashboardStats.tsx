@@ -47,34 +47,27 @@ export const DashboardStats = () => {
         return;
       }
 
+      const tenantFilter = userRole?.tenant_id;
+
       // Get open tickets count
-      const { count: openTicketsCount } = await supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("status", "open");
+      let ticketsQuery = supabase.from("tickets").select("*", { count: "exact", head: true }).eq("status", "open");
+      if (tenantFilter) ticketsQuery = ticketsQuery.eq("tenant_id", tenantFilter);
+      const { count: openTicketsCount } = await ticketsQuery;
 
       // Get total contacts
-      const { count: contactsCount } = await supabase
-        .from("contacts")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id);
+      let contactsQuery = supabase.from("contacts").select("*", { count: "exact", head: true });
+      if (tenantFilter) contactsQuery = contactsQuery.eq("tenant_id", tenantFilter);
+      const { count: contactsCount } = await contactsQuery;
 
       // Get active queues
-      const { count: queuesCount } = await supabase
-        .from("queues")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("is_active", true);
+      let queuesQuery = supabase.from("queues").select("*", { count: "exact", head: true }).eq("is_active", true);
+      if (tenantFilter) queuesQuery = queuesQuery.eq("tenant_id", tenantFilter);
+      const { count: queuesCount } = await queuesQuery;
 
       // Calculate average response time (simplified)
-      const { data: recentTickets } = await supabase
-        .from("tickets")
-        .select("created_at, updated_at")
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("status", "closed")
-        .order("closed_at", { ascending: false })
-        .limit(10);
+      let recentQuery = supabase.from("tickets").select("created_at, updated_at").eq("status", "closed").order("closed_at", { ascending: false }).limit(10);
+      if (tenantFilter) recentQuery = recentQuery.eq("tenant_id", tenantFilter);
+      const { data: recentTickets } = await recentQuery;
 
       let avgTime = "-";
       if (recentTickets && recentTickets.length > 0) {
