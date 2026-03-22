@@ -137,6 +137,12 @@ export const ChannelList = () => {
       description: "WhatsApp via Twilio Messaging API",
     },
     {
+      type: "twilio_sms",
+      name: "Twilio SMS",
+      icon: "phone",
+      description: "Envio e recebimento de SMS via Twilio",
+    },
+    {
       type: "telegram",
       name: "Telegram Bot",
       icon: "send",
