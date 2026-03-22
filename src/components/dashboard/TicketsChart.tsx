@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { BarChart3 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 export const TicketsChart = () => {
   const { session } = useAuth();
