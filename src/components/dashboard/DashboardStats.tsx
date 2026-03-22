@@ -35,40 +35,39 @@ export const DashboardStats = () => {
     try {
       const { data: userRole } = await supabase
         .from("user_roles")
-        .select("tenant_id")
+        .select("tenant_id, role")
         .eq("user_id", session?.user?.id)
-        .single();
+        .maybeSingle();
 
-      if (!userRole?.tenant_id) return;
+      const isSA = userRole?.role === "super_admin";
+
+      // Super admin without tenant: aggregate all or skip tenant filter
+      if (!userRole?.tenant_id && !isSA) {
+        setLoading(false);
+        return;
+      }
+
+      const tenantFilter = userRole?.tenant_id;
 
       // Get open tickets count
-      const { count: openTicketsCount } = await supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("status", "open");
+      let ticketsQuery = supabase.from("tickets").select("*", { count: "exact", head: true }).eq("status", "open");
+      if (tenantFilter) ticketsQuery = ticketsQuery.eq("tenant_id", tenantFilter);
+      const { count: openTicketsCount } = await ticketsQuery;
 
       // Get total contacts
-      const { count: contactsCount } = await supabase
-        .from("contacts")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id);
+      let contactsQuery = supabase.from("contacts").select("*", { count: "exact", head: true });
+      if (tenantFilter) contactsQuery = contactsQuery.eq("tenant_id", tenantFilter);
+      const { count: contactsCount } = await contactsQuery;
 
       // Get active queues
-      const { count: queuesCount } = await supabase
-        .from("queues")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("is_active", true);
+      let queuesQuery = supabase.from("queues").select("*", { count: "exact", head: true }).eq("is_active", true);
+      if (tenantFilter) queuesQuery = queuesQuery.eq("tenant_id", tenantFilter);
+      const { count: queuesCount } = await queuesQuery;
 
       // Calculate average response time (simplified)
-      const { data: recentTickets } = await supabase
-        .from("tickets")
-        .select("created_at, updated_at")
-        .eq("tenant_id", userRole.tenant_id)
-        .eq("status", "closed")
-        .order("closed_at", { ascending: false })
-        .limit(10);
+      let recentQuery = supabase.from("tickets").select("created_at, updated_at").eq("status", "closed").order("closed_at", { ascending: false }).limit(10);
+      if (tenantFilter) recentQuery = recentQuery.eq("tenant_id", tenantFilter);
+      const { data: recentTickets } = await recentQuery;
 
       let avgTime = "-";
       if (recentTickets && recentTickets.length > 0) {
@@ -84,17 +83,13 @@ export const DashboardStats = () => {
       const lastWeek = new Date();
       lastWeek.setDate(lastWeek.getDate() - 7);
       
-      const { count: lastWeekTickets } = await supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .gte("created_at", lastWeek.toISOString());
+      let trendTicketsQ = supabase.from("tickets").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      if (tenantFilter) trendTicketsQ = trendTicketsQ.eq("tenant_id", tenantFilter);
+      const { count: lastWeekTickets } = await trendTicketsQ;
 
-      const { count: lastWeekContacts } = await supabase
-        .from("contacts")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", userRole.tenant_id)
-        .gte("created_at", lastWeek.toISOString());
+      let trendContactsQ = supabase.from("contacts").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      if (tenantFilter) trendContactsQ = trendContactsQ.eq("tenant_id", tenantFilter);
+      const { count: lastWeekContacts } = await trendContactsQ;
 
       setStats({
         openTickets: openTicketsCount || 0,

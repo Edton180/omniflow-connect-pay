@@ -69,7 +69,7 @@ interface Campaign {
   channel: { name: string; type: string } | null;
 }
 
-type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" | "facebook" | "instagram";
+type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" | "facebook" | "instagram" | "twilio_sms";
 
 export default function BroadcastMessages() {
   const navigate = useNavigate();
@@ -119,13 +119,28 @@ export default function BroadcastMessages() {
         tid = userRole?.tenant_id || null;
       }
 
-      if (!tid && !isSuperAdmin) {
+      // Super admin without tenant: load first available tenant
+      if (!tid && isSuperAdmin) {
+        const { data: firstTenant } = await supabase
+          .from("tenants")
+          .select("id")
+          .eq("is_active", true)
+          .order("name")
+          .limit(1)
+          .maybeSingle();
+        tid = firstTenant?.id || null;
+      }
+
+      if (!tid) {
         toast({
           title: "Erro",
-          description: "Você não está associado a nenhuma empresa",
+          description: isSuperAdmin 
+            ? "Nenhuma empresa cadastrada no sistema" 
+            : "Você não está associado a nenhuma empresa",
           variant: "destructive",
         });
-        navigate("/dashboard");
+        if (!isSuperAdmin) navigate("/dashboard");
+        setLoading(false);
         return;
       }
 
@@ -180,7 +195,7 @@ export default function BroadcastMessages() {
       .select("id, name, type, status")
       .eq("tenant_id", tid)
       .eq("status", "active")
-      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email"]);
+      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email", "twilio_sms"]);
 
     if (error) throw error;
     setChannels(data || []);

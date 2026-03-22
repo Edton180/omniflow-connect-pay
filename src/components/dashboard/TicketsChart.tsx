@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 export const TicketsChart = () => {
@@ -19,11 +20,17 @@ export const TicketsChart = () => {
     try {
       const { data: userRole } = await supabase
         .from("user_roles")
-        .select("tenant_id")
+        .select("tenant_id, role")
         .eq("user_id", session?.user?.id)
-        .single();
+        .maybeSingle();
 
-      if (!userRole?.tenant_id) return;
+      const isSA = userRole?.role === "super_admin";
+      const tenantFilter = userRole?.tenant_id;
+
+      if (!tenantFilter && !isSA) {
+        setLoading(false);
+        return;
+      }
 
       // Get tickets from last 7 days
       const last7Days = Array.from({ length: 7 }, (_, i) => {
@@ -39,21 +46,23 @@ export const TicketsChart = () => {
           const endOfDay = new Date(date);
           endOfDay.setHours(23, 59, 59, 999);
 
-          const { count: openCount } = await supabase
+          let openQ = supabase
             .from("tickets")
             .select("*", { count: "exact", head: true })
-            .eq("tenant_id", userRole.tenant_id)
             .gte("created_at", startOfDay.toISOString())
             .lte("created_at", endOfDay.toISOString())
             .eq("status", "open");
+          if (tenantFilter) openQ = openQ.eq("tenant_id", tenantFilter);
+          const { count: openCount } = await openQ;
 
-          const { count: closedCount } = await supabase
+          let closedQ = supabase
             .from("tickets")
             .select("*", { count: "exact", head: true })
-            .eq("tenant_id", userRole.tenant_id)
             .gte("closed_at", startOfDay.toISOString())
             .lte("closed_at", endOfDay.toISOString())
             .eq("status", "closed");
+          if (tenantFilter) closedQ = closedQ.eq("tenant_id", tenantFilter);
+          const { count: closedCount } = await closedQ;
 
           return {
             name: date.toLocaleDateString("pt-BR", { weekday: "short" }),
@@ -66,6 +75,7 @@ export const TicketsChart = () => {
       setChartData(data);
     } catch (error) {
       console.error("Error loading chart data:", error);
+      setChartData([]);
     } finally {
       setLoading(false);
     }
@@ -87,6 +97,8 @@ export const TicketsChart = () => {
     );
   }
 
+  const hasData = chartData.some(d => d.Abertos > 0 || d.Fechados > 0);
+
   return (
     <Card className="border-border/50 shadow-lg backdrop-blur-sm bg-card/95">
       <CardHeader>
@@ -94,6 +106,15 @@ export const TicketsChart = () => {
         <CardDescription>Distribuição de tickets por canal nos últimos 7 dias</CardDescription>
       </CardHeader>
       <CardContent>
+        {!hasData ? (
+          <div className="h-[300px] flex items-center justify-center">
+            <div className="text-center space-y-2">
+              <BarChart3 className="h-12 w-12 text-muted-foreground/40 mx-auto" />
+              <p className="text-muted-foreground text-sm">Sem dados para o período</p>
+              <p className="text-muted-foreground/60 text-xs">Os dados aparecerão quando houver tickets registrados</p>
+            </div>
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
@@ -125,6 +146,7 @@ export const TicketsChart = () => {
             <Bar dataKey="Fechados" fill="hsl(var(--secondary))" radius={[8, 8, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+        )}
       </CardContent>
     </Card>
   );
