@@ -119,13 +119,28 @@ export default function BroadcastMessages() {
         tid = userRole?.tenant_id || null;
       }
 
-      if (!tid && !isSuperAdmin) {
+      // Super admin without tenant: load first available tenant
+      if (!tid && isSuperAdmin) {
+        const { data: firstTenant } = await supabase
+          .from("tenants")
+          .select("id")
+          .eq("is_active", true)
+          .order("name")
+          .limit(1)
+          .maybeSingle();
+        tid = firstTenant?.id || null;
+      }
+
+      if (!tid) {
         toast({
           title: "Erro",
-          description: "Você não está associado a nenhuma empresa",
+          description: isSuperAdmin 
+            ? "Nenhuma empresa cadastrada no sistema" 
+            : "Você não está associado a nenhuma empresa",
           variant: "destructive",
         });
-        navigate("/dashboard");
+        if (!isSuperAdmin) navigate("/dashboard");
+        setLoading(false);
         return;
       }
 
