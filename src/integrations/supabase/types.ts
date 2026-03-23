@@ -4503,6 +4503,47 @@ export type Database = {
           total_tickets: number
         }[]
       }
+      get_evaluation_rankings: {
+        Args: { p_tenant_id?: string }
+        Returns: {
+          agent_id: string | null
+          agent_name: string | null
+          avatar_url: string | null
+          average_score: number | null
+          negative_evaluations: number | null
+          positive_evaluations: number | null
+          satisfaction_rate: number | null
+          tenant_id: string | null
+          total_evaluations: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "evaluation_rankings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_payment_statistics: {
+        Args: { p_tenant_id?: string }
+        Returns: {
+          avg_payment_value: number | null
+          completed_count: number | null
+          failed_count: number | null
+          failed_revenue: number | null
+          last_payment_date: string | null
+          pending_count: number | null
+          pending_revenue: number | null
+          tenant_id: string | null
+          total_payments: number | null
+          total_revenue: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "payment_statistics"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_user_tenant_id: { Args: { _user_id: string }; Returns: string }
       get_users_with_emails: {
         Args: never

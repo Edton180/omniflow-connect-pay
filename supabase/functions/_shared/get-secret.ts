@@ -10,18 +10,16 @@ export async function getSystemSecret(
   supabaseServiceKey?: string
 ): Promise<string | null> {
   try {
-    // Primeiro tenta buscar das variáveis de ambiente (fallback para compatibilidade)
+    // Primeiro tenta buscar das variáveis de ambiente
     const envSecret = Deno.env.get(secretName);
     if (envSecret && envSecret.trim() !== "") {
-      console.log(`Secret ${secretName} encontrado nas variáveis de ambiente`);
+      // Sanitized log - never log secret values
+      console.log(`Secret ${secretName} found in env vars`);
       return envSecret;
     }
 
-    // Se não encontrou nas env vars, busca no banco
     if (!supabaseUrl || !supabaseServiceKey) {
-      console.log(
-        `Secret ${secretName} não encontrado e não há credenciais do Supabase para buscar no banco`
-      );
+      console.log(`Secret ${secretName} not found, no DB credentials available`);
       return null;
     }
 
@@ -39,19 +37,19 @@ export async function getSystemSecret(
       .single();
 
     if (error) {
-      console.error(`Erro ao buscar secret ${secretName} no banco:`, error);
+      console.error(`Error fetching secret ${secretName}:`, error.message);
       return null;
     }
 
     if (!data || data.secret_value.trim() === "") {
-      console.log(`Secret ${secretName} não configurado no banco`);
+      console.log(`Secret ${secretName} not configured in DB`);
       return null;
     }
 
-    console.log(`Secret ${secretName} encontrado no banco`);
+    console.log(`Secret ${secretName} found in DB`);
     return data.secret_value;
   } catch (error) {
-    console.error(`Erro ao buscar secret ${secretName}:`, error);
+    console.error(`Error fetching secret ${secretName}:`, error instanceof Error ? error.message : 'Unknown error');
     return null;
   }
 }

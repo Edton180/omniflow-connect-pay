@@ -189,7 +189,7 @@ serve(async (req) => {
       const token = url.searchParams.get("hub.verify_token");
       const challenge = url.searchParams.get("hub.challenge");
 
-      console.log("🔐 Facebook webhook verification:", { mode, token });
+      console.log("🔐 Facebook webhook verification:", { mode, hasToken: !!token });
 
       // Get verify token from channel_configs
       const { data: configs } = await supabaseAdmin
