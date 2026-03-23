@@ -14,12 +14,7 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const { event, data, tenant_id } = await req.json();
-    console.log(`N8N Webhook: ${event}`, { tenant_id, data });
-
-    if (!tenant_id) throw new Error("tenant_id é obrigatório");
-
-    // ALWAYS require API key
+    // ALWAYS require API key first
     const providedKey = req.headers.get("x-n8n-api-key");
     if (!providedKey) {
       return new Response(JSON.stringify({ error: "API Key obrigatória no header x-n8n-api-key" }), {
@@ -27,25 +22,32 @@ serve(async (req) => {
       });
     }
 
+    const { event, data } = await req.json();
+
+    // SECURITY FIX: Tenant ID is derived ONLY from the API key, never from request body
     const { data: n8nConfig } = await supabase
       .from("n8n_configs").select("api_key, is_active, tenant_id")
-      .eq("tenant_id", tenant_id).eq("is_active", true).maybeSingle();
+      .eq("api_key", providedKey).eq("is_active", true).maybeSingle();
 
-    if (!n8nConfig || n8nConfig.api_key !== providedKey) {
-      return new Response(JSON.stringify({ error: "API Key inválida para este tenant" }), {
+    if (!n8nConfig) {
+      return new Response(JSON.stringify({ error: "API Key inválida" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Log webhook execution
+    // Tenant ID comes from the authenticated config, not from request
+    const tenant_id = n8nConfig.tenant_id;
+    console.log(`N8N Webhook: ${event} for tenant ${tenant_id ? tenant_id.substring(0, 8) + '...' : 'unknown'}`);
+
+    // Log webhook execution (sanitized - no secrets)
     const logExecution = async (eventType: string, success: boolean, responseData: any) => {
       try {
         await supabase.from("webhook_logs").insert({
           gateway: "n8n", event_type: eventType, event_id: `n8n_${Date.now()}_${Math.random().toString(36).substr(2,6)}`,
-          payload: { tenant_id, event: eventType, data }, status: success ? "success" : "failed",
-          error_message: success ? null : JSON.stringify(responseData),
+          payload: { tenant_id, event: eventType }, status: success ? "success" : "failed",
+          error_message: success ? null : (typeof responseData === 'string' ? responseData : 'Error'),
         });
-      } catch (e) { console.log("Log error:", e); }
+      } catch { /* silent */ }
     };
 
     const respond = (result: any, status = 200) => {
@@ -54,7 +56,6 @@ serve(async (req) => {
     };
 
     switch (event) {
-      // ============ TICKETS ============
       case "create_ticket": {
         const { contact_id, channel, message, priority } = data;
         if (!contact_id || !channel) throw new Error("contact_id e channel obrigatórios");
@@ -130,7 +131,6 @@ serve(async (req) => {
         return respond({ success: true, message: "Ticket transferido para fila" });
       }
 
-      // ============ MESSAGES ============
       case "send_message": {
         const { ticket_id, content, sender_id, media_url, media_type } = data;
         if (!ticket_id || !content) throw new Error("ticket_id e content obrigatórios");
@@ -140,7 +140,6 @@ serve(async (req) => {
         return respond({ success: true, message });
       }
 
-      // ============ CONTACTS ============
       case "create_contact": {
         const { name, phone, email, tags, metadata } = data;
         if (!name) throw new Error("name obrigatório");
@@ -184,7 +183,6 @@ serve(async (req) => {
         return respond({ success: true, contacts, count });
       }
 
-      // ============ TAGS ============
       case "add_tags": {
         const { contact_id, tags } = data;
         if (!contact_id || !tags || !Array.isArray(tags)) throw new Error("contact_id e tags (array) obrigatórios");
@@ -207,7 +205,6 @@ serve(async (req) => {
         return respond({ success: true, tags: filteredTags });
       }
 
-      // ============ INVOICES ============
       case "create_invoice": {
         const { amount, currency, due_date, description, subscription_id } = data;
         if (!amount) throw new Error("amount obrigatório");
@@ -228,7 +225,6 @@ serve(async (req) => {
         return respond({ success: true, invoices });
       }
 
-      // ============ AGENTS & QUEUES ============
       case "get_agents": {
         const { data: profiles, error } = await supabase.from("profiles").select("id, full_name, avatar_url, current_ticket_count, max_concurrent_tickets").eq("tenant_id", tenant_id);
         if (error) throw error;
@@ -241,15 +237,13 @@ serve(async (req) => {
         return respond({ success: true, queues });
       }
 
-      // ============ TEST ============
       case "webhook_test":
-        return respond({ success: true, message: "N8N conectado com sucesso!", timestamp: new Date().toISOString(), tenant_id });
+        return respond({ success: true, message: "N8N conectado com sucesso!", timestamp: new Date().toISOString() });
 
       default:
         throw new Error(`Evento desconhecido: ${event}. Eventos suportados: create_ticket, update_ticket, close_ticket, assign_ticket, get_ticket, get_tickets, get_ticket_messages, transfer_to_queue, send_message, create_contact, update_contact, get_contact, get_contacts, add_tags, remove_tags, create_invoice, list_invoices, get_agents, get_queues, webhook_test`);
     }
   } catch (error) {
-    console.error("Erro N8N:", error);
     const errorMessage = error instanceof Error ? error.message : "Erro desconhecido";
     return new Response(JSON.stringify({ error: errorMessage }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
