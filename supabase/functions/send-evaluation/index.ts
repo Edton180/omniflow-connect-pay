@@ -114,7 +114,7 @@ serve(async (req) => {
       // For Telegram, use telegram_chat_id from contact metadata
       const telegramChatId = contact.metadata?.telegram_chat_id || contactPhone;
       
-      console.log("📤 Sending Telegram evaluation:", { telegramChatId, botToken: botToken.substring(0, 10) + "..." });
+      console.log("📤 Sending Telegram evaluation:", { telegramChatId, hasToken: !!botToken });
 
       // Send message directly via Telegram API
       const telegramUrl = `https://api.telegram.org/bot${botToken}/sendMessage`;
