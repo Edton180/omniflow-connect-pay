@@ -46,6 +46,7 @@ export default function Branding() {
   const [faviconPreview, setFaviconPreview] = useState<string>("");
   const [formData, setFormData] = useState({
     name: "",
+    slogan: "",
     primary_color: "#8B5CF6",
     secondary_color: "#3B82F6",
     accent_color: "#F59E0B",
@@ -271,6 +272,7 @@ export default function Branding() {
                   <CardHeader><CardTitle>Informações da Marca</CardTitle><CardDescription>Nome e logo da sua plataforma</CardDescription></CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-2"><Label>Nome da Plataforma</Label><Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Nome da empresa" /></div>
+                    <div className="space-y-2"><Label>Slogan / Tagline</Label><Input value={formData.slogan} onChange={(e) => setFormData({ ...formData, slogan: e.target.value })} placeholder="Ex: Atendimento inteligente para sua empresa" /><p className="text-[10px] text-muted-foreground">Exibido junto ao logo no cabeçalho</p></div>
                     <div className="space-y-2">
                       <Label>Logo</Label>
                       <div className="flex items-center gap-4">
