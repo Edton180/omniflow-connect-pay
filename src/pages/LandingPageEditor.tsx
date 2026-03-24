@@ -326,7 +326,7 @@ export default function LandingPageEditor() {
 
                     <TabsContent value="content" className="space-y-4">
                       <Card>
-                        <CardHeader><CardTitle>Hero</CardTitle></CardHeader>
+                        <CardHeader><CardTitle>Hero</CardTitle><CardDescription>Seção principal da landing page</CardDescription></CardHeader>
                         <CardContent className="space-y-3">
                           <div>
                             <Label>Título</Label>
@@ -343,6 +343,11 @@ export default function LandingPageEditor() {
                           <div>
                             <Label>URL do Logo</Label>
                             <Input value={formData.logo_url} onChange={(e) => updateField("logo_url", e.target.value)} placeholder="https://..." />
+                          </div>
+                          <div>
+                            <Label>URL da Imagem Hero</Label>
+                            <Input value={formData.hero_image_url || ""} onChange={(e) => updateField("hero_image_url", e.target.value)} placeholder="https://... (imagem de fundo do hero)" />
+                            <p className="text-xs text-muted-foreground mt-1">Imagem de destaque exibida na seção principal</p>
                           </div>
                         </CardContent>
                       </Card>
