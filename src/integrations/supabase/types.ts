@@ -3689,6 +3689,7 @@ export type Database = {
           plan_id: string | null
           primary_color: string | null
           secondary_color: string | null
+          slogan: string | null
           slug: string
           state: string | null
           subscription_status: string | null
@@ -3719,6 +3720,7 @@ export type Database = {
           plan_id?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          slogan?: string | null
           slug: string
           state?: string | null
           subscription_status?: string | null
@@ -3749,6 +3751,7 @@ export type Database = {
           plan_id?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          slogan?: string | null
           slug?: string
           state?: string | null
           subscription_status?: string | null
