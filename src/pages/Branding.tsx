@@ -104,6 +104,7 @@ export default function Branding() {
       setFormData(prev => ({
         ...prev,
         name: td.name || "",
+        slogan: td.slogan || "",
         primary_color: td.primary_color || "#8B5CF6",
         secondary_color: td.secondary_color || "#3B82F6",
         accent_color: td.accent_color || "#F59E0B",
@@ -180,6 +181,7 @@ export default function Branding() {
         login_bg_color: formData.login_bg_color,
         login_welcome_text: formData.login_welcome_text,
         font_family: formData.font_family,
+        slogan: formData.slogan || null,
         custom_css: formData.custom_css ? { css: formData.custom_css } : null,
       } as any).eq("id", tenant.id);
       if (error) throw error;
