@@ -73,6 +73,7 @@ import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
 import SuperAdminProducts from "./pages/SuperAdminProducts";
 import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
+import TypebotIntegration from "./pages/TypebotIntegration";
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
