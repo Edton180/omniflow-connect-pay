@@ -327,6 +327,10 @@ export const en = {
     fiscalReports: 'Fiscal Reports',
     allServiceOrders: 'All Service Orders',
     allProducts: 'All Products',
+    accountsReceivable: 'Accounts Receivable',
+    support: 'Support Hub',
+    typebot: 'Typebot',
+    webchatSetup: 'WebChat Setup',
   },
   channels: {
     title: 'Service Channels',
