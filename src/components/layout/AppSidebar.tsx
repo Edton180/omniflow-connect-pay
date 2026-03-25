@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureAccess, ModuleKey } from "@/hooks/useFeatureAccess";
+import { Badge } from "@/components/ui/badge";
 
 // Map sidebar href to feature module key
 const hrefToFeatureKey: Record<string, ModuleKey> = {
@@ -41,65 +42,102 @@ interface NavItem {
   href: string;
   icon: any;
   roles?: string[];
+  badge?: string;
+  section?: string;
 }
 
-// Itens de navegação principal - apenas para usuários com tenant (empresas)
+// ─── NAVEGAÇÃO PRINCIPAL (todos os usuários com tenant) ───
 const navItems: NavItem[] = [
   { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home },
-  { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare },
-  { titleKey: "navigation.contacts", href: "/contacts", icon: Users },
-  { titleKey: "navigation.queues", href: "/queues", icon: Workflow },
-  { titleKey: "navigation.channels", href: "/channels", icon: Globe },
-  { titleKey: "navigation.crm", href: "/crm", icon: Users2 },
-  { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList },
-  { titleKey: "navigation.products", href: "/products", icon: Package },
-  { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target },
-  { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays },
-  { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle },
-  { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send },
-  { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode },
-  { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp },
-  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet },
-  { titleKey: "navigation.support", href: "/support", icon: HelpCircle },
+  // Atendimento
+  { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare, section: "atendimento" },
+  { titleKey: "navigation.contacts", href: "/contacts", icon: Users, section: "atendimento" },
+  { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento" },
+  { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento" },
+  { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle, section: "atendimento" },
+  // Vendas & CRM
+  { titleKey: "navigation.crm", href: "/crm", icon: Users2, section: "vendas" },
+  { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target, section: "vendas" },
+  { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas" },
+  { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas" },
+  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas" },
+  // Ferramentas
+  { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas" },
+  { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
+  { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays, section: "ferramentas" },
+  { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas" },
+  { titleKey: "navigation.support", href: "/support", icon: HelpCircle, section: "ferramentas" },
 ];
 
-// Administração da Empresa (apenas tenant_admin, NÃO super admin)
+// ─── ADMIN DA EMPRESA (tenant_admin only, NOT super admin) ───
 const adminItems: NavItem[] = [
   { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"] },
   { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
-  { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
-  { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
-  { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
-  { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
   { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
+  { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
+  { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"], badge: "Novo" },
+  { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
+  { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
+  { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
   { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["tenant_admin"] },
   { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"] },
 ];
 
-// Painel Super Admin - métricas e gestão global do sistema (EXCLUSIVO super admin)
-const superAdminItems: NavItem[] = [
-  { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: ["super_admin"] },
-  { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: ["super_admin"] },
-  { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Globe, roles: ["super_admin"] },
-  { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: ["super_admin"] },
-  { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: ["super_admin"] },
-  { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: ["super_admin"] },
-  { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: ["super_admin"] },
-  { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["super_admin"] },
-  { titleKey: "navigation.globalAI", href: "/admin/ai-config", icon: Bot, roles: ["super_admin"] },
-  { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: ["super_admin"] },
-  { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: ["super_admin"] },
-  { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
-  { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
-  { titleKey: "navigation.financialReports", href: "/financial-reports", icon: TrendingUp, roles: ["super_admin"] },
-  { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: ["super_admin"] },
-  { titleKey: "navigation.branding", href: "/branding", icon: Palette, roles: ["super_admin"] },
-  { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: ["super_admin"] },
-  { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Palette, roles: ["super_admin"] },
-  { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: ["super_admin"] },
-  { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["super_admin"] },
-  { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
-  { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
+// ─── SUPER ADMIN — organizado por seções ───
+const superAdminSections = [
+  {
+    label: "Gestão",
+    items: [
+      { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: ["super_admin"] },
+      { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: ["super_admin"] },
+      { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: ["super_admin"] },
+      { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: ["super_admin"] },
+      { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: ["super_admin"] },
+      { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: ["super_admin"] },
+      { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Financeiro",
+    items: [
+      { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: ["super_admin"] },
+      { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: ["super_admin"] },
+      { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: ["super_admin"] },
+      { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: ["super_admin"] },
+      { titleKey: "navigation.financialReports", href: "/financial-reports", icon: TrendingUp, roles: ["super_admin"] },
+      { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Personalização",
+    items: [
+      { titleKey: "navigation.branding", href: "/branding", icon: Palette, roles: ["super_admin"] },
+      { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: ["super_admin"] },
+      { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Layers, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Integrações",
+    items: [
+      { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["super_admin"] },
+      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"], badge: "Novo" },
+      { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
+      { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
+      { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Sistema",
+    items: [
+      { titleKey: "navigation.globalAI", href: "/admin/ai-config", icon: Bot, roles: ["super_admin"] },
+      { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
+      { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["super_admin"] },
+      { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
+      { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["super_admin"] },
+      { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
+      { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
 ];
 
 // Simple NavLink without complex animations to prevent flickering
@@ -112,15 +150,20 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
       className={cn(
         "relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors duration-150",
         isActive
-          ? "bg-white/20 text-white font-medium"
+          ? "bg-white/20 text-white font-medium shadow-sm"
           : "hover:bg-white/10 text-primary-foreground/80 hover:text-white"
       )}
     >
       <item.icon className="h-5 w-5 flex-shrink-0" />
       {!collapsed && (
-        <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+        <span className="whitespace-nowrap overflow-hidden text-ellipsis flex-1">
           {t(item.titleKey)}
         </span>
+      )}
+      {!collapsed && item.badge && (
+        <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4 bg-accent text-accent-foreground">
+          {item.badge}
+        </Badge>
       )}
     </NavLink>
   );
@@ -139,6 +182,17 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
   }
 
   return content;
+}
+
+function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
+  if (collapsed) return <div className="my-2 mx-3 border-t border-white/10" />;
+  return (
+    <div className="px-3 py-2 mt-3">
+      <span className="text-[10px] font-bold text-primary-foreground/50 uppercase tracking-widest">
+        {label}
+      </span>
+    </div>
+  );
 }
 
 export function AppSidebar() {
@@ -178,31 +232,29 @@ export function AppSidebar() {
 
   const isNavItemActive = useCallback((href: string) => {
     if (location.pathname === href) return true;
-
     const nestedRoutes: Record<string, string[]> = {
       '/channels': ['/channels/'],
       '/view-tickets': ['/tickets/', '/ticket-kanban'],
     };
-
     return (nestedRoutes[href] || []).some((prefix) => location.pathname.startsWith(prefix));
   }, [location.pathname]);
 
   const handleSignOut = useCallback(async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
-    try {
-      await signOut();
-    } catch (error) {
-      console.error('Sign out error:', error);
-    } finally {
-      setIsSigningOut(false);
-    }
+    try { await signOut(); } catch (error) { console.error('Sign out error:', error); } finally { setIsSigningOut(false); }
   }, [signOut, isSigningOut]);
+
+  const sectionLabels: Record<string, string> = {
+    atendimento: "Atendimento",
+    vendas: "Vendas & CRM",
+    ferramentas: "Ferramentas",
+  };
 
   const SidebarContent = () => (
     <TooltipProvider>
       <aside
-        style={{ width: collapsed ? 72 : 256 }}
+        style={{ width: collapsed ? 72 : 264 }}
         className={cn(
           "flex flex-col h-full bg-gradient-to-b from-primary to-primary-dark text-primary-foreground",
           "backdrop-blur-xl border-r border-white/10 transition-[width] duration-200"
@@ -211,97 +263,83 @@ export function AppSidebar() {
         {/* Header */}
         <div className="p-4 flex items-center justify-between border-b border-white/10">
           {!collapsed && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               {branding.logo_url ? (
-                <img
-                  src={branding.logo_url}
-                  alt={branding.name}
-                  className="w-8 h-8 rounded-lg object-contain"
-                />
+                <img src={branding.logo_url} alt={branding.name} className="w-8 h-8 rounded-lg object-contain flex-shrink-0" />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-sm flex-shrink-0">
                   <Zap className="w-5 h-5" />
                 </div>
               )}
-              <span className="font-bold text-lg">{branding.name}</span>
+              <div className="min-w-0">
+                <span className="font-bold text-sm block truncate">{branding.name}</span>
+                {isSuperAdmin && (
+                  <span className="text-[9px] text-primary-foreground/50 uppercase tracking-wider">Super Admin</span>
+                )}
+              </div>
             </div>
           )}
           <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggleCollapsed}
+            variant="ghost" size="icon" onClick={toggleCollapsed}
             className="hover:bg-white/10 text-primary-foreground shrink-0"
           >
             <ChevronLeft className={cn("h-4 w-4 transition-transform duration-200", collapsed && "rotate-180")} />
           </Button>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin scrollbar-thumb-white/10">
-          {/* Mostrar itens de navegação comum - com feature gating */}
-          {navItems.filter((item) => {
-            // Super admin sees everything
-            if (isSuperAdmin) return true;
-            // Check feature gating for modules that have a feature key
-            const featureKey = hrefToFeatureKey[item.href];
-            if (featureKey) return hasFeature(featureKey);
-            // Items without feature key are always visible (dashboard, tickets, contacts, etc.)
-            return true;
-          }).map((item) => (
-            <SimpleNavLink
-              key={item.href}
-              item={item}
-              collapsed={collapsed}
-              isActive={isNavItemActive(item.href)}
-            />
-          ))}
+        {/* Profile quick link */}
+        {!collapsed && (
+          <NavLink to="/profile" className="mx-2 mt-2 flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/10 transition-colors">
+            <UserCog className="h-4 w-4 text-primary-foreground/60" />
+            <span className="text-xs text-primary-foreground/70 truncate">Meu Perfil</span>
+          </NavLink>
+        )}
 
-          {/* Administração da Empresa - para tenant_admin (não super admin) */}
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
+          {/* Main nav items grouped by section */}
+          {(() => {
+            let currentSection = "";
+            return navItems.filter((item) => {
+              if (isSuperAdmin) return true;
+              const featureKey = hrefToFeatureKey[item.href];
+              if (featureKey) return hasFeature(featureKey);
+              return true;
+            }).map((item) => {
+              const showSection = item.section && item.section !== currentSection;
+              if (item.section) currentSection = item.section;
+              return (
+                <div key={item.href}>
+                  {showSection && <SectionLabel label={sectionLabels[item.section!] || item.section!} collapsed={collapsed} />}
+                  <SimpleNavLink item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
+                </div>
+              );
+            });
+          })()}
+
+          {/* Tenant Admin Section */}
           {hasRole("tenant_admin") && !isSuperAdmin && (
             <>
-              {!collapsed && (
-                <div className="px-3 py-2 mt-4">
-                  <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
-                    {t('navigation.administration')}
-                  </span>
-                </div>
-              )}
+              <SectionLabel label={t('navigation.administration')} collapsed={collapsed} />
               {adminItems.filter(hasAccess).map((item) => (
-                <SimpleNavLink
-                  key={item.href}
-                  item={item}
-                  collapsed={collapsed}
-                  isActive={isNavItemActive(item.href)}
-                />
+                <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
               ))}
             </>
           )}
 
-          {/* Painel Super Admin - sempre visível para super admin */}
-          {isSuperAdmin && (
-            <>
-              {!collapsed && (
-                <div className="px-3 py-2 mt-4">
-                  <span className="text-xs font-semibold text-primary-foreground/60 uppercase tracking-wider">
-                    {t('navigation.superAdminPanel')}
-                  </span>
-                </div>
-              )}
-              {superAdminItems.filter(hasAccess).map((item) => (
-                <SimpleNavLink
-                  key={item.href}
-                  item={item}
-                  collapsed={collapsed}
-                  isActive={isNavItemActive(item.href)}
-                />
+          {/* Super Admin Sections — organized by category */}
+          {isSuperAdmin && superAdminSections.map((section) => (
+            <div key={section.label}>
+              <SectionLabel label={section.label} collapsed={collapsed} />
+              {section.items.filter(hasAccess).map((item) => (
+                <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
               ))}
-            </>
-          )}
+            </div>
+          ))}
         </nav>
 
         {/* Footer */}
         <div className="p-2 border-t border-white/10 space-y-1">
-          {/* Language Selector */}
           {!collapsed && (
             <div className="px-2 py-1">
               <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-white/10 hover:text-white" />
@@ -309,32 +347,20 @@ export function AppSidebar() {
           )}
           <div className={cn("flex items-center gap-2", collapsed ? "justify-center" : "px-2")}>
             <ThemeToggle />
-            {!collapsed && (
-              <span className="text-sm text-primary-foreground/80">
-                {t('navigation.theme')}
-              </span>
-            )}
+            {!collapsed && <span className="text-sm text-primary-foreground/80">{t('navigation.theme')}</span>}
           </div>
           
           {collapsed ? (
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  onClick={() => setShowShortcutsHelp(true)}
-                  className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white"
-                >
+                <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white">
                   <Keyboard className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">{t('navigation.shortcuts')}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button
-              variant="ghost"
-              onClick={() => setShowShortcutsHelp(true)}
-              className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white"
-            >
+            <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white">
               <Keyboard className="h-5 w-5 flex-shrink-0" />
               <span className="ml-3">{t('navigation.shortcuts')}</span>
             </Button>
@@ -343,34 +369,21 @@ export function AppSidebar() {
           {collapsed ? (
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  onClick={handleSignOut}
-                  disabled={isSigningOut}
-                  className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white"
-                >
+                <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white">
                   <LogOut className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">{t('navigation.logout')}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button
-              variant="ghost"
-              onClick={handleSignOut}
-              disabled={isSigningOut}
-              className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white"
-            >
+            <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white">
               <LogOut className="h-5 w-5 flex-shrink-0" />
               <span className="ml-3">{isSigningOut ? "Saindo..." : t('navigation.logout')}</span>
             </Button>
           )}
         </div>
 
-        <KeyboardShortcutsHelp 
-          open={showShortcutsHelp} 
-          onOpenChange={setShowShortcutsHelp} 
-        />
+        <KeyboardShortcutsHelp open={showShortcutsHelp} onOpenChange={setShowShortcutsHelp} />
       </aside>
     </TooltipProvider>
   );
@@ -379,9 +392,7 @@ export function AppSidebar() {
     <>
       {/* Mobile Menu Button */}
       <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setMobileOpen(true)}
+        variant="ghost" size="icon" onClick={() => setMobileOpen(true)}
         className="fixed top-4 left-4 z-50 md:hidden bg-primary text-primary-foreground shadow-lg"
       >
         <Menu className="h-5 w-5" />
@@ -389,23 +400,15 @@ export function AppSidebar() {
 
       {/* Mobile Overlay */}
       {mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden"
-        />
+        <div onClick={() => setMobileOpen(false)} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden" />
       )}
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div
-          className="fixed left-0 top-0 bottom-0 z-50 md:hidden"
-          style={{ transform: 'translateX(0)' }}
-        >
+        <div className="fixed left-0 top-0 bottom-0 z-50 md:hidden">
           <div className="relative h-full">
             <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileOpen(false)}
+              variant="ghost" size="icon" onClick={() => setMobileOpen(false)}
               className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-white/10"
             >
               <X className="h-5 w-5" />

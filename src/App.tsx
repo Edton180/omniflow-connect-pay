@@ -73,6 +73,7 @@ import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
 import SuperAdminProducts from "./pages/SuperAdminProducts";
 import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
+import TypebotIntegration from "./pages/TypebotIntegration";
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -154,6 +155,7 @@ const App = () => (
             <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
             <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
+            <Route path="/typebot-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TypebotIntegration /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

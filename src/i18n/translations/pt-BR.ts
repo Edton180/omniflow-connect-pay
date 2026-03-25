@@ -346,6 +346,8 @@ export const ptBR = {
     allProducts: 'Todos Produtos',
     accountsReceivable: 'Contas a Receber',
     support: 'Central de Suporte',
+    typebot: 'Typebot',
+    webchatSetup: 'WebChat Setup',
   },
   channels: {
     title: 'Canais de Atendimento',
