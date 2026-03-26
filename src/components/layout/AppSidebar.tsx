@@ -75,7 +75,7 @@ const adminItems: NavItem[] = [
   { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
   { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
   { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
-  { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"], badge: "Novo" },
+  { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
   { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
   { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
   { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
@@ -120,7 +120,7 @@ const superAdminSections = [
     label: "Integrações",
     items: [
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["super_admin"] },
-      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"], badge: "Novo" },
+      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
       { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["super_admin"] },
