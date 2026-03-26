@@ -20,6 +20,7 @@ export default function TypebotIntegration() {
   const { profile, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string | null>(null);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
   const tenantId = profile?.tenant_id;
 
