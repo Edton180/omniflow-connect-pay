@@ -178,8 +178,9 @@ export default function TypebotIntegration() {
         </div>
 
         <Tabs defaultValue="config" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="config"><Settings2 className="h-4 w-4 mr-1.5" />Configuração</TabsTrigger>
+            <TabsTrigger value="channels"><Link2 className="h-4 w-4 mr-1.5" />Canais</TabsTrigger>
             <TabsTrigger value="appearance"><Paintbrush className="h-4 w-4 mr-1.5" />Aparência</TabsTrigger>
             <TabsTrigger value="embed"><Code2 className="h-4 w-4 mr-1.5" />Embed</TabsTrigger>
             <TabsTrigger value="docs"><Globe className="h-4 w-4 mr-1.5" />Documentação</TabsTrigger>
