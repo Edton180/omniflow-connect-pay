@@ -49,9 +49,10 @@ const defaultTriggers = {
 };
 
 export default function N8NIntegration() {
-  const { profile } = useAuth();
+  const { profile, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [config, setConfig] = useState<Partial<N8NConfig>>({
     webhook_url: "",
     api_key: "",
@@ -59,7 +60,21 @@ export default function N8NIntegration() {
     triggers: defaultTriggers,
   });
 
+  const tenantId = profile?.tenant_id;
   const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/n8n-webhook`;
+
+  // Fetch channels for linking
+  const { data: channels = [] } = useQuery({
+    queryKey: ["channels-for-n8n", tenantId],
+    queryFn: async () => {
+      if (!tenantId && !isSuperAdmin) return [];
+      const query = supabase.from("channels").select("id, name, type, status");
+      if (tenantId) query.eq("tenant_id", tenantId);
+      const { data } = await query.order("name");
+      return data || [];
+    },
+    enabled: !!tenantId || isSuperAdmin,
+  });
 
   // Buscar configuração existente
   const { data: existingConfig, isLoading } = useQuery({
