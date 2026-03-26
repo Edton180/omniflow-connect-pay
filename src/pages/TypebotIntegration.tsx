@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Bot, Copy, Check, ExternalLink, Zap, Globe, Eye, Code2, Paintbrush, Settings2, RefreshCw, MessageSquare } from "lucide-react";
+import { Bot, Copy, Check, ExternalLink, Zap, Globe, Eye, Code2, Paintbrush, Settings2, RefreshCw, MessageSquare, Link2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function TypebotIntegration() {
   const { profile, isSuperAdmin } = useAuth();
