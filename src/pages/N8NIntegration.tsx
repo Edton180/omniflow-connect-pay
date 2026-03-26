@@ -132,7 +132,7 @@ export default function N8NIntegration() {
         webhook_url: config.webhook_url,
         api_key: config.api_key || null,
         is_active: config.is_active,
-        triggers: config.triggers,
+        triggers: { ...config.triggers, linked_channels: selectedChannels },
       };
 
       if (existingConfig) {
