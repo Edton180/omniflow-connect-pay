@@ -70,17 +70,32 @@ const navItems: NavItem[] = [
 ];
 
 // ─── ADMIN DA EMPRESA (tenant_admin only, NOT super admin) ───
-const adminItems: NavItem[] = [
-  { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"] },
-  { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
-  { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
-  { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
-  { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"], badge: "Novo" },
-  { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
-  { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
-  { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
-  { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["tenant_admin"] },
-  { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"] },
+const adminSections = [
+  {
+    label: "Administração",
+    items: [
+      { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"] },
+      { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
+      { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Integrações",
+    items: [
+      { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
+      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
+    ] as NavItem[],
+  },
+  {
+    label: "Relatórios",
+    items: [
+      { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
+      { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
+      { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
+      { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["tenant_admin"] },
+      { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"] },
+    ] as NavItem[],
+  },
 ];
 
 // ─── SUPER ADMIN — organizado por seções ───
@@ -120,7 +135,7 @@ const superAdminSections = [
     label: "Integrações",
     items: [
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["super_admin"] },
-      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"], badge: "Novo" },
+      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
       { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["super_admin"] },
@@ -317,15 +332,15 @@ export function AppSidebar() {
             });
           })()}
 
-          {/* Tenant Admin Section */}
-          {hasRole("tenant_admin") && !isSuperAdmin && (
-            <>
-              <SectionLabel label={t('navigation.administration')} collapsed={collapsed} />
-              {adminItems.filter(hasAccess).map((item) => (
+          {/* Tenant Admin Sections — organized by category */}
+          {hasRole("tenant_admin") && !isSuperAdmin && adminSections.map((section) => (
+            <div key={section.label}>
+              <SectionLabel label={section.label} collapsed={collapsed} />
+              {section.items.filter(hasAccess).map((item) => (
                 <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
               ))}
-            </>
-          )}
+            </div>
+          ))}
 
           {/* Super Admin Sections — organized by category */}
           {isSuperAdmin && superAdminSections.map((section) => (

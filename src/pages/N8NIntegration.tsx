@@ -10,10 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Webhook, Copy, Check, ExternalLink, Zap, MessageSquare, Ticket, RefreshCw, User, CheckCircle, Star, Users, UserPlus, CreditCard, ArrowRightLeft } from "lucide-react";
+import { Webhook, Copy, Check, ExternalLink, Zap, MessageSquare, Ticket, RefreshCw, User, CheckCircle, Star, Users, UserPlus, CreditCard, ArrowRightLeft, Globe } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface N8NConfig {
   id: string;
@@ -47,9 +49,10 @@ const defaultTriggers = {
 };
 
 export default function N8NIntegration() {
-  const { profile } = useAuth();
+  const { profile, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [config, setConfig] = useState<Partial<N8NConfig>>({
     webhook_url: "",
     api_key: "",
@@ -57,7 +60,21 @@ export default function N8NIntegration() {
     triggers: defaultTriggers,
   });
 
+  const tenantId = profile?.tenant_id;
   const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/n8n-webhook`;
+
+  // Fetch channels for linking
+  const { data: channels = [] } = useQuery({
+    queryKey: ["channels-for-n8n", tenantId],
+    queryFn: async () => {
+      if (!tenantId && !isSuperAdmin) return [];
+      const query = supabase.from("channels").select("id, name, type, status");
+      if (tenantId) query.eq("tenant_id", tenantId);
+      const { data } = await query.order("name");
+      return data || [];
+    },
+    enabled: !!tenantId || isSuperAdmin,
+  });
 
   // Buscar configuração existente
   const { data: existingConfig, isLoading } = useQuery({
@@ -79,7 +96,7 @@ export default function N8NIntegration() {
     enabled: !!profile?.tenant_id,
   });
 
-  // Atualizar estado quando carregar config - CORRIGIDO: usar useEffect
+  // Atualizar estado quando carregar config
   useEffect(() => {
     if (existingConfig) {
       setConfig({
@@ -88,6 +105,11 @@ export default function N8NIntegration() {
         is_active: existingConfig.is_active,
         triggers: existingConfig.triggers,
       });
+      // Load linked channels from triggers metadata
+      const t = existingConfig.triggers as any;
+      if (t?.linked_channels && Array.isArray(t.linked_channels)) {
+        setSelectedChannels(t.linked_channels);
+      }
     }
   }, [existingConfig]);
 
@@ -110,7 +132,7 @@ export default function N8NIntegration() {
         webhook_url: config.webhook_url,
         api_key: config.api_key || null,
         is_active: config.is_active,
-        triggers: config.triggers,
+        triggers: { ...config.triggers, linked_channels: selectedChannels },
       };
 
       if (existingConfig) {
@@ -441,6 +463,44 @@ export default function N8NIntegration() {
                     onCheckedChange={(checked) => updateTrigger("queue_transfer", checked)}
                   />
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Channel Linking */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Globe className="h-5 w-5" /> Canais Vinculados</CardTitle>
+                <CardDescription>Selecione quais canais de atendimento receberão eventos do N8N</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {channels.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhum canal cadastrado. Crie canais na seção de Canais.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {channels.map((ch: any) => (
+                      <label key={ch.id} className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                        <Checkbox
+                          checked={selectedChannels.includes(ch.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedChannels(prev =>
+                              checked ? [...prev, ch.id] : prev.filter(id => id !== ch.id)
+                            );
+                          }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{ch.name}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{ch.type}</p>
+                        </div>
+                        <Badge variant={ch.status === "active" ? "default" : "secondary"} className="text-[10px]">
+                          {ch.status === "active" ? "Ativo" : ch.status}
+                        </Badge>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {selectedChannels.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{selectedChannels.length} canal(is) vinculado(s)</p>
+                )}
               </CardContent>
             </Card>
 

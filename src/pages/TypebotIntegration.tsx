@@ -10,15 +10,17 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Bot, Copy, Check, ExternalLink, Zap, Globe, Eye, Code2, Paintbrush, Settings2, RefreshCw, MessageSquare } from "lucide-react";
+import { Bot, Copy, Check, ExternalLink, Zap, Globe, Eye, Code2, Paintbrush, Settings2, RefreshCw, MessageSquare, Link2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function TypebotIntegration() {
   const { profile, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string | null>(null);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
   const tenantId = profile?.tenant_id;
 
@@ -33,6 +35,19 @@ export default function TypebotIntegration() {
     auto_open_delay: 0,
     hide_on_mobile: false,
     custom_css: "",
+  });
+
+  // Fetch channels for linking
+  const { data: channels = [] } = useQuery({
+    queryKey: ["channels-for-typebot", tenantId],
+    queryFn: async () => {
+      if (!tenantId && !isSuperAdmin) return [];
+      const query = supabase.from("channels").select("id, name, type, status");
+      if (tenantId) query.eq("tenant_id", tenantId);
+      const { data } = await query.order("name");
+      return data || [];
+    },
+    enabled: !!tenantId || isSuperAdmin,
   });
 
   // Load existing config from channel_configs
@@ -67,6 +82,9 @@ export default function TypebotIntegration() {
         hide_on_mobile: c.hide_on_mobile || false,
         custom_css: c.custom_css || "",
       }));
+      if (c.linked_channels && Array.isArray(c.linked_channels)) {
+        setSelectedChannels(c.linked_channels);
+      }
     }
   }, [existingConfig]);
 
@@ -87,6 +105,7 @@ export default function TypebotIntegration() {
           auto_open_delay: config.auto_open_delay,
           hide_on_mobile: config.hide_on_mobile,
           custom_css: config.custom_css,
+          linked_channels: selectedChannels,
         },
       };
 
@@ -159,8 +178,9 @@ export default function TypebotIntegration() {
         </div>
 
         <Tabs defaultValue="config" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="config"><Settings2 className="h-4 w-4 mr-1.5" />Configuração</TabsTrigger>
+            <TabsTrigger value="channels"><Link2 className="h-4 w-4 mr-1.5" />Canais</TabsTrigger>
             <TabsTrigger value="appearance"><Paintbrush className="h-4 w-4 mr-1.5" />Aparência</TabsTrigger>
             <TabsTrigger value="embed"><Code2 className="h-4 w-4 mr-1.5" />Embed</TabsTrigger>
             <TabsTrigger value="docs"><Globe className="h-4 w-4 mr-1.5" />Documentação</TabsTrigger>
@@ -207,6 +227,49 @@ export default function TypebotIntegration() {
                 <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
                   {saveMutation.isPending ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                   Salvar Configuração
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="channels">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Link2 className="h-5 w-5" /> Canais Vinculados</CardTitle>
+                <CardDescription>Selecione quais canais de atendimento serão integrados com o Typebot</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {channels.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhum canal cadastrado. Crie canais na seção de Canais.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {channels.map((ch: any) => (
+                      <label key={ch.id} className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                        <Checkbox
+                          checked={selectedChannels.includes(ch.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedChannels(prev =>
+                              checked ? [...prev, ch.id] : prev.filter((id: string) => id !== ch.id)
+                            );
+                          }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{ch.name}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{ch.type}</p>
+                        </div>
+                        <Badge variant={ch.status === "active" ? "default" : "secondary"} className="text-[10px]">
+                          {ch.status === "active" ? "Ativo" : ch.status}
+                        </Badge>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {selectedChannels.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{selectedChannels.length} canal(is) vinculado(s)</p>
+                )}
+                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+                  {saveMutation.isPending ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+                  Salvar Canais
                 </Button>
               </CardContent>
             </Card>
