@@ -332,15 +332,15 @@ export function AppSidebar() {
             });
           })()}
 
-          {/* Tenant Admin Section */}
-          {hasRole("tenant_admin") && !isSuperAdmin && (
-            <>
-              <SectionLabel label={t('navigation.administration')} collapsed={collapsed} />
-              {adminItems.filter(hasAccess).map((item) => (
+          {/* Tenant Admin Sections — organized by category */}
+          {hasRole("tenant_admin") && !isSuperAdmin && adminSections.map((section) => (
+            <div key={section.label}>
+              <SectionLabel label={section.label} collapsed={collapsed} />
+              {section.items.filter(hasAccess).map((item) => (
                 <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
               ))}
-            </>
-          )}
+            </div>
+          ))}
 
           {/* Super Admin Sections — organized by category */}
           {isSuperAdmin && superAdminSections.map((section) => (
