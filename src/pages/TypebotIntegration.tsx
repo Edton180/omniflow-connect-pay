@@ -105,6 +105,7 @@ export default function TypebotIntegration() {
           auto_open_delay: config.auto_open_delay,
           hide_on_mobile: config.hide_on_mobile,
           custom_css: config.custom_css,
+          linked_channels: selectedChannels,
         },
       };
 
