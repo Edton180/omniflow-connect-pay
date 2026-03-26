@@ -86,7 +86,6 @@ export default function TypebotIntegration() {
         setSelectedChannels(c.linked_channels);
       }
     }
-    }
   }, [existingConfig]);
 
   const saveMutation = useMutation({
