@@ -10,10 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Webhook, Copy, Check, ExternalLink, Zap, MessageSquare, Ticket, RefreshCw, User, CheckCircle, Star, Users, UserPlus, CreditCard, ArrowRightLeft } from "lucide-react";
+import { Webhook, Copy, Check, ExternalLink, Zap, MessageSquare, Ticket, RefreshCw, User, CheckCircle, Star, Users, UserPlus, CreditCard, ArrowRightLeft, Globe } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface N8NConfig {
   id: string;
