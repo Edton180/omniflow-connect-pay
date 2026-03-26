@@ -466,7 +466,44 @@ export default function N8NIntegration() {
               </CardContent>
             </Card>
 
-            <div className="flex gap-2">
+            {/* Channel Linking */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Globe className="h-5 w-5" /> Canais Vinculados</CardTitle>
+                <CardDescription>Selecione quais canais de atendimento receberão eventos do N8N</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {channels.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhum canal cadastrado. Crie canais na seção de Canais.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {channels.map((ch: any) => (
+                      <label key={ch.id} className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                        <Checkbox
+                          checked={selectedChannels.includes(ch.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedChannels(prev =>
+                              checked ? [...prev, ch.id] : prev.filter(id => id !== ch.id)
+                            );
+                          }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{ch.name}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{ch.type}</p>
+                        </div>
+                        <Badge variant={ch.status === "active" ? "default" : "secondary"} className="text-[10px]">
+                          {ch.status === "active" ? "Ativo" : ch.status}
+                        </Badge>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {selectedChannels.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{selectedChannels.length} canal(is) vinculado(s)</p>
+                )}
+              </CardContent>
+            </Card>
+
               <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
                 {saveMutation.isPending ? "Salvando..." : "Salvar Configuração"}
               </Button>
