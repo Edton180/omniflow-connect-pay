@@ -37,6 +37,19 @@ export default function TypebotIntegration() {
     custom_css: "",
   });
 
+  // Fetch channels for linking
+  const { data: channels = [] } = useQuery({
+    queryKey: ["channels-for-typebot", tenantId],
+    queryFn: async () => {
+      if (!tenantId && !isSuperAdmin) return [];
+      const query = supabase.from("channels").select("id, name, type, status");
+      if (tenantId) query.eq("tenant_id", tenantId);
+      const { data } = await query.order("name");
+      return data || [];
+    },
+    enabled: !!tenantId || isSuperAdmin,
+  });
+
   // Load existing config from channel_configs
   const { data: existingConfig, isLoading } = useQuery({
     queryKey: ["typebot-config", tenantId],
@@ -69,6 +82,10 @@ export default function TypebotIntegration() {
         hide_on_mobile: c.hide_on_mobile || false,
         custom_css: c.custom_css || "",
       }));
+      if (c.linked_channels && Array.isArray(c.linked_channels)) {
+        setSelectedChannels(c.linked_channels);
+      }
+    }
     }
   }, [existingConfig]);
 
