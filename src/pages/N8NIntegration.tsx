@@ -504,6 +504,7 @@ export default function N8NIntegration() {
               </CardContent>
             </Card>
 
+            <div className="flex gap-2">
               <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
                 {saveMutation.isPending ? "Salvando..." : "Salvar Configuração"}
               </Button>
