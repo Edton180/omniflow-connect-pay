@@ -96,7 +96,7 @@ export default function N8NIntegration() {
     enabled: !!profile?.tenant_id,
   });
 
-  // Atualizar estado quando carregar config - CORRIGIDO: usar useEffect
+  // Atualizar estado quando carregar config
   useEffect(() => {
     if (existingConfig) {
       setConfig({
@@ -105,6 +105,11 @@ export default function N8NIntegration() {
         is_active: existingConfig.is_active,
         triggers: existingConfig.triggers,
       });
+      // Load linked channels from triggers metadata
+      const t = existingConfig.triggers as any;
+      if (t?.linked_channels && Array.isArray(t.linked_channels)) {
+        setSelectedChannels(t.linked_channels);
+      }
     }
   }, [existingConfig]);
 
