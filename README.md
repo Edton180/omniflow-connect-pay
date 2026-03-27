@@ -1,14 +1,14 @@
-# 🚀 OmniFlow v9.6 - Plataforma Multi-Tenant de Atendimento
+# 🚀 OmniFlow v9.7 - Plataforma Multi-Tenant de Atendimento
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-9.6.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-9.7.0-green.svg)](CHANGELOG.md)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](docker-compose.yml)
 [![Node](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
-Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook, WebChat), PDV profissional, CRM, automações N8N e gestão financeira integrada.
+Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook, WebChat), PDV profissional, CRM, automações N8N/Typebot, **IA multi-modelo integrada** e gestão financeira.
 
 ---
 
