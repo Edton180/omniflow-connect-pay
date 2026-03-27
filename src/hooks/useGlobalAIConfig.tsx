@@ -12,19 +12,25 @@ export interface GlobalAIConfig {
   temperature: number;
   rateLimitPerTenant: number;
   enableLogging: boolean;
+  channelModelMapping: Record<string, string>;
+  reasoningEnabled: boolean;
+  reasoningEffort: string;
 }
 
 const defaultConfig: GlobalAIConfig = {
   lovableAIEnabled: true,
-  defaultModel: 'google/gemini-2.5-flash',
+  defaultModel: 'google/gemini-3-flash-preview',
   fallbackEnabled: true,
-  fallbackModel: 'openai/gpt-5-mini',
+  fallbackModel: 'google/gemini-2.5-flash',
   globalPersonality: 'Você é um assistente virtual profissional e prestativo. Responda de forma clara e objetiva.',
   defaultTone: 'professional',
   maxTokens: 1000,
   temperature: 0.7,
   rateLimitPerTenant: 100,
   enableLogging: true,
+  channelModelMapping: {},
+  reasoningEnabled: false,
+  reasoningEffort: 'medium',
 };
 
 export function useGlobalAIConfig() {
@@ -94,12 +100,23 @@ export function useGlobalAIConfig() {
 }
 
 export const availableModels = [
-  { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", recommended: true, description: "Balanceado: custo e latência baixos, boa qualidade" },
-  { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", recommended: false, description: "Top-tier: melhor para raciocínio complexo" },
-  { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", recommended: false, description: "Mais rápido e barato, ideal para tarefas simples" },
-  { id: "openai/gpt-5", name: "GPT-5", provider: "OpenAI", recommended: false, description: "Poderoso, excelente raciocínio, mais caro" },
-  { id: "openai/gpt-5-mini", name: "GPT-5 Mini", provider: "OpenAI", recommended: false, description: "Custo médio, mantém qualidade" },
-  { id: "openai/gpt-5-nano", name: "GPT-5 Nano", provider: "OpenAI", recommended: false, description: "Mais rápido e econômico" },
+  // Google Models
+  { id: "google/gemini-3-flash-preview", name: "Gemini 3 Flash Preview", provider: "Google", recommended: true, description: "Rápido e eficiente, melhor custo-benefício", tier: "fast" },
+  { id: "google/gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", provider: "Google", recommended: false, description: "Última geração de raciocínio avançado", tier: "premium" },
+  { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", recommended: false, description: "Top-tier: melhor para raciocínio complexo e multimodal", tier: "premium" },
+  { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", recommended: false, description: "Balanceado: custo e latência baixos, boa qualidade", tier: "standard" },
+  { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", recommended: false, description: "Mais rápido e barato, ideal para tarefas simples", tier: "fast" },
+  // OpenAI Models
+  { id: "openai/gpt-5.2", name: "GPT-5.2", provider: "OpenAI", recommended: false, description: "Último modelo da OpenAI, raciocínio avançado", tier: "premium" },
+  { id: "openai/gpt-5", name: "GPT-5", provider: "OpenAI", recommended: false, description: "Poderoso, excelente raciocínio, mais caro", tier: "premium" },
+  { id: "openai/gpt-5-mini", name: "GPT-5 Mini", provider: "OpenAI", recommended: false, description: "Custo médio, mantém qualidade", tier: "standard" },
+  { id: "openai/gpt-5-nano", name: "GPT-5 Nano", provider: "OpenAI", recommended: false, description: "Mais rápido e econômico para alto volume", tier: "fast" },
+];
+
+export const modelTiers = [
+  { value: "fast", label: "Rápido", description: "Baixa latência, menor custo", color: "bg-green-500" },
+  { value: "standard", label: "Padrão", description: "Equilíbrio entre custo e qualidade", color: "bg-blue-500" },
+  { value: "premium", label: "Premium", description: "Máxima qualidade, maior custo", color: "bg-purple-500" },
 ];
 
 export const toneOptions = [
@@ -107,4 +124,14 @@ export const toneOptions = [
   { value: "friendly", label: "Amigável", description: "Tom casual e acolhedor" },
   { value: "technical", label: "Técnico", description: "Tom preciso e detalhado" },
   { value: "empathetic", label: "Empático", description: "Tom compreensivo e paciente" },
+  { value: "sales", label: "Vendas", description: "Tom persuasivo e orientado a conversão" },
+];
+
+export const channelList = [
+  { id: "whatsapp", label: "WhatsApp", icon: "📱" },
+  { id: "telegram", label: "Telegram", icon: "✈️" },
+  { id: "webchat", label: "WebChat", icon: "💬" },
+  { id: "email", label: "E-mail", icon: "📧" },
+  { id: "instagram", label: "Instagram", icon: "📸" },
+  { id: "facebook", label: "Facebook", icon: "👤" },
 ];
