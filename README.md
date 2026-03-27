@@ -44,6 +44,17 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 - ✅ Gestão de tenants, planos e assinaturas
 - ✅ Logs de auditoria com triggers automáticos
 
+### Inteligência Artificial Multi-Modelo
+- ✅ **Lovable AI Gateway** — Acesso unificado a 9+ modelos sem API key externa
+- ✅ **Google Gemini** — 3.1 Pro, 3 Flash, 2.5 Pro/Flash/Flash-Lite
+- ✅ **OpenAI GPT** — 5.2, 5, 5 Mini, 5 Nano
+- ✅ **Mapeamento Canal × Modelo** — Modelo de IA específico por canal
+- ✅ **Raciocínio avançado** — Reasoning com níveis configuráveis (low/medium/high)
+- ✅ **Fallback automático** — Cadeia de fallback entre provedores
+- ✅ **Base de conhecimento** — FAQs e documentos para contexto
+- ✅ **Sugestões e sumarização** — Assistente de mensagens para agentes
+- ✅ **Provedores externos** — OpenAI, Google Gemini, xAI Grok via API key do tenant
+
 ### Atendimento Omnichannel
 - ✅ **WhatsApp Business API (WABA)** — Cloud API v24.0
 - ✅ **Evolution API v2** — WhatsApp não-oficial
