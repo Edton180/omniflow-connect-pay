@@ -11,28 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { useGlobalAIConfig, availableModels, toneOptions } from "@/hooks/useGlobalAIConfig";
+import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers } from "@/hooks/useGlobalAIConfig";
 import { useLanguage } from "@/hooks/useLanguage";
 import { 
-  Bot, 
-  Sparkles, 
-  Zap, 
-  Shield, 
-  Activity,
-  CheckCircle,
-  TrendingUp,
-  MessageSquare,
-  Cpu,
-  Save,
-  RefreshCw
+  Bot, Sparkles, Zap, Shield, Activity, CheckCircle, TrendingUp, 
+  MessageSquare, Cpu, Save, RefreshCw, Radio, BrainCircuit
 } from "lucide-react";
-
-interface AIStats {
-  totalRequests: number;
-  successfulRequests: number;
-  failedRequests: number;
-  avgResponseTime: number;
-}
 
 export default function SuperAdminAIConfig() {
   const { toast } = useToast();
@@ -41,20 +25,12 @@ export default function SuperAdminAIConfig() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [localConfig, setLocalConfig] = useState(config);
-  const [aiStats, setAIStats] = useState<AIStats>({
-    totalRequests: 0,
-    successfulRequests: 0,
-    failedRequests: 0,
-    avgResponseTime: 0,
+  const [aiStats, setAIStats] = useState({
+    totalRequests: 0, successfulRequests: 0, failedRequests: 0, avgResponseTime: 0,
   });
 
-  useEffect(() => {
-    setLocalConfig(config);
-  }, [config]);
-
-  useEffect(() => {
-    loadStats();
-  }, []);
+  useEffect(() => { setLocalConfig(config); }, [config]);
+  useEffect(() => { loadStats(); }, []);
 
   const loadStats = async () => {
     setAIStats({
@@ -70,19 +46,12 @@ export default function SuperAdminAIConfig() {
     try {
       const result = await saveGlobalConfig(localConfig);
       if (result.success) {
-        toast({
-          title: t('chatbot.configSaved'),
-          description: t('chatbot.configSavedDesc'),
-        });
+        toast({ title: "Configurações salvas", description: "As configurações globais de IA foram atualizadas." });
       } else {
         throw new Error(result.error);
       }
     } catch (error: any) {
-      toast({
-        title: t('common.error'),
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -92,31 +61,29 @@ export default function SuperAdminAIConfig() {
     setTesting(true);
     try {
       const { data, error } = await supabase.functions.invoke('test-ai-provider', {
-        body: { 
-          model: localConfig.defaultModel,
-          message: "Olá, este é um teste de conectividade. Responda brevemente." 
-        }
+        body: { model: localConfig.defaultModel, message: "Olá, este é um teste. Responda brevemente." }
       });
-
       if (error) throw error;
-
       if (data?.success) {
-        toast({
-          title: t('chatbot.testSuccess'),
-          description: `${t('chatbot.responseTime')}: ${data?.responseTime || 'N/A'}ms`,
-        });
+        toast({ title: "Teste bem-sucedido", description: `Tempo: ${data?.responseTime || 'N/A'}ms` });
       } else {
-        throw new Error(data?.message || t('chatbot.testError'));
+        throw new Error(data?.message || "Falha no teste");
       }
     } catch (error: any) {
-      toast({
-        title: t('chatbot.testError'),
-        description: error.message || t('chatbot.connectionError'),
-        variant: "destructive",
-      });
+      toast({ title: "Erro no teste", description: error.message, variant: "destructive" });
     } finally {
       setTesting(false);
     }
+  };
+
+  const updateChannelModel = (channelId: string, modelId: string) => {
+    setLocalConfig(prev => ({
+      ...prev,
+      channelModelMapping: {
+        ...prev.channelModelMapping,
+        [channelId]: modelId === "default" ? "" : modelId,
+      }
+    }));
   };
 
   return (
@@ -128,62 +95,57 @@ export default function SuperAdminAIConfig() {
               <Bot className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold">{t('chatbot.globalConfig')}</h1>
-              <p className="text-muted-foreground">{t('chatbot.globalConfigDesc')}</p>
+              <h1 className="text-3xl font-bold">Configuração Global de IA</h1>
+              <p className="text-muted-foreground">Gerencie modelos, personalidade e integrações de IA para todo o sistema</p>
             </div>
           </div>
         </div>
 
-        {/* Status Cards */}
+        {/* Stats */}
         <div className="grid gap-4 md:grid-cols-4 mb-8">
           <Card className="border-green-500/20 bg-green-500/5">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">{t('chatbot.statusLovableAI')}</p>
+                  <p className="text-sm text-muted-foreground">Status</p>
                   <div className="flex items-center gap-2 mt-1">
                     <CheckCircle className="h-5 w-5 text-green-500" />
-                    <span className="font-semibold text-green-500">{t('chatbot.active')}</span>
+                    <span className="font-semibold text-green-500">Ativo</span>
                   </div>
                 </div>
                 <Sparkles className="h-8 w-8 text-green-500/50" />
               </div>
             </CardContent>
           </Card>
-
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">{t('chatbot.requestsToday')}</p>
+                  <p className="text-sm text-muted-foreground">Requisições Hoje</p>
                   <p className="text-2xl font-bold">{aiStats.totalRequests.toLocaleString()}</p>
                 </div>
                 <TrendingUp className="h-8 w-8 text-muted-foreground/50" />
               </div>
             </CardContent>
           </Card>
-
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">{t('chatbot.successRate')}</p>
+                  <p className="text-sm text-muted-foreground">Taxa de Sucesso</p>
                   <p className="text-2xl font-bold">
-                    {aiStats.totalRequests > 0 
-                      ? Math.round((aiStats.successfulRequests / aiStats.totalRequests) * 100) 
-                      : 100}%
+                    {aiStats.totalRequests > 0 ? Math.round((aiStats.successfulRequests / aiStats.totalRequests) * 100) : 100}%
                   </p>
                 </div>
                 <Activity className="h-8 w-8 text-muted-foreground/50" />
               </div>
             </CardContent>
           </Card>
-
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">{t('chatbot.avgTime')}</p>
+                  <p className="text-sm text-muted-foreground">Tempo Médio</p>
                   <p className="text-2xl font-bold">{aiStats.avgResponseTime}ms</p>
                 </div>
                 <Cpu className="h-8 w-8 text-muted-foreground/50" />
@@ -193,22 +155,24 @@ export default function SuperAdminAIConfig() {
         </div>
 
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="general">{t('chatbot.general')}</TabsTrigger>
-            <TabsTrigger value="models">{t('chatbot.models')}</TabsTrigger>
-            <TabsTrigger value="personality">{t('chatbot.personality')}</TabsTrigger>
-            <TabsTrigger value="limits">{t('chatbot.limits')}</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="general">Geral</TabsTrigger>
+            <TabsTrigger value="models">Modelos</TabsTrigger>
+            <TabsTrigger value="channels">Canais × IA</TabsTrigger>
+            <TabsTrigger value="personality">Personalidade</TabsTrigger>
+            <TabsTrigger value="limits">Limites</TabsTrigger>
           </TabsList>
 
+          {/* General Tab */}
           <TabsContent value="general" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-purple-500" />
-                  Lovable AI
+                  Lovable AI Gateway
                 </CardTitle>
                 <CardDescription>
-                  {t('chatbot.lovableAIDesc')}
+                  Gateway integrado com acesso a modelos Google Gemini e OpenAI GPT sem necessidade de API key externa.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -218,14 +182,14 @@ export default function SuperAdminAIConfig() {
                       <Zap className="h-6 w-6 text-white" />
                     </div>
                     <div>
-                      <h3 className="font-semibold">Lovable AI Gateway</h3>
+                      <h3 className="font-semibold">Lovable AI</h3>
                       <p className="text-sm text-muted-foreground">
-                        {t('chatbot.gatewayDesc')}
+                        Acesso unificado a {availableModels.length} modelos de IA
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <Badge variant="default" className="bg-green-500">{t('chatbot.autoConfigured')}</Badge>
+                    <Badge variant="default" className="bg-green-500">Configurado</Badge>
                     <Switch 
                       checked={localConfig.lovableAIEnabled}
                       onCheckedChange={(checked) => setLocalConfig({...localConfig, lovableAIEnabled: checked})}
@@ -235,20 +199,15 @@ export default function SuperAdminAIConfig() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{t('chatbot.defaultModel')}</Label>
-                    <Select 
-                      value={localConfig.defaultModel} 
-                      onValueChange={(value) => setLocalConfig({...localConfig, defaultModel: value})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
+                    <Label>Modelo Padrão</Label>
+                    <Select value={localConfig.defaultModel} onValueChange={(value) => setLocalConfig({...localConfig, defaultModel: value})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {availableModels.map(model => (
                           <SelectItem key={model.id} value={model.id}>
                             <div className="flex items-center gap-2">
                               {model.name}
-                              {model.recommended && <Badge variant="secondary" className="text-xs">{t('chatbot.recommended')}</Badge>}
+                              {model.recommended && <Badge variant="secondary" className="text-xs">Recomendado</Badge>}
                             </div>
                           </SelectItem>
                         ))}
@@ -258,25 +217,15 @@ export default function SuperAdminAIConfig() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('chatbot.fallbackEnabled')}</Label>
-                      <Switch 
-                        checked={localConfig.fallbackEnabled}
-                        onCheckedChange={(checked) => setLocalConfig({...localConfig, fallbackEnabled: checked})}
-                      />
+                      <Label>Fallback Automático</Label>
+                      <Switch checked={localConfig.fallbackEnabled} onCheckedChange={(checked) => setLocalConfig({...localConfig, fallbackEnabled: checked})} />
                     </div>
                     {localConfig.fallbackEnabled && (
-                      <Select 
-                        value={localConfig.fallbackModel} 
-                        onValueChange={(value) => setLocalConfig({...localConfig, fallbackModel: value})}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={t('chatbot.fallbackModel')} />
-                        </SelectTrigger>
+                      <Select value={localConfig.fallbackModel} onValueChange={(value) => setLocalConfig({...localConfig, fallbackModel: value})}>
+                        <SelectTrigger><SelectValue placeholder="Modelo de fallback" /></SelectTrigger>
                         <SelectContent>
                           {availableModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
-                            <SelectItem key={model.id} value={model.id}>
-                              {model.name}
-                            </SelectItem>
+                            <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -284,88 +233,155 @@ export default function SuperAdminAIConfig() {
                   </div>
                 </div>
 
+                {/* Reasoning */}
+                <div className="p-4 border rounded-lg space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <BrainCircuit className="h-5 w-5 text-orange-500" />
+                      <Label className="text-base font-semibold">Raciocínio Avançado</Label>
+                    </div>
+                    <Switch checked={localConfig.reasoningEnabled} onCheckedChange={(checked) => setLocalConfig({...localConfig, reasoningEnabled: checked})} />
+                  </div>
+                  <p className="text-sm text-muted-foreground">Permite que o modelo pense mais profundamente antes de responder. Ideal para questões complexas.</p>
+                  {localConfig.reasoningEnabled && (
+                    <Select value={localConfig.reasoningEffort} onValueChange={(value) => setLocalConfig({...localConfig, reasoningEffort: value})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Baixo — respostas rápidas</SelectItem>
+                        <SelectItem value="medium">Médio — equilíbrio</SelectItem>
+                        <SelectItem value="high">Alto — análise profunda</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
                 <div className="flex gap-3">
                   <Button onClick={testAI} disabled={testing} variant="outline">
                     {testing ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Activity className="mr-2 h-4 w-4" />}
-                    {t('chatbot.testConnection')}
+                    Testar Conexão
                   </Button>
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
 
+          {/* Models Tab */}
           <TabsContent value="models" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>{t('chatbot.availableModels')}</CardTitle>
+                <CardTitle>Modelos Disponíveis</CardTitle>
+                <CardDescription>Todos os modelos acessíveis via Lovable AI Gateway</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {modelTiers.map(tier => (
+                  <div key={tier.value} className="mb-6">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className={`w-3 h-3 rounded-full ${tier.color}`} />
+                      <h3 className="font-semibold">{tier.label}</h3>
+                      <span className="text-sm text-muted-foreground">— {tier.description}</span>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {availableModels.filter(m => m.tier === tier.value).map(model => (
+                        <div 
+                          key={model.id} 
+                          className={`p-4 border rounded-lg transition-all cursor-pointer ${
+                            localConfig.defaultModel === model.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/50'
+                          }`}
+                          onClick={() => setLocalConfig({...localConfig, defaultModel: model.id})}
+                        >
+                          <div className="flex items-start justify-between mb-1">
+                            <div>
+                              <h4 className="font-semibold">{model.name}</h4>
+                              <p className="text-xs text-muted-foreground">{model.provider}</p>
+                            </div>
+                            {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
+                          </div>
+                          <p className="text-sm text-muted-foreground">{model.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Channel × AI Mapping Tab */}
+          <TabsContent value="channels" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Radio className="h-5 w-5" />
+                  Mapeamento Canal × Modelo
+                </CardTitle>
                 <CardDescription>
-                  {t('chatbot.modelsDesc')}
+                  Defina qual modelo de IA será usado em cada canal de atendimento. Canais sem modelo específico usarão o modelo padrão.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-4 md:grid-cols-2">
-                  {availableModels.map(model => (
-                    <div 
-                      key={model.id} 
-                      className={`p-4 border rounded-lg transition-all ${
-                        localConfig.defaultModel === model.id ? 'border-primary bg-primary/5' : 'hover:border-primary/50'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <h4 className="font-semibold">{model.name}</h4>
-                          <p className="text-xs text-muted-foreground">{model.provider}</p>
+                <div className="space-y-4">
+                  {channelList.map(channel => {
+                    const currentModel = localConfig.channelModelMapping?.[channel.id] || "";
+                    return (
+                      <div key={channel.id} className="flex items-center gap-4 p-4 border rounded-lg">
+                        <span className="text-2xl">{channel.icon}</span>
+                        <div className="flex-1">
+                          <p className="font-medium">{channel.label}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {currentModel
+                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || currentModel}`
+                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name})`
+                            }
+                          </p>
                         </div>
-                        <div className="flex gap-2">
-                          {model.recommended && <Badge className="bg-green-500">{t('chatbot.recommended')}</Badge>}
-                          {localConfig.defaultModel === model.id && <Badge variant="outline">{t('chatbot.default')}</Badge>}
-                        </div>
+                        <Select value={currentModel || "default"} onValueChange={(v) => updateChannelModel(channel.id, v)}>
+                          <SelectTrigger className="w-[220px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">🔄 Modelo Padrão</SelectItem>
+                            {availableModels.map(model => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <p className="text-sm text-muted-foreground">{model.description}</p>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="mt-2"
-                        onClick={() => setLocalConfig({...localConfig, defaultModel: model.id})}
-                        disabled={localConfig.defaultModel === model.id}
-                      >
-                        {localConfig.defaultModel === model.id ? t('chatbot.selected') : t('chatbot.select')}
-                      </Button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
 
+          {/* Personality Tab */}
           <TabsContent value="personality" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="h-5 w-5" />
-                  {t('chatbot.globalPersonality')}
+                  Personalidade Global
                 </CardTitle>
                 <CardDescription>
-                  {t('chatbot.personalityDesc')}
+                  Define o comportamento padrão da IA para todos os tenants
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label>{t('chatbot.systemPrompt')}</Label>
+                  <Label>Prompt do Sistema</Label>
                   <Textarea 
                     value={localConfig.globalPersonality}
                     onChange={(e) => setLocalConfig({...localConfig, globalPersonality: e.target.value})}
-                    placeholder={t('chatbot.systemPromptPlaceholder')}
+                    placeholder="Defina a personalidade e comportamento do assistente..."
                     className="min-h-32"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {t('chatbot.systemPromptDesc')}
+                    Este prompt será prepended a todas as interações. Tenants podem sobrescrevê-lo.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label>{t('chatbot.defaultTone')}</Label>
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <Label>Tom Padrão</Label>
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {toneOptions.map(tone => (
                       <div 
                         key={tone.value}
@@ -375,9 +391,7 @@ export default function SuperAdminAIConfig() {
                         onClick={() => setLocalConfig({...localConfig, defaultTone: tone.value})}
                       >
                         <div className="flex items-center gap-2">
-                          <div className={`w-3 h-3 rounded-full ${
-                            localConfig.defaultTone === tone.value ? 'bg-primary' : 'bg-muted'
-                          }`} />
+                          <div className={`w-3 h-3 rounded-full ${localConfig.defaultTone === tone.value ? 'bg-primary' : 'bg-muted'}`} />
                           <span className="font-medium">{tone.label}</span>
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">{tone.description}</p>
@@ -389,73 +403,38 @@ export default function SuperAdminAIConfig() {
             </Card>
           </TabsContent>
 
+          {/* Limits Tab */}
           <TabsContent value="limits" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="h-5 w-5" />
-                  {t('chatbot.limitsAndControls')}
+                  Limites e Controles
                 </CardTitle>
-                <CardDescription>
-                  {t('chatbot.limitsDesc')}
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{t('chatbot.maxTokens')}</Label>
-                    <Input 
-                      type="number"
-                      value={localConfig.maxTokens}
-                      onChange={(e) => setLocalConfig({...localConfig, maxTokens: parseInt(e.target.value) || 1000})}
-                      min={100}
-                      max={4000}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('chatbot.maxTokensDesc')}
-                    </p>
+                    <Label>Max Tokens</Label>
+                    <Input type="number" value={localConfig.maxTokens} onChange={(e) => setLocalConfig({...localConfig, maxTokens: parseInt(e.target.value) || 1000})} min={100} max={4000} />
+                    <p className="text-xs text-muted-foreground">Limite de tokens por resposta (100-4000)</p>
                   </div>
-
                   <div className="space-y-2">
-                    <Label>{t('chatbot.temperature')}</Label>
-                    <Input 
-                      type="number"
-                      value={localConfig.temperature}
-                      onChange={(e) => setLocalConfig({...localConfig, temperature: parseFloat(e.target.value) || 0.7})}
-                      min={0}
-                      max={2}
-                      step={0.1}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('chatbot.temperatureDesc')}
-                    </p>
+                    <Label>Temperatura ({localConfig.temperature})</Label>
+                    <Input type="number" value={localConfig.temperature} onChange={(e) => setLocalConfig({...localConfig, temperature: parseFloat(e.target.value) || 0.7})} min={0} max={2} step={0.1} />
+                    <p className="text-xs text-muted-foreground">0 = determinístico, 2 = criativo</p>
                   </div>
-
                   <div className="space-y-2">
-                    <Label>{t('chatbot.rateLimit')}</Label>
-                    <Input 
-                      type="number"
-                      value={localConfig.rateLimitPerTenant}
-                      onChange={(e) => setLocalConfig({...localConfig, rateLimitPerTenant: parseInt(e.target.value) || 100})}
-                      min={10}
-                      max={1000}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('chatbot.rateLimitDesc')}
-                    </p>
+                    <Label>Rate Limit por Tenant</Label>
+                    <Input type="number" value={localConfig.rateLimitPerTenant} onChange={(e) => setLocalConfig({...localConfig, rateLimitPerTenant: parseInt(e.target.value) || 100})} min={10} max={1000} />
+                    <p className="text-xs text-muted-foreground">Requisições por minuto por tenant</p>
                   </div>
-
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('chatbot.enableLogging')}</Label>
-                      <Switch 
-                        checked={localConfig.enableLogging}
-                        onCheckedChange={(checked) => setLocalConfig({...localConfig, enableLogging: checked})}
-                      />
+                      <Label>Logging de IA</Label>
+                      <Switch checked={localConfig.enableLogging} onCheckedChange={(checked) => setLocalConfig({...localConfig, enableLogging: checked})} />
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('chatbot.enableLoggingDesc')}
-                    </p>
+                    <p className="text-xs text-muted-foreground">Registrar todas as interações para auditoria</p>
                   </div>
                 </div>
               </CardContent>
@@ -463,11 +442,10 @@ export default function SuperAdminAIConfig() {
           </TabsContent>
         </Tabs>
 
-        {/* Save Button */}
         <div className="flex justify-end mt-6">
           <Button onClick={handleSaveConfig} disabled={saving} size="lg">
             {saving ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {t('common.save')}
+            Salvar Configurações
           </Button>
         </div>
       </div>
