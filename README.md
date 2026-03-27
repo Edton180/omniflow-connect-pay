@@ -1,14 +1,14 @@
-# 🚀 OmniFlow v9.6 - Plataforma Multi-Tenant de Atendimento
+# 🚀 OmniFlow v9.7 - Plataforma Multi-Tenant de Atendimento
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-9.6.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-9.7.0-green.svg)](CHANGELOG.md)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](docker-compose.yml)
 [![Node](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
 
-Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook, WebChat), PDV profissional, CRM, automações N8N e gestão financeira integrada.
+Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook, WebChat), PDV profissional, CRM, automações N8N/Typebot, **IA multi-modelo integrada** e gestão financeira.
 
 ---
 
@@ -29,7 +29,8 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 ├─────────────────────────────────────────────────────────┤
 │                  Integrações Externas                    │
 │  WhatsApp · Telegram · Instagram · Facebook · Email     │
-│  Stripe · MercadoPago · Asaas · PayPal · N8N           │
+│  Stripe · MercadoPago · Asaas · PayPal · N8N · Typebot  │
+│  Lovable AI · Gemini · GPT-5 · DeepSeek · Mistral      │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -42,6 +43,17 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 - ✅ Super Admin, Tenant Admin e Agent roles
 - ✅ Gestão de tenants, planos e assinaturas
 - ✅ Logs de auditoria com triggers automáticos
+
+### Inteligência Artificial Multi-Modelo
+- ✅ **Lovable AI Gateway** — Acesso unificado a 9+ modelos sem API key externa
+- ✅ **Google Gemini** — 3.1 Pro, 3 Flash, 2.5 Pro/Flash/Flash-Lite
+- ✅ **OpenAI GPT** — 5.2, 5, 5 Mini, 5 Nano
+- ✅ **Mapeamento Canal × Modelo** — Modelo de IA específico por canal
+- ✅ **Raciocínio avançado** — Reasoning com níveis configuráveis (low/medium/high)
+- ✅ **Fallback automático** — Cadeia de fallback entre provedores
+- ✅ **Base de conhecimento** — FAQs e documentos para contexto
+- ✅ **Sugestões e sumarização** — Assistente de mensagens para agentes
+- ✅ **Provedores externos** — OpenAI, Google Gemini, xAI Grok via API key do tenant
 
 ### Atendimento Omnichannel
 - ✅ **WhatsApp Business API (WABA)** — Cloud API v24.0

@@ -7,10 +7,12 @@ export function LovableAICard() {
   const { t } = useLanguage();
 
   const models = [
-    { name: "Gemini 2.5 Flash", description: t('chatbot.modelBalanced'), recommended: true },
-    { name: "Gemini 2.5 Pro", description: t('chatbot.modelQuality') },
-    { name: "GPT-5", description: t('chatbot.modelPowerful') },
-    { name: "GPT-5 Mini", description: t('chatbot.modelCostEffective') },
+    { name: "Gemini 3 Flash", description: "Rápido e eficiente", recommended: true },
+    { name: "Gemini 3.1 Pro", description: "Última geração" },
+    { name: "Gemini 2.5 Pro", description: "Raciocínio complexo" },
+    { name: "GPT-5.2", description: "Mais avançado da OpenAI" },
+    { name: "GPT-5 Mini", description: "Custo-benefício" },
+    { name: "GPT-5 Nano", description: "Ultra-rápido" },
   ];
 
   return (
@@ -22,7 +24,7 @@ export function LovableAICard() {
           <Badge className="ml-2 bg-primary">{t('chatbot.recommended')}</Badge>
         </CardTitle>
         <CardDescription>
-          {t('chatbot.lovableAIDesc')}
+          Gateway integrado com acesso a modelos Google e OpenAI sem necessidade de API key externa.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -41,23 +43,21 @@ export function LovableAICard() {
         <div className="space-y-2">
           <h4 className="text-sm font-medium flex items-center gap-2">
             <Globe className="h-4 w-4" />
-            {t('chatbot.availableModels')}
+            {availableModels.length} Modelos Disponíveis
           </h4>
           <div className="grid grid-cols-2 gap-2">
             {models.map((model) => (
               <div
                 key={model.name}
                 className={`p-2 rounded-lg border ${
-                  model.recommended
-                    ? "border-primary/50 bg-primary/5"
-                    : "border-border"
+                  model.recommended ? "border-primary/50 bg-primary/5" : "border-border"
                 }`}
               >
                 <div className="flex items-center gap-1">
                   <span className="text-sm font-medium">{model.name}</span>
                   {model.recommended && (
                     <Badge variant="outline" className="text-[10px] px-1 py-0">
-                      {t('chatbot.default')}
+                      Padrão
                     </Badge>
                   )}
                 </div>
@@ -70,12 +70,14 @@ export function LovableAICard() {
         <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
           <Zap className="h-4 w-4 text-primary mt-0.5" />
           <div className="text-xs text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">{t('chatbot.advantages')}:</p>
+            <p className="font-medium text-foreground mb-1">Vantagens:</p>
             <ul className="list-disc list-inside space-y-0.5">
-              <li>{t('chatbot.noExternalCost')}</li>
-              <li>{t('chatbot.optimizedLatency')}</li>
-              <li>{t('chatbot.alwaysUpdated')}</li>
-              <li>{t('chatbot.autoFallback')}</li>
+              <li>Sem custo de API key externa</li>
+              <li>Latência otimizada</li>
+              <li>Modelos sempre atualizados</li>
+              <li>Fallback automático entre modelos</li>
+              <li>Raciocínio avançado com reasoning</li>
+              <li>Mapeamento por canal de atendimento</li>
             </ul>
           </div>
         </div>
@@ -83,3 +85,5 @@ export function LovableAICard() {
     </Card>
   );
 }
+
+const availableModels = Array(9); // just for count reference
