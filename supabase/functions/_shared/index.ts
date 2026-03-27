@@ -72,19 +72,19 @@ export const API_VERSIONS = {
 
 // Supported AI models via Lovable AI
 export const LOVABLE_AI_MODELS = [
-  "google/gemini-2.5-pro",
-  "google/gemini-3-pro-preview",
+  "google/gemini-3.1-pro-preview",
   "google/gemini-3-flash-preview",
+  "google/gemini-2.5-pro",
   "google/gemini-2.5-flash",
   "google/gemini-2.5-flash-lite",
+  "openai/gpt-5.2",
   "openai/gpt-5",
   "openai/gpt-5-mini",
   "openai/gpt-5-nano",
-  "openai/gpt-5.2",
 ] as const;
 
 // Default AI model for chatbot
-export const DEFAULT_AI_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_AI_MODEL = "google/gemini-3-flash-preview";
 
 // Create Supabase admin client helper
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
