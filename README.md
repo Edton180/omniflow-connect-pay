@@ -29,7 +29,8 @@ Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (Wh
 ├─────────────────────────────────────────────────────────┤
 │                  Integrações Externas                    │
 │  WhatsApp · Telegram · Instagram · Facebook · Email     │
-│  Stripe · MercadoPago · Asaas · PayPal · N8N           │
+│  Stripe · MercadoPago · Asaas · PayPal · N8N · Typebot  │
+│  Lovable AI · Gemini · GPT-5 · DeepSeek · Mistral      │
 └─────────────────────────────────────────────────────────┘
 ```
 
