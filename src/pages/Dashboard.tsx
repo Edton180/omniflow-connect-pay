@@ -56,8 +56,10 @@ const Dashboard = () => {
 
       // Today messages
       const todayStart = new Date(); todayStart.setHours(0,0,0,0);
-      const { count: msgCount } = await supabase.from("messages").select("*", { count: "exact", head: true })
-        .eq("tenant_id", tid).gte("created_at", todayStart.toISOString());
+      let msgQuery = supabase.from("messages").select("*", { count: "exact", head: true })
+        .eq("tenant_id", tid);
+      msgQuery = msgQuery.gte("created_at", todayStart.toISOString());
+      const { count: msgCount } = await msgQuery;
 
       // Pending tickets
       const { count: pendingCount } = await supabase.from("tickets").select("*", { count: "exact", head: true })
