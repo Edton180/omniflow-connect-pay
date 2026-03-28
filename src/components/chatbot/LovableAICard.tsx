@@ -10,6 +10,7 @@ export function LovableAICard() {
     { name: "Gemini 3 Flash", description: "Rápido e eficiente", recommended: true },
     { name: "Gemini 3.1 Pro", description: "Última geração" },
     { name: "Gemini 2.5 Pro", description: "Raciocínio complexo" },
+    { name: "Gemini 3 Pro Image", description: "Geração de imagens" },
     { name: "GPT-5.2", description: "Mais avançado da OpenAI" },
     { name: "GPT-5 Mini", description: "Custo-benefício" },
     { name: "GPT-5 Nano", description: "Ultra-rápido" },
@@ -86,4 +87,4 @@ export function LovableAICard() {
   );
 }
 
-const availableModels = Array(9); // just for count reference
+const availableModels = Array(12); // just for count reference

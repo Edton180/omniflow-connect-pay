@@ -100,12 +100,16 @@ export function useGlobalAIConfig() {
 }
 
 export const availableModels = [
-  // Google Models
+  // Google Models - Text
   { id: "google/gemini-3-flash-preview", name: "Gemini 3 Flash Preview", provider: "Google", recommended: true, description: "Rápido e eficiente, melhor custo-benefício", tier: "fast" },
   { id: "google/gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", provider: "Google", recommended: false, description: "Última geração de raciocínio avançado", tier: "premium" },
   { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", recommended: false, description: "Top-tier: melhor para raciocínio complexo e multimodal", tier: "premium" },
   { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", recommended: false, description: "Balanceado: custo e latência baixos, boa qualidade", tier: "standard" },
   { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", recommended: false, description: "Mais rápido e barato, ideal para tarefas simples", tier: "fast" },
+  // Google Models - Image Generation
+  { id: "google/gemini-2.5-flash-image", name: "Gemini 2.5 Flash Image", provider: "Google", recommended: false, description: "Geração de imagens a partir de texto", tier: "standard" },
+  { id: "google/gemini-3-pro-image-preview", name: "Gemini 3 Pro Image", provider: "Google", recommended: false, description: "Geração de imagens de última geração", tier: "premium" },
+  { id: "google/gemini-3.1-flash-image-preview", name: "Gemini 3.1 Flash Image", provider: "Google", recommended: false, description: "Geração e edição rápida de imagens", tier: "standard" },
   // OpenAI Models
   { id: "openai/gpt-5.2", name: "GPT-5.2", provider: "OpenAI", recommended: false, description: "Último modelo da OpenAI, raciocínio avançado", tier: "premium" },
   { id: "openai/gpt-5", name: "GPT-5", provider: "OpenAI", recommended: false, description: "Poderoso, excelente raciocínio, mais caro", tier: "premium" },
