@@ -45,7 +45,7 @@ interface ChatbotSettingsData {
 
 interface AIConfig {
   id?: string;
-  provider: 'openai' | 'google' | 'xai';
+  provider: string;
   api_key_encrypted: string;
   is_active: boolean;
 }
@@ -79,6 +79,11 @@ export default function ChatbotSettings() {
     openai: { provider: 'openai', api_key_encrypted: '', is_active: false },
     google: { provider: 'google', api_key_encrypted: '', is_active: false },
     xai: { provider: 'xai', api_key_encrypted: '', is_active: false },
+    anthropic: { provider: 'anthropic', api_key_encrypted: '', is_active: false },
+    deepseek: { provider: 'deepseek', api_key_encrypted: '', is_active: false },
+    mistral: { provider: 'mistral', api_key_encrypted: '', is_active: false },
+    cohere: { provider: 'cohere', api_key_encrypted: '', is_active: false },
+    groq: { provider: 'groq', api_key_encrypted: '', is_active: false },
   });
   
   const [intentDialogOpen, setIntentDialogOpen] = useState(false);
@@ -197,7 +202,7 @@ export default function ChatbotSettings() {
     }
   };
 
-  const saveAIConfig = async (provider: 'openai' | 'google' | 'xai') => {
+  const saveAIConfig = async (provider: string) => {
     if (!tenantId) {
       toast.error('Tenant não identificado');
       return;
@@ -239,7 +244,7 @@ export default function ChatbotSettings() {
     }
   };
 
-  const testAIConnection = async (provider: 'openai' | 'google' | 'xai') => {
+  const testAIConnection = async (provider: string) => {
     const config = aiConfigs[provider];
     if (!config.api_key_encrypted.trim()) {
       toast.error('Por favor, insira a API Key primeiro');
