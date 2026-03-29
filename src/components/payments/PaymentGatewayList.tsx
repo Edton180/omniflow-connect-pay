@@ -15,31 +15,17 @@ export const PaymentGatewayList = () => {
   const [loading, setLoading] = useState(true);
 
   const baseGateways = [
-    {
-      id: "asaas",
-      name: "ASAAS",
-      description: "Pagamentos via Pix, Boleto e Cartão",
-    },
-    {
-      id: "mercadopago",
-      name: "Mercado Pago",
-      description: "Gateway completo de pagamentos",
-    },
-    {
-      id: "stripe",
-      name: "Stripe",
-      description: "Pagamentos internacionais",
-    },
-    {
-      id: "paypal",
-      name: "PayPal",
-      description: "Pagamentos globais via PayPal",
-    },
-    {
-      id: "manual",
-      name: "Pagamento Manual",
-      description: "Configure PIX ou link de pagamento próprio com envio de comprovante",
-    },
+    { id: "asaas", name: "ASAAS", description: "Pagamentos via Pix, Boleto e Cartão" },
+    { id: "mercadopago", name: "Mercado Pago", description: "Gateway completo de pagamentos" },
+    { id: "stripe", name: "Stripe", description: "Pagamentos internacionais" },
+    { id: "paypal", name: "PayPal", description: "Pagamentos globais via PayPal" },
+    { id: "efi", name: "Efí Bank (Gerencianet)", description: "Pix, Boleto e Carnê via Efí Bank" },
+    { id: "openpix", name: "Woovi / OpenPix", description: "Pix instantâneo com QR Code e cobrança" },
+    { id: "pagbank", name: "PagBank (PagSeguro)", description: "Pix, Boleto e Cartão via PagBank" },
+    { id: "inter", name: "Banco Inter", description: "Pix e Boleto via Banking as a Service" },
+    { id: "suitpay", name: "SuitPay", description: "Gateway de pagamentos Pix e Boleto" },
+    { id: "paggue", name: "Paggue", description: "Pagamentos Pix com split e cashback" },
+    { id: "manual", name: "Pagamento Manual", description: "Configure PIX ou link de pagamento próprio com envio de comprovante" },
   ];
 
   const gateways = baseGateways.map(gateway => ({
@@ -166,14 +152,6 @@ export const PaymentGatewayList = () => {
           />
         ))}
         
-        <Card className="border-dashed bg-muted/50">
-          <CardContent className="flex flex-col items-center justify-center p-6 text-center h-full">
-            <Info className="h-8 w-8 mb-2 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              Mais gateways em breve
-            </p>
-          </CardContent>
-        </Card>
       </div>
 
       {selectedGateway && (
