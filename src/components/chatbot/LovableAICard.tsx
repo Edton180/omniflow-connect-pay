@@ -2,19 +2,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Check, Zap, Globe } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
+import { availableModels, externalAIProviders } from "@/hooks/useGlobalAIConfig";
 
 export function LovableAICard() {
   const { t } = useLanguage();
 
-  const models = [
-    { name: "Gemini 3 Flash", description: "Rápido e eficiente", recommended: true },
-    { name: "Gemini 3.1 Pro", description: "Última geração" },
-    { name: "Gemini 2.5 Pro", description: "Raciocínio complexo" },
-    { name: "Gemini 3 Pro Image", description: "Geração de imagens" },
-    { name: "GPT-5.2", description: "Mais avançado da OpenAI" },
-    { name: "GPT-5 Mini", description: "Custo-benefício" },
-    { name: "GPT-5 Nano", description: "Ultra-rápido" },
-  ];
+  const textModels = availableModels.filter(m => m.type === "text");
 
   return (
     <Card className="border-primary/50 bg-gradient-to-br from-primary/5 to-primary/10">
@@ -25,7 +18,7 @@ export function LovableAICard() {
           <Badge className="ml-2 bg-primary">{t('chatbot.recommended')}</Badge>
         </CardTitle>
         <CardDescription>
-          Gateway integrado com acesso a modelos Google e OpenAI sem necessidade de API key externa.
+          Gateway integrado com acesso a modelos Google Gemini e OpenAI GPT sem necessidade de API key externa.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -44,12 +37,12 @@ export function LovableAICard() {
         <div className="space-y-2">
           <h4 className="text-sm font-medium flex items-center gap-2">
             <Globe className="h-4 w-4" />
-            {availableModels.length} Modelos Disponíveis
+            {textModels.length} Modelos de Texto Disponíveis
           </h4>
           <div className="grid grid-cols-2 gap-2">
-            {models.map((model) => (
+            {textModels.map((model) => (
               <div
-                key={model.name}
+                key={model.id}
                 className={`p-2 rounded-lg border ${
                   model.recommended ? "border-primary/50 bg-primary/5" : "border-border"
                 }`}
@@ -64,6 +57,17 @@ export function LovableAICard() {
                 </div>
                 <p className="text-xs text-muted-foreground">{model.description}</p>
               </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">Provedores Externos Suportados</h4>
+          <div className="flex flex-wrap gap-1">
+            {externalAIProviders.map(p => (
+              <Badge key={p.id} variant="outline" className="text-xs">
+                {p.icon} {p.name}
+              </Badge>
             ))}
           </div>
         </div>
@@ -86,5 +90,3 @@ export function LovableAICard() {
     </Card>
   );
 }
-
-const availableModels = Array(12); // just for count reference

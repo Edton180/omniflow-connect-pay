@@ -45,7 +45,7 @@ interface ChatbotSettingsData {
 
 interface AIConfig {
   id?: string;
-  provider: 'openai' | 'google' | 'xai';
+  provider: string;
   api_key_encrypted: string;
   is_active: boolean;
 }
@@ -79,6 +79,11 @@ export default function ChatbotSettings() {
     openai: { provider: 'openai', api_key_encrypted: '', is_active: false },
     google: { provider: 'google', api_key_encrypted: '', is_active: false },
     xai: { provider: 'xai', api_key_encrypted: '', is_active: false },
+    anthropic: { provider: 'anthropic', api_key_encrypted: '', is_active: false },
+    deepseek: { provider: 'deepseek', api_key_encrypted: '', is_active: false },
+    mistral: { provider: 'mistral', api_key_encrypted: '', is_active: false },
+    cohere: { provider: 'cohere', api_key_encrypted: '', is_active: false },
+    groq: { provider: 'groq', api_key_encrypted: '', is_active: false },
   });
   
   const [intentDialogOpen, setIntentDialogOpen] = useState(false);
@@ -197,7 +202,7 @@ export default function ChatbotSettings() {
     }
   };
 
-  const saveAIConfig = async (provider: 'openai' | 'google' | 'xai') => {
+  const saveAIConfig = async (provider: string) => {
     if (!tenantId) {
       toast.error('Tenant não identificado');
       return;
@@ -239,7 +244,7 @@ export default function ChatbotSettings() {
     }
   };
 
-  const testAIConnection = async (provider: 'openai' | 'google' | 'xai') => {
+  const testAIConnection = async (provider: string) => {
     const config = aiConfigs[provider];
     if (!config.api_key_encrypted.trim()) {
       toast.error('Por favor, insira a API Key primeiro');
@@ -710,256 +715,97 @@ export default function ChatbotSettings() {
             {tenantId && <KnowledgeBaseTab tenantId={tenantId} />}
           </TabsContent>
 
-          {/* Tab Provedores de IA */}
           <TabsContent value="ai-providers" className="space-y-6">
             {/* Lovable AI Card - Recomendado */}
             <LovableAICard />
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Brain className="h-5 w-5" />
-                  OpenAI (ChatGPT)
-                </CardTitle>
-                <CardDescription>Configure a API Key do OpenAI para usar GPT-4, GPT-5, etc.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="openai-key">API Key</Label>
-                  <Input
-                    id="openai-key"
-                    type="password"
-                    placeholder="sk-..."
-                    value={aiConfigs.openai.api_key_encrypted}
-                    onChange={(e) =>
-                      setAiConfigs({
-                        ...aiConfigs,
-                        openai: { ...aiConfigs.openai, api_key_encrypted: e.target.value },
-                      })
-                    }
-                  />
-                </div>
-                
-                {testResults.openai && (
-                  <div className={`flex items-center gap-2 p-3 rounded-lg ${
-                    testResults.openai.success 
-                      ? 'bg-green-500/10 border border-green-500/20' 
-                      : 'bg-destructive/10 border border-destructive/20'
-                  }`}>
-                    {testResults.openai.success ? (
-                      <CheckCircle2 className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-destructive" />
+            {/* Provedores Externos - Dinâmico */}
+            {[
+              { key: "openai", label: "OpenAI (ChatGPT)", desc: "Configure a API Key do OpenAI para usar GPT-4, GPT-5, etc.", placeholder: "sk-...", icon: "🤖" },
+              { key: "google", label: "Google Gemini", desc: "Configure a API Key do Google para usar Gemini Pro, Flash, etc.", placeholder: "AIza...", icon: "✨" },
+              { key: "xai", label: "xAI Grok", desc: "Configure a API Key do xAI para usar Grok-2, Grok-3", placeholder: "xai-...", icon: "⚡" },
+              { key: "anthropic", label: "Anthropic Claude", desc: "Configure a API Key da Anthropic para usar Claude 4, Claude 3.5 Sonnet", placeholder: "sk-ant-...", icon: "🧠" },
+              { key: "deepseek", label: "DeepSeek", desc: "Configure a API Key do DeepSeek para modelos V3 e R1", placeholder: "sk-...", icon: "🔬" },
+              { key: "mistral", label: "Mistral AI", desc: "Configure a API Key do Mistral para Large, Medium", placeholder: "...", icon: "🌊" },
+              { key: "cohere", label: "Cohere", desc: "Configure a API Key do Cohere para Command R+, Embed", placeholder: "...", icon: "📊" },
+              { key: "groq", label: "Groq", desc: "Configure a API Key do Groq para inferência ultra-rápida", placeholder: "gsk_...", icon: "🚀" },
+            ].map(provider => (
+              <Card key={provider.key}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <span className="text-xl">{provider.icon}</span>
+                    {provider.label}
+                    {aiConfigs[provider.key]?.is_active && (
+                      <Badge variant="default" className="ml-2">Ativo</Badge>
                     )}
-                    <div className="flex-1">
-                      <p className={`text-sm font-medium ${testResults.openai.success ? 'text-green-500' : 'text-destructive'}`}>
-                        {testResults.openai.message}
-                      </p>
-                      {testResults.openai.models && testResults.openai.models.length > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Modelos: {testResults.openai.models.join(', ')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="openai-active"
-                      checked={aiConfigs.openai.is_active}
-                      onCheckedChange={(checked) =>
-                        setAiConfigs({ ...aiConfigs, openai: { ...aiConfigs.openai, is_active: checked } })
+                  </CardTitle>
+                  <CardDescription>{provider.desc}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>API Key</Label>
+                    <Input
+                      type="password"
+                      placeholder={provider.placeholder}
+                      value={aiConfigs[provider.key]?.api_key_encrypted || ''}
+                      onChange={(e) =>
+                        setAiConfigs(prev => ({
+                          ...prev,
+                          [provider.key]: { ...prev[provider.key], api_key_encrypted: e.target.value },
+                        }))
                       }
                     />
-                    <Label htmlFor="openai-active">Ativar OpenAI</Label>
                   </div>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      onClick={() => testAIConnection('openai')} 
-                      disabled={testingProvider === 'openai' || !aiConfigs.openai.api_key_encrypted.trim()}
-                    >
-                      {testingProvider === 'openai' ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Wifi className="mr-2 h-4 w-4" />
-                      )}
-                      Testar
-                    </Button>
-                    <Button onClick={() => saveAIConfig('openai')} disabled={savingAI}>
-                      <Save className="mr-2 h-4 w-4" />
-                      Salvar
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Brain className="h-5 w-5" />
-                  Google Gemini
-                </CardTitle>
-                <CardDescription>Configure a API Key do Google para usar Gemini Pro, Flash, etc.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="google-key">API Key</Label>
-                  <Input
-                    id="google-key"
-                    type="password"
-                    placeholder="AIza..."
-                    value={aiConfigs.google.api_key_encrypted}
-                    onChange={(e) =>
-                      setAiConfigs({
-                        ...aiConfigs,
-                        google: { ...aiConfigs.google, api_key_encrypted: e.target.value },
-                      })
-                    }
-                  />
-                </div>
-                
-                {testResults.google && (
-                  <div className={`flex items-center gap-2 p-3 rounded-lg ${
-                    testResults.google.success 
-                      ? 'bg-green-500/10 border border-green-500/20' 
-                      : 'bg-destructive/10 border border-destructive/20'
-                  }`}>
-                    {testResults.google.success ? (
-                      <CheckCircle2 className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-destructive" />
-                    )}
-                    <div className="flex-1">
-                      <p className={`text-sm font-medium ${testResults.google.success ? 'text-green-500' : 'text-destructive'}`}>
-                        {testResults.google.message}
-                      </p>
-                      {testResults.google.models && testResults.google.models.length > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Modelos: {testResults.google.models.join(', ')}
-                        </p>
+                  {testResults[provider.key] && (
+                    <div className={`flex items-center gap-2 p-3 rounded-lg ${
+                      testResults[provider.key]?.success
+                        ? 'bg-green-500/10 border border-green-500/20'
+                        : 'bg-destructive/10 border border-destructive/20'
+                    }`}>
+                      {testResults[provider.key]?.success ? (
+                        <CheckCircle2 className="h-5 w-5 text-green-500" />
+                      ) : (
+                        <XCircle className="h-5 w-5 text-destructive" />
                       )}
+                      <p className={`text-sm font-medium ${testResults[provider.key]?.success ? 'text-green-500' : 'text-destructive'}`}>
+                        {testResults[provider.key]?.message}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Switch
+                        checked={aiConfigs[provider.key]?.is_active || false}
+                        onCheckedChange={(checked) =>
+                          setAiConfigs(prev => ({ ...prev, [provider.key]: { ...prev[provider.key], is_active: checked } }))
+                        }
+                      />
+                      <Label>Ativar</Label>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => testAIConnection(provider.key)}
+                        disabled={testingProvider === provider.key || !(aiConfigs[provider.key]?.api_key_encrypted?.trim())}
+                      >
+                        {testingProvider === provider.key ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Wifi className="mr-2 h-4 w-4" />
+                        )}
+                        Testar
+                      </Button>
+                      <Button onClick={() => saveAIConfig(provider.key)} disabled={savingAI}>
+                        <Save className="mr-2 h-4 w-4" />
+                        Salvar
+                      </Button>
                     </div>
                   </div>
-                )}
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="google-active"
-                      checked={aiConfigs.google.is_active}
-                      onCheckedChange={(checked) =>
-                        setAiConfigs({ ...aiConfigs, google: { ...aiConfigs.google, is_active: checked } })
-                      }
-                    />
-                    <Label htmlFor="google-active">Ativar Gemini</Label>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      onClick={() => testAIConnection('google')} 
-                      disabled={testingProvider === 'google' || !aiConfigs.google.api_key_encrypted.trim()}
-                    >
-                      {testingProvider === 'google' ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Wifi className="mr-2 h-4 w-4" />
-                      )}
-                      Testar
-                    </Button>
-                    <Button onClick={() => saveAIConfig('google')} disabled={savingAI}>
-                      <Save className="mr-2 h-4 w-4" />
-                      Salvar
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Brain className="h-5 w-5" />
-                  xAI Grok
-                </CardTitle>
-                <CardDescription>Configure a API Key do xAI para usar Grok</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="xai-key">API Key</Label>
-                  <Input
-                    id="xai-key"
-                    type="password"
-                    placeholder="xai-..."
-                    value={aiConfigs.xai.api_key_encrypted}
-                    onChange={(e) =>
-                      setAiConfigs({
-                        ...aiConfigs,
-                        xai: { ...aiConfigs.xai, api_key_encrypted: e.target.value },
-                      })
-                    }
-                  />
-                </div>
-                
-                {testResults.xai && (
-                  <div className={`flex items-center gap-2 p-3 rounded-lg ${
-                    testResults.xai.success 
-                      ? 'bg-green-500/10 border border-green-500/20' 
-                      : 'bg-destructive/10 border border-destructive/20'
-                  }`}>
-                    {testResults.xai.success ? (
-                      <CheckCircle2 className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-destructive" />
-                    )}
-                    <div className="flex-1">
-                      <p className={`text-sm font-medium ${testResults.xai.success ? 'text-green-500' : 'text-destructive'}`}>
-                        {testResults.xai.message}
-                      </p>
-                      {testResults.xai.models && testResults.xai.models.length > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Modelos: {testResults.xai.models.join(', ')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="xai-active"
-                      checked={aiConfigs.xai.is_active}
-                      onCheckedChange={(checked) =>
-                        setAiConfigs({ ...aiConfigs, xai: { ...aiConfigs.xai, is_active: checked } })
-                      }
-                    />
-                    <Label htmlFor="xai-active">Ativar Grok</Label>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      onClick={() => testAIConnection('xai')} 
-                      disabled={testingProvider === 'xai' || !aiConfigs.xai.api_key_encrypted.trim()}
-                    >
-                      {testingProvider === 'xai' ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Wifi className="mr-2 h-4 w-4" />
-                      )}
-                      Testar
-                    </Button>
-                    <Button onClick={() => saveAIConfig('xai')} disabled={savingAI}>
-                      <Save className="mr-2 h-4 w-4" />
-                      Salvar
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            ))}
           </TabsContent>
         </Tabs>
 
