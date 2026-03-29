@@ -65,16 +65,25 @@ export default function TenantSettings() {
 
     setLoading(true);
     try {
+      const isSuperAdmin = roles.some(r => r.role === 'super_admin');
       const tenantRole = roles.find((r) => r.tenant_id);
-      if (!tenantRole?.tenant_id) {
-        toast.error('Você não está associado a nenhuma empresa');
+      let tid = tenantRole?.tenant_id;
+
+      if (!tid && isSuperAdmin) {
+        const { data: firstTenant } = await supabase
+          .from("tenants").select("id").eq("is_active", true).order("name").limit(1).maybeSingle();
+        tid = firstTenant?.id || null;
+      }
+
+      if (!tid) {
+        toast.error('Nenhuma empresa encontrada');
         return;
       }
 
       const { data, error } = await supabase
         .from('tenants')
         .select('*')
-        .eq('id', tenantRole.tenant_id)
+        .eq('id', tid)
         .single();
 
       if (error) throw error;
