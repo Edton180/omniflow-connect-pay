@@ -519,43 +519,27 @@ export default function ChatbotSettings() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="lovable">
-                          <span className="flex items-center gap-2">
-                            Lovable AI (Padrão)
-                          </span>
+                          <span className="flex items-center gap-2">🌟 Lovable AI (Padrão)</span>
                         </SelectItem>
-                        <SelectItem 
-                          value="openai" 
-                          disabled={!aiConfigs.openai?.is_active}
-                        >
-                          <span className="flex items-center gap-2">
-                            OpenAI ChatGPT
-                            {!aiConfigs.openai?.is_active && (
-                              <Badge variant="outline" className="text-xs">Não configurado</Badge>
-                            )}
-                          </span>
-                        </SelectItem>
-                        <SelectItem 
-                          value="google" 
-                          disabled={!aiConfigs.google?.is_active}
-                        >
-                          <span className="flex items-center gap-2">
-                            Google Gemini
-                            {!aiConfigs.google?.is_active && (
-                              <Badge variant="outline" className="text-xs">Não configurado</Badge>
-                            )}
-                          </span>
-                        </SelectItem>
-                        <SelectItem 
-                          value="xai" 
-                          disabled={!aiConfigs.xai?.is_active}
-                        >
-                          <span className="flex items-center gap-2">
-                            xAI Grok
-                            {!aiConfigs.xai?.is_active && (
-                              <Badge variant="outline" className="text-xs">Não configurado</Badge>
-                            )}
-                          </span>
-                        </SelectItem>
+                        {[
+                          { key: "openai", label: "🤖 OpenAI ChatGPT" },
+                          { key: "google", label: "✨ Google Gemini" },
+                          { key: "xai", label: "⚡ xAI Grok" },
+                          { key: "anthropic", label: "🧠 Anthropic Claude" },
+                          { key: "deepseek", label: "🔬 DeepSeek" },
+                          { key: "mistral", label: "🌊 Mistral AI" },
+                          { key: "cohere", label: "📊 Cohere" },
+                          { key: "groq", label: "🚀 Groq" },
+                        ].map(p => (
+                          <SelectItem key={p.key} value={p.key} disabled={!aiConfigs[p.key]?.is_active}>
+                            <span className="flex items-center gap-2">
+                              {p.label}
+                              {!aiConfigs[p.key]?.is_active && (
+                                <Badge variant="outline" className="text-xs">Não configurado</Badge>
+                              )}
+                            </span>
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
