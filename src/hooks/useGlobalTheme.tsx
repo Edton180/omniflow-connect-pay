@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { buildBrandGradient, hexToHslString, hexToHsla, shiftHexLightness } from "@/lib/color-utils";
 
 interface GlobalTheme {
   id: string;
@@ -24,7 +25,6 @@ export function useGlobalTheme() {
     queryFn: async () => {
       try {
         // Tentar buscar do localStorage primeiro (fallback para não autenticados)
-        const cachedThemeId = localStorage.getItem("applied-theme-id");
         const cachedTheme = localStorage.getItem("cached-active-theme");
         
         // Buscar tema ativo - esta query funciona para todos os usuários
@@ -88,66 +88,39 @@ export function useGlobalTheme() {
   useEffect(() => {
     if (!activeTheme) return;
 
-    // Converter hex para HSL
-    const hexToHSL = (hex: string) => {
-      if (!hex || !hex.startsWith('#')) return null;
-      
-      hex = hex.replace(/^#/, "");
-
-      const r = parseInt(hex.substring(0, 2), 16) / 255;
-      const g = parseInt(hex.substring(2, 4), 16) / 255;
-      const b = parseInt(hex.substring(4, 6), 16) / 255;
-
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      let h = 0;
-      let s = 0;
-      const l = (max + min) / 2;
-
-      if (max !== min) {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-
-        switch (max) {
-          case r:
-            h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-            break;
-          case g:
-            h = ((b - r) / d + 2) / 6;
-            break;
-          case b:
-            h = ((r - g) / d + 4) / 6;
-            break;
-        }
-      }
-
-      return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
-    };
-
     const root = document.documentElement;
-    
-    const primaryHSL = hexToHSL(activeTheme.primary_color);
-    const secondaryHSL = hexToHSL(activeTheme.secondary_color);
-    
-    if (primaryHSL) {
-      root.style.setProperty("--primary", primaryHSL);
-    }
-    
-    if (secondaryHSL) {
-      root.style.setProperty("--secondary", secondaryHSL);
-    }
-    
+    const primaryHSL = hexToHslString(activeTheme.primary_color);
+    const secondaryHSL = hexToHslString(activeTheme.secondary_color);
+
+    root.style.setProperty("--primary", primaryHSL);
+    root.style.setProperty("--secondary", secondaryHSL);
+    root.style.setProperty("--primary-light", shiftHexLightness(activeTheme.primary_color, 10));
+    root.style.setProperty("--secondary-light", shiftHexLightness(activeTheme.secondary_color, 10));
+    root.style.setProperty("--ring", primaryHSL);
+    root.style.setProperty("--sidebar-primary", primaryHSL);
+    root.style.setProperty("--sidebar-ring", primaryHSL);
+
     if (activeTheme.accent_color) {
-      const accentHSL = hexToHSL(activeTheme.accent_color);
-      if (accentHSL) {
-        root.style.setProperty("--accent", accentHSL);
-      }
+      root.style.setProperty("--accent", hexToHslString(activeTheme.accent_color));
+      root.style.setProperty("--accent-light", shiftHexLightness(activeTheme.accent_color, 8));
     }
 
-    if (activeTheme.background_gradient) {
-      root.style.setProperty("--gradient-primary", activeTheme.background_gradient);
-    }
+    root.style.setProperty(
+      "--gradient-primary",
+      activeTheme.background_gradient || buildBrandGradient([activeTheme.primary_color, activeTheme.secondary_color, activeTheme.accent_color]),
+    );
+    root.style.setProperty(
+      "--gradient-hero",
+      `linear-gradient(180deg, hsl(var(--background)), ${hexToHsla(activeTheme.primary_color, 0.14)} 54%, ${hexToHsla(activeTheme.secondary_color, 0.1)} 100%)`,
+    );
+    root.style.setProperty("--shadow-glow", `0 0 40px ${hexToHsla(activeTheme.primary_color, 0.34)}`);
+    root.style.setProperty("--shadow-md", `0 12px 34px -14px ${hexToHsla(activeTheme.primary_color, 0.28)}`);
 
+    Array.from(document.body.classList)
+      .filter((className) => className.startsWith("theme-"))
+      .forEach((className) => document.body.classList.remove(className));
+
+    document.body.dataset.activeTheme = activeTheme.slug;
     document.body.classList.add(`theme-${activeTheme.slug}`);
 
     // Salvar tema aplicado no localStorage para persistência
@@ -155,6 +128,7 @@ export function useGlobalTheme() {
 
     return () => {
       document.body.classList.remove(`theme-${activeTheme.slug}`);
+      delete document.body.dataset.activeTheme;
     };
   }, [activeTheme]);
 
