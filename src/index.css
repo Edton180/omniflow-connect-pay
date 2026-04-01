@@ -45,6 +45,10 @@ All colors MUST be HSL.
     --gradient-primary: linear-gradient(135deg, hsl(262 83% 58%), hsl(217 91% 60%));
     --gradient-hero: linear-gradient(180deg, hsl(220 26% 97%), hsl(262 83% 98%));
     --gradient-card: linear-gradient(135deg, hsl(0 0% 100% / 0.8), hsl(0 0% 100% / 0.4));
+    --brand-primary: 262 83% 58%;
+    --brand-secondary: 217 91% 60%;
+    --brand-accent: 25 95% 53%;
+    --brand-font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     
     --shadow-sm: 0 2px 8px hsl(262 83% 58% / 0.1);
     --shadow-md: 0 8px 24px hsl(262 83% 58% / 0.15);
@@ -103,6 +107,10 @@ All colors MUST be HSL.
     --gradient-primary: linear-gradient(135deg, hsl(262 83% 58%), hsl(217 91% 60%));
     --gradient-hero: linear-gradient(180deg, hsl(240 10% 4%), hsl(262 83% 12%));
     --gradient-card: linear-gradient(135deg, hsl(240 8% 12% / 0.8), hsl(240 8% 8% / 0.4));
+    --brand-primary: 262 83% 58%;
+    --brand-secondary: 217 91% 60%;
+    --brand-accent: 25 95% 53%;
+    --brand-font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     
     --shadow-sm: 0 2px 8px hsl(262 83% 58% / 0.2);
     --shadow-md: 0 8px 24px hsl(262 83% 58% / 0.3);
@@ -132,7 +140,7 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    font-family: var(--brand-font-family), 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0.25px;
     hyphens: manual;
     text-rendering: optimizeLegibility;
@@ -146,7 +154,7 @@ All colors MUST be HSL.
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-bold tracking-tight;
-    font-family: 'Roboto', sans-serif !important;
+    font-family: var(--brand-font-family), 'Roboto', sans-serif !important;
   }
 
   /* Improved focus states for accessibility */
@@ -171,6 +179,30 @@ All colors MUST be HSL.
   
   .gradient-card {
     background: var(--gradient-card);
+  }
+
+  .surface-mesh {
+    background-image:
+      radial-gradient(circle at top left, hsl(var(--primary) / 0.18), transparent 28%),
+      radial-gradient(circle at top right, hsl(var(--secondary) / 0.16), transparent 26%),
+      radial-gradient(circle at bottom center, hsl(var(--accent) / 0.12), transparent 34%);
+  }
+
+  .hero-grid {
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.55) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.55) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+
+  .panel-brand {
+    background: linear-gradient(135deg, hsl(var(--card)), hsl(var(--primary) / 0.06));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-md);
+  }
+
+  .text-balance {
+    text-wrap: balance;
   }
   
   .shadow-glow {

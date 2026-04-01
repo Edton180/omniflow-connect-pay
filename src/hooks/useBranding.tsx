@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
+import { buildBrandGradient, hexToHslString } from "@/lib/color-utils";
 
 interface BrandingConfig {
   name: string;
@@ -8,7 +9,11 @@ interface BrandingConfig {
   favicon_url: string | null;
   primary_color: string;
   secondary_color: string;
+  accent_color: string;
   custom_domain: string | null;
+  font_family?: string | null;
+  slogan?: string | null;
+  custom_css?: string | null;
 }
 
 const DEFAULT_BRANDING: BrandingConfig = {
@@ -17,7 +22,11 @@ const DEFAULT_BRANDING: BrandingConfig = {
   favicon_url: null,
   primary_color: "#8B5CF6",
   secondary_color: "#3B82F6",
+  accent_color: "#F59E0B",
   custom_domain: null,
+  font_family: null,
+  slogan: null,
+  custom_css: null,
 };
 
 export const useBranding = () => {
@@ -35,17 +44,47 @@ export const useBranding = () => {
   }, [session, isSuperAdmin]);
 
   useEffect(() => {
-    applyColors(branding.primary_color, branding.secondary_color);
+    const hasActiveGlobalTheme = Array.from(document.body.classList).some((className) => className.startsWith("theme-"));
+
+    applyColors(branding.primary_color, branding.secondary_color, branding.accent_color, !hasActiveGlobalTheme);
+
+    const root = document.documentElement;
+    root.style.setProperty("--brand-primary", hexToHslString(branding.primary_color));
+    root.style.setProperty("--brand-secondary", hexToHslString(branding.secondary_color));
+    root.style.setProperty("--brand-accent", hexToHslString(branding.accent_color));
+
+    if (branding.font_family) {
+      root.style.setProperty("--brand-font-family", branding.font_family);
+    } else {
+      root.style.removeProperty("--brand-font-family");
+    }
 
     if (branding.favicon_url) {
-      const link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
-      if (link) {
-        link.href = branding.favicon_url;
+      let link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        document.head.appendChild(link);
       }
+      link.href = branding.favicon_url;
     }
 
     if (branding.name) {
       document.title = branding.name;
+    }
+
+    const styleId = "tenant-custom-branding-css";
+    const existingStyle = document.getElementById(styleId);
+
+    if (branding.custom_css?.trim()) {
+      const style = existingStyle || document.createElement("style");
+      style.id = styleId;
+      style.textContent = branding.custom_css;
+      if (!existingStyle) {
+        document.head.appendChild(style);
+      }
+    } else {
+      existingStyle?.remove();
     }
   }, [branding]);
 
@@ -54,7 +93,7 @@ export const useBranding = () => {
       if (isSuperAdmin) {
         const { data: landing } = await supabase
           .from("landing_page_settings")
-          .select("hero_title, logo_url, favicon_url, primary_color, secondary_color")
+          .select("hero_title, logo_url, favicon_url, primary_color, secondary_color, accent_color")
           .maybeSingle();
 
         if (landing) {
@@ -64,7 +103,11 @@ export const useBranding = () => {
             favicon_url: landing.favicon_url,
             primary_color: landing.primary_color || DEFAULT_BRANDING.primary_color,
             secondary_color: landing.secondary_color || DEFAULT_BRANDING.secondary_color,
+            accent_color: landing.accent_color || DEFAULT_BRANDING.accent_color,
             custom_domain: null,
+            font_family: null,
+            slogan: null,
+            custom_css: null,
           });
           return;
         }
@@ -83,18 +126,28 @@ export const useBranding = () => {
 
       const { data: tenantData } = await supabase
         .from("tenants")
-        .select("name, logo_url, primary_color, secondary_color, custom_domain")
+        .select("name, slogan, logo_url, primary_color, secondary_color, accent_color, custom_domain, font_family, custom_css")
         .eq("id", userRole.tenant_id)
         .single();
 
       if (tenantData) {
+        const customCss = typeof tenantData.custom_css === "string"
+          ? tenantData.custom_css
+          : tenantData.custom_css && typeof tenantData.custom_css === "object" && "css" in tenantData.custom_css
+            ? String((tenantData.custom_css as { css?: string }).css || "")
+            : null;
+
         setBranding({
           name: tenantData.name || DEFAULT_BRANDING.name,
           logo_url: tenantData.logo_url,
           favicon_url: null,
           primary_color: tenantData.primary_color || DEFAULT_BRANDING.primary_color,
           secondary_color: tenantData.secondary_color || DEFAULT_BRANDING.secondary_color,
+          accent_color: tenantData.accent_color || DEFAULT_BRANDING.accent_color,
           custom_domain: tenantData.custom_domain,
+          font_family: tenantData.font_family,
+          slogan: tenantData.slogan,
+          custom_css: customCss,
         });
       }
     } catch (error) {
@@ -104,45 +157,18 @@ export const useBranding = () => {
     }
   };
 
-  const applyColors = (primaryColor: string, secondaryColor: string) => {
+  const applyColors = (primaryColor: string, secondaryColor: string, accentColor: string, overwriteCoreTokens = true) => {
     const root = document.documentElement;
 
-    const hexToHSL = (hex: string) => {
-      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-      if (!result) return "262 83% 58%";
-
-      const r = parseInt(result[1], 16) / 255;
-      const g = parseInt(result[2], 16) / 255;
-      const b = parseInt(result[3], 16) / 255;
-
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      let h = 0;
-      let s = 0;
-      const l = (max + min) / 2;
-
-      if (max !== min) {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-
-        switch (max) {
-          case r:
-            h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-            break;
-          case g:
-            h = ((b - r) / d + 2) / 6;
-            break;
-          case b:
-            h = ((r - g) / d + 4) / 6;
-            break;
-        }
-      }
-
-      return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
-    };
-
-    root.style.setProperty("--primary", hexToHSL(primaryColor));
-    root.style.setProperty("--secondary", hexToHSL(secondaryColor));
+    if (overwriteCoreTokens) {
+      root.style.setProperty("--primary", hexToHslString(primaryColor));
+      root.style.setProperty("--secondary", hexToHslString(secondaryColor));
+      root.style.setProperty("--accent", hexToHslString(accentColor));
+      root.style.setProperty("--ring", hexToHslString(primaryColor));
+      root.style.setProperty("--sidebar-primary", hexToHslString(primaryColor));
+      root.style.setProperty("--sidebar-ring", hexToHslString(primaryColor));
+      root.style.setProperty("--gradient-primary", buildBrandGradient([primaryColor, secondaryColor, accentColor]));
+    }
   };
 
   return { branding, loading };

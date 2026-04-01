@@ -233,6 +233,7 @@ const Index = () => {
   const Feature2Icon = getIcon(settings.feature_2_icon);
   const Feature3Icon = getIcon(settings.feature_3_icon);
   const Feature4Icon = getIcon(settings.feature_4_icon || 'Bot');
+  const hasTestimonials = Boolean(settings.testimonial_1_text || settings.testimonial_2_text || settings.testimonial_3_text);
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
@@ -241,76 +242,107 @@ const Index = () => {
         <LanguageSelector variant="outline" />
       </div>
 
-      {/* Hero Section - Modern Gradient - Fully Responsive */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-secondary/5 to-accent/10">
+      {/* Hero Section - Image first */}
+      <section className="relative overflow-hidden gradient-hero">
         <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px] sm:bg-[size:40px_40px]" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
         
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 md:py-24 lg:py-32 relative">
           <div className="max-w-6xl mx-auto">
-            {/* Logo - Responsive sizing */}
-            {settings.logo_url && (
-              <div className="flex justify-center mb-6 sm:mb-8 animate-fade-in">
-                <img 
-                  src={settings.logo_url} 
-                  alt="Logo" 
-                  className="h-10 sm:h-12 md:h-16 w-auto"
-                />
-              </div>
-            )}
-            
-            {/* Hero Content - Fully Responsive */}
-            <div className="text-center space-y-4 sm:space-y-6 md:space-y-8 animate-fade-in">
-              <Badge variant="outline" className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
-                <Zap className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
-                {t('landing.badge')}
-              </Badge>
-              
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight px-2">
-                <span className="bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">
-                  {settings.hero_title}
-                </span>
-              </h1>
-              
-              <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-muted-foreground max-w-3xl mx-auto leading-relaxed px-4 sm:px-0">
-                {settings.hero_subtitle}
-              </p>
-              
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center pt-2 sm:pt-4 px-4 sm:px-0">
-                <Button
-                  size="lg"
-                  className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale shadow-xl hover:shadow-2xl transition-all duration-300 group"
-                  onClick={() => navigate('/auth')}
-                >
-                  {settings.hero_cta_text}
-                  <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5 group-hover:translate-x-1 transition-transform" />
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale border-2"
-                  onClick={() => {
-                    const featuresSection = document.getElementById('features');
-                    featuresSection?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  {t('landing.learnMore')}
-                </Button>
+            <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
+              <div className="space-y-4 sm:space-y-6 md:space-y-8 text-center lg:text-left">
+                {settings.logo_url && (
+                  <div className="flex justify-center lg:justify-start">
+                    <img src={settings.logo_url} alt="Logo" className="h-10 sm:h-12 md:h-14 w-auto" />
+                  </div>
+                )}
+
+                <Badge variant="outline" className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
+                  <Zap className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
+                  {t('landing.badge')}
+                </Badge>
+
+                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-balance">
+                  <span className="bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">
+                    {settings.hero_title}
+                  </span>
+                </h1>
+
+                <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-muted-foreground max-w-2xl mx-auto lg:mx-0 leading-relaxed text-balance">
+                  {settings.hero_subtitle}
+                </p>
+
+                <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start items-center">
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale shadow-xl hover:shadow-2xl transition-all duration-300 group"
+                    onClick={() => navigate('/auth')}
+                  >
+                    {settings.hero_cta_text}
+                    <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5 group-hover:translate-x-1 transition-transform" />
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale border-2"
+                    onClick={() => {
+                      const featuresSection = document.getElementById('features');
+                      featuresSection?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    {t('landing.learnMore')}
+                  </Button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-6 pt-2 text-xs sm:text-sm text-muted-foreground flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+                    <span>{t('landing.noCard')}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+                    <span>{t('landing.quickSetup')}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+                    <span>{t('landing.support247')}</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Trust Indicators - Responsive */}
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 pt-6 sm:pt-8 text-xs sm:text-sm text-muted-foreground flex-wrap px-4">
-                <div className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                  <span>{t('landing.noCard')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                  <span>{t('landing.quickSetup')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                  <span>{t('landing.support247')}</span>
+              <div className="relative">
+                <div className="absolute inset-4 rounded-full bg-primary/20 blur-3xl" />
+                <div className="relative rounded-[2rem] border bg-card/80 p-3 shadow-2xl backdrop-blur-sm">
+                  <div className="overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
+                    {settings.hero_image_url ? (
+                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[4/5] w-full object-cover" />
+                    ) : (
+                      <div className="aspect-[4/5] p-5 sm:p-7 text-primary-foreground">
+                        <div className="flex h-full flex-col justify-between rounded-[1.5rem] border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                          <div className="flex items-center justify-between">
+                            <Badge className="bg-white/15 text-white border-0">Omnichannel</Badge>
+                            <MessageSquare className="h-5 w-5" />
+                          </div>
+                          <div className="space-y-4">
+                            <div>
+                              <p className="text-xs uppercase tracking-[0.28em] opacity-80">Workspace visual</p>
+                              <h3 className="mt-2 text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="rounded-2xl bg-white/12 p-3">
+                                <p className="text-xs opacity-80">Tickets</p>
+                                <p className="text-lg font-bold">{settings.stats_1_value}</p>
+                              </div>
+                              <div className="rounded-2xl bg-white/12 p-3">
+                                <p className="text-xs opacity-80">SLA</p>
+                                <p className="text-lg font-bold">{settings.stats_2_value}</p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -560,7 +592,7 @@ const Index = () => {
       </section>
 
       {/* Testimonials Section - Responsive */}
-      <section className="py-12 sm:py-16 md:py-24 bg-muted/30">
+      {hasTestimonials && <section className="py-12 sm:py-16 md:py-24 bg-muted/30">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-8 sm:mb-12 md:mb-16 space-y-3 sm:space-y-4">
@@ -651,7 +683,7 @@ const Index = () => {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* CTA Section - Responsive */}
       <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-gradient-to-br from-primary/10 via-secondary/5 to-accent/10">
