@@ -16,6 +16,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { LandingPreview } from "@/components/landing/LandingPreview";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { buildBrandGradient } from "@/lib/color-utils";
 
 interface BannerItem {
   image_url: string;
@@ -51,6 +52,31 @@ const KNOWN_DB_COLUMNS = [
   "banner_3_image", "banner_3_title", "banner_3_link",
   "banners", "banner_rotation_speed", "show_support_chat",
   "custom_webchat_script", "support_chat_mode",
+];
+
+const LANDING_PRESETS = [
+  {
+    name: "SaaS Growth",
+    hero_title: "Centralize atendimento, CRM e automações em uma só operação",
+    hero_subtitle: "Uma landing com narrativa clara, prova social forte e foco em conversão para vendas e suporte.",
+    hero_cta_text: "Quero testar agora",
+    cta_title: "Leve sua operação para um novo padrão",
+    cta_subtitle: "Mais clareza, mais autoridade e uma presença comercial muito mais forte.",
+    primary_color: "#2563EB",
+    secondary_color: "#06B6D4",
+    accent_color: "#F97316",
+  },
+  {
+    name: "Premium Ops",
+    hero_title: "Uma plataforma pensada para equipes que exigem controle e escala",
+    hero_subtitle: "Experiência premium, operação robusta e uma apresentação visual à altura do valor do seu produto.",
+    hero_cta_text: "Agendar demonstração",
+    cta_title: "Transforme sua presença digital em vantagem competitiva",
+    cta_subtitle: "Atualize a primeira impressão da sua marca com um layout de produto enterprise.",
+    primary_color: "#1E293B",
+    secondary_color: "#475569",
+    accent_color: "#F59E0B",
+  },
 ];
 
 export default function LandingPageEditor() {
@@ -253,6 +279,19 @@ export default function LandingPageEditor() {
     }
   };
 
+  const handleLandingAssetUpload = async (field: "hero_image_url" | "og_image_url", file: File) => {
+    try {
+      const path = `landing/${field}_${Date.now()}.${file.name.split(".").pop() || "png"}`;
+      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      updateField(field, `${data.publicUrl}?v=${Date.now()}`);
+      toast({ title: "Imagem enviada!" });
+    } catch (error: any) {
+      toast({ title: "Erro no upload", description: error.message, variant: "destructive" });
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut();
     navigate("/");
@@ -328,6 +367,23 @@ export default function LandingPageEditor() {
                       <Card>
                         <CardHeader><CardTitle>Hero</CardTitle><CardDescription>Seção principal da landing page</CardDescription></CardHeader>
                         <CardContent className="space-y-3">
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">Direções prontas</Label>
+                            <div className="grid gap-2 md:grid-cols-2">
+                              {LANDING_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.name}
+                                  type="button"
+                                  className="rounded-2xl border p-3 text-left transition hover:border-primary/40 hover:shadow-sm"
+                                  onClick={() => setFormData((prev) => ({ ...prev, ...preset }))}
+                                >
+                                  <div className="mb-2 text-sm font-semibold">{preset.name}</div>
+                                  <div className="h-8 rounded-xl" style={{ background: buildBrandGradient([preset.primary_color, preset.secondary_color, preset.accent_color]) }} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
                           <div>
                             <Label>Título</Label>
                             <Input value={formData.hero_title} onChange={(e) => updateField("hero_title", e.target.value)} />
@@ -346,8 +402,16 @@ export default function LandingPageEditor() {
                           </div>
                           <div>
                             <Label>URL da Imagem Hero</Label>
-                            <Input value={formData.hero_image_url || ""} onChange={(e) => updateField("hero_image_url", e.target.value)} placeholder="https://... (imagem de fundo do hero)" />
-                            <p className="text-xs text-muted-foreground mt-1">Imagem de destaque exibida na seção principal</p>
+                            <div className="flex gap-2">
+                              <Input value={formData.hero_image_url || ""} onChange={(e) => updateField("hero_image_url", e.target.value)} placeholder="https://... (imagem principal do hero)" />
+                              <div>
+                                <Label htmlFor="hero-image-upload" className="cursor-pointer inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted">
+                                  <Image className="h-4 w-4" />
+                                </Label>
+                                <Input id="hero-image-upload" type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) handleLandingAssetUpload("hero_image_url", file); }} />
+                              </div>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">Use uma imagem dominante para o hero principal da landing.</p>
                           </div>
                         </CardContent>
                       </Card>
@@ -644,6 +708,10 @@ export default function LandingPageEditor() {
                               </div>
                             </div>
                           ))}
+                          <div className="rounded-2xl border p-3">
+                            <p className="text-xs text-muted-foreground mb-2">Preview do gradiente</p>
+                            <div className="h-12 rounded-xl" style={{ background: buildBrandGradient([formData.primary_color, formData.secondary_color, formData.accent_color]) }} />
+                          </div>
                         </CardContent>
                       </Card>
                     </TabsContent>
@@ -662,7 +730,15 @@ export default function LandingPageEditor() {
                           </div>
                           <div>
                             <Label>OG Image URL</Label>
-                            <Input value={formData.og_image_url} onChange={(e) => updateField("og_image_url", e.target.value)} placeholder="https://..." />
+                            <div className="flex gap-2">
+                              <Input value={formData.og_image_url} onChange={(e) => updateField("og_image_url", e.target.value)} placeholder="https://..." />
+                              <div>
+                                <Label htmlFor="og-image-upload" className="cursor-pointer inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted">
+                                  <Upload className="h-4 w-4" />
+                                </Label>
+                                <Input id="og-image-upload" type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) handleLandingAssetUpload("og_image_url", file); }} />
+                              </div>
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -673,7 +749,7 @@ export default function LandingPageEditor() {
             </ResizablePanel>
             <ResizableHandle withHandle />
             <ResizablePanel defaultSize={50} minSize={30}>
-              <LandingPreview formData={formData} banners={banners} showSupportChat={showSupportChat} supportChatMode={supportChatMode} />
+              <LandingPreview formData={formData} banners={banners} showSupportChat={showSupportChat} supportChatMode={supportChatMode} bannerRotationSpeed={bannerRotationSpeed} />
             </ResizablePanel>
           </ResizablePanelGroup>
         ) : (

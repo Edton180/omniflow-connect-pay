@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandingPreview } from "@/components/branding/BrandingPreview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { buildBrandGradient } from "@/lib/color-utils";
 
 type Mode = "tenant" | "super_admin";
 
@@ -28,6 +29,13 @@ const FONT_OPTIONS = [
   { value: "'Raleway', sans-serif", label: "Raleway" },
   { value: "'Source Sans 3', sans-serif", label: "Source Sans" },
   { value: "'DM Sans', sans-serif", label: "DM Sans" },
+];
+
+const BRAND_KITS = [
+  { name: "Pulse Azul", p: "#2563EB", s: "#06B6D4", a: "#F97316", login: "#EFF6FF" },
+  { name: "Forest Pro", p: "#0F766E", s: "#14B8A6", a: "#EAB308", login: "#ECFDF5" },
+  { name: "Ruby Prime", p: "#BE123C", s: "#FB7185", a: "#7C3AED", login: "#FFF1F2" },
+  { name: "Carbon Gold", p: "#1E293B", s: "#475569", a: "#F59E0B", login: "#F8FAFC" },
 ];
 
 export default function Branding() {
@@ -256,6 +264,14 @@ export default function Branding() {
       </header>
 
       <div className="container mx-auto px-4 py-6">
+        <div className="mb-6 rounded-3xl border panel-brand overflow-hidden">
+          <div className="p-5 md:p-6 text-primary-foreground" style={{ background: buildBrandGradient([formData.primary_color, formData.secondary_color, formData.accent_color]) }}>
+            <p className="text-xs uppercase tracking-[0.24em] opacity-80">White Label Studio</p>
+            <h2 className="mt-2 text-2xl font-bold text-balance">{mode === "super_admin" ? "Identidade global da plataforma" : "Experiência visual da sua empresa"}</h2>
+            <p className="mt-1 text-sm opacity-90 text-balance">Ajuste marca, login, favicon, domínio e tipografia com preview instantâneo.</p>
+          </div>
+        </div>
+
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Tabs defaultValue="branding" className="space-y-4">
@@ -295,6 +311,30 @@ export default function Branding() {
                 <Card>
                   <CardHeader><CardTitle>Paleta de Cores</CardTitle><CardDescription>Cores que definem a identidade visual</CardDescription></CardHeader>
                   <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label className="text-xs text-muted-foreground">Kits rápidos de marca</Label>
+                      <div className="grid gap-2 md:grid-cols-2">
+                        {BRAND_KITS.map((kit) => (
+                          <button
+                            key={kit.name}
+                            type="button"
+                            className="rounded-2xl border p-3 text-left transition hover:border-primary/40 hover:shadow-sm"
+                            onClick={() => setFormData({ ...formData, primary_color: kit.p, secondary_color: kit.s, accent_color: kit.a, login_bg_color: kit.login })}
+                          >
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold">{kit.name}</span>
+                              <div className="flex -space-x-1.5">
+                                {[kit.p, kit.s, kit.a].map((color) => (
+                                  <span key={color} className="h-4 w-4 rounded-full border border-background" style={{ backgroundColor: color }} />
+                                ))}
+                              </div>
+                            </div>
+                            <div className="h-8 rounded-xl" style={{ background: buildBrandGradient([kit.p, kit.s, kit.a]) }} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div className="grid md:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>Cor Primária</Label>
@@ -394,7 +434,7 @@ export default function Branding() {
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label>Família de Fonte</Label>
-                      <Select value={formData.font_family} onValueChange={(v) => setFormData({ ...formData, font_family: v })}>
+                      <Select value={formData.font_family || "default"} onValueChange={(v) => setFormData({ ...formData, font_family: v === "default" ? "" : v })}>
                         <SelectTrigger><SelectValue placeholder="Padrão do Sistema" /></SelectTrigger>
                         <SelectContent>
                           {FONT_OPTIONS.map(f => (

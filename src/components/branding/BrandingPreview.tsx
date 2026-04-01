@@ -100,7 +100,7 @@ export function BrandingPreview({ formData, logoPreview, faviconPreview }: Brand
                 <div className="flex-1 p-3 space-y-2.5 bg-card/70">
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-xl border bg-background/80 p-2 text-center">
-                      <div className="text-xs font-bold" style={{ color: `hsl(${formData.primary_color ? formData.primary_color : ''})` }}>128</div>
+                      <div className="text-xs font-bold" style={{ color: formData.primary_color }}>128</div>
                       <div className="text-[9px] text-muted-foreground">Tickets</div>
                     </div>
                     <div className="rounded-xl border bg-background/80 p-2 text-center">
