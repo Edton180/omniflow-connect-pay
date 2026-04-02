@@ -485,6 +485,43 @@ export default function Branding() {
                 </Card>
               </TabsContent>
 
+              {/* Email Branding */}
+              <TabsContent value="email" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Mail className="h-4 w-4" />E-mail Branding</CardTitle>
+                    <CardDescription>Como seus e-mails transacionais aparecerão para os clientes</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="border rounded-lg overflow-hidden">
+                      <div className="p-3 flex items-center gap-2" style={{ background: buildBrandGradient([formData.primary_color, formData.secondary_color, formData.accent_color]), color: getReadableForeground(formData.primary_color) }}>
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="" className="h-6 w-6 object-contain rounded" />
+                        ) : (
+                          <div className="h-6 w-6 rounded flex items-center justify-center text-[10px] font-bold" style={{ backgroundColor: "rgba(255,255,255,0.2)" }}>{formData.name?.charAt(0) || "O"}</div>
+                        )}
+                        <span className="text-xs font-medium">{formData.name || "OmniFlow"}</span>
+                      </div>
+                      <div className="p-4 bg-card space-y-2">
+                        <div className="text-sm font-semibold">Olá, Cliente! 👋</div>
+                        <div className="text-xs text-muted-foreground">Você recebeu uma nova atualização no ticket #1234. Confira os detalhes clicando abaixo.</div>
+                        <Button size="sm" className="text-xs" style={{ backgroundColor: formData.primary_color, color: getReadableForeground(formData.primary_color) }}>
+                          <Mail className="h-3 w-3 mr-1" /> Ver Mensagem
+                        </Button>
+                      </div>
+                      <div className="p-2 text-center border-t bg-muted/30">
+                        <span className="text-[9px] text-muted-foreground">{formData.name || "OmniFlow"} — Todos os direitos reservados</span>
+                      </div>
+                    </div>
+                    <Alert>
+                      <Sparkles className="h-4 w-4" />
+                      <AlertTitle>Preview automático</AlertTitle>
+                      <AlertDescription className="text-xs">As cores do e-mail são derivadas automaticamente da sua paleta de marca. Altere as cores na aba "Cores" para ver as mudanças refletidas aqui.</AlertDescription>
+                    </Alert>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
               {/* Favicon */}
               <TabsContent value="favicon" className="space-y-4">
                 <Card>
