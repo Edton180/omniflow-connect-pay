@@ -881,7 +881,25 @@ export default function LandingPageEditor() {
                       <CardContent className="space-y-2">
                         <Input placeholder="Título" value={formData[`feature_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_title`, e.target.value)} />
                         <Input placeholder="Descrição" value={formData[`feature_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_description`, e.target.value)} />
-                        <Input placeholder="Ícone (ex: MessageSquare, Users, BarChart)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                        <div className="space-y-1">
+                          <Input placeholder="Ícone (ex: MessageSquare, Users, BarChart)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                          <div className="flex flex-wrap gap-1">
+                            {ICON_SUGGESTIONS.slice(0, 12).map(icon => {
+                              const IconComp = (LucideIcons as any)[icon];
+                              return IconComp ? (
+                                <button
+                                  key={icon}
+                                  type="button"
+                                  title={icon}
+                                  className={`p-1 rounded border transition-colors ${formData[`feature_${n}_icon` as keyof typeof formData] === icon ? "border-primary bg-primary/10" : "hover:border-primary/40"}`}
+                                  onClick={() => updateField(`feature_${n}_icon`, icon)}
+                                >
+                                  <IconComp className="h-3.5 w-3.5" />
+                                </button>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
                       </CardContent>
                     </Card>
                   ))}
