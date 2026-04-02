@@ -690,7 +690,7 @@ export default function TicketDetail() {
       const { data: queuesData } = await supabase
         .from("queues")
         .select("id, name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
         .eq("is_active", true)
         .order("name");
 
