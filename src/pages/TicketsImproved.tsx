@@ -352,8 +352,8 @@ export default function TicketsImproved() {
 
   const fetchTenantConfig = async () => {
     try {
-      // Use effectiveTenantId from useAuth which handles SuperAdmin fallback
-      const tenantIdToUse = profile?.tenant_id || effectiveTenantId;
+      // Use effectiveTenantId from useTenantAccess which handles SuperAdmin fallback
+      const tenantIdToUse = profile?.tenant_id || tenantId;
       if (!tenantIdToUse) return;
       
       const { data, error } = await supabase
