@@ -354,15 +354,6 @@ export default function SuperAdminAIConfig() {
                   );
                 })}
               </CardContent>
-            </Card>
-                          <p className="text-sm text-muted-foreground">{model.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
           </TabsContent>
 
           {/* Channel × AI Mapping Tab */}
