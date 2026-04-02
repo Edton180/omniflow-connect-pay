@@ -89,32 +89,48 @@ export function useGlobalTheme() {
     if (!activeTheme) return;
 
     const root = document.documentElement;
-    const primaryHSL = hexToHslString(activeTheme.primary_color);
-    const secondaryHSL = hexToHslString(activeTheme.secondary_color);
+    const overrides = (activeTheme as any).css_overrides as Record<string, any> | null;
+    const isDarkMode = document.documentElement.classList.contains("dark");
+    const darkMode = overrides?.dark_mode || {};
+
+    // Use dark mode colors if in dark mode and dark colors are defined
+    const pColor = isDarkMode && darkMode.primary_color ? darkMode.primary_color : activeTheme.primary_color;
+    const sColor = isDarkMode && darkMode.secondary_color ? darkMode.secondary_color : activeTheme.secondary_color;
+    const aColor = isDarkMode && darkMode.accent_color ? darkMode.accent_color : activeTheme.accent_color;
+    const bgGrad = isDarkMode && darkMode.background_gradient ? darkMode.background_gradient : activeTheme.background_gradient;
+
+    const primaryHSL = hexToHslString(pColor);
+    const secondaryHSL = hexToHslString(sColor);
 
     root.style.setProperty("--primary", primaryHSL);
     root.style.setProperty("--secondary", secondaryHSL);
-    root.style.setProperty("--primary-light", shiftHexLightness(activeTheme.primary_color, 10));
-    root.style.setProperty("--secondary-light", shiftHexLightness(activeTheme.secondary_color, 10));
+    root.style.setProperty("--primary-light", shiftHexLightness(pColor, 10));
+    root.style.setProperty("--secondary-light", shiftHexLightness(sColor, 10));
     root.style.setProperty("--ring", primaryHSL);
     root.style.setProperty("--sidebar-primary", primaryHSL);
     root.style.setProperty("--sidebar-ring", primaryHSL);
 
-    if (activeTheme.accent_color) {
-      root.style.setProperty("--accent", hexToHslString(activeTheme.accent_color));
-      root.style.setProperty("--accent-light", shiftHexLightness(activeTheme.accent_color, 8));
+    if (aColor) {
+      root.style.setProperty("--accent", hexToHslString(aColor));
+      root.style.setProperty("--accent-light", shiftHexLightness(aColor, 8));
     }
 
     root.style.setProperty(
       "--gradient-primary",
-      activeTheme.background_gradient || buildBrandGradient([activeTheme.primary_color, activeTheme.secondary_color, activeTheme.accent_color]),
+      bgGrad || buildBrandGradient([pColor, sColor, aColor]),
     );
     root.style.setProperty(
       "--gradient-hero",
-      `linear-gradient(180deg, hsl(var(--background)), ${hexToHsla(activeTheme.primary_color, 0.14)} 54%, ${hexToHsla(activeTheme.secondary_color, 0.1)} 100%)`,
+      `linear-gradient(180deg, hsl(var(--background)), ${hexToHsla(pColor, 0.14)} 54%, ${hexToHsla(sColor, 0.1)} 100%)`,
     );
-    root.style.setProperty("--shadow-glow", `0 0 40px ${hexToHsla(activeTheme.primary_color, 0.34)}`);
-    root.style.setProperty("--shadow-md", `0 12px 34px -14px ${hexToHsla(activeTheme.primary_color, 0.28)}`);
+    root.style.setProperty("--shadow-glow", `0 0 40px ${hexToHsla(pColor, 0.34)}`);
+    root.style.setProperty("--shadow-md", `0 12px 34px -14px ${hexToHsla(pColor, 0.28)}`);
+
+    // Handle effects enabled state from theme config
+    if (overrides && overrides.effects_enabled === false) {
+      setEffectsEnabled(false);
+      localStorage.setItem("theme-effects-enabled", "false");
+    }
 
     Array.from(document.body.classList)
       .filter((className) => className.startsWith("theme-"))
