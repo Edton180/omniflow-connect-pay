@@ -114,6 +114,74 @@ function BannerCarousel({ banners, rotationSpeed = 5 }: { banners: { image_url?:
   );
 }
 
+// Animated counter component
+function AnimatedCounter({ value, label, color }: { value: string; label: string; color: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [display, setDisplay] = useState("0");
+  const [hasAnimated, setHasAnimated] = useState(false);
+
+  useEffect(() => {
+    if (!ref.current || hasAnimated) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHasAnimated(true);
+          const numericPart = value.replace(/[^0-9.]/g, "");
+          const suffix = value.replace(/[0-9.]/g, "");
+          const target = parseFloat(numericPart);
+          if (isNaN(target)) { setDisplay(value); return; }
+          const duration = 1500;
+          const start = performance.now();
+          const animate = (now: number) => {
+            const elapsed = now - start;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = Math.floor(target * eased);
+            setDisplay(`${current}${suffix}`);
+            if (progress < 1) requestAnimationFrame(animate);
+            else setDisplay(value);
+          };
+          requestAnimationFrame(animate);
+        }
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [value, hasAnimated]);
+
+  return (
+    <Card ref={ref} className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-primary/5 to-transparent">
+      <div className={`text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r ${color} mb-2 sm:mb-3`}>
+        {display}
+      </div>
+      <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{label}</div>
+    </Card>
+  );
+}
+
+// Scroll to top button
+function ScrollToTop() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setVisible(window.scrollY > 400);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <button
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      className="fixed bottom-20 right-6 z-[9997] w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-110 transition-all duration-300 flex items-center justify-center animate-fade-in"
+      title="Voltar ao topo"
+    >
+      <ArrowUp className="h-5 w-5" />
+    </button>
+  );
+}
 const Index = () => {
   const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
