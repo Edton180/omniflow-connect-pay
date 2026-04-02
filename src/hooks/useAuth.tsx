@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import type { User, Session } from '@supabase/supabase-js';
 
 export type UserRole = 'super_admin' | 'tenant_admin' | 'manager' | 'agent' | 'user';
+
+const SUPER_ADMIN_TENANT_KEY = 'omniflow_sa_tenant';
 
 export interface UserProfile {
   id: string;
