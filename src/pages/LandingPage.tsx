@@ -305,6 +305,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
+      <ScrollToTop />
       {/* Language Selector - Fixed Position */}
       <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-50">
         <LanguageSelector variant="outline" />
