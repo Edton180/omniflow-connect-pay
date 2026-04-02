@@ -681,7 +681,7 @@ export default function TicketDetail() {
       const { data: agentsData } = await supabase
         .from("profiles")
         .select("id, full_name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
         .order("full_name");
 
       if (agentsData) setAgents(agentsData);
