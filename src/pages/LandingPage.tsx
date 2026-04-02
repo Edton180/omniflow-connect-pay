@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare } from "lucide-react";
+import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare, ArrowUp } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
