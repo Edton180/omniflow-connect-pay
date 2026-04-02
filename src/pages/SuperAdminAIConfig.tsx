@@ -281,8 +281,8 @@ export default function SuperAdminAIConfig() {
           <TabsContent value="models" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Modelos Disponíveis</CardTitle>
-                <CardDescription>Todos os modelos acessíveis via Lovable AI Gateway</CardDescription>
+                <CardTitle>Modelos Lovable AI Gateway</CardTitle>
+                <CardDescription>Modelos acessíveis sem API key externa</CardDescription>
               </CardHeader>
               <CardContent>
                 {modelTiers.map(tier => (
@@ -303,11 +303,58 @@ export default function SuperAdminAIConfig() {
                         >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <h4 className="font-semibold">{model.name}</h4>
+                              <h4 className="font-semibold">🌟 {model.name}</h4>
                               <p className="text-xs text-muted-foreground">{model.provider}</p>
                             </div>
                             {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
                           </div>
+                          <p className="text-sm text-muted-foreground">{model.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Modelos de Provedores Externos</CardTitle>
+                <CardDescription>Disponíveis quando o tenant configura sua própria API Key</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {["openai", "xai", "anthropic", "google", "deepseek", "mistral", "cohere", "groq"].map(providerKey => {
+                  const models = externalProviderModels.filter(m => m.providerKey === providerKey);
+                  if (models.length === 0) return null;
+                  const providerName = models[0].provider;
+                  return (
+                    <div key={providerKey} className="mb-6">
+                      <h3 className="font-semibold mb-3">{providerName}</h3>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {models.map(model => (
+                          <div 
+                            key={model.id} 
+                            className={`p-4 border rounded-lg transition-all cursor-pointer ${
+                              localConfig.defaultModel === model.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/50'
+                            }`}
+                            onClick={() => setLocalConfig({...localConfig, defaultModel: model.id})}
+                          >
+                            <div className="flex items-start justify-between mb-1">
+                              <div>
+                                <h4 className="font-semibold">{model.name}</h4>
+                                <p className="text-xs text-muted-foreground">{model.provider} • Requer API Key</p>
+                              </div>
+                              {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
+                            </div>
+                            <p className="text-sm text-muted-foreground">{model.description}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
                           <p className="text-sm text-muted-foreground">{model.description}</p>
                         </div>
                       ))}
