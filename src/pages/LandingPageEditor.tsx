@@ -849,6 +849,19 @@ export default function LandingPageEditor() {
 
                 <TabsContent value="content" className="space-y-4">
                   <Card>
+                    <CardHeader><CardTitle>Direções Prontas</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {LANDING_PRESETS.map((preset) => (
+                          <button key={preset.name} type="button" className="rounded-2xl border p-3 text-left transition hover:border-primary/40 hover:shadow-sm" onClick={() => setFormData((prev) => ({ ...prev, ...preset }))}>
+                            <div className="mb-2 text-sm font-semibold">{preset.name}</div>
+                            <div className="h-6 rounded-xl" style={{ background: buildBrandGradient([preset.primary_color, preset.secondary_color, preset.accent_color]) }} />
+                          </button>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
                     <CardHeader><CardTitle>Hero</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
                       <div>
