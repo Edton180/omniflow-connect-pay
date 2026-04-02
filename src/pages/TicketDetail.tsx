@@ -67,12 +67,13 @@ export default function TicketDetail() {
 
   const fetchTenantConfig = async () => {
     try {
-      if (!profile?.tenant_id) return;
+      const tid = effectiveTenantId || profile?.tenant_id;
+      if (!tid) return;
       
       const { data, error } = await supabase
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
-        .eq("id", profile.tenant_id)
+        .eq("id", tid)
         .single();
       
       if (error) throw error;
