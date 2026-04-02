@@ -20,9 +20,12 @@ const TENANT_SELECTION_KEY = 'omniflow_selected_tenant';
  * Hook para gerenciar acesso a tenants de forma consistente
  * Super Admin pode acessar qualquer tenant selecionando-o
  * Usuários normais só veem seu próprio tenant
+ * 
+ * Uses effectiveTenantId from useAuth as the source of truth,
+ * ensuring SuperAdmin always has a tenant context.
  */
 export function useTenantAccess(): TenantAccessState {
-  const { user, roles, isSuperAdmin } = useAuth();
+  const { user, roles, isSuperAdmin, effectiveTenantId, setSelectedTenantId: setAuthTenantId } = useAuth();
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
   const [selectedTenantId, setSelectedTenantIdState] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -30,12 +33,17 @@ export function useTenantAccess(): TenantAccessState {
   // Tenant do usuário normal (da role)
   const userTenantId = roles.find(r => r.tenant_id)?.tenant_id || null;
 
-  // Tenant efetivo (Super Admin pode escolher, usuário normal usa o próprio)
-  const effectiveTenantId = isSuperAdmin ? selectedTenantId : userTenantId;
+  // Tenant efetivo - ALWAYS use effectiveTenantId from useAuth for consistency
+  const resolvedTenantId = isSuperAdmin 
+    ? (selectedTenantId || effectiveTenantId) 
+    : (userTenantId || effectiveTenantId);
 
-  // Persist tenant selection for Super Admin
+  // Persist tenant selection for Super Admin and sync with useAuth
   const setSelectedTenantId = useCallback((id: string) => {
     setSelectedTenantIdState(id);
+    if (isSuperAdmin && setAuthTenantId) {
+      setAuthTenantId(id);
+    }
     if (id) {
       try {
         localStorage.setItem(TENANT_SELECTION_KEY, id);
@@ -43,7 +51,7 @@ export function useTenantAccess(): TenantAccessState {
         // Ignore localStorage errors
       }
     }
-  }, []);
+  }, [isSuperAdmin, setAuthTenantId]);
 
   const loadTenants = useCallback(async () => {
     if (!isSuperAdmin) {
@@ -68,16 +76,19 @@ export function useTenantAccess(): TenantAccessState {
       if (validSavedTenant) {
         setSelectedTenantIdState(savedTenantId!);
       } else if (!selectedTenantId && data && data.length > 0) {
-        // If no valid saved tenant, select the first one
-        setSelectedTenantIdState(data[0].id);
-        localStorage.setItem(TENANT_SELECTION_KEY, data[0].id);
+        // Use effectiveTenantId from useAuth if available, otherwise first tenant
+        const defaultId = effectiveTenantId && data.find(t => t.id === effectiveTenantId)
+          ? effectiveTenantId
+          : data[0].id;
+        setSelectedTenantIdState(defaultId);
+        localStorage.setItem(TENANT_SELECTION_KEY, defaultId);
       }
     } catch (error) {
       console.error("Error loading tenants:", error);
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdmin, selectedTenantId]);
+  }, [isSuperAdmin, selectedTenantId, effectiveTenantId]);
 
   useEffect(() => {
     if (user) {
@@ -90,12 +101,12 @@ export function useTenantAccess(): TenantAccessState {
   }, [user, isSuperAdmin, loadTenants]);
 
   return {
-    tenantId: effectiveTenantId,
+    tenantId: resolvedTenantId,
     tenants,
     selectedTenantId,
     loading,
     isSuperAdmin,
-    hasAccess: isSuperAdmin || !!userTenantId,
+    hasAccess: isSuperAdmin || !!userTenantId || !!effectiveTenantId,
     setSelectedTenantId,
     refreshTenants: loadTenants,
   };

@@ -1,9 +1,9 @@
 /**
  * Robust Signup User Edge Function
- * OmniFlow v8.9.2
+ * OmniFlow v9.5
  * 
  * Handles atomic user creation with automatic super_admin assignment
- * for the first user after system reset.
+ * and master tenant creation for the first user.
  */
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
@@ -39,10 +39,7 @@ serve(async (req) => {
     // Validate required fields
     if (!email || !password) {
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: 'Email and password are required' 
-        }),
+        JSON.stringify({ success: false, error: 'Email and password are required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -51,10 +48,7 @@ serve(async (req) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: 'Invalid email format' 
-        }),
+        JSON.stringify({ success: false, error: 'Invalid email format' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -62,10 +56,7 @@ serve(async (req) => {
     // Validate password length
     if (password.length < 6) {
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: 'Password must be at least 6 characters' 
-        }),
+        JSON.stringify({ success: false, error: 'Password must be at least 6 characters' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -77,10 +68,7 @@ serve(async (req) => {
     if (userExists) {
       console.log('⚠️ User already exists:', email);
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: 'User with this email already exists' 
-        }),
+        JSON.stringify({ success: false, error: 'User with this email already exists' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -112,20 +100,14 @@ serve(async (req) => {
     if (authError) {
       console.error('❌ Auth user creation failed:', authError);
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: authError.message 
-        }),
+        JSON.stringify({ success: false, error: authError.message }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     if (!authData.user) {
       return new Response(
-        JSON.stringify({ 
-          success: false, 
-          error: 'Failed to create user' 
-        }),
+        JSON.stringify({ success: false, error: 'Failed to create user' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -133,52 +115,86 @@ serve(async (req) => {
     const userId = authData.user.id;
     console.log('✅ Auth user created:', userId);
 
-    // Create profile (trigger should also handle this, but we ensure it)
+    let masterTenantId: string | null = null;
+
+    // If first user (super_admin), auto-create a master tenant
+    if (shouldBecomeSuperAdmin) {
+      console.log('🏢 Creating master tenant for super admin...');
+      
+      // Check if a master tenant already exists
+      const { data: existingMaster } = await supabaseAdmin
+        .from('tenants')
+        .select('id')
+        .eq('slug', 'master-admin')
+        .maybeSingle();
+
+      if (existingMaster) {
+        masterTenantId = existingMaster.id;
+        console.log('✅ Master tenant already exists:', masterTenantId);
+      } else {
+        const { data: newTenant, error: tenantError } = await supabaseAdmin
+          .from('tenants')
+          .insert({
+            name: 'Empresa Master',
+            slug: 'master-admin',
+            is_active: true,
+            subscription_status: 'active',
+            max_users: 999,
+            expiry_date: new Date(Date.now() + 365 * 10 * 24 * 60 * 60 * 1000).toISOString(), // 10 years
+          })
+          .select('id')
+          .single();
+
+        if (tenantError) {
+          console.error('⚠️ Master tenant creation error:', tenantError);
+        } else {
+          masterTenantId = newTenant.id;
+          console.log('✅ Master tenant created:', masterTenantId);
+        }
+      }
+    }
+
+    // Create profile
     const { error: profileError } = await supabaseAdmin
       .from('profiles')
       .upsert({
         id: userId,
         full_name: full_name || email.split('@')[0],
         email: email,
-        tenant_id: null,
+        tenant_id: masterTenantId, // Super admin gets the master tenant
       }, { 
         onConflict: 'id' 
       });
 
     if (profileError) {
       console.error('⚠️ Profile creation error (non-fatal):', profileError);
-      // Don't fail - profile might be created by trigger
     } else {
       console.log('✅ Profile created/updated');
     }
 
-    // Assign role - super_admin if first user, otherwise no role (pending)
-    const roleToAssign = shouldBecomeSuperAdmin ? 'super_admin' : null;
-    
-    if (roleToAssign) {
-      // First, remove any existing roles for this user (cleanup)
+    // Assign role
+    if (shouldBecomeSuperAdmin) {
+      // Clean up and assign super_admin
       await supabaseAdmin
         .from('user_roles')
         .delete()
         .eq('user_id', userId);
 
-      // Then insert the new role
       const { error: roleError } = await supabaseAdmin
         .from('user_roles')
         .insert({
           user_id: userId,
-          role: roleToAssign,
-          tenant_id: null, // super_admin has no tenant
+          role: 'super_admin',
+          tenant_id: null, // super_admin has global access via null tenant
         });
 
       if (roleError) {
         console.error('⚠️ Role assignment error:', roleError);
-        // Try ON CONFLICT approach
         const { error: upsertError } = await supabaseAdmin
           .from('user_roles')
           .upsert({
             user_id: userId,
-            role: roleToAssign,
+            role: 'super_admin',
             tenant_id: null,
           }, {
             onConflict: 'user_id,role'
@@ -190,7 +206,24 @@ serve(async (req) => {
           console.log('✅ Role assigned via upsert');
         }
       } else {
-        console.log('✅ Role assigned:', roleToAssign);
+        console.log('✅ Role assigned: super_admin');
+      }
+
+      // Also add tenant_admin role for master tenant so SA can operate as a company
+      if (masterTenantId) {
+        const { error: tenantRoleError } = await supabaseAdmin
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            role: 'tenant_admin',
+            tenant_id: masterTenantId,
+          });
+        
+        if (tenantRoleError) {
+          console.error('⚠️ Tenant admin role error (non-fatal):', tenantRoleError);
+        } else {
+          console.log('✅ Also assigned tenant_admin for master tenant');
+        }
       }
     }
 
@@ -202,12 +235,12 @@ serve(async (req) => {
 
     if (signInError) {
       console.error('⚠️ Auto sign-in failed:', signInError);
-      // User was created but auto-login failed - still success
       return new Response(
         JSON.stringify({ 
           success: true, 
           user_id: userId,
           is_super_admin: shouldBecomeSuperAdmin,
+          master_tenant_id: masterTenantId,
           message: 'User created. Please login manually.',
           session: null
         }),
@@ -222,8 +255,9 @@ serve(async (req) => {
         success: true, 
         user_id: userId,
         is_super_admin: shouldBecomeSuperAdmin,
+        master_tenant_id: masterTenantId,
         message: shouldBecomeSuperAdmin 
-          ? 'Welcome! You are the first user and have been assigned Super Admin role.' 
+          ? 'Welcome! You are the Super Admin with your own Master company.' 
           : 'Account created successfully.',
         session: signInData.session,
         user: signInData.user
@@ -234,10 +268,7 @@ serve(async (req) => {
   } catch (error: any) {
     console.error('❌ Signup function error:', error);
     return new Response(
-      JSON.stringify({ 
-        success: false, 
-        error: error.message || 'An unexpected error occurred' 
-      }),
+      JSON.stringify({ success: false, error: error.message || 'An unexpected error occurred' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
