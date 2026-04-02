@@ -471,28 +471,13 @@ const Index = () => {
         </>
       )}
 
-      {/* Stats Section - Responsive Grid */}
+      {/* Stats Section - Animated Counters */}
       <section className="py-12 sm:py-16 md:py-20 bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 md:gap-8 max-w-5xl mx-auto">
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-primary/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary mb-2 sm:mb-3">
-                {settings.stats_1_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_1_label}</div>
-            </Card>
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-secondary/50 transition-all duration-300 bg-gradient-to-br from-secondary/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-secondary to-accent mb-2 sm:mb-3">
-                {settings.stats_2_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_2_label}</div>
-            </Card>
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-accent/50 transition-all duration-300 bg-gradient-to-br from-accent/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-accent to-primary mb-2 sm:mb-3">
-                {settings.stats_3_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_3_label}</div>
-            </Card>
+            <AnimatedCounter value={settings.stats_1_value} label={settings.stats_1_label} color="from-primary to-secondary" />
+            <AnimatedCounter value={settings.stats_2_value} label={settings.stats_2_label} color="from-secondary to-accent" />
+            <AnimatedCounter value={settings.stats_3_value} label={settings.stats_3_label} color="from-accent to-primary" />
           </div>
         </div>
       </section>
