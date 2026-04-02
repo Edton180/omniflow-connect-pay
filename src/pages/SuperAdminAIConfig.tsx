@@ -380,8 +380,8 @@ export default function SuperAdminAIConfig() {
                           <p className="font-medium">{channel.label}</p>
                           <p className="text-xs text-muted-foreground">
                             {currentModel
-                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || currentModel}`
-                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name})`
+                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || externalProviderModels.find(m => m.id === currentModel)?.name || currentModel}`
+                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name || externalProviderModels.find(m => m.id === localConfig.defaultModel)?.name})`
                             }
                           </p>
                         </div>
