@@ -134,7 +134,17 @@ export default function ManualPaymentProof() {
         .eq('id', session.user.id)
         .single();
 
-      if (!profile?.tenant_id) {
+      // Get tenant_id with fallback for super admins
+      let tenantIdForUpload = profile?.tenant_id;
+      if (!tenantIdForUpload) {
+        const { data: roleData } = await supabase.from('user_roles').select('tenant_id').eq('user_id', profile?.id || '').not('tenant_id', 'is', null).limit(1).maybeSingle();
+        tenantIdForUpload = roleData?.tenant_id;
+      }
+      if (!tenantIdForUpload) {
+        const { data: firstTenant } = await supabase.from('tenants').select('id').eq('is_active', true).limit(1).maybeSingle();
+        tenantIdForUpload = firstTenant?.id;
+      }
+      if (!tenantIdForUpload) {
         toast.error('Tenant não encontrado. Entre em contato com o suporte.');
         return;
       }
@@ -142,7 +152,7 @@ export default function ManualPaymentProof() {
       // Upload file to storage
       const fileExt = file.name.split('.').pop();
       const fileName = `${invoiceId}_${Date.now()}.${fileExt}`;
-      const filePath = `payment-proofs/${profile.tenant_id}/${fileName}`;
+      const filePath = `payment-proofs/${tenantIdForUpload}/${fileName}`;
 
       const { error: uploadError, data: uploadData } = await supabase.storage
         .from('ticket-media')
