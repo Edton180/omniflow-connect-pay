@@ -54,6 +54,13 @@ const KNOWN_DB_COLUMNS = [
   "custom_webchat_script", "support_chat_mode",
 ];
 
+const ICON_SUGGESTIONS = [
+  "MessageSquare", "Users", "BarChart", "Bot", "Zap", "Shield", "Globe", "Mail",
+  "Phone", "Video", "Calendar", "Clock", "Star", "Heart", "TrendingUp", "Settings",
+  "Lock", "Headphones", "Layers", "Database", "Cloud", "Cpu", "Wifi", "Rocket",
+  "Target", "Award", "CheckCircle", "FileText", "Briefcase", "ShoppingCart",
+];
+
 const LANDING_PRESETS = [
   {
     name: "SaaS Growth",
@@ -76,6 +83,50 @@ const LANDING_PRESETS = [
     primary_color: "#1E293B",
     secondary_color: "#475569",
     accent_color: "#F59E0B",
+  },
+  {
+    name: "Health & Wellness",
+    hero_title: "Cuide dos seus clientes com atendimento humanizado e eficiente",
+    hero_subtitle: "Plataforma completa para clínicas, consultórios e empresas de saúde.",
+    hero_cta_text: "Começar gratuitamente",
+    cta_title: "Transforme a experiência dos seus pacientes",
+    cta_subtitle: "Atendimento multicanal que transmite cuidado e profissionalismo.",
+    primary_color: "#059669",
+    secondary_color: "#10B981",
+    accent_color: "#6366F1",
+  },
+  {
+    name: "E-commerce Pro",
+    hero_title: "Venda mais com atendimento rápido e personalizado",
+    hero_subtitle: "Integre seu suporte ao cliente com CRM, IA e automações de vendas.",
+    hero_cta_text: "Testar 14 dias grátis",
+    cta_title: "Seus clientes merecem respostas instantâneas",
+    cta_subtitle: "Reduza abandono de carrinho com suporte proativo em todos os canais.",
+    primary_color: "#DC2626",
+    secondary_color: "#F97316",
+    accent_color: "#0EA5E9",
+  },
+  {
+    name: "Corporate Trust",
+    hero_title: "A plataforma de atendimento que grandes empresas confiam",
+    hero_subtitle: "Segurança enterprise, compliance total e escalabilidade ilimitada.",
+    hero_cta_text: "Solicitar proposta",
+    cta_title: "Garanta conformidade e excelência operacional",
+    cta_subtitle: "SLA garantido, dados protegidos e suporte dedicado 24/7.",
+    primary_color: "#1E40AF",
+    secondary_color: "#3B82F6",
+    accent_color: "#EAB308",
+  },
+  {
+    name: "Startup Minimal",
+    hero_title: "Atendimento simples, poderoso e que escala com você",
+    hero_subtitle: "Do primeiro cliente aos milhares — sem complicação.",
+    hero_cta_text: "Criar conta grátis",
+    cta_title: "Pronto para escalar seu atendimento?",
+    cta_subtitle: "Setup em 5 minutos, sem cartão de crédito.",
+    primary_color: "#7C3AED",
+    secondary_color: "#A78BFA",
+    accent_color: "#F472B6",
   },
 ];
 
