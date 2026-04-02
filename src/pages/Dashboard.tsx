@@ -22,7 +22,7 @@ import {
 } from "recharts";
 
 const Dashboard = () => {
-  const { user, loading, isSuperAdmin, session } = useAuth();
+  const { user, loading, isSuperAdmin, session, effectiveTenantId } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [refreshing, setRefreshing] = useState(false);
