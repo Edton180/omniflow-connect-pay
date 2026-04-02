@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import type { User, Session } from '@supabase/supabase-js';
 
 export type UserRole = 'super_admin' | 'tenant_admin' | 'manager' | 'agent' | 'user';
+
+const SUPER_ADMIN_TENANT_KEY = 'omniflow_sa_tenant';
 
 export interface UserProfile {
   id: string;
@@ -22,6 +24,9 @@ export const useAuth = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<{ role: string; tenant_id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [superAdminTenantId, setSuperAdminTenantId] = useState<string | null>(() => {
+    try { return localStorage.getItem(SUPER_ADMIN_TENANT_KEY); } catch { return null; }
+  });
   
   // Refs to prevent race conditions
   const mountedRef = useRef(true);
@@ -346,6 +351,49 @@ export const useAuth = () => {
 
   const isSuperAdmin = hasRole('super_admin');
 
+  // Auto-resolve tenant for super admin
+  useEffect(() => {
+    if (!isSuperAdmin || !user) return;
+    // If we already have a cached tenant, validate it
+    const loadSuperAdminTenant = async () => {
+      try {
+        const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
+        if (saved) {
+          const { data: exists } = await supabase
+            .from('tenants').select('id').eq('id', saved).eq('is_active', true).maybeSingle();
+          if (exists) {
+            setSuperAdminTenantId(saved);
+            return;
+          }
+        }
+        // Fallback: pick first active tenant
+        const { data: first } = await supabase
+          .from('tenants').select('id').eq('is_active', true).order('name').limit(1).maybeSingle();
+        if (first) {
+          setSuperAdminTenantId(first.id);
+          try { localStorage.setItem(SUPER_ADMIN_TENANT_KEY, first.id); } catch {}
+        }
+      } catch (e) {
+        logger.warn('Error loading super admin tenant:', e);
+      }
+    };
+    loadSuperAdminTenant();
+  }, [isSuperAdmin, user]);
+
+  // effectiveTenantId: for super admin use selected tenant, for regular users use profile tenant
+  const effectiveTenantId = useMemo(() => {
+    if (isSuperAdmin) return superAdminTenantId;
+    // Regular user: check profile first, then roles
+    if (profile?.tenant_id) return profile.tenant_id;
+    const roleTenant = roles.find(r => r.tenant_id)?.tenant_id;
+    return roleTenant || null;
+  }, [isSuperAdmin, superAdminTenantId, profile?.tenant_id, roles]);
+
+  const setSelectedTenantId = useCallback((id: string) => {
+    setSuperAdminTenantId(id);
+    try { localStorage.setItem(SUPER_ADMIN_TENANT_KEY, id); } catch {}
+  }, []);
+
   const refetchProfile = useCallback(() => {
     if (user) {
       return fetchProfile(user.id);
@@ -365,5 +413,7 @@ export const useAuth = () => {
     hasRole,
     isSuperAdmin,
     refetchProfile,
+    effectiveTenantId,
+    setSelectedTenantId,
   };
 };

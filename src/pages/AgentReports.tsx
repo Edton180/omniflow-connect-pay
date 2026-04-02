@@ -29,7 +29,7 @@ type PeriodFilter = "7days" | "30days" | "90days" | "all";
 
 export default function AgentReports() {
   const [period, setPeriod] = useState<PeriodFilter>("30days");
-  const { profile, isSuperAdmin } = useAuth();
+  const { profile, isSuperAdmin, effectiveTenantId } = useAuth();
 
   const getPeriodDays = (p: PeriodFilter) => {
     switch (p) {
@@ -51,7 +51,7 @@ export default function AgentReports() {
 
   // Buscar tickets por status para gráfico
   const { data: ticketStats } = useQuery({
-    queryKey: ["ticket-stats", period, profile?.tenant_id],
+    queryKey: ["ticket-stats", period, effectiveTenantId],
     queryFn: async () => {
       const days = getPeriodDays(period);
       const startDate = new Date();
@@ -61,8 +61,8 @@ export default function AgentReports() {
         .from("tickets")
         .select("status, assigned_to, created_at");
       
-      if (profile?.tenant_id) {
-        query = query.eq("tenant_id", profile.tenant_id);
+      if (effectiveTenantId) {
+        query = query.eq("tenant_id", effectiveTenantId);
       }
 
       query = query.gte("created_at", startDate.toISOString());

@@ -40,7 +40,7 @@ export default function TicketDetail() {
   // z-index relative para ficar acima dos efeitos de tema
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, effectiveTenantId } = useAuth();
   const [ticket, setTicket] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,12 +67,13 @@ export default function TicketDetail() {
 
   const fetchTenantConfig = async () => {
     try {
-      if (!profile?.tenant_id) return;
+      const tid = effectiveTenantId || profile?.tenant_id;
+      if (!tid) return;
       
       const { data, error } = await supabase
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
-        .eq("id", profile.tenant_id)
+        .eq("id", tid)
         .single();
       
       if (error) throw error;
@@ -680,7 +681,7 @@ export default function TicketDetail() {
       const { data: agentsData } = await supabase
         .from("profiles")
         .select("id, full_name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
         .order("full_name");
 
       if (agentsData) setAgents(agentsData);
@@ -689,7 +690,7 @@ export default function TicketDetail() {
       const { data: queuesData } = await supabase
         .from("queues")
         .select("id, name")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
         .eq("is_active", true)
         .order("name");
 
@@ -796,7 +797,7 @@ export default function TicketDetail() {
               {profile?.tenant_id && user && (
                 <AITakeoverButton
                   ticketId={ticket.id}
-                  tenantId={profile.tenant_id}
+                  tenantId={effectiveTenantId || profile?.tenant_id || ''}
                   userId={user.id}
                 />
               )}

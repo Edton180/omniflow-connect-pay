@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Loader2, FileText, Calendar, DollarSign, AlertCircle, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -28,36 +29,20 @@ export function InvoicesContent() {
   const [generatingCheckout, setGeneratingCheckout] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { effectiveTenantId } = useAuth();
 
   useEffect(() => {
-    loadInvoices();
-  }, []);
+    if (effectiveTenantId) loadInvoices();
+  }, [effectiveTenantId]);
 
   const loadInvoices = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("tenant_id")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (!profile?.tenant_id) {
-        toast({
-          title: "Erro",
-          description: "Tenant não encontrado",
-          variant: "destructive",
-        });
-        return;
-      }
+      if (!effectiveTenantId) return;
 
       const { data, error } = await supabase
         .from("invoices")
         .select("*")
-        .eq("tenant_id", profile.tenant_id)
+        .eq("tenant_id", effectiveTenantId)
         .order("due_date", { ascending: false });
 
       if (error) throw error;

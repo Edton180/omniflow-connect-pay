@@ -74,7 +74,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" |
 export default function BroadcastMessages() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile, isSuperAdmin } = useAuth();
+  const { user, profile, isSuperAdmin, effectiveTenantId } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -108,28 +108,7 @@ export default function BroadcastMessages() {
   const loadTenantAndData = async () => {
     setLoading(true);
     try {
-      let tid = profile?.tenant_id;
-      
-      if (!tid && !isSuperAdmin) {
-        const { data: userRole } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", user!.id)
-          .maybeSingle();
-        tid = userRole?.tenant_id || null;
-      }
-
-      // Super admin without tenant: load first available tenant
-      if (!tid && isSuperAdmin) {
-        const { data: firstTenant } = await supabase
-          .from("tenants")
-          .select("id")
-          .eq("is_active", true)
-          .order("name")
-          .limit(1)
-          .maybeSingle();
-        tid = firstTenant?.id || null;
-      }
+      let tid = effectiveTenantId;
 
       if (!tid) {
         toast({

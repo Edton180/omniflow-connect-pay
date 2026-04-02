@@ -22,7 +22,7 @@ import {
 } from "recharts";
 
 const Dashboard = () => {
-  const { user, loading, isSuperAdmin, session } = useAuth();
+  const { user, loading, isSuperAdmin, session, effectiveTenantId } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [refreshing, setRefreshing] = useState(false);
@@ -42,16 +42,14 @@ const Dashboard = () => {
   }, [user, loading, navigate]);
 
   useEffect(() => {
-    if (session?.user && !isSuperAdmin) {
+    if (session?.user && effectiveTenantId) {
       loadExtraData();
     }
-  }, [session, isSuperAdmin]);
+  }, [session, effectiveTenantId]);
 
   const loadExtraData = async () => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles").select("tenant_id").eq("user_id", session?.user?.id).maybeSingle();
-      const tid = userRole?.tenant_id;
+      const tid = effectiveTenantId;
       if (!tid) return;
 
       // Today messages
