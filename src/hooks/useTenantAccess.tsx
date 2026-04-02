@@ -30,8 +30,11 @@ export function useTenantAccess(): TenantAccessState {
   // Tenant do usuário normal (da role)
   const userTenantId = roles.find(r => r.tenant_id)?.tenant_id || null;
 
+  // Use the same tenant resolution as useAuth for consistency
+  const { effectiveTenantId: authTenantId } = useAuth();
+
   // Tenant efetivo (Super Admin pode escolher, usuário normal usa o próprio)
-  const effectiveTenantId = isSuperAdmin ? selectedTenantId : userTenantId;
+  const effectiveTenantId = isSuperAdmin ? (selectedTenantId || authTenantId) : userTenantId;
 
   // Persist tenant selection for Super Admin
   const setSelectedTenantId = useCallback((id: string) => {
