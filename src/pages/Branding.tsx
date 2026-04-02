@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor } from "lucide-react";
+import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor, RotateCcw, Mail, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandingPreview } from "@/components/branding/BrandingPreview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { buildBrandGradient } from "@/lib/color-utils";
+import { buildBrandGradient, getReadableForeground } from "@/lib/color-utils";
 
 type Mode = "tenant" | "super_admin";
 
@@ -36,6 +36,10 @@ const BRAND_KITS = [
   { name: "Forest Pro", p: "#0F766E", s: "#14B8A6", a: "#EAB308", login: "#ECFDF5" },
   { name: "Ruby Prime", p: "#BE123C", s: "#FB7185", a: "#7C3AED", login: "#FFF1F2" },
   { name: "Carbon Gold", p: "#1E293B", s: "#475569", a: "#F59E0B", login: "#F8FAFC" },
+  { name: "Ocean Deep", p: "#0369A1", s: "#0EA5E9", a: "#22D3EE", login: "#F0F9FF" },
+  { name: "Sunset Glow", p: "#EA580C", s: "#F97316", a: "#FBBF24", login: "#FFF7ED" },
+  { name: "Lavender", p: "#7C3AED", s: "#A78BFA", a: "#F472B6", login: "#FAF5FF" },
+  { name: "Midnight", p: "#0F172A", s: "#334155", a: "#38BDF8", login: "#F1F5F9" },
 ];
 
 export default function Branding() {
@@ -258,6 +262,20 @@ export default function Branding() {
               <Label htmlFor="import-config" className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 border rounded-md text-sm hover:bg-muted"><Upload className="h-4 w-4" />Importar</Label>
               <Input id="import-config" type="file" accept=".json" className="hidden" onChange={importConfig} />
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFormData({
+                  name: "OmniFlow", slogan: "", primary_color: "#8B5CF6", secondary_color: "#3B82F6",
+                  accent_color: "#F59E0B", custom_domain: "", favicon_url: "", login_bg_color: "#f8f9fa",
+                  login_welcome_text: "Bem-vindo! Faça login para continuar.", font_family: "", custom_css: "",
+                });
+                toast({ title: "Resetado", description: "Valores padrão restaurados" });
+              }}
+            >
+              <RotateCcw className="h-4 w-4 mr-1" />Reset
+            </Button>
             <Button variant="outline" size="icon" onClick={async () => { await signOut(); navigate("/"); }}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
@@ -275,11 +293,12 @@ export default function Branding() {
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Tabs defaultValue="branding" className="space-y-4">
-              <TabsList className="grid w-full grid-cols-3 md:grid-cols-6">
+              <TabsList className="grid w-full grid-cols-4 md:grid-cols-7">
                 <TabsTrigger value="branding" className="text-xs"><Palette className="w-3.5 h-3.5 mr-1" />Marca</TabsTrigger>
                 <TabsTrigger value="colors" className="text-xs"><Palette className="w-3.5 h-3.5 mr-1" />Cores</TabsTrigger>
                 <TabsTrigger value="login" className="text-xs"><Monitor className="w-3.5 h-3.5 mr-1" />Login</TabsTrigger>
                 <TabsTrigger value="typography" className="text-xs"><Type className="w-3.5 h-3.5 mr-1" />Fonte</TabsTrigger>
+                <TabsTrigger value="email" className="text-xs"><Mail className="w-3.5 h-3.5 mr-1" />E-mail</TabsTrigger>
                 <TabsTrigger value="favicon" className="text-xs"><Image className="w-3.5 h-3.5 mr-1" />Favicon</TabsTrigger>
                 <TabsTrigger value="domain" className="text-xs"><Globe className="w-3.5 h-3.5 mr-1" />Domínio</TabsTrigger>
               </TabsList>
@@ -462,6 +481,43 @@ export default function Branding() {
                       className="font-mono text-xs min-h-[120px]"
                     />
                     <p className="text-[10px] text-muted-foreground mt-1">⚠ Use com cuidado — CSS inválido pode quebrar a interface</p>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Email Branding */}
+              <TabsContent value="email" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Mail className="h-4 w-4" />E-mail Branding</CardTitle>
+                    <CardDescription>Como seus e-mails transacionais aparecerão para os clientes</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="border rounded-lg overflow-hidden">
+                      <div className="p-3 flex items-center gap-2" style={{ background: buildBrandGradient([formData.primary_color, formData.secondary_color, formData.accent_color]), color: getReadableForeground(formData.primary_color) }}>
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="" className="h-6 w-6 object-contain rounded" />
+                        ) : (
+                          <div className="h-6 w-6 rounded flex items-center justify-center text-[10px] font-bold" style={{ backgroundColor: "rgba(255,255,255,0.2)" }}>{formData.name?.charAt(0) || "O"}</div>
+                        )}
+                        <span className="text-xs font-medium">{formData.name || "OmniFlow"}</span>
+                      </div>
+                      <div className="p-4 bg-card space-y-2">
+                        <div className="text-sm font-semibold">Olá, Cliente! 👋</div>
+                        <div className="text-xs text-muted-foreground">Você recebeu uma nova atualização no ticket #1234. Confira os detalhes clicando abaixo.</div>
+                        <Button size="sm" className="text-xs" style={{ backgroundColor: formData.primary_color, color: getReadableForeground(formData.primary_color) }}>
+                          <Mail className="h-3 w-3 mr-1" /> Ver Mensagem
+                        </Button>
+                      </div>
+                      <div className="p-2 text-center border-t bg-muted/30">
+                        <span className="text-[9px] text-muted-foreground">{formData.name || "OmniFlow"} — Todos os direitos reservados</span>
+                      </div>
+                    </div>
+                    <Alert>
+                      <Sparkles className="h-4 w-4" />
+                      <AlertTitle>Preview automático</AlertTitle>
+                      <AlertDescription className="text-xs">As cores do e-mail são derivadas automaticamente da sua paleta de marca. Altere as cores na aba "Cores" para ver as mudanças refletidas aqui.</AlertDescription>
+                    </Alert>
                   </CardContent>
                 </Card>
               </TabsContent>

@@ -7,7 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image } from "lucide-react";
+import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
+import * as LucideIcons from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +55,13 @@ const KNOWN_DB_COLUMNS = [
   "custom_webchat_script", "support_chat_mode",
 ];
 
+const ICON_SUGGESTIONS = [
+  "MessageSquare", "Users", "BarChart", "Bot", "Zap", "Shield", "Globe", "Mail",
+  "Phone", "Video", "Calendar", "Clock", "Star", "Heart", "TrendingUp", "Settings",
+  "Lock", "Headphones", "Layers", "Database", "Cloud", "Cpu", "Wifi", "Rocket",
+  "Target", "Award", "CheckCircle", "FileText", "Briefcase", "ShoppingCart",
+];
+
 const LANDING_PRESETS = [
   {
     name: "SaaS Growth",
@@ -76,6 +84,50 @@ const LANDING_PRESETS = [
     primary_color: "#1E293B",
     secondary_color: "#475569",
     accent_color: "#F59E0B",
+  },
+  {
+    name: "Health & Wellness",
+    hero_title: "Cuide dos seus clientes com atendimento humanizado e eficiente",
+    hero_subtitle: "Plataforma completa para clínicas, consultórios e empresas de saúde.",
+    hero_cta_text: "Começar gratuitamente",
+    cta_title: "Transforme a experiência dos seus pacientes",
+    cta_subtitle: "Atendimento multicanal que transmite cuidado e profissionalismo.",
+    primary_color: "#059669",
+    secondary_color: "#10B981",
+    accent_color: "#6366F1",
+  },
+  {
+    name: "E-commerce Pro",
+    hero_title: "Venda mais com atendimento rápido e personalizado",
+    hero_subtitle: "Integre seu suporte ao cliente com CRM, IA e automações de vendas.",
+    hero_cta_text: "Testar 14 dias grátis",
+    cta_title: "Seus clientes merecem respostas instantâneas",
+    cta_subtitle: "Reduza abandono de carrinho com suporte proativo em todos os canais.",
+    primary_color: "#DC2626",
+    secondary_color: "#F97316",
+    accent_color: "#0EA5E9",
+  },
+  {
+    name: "Corporate Trust",
+    hero_title: "A plataforma de atendimento que grandes empresas confiam",
+    hero_subtitle: "Segurança enterprise, compliance total e escalabilidade ilimitada.",
+    hero_cta_text: "Solicitar proposta",
+    cta_title: "Garanta conformidade e excelência operacional",
+    cta_subtitle: "SLA garantido, dados protegidos e suporte dedicado 24/7.",
+    primary_color: "#1E40AF",
+    secondary_color: "#3B82F6",
+    accent_color: "#EAB308",
+  },
+  {
+    name: "Startup Minimal",
+    hero_title: "Atendimento simples, poderoso e que escala com você",
+    hero_subtitle: "Do primeiro cliente aos milhares — sem complicação.",
+    hero_cta_text: "Criar conta grátis",
+    cta_title: "Pronto para escalar seu atendimento?",
+    cta_subtitle: "Setup em 5 minutos, sem cartão de crédito.",
+    primary_color: "#7C3AED",
+    secondary_color: "#A78BFA",
+    accent_color: "#F472B6",
   },
 ];
 
@@ -436,7 +488,25 @@ export default function LandingPageEditor() {
                           <CardContent className="space-y-2">
                             <Input placeholder="Título" value={formData[`feature_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_title`, e.target.value)} />
                             <Input placeholder="Descrição" value={formData[`feature_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_description`, e.target.value)} />
-                            <Input placeholder="Ícone" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                            <div className="space-y-1">
+                              <Input placeholder="Ícone (ex: MessageSquare)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                              <div className="flex flex-wrap gap-1">
+                                {ICON_SUGGESTIONS.slice(0, 15).map(icon => {
+                                  const IconComp = (LucideIcons as any)[icon];
+                                  return IconComp ? (
+                                    <button
+                                      key={icon}
+                                      type="button"
+                                      title={icon}
+                                      className={`p-1 rounded border transition-colors ${formData[`feature_${n}_icon` as keyof typeof formData] === icon ? "border-primary bg-primary/10" : "hover:border-primary/40"}`}
+                                      onClick={() => updateField(`feature_${n}_icon`, icon)}
+                                    >
+                                      <IconComp className="h-3.5 w-3.5" />
+                                    </button>
+                                  ) : null;
+                                })}
+                              </div>
+                            </div>
                           </CardContent>
                         </Card>
                       ))}
@@ -516,9 +586,17 @@ export default function LandingPageEditor() {
                             <div key={i} className="space-y-2 p-3 border rounded-lg relative">
                               <div className="flex items-center justify-between">
                                 <Label className="font-medium">Banner {i + 1}</Label>
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}>
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                <div className="flex items-center gap-1">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === 0} onClick={() => { const u = [...banners]; [u[i - 1], u[i]] = [u[i], u[i - 1]]; setBanners(u); }}>
+                                    <ChevronUp className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === banners.length - 1} onClick={() => { const u = [...banners]; [u[i], u[i + 1]] = [u[i + 1], u[i]]; setBanners(u); }}>
+                                    <ChevronDown className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}>
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
                               <div className="flex gap-2">
                                 <Input
@@ -771,6 +849,19 @@ export default function LandingPageEditor() {
 
                 <TabsContent value="content" className="space-y-4">
                   <Card>
+                    <CardHeader><CardTitle>Direções Prontas</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {LANDING_PRESETS.map((preset) => (
+                          <button key={preset.name} type="button" className="rounded-2xl border p-3 text-left transition hover:border-primary/40 hover:shadow-sm" onClick={() => setFormData((prev) => ({ ...prev, ...preset }))}>
+                            <div className="mb-2 text-sm font-semibold">{preset.name}</div>
+                            <div className="h-6 rounded-xl" style={{ background: buildBrandGradient([preset.primary_color, preset.secondary_color, preset.accent_color]) }} />
+                          </button>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
                     <CardHeader><CardTitle>Hero</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
                       <div>
@@ -811,7 +902,25 @@ export default function LandingPageEditor() {
                       <CardContent className="space-y-2">
                         <Input placeholder="Título" value={formData[`feature_${n}_title` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_title`, e.target.value)} />
                         <Input placeholder="Descrição" value={formData[`feature_${n}_description` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_description`, e.target.value)} />
-                        <Input placeholder="Ícone (ex: MessageSquare, Users, BarChart)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                        <div className="space-y-1">
+                          <Input placeholder="Ícone (ex: MessageSquare, Users, BarChart)" value={formData[`feature_${n}_icon` as keyof typeof formData]} onChange={(e) => updateField(`feature_${n}_icon`, e.target.value)} />
+                          <div className="flex flex-wrap gap-1">
+                            {ICON_SUGGESTIONS.slice(0, 12).map(icon => {
+                              const IconComp = (LucideIcons as any)[icon];
+                              return IconComp ? (
+                                <button
+                                  key={icon}
+                                  type="button"
+                                  title={icon}
+                                  className={`p-1 rounded border transition-colors ${formData[`feature_${n}_icon` as keyof typeof formData] === icon ? "border-primary bg-primary/10" : "hover:border-primary/40"}`}
+                                  onClick={() => updateField(`feature_${n}_icon`, icon)}
+                                >
+                                  <IconComp className="h-3.5 w-3.5" />
+                                </button>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
                       </CardContent>
                     </Card>
                   ))}

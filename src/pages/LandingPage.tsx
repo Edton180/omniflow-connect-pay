@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare } from "lucide-react";
+import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare, ArrowUp } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -114,6 +114,74 @@ function BannerCarousel({ banners, rotationSpeed = 5 }: { banners: { image_url?:
   );
 }
 
+// Animated counter component
+function AnimatedCounter({ value, label, color }: { value: string; label: string; color: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [display, setDisplay] = useState("0");
+  const [hasAnimated, setHasAnimated] = useState(false);
+
+  useEffect(() => {
+    if (!ref.current || hasAnimated) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHasAnimated(true);
+          const numericPart = value.replace(/[^0-9.]/g, "");
+          const suffix = value.replace(/[0-9.]/g, "");
+          const target = parseFloat(numericPart);
+          if (isNaN(target)) { setDisplay(value); return; }
+          const duration = 1500;
+          const start = performance.now();
+          const animate = (now: number) => {
+            const elapsed = now - start;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = Math.floor(target * eased);
+            setDisplay(`${current}${suffix}`);
+            if (progress < 1) requestAnimationFrame(animate);
+            else setDisplay(value);
+          };
+          requestAnimationFrame(animate);
+        }
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [value, hasAnimated]);
+
+  return (
+    <Card ref={ref} className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-primary/5 to-transparent">
+      <div className={`text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r ${color} mb-2 sm:mb-3`}>
+        {display}
+      </div>
+      <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{label}</div>
+    </Card>
+  );
+}
+
+// Scroll to top button
+function ScrollToTop() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setVisible(window.scrollY > 400);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <button
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      className="fixed bottom-20 right-6 z-[9997] w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-110 transition-all duration-300 flex items-center justify-center animate-fade-in"
+      title="Voltar ao topo"
+    >
+      <ArrowUp className="h-5 w-5" />
+    </button>
+  );
+}
 const Index = () => {
   const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
@@ -237,6 +305,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
+      <ScrollToTop />
       {/* Language Selector - Fixed Position */}
       <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-50">
         <LanguageSelector variant="outline" />
@@ -403,28 +472,13 @@ const Index = () => {
         </>
       )}
 
-      {/* Stats Section - Responsive Grid */}
+      {/* Stats Section - Animated Counters */}
       <section className="py-12 sm:py-16 md:py-20 bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 md:gap-8 max-w-5xl mx-auto">
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-primary/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary mb-2 sm:mb-3">
-                {settings.stats_1_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_1_label}</div>
-            </Card>
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-secondary/50 transition-all duration-300 bg-gradient-to-br from-secondary/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-secondary to-accent mb-2 sm:mb-3">
-                {settings.stats_2_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_2_label}</div>
-            </Card>
-            <Card className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-accent/50 transition-all duration-300 bg-gradient-to-br from-accent/5 to-transparent">
-              <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-accent to-primary mb-2 sm:mb-3">
-                {settings.stats_3_value}
-              </div>
-              <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{settings.stats_3_label}</div>
-            </Card>
+            <AnimatedCounter value={settings.stats_1_value} label={settings.stats_1_label} color="from-primary to-secondary" />
+            <AnimatedCounter value={settings.stats_2_value} label={settings.stats_2_label} color="from-secondary to-accent" />
+            <AnimatedCounter value={settings.stats_3_value} label={settings.stats_3_label} color="from-accent to-primary" />
           </div>
         </div>
       </section>
