@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandingPreview } from "@/components/branding/BrandingPreview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { buildBrandGradient } from "@/lib/color-utils";
+import { buildBrandGradient, getReadableForeground } from "@/lib/color-utils";
 
 type Mode = "tenant" | "super_admin";
 
