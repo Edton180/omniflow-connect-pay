@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor } from "lucide-react";
+import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor, RotateCcw, Mail, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
