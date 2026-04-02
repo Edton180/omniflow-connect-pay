@@ -154,10 +154,12 @@ export const externalProviderModels = [
 
 // Combina modelos Lovable AI + externos para seletores completos
 export const getAllModels = (activeExternalProviders?: string[]) => {
-  const models = [...availableModels.map(m => ({ ...m, source: 'lovable' as const, providerKey: '' }))];
+  const models: Array<{ id: string; name: string; provider: string; recommended: boolean; description: string; tier: string; type: string; source: string; providerKey: string }> = [
+    ...availableModels.map(m => ({ ...m, source: 'lovable', providerKey: '' }))
+  ];
   if (activeExternalProviders && activeExternalProviders.length > 0) {
     const extModels = externalProviderModels.filter(m => activeExternalProviders.includes(m.providerKey));
-    models.push(...extModels.map(m => ({ ...m, source: 'external' as const, recommended: false })));
+    models.push(...extModels.map(m => ({ ...m, source: 'external', recommended: false })));
   }
   return models;
 };
