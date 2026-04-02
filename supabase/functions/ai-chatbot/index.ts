@@ -405,9 +405,15 @@ Se não conseguir classificar, use "intent": null e "confidence": 0.`;
       if (aiProvider !== "lovable") {
         const activeConfig = aiConfigs.find((c: AIConfig) => c.provider === aiProvider && c.is_active);
         if (activeConfig) {
-          if (aiProvider === "openai") return await callOpenAI(activeConfig.api_key_encrypted, systemPrompt, userMessage);
-          if (aiProvider === "xai") return await callGrok(activeConfig.api_key_encrypted, systemPrompt, userMessage);
+          const cleanModel = sanitizeModelId(selectedModel);
+          if (aiProvider === "openai") return await callOpenAI(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
+          if (aiProvider === "xai") return await callGrok(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
           if (aiProvider === "google") return await callGemini(activeConfig.api_key_encrypted, systemPrompt, userMessage);
+          if (aiProvider === "anthropic") return await callAnthropic(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
+          if (aiProvider === "deepseek") return await callDeepSeek(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
+          if (aiProvider === "mistral") return await callMistral(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
+          if (aiProvider === "cohere") return await callCohere(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
+          if (aiProvider === "groq") return await callGroq(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
         }
       }
 
