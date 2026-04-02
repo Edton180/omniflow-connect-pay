@@ -234,7 +234,10 @@ export default function SuperAdminAIConfig() {
                         <SelectTrigger><SelectValue placeholder="Modelo de fallback" /></SelectTrigger>
                         <SelectContent>
                           {availableModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
-                            <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>
+                            <SelectItem key={model.id} value={model.id}>🌟 {model.name}</SelectItem>
+                          ))}
+                          {externalProviderModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
+                            <SelectItem key={model.id} value={model.id}>{model.name} ({model.provider})</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
