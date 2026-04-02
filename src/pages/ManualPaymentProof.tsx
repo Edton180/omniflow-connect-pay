@@ -172,7 +172,7 @@ export default function ManualPaymentProof() {
       const { error: webhookError } = await supabase.functions.invoke('manual-payment-webhook', {
         body: {
           invoice_id: invoiceId,
-          tenant_id: profile.tenant_id,
+          tenant_id: tenantIdForUpload,
           proof_file_url: urlData.publicUrl
         }
       });
