@@ -51,7 +51,7 @@ export default function AgentReports() {
 
   // Buscar tickets por status para gráfico
   const { data: ticketStats } = useQuery({
-    queryKey: ["ticket-stats", period, profile?.tenant_id],
+    queryKey: ["ticket-stats", period, effectiveTenantId],
     queryFn: async () => {
       const days = getPeriodDays(period);
       const startDate = new Date();
@@ -61,8 +61,8 @@ export default function AgentReports() {
         .from("tickets")
         .select("status, assigned_to, created_at");
       
-      if (profile?.tenant_id) {
-        query = query.eq("tenant_id", profile.tenant_id);
+      if (effectiveTenantId) {
+        query = query.eq("tenant_id", effectiveTenantId);
       }
 
       query = query.gte("created_at", startDate.toISOString());
