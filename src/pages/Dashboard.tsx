@@ -42,10 +42,10 @@ const Dashboard = () => {
   }, [user, loading, navigate]);
 
   useEffect(() => {
-    if (session?.user && !isSuperAdmin) {
+    if (session?.user && effectiveTenantId) {
       loadExtraData();
     }
-  }, [session, isSuperAdmin]);
+  }, [session, effectiveTenantId]);
 
   const loadExtraData = async () => {
     try {
