@@ -117,14 +117,14 @@ async function callGemini(apiKey: string, systemPrompt: string, userMessage: str
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 }
 
-async function callGrok(apiKey: string, systemPrompt: string, userMessage: string): Promise<string> {
+async function callGrok(apiKey: string, systemPrompt: string, userMessage: string, model = "grok-3"): Promise<string> {
   const response = await fetchWithTimeout(
     "https://api.x.ai/v1/chat/completions",
     {
       method: "POST",
       headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "grok-beta",
+        model,
         messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
         max_tokens: 500,
       }),
@@ -134,6 +134,117 @@ async function callGrok(apiKey: string, systemPrompt: string, userMessage: strin
   if (!response.ok) throw new Error(`Grok error: ${response.status}`);
   const data = await response.json();
   return data.choices?.[0]?.message?.content || "";
+}
+
+async function callAnthropic(apiKey: string, systemPrompt: string, userMessage: string, model = "claude-3-5-sonnet-latest"): Promise<string> {
+  const response = await fetchWithTimeout(
+    "https://api.anthropic.com/v1/messages",
+    {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userMessage }],
+        max_tokens: 500,
+      }),
+    },
+    30000
+  );
+  if (!response.ok) throw new Error(`Anthropic error: ${response.status}`);
+  const data = await response.json();
+  return data.content?.[0]?.text || "";
+}
+
+async function callDeepSeek(apiKey: string, systemPrompt: string, userMessage: string, model = "deepseek-chat"): Promise<string> {
+  const response = await fetchWithTimeout(
+    "https://api.deepseek.com/v1/chat/completions",
+    {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
+        max_tokens: 500,
+      }),
+    },
+    30000
+  );
+  if (!response.ok) throw new Error(`DeepSeek error: ${response.status}`);
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function callMistral(apiKey: string, systemPrompt: string, userMessage: string, model = "mistral-large-latest"): Promise<string> {
+  const response = await fetchWithTimeout(
+    "https://api.mistral.ai/v1/chat/completions",
+    {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
+        max_tokens: 500,
+      }),
+    },
+    30000
+  );
+  if (!response.ok) throw new Error(`Mistral error: ${response.status}`);
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function callCohere(apiKey: string, systemPrompt: string, userMessage: string, model = "command-r-plus"): Promise<string> {
+  const response = await fetchWithTimeout(
+    "https://api.cohere.com/v2/chat",
+    {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMessage }
+        ],
+      }),
+    },
+    30000
+  );
+  if (!response.ok) throw new Error(`Cohere error: ${response.status}`);
+  const data = await response.json();
+  return data.message?.content?.[0]?.text || "";
+}
+
+async function callGroq(apiKey: string, systemPrompt: string, userMessage: string, model = "llama-3.3-70b-versatile"): Promise<string> {
+  const response = await fetchWithTimeout(
+    "https://api.groq.com/openai/v1/chat/completions",
+    {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
+        max_tokens: 500,
+      }),
+    },
+    30000
+  );
+  if (!response.ok) throw new Error(`Groq error: ${response.status}`);
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "";
+}
+
+// Helper to strip ext: prefix and provider prefix from model ID
+function sanitizeModelId(modelId: string): string {
+  let clean = modelId.replace(/^ext:/, "");
+  // Remove provider prefix like "openai/", "anthropic/", etc.
+  const slashIdx = clean.indexOf("/");
+  if (slashIdx > -1) clean = clean.substring(slashIdx + 1);
+  return clean;
 }
 
 // ─── Knowledge Base ─────────────────────────────────────
