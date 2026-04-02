@@ -354,6 +354,7 @@ export default function SuperAdminAIConfig() {
                   );
                 })}
               </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Channel × AI Mapping Tab */}
