@@ -262,6 +262,20 @@ export default function Branding() {
               <Label htmlFor="import-config" className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 border rounded-md text-sm hover:bg-muted"><Upload className="h-4 w-4" />Importar</Label>
               <Input id="import-config" type="file" accept=".json" className="hidden" onChange={importConfig} />
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFormData({
+                  name: "OmniFlow", slogan: "", primary_color: "#8B5CF6", secondary_color: "#3B82F6",
+                  accent_color: "#F59E0B", custom_domain: "", favicon_url: "", login_bg_color: "#f8f9fa",
+                  login_welcome_text: "Bem-vindo! Faça login para continuar.", font_family: "", custom_css: "",
+                });
+                toast({ title: "Resetado", description: "Valores padrão restaurados" });
+              }}
+            >
+              <RotateCcw className="h-4 w-4 mr-1" />Reset
+            </Button>
             <Button variant="outline" size="icon" onClick={async () => { await signOut(); navigate("/"); }}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
