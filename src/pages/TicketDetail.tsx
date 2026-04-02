@@ -797,7 +797,7 @@ export default function TicketDetail() {
               {profile?.tenant_id && user && (
                 <AITakeoverButton
                   ticketId={ticket.id}
-                  tenantId={profile.tenant_id}
+                  tenantId={effectiveTenantId || profile?.tenant_id || ''}
                   userId={user.id}
                 />
               )}
