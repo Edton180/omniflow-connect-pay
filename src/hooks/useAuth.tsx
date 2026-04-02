@@ -24,6 +24,9 @@ export const useAuth = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<{ role: string; tenant_id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [superAdminTenantId, setSuperAdminTenantId] = useState<string | null>(() => {
+    try { return localStorage.getItem(SUPER_ADMIN_TENANT_KEY); } catch { return null; }
+  });
   
   // Refs to prevent race conditions
   const mountedRef = useRef(true);
