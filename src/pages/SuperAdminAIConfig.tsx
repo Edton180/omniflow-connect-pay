@@ -203,11 +203,20 @@ export default function SuperAdminAIConfig() {
                     <Select value={localConfig.defaultModel} onValueChange={(value) => setLocalConfig({...localConfig, defaultModel: value})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="__header_lovable" disabled><span className="font-bold text-xs text-muted-foreground">── Lovable AI Gateway ──</span></SelectItem>
                         {availableModels.map(model => (
                           <SelectItem key={model.id} value={model.id}>
                             <div className="flex items-center gap-2">
-                              {model.name}
+                              🌟 {model.name}
                               {model.recommended && <Badge variant="secondary" className="text-xs">Recomendado</Badge>}
+                            </div>
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="__header_ext" disabled><span className="font-bold text-xs text-muted-foreground">── Provedores Externos (API Key) ──</span></SelectItem>
+                        {externalProviderModels.map(model => (
+                          <SelectItem key={model.id} value={model.id}>
+                            <div className="flex items-center gap-2">
+                              {model.name} <span className="text-xs text-muted-foreground">({model.provider})</span>
                             </div>
                           </SelectItem>
                         ))}
