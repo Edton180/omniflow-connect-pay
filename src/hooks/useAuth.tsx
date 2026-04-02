@@ -351,6 +351,49 @@ export const useAuth = () => {
 
   const isSuperAdmin = hasRole('super_admin');
 
+  // Auto-resolve tenant for super admin
+  useEffect(() => {
+    if (!isSuperAdmin || !user) return;
+    // If we already have a cached tenant, validate it
+    const loadSuperAdminTenant = async () => {
+      try {
+        const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
+        if (saved) {
+          const { data: exists } = await supabase
+            .from('tenants').select('id').eq('id', saved).eq('is_active', true).maybeSingle();
+          if (exists) {
+            setSuperAdminTenantId(saved);
+            return;
+          }
+        }
+        // Fallback: pick first active tenant
+        const { data: first } = await supabase
+          .from('tenants').select('id').eq('is_active', true).order('name').limit(1).maybeSingle();
+        if (first) {
+          setSuperAdminTenantId(first.id);
+          try { localStorage.setItem(SUPER_ADMIN_TENANT_KEY, first.id); } catch {}
+        }
+      } catch (e) {
+        logger.warn('Error loading super admin tenant:', e);
+      }
+    };
+    loadSuperAdminTenant();
+  }, [isSuperAdmin, user]);
+
+  // effectiveTenantId: for super admin use selected tenant, for regular users use profile tenant
+  const effectiveTenantId = useMemo(() => {
+    if (isSuperAdmin) return superAdminTenantId;
+    // Regular user: check profile first, then roles
+    if (profile?.tenant_id) return profile.tenant_id;
+    const roleTenant = roles.find(r => r.tenant_id)?.tenant_id;
+    return roleTenant || null;
+  }, [isSuperAdmin, superAdminTenantId, profile?.tenant_id, roles]);
+
+  const setSelectedTenantId = useCallback((id: string) => {
+    setSuperAdminTenantId(id);
+    try { localStorage.setItem(SUPER_ADMIN_TENANT_KEY, id); } catch {}
+  }, []);
+
   const refetchProfile = useCallback(() => {
     if (user) {
       return fetchProfile(user.id);
@@ -370,5 +413,7 @@ export const useAuth = () => {
     hasRole,
     isSuperAdmin,
     refetchProfile,
+    effectiveTenantId,
+    setSelectedTenantId,
   };
 };
