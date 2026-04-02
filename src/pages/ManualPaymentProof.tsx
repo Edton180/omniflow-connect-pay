@@ -137,7 +137,7 @@ export default function ManualPaymentProof() {
       // Get tenant_id with fallback for super admins
       let tenantIdForUpload = profile?.tenant_id;
       if (!tenantIdForUpload) {
-        const { data: roleData } = await supabase.from('user_roles').select('tenant_id').eq('user_id', profile?.id || '').not('tenant_id', 'is', null).limit(1).maybeSingle();
+        const { data: roleData } = await supabase.from('user_roles').select('tenant_id').eq('user_id', session.user.id).not('tenant_id', 'is', null).limit(1).maybeSingle();
         tenantIdForUpload = roleData?.tenant_id;
       }
       if (!tenantIdForUpload) {
