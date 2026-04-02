@@ -293,11 +293,12 @@ export default function Branding() {
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Tabs defaultValue="branding" className="space-y-4">
-              <TabsList className="grid w-full grid-cols-3 md:grid-cols-6">
+              <TabsList className="grid w-full grid-cols-4 md:grid-cols-7">
                 <TabsTrigger value="branding" className="text-xs"><Palette className="w-3.5 h-3.5 mr-1" />Marca</TabsTrigger>
                 <TabsTrigger value="colors" className="text-xs"><Palette className="w-3.5 h-3.5 mr-1" />Cores</TabsTrigger>
                 <TabsTrigger value="login" className="text-xs"><Monitor className="w-3.5 h-3.5 mr-1" />Login</TabsTrigger>
                 <TabsTrigger value="typography" className="text-xs"><Type className="w-3.5 h-3.5 mr-1" />Fonte</TabsTrigger>
+                <TabsTrigger value="email" className="text-xs"><Mail className="w-3.5 h-3.5 mr-1" />E-mail</TabsTrigger>
                 <TabsTrigger value="favicon" className="text-xs"><Image className="w-3.5 h-3.5 mr-1" />Favicon</TabsTrigger>
                 <TabsTrigger value="domain" className="text-xs"><Globe className="w-3.5 h-3.5 mr-1" />Domínio</TabsTrigger>
               </TabsList>
