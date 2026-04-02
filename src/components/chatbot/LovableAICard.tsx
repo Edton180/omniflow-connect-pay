@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Check, Zap, Globe } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
-import { availableModels, externalAIProviders } from "@/hooks/useGlobalAIConfig";
+import { availableModels, externalAIProviders, externalProviderModels } from "@/hooks/useGlobalAIConfig";
 
 export function LovableAICard() {
   const { t } = useLanguage();
