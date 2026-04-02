@@ -44,17 +44,43 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
+      // Get tenant_id from profile, fallback to roles, then first active tenant
       const { data: profile } = await supabase
         .from("profiles")
         .select("tenant_id")
         .eq("id", user.id)
         .single();
 
-      if (!profile?.tenant_id) throw new Error("Tenant not found");
+      let tenantId = profile?.tenant_id;
+      
+      if (!tenantId) {
+        // Fallback: check user_roles
+        const { data: roleData } = await supabase
+          .from("user_roles")
+          .select("tenant_id")
+          .eq("user_id", user.id)
+          .not("tenant_id", "is", null)
+          .limit(1)
+          .maybeSingle();
+        tenantId = roleData?.tenant_id;
+      }
+
+      if (!tenantId) {
+        // Last resort for super admin: first active tenant
+        const { data: firstTenant } = await supabase
+          .from("tenants")
+          .select("id")
+          .eq("is_active", true)
+          .limit(1)
+          .maybeSingle();
+        tenantId = firstTenant?.id;
+      }
+
+      if (!tenantId) throw new Error("Tenant not found");
 
       const { error } = await supabase.from("contact_notes").insert({
         contact_id: contactId,
-        tenant_id: profile.tenant_id,
+        tenant_id: tenantId,
         created_by: user.id,
         content,
       });

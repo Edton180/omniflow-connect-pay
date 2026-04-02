@@ -352,12 +352,14 @@ export default function TicketsImproved() {
 
   const fetchTenantConfig = async () => {
     try {
-      if (!profile?.tenant_id) return;
+      // Use effectiveTenantId from useTenantAccess which handles SuperAdmin fallback
+      const tenantIdToUse = profile?.tenant_id || tenantId;
+      if (!tenantIdToUse) return;
       
       const { data, error } = await supabase
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
-        .eq("id", profile.tenant_id)
+        .eq("id", tenantIdToUse)
         .single();
       
       if (error) throw error;

@@ -9,7 +9,7 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useBranding } from "@/hooks/useBranding";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -313,11 +313,14 @@ export function AppSidebar() {
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10" ref={(el) => {
           if (!el) return;
-          // Scroll active item into view on mount / route change
-          requestAnimationFrame(() => {
-            const active = el.querySelector('a[class*="bg-white/20"]');
-            if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-          });
+          // Only scroll active item into view on initial mount, not on every re-render
+          if (!el.dataset.initialized) {
+            el.dataset.initialized = 'true';
+            requestAnimationFrame(() => {
+              const active = el.querySelector('a[class*="bg-white/20"]');
+              if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            });
+          }
         }}>
           {/* Main nav items grouped by section */}
           {(() => {
