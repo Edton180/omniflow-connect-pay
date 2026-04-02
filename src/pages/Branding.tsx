@@ -36,6 +36,10 @@ const BRAND_KITS = [
   { name: "Forest Pro", p: "#0F766E", s: "#14B8A6", a: "#EAB308", login: "#ECFDF5" },
   { name: "Ruby Prime", p: "#BE123C", s: "#FB7185", a: "#7C3AED", login: "#FFF1F2" },
   { name: "Carbon Gold", p: "#1E293B", s: "#475569", a: "#F59E0B", login: "#F8FAFC" },
+  { name: "Ocean Deep", p: "#0369A1", s: "#0EA5E9", a: "#22D3EE", login: "#F0F9FF" },
+  { name: "Sunset Glow", p: "#EA580C", s: "#F97316", a: "#FBBF24", login: "#FFF7ED" },
+  { name: "Lavender", p: "#7C3AED", s: "#A78BFA", a: "#F472B6", login: "#FAF5FF" },
+  { name: "Midnight", p: "#0F172A", s: "#334155", a: "#38BDF8", login: "#F1F5F9" },
 ];
 
 export default function Branding() {
