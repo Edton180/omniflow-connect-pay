@@ -49,9 +49,7 @@ const Dashboard = () => {
 
   const loadExtraData = async () => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles").select("tenant_id").eq("user_id", session?.user?.id).maybeSingle();
-      const tid = userRole?.tenant_id;
+      const tid = effectiveTenantId;
       if (!tid) return;
 
       // Today messages
