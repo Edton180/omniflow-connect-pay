@@ -40,7 +40,7 @@ export default function TicketDetail() {
   // z-index relative para ficar acima dos efeitos de tema
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, effectiveTenantId } = useAuth();
   const [ticket, setTicket] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
