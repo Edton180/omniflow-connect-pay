@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Check, Zap, Globe } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
-import { availableModels, externalAIProviders } from "@/hooks/useGlobalAIConfig";
+import { availableModels, externalAIProviders, externalProviderModels } from "@/hooks/useGlobalAIConfig";
 
 export function LovableAICard() {
   const { t } = useLanguage();
@@ -62,13 +62,16 @@ export function LovableAICard() {
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-sm font-medium">Provedores Externos Suportados</h4>
+          <h4 className="text-sm font-medium">Provedores Externos ({externalProviderModels.length} modelos com API Key própria)</h4>
           <div className="flex flex-wrap gap-1">
-            {externalAIProviders.map(p => (
-              <Badge key={p.id} variant="outline" className="text-xs">
-                {p.icon} {p.name}
-              </Badge>
-            ))}
+            {externalAIProviders.map(p => {
+              const modelCount = externalProviderModels.filter(m => m.providerKey === p.id).length;
+              return (
+                <Badge key={p.id} variant="outline" className="text-xs">
+                  {p.icon} {p.name} ({modelCount})
+                </Badge>
+              );
+            })}
           </div>
         </div>
 

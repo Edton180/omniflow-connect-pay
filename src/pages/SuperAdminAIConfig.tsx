@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers } from "@/hooks/useGlobalAIConfig";
+import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers, getAllModels, externalProviderModels } from "@/hooks/useGlobalAIConfig";
 import { useLanguage } from "@/hooks/useLanguage";
 import { 
   Bot, Sparkles, Zap, Shield, Activity, CheckCircle, TrendingUp, 
@@ -203,11 +203,20 @@ export default function SuperAdminAIConfig() {
                     <Select value={localConfig.defaultModel} onValueChange={(value) => setLocalConfig({...localConfig, defaultModel: value})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="__header_lovable" disabled><span className="font-bold text-xs text-muted-foreground">── Lovable AI Gateway ──</span></SelectItem>
                         {availableModels.map(model => (
                           <SelectItem key={model.id} value={model.id}>
                             <div className="flex items-center gap-2">
-                              {model.name}
+                              🌟 {model.name}
                               {model.recommended && <Badge variant="secondary" className="text-xs">Recomendado</Badge>}
+                            </div>
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="__header_ext" disabled><span className="font-bold text-xs text-muted-foreground">── Provedores Externos (API Key) ──</span></SelectItem>
+                        {externalProviderModels.map(model => (
+                          <SelectItem key={model.id} value={model.id}>
+                            <div className="flex items-center gap-2">
+                              {model.name} <span className="text-xs text-muted-foreground">({model.provider})</span>
                             </div>
                           </SelectItem>
                         ))}
@@ -225,7 +234,10 @@ export default function SuperAdminAIConfig() {
                         <SelectTrigger><SelectValue placeholder="Modelo de fallback" /></SelectTrigger>
                         <SelectContent>
                           {availableModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
-                            <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>
+                            <SelectItem key={model.id} value={model.id}>🌟 {model.name}</SelectItem>
+                          ))}
+                          {externalProviderModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
+                            <SelectItem key={model.id} value={model.id}>{model.name} ({model.provider})</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -269,8 +281,8 @@ export default function SuperAdminAIConfig() {
           <TabsContent value="models" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Modelos Disponíveis</CardTitle>
-                <CardDescription>Todos os modelos acessíveis via Lovable AI Gateway</CardDescription>
+                <CardTitle>Modelos Lovable AI Gateway</CardTitle>
+                <CardDescription>Modelos acessíveis sem API key externa</CardDescription>
               </CardHeader>
               <CardContent>
                 {modelTiers.map(tier => (
@@ -291,7 +303,7 @@ export default function SuperAdminAIConfig() {
                         >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <h4 className="font-semibold">{model.name}</h4>
+                              <h4 className="font-semibold">🌟 {model.name}</h4>
                               <p className="text-xs text-muted-foreground">{model.provider}</p>
                             </div>
                             {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
@@ -302,6 +314,45 @@ export default function SuperAdminAIConfig() {
                     </div>
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Modelos de Provedores Externos</CardTitle>
+                <CardDescription>Disponíveis quando o tenant configura sua própria API Key</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {["openai", "xai", "anthropic", "google", "deepseek", "mistral", "cohere", "groq"].map(providerKey => {
+                  const models = externalProviderModels.filter(m => m.providerKey === providerKey);
+                  if (models.length === 0) return null;
+                  const providerName = models[0].provider;
+                  return (
+                    <div key={providerKey} className="mb-6">
+                      <h3 className="font-semibold mb-3">{providerName}</h3>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {models.map(model => (
+                          <div 
+                            key={model.id} 
+                            className={`p-4 border rounded-lg transition-all cursor-pointer ${
+                              localConfig.defaultModel === model.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/50'
+                            }`}
+                            onClick={() => setLocalConfig({...localConfig, defaultModel: model.id})}
+                          >
+                            <div className="flex items-start justify-between mb-1">
+                              <div>
+                                <h4 className="font-semibold">{model.name}</h4>
+                                <p className="text-xs text-muted-foreground">{model.provider} • Requer API Key</p>
+                              </div>
+                              {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
+                            </div>
+                            <p className="text-sm text-muted-foreground">{model.description}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
           </TabsContent>
@@ -329,8 +380,8 @@ export default function SuperAdminAIConfig() {
                           <p className="font-medium">{channel.label}</p>
                           <p className="text-xs text-muted-foreground">
                             {currentModel
-                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || currentModel}`
-                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name})`
+                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || externalProviderModels.find(m => m.id === currentModel)?.name || currentModel}`
+                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name || externalProviderModels.find(m => m.id === localConfig.defaultModel)?.name})`
                             }
                           </p>
                         </div>
@@ -340,7 +391,12 @@ export default function SuperAdminAIConfig() {
                             <SelectItem value="default">🔄 Modelo Padrão</SelectItem>
                             {availableModels.map(model => (
                               <SelectItem key={model.id} value={model.id}>
-                                {model.name}
+                                🌟 {model.name}
+                              </SelectItem>
+                            ))}
+                            {externalProviderModels.map(model => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.name} ({model.provider})
                               </SelectItem>
                             ))}
                           </SelectContent>

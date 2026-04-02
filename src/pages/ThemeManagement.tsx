@@ -49,6 +49,12 @@ const THEME_PRESETS = [
   { name: "💙 Corporativo", primary: "#1E40AF", secondary: "#3B82F6", accent: "#06B6D4", gradient: "linear-gradient(135deg, #1E40AF, #3B82F6)" },
   { name: "🌊 Oceano", primary: "#0891B2", secondary: "#06B6D4", accent: "#5EEAD4", gradient: "linear-gradient(135deg, #0891B2, #06B6D4, #5EEAD4)" },
   { name: "🌅 Pôr do Sol", primary: "#EA580C", secondary: "#F97316", accent: "#FBBF24", gradient: "linear-gradient(135deg, #EA580C, #F97316, #FBBF24)" },
+  { name: "💜 Cyberpunk", primary: "#A855F7", secondary: "#EC4899", accent: "#22D3EE", gradient: "linear-gradient(135deg, #A855F7, #EC4899, #22D3EE)" },
+  { name: "🍂 Outono", primary: "#B45309", secondary: "#D97706", accent: "#92400E", gradient: "linear-gradient(135deg, #B45309, #D97706, #FBBF24)" },
+  { name: "❄️ Inverno", primary: "#1E3A5F", secondary: "#60A5FA", accent: "#E0F2FE", gradient: "linear-gradient(135deg, #1E3A5F, #60A5FA, #E0F2FE)" },
+  { name: "🎉 Carnaval", primary: "#F59E0B", secondary: "#10B981", accent: "#EF4444", gradient: "linear-gradient(135deg, #F59E0B, #10B981, #3B82F6, #EF4444)" },
+  { name: "🖤 Dark Mode", primary: "#1F2937", secondary: "#374151", accent: "#6366F1", gradient: "linear-gradient(135deg, #1F2937, #374151)" },
+  { name: "🌿 Natureza", primary: "#166534", secondary: "#22C55E", accent: "#84CC16", gradient: "linear-gradient(135deg, #166534, #22C55E, #84CC16)" },
 ];
 
 export default function ThemeManagement() {
