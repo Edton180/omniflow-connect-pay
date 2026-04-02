@@ -586,9 +586,17 @@ export default function LandingPageEditor() {
                             <div key={i} className="space-y-2 p-3 border rounded-lg relative">
                               <div className="flex items-center justify-between">
                                 <Label className="font-medium">Banner {i + 1}</Label>
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}>
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                <div className="flex items-center gap-1">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === 0} onClick={() => { const u = [...banners]; [u[i - 1], u[i]] = [u[i], u[i - 1]]; setBanners(u); }}>
+                                    <ChevronUp className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === banners.length - 1} onClick={() => { const u = [...banners]; [u[i], u[i + 1]] = [u[i + 1], u[i]]; setBanners(u); }}>
+                                    <ChevronDown className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setBanners(banners.filter((_, idx) => idx !== i))}>
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
                               <div className="flex gap-2">
                                 <Input
