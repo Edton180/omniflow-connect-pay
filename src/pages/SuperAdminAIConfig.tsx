@@ -352,7 +352,12 @@ export default function SuperAdminAIConfig() {
                             <SelectItem value="default">🔄 Modelo Padrão</SelectItem>
                             {availableModels.map(model => (
                               <SelectItem key={model.id} value={model.id}>
-                                {model.name}
+                                🌟 {model.name}
+                              </SelectItem>
+                            ))}
+                            {externalProviderModels.map(model => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.name} ({model.provider})
                               </SelectItem>
                             ))}
                           </SelectContent>
