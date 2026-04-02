@@ -29,7 +29,7 @@ type PeriodFilter = "7days" | "30days" | "90days" | "all";
 
 export default function AgentReports() {
   const [period, setPeriod] = useState<PeriodFilter>("30days");
-  const { profile, isSuperAdmin } = useAuth();
+  const { profile, isSuperAdmin, effectiveTenantId } = useAuth();
 
   const getPeriodDays = (p: PeriodFilter) => {
     switch (p) {
