@@ -311,7 +311,14 @@ export function AppSidebar() {
         )}
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
+        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10" ref={(el) => {
+          if (!el) return;
+          // Scroll active item into view on mount / route change
+          requestAnimationFrame(() => {
+            const active = el.querySelector('a[class*="bg-white/20"]');
+            if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+          });
+        }}>
           {/* Main nav items grouped by section */}
           {(() => {
             let currentSection = "";

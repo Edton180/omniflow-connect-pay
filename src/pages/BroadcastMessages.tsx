@@ -108,28 +108,7 @@ export default function BroadcastMessages() {
   const loadTenantAndData = async () => {
     setLoading(true);
     try {
-      let tid = profile?.tenant_id;
-      
-      if (!tid && !isSuperAdmin) {
-        const { data: userRole } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", user!.id)
-          .maybeSingle();
-        tid = userRole?.tenant_id || null;
-      }
-
-      // Super admin without tenant: load first available tenant
-      if (!tid && isSuperAdmin) {
-        const { data: firstTenant } = await supabase
-          .from("tenants")
-          .select("id")
-          .eq("is_active", true)
-          .order("name")
-          .limit(1)
-          .maybeSingle();
-        tid = firstTenant?.id || null;
-      }
+      let tid = effectiveTenantId;
 
       if (!tid) {
         toast({
