@@ -70,16 +70,11 @@ export default function TransactionHistory() {
         .limit(100);
 
       if (!isSuperAdmin) {
-        const { data: userRole } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", user.id)
-          .maybeSingle();
+        const tid = effectiveTenantId;
+        if (!tid) return;
 
-        if (!userRole?.tenant_id) return;
-
-        paymentsQuery = paymentsQuery.eq("tenant_id", userRole.tenant_id);
-        invoicesQuery = invoicesQuery.eq("tenant_id", userRole.tenant_id);
+        paymentsQuery = paymentsQuery.eq("tenant_id", tid);
+        invoicesQuery = invoicesQuery.eq("tenant_id", tid);
       }
 
       const [paymentsResult, invoicesResult, checkoutsResult] = await Promise.all([

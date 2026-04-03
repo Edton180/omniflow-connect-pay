@@ -24,7 +24,7 @@ import {
 
 export default function EvaluationDashboard() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isSuperAdmin, effectiveTenantId } = useAuth();
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [rankings, setRankings] = useState<any[]>([]);
   const [stats, setStats] = useState({
@@ -40,22 +40,17 @@ export default function EvaluationDashboard() {
     if (user?.id) {
       loadData();
     }
-  }, [user?.id]);
+  }, [user?.id, effectiveTenantId]);
 
   const loadData = async () => {
     try {
       setLoading(true);
 
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", user?.id)
-        .maybeSingle();
-
-      if (!userRole?.tenant_id) return;
+      const tid = effectiveTenantId;
+      if (!tid && !isSuperAdmin) return;
 
       // Load evaluations
-      const { data: evalData, error: evalError } = await supabase
+      let evalQuery = supabase
         .from("evaluations")
         .select(`
           *,
@@ -63,7 +58,11 @@ export default function EvaluationDashboard() {
           contact:contacts(name, phone),
           agent:profiles!evaluations_agent_id_fkey(full_name)
         `)
-        .eq("tenant_id", userRole.tenant_id)
+        .order("created_at", { ascending: false });
+      
+      if (tid) evalQuery = evalQuery.eq("tenant_id", tid);
+      
+      const { data: evalData, error: evalError } = await evalQuery;
         .order("created_at", { ascending: false });
 
       if (evalError) throw evalError;
