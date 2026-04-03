@@ -36,7 +36,7 @@ interface Agent {
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--secondary))', 'hsl(var(--accent))', '#10B981', '#F59E0B', '#EF4444'];
 
 export default function AdvancedAnalytics() {
-  const { roles } = useAuth();
+  const { roles, effectiveTenantId } = useAuth();
   const [dateRange, setDateRange] = useState("7");
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState<Ticket[]>([]);
