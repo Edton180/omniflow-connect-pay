@@ -603,7 +603,7 @@ export default function Branding() {
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label>Seu Domínio</Label>
-                      <Input value={formData.custom_domain} onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })} placeholder="seudominio.com.br" disabled={mode === "super_admin"} />
+                      <Input value={formData.custom_domain} onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })} placeholder="seudominio.com.br" />
                     </div>
                     <Alert><AlertCircle className="h-4 w-4" /><AlertTitle>Configuração DNS</AlertTitle><AlertDescription>Após definir o domínio, configure um registro CNAME apontando para o servidor da plataforma. Certificados SSL são gerados automaticamente.</AlertDescription></Alert>
                   </CardContent>
