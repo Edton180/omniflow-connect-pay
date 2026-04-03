@@ -30,7 +30,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
 };
 
 export const useBranding = () => {
-  const { session, isSuperAdmin } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [branding, setBranding] = useState<BrandingConfig>(DEFAULT_BRANDING);
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +41,7 @@ export const useBranding = () => {
       setBranding(DEFAULT_BRANDING);
       setLoading(false);
     }
-  }, [session, isSuperAdmin]);
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   useEffect(() => {
     const hasActiveGlobalTheme = Array.from(document.body.classList).some((className) => className.startsWith("theme-"));
