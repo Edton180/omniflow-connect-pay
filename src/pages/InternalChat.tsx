@@ -99,10 +99,7 @@ export default function InternalChat() {
 
   // Load super admin users for support context
   const loadSupportAdmins = useCallback(async (forceReload = false) => {
-    if (!user?.id || supportAdminsLoaded) return;
-    if (forceReload) {
-      setSupportAdminsLoaded(false);
-    }
+    if (!user?.id) return;
     if (!forceReload && supportAdminsLoaded) return;
     setLoading(true);
     try {
