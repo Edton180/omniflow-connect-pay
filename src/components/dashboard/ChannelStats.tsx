@@ -18,30 +18,26 @@ const getIcon = (type: string) => {
 };
 
 export const ChannelStats = () => {
-  const { session } = useAuth();
+  const { session, effectiveTenantId } = useAuth();
   const [channels, setChannels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (session?.user) {
+    if (session?.user && effectiveTenantId) {
       loadChannels();
+    } else if (session?.user && !effectiveTenantId) {
+      setLoading(false);
     }
-  }, [session]);
+  }, [session, effectiveTenantId]);
 
   const loadChannels = async () => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", session?.user?.id)
-        .single();
-
-      if (!userRole?.tenant_id) return;
+      if (!effectiveTenantId) return;
 
       const { data } = await supabase
         .from("channels")
         .select("*")
-        .eq("tenant_id", userRole.tenant_id)
+        .eq("tenant_id", effectiveTenantId)
         .order("created_at", { ascending: false });
 
       setChannels(data || []);

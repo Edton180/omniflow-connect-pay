@@ -6,7 +6,7 @@ import { BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 export const TicketsChart = () => {
-  const { session } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [chartData, setChartData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -14,20 +14,13 @@ export const TicketsChart = () => {
     if (session?.user) {
       loadChartData();
     }
-  }, [session]);
+  }, [session, effectiveTenantId]);
 
   const loadChartData = async () => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id, role")
-        .eq("user_id", session?.user?.id)
-        .maybeSingle();
+      const tenantFilter = effectiveTenantId;
 
-      const isSA = userRole?.role === "super_admin";
-      const tenantFilter = userRole?.tenant_id;
-
-      if (!tenantFilter && !isSA) {
+      if (!tenantFilter && !isSuperAdmin) {
         setLoading(false);
         return;
       }
