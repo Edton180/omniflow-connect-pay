@@ -58,7 +58,7 @@ interface TestResult {
 }
 
 export default function ChatbotSettings() {
-  const { roles } = useAuth();
+  const { roles, effectiveTenantId } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingAI, setSavingAI] = useState(false);
@@ -99,7 +99,7 @@ export default function ChatbotSettings() {
     is_active: true
   });
 
-  const tenantId = roles.find(r => r.tenant_id)?.tenant_id;
+  const tenantId = roles.find(r => r.tenant_id)?.tenant_id || effectiveTenantId;
 
   useEffect(() => {
     if (tenantId) loadData();
