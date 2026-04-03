@@ -54,7 +54,7 @@ export const ChannelList = () => {
         loadTenants();
       }
     }
-  }, [session, isSuperAdmin]);
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   const loadTenants = async () => {
     try {
