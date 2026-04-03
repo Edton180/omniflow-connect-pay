@@ -43,7 +43,7 @@ const BRAND_KITS = [
 ];
 
 export default function Branding() {
-  const { signOut, session, isSuperAdmin } = useAuth();
+  const { signOut, session, isSuperAdmin, effectiveTenantId } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -72,10 +72,22 @@ export default function Branding() {
 
   useEffect(() => {
     if (!session?.user) { setLoading(false); return; }
-    if (isSuperAdmin) { setMode("super_admin"); loadGlobalBranding(); return; }
+    if (isSuperAdmin) {
+      setMode("super_admin");
+      loadGlobalBranding();
+      // Also load the effective tenant for domain customization
+      if (effectiveTenantId) {
+        loadTenantDataById(effectiveTenantId);
+      }
+      return;
+    }
     setMode("tenant");
-    loadTenantData();
-  }, [session, isSuperAdmin]);
+    if (effectiveTenantId) {
+      loadTenantDataById(effectiveTenantId);
+    } else {
+      loadTenantData();
+    }
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   const loadGlobalBranding = async () => {
     try {
