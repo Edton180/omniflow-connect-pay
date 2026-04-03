@@ -226,6 +226,13 @@ export default function Branding() {
         }
         toast({ title: "Sucesso", description: "White label global atualizado!" });
         await loadGlobalBranding();
+        
+        // Also save domain/tenant-specific settings if tenant is loaded
+        if (tenant && formData.custom_domain !== (tenant.custom_domain || "")) {
+          await supabase.from("tenants").update({
+            custom_domain: formData.custom_domain,
+          } as any).eq("id", tenant.id);
+        }
         return;
       }
       if (!tenant) return;
