@@ -82,15 +82,9 @@ export const ChannelList = () => {
         if (error) throw error;
         setChannels(data || []);
       } else {
-        const { data: userRole, error: roleError } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", session?.user?.id)
-          .maybeSingle();
+        const tid = effectiveTenantId;
 
-        if (roleError) throw roleError;
-
-        if (!userRole?.tenant_id) {
+        if (!tid) {
           setLoading(false);
           setChannels([]);
           return;
@@ -99,7 +93,7 @@ export const ChannelList = () => {
         const { data, error } = await supabase
           .from("channels")
           .select("*")
-          .eq("tenant_id", userRole.tenant_id)
+          .eq("tenant_id", tid)
           .order("created_at", { ascending: false });
 
         if (error) throw error;
