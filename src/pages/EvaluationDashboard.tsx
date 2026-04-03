@@ -63,16 +63,17 @@ export default function EvaluationDashboard() {
       if (tid) evalQuery = evalQuery.eq("tenant_id", tid);
       
       const { data: evalData, error: evalError } = await evalQuery;
-        .order("created_at", { ascending: false });
 
       if (evalError) throw evalError;
 
       // Load rankings
-      const { data: rankData, error: rankError } = await supabase
+      let rankQuery = supabase
         .from("evaluation_rankings")
         .select("*")
-        .eq("tenant_id", userRole.tenant_id)
         .order("average_score", { ascending: false });
+      
+      if (tid) rankQuery = rankQuery.eq("tenant_id", tid);
+      const { data: rankData, error: rankError } = await rankQuery;
 
       if (rankError) throw rankError;
 
