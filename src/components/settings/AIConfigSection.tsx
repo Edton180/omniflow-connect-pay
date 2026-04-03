@@ -41,17 +41,18 @@ const getDefaultConfigs = (): Record<ProviderKey, AIConfig> => ({
 });
 
 export function AIConfigSection() {
-  const { roles } = useAuth();
+  const { roles, effectiveTenantId } = useAuth();
   const [loading, setLoading] = useState(false);
   const [configs, setConfigs] = useState<Record<ProviderKey, AIConfig>>(getDefaultConfigs());
 
+  const tenantId = roles?.find((r) => r.tenant_id)?.tenant_id || effectiveTenantId;
+
   useEffect(() => {
     loadConfigs();
-  }, [roles]);
+  }, [tenantId]);
 
   const loadConfigs = async () => {
-    const tenantRole = roles?.find((r) => r.tenant_id);
-    if (!tenantRole?.tenant_id) return;
+    if (!tenantId) return;
 
     try {
       const { data, error } = await supabase
