@@ -191,13 +191,7 @@ export const ChannelList = () => {
         tenantId = formData.selectedTenantId;
       } else {
         // Buscar tenant_id do usuário
-        const { data: userRole } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", session?.user?.id)
-          .maybeSingle();
-
-        tenantId = userRole?.tenant_id || null;
+        tenantId = effectiveTenantId || null;
       }
 
       if (!tenantId) {
