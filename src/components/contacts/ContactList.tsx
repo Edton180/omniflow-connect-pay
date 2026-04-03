@@ -26,7 +26,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat";
 
 export const ContactList = () => {
   const navigate = useNavigate();
-  const { user, roles, isSuperAdmin } = useAuth();
+  const { user, roles, isSuperAdmin, effectiveTenantId } = useAuth();
   const { toast } = useToast();
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -225,7 +225,7 @@ export const ContactList = () => {
 
   const getTenantId = async (): Promise<string | null> => {
     const role = roles.find(r => r.tenant_id);
-    return role?.tenant_id || null;
+    return role?.tenant_id || effectiveTenantId || null;
   };
 
   const handleViewConversation = async (contact: any, e: React.MouseEvent) => {

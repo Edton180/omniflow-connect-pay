@@ -41,23 +41,24 @@ const getDefaultConfigs = (): Record<ProviderKey, AIConfig> => ({
 });
 
 export function AIConfigSection() {
-  const { roles } = useAuth();
+  const { roles, effectiveTenantId } = useAuth();
   const [loading, setLoading] = useState(false);
   const [configs, setConfigs] = useState<Record<ProviderKey, AIConfig>>(getDefaultConfigs());
 
+  const tenantId = roles?.find((r) => r.tenant_id)?.tenant_id || effectiveTenantId;
+
   useEffect(() => {
     loadConfigs();
-  }, [roles]);
+  }, [tenantId]);
 
   const loadConfigs = async () => {
-    const tenantRole = roles?.find((r) => r.tenant_id);
-    if (!tenantRole?.tenant_id) return;
+    if (!tenantId) return;
 
     try {
       const { data, error } = await supabase
         .from('ai_configs')
         .select('*')
-        .eq('tenant_id', tenantRole.tenant_id);
+        .eq('tenant_id', tenantId);
 
       if (error) throw error;
 
@@ -74,8 +75,7 @@ export function AIConfigSection() {
   };
 
   const saveConfig = async (provider: ProviderKey) => {
-    const tenantRole = roles?.find((r) => r.tenant_id);
-    if (!tenantRole?.tenant_id) {
+    if (!tenantId) {
       toast.error('Tenant não identificado');
       return;
     }
@@ -89,7 +89,7 @@ export function AIConfigSection() {
     setLoading(true);
     try {
       const configData = {
-        tenant_id: tenantRole.tenant_id,
+        tenant_id: tenantId,
         provider,
         api_key_encrypted: config.api_key_encrypted,
         is_active: config.is_active,
