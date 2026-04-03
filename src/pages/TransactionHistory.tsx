@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Loader2, Receipt, CreditCard, ShoppingCart, Search, Download } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 
 export default function TransactionHistory() {
   const { toast } = useToast();
+  const { user, isSuperAdmin, effectiveTenantId } = useAuth();
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -20,22 +22,13 @@ export default function TransactionHistory() {
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (user) loadData();
+  }, [user, effectiveTenantId]);
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-
-      // Check if super admin
-      const { data: isSuperAdmin } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .eq("role", "super_admin")
-        .maybeSingle();
 
       let paymentsQuery = supabase
         .from("payments")
