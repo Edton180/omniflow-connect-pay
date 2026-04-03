@@ -26,7 +26,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat";
 
 export const ContactList = () => {
   const navigate = useNavigate();
-  const { user, roles, isSuperAdmin } = useAuth();
+  const { user, roles, isSuperAdmin, effectiveTenantId } = useAuth();
   const { toast } = useToast();
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

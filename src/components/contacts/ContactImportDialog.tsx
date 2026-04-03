@@ -43,7 +43,7 @@
  
  export function ContactImportDialog({ open, onOpenChange, onSuccess }: ContactImportDialogProps) {
    const { toast } = useToast();
-   const { user, roles, isSuperAdmin } = useAuth();
+   const { user, roles, isSuperAdmin, effectiveTenantId } = useAuth();
    const [activeTab, setActiveTab] = useState("file");
    const [file, setFile] = useState<File | null>(null);
    const [parsedContacts, setParsedContacts] = useState<ParsedContact[]>([]);
