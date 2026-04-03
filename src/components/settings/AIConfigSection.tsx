@@ -75,8 +75,7 @@ export function AIConfigSection() {
   };
 
   const saveConfig = async (provider: ProviderKey) => {
-    const tenantRole = roles?.find((r) => r.tenant_id);
-    if (!tenantRole?.tenant_id) {
+    if (!tenantId) {
       toast.error('Tenant não identificado');
       return;
     }
@@ -90,7 +89,7 @@ export function AIConfigSection() {
     setLoading(true);
     try {
       const configData = {
-        tenant_id: tenantRole.tenant_id,
+        tenant_id: tenantId,
         provider,
         api_key_encrypted: config.api_key_encrypted,
         is_active: config.is_active,
