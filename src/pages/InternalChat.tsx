@@ -45,7 +45,7 @@ export default function InternalChat() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isSupportContext = searchParams.get("context") === "support";
-  const { signOut, user, isSuperAdmin, hasRole } = useAuth();
+  const { signOut, user, isSuperAdmin, hasRole, effectiveTenantId } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<UserWithRoles[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
@@ -98,82 +98,57 @@ export default function InternalChat() {
   }, [isSuperAdmin, selectedTenantId]);
 
   // Load super admin users for support context
-  const loadSupportAdmins = useCallback(async () => {
-    if (!user?.id || supportAdminsLoaded) return;
+  const loadSupportAdmins = useCallback(async (forceReload = false) => {
+    if (!user?.id) return;
+    if (!forceReload && supportAdminsLoaded) return;
     setLoading(true);
     try {
-      // Get all super_admin role entries
-      const { data: adminRoles, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "super_admin");
-      
-      if (rolesError) throw rolesError;
-      
-      let adminIds = adminRoles?.map(r => r.user_id) || [];
-      
-      // Also include tenant_admin users as potential support agents
-      if (adminIds.length === 0) {
-        const { data: tenantAdminRoles } = await supabase
-          .from("user_roles")
-          .select("user_id")
-          .eq("role", "tenant_admin");
-        adminIds = tenantAdminRoles?.map(r => r.user_id) || [];
+      const { data, error } = await supabase.functions.invoke("list-support-admins");
+
+      if (error) throw error;
+      if (!data?.success) {
+        throw new Error(data?.error || "Falha ao carregar administradores de suporte");
       }
-      
-      if (adminIds.length === 0) {
-        toast({ title: "Nenhum administrador cadastrado no sistema", description: "Configure um super administrador primeiro.", variant: "destructive" });
+
+      const adminsWithRoles: UserWithRoles[] = (data.admins || []).map((admin: any) => ({
+        id: admin.id,
+        full_name: admin.full_name,
+        avatar_url: admin.avatar_url,
+        phone: admin.phone,
+        roles: admin.roles || [],
+        unreadCount: 0,
+        isOnline: admin.isOnline || false,
+        status: admin.status || "available",
+      }));
+
+      if (adminsWithRoles.length === 0) {
+        toast({ title: "Nenhum administrador disponível", description: "Não encontramos um administrador de suporte para esta empresa.", variant: "destructive" });
         setLoading(false);
         return;
       }
 
-      const { data: profiles, error: profilesError } = await supabase
-        .from("profiles")
-        .select("*")
-        .in("id", adminIds);
-      
-      if (profilesError) throw profilesError;
-
-      const adminsWithRoles: UserWithRoles[] = (profiles || []).map(p => ({
-        ...p,
-        roles: ["super_admin"],
-        isOnline: false,
-        status: "available" as const,
-      }));
-
       setUsers(adminsWithRoles);
       setSupportAdminsLoaded(true);
-      
-      // Auto-select first admin (prefer someone other than self if possible)
-      if (adminsWithRoles.length > 0) {
-        const otherAdmin = adminsWithRoles.find(a => a.id !== user.id);
-        setSelectedUser(otherAdmin || adminsWithRoles[0]);
-      }
 
-      // Set tenant from profile for messaging — use fallback if no tenant
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("tenant_id")
-        .eq("id", user.id)
-        .single();
-      if (profile?.tenant_id) {
-        setTenantId(profile.tenant_id);
-      } else {
-        // Fallback: use first available tenant for support context messaging
-        const { data: firstTenant } = await supabase
-          .from("tenants")
-          .select("id")
-          .eq("is_active", true)
-          .limit(1)
-          .maybeSingle();
-        if (firstTenant?.id) setTenantId(firstTenant.id);
-      }
+      setSelectedUser((currentSelected) => {
+        if (currentSelected && adminsWithRoles.some((admin) => admin.id === currentSelected.id)) {
+          return currentSelected;
+        }
+        return adminsWithRoles[0];
+      });
+
+      setTenantId(data.tenantId || effectiveTenantId || null);
     } catch (error: any) {
       console.error("Error loading support admins:", error);
+      toast({
+        title: "Erro ao carregar suporte",
+        description: error.message,
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
-  }, [user?.id, supportAdminsLoaded, isSuperAdmin]);
+  }, [user?.id, supportAdminsLoaded, effectiveTenantId, toast]);
 
   // Main initialization effect - depends on user being loaded
   useEffect(() => {
@@ -573,7 +548,9 @@ export default function InternalChat() {
   };
 
   const handleRefresh = () => {
-    if (isSuperAdmin && selectedTenantId) {
+    if (isSupportContext) {
+      loadSupportAdmins(true);
+    } else if (isSuperAdmin && selectedTenantId) {
       loadUsersForTenant(selectedTenantId);
     } else {
       loadUsers();

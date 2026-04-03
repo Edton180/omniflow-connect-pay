@@ -38,6 +38,7 @@ export default function SupportHub() {
   const [addDialog, setAddDialog] = useState(false);
   const [editingTutorial, setEditingTutorial] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
+  const [webchatVisible, setWebchatVisible] = useState(true);
 
   // Load support configuration
   const { data: supportConfig } = useQuery({
@@ -156,13 +157,7 @@ export default function SupportHub() {
               </Button>
             )}
             {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
-              <Button variant="outline" onClick={() => {
-                // Trigger webchat widget if injected
-                const webchatContainer = document.getElementById("support-webchat-injector");
-                if (webchatContainer) {
-                  webchatContainer.style.display = webchatContainer.style.display === "none" ? "block" : "none";
-                }
-              }} className="gap-2">
+              <Button variant="outline" onClick={() => setWebchatVisible((prev) => !prev)} className="gap-2">
                 <MessageCircle className="h-4 w-4" /> {t("support.webchat") || "Webchat"}
               </Button>
             )}
@@ -333,13 +328,13 @@ export default function SupportHub() {
 
       {/* Webchat Script Injector for Support */}
       {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
-        <SupportWebchatInjector script={supportConfig.custom_webchat_script} />
+        <SupportWebchatInjector script={supportConfig.custom_webchat_script} visible={webchatVisible} />
       )}
     </AppLayout>
   );
 }
 
-function SupportWebchatInjector({ script }: { script: string }) {
+function SupportWebchatInjector({ script, visible }: { script: string; visible: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -377,5 +372,5 @@ function SupportWebchatInjector({ script }: { script: string }) {
     };
   }, [script]);
 
-  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto' }} />;
+  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto', display: visible ? 'block' : 'none' }} />;
 }

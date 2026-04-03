@@ -100,10 +100,10 @@ export default function BroadcastMessages() {
   const speedDelays = { slow: 2000, medium: 1000, fast: 500 };
 
   useEffect(() => {
-    if (user?.id) {
-      loadTenantAndData();
-    }
-  }, [user?.id]);
+    if (!user?.id) return;
+    if (isSuperAdmin && !effectiveTenantId) return;
+    loadTenantAndData();
+  }, [user?.id, isSuperAdmin, effectiveTenantId]);
 
   const loadTenantAndData = async () => {
     setLoading(true);
