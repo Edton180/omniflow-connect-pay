@@ -58,7 +58,7 @@ export function AIConfigSection() {
       const { data, error } = await supabase
         .from('ai_configs')
         .select('*')
-        .eq('tenant_id', tenantRole.tenant_id);
+        .eq('tenant_id', tenantId);
 
       if (error) throw error;
 
