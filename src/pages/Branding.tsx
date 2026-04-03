@@ -43,7 +43,7 @@ const BRAND_KITS = [
 ];
 
 export default function Branding() {
-  const { signOut, session, isSuperAdmin } = useAuth();
+  const { signOut, session, isSuperAdmin, effectiveTenantId } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -72,10 +72,22 @@ export default function Branding() {
 
   useEffect(() => {
     if (!session?.user) { setLoading(false); return; }
-    if (isSuperAdmin) { setMode("super_admin"); loadGlobalBranding(); return; }
+    if (isSuperAdmin) {
+      setMode("super_admin");
+      loadGlobalBranding();
+      // Also load the effective tenant for domain customization
+      if (effectiveTenantId) {
+        loadTenantDataById(effectiveTenantId);
+      }
+      return;
+    }
     setMode("tenant");
-    loadTenantData();
-  }, [session, isSuperAdmin]);
+    if (effectiveTenantId) {
+      loadTenantDataById(effectiveTenantId);
+    } else {
+      loadTenantData();
+    }
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   const loadGlobalBranding = async () => {
     try {
@@ -102,34 +114,67 @@ export default function Branding() {
     }
   };
 
-  const loadTenantData = async () => {
+  const loadTenantDataById = async (tid: string) => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles").select("tenant_id")
-        .eq("user_id", session?.user?.id).not("tenant_id", "is", null).maybeSingle();
-      if (!userRole?.tenant_id) { setNoTenant(true); return; }
       const { data: tenantData, error } = await supabase
-        .from("tenants").select("*").eq("id", userRole.tenant_id).single();
+        .from("tenants").select("*").eq("id", tid).single();
       if (error) throw error;
       setTenant(tenantData);
       const td = tenantData as any;
       setFormData(prev => ({
         ...prev,
-        name: td.name || "",
+        name: prev.name || td.name || "",
         slogan: td.slogan || "",
-        primary_color: td.primary_color || "#8B5CF6",
-        secondary_color: td.secondary_color || "#3B82F6",
-        accent_color: td.accent_color || "#F59E0B",
+        primary_color: prev.primary_color !== "#8B5CF6" ? prev.primary_color : (td.primary_color || "#8B5CF6"),
+        secondary_color: prev.secondary_color !== "#3B82F6" ? prev.secondary_color : (td.secondary_color || "#3B82F6"),
+        accent_color: prev.accent_color !== "#F59E0B" ? prev.accent_color : (td.accent_color || "#F59E0B"),
         custom_domain: td.custom_domain || "",
         login_bg_color: td.login_bg_color || "#f8f9fa",
         login_welcome_text: td.login_welcome_text || "Bem-vindo! Faça login para continuar.",
         font_family: td.font_family || "",
         custom_css: typeof td.custom_css === 'string' ? td.custom_css : (td.custom_css ? JSON.stringify(td.custom_css) : ""),
       }));
-      setLogoPreview(td.logo_url || "");
+      if (!logoPreview) setLogoPreview(td.logo_url || "");
+      setNoTenant(false);
+    } catch (error: any) {
+      console.error("Error loading tenant data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadTenantData = async () => {
+    try {
+      // Try effectiveTenantId first, then fall back to user_roles query
+      const tid = effectiveTenantId;
+      if (tid) {
+        await loadTenantDataById(tid);
+        return;
+      }
+      
+      const { data: userRole } = await supabase
+        .from("user_roles").select("tenant_id")
+        .eq("user_id", session?.user?.id).not("tenant_id", "is", null).maybeSingle();
+      
+      if (!userRole?.tenant_id) {
+        // Also check profile
+        const { data: profileData } = await supabase
+          .from("profiles").select("tenant_id")
+          .eq("id", session?.user?.id).maybeSingle();
+        
+        if (profileData?.tenant_id) {
+          await loadTenantDataById(profileData.tenant_id);
+          return;
+        }
+        
+        setNoTenant(true);
+        setLoading(false);
+        return;
+      }
+      
+      await loadTenantDataById(userRole.tenant_id);
     } catch (error: any) {
       toast({ title: "Erro ao carregar dados", description: error.message, variant: "destructive" });
-    } finally {
       setLoading(false);
     }
   };
@@ -181,6 +226,13 @@ export default function Branding() {
         }
         toast({ title: "Sucesso", description: "White label global atualizado!" });
         await loadGlobalBranding();
+        
+        // Also save domain/tenant-specific settings if tenant is loaded
+        if (tenant && formData.custom_domain !== (tenant.custom_domain || "")) {
+          await supabase.from("tenants").update({
+            custom_domain: formData.custom_domain,
+          } as any).eq("id", tenant.id);
+        }
         return;
       }
       if (!tenant) return;
@@ -558,7 +610,7 @@ export default function Branding() {
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label>Seu Domínio</Label>
-                      <Input value={formData.custom_domain} onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })} placeholder="seudominio.com.br" disabled={mode === "super_admin"} />
+                      <Input value={formData.custom_domain} onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })} placeholder="seudominio.com.br" />
                     </div>
                     <Alert><AlertCircle className="h-4 w-4" /><AlertTitle>Configuração DNS</AlertTitle><AlertDescription>Após definir o domínio, configure um registro CNAME apontando para o servidor da plataforma. Certificados SSL são gerados automaticamente.</AlertDescription></Alert>
                   </CardContent>

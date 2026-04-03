@@ -14,7 +14,7 @@ interface Stats {
 }
 
 export const DashboardStats = () => {
-  const { session } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [stats, setStats] = useState<Stats>({
     openTickets: 0,
     totalContacts: 0,
@@ -29,25 +29,17 @@ export const DashboardStats = () => {
     if (session?.user) {
       loadStats();
     }
-  }, [session]);
+  }, [session, effectiveTenantId]);
 
   const loadStats = async () => {
     try {
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id, role")
-        .eq("user_id", session?.user?.id)
-        .maybeSingle();
+      const tenantFilter = effectiveTenantId;
 
-      const isSA = userRole?.role === "super_admin";
-
-      // Super admin without tenant: aggregate all or skip tenant filter
-      if (!userRole?.tenant_id && !isSA) {
+      // No tenant and not super admin: skip
+      if (!tenantFilter && !isSuperAdmin) {
         setLoading(false);
         return;
       }
-
-      const tenantFilter = userRole?.tenant_id;
 
       // Get open tickets count
       let ticketsQuery = supabase.from("tickets").select("*", { count: "exact", head: true }).eq("status", "open");

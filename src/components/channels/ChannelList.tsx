@@ -28,7 +28,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export const ChannelList = () => {
   const { toast } = useToast();
-  const { session, isSuperAdmin } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [channels, setChannels] = useState<any[]>([]);
   const [tenants, setTenants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +54,7 @@ export const ChannelList = () => {
         loadTenants();
       }
     }
-  }, [session, isSuperAdmin]);
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   const loadTenants = async () => {
     try {
@@ -82,15 +82,9 @@ export const ChannelList = () => {
         if (error) throw error;
         setChannels(data || []);
       } else {
-        const { data: userRole, error: roleError } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", session?.user?.id)
-          .maybeSingle();
+        const tid = effectiveTenantId;
 
-        if (roleError) throw roleError;
-
-        if (!userRole?.tenant_id) {
+        if (!tid) {
           setLoading(false);
           setChannels([]);
           return;
@@ -99,7 +93,7 @@ export const ChannelList = () => {
         const { data, error } = await supabase
           .from("channels")
           .select("*")
-          .eq("tenant_id", userRole.tenant_id)
+          .eq("tenant_id", tid)
           .order("created_at", { ascending: false });
 
         if (error) throw error;
@@ -197,13 +191,7 @@ export const ChannelList = () => {
         tenantId = formData.selectedTenantId;
       } else {
         // Buscar tenant_id do usuário
-        const { data: userRole } = await supabase
-          .from("user_roles")
-          .select("tenant_id")
-          .eq("user_id", session?.user?.id)
-          .maybeSingle();
-
-        tenantId = userRole?.tenant_id || null;
+        tenantId = effectiveTenantId || null;
       }
 
       if (!tenantId) {

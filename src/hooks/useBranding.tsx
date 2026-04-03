@@ -30,7 +30,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
 };
 
 export const useBranding = () => {
-  const { session, isSuperAdmin } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [branding, setBranding] = useState<BrandingConfig>(DEFAULT_BRANDING);
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +41,7 @@ export const useBranding = () => {
       setBranding(DEFAULT_BRANDING);
       setLoading(false);
     }
-  }, [session, isSuperAdmin]);
+  }, [session, isSuperAdmin, effectiveTenantId]);
 
   useEffect(() => {
     const hasActiveGlobalTheme = Array.from(document.body.classList).some((className) => className.startsWith("theme-"));
@@ -113,13 +113,10 @@ export const useBranding = () => {
         }
       }
 
-      const { data: userRole } = await supabase
-        .from("user_roles")
-        .select("tenant_id")
-        .eq("user_id", session?.user?.id)
-        .single();
+      // Use effectiveTenantId instead of querying user_roles
+      const tenantId = effectiveTenantId;
 
-      if (!userRole?.tenant_id) {
+      if (!tenantId) {
         setBranding(DEFAULT_BRANDING);
         return;
       }
@@ -127,7 +124,7 @@ export const useBranding = () => {
       const { data: tenantData } = await supabase
         .from("tenants")
         .select("name, slogan, logo_url, primary_color, secondary_color, accent_color, custom_domain, font_family, custom_css")
-        .eq("id", userRole.tenant_id)
+        .eq("id", tenantId)
         .single();
 
       if (tenantData) {
