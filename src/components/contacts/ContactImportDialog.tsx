@@ -67,7 +67,7 @@
      }
      
      const role = roles.find(r => r.tenant_id);
-     return role?.tenant_id || null;
+     return role?.tenant_id || effectiveTenantId || null;
    };
  
    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
