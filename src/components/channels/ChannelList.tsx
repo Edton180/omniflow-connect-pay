@@ -28,7 +28,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export const ChannelList = () => {
   const { toast } = useToast();
-  const { session, isSuperAdmin } = useAuth();
+  const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [channels, setChannels] = useState<any[]>([]);
   const [tenants, setTenants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
