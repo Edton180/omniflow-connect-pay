@@ -224,8 +224,7 @@ export const ContactList = () => {
   };
 
   const getTenantId = async (): Promise<string | null> => {
-    const role = roles.find(r => r.tenant_id);
-    return role?.tenant_id || effectiveTenantId || null;
+    return effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null;
   };
 
   const handleViewConversation = async (contact: any, e: React.MouseEvent) => {

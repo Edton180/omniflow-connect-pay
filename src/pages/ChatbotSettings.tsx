@@ -99,7 +99,7 @@ export default function ChatbotSettings() {
     is_active: true
   });
 
-  const tenantId = roles.find(r => r.tenant_id)?.tenant_id || effectiveTenantId;
+  const tenantId = effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id;
 
   useEffect(() => {
     if (tenantId) loadData();

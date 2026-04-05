@@ -43,7 +43,7 @@ export default function AdvancedAnalytics() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   
-  const tenantId = roles.find(r => r.tenant_id)?.tenant_id || effectiveTenantId;
+  const tenantId = effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id;
 
   useEffect(() => {
     if (tenantId) loadData();
