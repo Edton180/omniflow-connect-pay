@@ -74,7 +74,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" |
 export default function BroadcastMessages() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile, isSuperAdmin, effectiveTenantId } = useAuth();
+  const { user, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -100,10 +100,10 @@ export default function BroadcastMessages() {
   const speedDelays = { slow: 2000, medium: 1000, fast: 500 };
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (authLoading || !user?.id) return;
     if (isSuperAdmin && !effectiveTenantId) return;
     loadTenantAndData();
-  }, [user?.id, isSuperAdmin, effectiveTenantId]);
+  }, [authLoading, user?.id, isSuperAdmin, effectiveTenantId]);
 
   const loadTenantAndData = async () => {
     setLoading(true);
