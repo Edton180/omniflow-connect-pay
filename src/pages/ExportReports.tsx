@@ -5,7 +5,7 @@ import { FileBarChart } from "lucide-react";
 
 export default function ExportReports() {
   const { roles, profile, effectiveTenantId } = useAuth();
-  const tenantId = roles.find(r => r.tenant_id)?.tenant_id || effectiveTenantId;
+  const tenantId = effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id;
 
   if (!tenantId) {
     return (
