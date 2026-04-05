@@ -160,15 +160,17 @@ export const useAuth = () => {
           case 'TOKEN_REFRESHED':
             setSession(newSession);
             setUser(newSession?.user ?? null);
-            setLoading(false);
-            
+
             if (newSession?.user) {
-              // Defer profile fetch to avoid race conditions
-              setTimeout(() => {
+              setLoading(true);
+              setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
-                  fetchProfile(newSession.user.id);
+                  await fetchProfile(newSession.user.id);
+                  if (mountedRef.current) setLoading(false);
                 }
               }, 100);
+            } else {
+              setLoading(false);
             }
             break;
             
@@ -179,15 +181,18 @@ export const useAuth = () => {
           default:
             setSession(newSession);
             setUser(newSession?.user ?? null);
-            
+
             if (newSession?.user) {
-              setTimeout(() => {
+              setLoading(true);
+              setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
-                  fetchProfile(newSession.user.id);
+                  await fetchProfile(newSession.user.id);
+                  if (mountedRef.current) setLoading(false);
                 }
               }, 100);
+            } else {
+              setLoading(false);
             }
-            setLoading(false);
         }
       }
     );
