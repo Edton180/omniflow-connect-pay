@@ -103,15 +103,14 @@ export const useAuth = () => {
     const initSession = async () => {
       try {
         const { data: { session: currentSession } } = await supabase.auth.getSession();
-        
+
         if (!mountedRef.current) return;
-        
+
         if (currentSession) {
           sessionRef.current = currentSession;
           setSession(currentSession);
           setUser(currentSession.user);
-          
-          // Cache session info (not the token itself for security)
+
           try {
             localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
               userId: currentSession.user.id,
@@ -119,15 +118,12 @@ export const useAuth = () => {
               timestamp: Date.now()
             }));
           } catch (e) {
-            // Ignore localStorage errors
           }
-          
-          // Fetch profile in background - don't block
-          fetchProfile(currentSession.user.id);
+
+          await fetchProfile(currentSession.user.id);
         }
       } catch (error) {
         logger.warn('Error getting session (non-fatal):', error);
-        // DON'T clear state on error - session might still be valid
       } finally {
         if (mountedRef.current) {
           setLoading(false);
