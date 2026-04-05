@@ -74,7 +74,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" |
 export default function BroadcastMessages() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile, isSuperAdmin, effectiveTenantId } = useAuth();
+  const { user, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
