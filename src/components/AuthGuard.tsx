@@ -86,7 +86,7 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
     };
 
     checkSubscription();
-  }, [user, roles, loading, isPublicPath, isSuperAdmin, navigate]);
+  }, [user, roles, loading, isPublicPath, isSuperAdmin, navigate, effectiveTenantId]);
 
   useEffect(() => {
     // Skip checks for public paths
