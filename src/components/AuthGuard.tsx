@@ -28,7 +28,7 @@ const subscriptionCheckCache = new Map<string, { valid: boolean; timestamp: numb
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: AuthGuardProps) => {
-  const { user, roles, loading } = useAuth();
+  const { user, roles, loading, isSuperAdmin, effectiveTenantId } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isReady, setIsReady] = useState(false);
