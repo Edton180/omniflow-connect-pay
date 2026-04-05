@@ -65,9 +65,7 @@
      if (isSuperAdmin && selectedTenantId) {
        return selectedTenantId;
      }
-     
-     const role = roles.find(r => r.tenant_id);
-     return role?.tenant_id || effectiveTenantId || null;
+     return effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null;
    };
  
    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
