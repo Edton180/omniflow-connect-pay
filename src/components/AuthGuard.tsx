@@ -50,16 +50,14 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
   }, [roles, requiredRoles]);
 
   // Check if user is super admin (bypasses subscription checks)
-  const isSuperAdmin = useMemo(() => {
-    return roles.some(r => r.role === 'super_admin');
-  }, [roles]);
+  const isSuperAdmin = userIsSuperAdmin;
 
   // Subscription check
   useEffect(() => {
     if (isPublicPath || loading || !user || isSuperAdmin) return;
 
     const checkSubscription = async () => {
-      const tenantId = roles.find(r => r.tenant_id)?.tenant_id;
+      const tenantId = effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id;
       if (!tenantId) return;
 
       const cacheKey = `sub_${tenantId}`;
