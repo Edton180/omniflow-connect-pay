@@ -40,23 +40,20 @@ export const useAuth = () => {
   const RETRY_DELAY = 1000;
 
   // Fetch profile with retry logic - NEVER triggers logout on error
-  const fetchProfile = useCallback(async (userId: string, retryCount = 0): Promise<void> => {
-    // Debounce: don't fetch if we fetched recently
+  const fetchProfile = useCallback(async (userId: string, retryCount = 0): Promise<boolean> => {
     const now = Date.now();
-    if (now - lastFetchRef.current < 2000) {
-      return;
+    if (now - lastFetchRef.current < 2000 && retryCount === 0) {
+      return true;
     }
-    
-    // Prevent duplicate fetches
+
     if (fetchingRef.current) {
-      return;
+      return false;
     }
-    
+
     fetchingRef.current = true;
     lastFetchRef.current = now;
-    
+
     try {
-      // Fetch profile
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
         .select('*')
@@ -65,10 +62,8 @@ export const useAuth = () => {
 
       if (profileError) {
         logger.warn('Error fetching profile (non-fatal):', profileError);
-        // DON'T throw - keep user logged in even if profile fetch fails
       }
 
-      // Fetch roles
       const { data: rolesData, error: rolesError } = await supabase
         .from('user_roles')
         .select('role, tenant_id')
@@ -76,26 +71,26 @@ export const useAuth = () => {
 
       if (rolesError) {
         logger.warn('Error fetching roles (non-fatal):', rolesError);
-        // DON'T throw - keep user logged in even if roles fetch fails
       }
 
       if (mountedRef.current) {
         setProfile(profileData || null);
         setRoles(rolesData || []);
       }
+
+      return true;
     } catch (error) {
       logger.warn('Exception fetching profile (non-fatal):', error);
-      
-      // Retry with exponential backoff - but NEVER logout
+
       if (retryCount < MAX_RETRIES && mountedRef.current) {
         const delay = RETRY_DELAY * Math.pow(2, retryCount);
-        setTimeout(() => {
-          if (mountedRef.current) {
-            fetchProfile(userId, retryCount + 1);
-          }
-        }, delay);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (mountedRef.current) {
+          return fetchProfile(userId, retryCount + 1);
+        }
       }
-      // Even if all retries fail, DON'T logout - user stays authenticated
+
+      return false;
     } finally {
       fetchingRef.current = false;
     }
