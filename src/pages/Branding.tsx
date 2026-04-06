@@ -279,7 +279,7 @@ export default function Branding() {
     reader.readAsText(file);
   };
 
-  if (noTenant) {
+  if (noTenant && !authLoading && !effectiveTenantId) {
     return (
       <div className="min-h-screen bg-background">
         <header className="border-b bg-card sticky top-0 z-50">
