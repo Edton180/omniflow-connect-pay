@@ -23,7 +23,8 @@ export const useAuth = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<{ role: string; tenant_id: string | null }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [tenantResolving, setTenantResolving] = useState(false);
   const [superAdminTenantId, setSuperAdminTenantId] = useState<string | null>(() => {
     try { return localStorage.getItem(SUPER_ADMIN_TENANT_KEY); } catch { return null; }
   });
