@@ -25,7 +25,7 @@ const isValidTab = (tab: string | null): tab is TenantSettingsTab => {
 };
 
 export default function TenantSettings() {
-  const { user, roles } = useAuth();
+  const { user, roles, loading: authLoading, effectiveTenantId, isSuperAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabFromQuery = searchParams.get('tab');
   const initialTab: TenantSettingsTab = isValidTab(tabFromQuery) ? tabFromQuery : 'company';
@@ -49,7 +49,7 @@ export default function TenantSettings() {
 
   useEffect(() => {
     fetchTenant();
-  }, [user, roles]);
+  }, [user, authLoading, effectiveTenantId]);
 
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab');
@@ -61,22 +61,15 @@ export default function TenantSettings() {
   }, [searchParams, activeTab]);
 
   const fetchTenant = async () => {
-    if (!user || !roles || roles.length === 0) return;
+    if (!user || authLoading) return;
 
     setLoading(true);
     try {
-      const isSuperAdmin = roles.some(r => r.role === 'super_admin');
-      const tenantRole = roles.find((r) => r.tenant_id);
-      let tid = tenantRole?.tenant_id;
-
-      if (!tid && isSuperAdmin) {
-        const { data: firstTenant } = await supabase
-          .from("tenants").select("id").eq("is_active", true).order("name").limit(1).maybeSingle();
-        tid = firstTenant?.id || null;
-      }
+      const tid = effectiveTenantId;
 
       if (!tid) {
-        toast.error('Nenhuma empresa encontrada');
+        // Still loading or no tenant - don't show error yet
+        setLoading(false);
         return;
       }
 
