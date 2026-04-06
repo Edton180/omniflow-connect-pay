@@ -43,7 +43,7 @@ const BRAND_KITS = [
 ];
 
 export default function Branding() {
-  const { signOut, session, isSuperAdmin, effectiveTenantId } = useAuth();
+  const { signOut, session, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -71,11 +71,10 @@ export default function Branding() {
   });
 
   useEffect(() => {
-    if (!session?.user) { setLoading(false); return; }
+    if (!session?.user || authLoading) { if (!authLoading) setLoading(false); return; }
     if (isSuperAdmin) {
       setMode("super_admin");
       loadGlobalBranding();
-      // Also load the effective tenant for domain customization
       if (effectiveTenantId) {
         loadTenantDataById(effectiveTenantId);
       }
@@ -85,9 +84,10 @@ export default function Branding() {
     if (effectiveTenantId) {
       loadTenantDataById(effectiveTenantId);
     } else {
-      loadTenantData();
+      // Don't set noTenant during loading - wait for effectiveTenantId to resolve
+      setLoading(false);
     }
-  }, [session, isSuperAdmin, effectiveTenantId]);
+  }, [session, isSuperAdmin, effectiveTenantId, authLoading]);
 
   const loadGlobalBranding = async () => {
     try {
@@ -279,7 +279,7 @@ export default function Branding() {
     reader.readAsText(file);
   };
 
-  if (noTenant) {
+  if (noTenant && !authLoading && !effectiveTenantId) {
     return (
       <div className="min-h-screen bg-background">
         <header className="border-b bg-card sticky top-0 z-50">

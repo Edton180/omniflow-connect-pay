@@ -23,7 +23,8 @@ export const useAuth = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<{ role: string; tenant_id: string | null }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [tenantResolving, setTenantResolving] = useState(false);
   const [superAdminTenantId, setSuperAdminTenantId] = useState<string | null>(() => {
     try { return localStorage.getItem(SUPER_ADMIN_TENANT_KEY); } catch { return null; }
   });
@@ -126,7 +127,7 @@ export const useAuth = () => {
         logger.warn('Error getting session (non-fatal):', error);
       } finally {
         if (mountedRef.current) {
-          setLoading(false);
+          setAuthLoading(false);
         }
       }
     };
@@ -150,7 +151,7 @@ export const useAuth = () => {
             setUser(null);
             setProfile(null);
             setRoles([]);
-            setLoading(false);
+            setAuthLoading(false);
             try {
               localStorage.removeItem(SESSION_CACHE_KEY);
             } catch (e) {}
@@ -162,15 +163,15 @@ export const useAuth = () => {
             setUser(newSession?.user ?? null);
 
             if (newSession?.user) {
-              setLoading(true);
+              setAuthLoading(true);
               setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
                   await fetchProfile(newSession.user.id);
-                  if (mountedRef.current) setLoading(false);
+                  if (mountedRef.current) setAuthLoading(false);
                 }
               }, 100);
             } else {
-              setLoading(false);
+              setAuthLoading(false);
             }
             break;
             
@@ -183,15 +184,15 @@ export const useAuth = () => {
             setUser(newSession?.user ?? null);
 
             if (newSession?.user) {
-              setLoading(true);
+              setAuthLoading(true);
               setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
                   await fetchProfile(newSession.user.id);
-                  if (mountedRef.current) setLoading(false);
+                  if (mountedRef.current) setAuthLoading(false);
                 }
               }, 100);
             } else {
-              setLoading(false);
+              setAuthLoading(false);
             }
         }
       }
@@ -350,7 +351,10 @@ export const useAuth = () => {
   // Auto-resolve tenant for super admin
   useEffect(() => {
     if (!isSuperAdmin || !user) return;
-    // If we already have a cached tenant, validate it
+    // If already cached from localStorage initializer, skip async
+    if (superAdminTenantId) return;
+    
+    setTenantResolving(true);
     const loadSuperAdminTenant = async () => {
       try {
         const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
@@ -371,10 +375,12 @@ export const useAuth = () => {
         }
       } catch (e) {
         logger.warn('Error loading super admin tenant:', e);
+      } finally {
+        if (mountedRef.current) setTenantResolving(false);
       }
     };
     loadSuperAdminTenant();
-  }, [isSuperAdmin, user]);
+  }, [isSuperAdmin, user, superAdminTenantId]);
 
   // effectiveTenantId: for super admin use selected tenant, for regular users use profile tenant
   const effectiveTenantId = useMemo(() => {
@@ -396,6 +402,9 @@ export const useAuth = () => {
     }
     return Promise.resolve();
   }, [user, fetchProfile]);
+
+  // Combined loading: auth loading OR tenant resolving for super admin
+  const loading = authLoading || (isSuperAdmin && tenantResolving);
 
   return {
     user,
