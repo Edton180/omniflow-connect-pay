@@ -351,7 +351,10 @@ export const useAuth = () => {
   // Auto-resolve tenant for super admin
   useEffect(() => {
     if (!isSuperAdmin || !user) return;
-    // If we already have a cached tenant, validate it
+    // If already cached from localStorage initializer, skip async
+    if (superAdminTenantId) return;
+    
+    setTenantResolving(true);
     const loadSuperAdminTenant = async () => {
       try {
         const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
@@ -372,10 +375,12 @@ export const useAuth = () => {
         }
       } catch (e) {
         logger.warn('Error loading super admin tenant:', e);
+      } finally {
+        if (mountedRef.current) setTenantResolving(false);
       }
     };
     loadSuperAdminTenant();
-  }, [isSuperAdmin, user]);
+  }, [isSuperAdmin, user, superAdminTenantId]);
 
   // effectiveTenantId: for super admin use selected tenant, for regular users use profile tenant
   const effectiveTenantId = useMemo(() => {
@@ -397,6 +402,9 @@ export const useAuth = () => {
     }
     return Promise.resolve();
   }, [user, fetchProfile]);
+
+  // Combined loading: auth loading OR tenant resolving for super admin
+  const loading = authLoading || (isSuperAdmin && tenantResolving);
 
   return {
     user,
