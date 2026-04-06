@@ -445,9 +445,10 @@ export const UserManagement = () => {
 
     setUploadingAvatar(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const targetUserId = userId || selectedUser?.id || 'new';
-      const fileName = `${targetUserId}-${Date.now()}.${fileExt}`;
+      const rawExt = file.name.split('.').pop()?.toLowerCase() || '';
+      const allowedExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+      const fileExt = allowedExts.includes(rawExt) ? rawExt : 'png';
+      const fileName = `${crypto.randomUUID()}-${Date.now()}.${fileExt}`;
       const filePath = `avatars/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
