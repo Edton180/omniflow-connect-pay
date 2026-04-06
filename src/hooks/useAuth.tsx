@@ -127,7 +127,7 @@ export const useAuth = () => {
         logger.warn('Error getting session (non-fatal):', error);
       } finally {
         if (mountedRef.current) {
-          setLoading(false);
+          setAuthLoading(false);
         }
       }
     };
@@ -151,7 +151,7 @@ export const useAuth = () => {
             setUser(null);
             setProfile(null);
             setRoles([]);
-            setLoading(false);
+            setAuthLoading(false);
             try {
               localStorage.removeItem(SESSION_CACHE_KEY);
             } catch (e) {}
@@ -163,15 +163,15 @@ export const useAuth = () => {
             setUser(newSession?.user ?? null);
 
             if (newSession?.user) {
-              setLoading(true);
+              setAuthLoading(true);
               setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
                   await fetchProfile(newSession.user.id);
-                  if (mountedRef.current) setLoading(false);
+                  if (mountedRef.current) setAuthLoading(false);
                 }
               }, 100);
             } else {
-              setLoading(false);
+              setAuthLoading(false);
             }
             break;
             
@@ -184,15 +184,15 @@ export const useAuth = () => {
             setUser(newSession?.user ?? null);
 
             if (newSession?.user) {
-              setLoading(true);
+              setAuthLoading(true);
               setTimeout(async () => {
                 if (mountedRef.current && newSession?.user) {
                   await fetchProfile(newSession.user.id);
-                  if (mountedRef.current) setLoading(false);
+                  if (mountedRef.current) setAuthLoading(false);
                 }
               }, 100);
             } else {
-              setLoading(false);
+              setAuthLoading(false);
             }
         }
       }
