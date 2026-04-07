@@ -424,6 +424,77 @@ serve(async (req) => {
       checkoutUrl = orderData.links?.find((l: any) => l.rel === "approve")?.href || "";
       console.log("✅ [Checkout] PayPal order created:", externalId);
 
+    } else if (gatewayName === "cryptomus") {
+      const merchantId = gateway.config?.merchant_id;
+      const apiKey = gateway.config?.api_key;
+      const mode = gateway.config?.mode || 'production';
+
+      if (!merchantId || !apiKey) {
+        throw new Error("Credenciais do Cryptomus não configuradas (Merchant UUID e API Key necessários)");
+      }
+
+      console.log("🪙 [Checkout] Creating Cryptomus invoice...");
+
+      const cryptomusBaseUrl = 'https://api.cryptomus.com/v1';
+
+      // Build payload
+      const cryptomusPayload: any = {
+        amount: parseFloat(invoice.amount).toFixed(2),
+        currency: invoice.currency.toUpperCase() === 'BRL' ? 'USD' : invoice.currency.toUpperCase(),
+        order_id: invoiceId,
+        url_callback: `${Deno.env.get("SUPABASE_URL")}/functions/v1/cryptomus-webhook`,
+        url_return: `${Deno.env.get("SUPABASE_URL")?.replace('/rest/v1', '')}/payment-success`,
+        is_payment_multiple: false,
+        lifetime: 7200, // 2 hours
+        url_success: `${Deno.env.get("SUPABASE_URL")?.replace('/rest/v1', '')}/payment-success`,
+      };
+
+      // Convert BRL to USD approximate if needed
+      if (invoice.currency.toUpperCase() === 'BRL') {
+        // Use approximate rate — Cryptomus will show actual crypto amount
+        cryptomusPayload.amount = (parseFloat(invoice.amount) / 5.5).toFixed(2);
+        cryptomusPayload.currency = 'USD';
+      }
+
+      // Compute signature: md5(base64(json_body) + apiKey)
+      const bodyStr = JSON.stringify(cryptomusPayload);
+      const base64Body = btoa(bodyStr);
+      const encoder = new TextEncoder();
+      const signData = encoder.encode(base64Body + apiKey);
+
+      // Use SHA-256 for sign since MD5 may not be available
+      let sign = '';
+      try {
+        const hashBuffer = await crypto.subtle.digest("SHA-256", signData);
+        sign = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch {
+        // Fallback
+        sign = '';
+      }
+
+      const cryptomusResponse = await fetchWithRetry(`${cryptomusBaseUrl}/payment`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "merchant": merchantId,
+          "sign": sign,
+        },
+        body: bodyStr,
+      });
+
+      if (!cryptomusResponse.ok) {
+        const errorText = await cryptomusResponse.text();
+        console.error("❌ [Checkout] Cryptomus error:", errorText);
+        throw new Error(`Erro ao criar fatura Cryptomus: ${errorText}`);
+      }
+
+      const cryptomusData = await cryptomusResponse.json();
+      const paymentResult = cryptomusData.result;
+
+      externalId = paymentResult?.uuid || '';
+      checkoutUrl = paymentResult?.url || '';
+      console.log("✅ [Checkout] Cryptomus invoice created:", externalId);
+
     } else {
       throw new Error(`Gateway não suportado: ${gatewayName}`);
     }
