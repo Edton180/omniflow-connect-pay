@@ -316,9 +316,9 @@ const Index = () => {
         <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px] sm:bg-[size:40px_40px]" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
         
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 md:py-24 lg:py-32 relative">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32 relative">
           <div className="max-w-6xl mx-auto">
-            <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
+            <div className="grid gap-6 sm:gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
               <div className="space-y-4 sm:space-y-6 md:space-y-8 text-center lg:text-left">
                 {settings.logo_url && (
                   <div className="flex justify-center lg:justify-start">
@@ -379,14 +379,14 @@ const Index = () => {
                 </div>
               </div>
 
-              <div className="relative">
+              <div className="relative mt-4 lg:mt-0">
                 <div className="absolute inset-4 rounded-full bg-primary/20 blur-3xl" />
-                <div className="relative rounded-[2rem] border bg-card/80 p-3 shadow-2xl backdrop-blur-sm">
-                  <div className="overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
+                <div className="relative rounded-[1.5rem] sm:rounded-[2rem] border bg-card/80 p-2 sm:p-3 shadow-2xl backdrop-blur-sm">
+                  <div className="overflow-hidden rounded-[1.25rem] sm:rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
                     {settings.hero_image_url ? (
-                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[4/5] w-full object-cover" />
+                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] w-full object-cover" />
                     ) : (
-                      <div className="aspect-[4/5] p-5 sm:p-7 text-primary-foreground">
+                      <div className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] p-4 sm:p-5 md:p-7 text-primary-foreground">
                         <div className="flex h-full flex-col justify-between rounded-[1.5rem] border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
                           <div className="flex items-center justify-between">
                             <Badge className="bg-white/15 text-white border-0">Omnichannel</Badge>
