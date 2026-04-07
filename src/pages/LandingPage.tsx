@@ -387,24 +387,24 @@ const Index = () => {
                       <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] w-full object-cover" />
                     ) : (
                       <div className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] p-4 sm:p-5 md:p-7 text-primary-foreground">
-                        <div className="flex h-full flex-col justify-between rounded-[1.5rem] border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                        <div className="flex h-full flex-col justify-between rounded-[1rem] sm:rounded-[1.5rem] border border-white/20 bg-white/10 p-3 sm:p-4 backdrop-blur-sm">
                           <div className="flex items-center justify-between">
-                            <Badge className="bg-white/15 text-white border-0">Omnichannel</Badge>
-                            <MessageSquare className="h-5 w-5" />
+                            <Badge className="bg-white/15 text-white border-0 text-xs">Omnichannel</Badge>
+                            <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
                           </div>
-                          <div className="space-y-4">
+                          <div className="space-y-3 sm:space-y-4">
                             <div>
-                              <p className="text-xs uppercase tracking-[0.28em] opacity-80">Workspace visual</p>
-                              <h3 className="mt-2 text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
+                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">Workspace visual</p>
+                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="rounded-2xl bg-white/12 p-3">
-                                <p className="text-xs opacity-80">Tickets</p>
-                                <p className="text-lg font-bold">{settings.stats_1_value}</p>
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                              <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
+                                <p className="text-[10px] sm:text-xs opacity-80">Tickets</p>
+                                <p className="text-sm sm:text-lg font-bold">{settings.stats_1_value}</p>
                               </div>
-                              <div className="rounded-2xl bg-white/12 p-3">
-                                <p className="text-xs opacity-80">SLA</p>
-                                <p className="text-lg font-bold">{settings.stats_2_value}</p>
+                              <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
+                                <p className="text-[10px] sm:text-xs opacity-80">SLA</p>
+                                <p className="text-sm sm:text-lg font-bold">{settings.stats_2_value}</p>
                               </div>
                             </div>
                           </div>
