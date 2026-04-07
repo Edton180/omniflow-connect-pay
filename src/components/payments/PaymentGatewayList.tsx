@@ -25,6 +25,7 @@ export const PaymentGatewayList = () => {
     { id: "inter", name: "Banco Inter", description: "Pix e Boleto via Banking as a Service" },
     { id: "suitpay", name: "SuitPay", description: "Gateway de pagamentos Pix e Boleto" },
     { id: "paggue", name: "Paggue", description: "Pagamentos Pix com split e cashback" },
+    { id: "cryptomus", name: "Cryptomus", description: "Pagamentos em criptomoedas (USDT, BTC, ETH e mais)" },
     { id: "manual", name: "Pagamento Manual", description: "Configure PIX ou link de pagamento próprio com envio de comprovante" },
   ];
 

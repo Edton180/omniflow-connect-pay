@@ -316,9 +316,9 @@ const Index = () => {
         <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px] sm:bg-[size:40px_40px]" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
         
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 md:py-24 lg:py-32 relative">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32 relative">
           <div className="max-w-6xl mx-auto">
-            <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
+            <div className="grid gap-6 sm:gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
               <div className="space-y-4 sm:space-y-6 md:space-y-8 text-center lg:text-left">
                 {settings.logo_url && (
                   <div className="flex justify-center lg:justify-start">
@@ -379,32 +379,32 @@ const Index = () => {
                 </div>
               </div>
 
-              <div className="relative">
+              <div className="relative mt-4 lg:mt-0">
                 <div className="absolute inset-4 rounded-full bg-primary/20 blur-3xl" />
-                <div className="relative rounded-[2rem] border bg-card/80 p-3 shadow-2xl backdrop-blur-sm">
-                  <div className="overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
+                <div className="relative rounded-[1.5rem] sm:rounded-[2rem] border bg-card/80 p-2 sm:p-3 shadow-2xl backdrop-blur-sm">
+                  <div className="overflow-hidden rounded-[1.25rem] sm:rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
                     {settings.hero_image_url ? (
-                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[4/5] w-full object-cover" />
+                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] w-full object-cover" />
                     ) : (
-                      <div className="aspect-[4/5] p-5 sm:p-7 text-primary-foreground">
-                        <div className="flex h-full flex-col justify-between rounded-[1.5rem] border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] p-4 sm:p-5 md:p-7 text-primary-foreground">
+                        <div className="flex h-full flex-col justify-between rounded-[1rem] sm:rounded-[1.5rem] border border-white/20 bg-white/10 p-3 sm:p-4 backdrop-blur-sm">
                           <div className="flex items-center justify-between">
-                            <Badge className="bg-white/15 text-white border-0">Omnichannel</Badge>
-                            <MessageSquare className="h-5 w-5" />
+                            <Badge className="bg-white/15 text-white border-0 text-xs">Omnichannel</Badge>
+                            <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
                           </div>
-                          <div className="space-y-4">
+                          <div className="space-y-3 sm:space-y-4">
                             <div>
-                              <p className="text-xs uppercase tracking-[0.28em] opacity-80">Workspace visual</p>
-                              <h3 className="mt-2 text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
+                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">Workspace visual</p>
+                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="rounded-2xl bg-white/12 p-3">
-                                <p className="text-xs opacity-80">Tickets</p>
-                                <p className="text-lg font-bold">{settings.stats_1_value}</p>
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                              <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
+                                <p className="text-[10px] sm:text-xs opacity-80">Tickets</p>
+                                <p className="text-sm sm:text-lg font-bold">{settings.stats_1_value}</p>
                               </div>
-                              <div className="rounded-2xl bg-white/12 p-3">
-                                <p className="text-xs opacity-80">SLA</p>
-                                <p className="text-lg font-bold">{settings.stats_2_value}</p>
+                              <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
+                                <p className="text-[10px] sm:text-xs opacity-80">SLA</p>
+                                <p className="text-sm sm:text-lg font-bold">{settings.stats_2_value}</p>
                               </div>
                             </div>
                           </div>
@@ -418,9 +418,9 @@ const Index = () => {
           </div>
         </div>
 
-        {/* Wave Separator - Hidden on very small screens */}
-        <div className="absolute bottom-0 left-0 right-0 hidden sm:block">
-          <svg className="w-full h-8 sm:h-12 fill-background" viewBox="0 0 1200 120" preserveAspectRatio="none">
+        {/* Wave Separator */}
+        <div className="absolute bottom-0 left-0 right-0">
+          <svg className="w-full h-6 sm:h-8 md:h-12 fill-background" viewBox="0 0 1200 120" preserveAspectRatio="none">
             <path d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z"></path>
           </svg>
         </div>

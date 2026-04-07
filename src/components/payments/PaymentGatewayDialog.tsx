@@ -80,6 +80,12 @@ const paggueSchema = z.object({
   company_id: z.string().optional(),
 });
 
+const cryptomusSchema = z.object({
+  merchant_id: z.string().min(1, "Merchant UUID é obrigatório").max(500),
+  api_key: z.string().min(1, "API Key é obrigatória").max(500),
+  mode: z.enum(['sandbox', 'production']).default('production'),
+});
+
 const schemas: Record<string, z.ZodSchema> = {
   asaas: asaasSchema,
   stripe: stripeSchema,
@@ -91,6 +97,7 @@ const schemas: Record<string, z.ZodSchema> = {
   inter: interSchema,
   suitpay: suitpaySchema,
   paggue: paggueSchema,
+  cryptomus: cryptomusSchema,
 };
 
 const gatewayDocs: Record<string, { links: Array<{ label: string; url: string }>; instructions: string }> = {
@@ -167,6 +174,14 @@ const gatewayDocs: Record<string, { links: Array<{ label: string; url: string }>
     links: [
       { label: "Documentação oficial", url: "https://docs.paggue.io" },
       { label: "Painel Paggue", url: "https://app.paggue.io" },
+    ],
+  },
+  cryptomus: {
+    instructions: "No painel do Cryptomus, acesse Settings → API para obter o Merchant UUID e API Key. Use o Sandbox para testes antes de ir para produção. Suporta USDT, BTC, ETH e mais de 15 criptomoedas.",
+    links: [
+      { label: "Documentação oficial", url: "https://doc.cryptomus.com" },
+      { label: "Painel Cryptomus", url: "https://app.cryptomus.com" },
+      { label: "API Reference", url: "https://doc.cryptomus.com/payments/creating-invoice" },
     ],
   },
 };
@@ -376,6 +391,18 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
               onChange={(v) => updateCred('api_secret', v)} />
             <FieldInput label="Company ID (opcional)" id="paggue_company_id" type="text" placeholder="ID da empresa" value={credentials.company_id}
               onChange={(v) => updateCred('company_id', v)} hint="Necessário para split de pagamentos" />
+          </>
+        );
+      case 'cryptomus':
+        return (
+          <>
+            <FieldInput label="Merchant UUID *" id="cryptomus_merchant_id" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value={credentials.merchant_id}
+              onChange={(v) => updateCred('merchant_id', v)} hint="Encontre em Settings → API no painel Cryptomus" />
+            <FieldInput label="API Key *" id="cryptomus_api_key" type="password" placeholder="API Key" value={credentials.api_key}
+              onChange={(v) => updateCred('api_key', v)} hint="Payment API Key do painel Cryptomus" />
+            <FieldSelect label="Ambiente" value={credentials.mode || 'production'} onChange={(v) => updateCred('mode', v)}
+              options={[{ value: 'sandbox', label: 'Sandbox (Testes)' }, { value: 'production', label: 'Produção' }]}
+              hint="Use Sandbox para testar antes de ir para produção" />
           </>
         );
       default:
