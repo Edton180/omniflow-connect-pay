@@ -758,9 +758,8 @@ export const UserManagement = () => {
                 <SelectContent>
                   {isSuperAdmin && <SelectItem value="super_admin">Super Admin</SelectItem>}
                   <SelectItem value="tenant_admin">Admin da Empresa</SelectItem>
-                  <SelectItem value="manager">Gerente</SelectItem>
+                  <SelectItem value="supervisor">Supervisor</SelectItem>
                   <SelectItem value="agent">Agente</SelectItem>
-                  <SelectItem value="user">Usuário</SelectItem>
                 </SelectContent>
               </Select>
             </div>
