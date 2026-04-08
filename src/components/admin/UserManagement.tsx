@@ -256,21 +256,48 @@ export const UserManagement = () => {
 
         if (profileError) throw profileError;
 
-        // Update role
-        await supabase
+        // Update role - use upsert pattern to avoid deleting current user's own role
+        // First, get existing roles
+        const { data: existingRoles } = await supabase
           .from("user_roles")
-          .delete()
+          .select("id, role, tenant_id")
           .eq("user_id", selectedUser.id);
 
-        const { error: roleError } = await supabase
-          .from("user_roles")
-          .insert({
-            user_id: selectedUser.id,
-            tenant_id: formData.tenant_id || null,
-            role: formData.role,
-          });
+        const targetRole = formData.role;
+        const targetTenant = formData.tenant_id || null;
+        const alreadyHasRole = existingRoles?.some(
+          r => r.role === targetRole && r.tenant_id === targetTenant
+        );
 
-        if (roleError) throw roleError;
+        if (!alreadyHasRole) {
+          // Delete roles that don't match the new one (but never delete if editing self and role is same)
+          const rolesToDelete = existingRoles?.filter(
+            r => !(r.role === targetRole && r.tenant_id === targetTenant)
+          ) || [];
+
+          for (const r of rolesToDelete) {
+            await supabase.from("user_roles").delete().eq("id", r.id);
+          }
+
+          // Insert new role
+          const { error: roleError } = await supabase
+            .from("user_roles")
+            .insert({
+              user_id: selectedUser.id,
+              tenant_id: targetTenant,
+              role: targetRole,
+            });
+
+          if (roleError) throw roleError;
+        } else {
+          // Role already matches - just clean up extras
+          const extras = existingRoles?.filter(
+            r => !(r.role === targetRole && r.tenant_id === targetTenant)
+          ) || [];
+          for (const r of extras) {
+            await supabase.from("user_roles").delete().eq("id", r.id);
+          }
+        }
 
         // Update queue assignments (dual-write: user_queues + queue_members)
         await supabase
@@ -731,9 +758,8 @@ export const UserManagement = () => {
                 <SelectContent>
                   {isSuperAdmin && <SelectItem value="super_admin">Super Admin</SelectItem>}
                   <SelectItem value="tenant_admin">Admin da Empresa</SelectItem>
-                  <SelectItem value="manager">Gerente</SelectItem>
+                  <SelectItem value="supervisor">Supervisor</SelectItem>
                   <SelectItem value="agent">Agente</SelectItem>
-                  <SelectItem value="user">Usuário</SelectItem>
                 </SelectContent>
               </Select>
             </div>
