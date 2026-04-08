@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,7 @@ const adminSections = [
       { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"] },
       { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
+      { titleKey: "navigation.departments", href: "/departments", icon: Building, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {
