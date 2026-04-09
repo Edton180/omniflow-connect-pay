@@ -140,3 +140,15 @@ verify_jwt = false
 
 [functions.list-support-admins]
 verify_jwt = false
+
+[functions.cryptomus-webhook]
+verify_jwt = false
+
+[functions.cakto-webhook]
+verify_jwt = false
+
+[functions.zapi-webhook]
+verify_jwt = false
+
+[functions.send-zapi-message]
+verify_jwt = true
