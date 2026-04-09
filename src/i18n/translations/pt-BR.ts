@@ -383,6 +383,7 @@ export const ptBR = {
       facebook: 'Facebook Messenger',
       instagram: 'Instagram Direct',
       email: 'Email',
+      zapi: 'Z-API WhatsApp',
     },
     descriptions: {
       telegram: 'Telegram Bot com token manual',
@@ -391,6 +392,7 @@ export const ptBR = {
       facebook: 'Mensagens via Facebook',
       instagram: 'Mensagens diretas do Instagram',
       email: 'Atendimento por Email',
+      zapi: 'WhatsApp via Z-API com QR Code',
     },
   },
   tickets: {
