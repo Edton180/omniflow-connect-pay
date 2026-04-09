@@ -331,6 +331,7 @@ export const en = {
     support: 'Support Hub',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',
+    departments: 'Departments',
   },
   channels: {
     title: 'Service Channels',

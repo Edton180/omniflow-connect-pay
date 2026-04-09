@@ -348,6 +348,7 @@ export const ptBR = {
     support: 'Central de Suporte',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',
+    departments: 'Setores',
   },
   channels: {
     title: 'Canais de Atendimento',
