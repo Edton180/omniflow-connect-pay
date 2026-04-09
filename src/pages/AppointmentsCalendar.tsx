@@ -68,7 +68,7 @@ export default function AppointmentsCalendar() {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!tenantId,
+    enabled: !!tenantId && !!user,
   });
 
   const { data: contacts = [] } = useQuery({
