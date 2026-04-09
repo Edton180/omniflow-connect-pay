@@ -359,6 +359,7 @@ export const ChannelList = () => {
                   <SelectItem value="facebook">Facebook Messenger</SelectItem>
                   <SelectItem value="instagram">Instagram Direct</SelectItem>
                   <SelectItem value="email">Email</SelectItem>
+                  <SelectItem value="zapi">Z-API WhatsApp</SelectItem>
                 </SelectContent>
               </Select>
               {formData.type && (

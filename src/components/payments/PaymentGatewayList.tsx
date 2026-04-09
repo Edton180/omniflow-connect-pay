@@ -26,6 +26,7 @@ export const PaymentGatewayList = () => {
     { id: "suitpay", name: "SuitPay", description: "Gateway de pagamentos Pix e Boleto" },
     { id: "paggue", name: "Paggue", description: "Pagamentos Pix com split e cashback" },
     { id: "cryptomus", name: "Cryptomus", description: "Pagamentos em criptomoedas (USDT, BTC, ETH e mais)" },
+    { id: "cakto", name: "Cakto", description: "Gateway de pagamentos com Pix, Cartão e Boleto" },
     { id: "manual", name: "Pagamento Manual", description: "Configure PIX ou link de pagamento próprio com envio de comprovante" },
   ];
 

@@ -215,6 +215,11 @@ export const ptPT = {
     fiscalReports: 'Relatórios Fiscais',
     allServiceOrders: 'Todas as Ordens',
     allProducts: 'Todos os Produtos',
+    departments: 'Setores',
+    accountsReceivable: 'Contas a Receber',
+    support: 'Central de Suporte',
+    typebot: 'Typebot',
+    webchatSetup: 'WebChat Setup',
   },
   channels: {
     title: 'Canais de Atendimento',
