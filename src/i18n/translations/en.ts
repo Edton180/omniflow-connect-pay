@@ -366,6 +366,7 @@ export const en = {
       facebook: 'Facebook Messenger',
       instagram: 'Instagram Direct',
       email: 'Email',
+      zapi: 'Z-API WhatsApp',
     },
     descriptions: {
       telegram: 'Telegram Bot with manual token',
@@ -374,6 +375,7 @@ export const en = {
       facebook: 'Messages via Facebook',
       instagram: 'Instagram direct messages',
       email: 'Email support',
+      zapi: 'WhatsApp via Z-API with QR Code',
     },
   },
   tickets: {
