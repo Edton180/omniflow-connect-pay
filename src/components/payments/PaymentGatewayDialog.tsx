@@ -86,6 +86,12 @@ const cryptomusSchema = z.object({
   mode: z.enum(['sandbox', 'production']).default('production'),
 });
 
+const caktoSchema = z.object({
+  api_key: z.string().min(1, "API Key é obrigatória").max(500),
+  secret_key: z.string().min(1, "Secret Key é obrigatória").max(500),
+  mode: z.enum(['sandbox', 'production']).default('production'),
+});
+
 const schemas: Record<string, z.ZodSchema> = {
   asaas: asaasSchema,
   stripe: stripeSchema,
@@ -98,6 +104,7 @@ const schemas: Record<string, z.ZodSchema> = {
   suitpay: suitpaySchema,
   paggue: paggueSchema,
   cryptomus: cryptomusSchema,
+  cakto: caktoSchema,
 };
 
 const gatewayDocs: Record<string, { links: Array<{ label: string; url: string }>; instructions: string }> = {
@@ -182,6 +189,13 @@ const gatewayDocs: Record<string, { links: Array<{ label: string; url: string }>
       { label: "Documentação oficial", url: "https://doc.cryptomus.com" },
       { label: "Painel Cryptomus", url: "https://app.cryptomus.com" },
       { label: "API Reference", url: "https://doc.cryptomus.com/payments/creating-invoice" },
+    ],
+  },
+  cakto: {
+    instructions: "No painel da Cakto, acesse Configurações → API para obter a API Key e Secret Key. Suporta Pix, Cartão de Crédito e Boleto. Use o ambiente Sandbox para testes.",
+    links: [
+      { label: "Documentação oficial", url: "https://docs.cakto.com.br" },
+      { label: "Painel Cakto", url: "https://app.cakto.com.br" },
     ],
   },
 };
@@ -400,6 +414,18 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
               onChange={(v) => updateCred('merchant_id', v)} hint="Encontre em Settings → API no painel Cryptomus" />
             <FieldInput label="API Key *" id="cryptomus_api_key" type="password" placeholder="API Key" value={credentials.api_key}
               onChange={(v) => updateCred('api_key', v)} hint="Payment API Key do painel Cryptomus" />
+            <FieldSelect label="Ambiente" value={credentials.mode || 'production'} onChange={(v) => updateCred('mode', v)}
+              options={[{ value: 'sandbox', label: 'Sandbox (Testes)' }, { value: 'production', label: 'Produção' }]}
+              hint="Use Sandbox para testar antes de ir para produção" />
+          </>
+        );
+      case 'cakto':
+        return (
+          <>
+            <FieldInput label="API Key *" id="cakto_api_key" type="password" placeholder="API Key" value={credentials.api_key}
+              onChange={(v) => updateCred('api_key', v)} hint="Encontre em Configurações → API no painel Cakto" />
+            <FieldInput label="Secret Key *" id="cakto_secret_key" type="password" placeholder="Secret Key" value={credentials.secret_key}
+              onChange={(v) => updateCred('secret_key', v)} />
             <FieldSelect label="Ambiente" value={credentials.mode || 'production'} onChange={(v) => updateCred('mode', v)}
               options={[{ value: 'sandbox', label: 'Sandbox (Testes)' }, { value: 'production', label: 'Produção' }]}
               hint="Use Sandbox para testar antes de ir para produção" />
