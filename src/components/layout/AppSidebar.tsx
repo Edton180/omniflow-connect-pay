@@ -330,7 +330,7 @@ export function AppSidebar() {
               // Role-based filtering
               if (item.roles && item.roles.length > 0) {
                 if (isSuperAdmin) { /* super admin sees all */ }
-                else if (!item.roles.some(role => hasRole(role))) return false;
+                else if (!item.roles.some(role => hasRole(role as any))) return false;
               }
               // Feature gating
               if (!isSuperAdmin) {
