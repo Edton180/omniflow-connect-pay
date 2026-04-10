@@ -12,6 +12,7 @@ import { ThemeEffects } from "./components/theme/ThemeEffects";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Suspense, lazy } from "react";
 import Index from "./pages/Index";
+import Auth from "./pages/Auth";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import Tickets from "./pages/Tickets";
