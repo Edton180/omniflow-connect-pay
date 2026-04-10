@@ -327,9 +327,16 @@ export function AppSidebar() {
           {(() => {
             let currentSection = "";
             return navItems.filter((item) => {
-              if (isSuperAdmin) return true;
-              const featureKey = hrefToFeatureKey[item.href];
-              if (featureKey) return hasFeature(featureKey);
+              // Role-based filtering
+              if (item.roles && item.roles.length > 0) {
+                if (isSuperAdmin) { /* super admin sees all */ }
+                else if (!item.roles.some(role => hasRole(role))) return false;
+              }
+              // Feature gating
+              if (!isSuperAdmin) {
+                const featureKey = hrefToFeatureKey[item.href];
+                if (featureKey && !hasFeature(featureKey)) return false;
+              }
               return true;
             }).map((item) => {
               const showSection = item.section && item.section !== currentSection;
