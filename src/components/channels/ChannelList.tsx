@@ -867,6 +867,102 @@ export const ChannelList = () => {
               </>
             )}
 
+            {formData.type === "zapi" && (
+              <>
+                <Alert className="bg-green-50 dark:bg-green-950/30 border-green-200">
+                  <Info className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-xs">
+                    Configure sua instância Z-API.{" "}
+                    <a 
+                      href="https://z-api.io" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="underline font-medium"
+                    >
+                      Acessar painel Z-API <ExternalLink className="h-3 w-3 inline" />
+                    </a>
+                  </AlertDescription>
+                </Alert>
+                <div>
+                  <Label>Instance ID *</Label>
+                  <Input
+                    value={formData.config.instance_id || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, instance_id: e.target.value },
+                      })
+                    }
+                    placeholder="ID da instância (ex: 3C2A1B4D5E6F)"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Encontrado no painel Z-API → Sua instância → Instance ID
+                  </p>
+                </div>
+                <div>
+                  <Label>Token *</Label>
+                  <Input
+                    value={formData.config.token || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, token: e.target.value },
+                      })
+                    }
+                    placeholder="Token de autenticação da instância"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Token de segurança da instância Z-API
+                  </p>
+                </div>
+                <div>
+                  <Label>Client Token *</Label>
+                  <Input
+                    value={formData.config.client_token || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, client_token: e.target.value },
+                      })
+                    }
+                    placeholder="Security Token do cliente"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Token de segurança do cliente para validação de webhooks
+                  </p>
+                </div>
+                <div>
+                  <Label>URL Base (opcional)</Label>
+                  <Input
+                    value={formData.config.base_url || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        config: { ...formData.config, base_url: e.target.value },
+                      })
+                    }
+                    placeholder="https://api.z-api.io (padrão)"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Deixe vazio para usar a URL padrão. Altere apenas se usar Z-API self-hosted.
+                  </p>
+                </div>
+                <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 p-4 space-y-2">
+                  <h4 className="font-semibold text-sm flex items-center gap-2">
+                    <Globe className="h-4 w-4" />
+                    Webhook URL
+                  </h4>
+                  <p className="text-xs text-muted-foreground">
+                    Após criar o canal, copie a URL de webhook abaixo e cole no painel da Z-API em 
+                    Configurações → Webhooks:
+                  </p>
+                  <code className="text-xs bg-muted p-2 rounded block break-all">
+                    {`${import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co'}/functions/v1/zapi-webhook`}
+                  </code>
+                </div>
+              </>
+            )}
+
             {formData.type === "webchat" && (
               <>
                 <div>

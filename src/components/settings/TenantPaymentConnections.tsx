@@ -20,6 +20,8 @@ const SUPPORTED_GATEWAYS = [
   { value: "paypal", label: "PayPal", description: "PayPal, Cartão" },
   { value: "banco_inter", label: "Banco Inter", description: "PIX, Boleto" },
   { value: "efi_bank", label: "EFI Bank", description: "PIX" },
+  { value: "cakto", label: "Cakto", description: "PIX, Cartão, Boleto" },
+  { value: "cryptomus", label: "Cryptomus", description: "Criptomoedas (USDT, BTC, ETH)" },
 ];
 
 export function TenantPaymentConnections() {

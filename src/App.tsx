@@ -1,3 +1,4 @@
+import React from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,6 +10,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { LanguageProvider } from "./hooks/useLanguage";
 import { useGlobalTheme } from "./hooks/useGlobalTheme";
 import { ThemeEffects } from "./components/theme/ThemeEffects";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Suspense, lazy } from "react";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Signup from "./pages/Signup";
@@ -75,6 +78,12 @@ import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
 import TypebotIntegration from "./pages/TypebotIntegration";
 import Departments from "./pages/Departments";
+
+// Wrap component in ErrorBoundary
+function Safe({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary>{children}</ErrorBoundary>;
+}
+
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -91,6 +100,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <CommandPalette />
+          <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
@@ -160,6 +170,7 @@ const App = () => (
             <Route path="/departments" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Departments /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </TooltipProvider>
     </LanguageProvider>
