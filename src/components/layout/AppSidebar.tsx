@@ -52,20 +52,20 @@ const navItems: NavItem[] = [
   // Atendimento
   { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare, section: "atendimento" },
   { titleKey: "navigation.contacts", href: "/contacts", icon: Users, section: "atendimento" },
-  { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento" },
-  { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento" },
+  { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento", roles: ["super_admin", "tenant_admin", "supervisor"] },
+  { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle, section: "atendimento" },
   // Vendas & CRM
-  { titleKey: "navigation.crm", href: "/crm", icon: Users2, section: "vendas" },
-  { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target, section: "vendas" },
-  { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas" },
-  { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas" },
-  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas" },
+  { titleKey: "navigation.crm", href: "/crm", icon: Users2, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   // Ferramentas
-  { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas" },
+  { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
   { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays, section: "ferramentas" },
-  { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas" },
+  { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.support", href: "/support", icon: HelpCircle, section: "ferramentas" },
 ];
 
