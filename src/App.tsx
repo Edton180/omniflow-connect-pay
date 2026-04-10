@@ -77,6 +77,12 @@ import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
 import TypebotIntegration from "./pages/TypebotIntegration";
 import Departments from "./pages/Departments";
+
+// Wrap component in ErrorBoundary
+function Safe({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary>{children}</ErrorBoundary>;
+}
+
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -93,6 +99,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <CommandPalette />
+          <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
@@ -162,6 +169,7 @@ const App = () => (
             <Route path="/departments" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Departments /></AuthGuard>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </TooltipProvider>
     </LanguageProvider>
