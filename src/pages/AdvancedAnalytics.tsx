@@ -154,6 +154,17 @@ export default function AdvancedAnalytics() {
     ? Math.round(tickets.filter(t => t.status === 'closed').length / tickets.length * 100)
     : 0;
 
+  // Status distribution
+  const ticketsByStatus = () => {
+    const statusMap: Record<string, string> = { open: "Aberto", in_progress: "Em Atendimento", closed: "Resolvido", pending: "Pendente" };
+    const counts: Record<string, number> = {};
+    tickets.forEach(t => {
+      const label = statusMap[t.status] || t.status;
+      counts[label] = (counts[label] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
+  };
+
   // Dados para gráficos
   const ticketsByDay = () => {
     const days = parseInt(dateRange);
