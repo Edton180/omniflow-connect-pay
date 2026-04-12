@@ -33,12 +33,14 @@ interface FeatureAccessState {
 export function useFeatureAccess(): FeatureAccessState {
   const { isSuperAdmin } = useAuth();
   const { tenantId } = useTenantAccess();
-  const [enabledModules, setEnabledModules] = useState<Set<string>>(new Set());
+  const [enabledModules, setEnabledModules] = useState<Set<string>>(
+    () => new Set(ALL_MODULES.map((m) => m.key)) // Default: all enabled to prevent flicker
+  );
   const [loading, setLoading] = useState(true);
+  const prevTenantId = useRef<string | null>(null);
 
   useEffect(() => {
     if (isSuperAdmin) {
-      // Super admin has access to everything
       setEnabledModules(new Set(ALL_MODULES.map((m) => m.key)));
       setLoading(false);
       return;
@@ -48,6 +50,10 @@ export function useFeatureAccess(): FeatureAccessState {
       setLoading(false);
       return;
     }
+
+    // Don't re-fetch if tenantId hasn't changed
+    if (prevTenantId.current === tenantId) return;
+    prevTenantId.current = tenantId;
 
     const load = async () => {
       try {
