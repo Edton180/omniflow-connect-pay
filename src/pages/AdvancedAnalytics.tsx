@@ -33,7 +33,16 @@ interface Agent {
   full_name: string;
 }
 
-const COLORS = ['hsl(var(--primary))', 'hsl(var(--secondary))', 'hsl(var(--accent))', '#10B981', '#F59E0B', '#EF4444'];
+const COLORS = ['hsl(var(--primary))', 'hsl(217,91%,60%)', 'hsl(25,95%,53%)', 'hsl(142,76%,36%)', 'hsl(45,93%,47%)', 'hsl(0,84%,60%)'];
+
+function EmptyChart({ message }: { message: string }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
+      <Inbox className="h-12 w-12 mb-3 opacity-40" />
+      <p className="text-sm">{message}</p>
+    </div>
+  );
+}
 
 export default function AdvancedAnalytics() {
   const { roles, effectiveTenantId } = useAuth();
