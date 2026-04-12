@@ -23,8 +23,8 @@ export default function FiscalReports() {
   const { tenantId, isSuperAdmin, tenants, selectedTenantId, setSelectedTenantId } = useTenantAccess();
   const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(endOfMonth(new Date()), "yyyy-MM-dd"));
-  const [storeFilter, setStoreFilter] = useState("");
-  const [sellerFilter, setSellerFilter] = useState("");
+  const [storeFilter, setStoreFilter] = useState("all");
+  const [sellerFilter, setSellerFilter] = useState("all");
 
   const { data: stores = [] } = useQuery({
     queryKey: ["stores_report", tenantId],
@@ -43,7 +43,7 @@ export default function FiscalReports() {
       let query = supabase.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("tenant_id", tenantId)
         .gte("created_at", `${startDate}T00:00:00`).lte("created_at", `${endDate}T23:59:59`)
         .order("created_at", { ascending: false });
-      if (storeFilter) query = query.eq("store_id", storeFilter);
+      if (storeFilter && storeFilter !== "all") query = query.eq("store_id", storeFilter);
       const { data, error } = await query;
       if (error) throw error;
       return data || [];
@@ -63,7 +63,7 @@ export default function FiscalReports() {
     enabled: !!tenantId && orders.length > 0,
   });
 
-  const filteredOrders = sellerFilter ? orders.filter((o: any) => o.created_by === sellerFilter) : orders;
+  const filteredOrders = sellerFilter && sellerFilter !== "all" ? orders.filter((o: any) => o.created_by === sellerFilter) : orders;
 
   const totalSales = filteredOrders.reduce((s: number, o: any) => s + (Number(o.total_value) || 0), 0);
   const totalDiscount = filteredOrders.reduce((s: number, o: any) => s + (Number(o.discount_value) || 0), 0);
@@ -151,7 +151,7 @@ export default function FiscalReports() {
               <Select value={storeFilter} onValueChange={setStoreFilter}>
                 <SelectTrigger className="w-[180px]"><SelectValue placeholder="Todas as lojas" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Todas</SelectItem>
+                  <SelectItem value="all">Todas</SelectItem>
                   {stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -163,7 +163,7 @@ export default function FiscalReports() {
               <Select value={sellerFilter} onValueChange={setSellerFilter}>
                 <SelectTrigger className="w-[180px]"><SelectValue placeholder="Todos os vendedores" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Todos</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
                   {sellerChartData.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
