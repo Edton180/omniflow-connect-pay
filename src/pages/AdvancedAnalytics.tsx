@@ -464,29 +464,33 @@ export default function AdvancedAnalytics() {
               </CardHeader>
               <CardContent>
                 <div className="h-[400px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={agentPerformance()}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="name" />
-                      <YAxis yAxisId="left" orientation="left" />
-                      <YAxis yAxisId="right" orientation="right" domain={[0, 5]} />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'hsl(var(--card))', 
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '8px'
-                        }}
-                        formatter={(value, name) => {
-                          if (name === 'rating') return [`${value}/5`, 'Avaliação'];
-                          return [value, name === 'tickets' ? 'Total' : 'Resolvidos'];
-                        }}
-                      />
-                      <Legend />
-                      <Bar yAxisId="left" dataKey="tickets" fill="hsl(var(--primary))" name="Total" radius={[4, 4, 0, 0]} />
-                      <Bar yAxisId="left" dataKey="closed" fill="hsl(var(--secondary))" name="Resolvidos" radius={[4, 4, 0, 0]} />
-                      <Bar yAxisId="right" dataKey="rating" fill="#F59E0B" name="Avaliação" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  {agentPerformance().length === 0 ? (
+                    <EmptyChart message="Nenhum agente com atendimentos no período" />
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={agentPerformance()}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="name" />
+                        <YAxis yAxisId="left" orientation="left" allowDecimals={false} />
+                        <YAxis yAxisId="right" orientation="right" domain={[0, 5]} />
+                        <Tooltip 
+                          contentStyle={{ 
+                            backgroundColor: 'hsl(var(--card))', 
+                            border: '1px solid hsl(var(--border))',
+                            borderRadius: '8px'
+                          }}
+                          formatter={(value, name) => {
+                            if (name === 'rating') return [`${value}/5`, 'Avaliação'];
+                            return [value, name === 'tickets' ? 'Total' : 'Resolvidos'];
+                          }}
+                        />
+                        <Legend />
+                        <Bar yAxisId="left" dataKey="tickets" fill="hsl(var(--primary))" name="Total" radius={[4, 4, 0, 0]} />
+                        <Bar yAxisId="left" dataKey="closed" fill="hsl(217,91%,60%)" name="Resolvidos" radius={[4, 4, 0, 0]} />
+                        <Bar yAxisId="right" dataKey="rating" fill="hsl(45,93%,47%)" name="Avaliação" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
                 </div>
               </CardContent>
             </Card>
