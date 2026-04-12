@@ -237,14 +237,17 @@ export default function AdvancedAnalytics() {
             <p className="text-muted-foreground">Métricas detalhadas de atendimento</p>
           </div>
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="1">Hoje</SelectItem>
+              <SelectItem value="2">Ontem</SelectItem>
               <SelectItem value="7">Últimos 7 dias</SelectItem>
               <SelectItem value="14">Últimos 14 dias</SelectItem>
               <SelectItem value="30">Últimos 30 dias</SelectItem>
-              <SelectItem value="90">Últimos 90 dias</SelectItem>
+              <SelectItem value="90">Este trimestre</SelectItem>
+              <SelectItem value="365">Este ano</SelectItem>
             </SelectContent>
           </Select>
         </div>
