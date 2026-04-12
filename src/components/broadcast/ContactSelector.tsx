@@ -61,7 +61,7 @@ export function ContactSelector({
         contact.phone?.includes(searchTerm) ||
         contact.email?.toLowerCase().includes(searchTerm.toLowerCase());
       
-      const matchesTag = !tagFilter || contact.tags?.includes(tagFilter);
+      const matchesTag = !tagFilter || tagFilter === "all" || contact.tags?.includes(tagFilter);
       const matchesChannel = channelFilter === "all" || getContactChannel(contact) === channelFilter;
       
       return matchesSearch && matchesTag && matchesChannel;
@@ -113,7 +113,7 @@ export function ContactSelector({
                 <SelectValue placeholder="Filtrar por tag" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todas as tags</SelectItem>
+                <SelectItem value="all">Todas as tags</SelectItem>
                 {availableTags.map(tag => (
                   <SelectItem key={tag} value={tag}>{tag}</SelectItem>
                 ))}

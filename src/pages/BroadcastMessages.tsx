@@ -86,7 +86,7 @@ export default function BroadcastMessages() {
   const [message, setMessage] = useState("");
   const [campaignName, setCampaignName] = useState("");
   const [selectAll, setSelectAll] = useState(false);
-  const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagFilter, setTagFilter] = useState<string>("all");
   const [channelFilter, setChannelFilter] = useState<ChannelFilterType>("all");
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [broadcastStatus, setBroadcastStatus] = useState<BroadcastStatus | null>(null);
@@ -225,7 +225,7 @@ export default function BroadcastMessages() {
       contact.phone?.includes(searchTerm) ||
       contact.email?.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesTag = !tagFilter || contact.tags?.includes(tagFilter);
+    const matchesTag = !tagFilter || tagFilter === "all" || contact.tags?.includes(tagFilter);
     
     const matchesChannel = channelFilter === "all" || getContactChannel(contact) === channelFilter;
     
@@ -601,7 +601,7 @@ export default function BroadcastMessages() {
                             <SelectValue placeholder="Filtrar por tag" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">Todas as tags</SelectItem>
+                            <SelectItem value="all">Todas as tags</SelectItem>
                             {availableTags.map(tag => (
                               <SelectItem key={tag} value={tag}>{tag}</SelectItem>
                             ))}
