@@ -225,7 +225,7 @@ export default function BroadcastMessages() {
       contact.phone?.includes(searchTerm) ||
       contact.email?.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesTag = !tagFilter || contact.tags?.includes(tagFilter);
+    const matchesTag = !tagFilter || tagFilter === "all" || contact.tags?.includes(tagFilter);
     
     const matchesChannel = channelFilter === "all" || getContactChannel(contact) === channelFilter;
     
