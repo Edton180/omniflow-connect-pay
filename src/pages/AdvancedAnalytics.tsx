@@ -55,31 +55,45 @@ export default function AdvancedAnalytics() {
     
     const startDate = subDays(new Date(), parseInt(dateRange));
     
-    const [ticketsRes, messagesRes, agentsRes] = await Promise.all([
-      supabase
+    try {
+      const ticketsRes = await supabase
         .from("tickets")
         .select("id, status, channel, created_at, closed_at, assigned_to, evaluation_score")
         .eq("tenant_id", tenantId)
-        .gte("created_at", startDate.toISOString()),
-      supabase
-        .from("messages")
-        .select("id, ticket_id, is_from_contact, created_at, sender_id")
-        .in("ticket_id", (await supabase
-          .from("tickets")
-          .select("id")
-          .eq("tenant_id", tenantId)
-          .gte("created_at", startDate.toISOString())
-        ).data?.map(t => t.id) || []),
-      supabase
+        .gte("created_at", startDate.toISOString());
+
+      const ticketData = ticketsRes.data || [];
+      setTickets(ticketData);
+
+      // Only fetch messages if we have tickets
+      if (ticketData.length > 0) {
+        const ticketIds = ticketData.map(t => t.id);
+        // Fetch in batches to avoid query limits
+        const batchSize = 100;
+        let allMessages: Message[] = [];
+        for (let i = 0; i < ticketIds.length; i += batchSize) {
+          const batch = ticketIds.slice(i, i + batchSize);
+          const { data } = await supabase
+            .from("messages")
+            .select("id, ticket_id, is_from_contact, created_at, sender_id")
+            .in("ticket_id", batch);
+          if (data) allMessages = allMessages.concat(data as Message[]);
+        }
+        setMessages(allMessages);
+      } else {
+        setMessages([]);
+      }
+
+      const agentsRes = await supabase
         .from("profiles")
         .select("id, full_name")
-        .eq("tenant_id", tenantId)
-    ]);
-
-    setTickets(ticketsRes.data || []);
-    setMessages(messagesRes.data || []);
-    setAgents(agentsRes.data || []);
-    setLoading(false);
+        .eq("tenant_id", tenantId);
+      setAgents(agentsRes.data || []);
+    } catch (err) {
+      console.error("Error loading analytics data:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Cálculos de métricas
