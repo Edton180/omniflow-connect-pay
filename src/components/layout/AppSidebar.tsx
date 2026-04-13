@@ -9,7 +9,7 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useBranding } from "@/hooks/useBranding";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -25,7 +25,6 @@ const hrefToFeatureKey: Record<string, ModuleKey> = {
   "/crm": "crm",
   "/service-orders": "service_orders",
   "/products": "products",
-  "/sales-funnel": "sales_funnel",
   "/calendar": "calendar",
   "/internal-chat": "internal_chat",
   "/broadcast": "broadcast",
@@ -46,7 +45,7 @@ interface NavItem {
   section?: string;
 }
 
-// ─── NAVEGAÇÃO PRINCIPAL (todos os usuários com tenant) ───
+// ─── MAIN NAVIGATION (all users with tenant) ───
 const navItems: NavItem[] = [
   { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home },
   // Atendimento
@@ -55,9 +54,8 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento", roles: ["super_admin", "tenant_admin", "supervisor"] },
   { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle, section: "atendimento" },
-  // Vendas & CRM
-  { titleKey: "navigation.crm", href: "/crm", icon: Users2, section: "vendas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.salesFunnel", href: "/sales-funnel", icon: Target, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  // Vendas & CRM (unified)
+  { titleKey: "navigation.crm", href: "/crm", icon: Target, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
@@ -69,7 +67,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.support", href: "/support", icon: HelpCircle, section: "ferramentas" },
 ];
 
-// ─── ADMIN DA EMPRESA (tenant_admin only, NOT super admin) ───
+// ─── ADMIN SECTIONS (tenant_admin) ───
 const adminSections = [
   {
     label: "Administração",
@@ -99,7 +97,7 @@ const adminSections = [
   },
 ];
 
-// ─── SUPER ADMIN — organizado por seções ───
+// ─── SUPER ADMIN SECTIONS ───
 const superAdminSections = [
   {
     label: "Gestão",
@@ -156,7 +154,6 @@ const superAdminSections = [
   },
 ];
 
-// Simple NavLink without complex animations to prevent flickering
 function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed: boolean; isActive: boolean }) {
   const { t } = useLanguage();
   
@@ -187,12 +184,8 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
   if (collapsed) {
     return (
       <Tooltip delayDuration={0}>
-        <TooltipTrigger asChild>
-          {content}
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={10}>
-          {t(item.titleKey)}
-        </TooltipContent>
+        <TooltipTrigger asChild>{content}</TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10}>{t(item.titleKey)}</TooltipContent>
       </Tooltip>
     );
   }
@@ -215,7 +208,6 @@ export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('sidebar_collapsed') === 'true'; } catch { return false; }
   });
-
   const toggleCollapsed = useCallback(() => {
     setCollapsed(prev => {
       const next = !prev;
@@ -227,21 +219,23 @@ export function AppSidebar() {
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const { branding } = useBranding();
-  const { hasRole, isSuperAdmin, signOut, roles } = useAuth();
+  const { hasRole, isSuperAdmin, signOut } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   const { hasFeature } = useFeatureAccess();
   
   // Close mobile drawer on route change
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+
+  // Memoize role checks to prevent recalculation on every render
+  const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
 
   const hasAccess = useCallback((item: NavItem) => {
     if (!item.roles || item.roles.length === 0) return true;
     return item.roles.some(role => {
       if (role === 'tenant_admin') return hasRole('tenant_admin');
       if (role === 'super_admin') return hasRole('super_admin');
+      if (role === 'supervisor') return hasRole('supervisor');
       return false;
     });
   }, [hasRole]);
@@ -266,6 +260,21 @@ export function AppSidebar() {
     vendas: "Vendas & CRM",
     ferramentas: "Ferramentas",
   };
+
+  // Pre-compute filtered nav items to avoid recalculating on every render
+  const filteredNavItems = useMemo(() => {
+    return navItems.filter((item) => {
+      if (item.roles && item.roles.length > 0) {
+        if (isSuperAdmin) { /* super admin sees all */ }
+        else if (!item.roles.some(role => hasRole(role as any))) return false;
+      }
+      if (!isSuperAdmin) {
+        const featureKey = hrefToFeatureKey[item.href];
+        if (featureKey && !hasFeature(featureKey)) return false;
+      }
+      return true;
+    });
+  }, [isSuperAdmin, hasRole, hasFeature]);
 
   const SidebarContent = () => (
     <TooltipProvider>
@@ -295,10 +304,7 @@ export function AppSidebar() {
               </div>
             </div>
           )}
-          <Button
-            variant="ghost" size="icon" onClick={toggleCollapsed}
-            className="hover:bg-white/10 text-primary-foreground shrink-0"
-          >
+          <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="hover:bg-white/10 text-primary-foreground shrink-0">
             <ChevronLeft className={cn("h-4 w-4 transition-transform duration-200", collapsed && "rotate-180")} />
           </Button>
         </div>
@@ -313,32 +319,17 @@ export function AppSidebar() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10" ref={(el) => {
-          if (!el) return;
-          // Only scroll active item into view on initial mount, not on every re-render
-          if (!el.dataset.initialized) {
-            el.dataset.initialized = 'true';
-            requestAnimationFrame(() => {
-              const active = el.querySelector('a[class*="bg-white/20"]');
-              if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-            });
-          }
+          if (!el || el.dataset.initialized) return;
+          el.dataset.initialized = 'true';
+          requestAnimationFrame(() => {
+            const active = el.querySelector('a[class*="bg-white/20"]');
+            if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+          });
         }}>
-          {/* Main nav items grouped by section */}
+          {/* Main nav items */}
           {(() => {
             let currentSection = "";
-            return navItems.filter((item) => {
-              // Role-based filtering
-              if (item.roles && item.roles.length > 0) {
-                if (isSuperAdmin) { /* super admin sees all */ }
-                else if (!item.roles.some(role => hasRole(role as any))) return false;
-              }
-              // Feature gating
-              if (!isSuperAdmin) {
-                const featureKey = hrefToFeatureKey[item.href];
-                if (featureKey && !hasFeature(featureKey)) return false;
-              }
-              return true;
-            }).map((item) => {
+            return filteredNavItems.map((item) => {
               const showSection = item.section && item.section !== currentSection;
               if (item.section) currentSection = item.section;
               return (
@@ -350,8 +341,8 @@ export function AppSidebar() {
             });
           })()}
 
-          {/* Tenant Admin Sections — organized by category */}
-          {hasRole("tenant_admin") && !isSuperAdmin && adminSections.map((section) => (
+          {/* Tenant Admin Sections */}
+          {isTenantAdmin && !isSuperAdmin && adminSections.map((section) => (
             <div key={section.label}>
               <SectionLabel label={section.label} collapsed={collapsed} />
               {section.items.filter(hasAccess).map((item) => (
@@ -360,7 +351,7 @@ export function AppSidebar() {
             </div>
           ))}
 
-          {/* Super Admin Sections — organized by category */}
+          {/* Super Admin Sections */}
           {isSuperAdmin && superAdminSections.map((section) => (
             <div key={section.label}>
               <SectionLabel label={section.label} collapsed={collapsed} />
