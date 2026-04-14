@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,12 +8,17 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare, Users2, DollarSign, Target, GripVertical } from "lucide-react";
+import {
+  Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
+  Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
+  Percent, Award, Filter, UserPlus
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const DEFAULT_COLUMNS = [
@@ -35,10 +40,12 @@ export default function CRM() {
   const [editingLead, setEditingLead] = useState<any>(null);
   const [selectedColumnId, setSelectedColumnId] = useState("");
   const [draggedLead, setDraggedLead] = useState<any>(null);
-  const [formData, setFormData] = useState({ name: "", email: "", phone: "", value: "", notes: "" });
+  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
+  const [formData, setFormData] = useState({ name: "", email: "", phone: "", value: "", notes: "", contact_id: "" });
   const [columnForm, setColumnForm] = useState({ name: "", color: "#6366F1" });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterColumn, setFilterColumn] = useState("all");
 
-  // Fetch columns
   const { data: columns = [], isLoading } = useQuery({
     queryKey: ["crm_columns", tenantId],
     queryFn: async () => {
@@ -50,19 +57,17 @@ export default function CRM() {
     enabled: !!tenantId,
   });
 
-  // Fetch leads
   const { data: leads = [] } = useQuery({
     queryKey: ["crm_leads", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("crm_leads").select("*").eq("tenant_id", tenantId).order("position");
+      const { data, error } = await supabase.from("crm_leads").select("*, contacts(name, phone, email, avatar_url)").eq("tenant_id", tenantId).order("position");
       if (error) throw error;
       return data || [];
     },
     enabled: !!tenantId,
   });
 
-  // Fetch contacts for linking
   const { data: contacts = [] } = useQuery({
     queryKey: ["contacts_crm", tenantId],
     queryFn: async () => {
@@ -73,7 +78,51 @@ export default function CRM() {
     enabled: !!tenantId,
   });
 
-  // Init default columns
+  // Filtered leads based on search & column filter
+  const filteredLeads = useMemo(() => {
+    let result = leads;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter((l: any) =>
+        l.name?.toLowerCase().includes(q) ||
+        l.email?.toLowerCase().includes(q) ||
+        l.phone?.includes(q) ||
+        l.notes?.toLowerCase().includes(q)
+      );
+    }
+    if (filterColumn !== "all") {
+      result = result.filter((l: any) => l.column_id === filterColumn);
+    }
+    return result;
+  }, [leads, searchQuery, filterColumn]);
+
+  // Pipeline metrics with conversion rates
+  const pipelineMetrics = useMemo(() => {
+    const totalPipeline = leads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
+    const totalLeads = leads.length;
+    const lastColumnId = columns[columns.length - 1]?.id;
+    const wonLeads = leads.filter((l: any) => l.column_id === lastColumnId);
+    const wonValue = wonLeads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
+    const winRate = totalLeads > 0 ? Math.round((wonLeads.length / totalLeads) * 100) : 0;
+    const avgTicket = totalLeads > 0 ? totalPipeline / totalLeads : 0;
+
+    // Conversion funnel: % of leads that reach each stage
+    const conversionFunnel = columns.map((col: any, idx: number) => {
+      const leadsInStage = leads.filter((l: any) => {
+        const colIdx = columns.findIndex((c: any) => c.id === l.column_id);
+        return colIdx >= idx;
+      }).length;
+      return {
+        name: col.name,
+        color: col.color,
+        count: leads.filter((l: any) => l.column_id === col.id).length,
+        conversionRate: totalLeads > 0 ? Math.round((leadsInStage / totalLeads) * 100) : 0,
+      };
+    });
+
+    return { totalPipeline, totalLeads, wonLeads: wonLeads.length, wonValue, winRate, avgTicket, conversionFunnel };
+  }, [leads, columns]);
+
   const initColumnsMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("No tenant");
@@ -82,30 +131,25 @@ export default function CRM() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
-      toast({ title: "Colunas criadas com sucesso!" });
+      toast({ title: "Pipeline criado com sucesso!" });
     },
   });
 
-  // Add column
   const addColumnMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !columnForm.name.trim()) throw new Error("Missing data");
       const { error } = await supabase.from("crm_columns").insert({
-        tenant_id: tenantId,
-        name: columnForm.name.trim(),
-        color: columnForm.color,
-        position: columns.length,
+        tenant_id: tenantId, name: columnForm.name.trim(), color: columnForm.color, position: columns.length,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
       setColumnForm({ name: "", color: "#6366F1" });
-      toast({ title: "Coluna adicionada!" });
+      toast({ title: "Etapa adicionada!" });
     },
   });
 
-  // Delete column
   const deleteColumnMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("crm_columns").delete().eq("id", id);
@@ -114,15 +158,14 @@ export default function CRM() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
       queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
-      toast({ title: "Coluna removida!" });
+      toast({ title: "Etapa removida!" });
     },
   });
 
-  // Save lead
   const saveLeadMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !selectedColumnId || !formData.name.trim()) throw new Error("Missing data");
-      const data = {
+      const data: any = {
         tenant_id: tenantId,
         column_id: selectedColumnId,
         name: formData.name.trim(),
@@ -130,7 +173,8 @@ export default function CRM() {
         phone: formData.phone?.trim() || null,
         value: parseFloat(formData.value) || null,
         notes: formData.notes?.trim() || null,
-        position: editingLead ? editingLead.position : leads.filter(l => l.column_id === selectedColumnId).length,
+        contact_id: formData.contact_id || null,
+        position: editingLead ? editingLead.position : leads.filter((l: any) => l.column_id === selectedColumnId).length,
       };
       if (editingLead) {
         const { error } = await supabase.from("crm_leads").update(data).eq("id", editingLead.id);
@@ -148,7 +192,6 @@ export default function CRM() {
     onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
   });
 
-  // Move lead (drag-drop)
   const moveLeadMutation = useMutation({
     mutationFn: async ({ leadId, columnId }: { leadId: string; columnId: string }) => {
       const { error } = await supabase.from("crm_leads").update({ column_id: columnId }).eq("id", leadId);
@@ -157,7 +200,6 @@ export default function CRM() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["crm_leads"] }),
   });
 
-  // Delete lead
   const deleteLeadMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("crm_leads").delete().eq("id", id);
@@ -173,7 +215,7 @@ export default function CRM() {
     setLeadDialog(false);
     setEditingLead(null);
     setSelectedColumnId("");
-    setFormData({ name: "", email: "", phone: "", value: "", notes: "" });
+    setFormData({ name: "", email: "", phone: "", value: "", notes: "", contact_id: "" });
   };
 
   const openNewLead = (columnId: string) => {
@@ -191,22 +233,37 @@ export default function CRM() {
       phone: lead.phone || "",
       value: lead.value?.toString() || "",
       notes: lead.notes || "",
+      contact_id: lead.contact_id || "",
     });
     setLeadDialog(true);
   };
 
+  const handleContactSelect = (contactId: string) => {
+    const contact = contacts.find((c: any) => c.id === contactId);
+    if (contact) {
+      setFormData(prev => ({
+        ...prev,
+        contact_id: contactId,
+        name: prev.name || contact.name || "",
+        email: prev.email || contact.email || "",
+        phone: prev.phone || contact.phone || "",
+      }));
+    }
+  };
+
   const handleDragStart = (lead: any) => setDraggedLead(lead);
-  const handleDragOver = (e: React.DragEvent) => e.preventDefault();
+  const handleDragOver = (e: React.DragEvent, columnId: string) => {
+    e.preventDefault();
+    setDragOverColumnId(columnId);
+  };
+  const handleDragLeave = () => setDragOverColumnId(null);
   const handleDrop = (columnId: string) => {
     if (draggedLead && draggedLead.column_id !== columnId) {
       moveLeadMutation.mutate({ leadId: draggedLead.id, columnId });
     }
     setDraggedLead(null);
+    setDragOverColumnId(null);
   };
-
-  // Pipeline metrics
-  const totalPipeline = leads.reduce((s, l: any) => s + (Number(l.value) || 0), 0);
-  const totalLeads = leads.length;
 
   if (isLoading) {
     return (
@@ -222,13 +279,14 @@ export default function CRM() {
     return (
       <AppLayout>
         <div className="p-6 flex flex-col items-center justify-center h-[60vh] gap-4">
-          <Users2 className="h-16 w-16 text-muted-foreground" />
+          <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center">
+            <Target className="h-10 w-10 text-primary" />
+          </div>
           <h2 className="text-xl font-semibold">CRM & Funil de Vendas</h2>
           <p className="text-muted-foreground text-center max-w-md">
-            Gerencie seus leads e oportunidades de venda em um pipeline visual.
-            Crie as colunas padrão para começar.
+            Gerencie seus leads e oportunidades de venda em um pipeline visual com drag-and-drop.
           </p>
-          <Button onClick={() => initColumnsMutation.mutate()} disabled={initColumnsMutation.isPending}>
+          <Button size="lg" onClick={() => initColumnsMutation.mutate()} disabled={initColumnsMutation.isPending}>
             {initColumnsMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Criar Pipeline Padrão
           </Button>
@@ -247,11 +305,11 @@ export default function CRM() {
               <Target className="h-6 w-6 text-primary" />
               CRM & Funil de Vendas
             </h1>
-            <p className="text-muted-foreground text-sm">Gerencie leads, oportunidades e pipeline de vendas</p>
+            <p className="text-muted-foreground text-sm">Pipeline visual com métricas de conversão em tempo real</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setColumnDialog(true)}>
-              <Settings2 className="h-4 w-4 mr-2" /> Gerenciar Colunas
+              <Settings2 className="h-4 w-4 mr-2" /> Etapas
             </Button>
             <Button size="sm" onClick={() => { resetLeadForm(); setSelectedColumnId(columns[0]?.id || ""); setLeadDialog(true); }}>
               <Plus className="h-4 w-4 mr-2" /> Novo Lead
@@ -259,79 +317,181 @@ export default function CRM() {
           </div>
         </div>
 
-        {/* Metrics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card>
-            <CardContent className="p-4 text-center">
-              <div className="text-2xl font-bold">{totalLeads}</div>
-              <div className="text-xs text-muted-foreground">Total de Leads</div>
+        {/* Metrics Dashboard */}
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <Users2 className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
+              <div className="text-xl font-bold">{pipelineMetrics.totalLeads}</div>
+              <div className="text-[10px] text-muted-foreground">Total Leads</div>
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <div className="text-2xl font-bold text-primary">R$ {totalPipeline.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}</div>
-              <div className="text-xs text-muted-foreground">Pipeline Total</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <div className="text-2xl font-bold">{columns.length}</div>
-              <div className="text-xs text-muted-foreground">Etapas</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <div className="text-2xl font-bold text-green-600">
-                {leads.filter((l: any) => l.column_id === columns[columns.length - 1]?.id).length}
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <DollarSign className="h-4 w-4 mx-auto mb-1 text-primary" />
+              <div className="text-xl font-bold text-primary">
+                {pipelineMetrics.totalPipeline >= 1000
+                  ? `${(pipelineMetrics.totalPipeline / 1000).toFixed(1)}k`
+                  : pipelineMetrics.totalPipeline.toFixed(0)}
               </div>
-              <div className="text-xs text-muted-foreground">Em Fechamento</div>
+              <div className="text-[10px] text-muted-foreground">Pipeline (R$)</div>
+            </CardContent>
+          </Card>
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <Award className="h-4 w-4 mx-auto mb-1 text-green-500" />
+              <div className="text-xl font-bold text-green-600">{pipelineMetrics.wonLeads}</div>
+              <div className="text-[10px] text-muted-foreground">Fechamentos</div>
+            </CardContent>
+          </Card>
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <Percent className="h-4 w-4 mx-auto mb-1 text-blue-500" />
+              <div className="text-xl font-bold text-blue-600">{pipelineMetrics.winRate}%</div>
+              <div className="text-[10px] text-muted-foreground">Taxa de Conversão</div>
+            </CardContent>
+          </Card>
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <TrendingUp className="h-4 w-4 mx-auto mb-1 text-amber-500" />
+              <div className="text-xl font-bold text-amber-600">
+                R$ {pipelineMetrics.avgTicket.toFixed(0)}
+              </div>
+              <div className="text-[10px] text-muted-foreground">Ticket Médio</div>
+            </CardContent>
+          </Card>
+          <Card className="col-span-1">
+            <CardContent className="p-3 text-center">
+              <DollarSign className="h-4 w-4 mx-auto mb-1 text-green-500" />
+              <div className="text-xl font-bold text-green-600">
+                {pipelineMetrics.wonValue >= 1000
+                  ? `${(pipelineMetrics.wonValue / 1000).toFixed(1)}k`
+                  : pipelineMetrics.wonValue.toFixed(0)}
+              </div>
+              <div className="text-[10px] text-muted-foreground">Valor Ganho (R$)</div>
             </CardContent>
           </Card>
         </div>
 
+        {/* Conversion Funnel Bar */}
+        {pipelineMetrics.totalLeads > 0 && (
+          <Card>
+            <CardContent className="p-3">
+              <div className="flex items-center gap-1 h-8">
+                {pipelineMetrics.conversionFunnel.map((stage, i) => (
+                  <div key={i} className="flex items-center gap-1 flex-1">
+                    <div
+                      className="h-7 rounded flex items-center justify-center text-white text-[10px] font-medium transition-all min-w-[40px]"
+                      style={{
+                        backgroundColor: stage.color,
+                        width: `${Math.max(stage.conversionRate, 15)}%`,
+                      }}
+                      title={`${stage.name}: ${stage.count} leads (${stage.conversionRate}%)`}
+                    >
+                      {stage.count > 0 && <span>{stage.count}</span>}
+                    </div>
+                    {i < pipelineMetrics.conversionFunnel.length - 1 && (
+                      <ArrowRight className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between mt-1">
+                {pipelineMetrics.conversionFunnel.map((stage, i) => (
+                  <span key={i} className="text-[9px] text-muted-foreground text-center flex-1 truncate px-0.5">
+                    {stage.name}
+                  </span>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Search & Filters */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar leads por nome, email, telefone..."
+              className="pl-9"
+            />
+          </div>
+          <Select value={filterColumn} onValueChange={setFilterColumn}>
+            <SelectTrigger className="w-48">
+              <Filter className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="Todas as etapas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as etapas</SelectItem>
+              {columns.map((c: any) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {searchQuery && (
+            <Badge variant="secondary" className="self-center">
+              {filteredLeads.length} resultado(s)
+            </Badge>
+          )}
+        </div>
+
         {/* Kanban Board */}
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        <div className="flex gap-3 overflow-x-auto pb-4 -mx-2 px-2">
           {columns.map((col: any) => {
-            const colLeads = leads.filter((l: any) => l.column_id === col.id);
+            const colLeads = filteredLeads.filter((l: any) => l.column_id === col.id);
             const colTotal = colLeads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
+            const isDragOver = dragOverColumnId === col.id;
             return (
               <div
                 key={col.id}
-                className="flex-shrink-0 w-72"
-                onDragOver={handleDragOver}
+                className={`flex-shrink-0 w-72 transition-transform duration-150 ${isDragOver ? "scale-[1.02]" : ""}`}
+                onDragOver={(e) => handleDragOver(e, col.id)}
+                onDragLeave={handleDragLeave}
                 onDrop={() => handleDrop(col.id)}
               >
-                {/* Column Header */}
                 <div
-                  className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between"
+                  className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between shadow-sm"
                   style={{ backgroundColor: col.color }}
                 >
                   <div className="flex items-center gap-2">
-                    <span>{col.name}</span>
-                    <Badge variant="secondary" className="bg-white/20 text-white text-xs">
+                    <span className="text-sm">{col.name}</span>
+                    <Badge variant="secondary" className="bg-white/25 text-white text-[10px] h-5 px-1.5">
                       {colLeads.length}
                     </Badge>
                   </div>
                   {colTotal > 0 && (
-                    <span className="text-xs opacity-80">R$ {colTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}</span>
+                    <span className="text-[10px] opacity-80 font-normal">
+                      R$ {colTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+                    </span>
                   )}
                 </div>
 
-                {/* Cards */}
-                <div className="bg-muted/50 rounded-b-lg p-2 space-y-2 min-h-[200px]">
+                <div className={`bg-muted/40 rounded-b-lg p-2 space-y-2 min-h-[180px] transition-colors ${isDragOver ? "bg-primary/5 ring-2 ring-primary/20 ring-inset" : ""}`}>
                   {colLeads.map((lead: any) => (
                     <Card
                       key={lead.id}
-                      className="cursor-grab hover:shadow-md transition-shadow group active:cursor-grabbing"
+                      className="cursor-grab hover:shadow-md transition-all group active:cursor-grabbing active:shadow-lg active:scale-[0.98]"
                       draggable
                       onDragStart={() => handleDragStart(lead)}
                     >
-                      <CardContent className="p-3 space-y-2">
+                      <CardContent className="p-3 space-y-1.5">
                         <div className="flex items-start justify-between gap-1">
                           <div className="flex-1 min-w-0">
                             <h4 className="font-medium text-sm truncate">{lead.name}</h4>
-                            {lead.email && <p className="text-xs text-muted-foreground truncate">{lead.email}</p>}
-                            {lead.phone && <p className="text-xs text-muted-foreground">{lead.phone}</p>}
+                            {(lead.email || lead.contacts?.email) && (
+                              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                                <Mail className="h-3 w-3" />
+                                {lead.email || lead.contacts?.email}
+                              </p>
+                            )}
+                            {(lead.phone || lead.contacts?.phone) && (
+                              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                <Phone className="h-3 w-3" />
+                                {lead.phone || lead.contacts?.phone}
+                              </p>
+                            )}
                           </div>
                           <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); openEditLead(lead); }}>
@@ -348,24 +508,35 @@ export default function CRM() {
                           </div>
                         </div>
 
-                        {(lead.value || lead.ticket_id) && (
-                          <div className="flex items-center justify-between pt-1 border-t">
+                        {(lead.value || lead.ticket_id || lead.contact_id) && (
+                          <div className="flex items-center justify-between pt-1.5 border-t gap-1">
                             {lead.value ? (
-                              <span className="text-sm font-semibold text-green-600 flex items-center gap-1">
+                              <span className="text-xs font-semibold text-green-600 flex items-center gap-0.5">
                                 <DollarSign className="h-3 w-3" />
                                 R$ {Number(lead.value).toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
                               </span>
                             ) : <span />}
-                            {lead.ticket_id && (
-                              <Badge variant="outline" className="text-xs">Ticket ativo</Badge>
-                            )}
+                            <div className="flex gap-1">
+                              {lead.contact_id && (
+                                <Badge variant="outline" className="text-[9px] h-4 px-1">Contato</Badge>
+                              )}
+                              {lead.ticket_id && (
+                                <Badge variant="outline" className="text-[9px] h-4 px-1">Ticket</Badge>
+                              )}
+                            </div>
                           </div>
+                        )}
+
+                        {lead.notes && (
+                          <p className="text-[10px] text-muted-foreground line-clamp-2 pt-1 italic">
+                            {lead.notes}
+                          </p>
                         )}
                       </CardContent>
                     </Card>
                   ))}
 
-                  <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => openNewLead(col.id)}>
+                  <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-foreground" onClick={() => openNewLead(col.id)}>
                     <Plus className="h-3 w-3 mr-1" /> Adicionar
                   </Button>
                 </div>
@@ -378,17 +549,24 @@ export default function CRM() {
         <Dialog open={columnDialog} onOpenChange={setColumnDialog}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>Gerenciar Colunas</DialogTitle>
-              <DialogDescription>Adicione, edite ou remova etapas do seu pipeline</DialogDescription>
+              <DialogTitle>Gerenciar Etapas do Pipeline</DialogTitle>
+              <DialogDescription>Adicione ou remova etapas do seu funil de vendas</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
-              {columns.map((col: any) => (
-                <div key={col.id} className="flex items-center gap-2">
+              {columns.map((col: any, idx: number) => (
+                <div key={col.id} className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
                   <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: col.color }} />
                   <span className="flex-1 text-sm font-medium">{col.name}</span>
-                  <Badge variant="outline" className="text-xs">{leads.filter((l: any) => l.column_id === col.id).length} leads</Badge>
+                  <Badge variant="outline" className="text-[10px]">
+                    {leads.filter((l: any) => l.column_id === col.id).length} leads
+                  </Badge>
+                  {idx > 0 && (
+                    <span className="text-[10px] text-muted-foreground">
+                      {pipelineMetrics.conversionFunnel[idx]?.conversionRate || 0}%
+                    </span>
+                  )}
                   {columns.length > 1 && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Excluir coluna "${col.name}"? Os leads serão removidos.`)) deleteColumnMutation.mutate(col.id); }}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Excluir "${col.name}"? Leads nesta etapa serão removidos.`)) deleteColumnMutation.mutate(col.id); }}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>
                   )}
@@ -396,7 +574,7 @@ export default function CRM() {
               ))}
               <div className="flex items-center gap-2 pt-3 border-t">
                 <input type="color" value={columnForm.color} onChange={(e) => setColumnForm({ ...columnForm, color: e.target.value })} className="w-8 h-8 rounded cursor-pointer border-0" />
-                <Input value={columnForm.name} onChange={(e) => setColumnForm({ ...columnForm, name: e.target.value })} placeholder="Nome da nova coluna" className="flex-1" />
+                <Input value={columnForm.name} onChange={(e) => setColumnForm({ ...columnForm, name: e.target.value })} placeholder="Nome da nova etapa" className="flex-1" />
                 <Button size="sm" onClick={() => addColumnMutation.mutate()} disabled={!columnForm.name.trim() || addColumnMutation.isPending}>
                   <Plus className="h-4 w-4 mr-1" /> Adicionar
                 </Button>
@@ -410,12 +588,30 @@ export default function CRM() {
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>{editingLead ? "Editar Lead" : "Novo Lead"}</DialogTitle>
-              <DialogDescription>Preencha os dados do lead / oportunidade</DialogDescription>
+              <DialogDescription>Preencha os dados do lead ou vincule a um contato existente</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
+              {/* Link to contact */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <UserPlus className="h-3.5 w-3.5" /> Vincular a Contato (opcional)
+                </Label>
+                <Select value={formData.contact_id || "none"} onValueChange={(v) => { if (v === "none") { setFormData(prev => ({ ...prev, contact_id: "" })); } else { handleContactSelect(v); } }}>
+                  <SelectTrigger><SelectValue placeholder="Selecione um contato..." /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem vínculo</SelectItem>
+                    {contacts.map((c: any) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} {c.phone ? `• ${c.phone}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="space-y-2">
                 <Label>Nome *</Label>
-                <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Nome do lead ou oportunidade" />
+                <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Nome do lead ou empresa" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -433,12 +629,17 @@ export default function CRM() {
                   <Input type="number" step="0.01" value={formData.value} onChange={(e) => setFormData({ ...formData, value: e.target.value })} placeholder="0,00" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Etapa</Label>
+                  <Label>Etapa *</Label>
                   <Select value={selectedColumnId} onValueChange={setSelectedColumnId}>
                     <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                     <SelectContent>
                       {columns.map((c: any) => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        <SelectItem key={c.id} value={c.id}>
+                          <span className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
+                            {c.name}
+                          </span>
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -452,7 +653,7 @@ export default function CRM() {
                 <Button variant="outline" onClick={resetLeadForm}>Cancelar</Button>
                 <Button onClick={() => saveLeadMutation.mutate()} disabled={!formData.name.trim() || !selectedColumnId || saveLeadMutation.isPending}>
                   {saveLeadMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                  {editingLead ? "Salvar" : "Criar Lead"}
+                  {editingLead ? "Salvar Alterações" : "Criar Lead"}
                 </Button>
               </div>
             </div>
