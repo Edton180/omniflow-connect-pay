@@ -328,7 +328,7 @@ export default async (req: Request) => {
 ```
 
 **4. Logs Disponíveis?**
-- Acesse Lovable → Backend → Edge Functions
+- Acesse Painel do Supabase → Edge Functions
 - Selecione a function (ex: `telegram-webhook`)
 - Veja logs em tempo real
 
@@ -377,7 +377,7 @@ LIMIT 10;
 **1. Webhook Recebendo Eventos?**
 ```sql
 -- Verificar logs da edge function
--- Lovable → Backend → Edge Functions → stripe-webhook
+-- Painel do Supabase → Edge Functions → stripe-webhook
 ```
 
 **2. Assinatura Válida?**
@@ -418,7 +418,7 @@ ORDER BY created_at DESC;
 **1. Edge Function de Expiração Ativa?**
 ```sql
 -- Verificar se check-expired-subscriptions está sendo chamada
--- Lovable → Backend → Edge Functions → check-expired-subscriptions
+-- Painel do Supabase → Edge Functions → check-expired-subscriptions
 ```
 
 **2. Fatura Gerada Automaticamente?**
@@ -440,7 +440,7 @@ AND is_active = true;
 **4. Edge Function Rodando?**
 ```bash
 # Verificar logs
-# Lovable → Backend → Edge Functions → check-expired-subscriptions
+# Painel do Supabase → Edge Functions → check-expired-subscriptions
 ```
 
 ---
@@ -493,7 +493,7 @@ AND is_active = true;
 
 ```bash
 # Ver logs em tempo real
-# Lovable → Backend → Edge Functions → [nome-da-function]
+# Painel do Supabase → Edge Functions → [nome-da-function]
 
 # Testar webhook localmente com ngrok
 ngrok http 54321

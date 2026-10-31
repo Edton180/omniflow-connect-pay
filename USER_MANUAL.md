@@ -730,7 +730,7 @@ Personalize sua página de vendas:
    ```
    Tipo: CNAME
    Nome: app (ou @)
-   Valor: seu-app.lovable.app
+   Valor: seu-servidor.com.br
    ```
 
 2. **No OmniFlow**:

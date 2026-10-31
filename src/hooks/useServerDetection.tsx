@@ -45,7 +45,7 @@ export function useServerDetection(tenantId?: string) {
 
       // 3. Generate channel code based on domain
       const channelCode = currentDomain
-        .replace(/\.(lovableproject\.com|lovable\.app|localhost)$/, '')
+        .replace(/\.localhost$/, '')
         .replace(/[^a-zA-Z0-9-]/g, '-')
         .toLowerCase();
 

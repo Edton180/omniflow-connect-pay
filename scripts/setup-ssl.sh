@@ -27,7 +27,6 @@ NC='\033[0m'
 
 # Variáveis
 VERSION="9.6.0"
-PIX_KEY="04646947285"
 
 print_success() { echo -e "${GREEN}✓${NC} $1"; }
 print_error() { echo -e "${RED}✗${NC} $1"; }
@@ -490,11 +489,6 @@ main() {
     echo "  certbot renew"
     echo ""
     
-    # Doação
-    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
-    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
-    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
-    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
     echo ""
 }
 

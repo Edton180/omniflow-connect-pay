@@ -18,6 +18,7 @@ import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureAccess, ModuleKey } from "@/hooks/useFeatureAccess";
+import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { Badge } from "@/components/ui/badge";
 
 const hrefToFeatureKey: Record<string, ModuleKey> = {
@@ -416,6 +417,7 @@ export function AppSidebar() {
               <span className="ml-3">{isSigningOut ? "Saindo..." : t('navigation.logout')}</span>
             </Button>
           )}
+          {!collapsed && <AuthorCredit className="px-2 pt-1 text-primary-foreground/60 [&_a]:text-primary-foreground/80" />}
         </div>
 
         <KeyboardShortcutsHelp open={showShortcutsHelp} onOpenChange={setShowShortcutsHelp} />

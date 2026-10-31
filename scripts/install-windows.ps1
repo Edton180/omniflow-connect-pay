@@ -36,16 +36,7 @@ function Write-Err { param($msg) Write-Host "  ✗ $msg" -ForegroundColor Red }
 function Write-Warn { param($msg) Write-Host "  ! $msg" -ForegroundColor Yellow }
 function Write-Inf { param($msg) Write-Host "  ℹ $msg" -ForegroundColor Blue }
 
-function Show-Donation {
-    Write-Host ""
-    Write-Host "  ╔══════════════════════════════════════════════════════════════════╗" -ForegroundColor Green
-    Write-Host "  ║              💝 APOIE O PROJETO OMNIFLOW 💝                      ║" -ForegroundColor Green
-    Write-Host "  ╠══════════════════════════════════════════════════════════════════╣" -ForegroundColor Green
-    Write-Host "  ║  Chave PIX (CPF): 046.469.472-85                                ║" -ForegroundColor Green
-    Write-Host "  ║  Qualquer valor ajuda a manter o projeto ativo!                  ║" -ForegroundColor Green
-    Write-Host "  ╚══════════════════════════════════════════════════════════════════╝" -ForegroundColor Green
-    Write-Host ""
-}
+function Show-Donation { }
 
 function Show-NoSupport {
     Write-Host ""

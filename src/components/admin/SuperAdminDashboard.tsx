@@ -190,10 +190,6 @@ export const SuperAdminDashboard = () => {
               <span>{h.label}</span>
             </div>
           ))}
-          <Badge variant="outline" className="flex items-center gap-1.5 px-2.5 py-1 text-xs">
-            <Cpu className="h-3 w-3 text-purple-500" />
-            Lovable AI
-          </Badge>
         </div>
 
         {/* Main KPIs */}

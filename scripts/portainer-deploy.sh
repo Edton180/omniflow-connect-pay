@@ -17,7 +17,6 @@ tput init 2>/dev/null || true
 
 # Configurações
 VERSION="9.6.0"
-PIX_KEY="04646947285"
 PORTAINER_URL="${PORTAINER_URL:-https://localhost:9443}"
 PORTAINER_API_KEY="${PORTAINER_API_KEY:-}"
 STACK_NAME="omniflow"
@@ -356,10 +355,6 @@ main() {
     esac
     
     echo ""
-    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
-    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
-    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
-    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
     echo ""
 }
 

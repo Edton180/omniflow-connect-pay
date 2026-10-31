@@ -11,6 +11,7 @@ import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare,
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { useCallback, useRef } from "react";
 
 function WebchatScriptInjector({ script }: { script: string }) {
@@ -928,7 +929,10 @@ const Index = () => {
 
           {/* Bottom Bar - Responsive */}
           <div className="border-t mt-8 sm:mt-10 md:mt-12 pt-6 sm:pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs sm:text-sm text-muted-foreground">
-            <p className="text-center sm:text-left">{settings.footer_text}</p>
+            <div className="text-center sm:text-left space-y-1">
+              <p>{settings.footer_text}</p>
+              <AuthorCredit />
+            </div>
             <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
               <a 
                 href={settings.legal_terms_url || '#'} 

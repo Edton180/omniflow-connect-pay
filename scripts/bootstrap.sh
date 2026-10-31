@@ -7,7 +7,7 @@
 
 # IMPORTANTE: NÃO usar set -e
 VERSION="8.3.0"
-REPO_URL="https://raw.githubusercontent.com/aginfranco/omniflow-connect-pay/main"
+REPO_URL="https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main"
 INSTALL_SCRIPT="scripts/auto-install.sh"
 TMP_FILE="/tmp/omniflow-auto-install.sh"
 MAX_RETRIES=3
@@ -31,13 +31,7 @@ show_license_warning() {
     echo ""
 }
 
-show_donation() {
-    echo ""
-    echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}  ${YELLOW}💝 APOIE:${NC} ${CYAN}PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                           ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
-    echo ""
-}
+show_donation() { :; }
 
 print_banner() {
     clear
@@ -78,7 +72,7 @@ download_with_retry() {
 show_manual_instructions() {
     echo ""
     echo -e "    ${YELLOW}!${NC} Instalação manual:"
-    echo "        git clone https://github.com/aginfranco/omniflow-connect-pay.git /opt/omniflow"
+    echo "        git clone https://github.com/Edton180/omniflow-connect-pay.git /opt/omniflow"
     echo "        cd /opt/omniflow"
     echo "        sudo bash scripts/auto-install.sh"
     echo ""

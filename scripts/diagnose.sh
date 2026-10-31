@@ -27,7 +27,6 @@ NC='\033[0m'
 
 # Variáveis
 VERSION="9.6.0"
-PIX_KEY="04646947285"
 APP_DIR="/opt/omniflow"
 NODE_VERSION_REQUIRED="20"
 
@@ -427,11 +426,6 @@ echo "  pm2 status                           # Status dos processos"
 echo "  systemctl status nginx               # Status do Nginx"
 echo ""
 
-# Doação
-echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
-echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
-echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${WHITE}$PIX_KEY${NC} (CPF)"
-echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
 echo ""
 
 exit $ERRORS

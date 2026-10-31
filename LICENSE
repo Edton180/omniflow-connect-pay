@@ -1,0 +1,56 @@
+LICENÇA DE USO DE SOFTWARE PROPRIETÁRIO
+OmniFlow — Sistema de atendimento omnicanal
+
+Copyright © 2026 Edton Braz. Todos os direitos reservados.
+Contato: https://www.linkedin.com/in/edton-braz-8b61732a0
+
+1. TITULARIDADE
+Este software, incluindo código-fonte, código-objeto, banco de dados, telas, textos, imagens,
+documentação e demais materiais que o acompanham (o "Software"), é de propriedade exclusiva de Edton
+Braz (o "Titular"), protegido pela Lei nº 9.609/1998 (Lei do Software), pela Lei nº 9.610/1998 (Lei
+de Direitos Autorais) e pelos tratados internacionais aplicáveis.
+
+2. CÓDIGO PRIVADO
+O Software é privado e confidencial. A disponibilização do código, em qualquer meio ou repositório,
+não concede ao destinatário nenhum direito sobre ele, exceto os expressamente previstos em licença
+escrita emitida pelo Titular.
+
+3. USO SOMENTE COM LICENÇA
+É proibido usar, instalar, executar, copiar, modificar, adaptar, traduzir, fazer engenharia reversa,
+criar obras derivadas ou explorar comercialmente o Software, no todo ou em parte, sem autorização
+prévia e por escrito do Titular (a "Licença"). O uso sem Licença é ilegal e sujeita o infrator às
+sanções civis e penais previstas em lei, incluindo o art. 12 da Lei nº 9.609/1998 e o art. 184 do
+Código Penal.
+
+4. DISTRIBUIÇÃO PROIBIDA
+É proibido vender, revender, sublicenciar, alugar, emprestar, ceder, publicar, compartilhar ou
+distribuir o Software, gratuitamente ou não, por qualquer meio, sem Licença do Titular que autorize
+expressamente a distribuição. A distribuição sem Licença é ilegal.
+
+5. CRÉDITOS DO AUTOR
+É proibido remover, ocultar ou alterar os créditos "Desenvolvido por Edton Braz", os avisos de
+direitos autorais e esta licença, seja no código-fonte, nas telas do sistema ou na documentação.
+
+6. LICENÇAS CONCEDIDAS
+O detentor de uma Licença pode usar o Software somente nos termos, prazos e limites (por exemplo,
+domínios ou instalações) definidos nela. Qualquer uso fora desses limites é considerado uso sem
+Licença.
+
+7. COMPONENTES DE TERCEIROS
+O Software utiliza componentes de código aberto (como React, Vite, Tailwind CSS, shadcn/ui e
+bibliotecas JavaScript e PHP), que continuam regidos por suas próprias licenças, mantidas nos
+respectivos arquivos e pacotes. Esta licença não altera os termos desses componentes nem concede
+direitos sobre eles.
+
+8. AUSÊNCIA DE GARANTIA
+Salvo disposição em contrário na Licença, o Software é fornecido "no estado em que se encontra", sem
+garantias de qualquer tipo. O Titular não se responsabiliza por danos decorrentes do uso do
+Software, nem pela forma como o licenciado o utiliza, pelas mensagens que envia ou pelos serviços de
+terceiros que contrata (provedores de WhatsApp, IA, e-mail e pagamento).
+
+9. COMO OBTER UMA LICENÇA
+Para adquirir uma Licença de uso ou de distribuição, entre em contato com o Titular:
+https://www.linkedin.com/in/edton-braz-8b61732a0
+
+10. FORO
+Fica eleito o foro do domicílio do Titular para dirimir quaisquer questões relativas a esta licença.

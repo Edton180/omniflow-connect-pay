@@ -20,17 +20,6 @@ Guia completo de instalação do OmniFlow para desenvolvimento e produção.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 📋 Requisitos Mínimos
 
 ### Para VPS/Servidor

@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { buildAttemptChain, callWithFallback, DEFAULT_MODELS } from "../_shared/ai-providers.ts";
 
 /**
- * AI Chatbot - OmniFlow v9.7.0
+ * AI Chatbot - OmniFlow
  * Multi-provider intelligent chatbot with knowledge base, channel-specific models,
  * reasoning support, and automatic fallback chain.
  */
@@ -12,20 +13,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 30000): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(timeoutId);
-    return response;
-  } catch (error: any) {
-    clearTimeout(timeoutId);
-    if (error.name === 'AbortError') throw new Error(`AI request timeout after ${timeoutMs}ms`);
-    throw error;
-  }
-};
-
 interface ChatbotIntent {
   id: string;
   name: string;
@@ -33,218 +20,6 @@ interface ChatbotIntent {
   response: string | null;
   action: string;
   confidence_threshold: number;
-}
-
-interface AIConfig {
-  provider: string;
-  api_key_encrypted: string;
-  is_active: boolean;
-}
-
-// ─── Provider Callers ───────────────────────────────────
-
-async function callLovableAI(apiKey: string, systemPrompt: string, userMessage: string, model = "google/gemini-3-flash-preview", options: { reasoning?: { effort: string } } = {}): Promise<string> {
-  const body: any = {
-    model,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage }
-    ],
-  };
-  if (options.reasoning) body.reasoning = options.reasoning;
-
-  const response = await fetchWithTimeout(
-    "https://ai.gateway.lovable.dev/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    },
-    30000
-  );
-
-  if (!response.ok) {
-    if (response.status === 429) throw new Error("Rate limit exceeded");
-    if (response.status === 402) throw new Error("Payment required - add credits");
-    const text = await response.text();
-    throw new Error(`Lovable AI error [${response.status}]: ${text}`);
-  }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callOpenAI(apiKey: string, systemPrompt: string, userMessage: string, model = "gpt-4o"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.openai.com/v1/chat/completions",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
-        max_tokens: 500,
-        temperature: 0.7,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) {
-    const t = await response.text();
-    throw new Error(`OpenAI error [${response.status}]: ${t}`);
-  }
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callGemini(apiKey: string, systemPrompt: string, userMessage: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `${systemPrompt}\n\nMensagem do usuário: ${userMessage}` }] }]
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Gemini error: ${response.status}`);
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-}
-
-async function callGrok(apiKey: string, systemPrompt: string, userMessage: string, model = "grok-3"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.x.ai/v1/chat/completions",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Grok error: ${response.status}`);
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callAnthropic(apiKey: string, systemPrompt: string, userMessage: string, model = "claude-3-5-sonnet-latest"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.anthropic.com/v1/messages",
-    {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userMessage }],
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Anthropic error: ${response.status}`);
-  const data = await response.json();
-  return data.content?.[0]?.text || "";
-}
-
-async function callDeepSeek(apiKey: string, systemPrompt: string, userMessage: string, model = "deepseek-chat"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.deepseek.com/v1/chat/completions",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`DeepSeek error: ${response.status}`);
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callMistral(apiKey: string, systemPrompt: string, userMessage: string, model = "mistral-large-latest"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.mistral.ai/v1/chat/completions",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Mistral error: ${response.status}`);
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callCohere(apiKey: string, systemPrompt: string, userMessage: string, model = "command-r-plus"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.cohere.com/v2/chat",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userMessage }
-        ],
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Cohere error: ${response.status}`);
-  const data = await response.json();
-  return data.message?.content?.[0]?.text || "";
-}
-
-async function callGroq(apiKey: string, systemPrompt: string, userMessage: string, model = "llama-3.3-70b-versatile"): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.groq.com/openai/v1/chat/completions",
-    {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-  if (!response.ok) throw new Error(`Groq error: ${response.status}`);
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-// Helper to strip ext: prefix and provider prefix from model ID
-function sanitizeModelId(modelId: string): string {
-  let clean = modelId.replace(/^ext:/, "");
-  // Remove provider prefix like "openai/", "anthropic/", etc.
-  const slashIdx = clean.indexOf("/");
-  if (slashIdx > -1) clean = clean.substring(slashIdx + 1);
-  return clean;
 }
 
 // ─── Knowledge Base ─────────────────────────────────────
@@ -354,8 +129,8 @@ serve(async (req) => {
 
     // Determine model based on channel mapping or default
     const channelModelMapping = globalConfig?.channelModelMapping || {};
-    const selectedModel = channelModelMapping[channel] || globalConfig?.defaultModel || settings.default_model || "google/gemini-3-flash-preview";
-    const aiProvider = settings.ai_provider || "lovable";
+    const selectedModel = channelModelMapping[channel] || globalConfig?.defaultModel || settings.default_model || `ext:openai/${DEFAULT_MODELS.openai}`;
+    const aiProvider = settings.ai_provider && settings.ai_provider !== "lovable" ? settings.ai_provider : null;
     const personality = globalConfig?.globalPersonality || settings.personality_prompt || "";
     const maxTokens = globalConfig?.maxTokens || settings.max_tokens || 1000;
     const temperature = globalConfig?.temperature || settings.temperature || 0.7;
@@ -396,61 +171,25 @@ Se não conseguir classificar, use "intent": null e "confidence": 0.`;
 
     console.log("🔄 Calling AI:", { provider: aiProvider, model: selectedModel, channel });
 
-    // ─── AI Call with Fallback Chain ────────────────────
+    // ─── Chamada à IA com cadeia de reserva ──────────────
     let aiContent = "";
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-
-    const callAI = async (): Promise<string> => {
-      // Try tenant-configured provider first
-      if (aiProvider !== "lovable") {
-        const activeConfig = aiConfigs.find((c: AIConfig) => c.provider === aiProvider && c.is_active);
-        if (activeConfig) {
-          const cleanModel = sanitizeModelId(selectedModel);
-          if (aiProvider === "openai") return await callOpenAI(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "xai") return await callGrok(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "google") return await callGemini(activeConfig.api_key_encrypted, systemPrompt, userMessage);
-          if (aiProvider === "anthropic") return await callAnthropic(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "deepseek") return await callDeepSeek(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "mistral") return await callMistral(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "cohere") return await callCohere(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-          if (aiProvider === "groq") return await callGroq(activeConfig.api_key_encrypted, systemPrompt, userMessage, cleanModel);
-        }
-      }
-
-      // Use Lovable AI (primary or fallback)
-      if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
-
-      const reasoningOpts = globalConfig?.reasoningEnabled
-        ? { reasoning: { effort: globalConfig.reasoningEffort || "medium" } }
-        : {};
-
-      return await callLovableAI(LOVABLE_API_KEY, systemPrompt, userMessage, selectedModel, reasoningOpts);
-    };
+    const chain = buildAttemptChain(
+      aiConfigs,
+      selectedModel,
+      aiProvider,
+      globalConfig?.fallbackEnabled === false ? null : globalConfig?.fallbackModel,
+    );
 
     try {
-      aiContent = await callAI();
-    } catch (primaryError: any) {
-      console.error("❌ Primary AI failed:", primaryError.message);
-
-      // Fallback chain
-      if (LOVABLE_API_KEY && aiProvider !== "lovable") {
-        try {
-          const fallbackModel = globalConfig?.fallbackModel || "google/gemini-2.5-flash";
-          console.log("🔄 Fallback to Lovable AI:", fallbackModel);
-          aiContent = await callLovableAI(LOVABLE_API_KEY, systemPrompt, userMessage, fallbackModel);
-        } catch (fallbackError) {
-          console.error("❌ Fallback also failed:", fallbackError);
-          return new Response(JSON.stringify({
-            shouldRespond: true, response: settings.fallback_message,
-            transferToAgent: true, intent: null, confidence: 0, error: "AI unavailable"
-          }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-        }
-      } else {
-        return new Response(JSON.stringify({
-          shouldRespond: true, response: settings.fallback_message,
-          transferToAgent: true, intent: null, confidence: 0
-        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
+      const result = await callWithFallback(chain, systemPrompt, userMessage, { maxTokens, temperature });
+      aiContent = result.text;
+      console.log("✅ IA respondeu:", { provider: result.provider, model: result.model });
+    } catch (aiError: any) {
+      console.error("❌ IA indisponível:", aiError.message);
+      return new Response(JSON.stringify({
+        shouldRespond: true, response: settings.fallback_message,
+        transferToAgent: true, intent: null, confidence: 0, error: "AI unavailable"
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Parse AI response

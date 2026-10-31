@@ -1,34 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";
+import { buildAttemptChain, callWithFallback } from "../_shared/ai-providers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-// Timeout helper for AI calls
-const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 30000): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(timeoutId);
-    return response;
-  } catch (error: any) {
-    clearTimeout(timeoutId);
-    if (error.name === 'AbortError') {
-      throw new Error(`AI request timeout after ${timeoutMs}ms`);
-    }
-    throw error;
-  }
-};
-
-interface AIConfig {
-  provider: string;
-  api_key_encrypted: string;
-  is_active: boolean;
-}
 
 interface AssistantSettings {
   suggestions_enabled: boolean;
@@ -160,125 +137,6 @@ function getToneInstruction(tone: string): string {
   }
 }
 
-async function callOpenAI(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.openai.com/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.7,
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-
-  if (!response.ok) {
-    throw new Error(`OpenAI error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callGrok(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://api.x.ai/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "grok-beta",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.7,
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-
-  if (!response.ok) {
-    throw new Error(`Grok error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
-async function callGemini(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }]
-        }]
-      }),
-    },
-    30000
-  );
-
-  if (!response.ok) {
-    throw new Error(`Gemini error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-}
-
-async function callLovableAI(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    "https://ai.gateway.lovable.dev/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.7,
-        max_tokens: 500,
-      }),
-    },
-    30000
-  );
-
-  if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error("Rate limit exceeded");
-    }
-    if (response.status === 402) {
-      throw new Error("Payment required");
-    }
-    throw new Error(`Lovable AI error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -370,81 +228,39 @@ serve(async (req) => {
         userPrompt = messages[messages.length - 1]?.content || "";
     }
 
-    // Try to get tenant AI config if tenantId provided
-    let activeConfig: AIConfig | null = null;
-    
-    if (tenantId) {
-      const { data: aiConfigs } = await supabaseAdmin
-        .from("ai_configs")
-        .select("*")
-        .eq("tenant_id", tenantId)
-        .eq("is_active", true);
-
-      // Get chatbot settings for AI provider preference
-      const { data: chatbotSettings } = await supabaseAdmin
-        .from("chatbot_settings")
-        .select("ai_provider")
-        .eq("tenant_id", tenantId)
-        .maybeSingle();
-
-      const aiProvider = chatbotSettings?.ai_provider || "lovable";
-
-      if (aiProvider !== "lovable" && aiConfigs) {
-        activeConfig = aiConfigs.find((c: AIConfig) => c.provider === aiProvider && c.is_active) || null;
-      }
+    // Provedores de IA com chave ativa da empresa
+    if (!tenantId) {
+      return new Response(
+        JSON.stringify({ error: "Empresa não informada" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
+    const [{ data: aiConfigs }, { data: chatbotSettings }, { data: globalRow }] = await Promise.all([
+      supabaseAdmin.from("ai_configs").select("provider, api_key_encrypted, is_active").eq("tenant_id", tenantId).eq("is_active", true),
+      supabaseAdmin.from("chatbot_settings").select("ai_provider, default_model").eq("tenant_id", tenantId).maybeSingle(),
+      supabaseAdmin.from("system_secrets").select("secret_value").eq("secret_name", "global_ai_config").maybeSingle(),
+    ]);
+
+    let globalConfig: any = null;
+    try { globalConfig = globalRow?.secret_value ? JSON.parse(globalRow.secret_value) : null; } catch { globalConfig = null; }
+
+    const chain = buildAttemptChain(
+      aiConfigs || [],
+      chatbotSettings?.default_model || globalConfig?.defaultModel,
+      chatbotSettings?.ai_provider,
+      globalConfig?.fallbackEnabled === false ? null : globalConfig?.fallbackModel,
+    );
+
     let suggestion = "";
-
     try {
-      if (activeConfig) {
-        console.log("📡 Usando IA configurada:", activeConfig.provider);
-        
-        if (activeConfig.provider === "openai") {
-          suggestion = await callOpenAI(activeConfig.api_key_encrypted, systemPrompt, userPrompt);
-        } else if (activeConfig.provider === "xai") {
-          suggestion = await callGrok(activeConfig.api_key_encrypted, systemPrompt, userPrompt);
-        } else if (activeConfig.provider === "google") {
-          suggestion = await callGemini(activeConfig.api_key_encrypted, systemPrompt, userPrompt);
-        }
-      }
-
-      // Fallback to Lovable AI
-      if (!suggestion) {
-        const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-        if (!LOVABLE_API_KEY) {
-          throw new Error("LOVABLE_API_KEY is not configured");
-        }
-        console.log("📡 Usando Lovable AI");
-        suggestion = await callLovableAI(LOVABLE_API_KEY, systemPrompt, userPrompt);
-      }
+      const result = await callWithFallback(chain, systemPrompt, userPrompt, { maxTokens: 500, temperature: 0.7 });
+      suggestion = result.text;
     } catch (aiError: any) {
-      console.error("❌ Erro na IA primária:", aiError.message);
-      
-      // Try Lovable AI as fallback
-      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-      if (LOVABLE_API_KEY) {
-        console.log("🔄 Tentando Lovable AI como fallback...");
-        try {
-          suggestion = await callLovableAI(LOVABLE_API_KEY, systemPrompt, userPrompt);
-        } catch (fallbackError: any) {
-          if (fallbackError.message === "Rate limit exceeded") {
-            return new Response(
-              JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-              { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
-          }
-          if (fallbackError.message === "Payment required") {
-            return new Response(
-              JSON.stringify({ error: "Payment required. Please add funds to your Lovable AI workspace." }),
-              { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
-          }
-          throw fallbackError;
-        }
-      } else {
-        throw aiError;
-      }
+      return new Response(
+        JSON.stringify({ error: aiError.message }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     return new Response(JSON.stringify({ suggestion, action }), {

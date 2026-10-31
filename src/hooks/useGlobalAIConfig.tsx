@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface GlobalAIConfig {
-  lovableAIEnabled: boolean;
   defaultModel: string;
   fallbackEnabled: boolean;
   fallbackModel: string;
@@ -18,10 +17,9 @@ export interface GlobalAIConfig {
 }
 
 const defaultConfig: GlobalAIConfig = {
-  lovableAIEnabled: true,
-  defaultModel: 'google/gemini-3-flash-preview',
+  defaultModel: 'ext:openai/gpt-4.1-mini',
   fallbackEnabled: true,
-  fallbackModel: 'google/gemini-2.5-flash',
+  fallbackModel: 'ext:google/gemini-2.5-flash',
   globalPersonality: 'Você é um assistente virtual profissional e prestativo. Responda de forma clara e objetiva.',
   defaultTone: 'professional',
   maxTokens: 1000,
@@ -99,69 +97,50 @@ export function useGlobalAIConfig() {
   return { config, loading, saveConfig, refetch: loadConfig };
 }
 
-export const availableModels = [
-  // Google Models via Lovable AI Gateway
-  { id: "google/gemini-3-flash-preview", name: "Gemini 3 Flash Preview", provider: "Google", recommended: true, description: "Rápido e eficiente, melhor custo-benefício", tier: "fast", type: "text", source: "lovable" },
-  { id: "google/gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", provider: "Google", recommended: false, description: "Última geração de raciocínio avançado", tier: "premium", type: "text", source: "lovable" },
-  { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", recommended: false, description: "Top-tier: melhor para raciocínio complexo e multimodal", tier: "premium", type: "text", source: "lovable" },
-  { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", recommended: false, description: "Balanceado: custo e latência baixos, boa qualidade", tier: "standard", type: "text", source: "lovable" },
-  { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", recommended: false, description: "Mais rápido e barato, ideal para tarefas simples", tier: "fast", type: "text", source: "lovable" },
-  // OpenAI Models via Lovable AI Gateway
-  { id: "openai/gpt-5.2", name: "GPT-5.2", provider: "OpenAI", recommended: false, description: "Último modelo da OpenAI, raciocínio avançado", tier: "premium", type: "text", source: "lovable" },
-  { id: "openai/gpt-5", name: "GPT-5", provider: "OpenAI", recommended: false, description: "Poderoso, excelente raciocínio, mais caro", tier: "premium", type: "text", source: "lovable" },
-  { id: "openai/gpt-5-mini", name: "GPT-5 Mini", provider: "OpenAI", recommended: false, description: "Custo médio, mantém qualidade", tier: "standard", type: "text", source: "lovable" },
-  { id: "openai/gpt-5-nano", name: "GPT-5 Nano", provider: "OpenAI", recommended: false, description: "Mais rápido e econômico para alto volume", tier: "fast", type: "text", source: "lovable" },
-];
-
-// Modelos disponíveis quando o tenant configura API Key própria do provedor
+// Catálogo de modelos. Cada modelo usa a chave de API do próprio provedor,
+// cadastrada pelo administrador em Inteligência Artificial › Provedores.
 export const externalProviderModels = [
-  // OpenAI (com API Key própria)
+  // OpenAI
+  { id: "ext:openai/gpt-4.1-mini", name: "GPT-4.1 Mini", provider: "OpenAI", providerKey: "openai", description: "Rápido e econômico, ótimo para atendimento", tier: "fast", type: "text", recommended: true },
+  { id: "ext:openai/gpt-4.1", name: "GPT-4.1", provider: "OpenAI", providerKey: "openai", description: "Alta qualidade para respostas detalhadas", tier: "premium", type: "text" },
   { id: "ext:openai/gpt-4o", name: "GPT-4o", provider: "OpenAI", providerKey: "openai", description: "Multimodal rápido e eficiente", tier: "standard", type: "text" },
   { id: "ext:openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI", providerKey: "openai", description: "Versão compacta do GPT-4o", tier: "fast", type: "text" },
-  { id: "ext:openai/gpt-4-turbo", name: "GPT-4 Turbo", provider: "OpenAI", providerKey: "openai", description: "GPT-4 com contexto expandido", tier: "premium", type: "text" },
-  { id: "ext:openai/o1", name: "O1", provider: "OpenAI", providerKey: "openai", description: "Modelo de raciocínio avançado", tier: "premium", type: "text" },
-  { id: "ext:openai/o1-mini", name: "O1 Mini", provider: "OpenAI", providerKey: "openai", description: "Raciocínio eficiente e rápido", tier: "standard", type: "text" },
-  // Google Gemini (com API Key própria)
-  { id: "ext:google/gemini-2.0-flash", name: "Gemini 2.0 Flash", provider: "Google", providerKey: "google", description: "Flash rápido para uso direto", tier: "fast", type: "text" },
-  { id: "ext:google/gemini-1.5-pro", name: "Gemini 1.5 Pro", provider: "Google", providerKey: "google", description: "Contexto de 1M tokens", tier: "premium", type: "text" },
-  // xAI Grok
-  { id: "ext:xai/grok-3", name: "Grok 3", provider: "xAI", providerKey: "xai", description: "Último modelo da xAI, raciocínio profundo", tier: "premium", type: "text" },
-  { id: "ext:xai/grok-3-mini", name: "Grok 3 Mini", provider: "xAI", providerKey: "xai", description: "Versão compacta do Grok 3", tier: "standard", type: "text" },
-  { id: "ext:xai/grok-2", name: "Grok 2", provider: "xAI", providerKey: "xai", description: "Modelo versátil da xAI", tier: "standard", type: "text" },
+  // Google Gemini
+  { id: "ext:google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", providerKey: "google", description: "Equilíbrio entre custo, velocidade e qualidade", tier: "standard", type: "text" },
+  { id: "ext:google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", providerKey: "google", description: "O mais barato do Gemini, para alto volume", tier: "fast", type: "text" },
+  { id: "ext:google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", providerKey: "google", description: "Raciocínio avançado e contexto longo", tier: "premium", type: "text" },
   // Anthropic Claude
-  { id: "ext:anthropic/claude-4-sonnet", name: "Claude 4 Sonnet", provider: "Anthropic", providerKey: "anthropic", description: "Último Claude, equilíbrio ideal", tier: "premium", type: "text" },
-  { id: "ext:anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic", providerKey: "anthropic", description: "Excelente para código e análise", tier: "standard", type: "text" },
-  { id: "ext:anthropic/claude-3.5-haiku", name: "Claude 3.5 Haiku", provider: "Anthropic", providerKey: "anthropic", description: "Rápido e econômico", tier: "fast", type: "text" },
-  { id: "ext:anthropic/claude-3-opus", name: "Claude 3 Opus", provider: "Anthropic", providerKey: "anthropic", description: "Máxima capacidade de raciocínio", tier: "premium", type: "text" },
+  { id: "ext:anthropic/claude-haiku-5-5", name: "Claude Haiku 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Rápido e econômico", tier: "fast", type: "text" },
+  { id: "ext:anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Equilíbrio entre qualidade e custo", tier: "standard", type: "text" },
+  { id: "ext:anthropic/claude-opus-5-5", name: "Claude Opus 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Máxima qualidade de raciocínio", tier: "premium", type: "text" },
+  // xAI Grok
+  { id: "ext:xai/grok-3", name: "Grok 3", provider: "xAI", providerKey: "xai", description: "Modelo principal da xAI", tier: "premium", type: "text" },
+  { id: "ext:xai/grok-3-mini", name: "Grok 3 Mini", provider: "xAI", providerKey: "xai", description: "Versão compacta do Grok 3", tier: "standard", type: "text" },
   // DeepSeek
-  { id: "ext:deepseek/deepseek-r1", name: "DeepSeek R1", provider: "DeepSeek", providerKey: "deepseek", description: "Raciocínio profundo, competitivo com GPT-4", tier: "premium", type: "text" },
-  { id: "ext:deepseek/deepseek-v3", name: "DeepSeek V3", provider: "DeepSeek", providerKey: "deepseek", description: "Modelo principal, excelente custo-benefício", tier: "standard", type: "text" },
-  { id: "ext:deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek", providerKey: "deepseek", description: "Otimizado para conversação", tier: "fast", type: "text" },
+  { id: "ext:deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek", providerKey: "deepseek", description: "Conversação com ótimo custo-benefício", tier: "fast", type: "text" },
+  { id: "ext:deepseek/deepseek-reasoner", name: "DeepSeek Reasoner", provider: "DeepSeek", providerKey: "deepseek", description: "Raciocínio profundo", tier: "premium", type: "text" },
   // Mistral AI
-  { id: "ext:mistral/mistral-large", name: "Mistral Large", provider: "Mistral", providerKey: "mistral", description: "Modelo flagship europeu", tier: "premium", type: "text" },
-  { id: "ext:mistral/mistral-medium", name: "Mistral Medium", provider: "Mistral", providerKey: "mistral", description: "Equilíbrio custo/qualidade", tier: "standard", type: "text" },
-  { id: "ext:mistral/mistral-small", name: "Mistral Small", provider: "Mistral", providerKey: "mistral", description: "Rápido e econômico", tier: "fast", type: "text" },
-  { id: "ext:mistral/codestral", name: "Codestral", provider: "Mistral", providerKey: "mistral", description: "Especializado em código", tier: "standard", type: "text" },
+  { id: "ext:mistral/mistral-large-latest", name: "Mistral Large", provider: "Mistral", providerKey: "mistral", description: "Modelo principal europeu", tier: "premium", type: "text" },
+  { id: "ext:mistral/mistral-small-latest", name: "Mistral Small", provider: "Mistral", providerKey: "mistral", description: "Rápido e econômico", tier: "fast", type: "text" },
   // Cohere
-  { id: "ext:cohere/command-r-plus", name: "Command R+", provider: "Cohere", providerKey: "cohere", description: "Modelo avançado para RAG e busca", tier: "premium", type: "text" },
+  { id: "ext:cohere/command-r-plus", name: "Command R+", provider: "Cohere", providerKey: "cohere", description: "Avançado para RAG e busca", tier: "premium", type: "text" },
   { id: "ext:cohere/command-r", name: "Command R", provider: "Cohere", providerKey: "cohere", description: "Versátil para tarefas de linguagem", tier: "standard", type: "text" },
   // Groq
-  { id: "ext:groq/llama-3.3-70b", name: "Llama 3.3 70B", provider: "Groq", providerKey: "groq", description: "Meta Llama via inferência ultrarrápida", tier: "standard", type: "text" },
-  { id: "ext:groq/llama-3.1-8b", name: "Llama 3.1 8B", provider: "Groq", providerKey: "groq", description: "Compacto e muito rápido", tier: "fast", type: "text" },
-  { id: "ext:groq/mixtral-8x7b", name: "Mixtral 8x7B", provider: "Groq", providerKey: "groq", description: "MoE via Groq, alta velocidade", tier: "standard", type: "text" },
-  { id: "ext:groq/gemma2-9b", name: "Gemma 2 9B", provider: "Groq", providerKey: "groq", description: "Google Gemma via Groq", tier: "fast", type: "text" },
+  { id: "ext:groq/llama-3.3-70b-versatile", name: "Llama 3.3 70B", provider: "Groq", providerKey: "groq", description: "Inferência ultrarrápida", tier: "standard", type: "text" },
+  { id: "ext:groq/llama-3.1-8b-instant", name: "Llama 3.1 8B", provider: "Groq", providerKey: "groq", description: "Compacto e muito rápido", tier: "fast", type: "text" },
 ];
 
-// Combina modelos Lovable AI + externos para seletores completos
+// Mantido com o mesmo nome para as telas que listam "todos os modelos".
+export const availableModels = externalProviderModels.map(m => ({ ...m, recommended: !!m.recommended, source: "external" }));
+
+export const DEFAULT_AI_MODEL = "ext:openai/gpt-4.1-mini";
+
+// Lista os modelos, filtrando pelos provedores que têm chave cadastrada (quando informados)
 export const getAllModels = (activeExternalProviders?: string[]) => {
-  const models: Array<{ id: string; name: string; provider: string; recommended: boolean; description: string; tier: string; type: string; source: string; providerKey: string }> = [
-    ...availableModels.map(m => ({ ...m, source: 'lovable', providerKey: '' }))
-  ];
-  if (activeExternalProviders && activeExternalProviders.length > 0) {
-    const extModels = externalProviderModels.filter(m => activeExternalProviders.includes(m.providerKey));
-    models.push(...extModels.map(m => ({ ...m, source: 'external', recommended: false })));
-  }
-  return models;
+  const list = activeExternalProviders && activeExternalProviders.length > 0
+    ? availableModels.filter(m => activeExternalProviders.includes(m.providerKey))
+    : availableModels;
+  return list.map(m => ({ ...m }));
 };
 
 export const externalAIProviders = [

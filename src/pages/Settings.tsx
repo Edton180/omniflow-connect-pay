@@ -195,57 +195,25 @@ export default function Settings() {
             {isSuperAdmin && (
               <>
                 {/* Card explicativo sobre IA */}
-                <Card className="border-purple-500/30 bg-gradient-to-br from-purple-500/5 to-pink-500/5">
+                <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-                        <Bot className="h-4 w-4 text-white" />
-                      </div>
-                      Inteligência Artificial (Lovable AI)
+                      <Bot className="h-5 w-5 text-primary" />
+                      Inteligência Artificial
                     </CardTitle>
                     <CardDescription>
-                      Seu sistema já vem com IA pré-configurada e pronta para uso
+                      Chatbot e sugestões de resposta com OpenAI, Google Gemini, Anthropic Claude, xAI, DeepSeek, Mistral, Cohere ou Groq
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/30">
-                      <Sparkles className="h-5 w-5 text-green-500" />
-                      <span className="text-sm font-medium text-green-600 dark:text-green-400">
-                        Lovable AI Gateway está ativo e funcionando
-                      </span>
-                      <Badge className="ml-auto bg-green-500">Conectado</Badge>
-                    </div>
-                    
                     <Alert>
                       <Info className="h-4 w-4" />
                       <AlertDescription className="text-sm">
-                        <strong>Como funciona:</strong> O Lovable AI é um gateway que dá acesso aos 
-                        modelos Google Gemini e OpenAI GPT sem necessidade de configurar chaves de API. 
-                        A chave <code className="px-1 py-0.5 rounded bg-muted">LOVABLE_API_KEY</code> já 
-                        está pré-configurada automaticamente.
+                        <strong>Como funciona:</strong> cada empresa cadastra a chave de API do provedor que preferir em
+                        Chatbot › Provedores de IA. O sistema chama o provedor diretamente, sem intermediários e sem
+                        limite de uso próprio. Se um provedor falhar, o próximo com chave ativa assume a resposta.
                       </AlertDescription>
                     </Alert>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="p-3 rounded-lg border bg-card">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Zap className="h-4 w-4 text-purple-500" />
-                          <span className="font-medium text-sm">Modelos Disponíveis</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          Gemini 2.5 Flash, Gemini Pro, GPT-5, GPT-5 Mini e mais
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-lg border bg-card">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Sparkles className="h-4 w-4 text-pink-500" />
-                          <span className="font-medium text-sm">Uso Incluído</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          Créditos mensais gratuitos incluídos no plano
-                        </p>
-                      </div>
-                    </div>
 
                     <Button 
                       variant="outline" 

@@ -28,7 +28,6 @@ BOLD='\033[1m'
 
 # Variáveis
 VERSION="9.6.0"
-PIX_KEY="04646947285"
 APP_DIR="${OMNIFLOW_DIR:-/opt/omniflow}"
 BACKUP_DIR="${BACKUP_DIR:-/opt/omniflow-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
@@ -53,16 +52,7 @@ show_banner() {
 }
 
 # Doação
-show_donation() {
-    echo -e "${MAGENTA}┌───────────────────────────────────────────────────────────────────────────┐${NC}"
-    echo -e "${MAGENTA}│${NC}   ${WHITE}💝 Gostou do OmniFlow? Apoie o projeto!${NC}"
-    echo -e "${MAGENTA}│${NC}"
-    echo -e "${MAGENTA}│${NC}   ${CYAN}🔑 Pix: ${BOLD}$PIX_KEY${NC} (CPF)"
-    echo -e "${MAGENTA}│${NC}"
-    echo -e "${MAGENTA}│${NC}   ${WHITE}Sua doação ajuda a manter este projeto open source!${NC}"
-    echo -e "${MAGENTA}└───────────────────────────────────────────────────────────────────────────┘${NC}"
-    echo ""
-}
+show_donation() { :; }
 
 # Verificar reboot pendente
 check_reboot_required() {

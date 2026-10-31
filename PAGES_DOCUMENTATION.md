@@ -320,7 +320,7 @@ Documentação completa de todas as páginas e rotas do sistema OmniFlow.
 - **Permissão**: Tenant Admin
 - **Função**: Configuração do chatbot com IA
 - **Abas**:
-  - Provedor de IA (OpenAI, Google, Lovable AI)
+  - Provedor de IA (OpenAI, Google Gemini, Anthropic Claude, xAI, DeepSeek, Mistral, Cohere, Groq)
   - Base de conhecimento
   - Intents/Intenções
   - Personalidade

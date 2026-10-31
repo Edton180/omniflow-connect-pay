@@ -6,7 +6,7 @@
 
 # IMPORTANTE: NÃO usar set -e
 VERSION="9.6.0"
-REPO_URL="https://raw.githubusercontent.com/aginfranco/omniflow-connect-pay/main"
+REPO_URL="https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main"
 INSTALL_SCRIPT="scripts/auto-install.sh"
 TMP_FILE="/tmp/omniflow-install.sh"
 
@@ -32,16 +32,7 @@ show_license_warning() {
     echo ""
 }
 
-show_donation() {
-    echo ""
-    echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}              ${YELLOW}💝 APOIE O PROJETO OMNIFLOW 💝${NC}                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╠══════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "    ${GREEN}║${NC}  ${CYAN}Chave PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                              ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}  ${CYAN}Qualquer valor ajuda a manter o projeto ativo!${NC}                 ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
-    echo ""
-}
+show_donation() { :; }
 
 print_banner() {
     clear
@@ -85,7 +76,7 @@ download_installer() {
     if [ ! -s "$TMP_FILE" ]; then
         echo -e "    ${RED}✗${NC} Falha ao baixar instalador"
         echo -e "    ${YELLOW}!${NC} Tente manualmente:"
-        echo "        git clone https://github.com/aginfranco/omniflow-connect-pay.git /opt/omniflow"
+        echo "        git clone https://github.com/Edton180/omniflow-connect-pay.git /opt/omniflow"
         echo "        cd /opt/omniflow && sudo bash scripts/auto-install.sh"
         exit 1
     fi

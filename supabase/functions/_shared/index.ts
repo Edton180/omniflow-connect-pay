@@ -70,24 +70,8 @@ export const API_VERSIONS = {
   twilio_content: "v1",
 } as const;
 
-// Supported AI models via Lovable AI
-export const LOVABLE_AI_MODELS = [
-  "google/gemini-3.1-pro-preview",
-  "google/gemini-3-flash-preview",
-  "google/gemini-2.5-pro",
-  "google/gemini-2.5-flash",
-  "google/gemini-2.5-flash-lite",
-  "google/gemini-2.5-flash-image",
-  "google/gemini-3-pro-image-preview",
-  "google/gemini-3.1-flash-image-preview",
-  "openai/gpt-5.2",
-  "openai/gpt-5",
-  "openai/gpt-5-mini",
-  "openai/gpt-5-nano",
-] as const;
-
-// Default AI model for chatbot
-export const DEFAULT_AI_MODEL = "google/gemini-3-flash-preview";
+// Modelo de IA padrão do chatbot (provedor/modelo, chave cadastrada pela empresa)
+export const DEFAULT_AI_MODEL = "openai/gpt-4.1-mini";
 
 // Create Supabase admin client helper
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.74.0";

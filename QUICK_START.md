@@ -10,17 +10,6 @@ Guia rápido para iniciar com o OmniFlow em menos de 10 minutos.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 📋 Requisitos
 
 - **Node.js 20 LTS** (obrigatório)
@@ -50,14 +39,7 @@ brew install node@20
 
 ## ⚡ Instalação Rápida
 
-### Método 1: Lovable (Zero Configuração)
-
-1. Acesse o projeto no Lovable
-2. Clique em "Fork" para criar sua cópia
-3. O sistema já estará funcionando com banco de dados, autenticação e storage
-4. Clique em "Share → Publish" para publicar
-
-### Método 2: Instalador Automático v9.6.0 (Linux VPS)
+### Método 1: Instalador Automático v9.6.0 (Linux VPS)
 
 ```bash
 wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
@@ -65,14 +47,14 @@ sudo bash auto-install.sh
 # Escolha a opção desejada no menu (1-7)
 ```
 
-### Método 3: Windows (PowerShell)
+### Método 2: Windows (PowerShell)
 
 ```powershell
 Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/install-windows.ps1" -OutFile "install-windows.ps1"
 PowerShell -ExecutionPolicy Bypass -File install-windows.ps1
 ```
 
-### Método 4: Desenvolvimento Local (Manual)
+### Método 3: Desenvolvimento Local (Manual)
 
 ```bash
 git clone https://github.com/Edton180/omniflow-connect-pay.git
@@ -136,7 +118,7 @@ docker compose up -d --build
 
 ## 🤖 Configurar IA
 
-O OmniFlow usa **Lovable AI** por padrão (sem API key necessária). Para outros provedores: Configurações → Chatbot/IA → Selecionar provedor → API Key.
+O chatbot usa a chave de API do provedor escolhido (OpenAI, Google Gemini, Anthropic Claude, xAI, DeepSeek, Mistral, Cohere ou Groq). Para configurar: Configurações → Chatbot/IA → Selecionar provedor → API Key.
 
 ---
 
@@ -170,7 +152,7 @@ omniflow-diagnose    # Diagnosticar problemas
 |----------|---------|
 | Não consigo criar conta | Verifique email válido e senha 6+ caracteres |
 | Página em branco após login | Limpe cache do navegador ou tente modo anônimo |
-| Erro ao conectar banco | Se Lovable: já configurado. Se self-hosted: verifique `.env` |
+| Erro ao conectar banco | Verifique as credenciais do Supabase no `.env` |
 | Node.js version not supported | Instale Node.js 20 LTS |
 | Erro 502 Bad Gateway | Verifique `pm2 status` e `pm2 logs omniflow` |
 

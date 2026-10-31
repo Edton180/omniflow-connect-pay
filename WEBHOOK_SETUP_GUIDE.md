@@ -216,7 +216,7 @@ A Evolution API é uma solução de terceiros para WhatsApp. Configure conforme 
 
 ### 1. Configurar Secret do Webhook
 
-No Supabase/Lovable Cloud, adicione os seguintes secrets:
+No painel do Supabase (Edge Functions → Secrets), adicione os seguintes secrets:
 
 ```bash
 STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxx
@@ -450,11 +450,11 @@ INFINITEPAY_WEBHOOK_SECRET=seu_secret
 
 ---
 
-## Como Adicionar Secrets no Lovable Cloud
+## Como Adicionar Secrets no Supabase
 
-1. Abra o projeto no Lovable
-2. Clique em **Backend** (ícone de banco de dados)
-3. Vá em **Secrets**
+1. Abra o projeto no painel do Supabase
+2. Vá em **Edge Functions**
+3. Abra **Secrets**
 4. Clique em **+ Add Secret**
 5. Nome: `STRIPE_WEBHOOK_SECRET` (por exemplo)
 6. Valor: cole o secret obtido do gateway
@@ -485,7 +485,7 @@ https://xxxx-xx-xxx.ngrok.io/functions/v1/stripe-webhook
 
 Todos os webhooks logam no console do Supabase:
 
-1. Acesse **Lovable → Backend → Edge Functions**
+1. Acesse **Painel do Supabase → Edge Functions**
 2. Selecione a function (ex: `stripe-webhook`)
 3. Veja os logs em tempo real
 
@@ -673,7 +673,7 @@ INSERT INTO invoices (
 
 ### Verificar Logs em Tempo Real
 
-1. Acesse o Backend (ícone de banco de dados no Lovable)
+1. Acesse o painel do Supabase
 2. Vá em **Edge Functions**
 3. Selecione a função que quer monitorar
 4. Veja os logs em tempo real enquanto testa

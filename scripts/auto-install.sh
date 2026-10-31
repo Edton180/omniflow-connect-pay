@@ -143,19 +143,7 @@ show_license_warning() {
     sleep 2
 }
 
-show_donation() {
-    echo ""
-    echo -e "    ${GREEN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "    ${GREEN}║${NC}              ${YELLOW}💝 APOIE O PROJETO OMNIFLOW 💝${NC}                    ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╠══════════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "    ${GREEN}║${NC}  Se este projeto foi útil, considere fazer uma doação!          ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}  ${CYAN}Chave PIX (CPF):${NC} ${WHITE}046.469.472-85${NC}                              ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
-    echo -e "    ${GREEN}║${NC}  ${PURPLE}Qualquer valor ajuda a manter o projeto ativo!${NC}               ${GREEN}║${NC}"
-    echo -e "    ${GREEN}╚══════════════════════════════════════════════════════════════════╝${NC}"
-    echo ""
-}
+show_donation() { :; }
 
 show_banner() {
     clear

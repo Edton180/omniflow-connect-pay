@@ -1,7 +1,13 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "omniflow",
   "private": true,
-  "version": "0.0.0",
+  "version": "10.2.0",
+  "description": "OmniFlow — sistema de atendimento omnicanal (WhatsApp, Telegram, Instagram, Facebook, e-mail e webchat).",
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Edton Braz",
+    "url": "https://www.linkedin.com/in/edton-braz-8b61732a0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +18,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
-    "@lovable.dev/cloud-auth-js": "^1.0.0",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-aspect-ratio": "^1.1.7",
@@ -83,11 +88,18 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^15.15.0",
-    "lovable-tagger": "^1.1.10",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
     "vite": "^5.4.19"
+  },
+  "overrides": {
+    "react-day-picker": {
+      "date-fns": "$date-fns"
+    },
+    "jspdf-autotable": {
+      "jspdf": "$jspdf"
+    }
   }
 }
