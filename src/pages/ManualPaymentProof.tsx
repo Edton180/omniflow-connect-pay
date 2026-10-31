@@ -17,6 +17,7 @@ interface ManualPaymentConfig {
 
 interface Invoice {
   id: string;
+  tenant_id: string;
   amount: number;
   currency: string;
   description: string;
@@ -58,17 +59,10 @@ export default function ManualPaymentProof() {
       setInvoice(invoiceData);
 
       // Carregar configuração do gateway manual
-      const { data: gatewayData, error: gatewayError } = await db
-        .from('payment_gateways')
-        .select('config')
-        .eq('gateway_name', 'manual')
-        .is('tenant_id', null)
-        .eq('is_active', true)
-        .single();
-
-      if (gatewayError) throw gatewayError;
-      if (gatewayData?.config) {
-        setPaymentConfig(gatewayData.config as ManualPaymentConfig);
+      const { data: gw } = await db.functions.invoke('payment-gateways', { body: { action: 'list' } });
+      const manual = (gw?.gateways || []).find((g: { gateway_name: string }) => g.gateway_name === 'manual');
+      if (manual?.config) {
+        setPaymentConfig(manual.config as ManualPaymentConfig);
       }
     } catch (error: any) {
       console.error('Error loading payment data:', error);
@@ -127,23 +121,7 @@ export default function ManualPaymentProof() {
         return;
       }
 
-      // Get tenant_id from profile
-      const { data: profile } = await db
-        .from('profiles')
-        .select('tenant_id')
-        .eq('id', session.user.id)
-        .single();
-
-      // Get tenant_id with fallback for super admins
-      let tenantIdForUpload = profile?.tenant_id;
-      if (!tenantIdForUpload) {
-        const { data: roleData } = await db.from('user_roles').select('tenant_id').eq('user_id', session.user.id).not('tenant_id', 'is', null).limit(1).maybeSingle();
-        tenantIdForUpload = roleData?.tenant_id;
-      }
-      if (!tenantIdForUpload) {
-        const { data: firstTenant } = await db.from('tenants').select('id').eq('is_active', true).limit(1).maybeSingle();
-        tenantIdForUpload = firstTenant?.id;
-      }
+      const tenantIdForUpload = invoice?.tenant_id;
       if (!tenantIdForUpload) {
         toast.error('Tenant não encontrado. Entre em contato com o suporte.');
         return;

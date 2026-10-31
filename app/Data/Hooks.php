@@ -70,6 +70,10 @@ class Hooks
                     $row['order_number'] = (int) DB::table('service_orders')->lockForUpdate()->max('order_number') + 1;
                 }
                 break;
+            case 'payment_gateways':
+                $row['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($row['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $row['api_key_encrypted'] = null;
+                break;
             case 'messages':
                 if (! isset($row['status']) || $row['status'] === null) {
                     $row['status'] = ! empty($row['is_from_contact']) ? 'received' : 'sent';
@@ -99,6 +103,18 @@ class Hooks
                 break;
             case 'landing_page_settings':
                 self::validateSupportChatMode(array_merge($old, $changes));
+                break;
+            case 'tenants':
+                // Plano, validade e limites só mudam pelo administrador do sistema ou pelo pagamento
+                if (! $viewer->isSuperAdmin && ! $viewer->isService) {
+                    $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets']));
+                }
+                break;
+            case 'payment_gateways':
+                if (array_key_exists('config', $changes)) {
+                    $changes['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($changes['config']), \App\Services\Payments\GatewayConfig::decode($old['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $changes['api_key_encrypted'] = null;
+                }
                 break;
         }
 

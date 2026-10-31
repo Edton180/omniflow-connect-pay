@@ -111,7 +111,7 @@ const App = () => (
             <Route path="/system-reset" element={<SystemReset />} />
             <Route path="/emergency-reset" element={<EmergencyReset />} />
             <Route path="/payment-required" element={<PaymentRequired />} />
-            <Route path="/manual-payment-proof" element={<ManualPaymentProof />} />
+            <Route path="/manual-payment-proof" element={<AuthGuard requireAuth><ManualPaymentProof /></AuthGuard>} />
             <Route path="/admin/payment-proofs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ManualPaymentProofs /></AuthGuard>} />
             <Route path="/dashboard" element={<AuthGuard requireAuth><Dashboard /></AuthGuard>} />
             <Route path="/view-tickets" element={<AuthGuard requireAuth><ViewTickets /></AuthGuard>} />

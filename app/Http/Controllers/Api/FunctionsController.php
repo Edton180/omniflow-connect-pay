@@ -59,6 +59,14 @@ class FunctionsController extends Controller
         'ai-suggestions' => Functions\AiFunctions::class,
         'ai-chatbot' => Functions\AiFunctions::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
+
+        // Pagamentos
+        'init-checkout' => Functions\PaymentFunctions::class,
+        'check-payment' => Functions\PaymentFunctions::class,
+        'process-invoice-payment' => Functions\PaymentFunctions::class,
+        'manual-payment-webhook' => Functions\PaymentFunctions::class,
+        'test-gateway' => Functions\PaymentFunctions::class,
+        'payment-gateways' => Functions\PaymentFunctions::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

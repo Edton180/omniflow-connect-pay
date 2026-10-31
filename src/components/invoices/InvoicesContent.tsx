@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2, FileText, Calendar, DollarSign, AlertCircle, CreditCard } from "lucide-react";
 import { format } from "date-fns";
+import { InvoiceCheckoutDialog } from "@/components/payments/InvoiceCheckoutDialog";
 import { ptBR } from "date-fns/locale";
 
 interface Invoice {
@@ -26,10 +27,10 @@ export function InvoicesContent() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingPayment, setProcessingPayment] = useState<string | null>(null);
-  const [generatingCheckout, setGeneratingCheckout] = useState<string | null>(null);
+  const [payInvoiceId, setPayInvoiceId] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { effectiveTenantId } = useAuth();
+  const { effectiveTenantId, isSuperAdmin } = useAuth();
 
   useEffect(() => {
     if (effectiveTenantId) loadInvoices();
@@ -102,74 +103,11 @@ export function InvoicesContent() {
       console.error("Erro ao processar pagamento:", error);
       toast({
         title: "Erro",
-        description: "Erro ao processar pagamento",
+        description: (error as Error).message || "Erro ao processar pagamento",
         variant: "destructive",
       });
     } finally {
       setProcessingPayment(null);
-    }
-  };
-
-  const handleGenerateCheckout = async (invoiceId: string) => {
-    setGeneratingCheckout(invoiceId);
-    try {
-      const { data: gateways, error: gatewayError } = await db
-        .from("payment_gateways")
-        .select("*")
-        .eq("is_active", true)
-        .is("tenant_id", null);
-      
-      if (gatewayError) throw gatewayError;
-
-      if (!gateways || gateways.length === 0) {
-        toast({
-          title: "Erro",
-          description: "Nenhum gateway de pagamento configurado",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (gateways.length > 1) {
-        navigate("/payment-required");
-        return;
-      }
-
-      const { data, error } = await db.functions.invoke("init-checkout", {
-        body: { 
-          invoiceId,
-          gateway: gateways[0].gateway_name 
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      if (data.checkout_url && !data.qr_code) {
-        window.open(data.checkout_url, "_blank");
-        toast({
-          title: "Checkout gerado",
-          description: "Redirecionando para página de pagamento...",
-        });
-      } else if (data.qr_code) {
-        toast({
-          title: "PIX gerado",
-          description: "Escaneie o QR Code para pagar",
-        });
-      } else if (data.gateway === "manual") {
-        navigate("/manual-payment-proof");
-      }
-
-      loadInvoices();
-    } catch (error: any) {
-      console.error("Erro ao gerar checkout:", error);
-      toast({
-        title: "Erro",
-        description: error.message || "Erro ao gerar checkout",
-        variant: "destructive",
-      });
-    } finally {
-      setGeneratingCheckout(null);
     }
   };
 
@@ -306,24 +244,14 @@ export function InvoicesContent() {
                   {invoice.status === "pending" && (
                     <div className="flex gap-2">
                       <Button
-                        onClick={() => handleGenerateCheckout(invoice.id)}
-                        disabled={generatingCheckout === invoice.id}
+                        onClick={() => setPayInvoiceId(invoice.id)}
                         className="flex-1"
                         variant="default"
                       >
-                        {generatingCheckout === invoice.id ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Gerando...
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="mr-2 h-4 w-4" />
-                            Gerar Checkout
-                          </>
-                        )}
+                        <CreditCard className="mr-2 h-4 w-4" />
+                        Pagar
                       </Button>
-                      <Button
+                      {isSuperAdmin && <Button
                         onClick={() => handlePayment(invoice.id)}
                         disabled={processingPayment === invoice.id}
                         variant="outline"
@@ -337,7 +265,7 @@ export function InvoicesContent() {
                         ) : (
                           "Marcar como Paga"
                         )}
-                      </Button>
+                      </Button>}
                     </div>
                   )}
                 </CardContent>
@@ -346,6 +274,12 @@ export function InvoicesContent() {
           })}
         </div>
       )}
+      <InvoiceCheckoutDialog
+        invoiceId={payInvoiceId}
+        open={!!payInvoiceId}
+        onOpenChange={(o) => !o && setPayInvoiceId(null)}
+        onPaid={loadInvoices}
+      />
     </div>
   );
 }

@@ -96,14 +96,9 @@ export default function ManualPaymentProofs() {
     try {
       setProcessing(invoice.id);
 
-      const { error } = await db
-        .from("invoices")
-        .update({
-          status: "pending",
-          proof_file_url: null,
-          proof_submitted_at: null,
-        })
-        .eq("id", invoice.id);
+      const { error } = await db.functions.invoke("process-invoice-payment", {
+        body: { invoiceId: invoice.id, action: "reject" },
+      });
 
       if (error) throw error;
 

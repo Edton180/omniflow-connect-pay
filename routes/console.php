@@ -30,3 +30,6 @@ Schedule::command('realtime:prune')->everyTenMinutes();
 
 // Canais de e-mail: lê a caixa de entrada (IMAP)
 Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
+
+// Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
+Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);

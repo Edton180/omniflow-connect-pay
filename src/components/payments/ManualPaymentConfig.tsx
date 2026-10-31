@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,65 +22,35 @@ export function ManualPaymentConfig({ gatewayId, onClose }: ManualPaymentConfigP
     instructions: 'Após realizar o pagamento, envie o comprovante através do sistema.'
   });
 
+  useEffect(() => {
+    db.functions.invoke('payment-gateways', { body: { action: 'get', gateway: 'manual' } }).then(({ data }) => {
+      if (data?.configured) {
+        const { _secrets_set, ...saved } = data.config || {};
+        setConfig((c) => ({ ...c, ...saved }));
+      }
+    });
+  }, []);
+
   const handleSave = async () => {
-    try {
-      setLoading(true);
-
-      if (!config.notification_email) {
-        toast.error('Email de notificação é obrigatório');
-        return;
-      }
-
-      if (!config.pix_key && !config.payment_link) {
-        toast.error('Configure pelo menos uma chave PIX ou link de pagamento');
-        return;
-      }
-
-      const { data: { user } } = await db.auth.getUser();
-      if (!user) throw new Error('Usuário não autenticado');
-
-      // Check if gateway already exists
-      const { data: existing } = await db
-        .from('payment_gateways')
-        .select('id')
-        .eq('gateway_name', 'manual')
-        .is('tenant_id', null)
-        .maybeSingle();
-
-      if (existing) {
-        // Update existing
-        const { error } = await db
-          .from('payment_gateways')
-          .update({
-            config: config,
-            is_active: true,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', existing.id);
-
-        if (error) throw error;
-      } else {
-        // Create new (global gateway)
-        const { error } = await db
-          .from('payment_gateways')
-          .insert({
-            gateway_name: 'manual',
-            tenant_id: null, // Global gateway
-            config: config,
-            is_active: true
-          });
-
-        if (error) throw error;
-      }
-
-      toast.success('Configuração de pagamento manual salva com sucesso!');
-      onClose();
-    } catch (error: any) {
-      console.error('Error saving manual payment config:', error);
-      toast.error('Erro ao salvar configuração: ' + error.message);
-    } finally {
-      setLoading(false);
+    if (!config.notification_email) {
+      toast.error('Email de notificação é obrigatório');
+      return;
     }
+    if (!config.pix_key && !config.payment_link) {
+      toast.error('Configure pelo menos uma chave PIX ou link de pagamento');
+      return;
+    }
+    setLoading(true);
+    const { error } = await db.functions.invoke('payment-gateways', {
+      body: { action: 'save', gateway: gatewayId || 'manual', credentials: config, is_active: true },
+    });
+    setLoading(false);
+    if (error) {
+      toast.error('Erro ao salvar configuração: ' + error.message);
+      return;
+    }
+    toast.success('Configuração de pagamento manual salva com sucesso!');
+    onClose();
   };
 
   return (

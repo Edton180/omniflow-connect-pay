@@ -18,6 +18,7 @@ use App\Http\Controllers\Channels\EvolutionGoController;
 use App\Http\Controllers\Webhooks\ChannelWebhookController;
 use App\Http\Controllers\Webhooks\EvolutionWebhookController;
 use App\Http\Controllers\Webhooks\N8nController;
+use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Webhooks\WebchatController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,7 +34,14 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     // WhatsApp oficial, Evolution API, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
     Route::match(['get', 'post'], 'canais/{channel}/{secret}', ChannelWebhookController::class)
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
+
+    // Gateways de pagamento (a Efí acrescenta /pix ao endereço)
+    Route::post('pagamentos/{gateway}/{extra?}', [PaymentWebhookController::class, 'webhook'])
+        ->where(['gateway' => '[a-z]{3,20}', 'extra' => '[a-z]{1,10}']);
 });
+
+// Volta do cliente após aprovar no PayPal (captura o pagamento)
+Route::get('pagamentos/paypal/retorno', [PaymentWebhookController::class, 'paypalReturn'])->middleware('throttle:webhooks');
 
 // ------------------------------------------------------------------ chat do site (widget público)
 Route::prefix('webchat')->middleware('throttle:webhooks')->controller(WebchatController::class)->group(function () {

@@ -1,0 +1,148 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Payments;
+
+use App\Data\Schema;
+use App\Services\Payments\Drivers\CaktoDriver;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Webhooks dos gateways em /api/webhooks/pagamentos/{gateway}. O aviso só diz
+ * qual cobrança mudou: a situação é sempre consultada no gateway antes de
+ * baixar a fatura. Tudo fica registrado em webhook_logs (com reprocessamento).
+ */
+class PaymentWebhooks
+{
+    public function __construct(private readonly PaymentManager $payments) {}
+
+    /** @return array{ok:bool, status:int, message:string} */
+    public function receive(string $gateway, Request $request): array
+    {
+        if (! isset(PaymentManager::DRIVERS[$gateway]) || $gateway === 'manual') {
+            return ['ok' => false, 'status' => 404, 'message' => 'gateway desconhecido'];
+        }
+        try {
+            $config = $this->payments->config($gateway, false);
+        } catch (PaymentException) {
+            return ['ok' => false, 'status' => 404, 'message' => 'gateway não configurado'];
+        }
+        $driver = $this->payments->driver($gateway);
+        $logId = $this->log($gateway, $request);
+
+        if (! $driver->authenticate($request, $config)) {
+            $this->finish($logId, 'rejected', 'Assinatura do webhook inválida.');
+
+            return ['ok' => false, 'status' => 401, 'message' => 'assinatura inválida'];
+        }
+
+        return $this->process($gateway, $request, $config, $logId);
+    }
+
+    /** Reprocessa um webhook registrado (Super Admin › Webhooks). */
+    public function retry(object $log, array $payload): void
+    {
+        if ($log->status === 'rejected') {
+            throw new PaymentException('Este webhook foi recusado por assinatura inválida e não pode ser reprocessado.');
+        }
+        $gateway = (string) $log->gateway;
+        $config = $this->payments->config($gateway, false);
+        $request = Request::create(PaymentManager::webhookUrl($gateway), 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
+        $request->setJson(new \Symfony\Component\HttpFoundation\InputBag($payload));
+        $result = $this->process($gateway, $request, $config, $log->id);
+        if (! $result['ok']) {
+            throw new PaymentException($result['message']);
+        }
+    }
+
+    private function process(string $gateway, Request $request, array $config, string $logId): array
+    {
+        $driver = $this->payments->driver($gateway);
+        try {
+            if ($driver instanceof CaktoDriver) {
+                $message = $this->cakto($driver, $request);
+            } else {
+                $ids = $driver->webhookIds($request, $config);
+                $statuses = [];
+                foreach (array_unique($ids) as $id) {
+                    $statuses[] = $id.'='.$this->payments->confirm($gateway, $id);
+                }
+                $message = $statuses ? implode(', ', $statuses) : 'evento sem cobrança';
+            }
+            $this->finish($logId, 'processed', null);
+
+            return ['ok' => true, 'status' => 200, 'message' => $message];
+        } catch (\Throwable $e) {
+            if (! $e instanceof PaymentException) {
+                report($e);
+            }
+            $this->finish($logId, 'failed', $e->getMessage());
+
+            // Cakto não tem consulta posterior: pede o reenvio
+            return ['ok' => false, 'status' => $driver instanceof CaktoDriver ? 500 : 200, 'message' => $e instanceof PaymentException ? $e->getMessage() : 'erro ao processar'];
+        }
+    }
+
+    /** Cakto: a compra aprovada já vem validada pelo segredo do webhook. */
+    private function cakto(CaktoDriver $driver, Request $request): string
+    {
+        $data = $driver->approved($request);
+        if (! $data) {
+            return 'evento ignorado';
+        }
+        $invoice = null;
+        if (! empty($data['ref']) && preg_match('/^[0-9a-f-]{36}$/i', (string) $data['ref'])) {
+            $invoice = DB::table('invoices')->where('id', $data['ref'])->first();
+        }
+        if (! $invoice && ! empty($data['email'])) {
+            $userIds = DB::table('users')->where('email', $data['email'])->pluck('id');
+            $tenantIds = DB::table('user_roles')->whereIn('user_id', $userIds)->whereNotNull('tenant_id')->pluck('tenant_id');
+            $invoice = DB::table('invoices')->whereIn('tenant_id', $tenantIds)->whereIn('status', ['pending', 'overdue'])->orderBy('due_date')->first();
+        }
+        if (! $invoice) {
+            throw new PaymentException('Cakto: fatura da compra não encontrada (referência ou e-mail).');
+        }
+        if ($data['amount'] > 0 && $data['amount'] + 0.01 < (float) $invoice->amount) {
+            throw new PaymentException('Cakto: valor pago menor que o valor da fatura.');
+        }
+        $this->payments->markPaid($invoice->id, 'cakto', $data['id'] ?: null, 'checkout', ['cakto_id' => $data['id']]);
+
+        return 'fatura '.$invoice->id.' paga';
+    }
+
+    private function log(string $gateway, Request $request): string
+    {
+        $id = Schema::newId();
+        $body = $request->json()->all() ?: $request->all();
+        unset($body['secret']);
+        $json = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+        if (strlen($json) > 60000) {
+            $json = json_encode(['truncated' => true, 'bytes' => strlen($json)]);
+        }
+        DB::table('webhook_logs')->insert([
+            'id' => $id,
+            'gateway' => $gateway,
+            'event_type' => mb_substr((string) ($request->input('event') ?? $request->input('type') ?? $request->input('event_type') ?? $request->input('action') ?? 'payment'), 0, 100),
+            'event_id' => mb_substr((string) ($request->input('id') ?? $request->input('data.id') ?? ''), 0, 255) ?: null,
+            'payload' => $json,
+            'status' => 'received',
+            'retry_count' => 0,
+            'created_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+        ]);
+
+        return $id;
+    }
+
+    private function finish(string $logId, string $status, ?string $error): void
+    {
+        DB::table('webhook_logs')->where('id', $logId)->update([
+            'status' => $status,
+            'error_message' => $error ? mb_substr($error, 0, 500) : null,
+            'processed_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+        ]);
+    }
+}
