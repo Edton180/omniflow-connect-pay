@@ -261,6 +261,7 @@ export const it = {
     allCRM: 'Tutti i lead CRM',
     globalAI: 'Config IA globale',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Pagamenti',
     proofs: 'Prove',
     webhooksDashboard: 'Dashboard Webhooks',

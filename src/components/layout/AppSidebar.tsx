@@ -139,6 +139,7 @@ const superAdminSections = [
     items: [
       { titleKey: "navigation.globalAI", href: "/admin/ai-config", icon: Bot, roles: ["super_admin"] },
       { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: ["super_admin"] },
+      { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: ["super_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
       { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["super_admin"] },
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },

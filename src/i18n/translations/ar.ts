@@ -195,6 +195,7 @@ export const ar = {
     allCRM: 'جميع عملاء CRM',
     globalAI: 'إعدادات AI العامة',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'المدفوعات',
     proofs: 'الإثباتات',
     webhooksDashboard: 'لوحة الويب هوك',

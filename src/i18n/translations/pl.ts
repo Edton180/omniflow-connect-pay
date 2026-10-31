@@ -201,6 +201,7 @@ export const pl = {
     allCRM: 'Wszystkie CRM Leads',
     globalAI: 'Globalna konfiguracja AI',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Płatności',
     proofs: 'Dowody',
     webhooksDashboard: 'Panel Webhook',

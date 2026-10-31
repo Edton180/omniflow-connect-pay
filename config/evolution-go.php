@@ -19,6 +19,9 @@ return [
     // Docker, http://evolution-go:4000)
     'url' => rtrim((string) env('EVOLUTION_GO_URL', 'http://127.0.0.1:4000'), '/'),
 
+    // Domínio público da Evolution Go (HTTPS), configurado em Super Admin › Domínios
+    'public_domain' => (string) env('EVOLUTION_GO_DOMAIN', ''),
+
     // GLOBAL_API_KEY da Evolution Go (cria e apaga instâncias)
     'api_key' => (string) env('EVOLUTION_GO_API_KEY', ''),
 

@@ -195,6 +195,7 @@ export const ptPT = {
     allCRM: 'Todos Leads CRM',
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
+    domains: 'Domínios e SSL',
     payments: 'Pagamentos',
     proofs: 'Comprovativos',
     webhooksDashboard: 'Webhooks Dashboard',

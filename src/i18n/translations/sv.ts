@@ -201,6 +201,7 @@ export const sv = {
     allCRM: 'Alla CRM Leads',
     globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Betalningar',
     proofs: 'Bevis',
     webhooksDashboard: 'Webhook Panel',

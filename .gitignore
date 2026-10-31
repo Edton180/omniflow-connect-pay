@@ -35,3 +35,6 @@ Thumbs.db
 # Gerados pelos instaladores
 /composer.phar
 /omniflow.zip
+
+# Gerado pelo agente de domínios
+/infra/caddy/

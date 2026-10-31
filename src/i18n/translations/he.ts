@@ -201,6 +201,7 @@ export const he = {
     allCRM: 'כל CRM Leads',
     globalAI: 'הגדרות AI גלובליות',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'תשלומים',
     proofs: 'הוכחות',
     webhooksDashboard: 'פאנל Webhook',

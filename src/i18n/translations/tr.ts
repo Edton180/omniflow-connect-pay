@@ -201,6 +201,7 @@ export const tr = {
     allCRM: 'Tüm CRM Potansiyelleri',
     globalAI: 'Global AI Ayarları',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Ödemeler',
     proofs: 'Kanıtlar',
     webhooksDashboard: 'Webhook Paneli',

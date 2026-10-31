@@ -201,6 +201,7 @@ export const vi = {
     allCRM: 'Tất cả CRM Leads',
     globalAI: 'Cấu hình AI toàn cầu',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Thanh toán',
     proofs: 'Bằng chứng',
     webhooksDashboard: 'Bảng Webhook',

@@ -201,6 +201,7 @@ export const id = {
     allCRM: 'Semua CRM Leads',
     globalAI: 'Konfigurasi AI global',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Pembayaran',
     proofs: 'Bukti',
     webhooksDashboard: 'Panel Webhook',

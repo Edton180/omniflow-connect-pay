@@ -201,6 +201,7 @@ export const el = {
     allCRM: 'Όλα τα CRM Leads',
     globalAI: 'Καθολική διαμόρφωση AI',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Πληρωμές',
     proofs: 'Αποδείξεις',
     webhooksDashboard: 'Πίνακας Webhook',

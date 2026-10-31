@@ -261,6 +261,7 @@ export const de = {
     allCRM: 'Alle CRM-Leads',
     globalAI: 'Globale KI-Konfig',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Zahlungen',
     proofs: 'Nachweise',
     webhooksDashboard: 'Webhooks-Dashboard',

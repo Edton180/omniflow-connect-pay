@@ -201,6 +201,7 @@ export const th = {
     allCRM: 'CRM Leads ทั้งหมด',
     globalAI: 'การกำหนดค่า AI ทั่วโลก',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'การชำระเงิน',
     proofs: 'หลักฐาน',
     webhooksDashboard: 'แผง Webhook',

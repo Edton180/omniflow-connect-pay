@@ -130,14 +130,12 @@ services:
     restart: unless-stopped
     profiles: ["https"]
     environment:
-      OMNIFLOW_DOMAIN: ${OMNIFLOW_DOMAIN:-localhost}
-      ACME_EMAIL: ${ACME_EMAIL:-}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

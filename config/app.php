@@ -72,6 +72,9 @@ return [
 
     // docker, vps ou hospedagem (definido pelo instalador)
     'install_mode' => env('OMNIFLOW_INSTALL_MODE') ?: 'hospedagem',
+
+    // E-mail do Let's Encrypt (avisos de certificado)
+    'acme_email' => (string) env('ACME_EMAIL', ''),
     'business_timezone' => env('BUSINESS_TIMEZONE', 'America/Sao_Paulo'),
 
     /*

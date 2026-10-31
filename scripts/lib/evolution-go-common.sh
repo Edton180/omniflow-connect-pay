@@ -249,3 +249,26 @@ ensure_docker() {
 port_in_use() {
   ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .
 }
+
+# Caddy (modo Docker com HTTPS) ----------------------------------------------
+# write_caddyfile DOMINIO_SISTEMA [DOMINIO_EVOLUTION] [EMAIL]
+# Gera infra/caddy/Caddyfile (montado no contêiner omniflow-caddy).
+write_caddyfile() {
+  local sys="$1" evo="${2:-}" email="${3:-}" dir="${OMNIFLOW_ROOT}/infra/caddy"
+  mkdir -p "$dir"
+  {
+    echo "# Gerado pelo OmniFlow (instalar.sh / Super Admin › Domínios). Não edite à mão."
+    if [[ -n "$email" ]]; then
+      printf '{\n\temail %s\n}\n\n' "$email"
+    fi
+    printf '%s {\n\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 70MB\n\t}\n\treverse_proxy omniflow:80\n}\n' "$sys"
+    if [[ -n "$evo" ]]; then
+      printf '\n%s {\n\tencode zstd gzip\n\treverse_proxy evolution-go:4000\n}\n' "$evo"
+    fi
+  } > "${dir}/Caddyfile.tmp"
+  mv -f "${dir}/Caddyfile.tmp" "${dir}/Caddyfile"
+}
+
+valid_domain() {
+  [[ "$1" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
+}

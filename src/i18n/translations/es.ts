@@ -303,6 +303,7 @@ export const es = {
     allCRM: 'Todos los Leads CRM',
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
+    domains: 'Dominios y SSL',
     payments: 'Pagos',
     proofs: 'Comprobantes',
     webhooksDashboard: 'Dashboard Webhooks',

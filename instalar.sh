@@ -218,6 +218,7 @@ install_docker_mode() {
     env_set "$OMNIFLOW_ENV" COMPOSE_PROFILES https
     env_set "$OMNIFLOW_ENV" OMNIFLOW_DOMAIN "$DOMAIN"
     env_set "$OMNIFLOW_ENV" ACME_EMAIL "${ADMIN_EMAIL:-$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)}"
+    write_caddyfile "$DOMAIN" "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN)" "$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)"
     # O Caddy fica com 80/443; o OmniFlow responde só para ele
     env_set "$OMNIFLOW_ENV" APP_BIND 127.0.0.1
     env_set "$OMNIFLOW_ENV" APP_PORT 8080
@@ -453,6 +454,8 @@ UNIT
 }
 
 if [[ "$MODE" == "docker" ]]; then install_docker_mode; else install_vps_mode; fi
+# Domínios e SSL configuráveis pelo painel (Super Admin › Domínios)
+bash "${ROOT}/scripts/dominios.sh" --instalar-cron
 trap - ERR
 
 # -----------------------------------------------------------------------------
@@ -486,6 +489,7 @@ if [[ "$MODE" == "docker" || "$WITH_EVO" == "1" ]]; then
   cat <<EOF
   Evolution Go ....... bash scripts/evolution-go.sh status
   Licença ............ ative em ${APP_URL}/admin/evolution-go (botão "Ativar licença")
+  Domínios e SSL ..... ${APP_URL}/admin/dominios
 EOF
 fi
 echo

@@ -195,6 +195,7 @@ export const ru = {
     allCRM: 'Все CRM-лиды',
     globalAI: 'Глобальная конфиг ИИ',
     evolutionGo: 'Evolution Go',
+    domains: 'Domains & SSL',
     payments: 'Платежи',
     proofs: 'Подтверждения',
     webhooksDashboard: 'Дашборд Webhooks',

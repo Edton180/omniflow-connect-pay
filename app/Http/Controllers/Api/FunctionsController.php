@@ -31,6 +31,7 @@ class FunctionsController extends Controller
         'save-system-secrets' => Functions\SaveSystemSecrets::class,
         'system-health' => Functions\SystemHealth::class,
         'server-info' => Functions\ServerInfo::class,
+        'system-domain' => Functions\SystemDomain::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,
