@@ -7,7 +7,7 @@ import { MessageCircle, Instagram, Facebook, Globe, Settings, CheckCircle, XCirc
 import { evolutionGo, connectionLabel } from "./evolution-go/evolutionGo";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavigate } from "react-router-dom";
 
@@ -79,7 +79,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
   }, [channel.id, channel.status]);
 
   const loadQueues = async () => {
-    const { data } = await supabase
+    const { data } = await db
       .from("queues")
       .select("*")
       .eq("tenant_id", channel.tenant_id)
@@ -88,7 +88,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
   };
 
   const loadChannelQueues = async () => {
-    const { data } = await supabase
+    const { data } = await db
       .from("channel_queues")
       .select("queue_id")
       .eq("channel_id", channel.id);
@@ -119,7 +119,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
     }
     try {
       // Buscar config do canal
-      const { data: channelData } = await supabase
+      const { data: channelData } = await db
         .from("channels")
         .select("config, credentials_encrypted, type")
         .eq("id", channel.id)
@@ -182,7 +182,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
       }
 
       // Atualizar status no banco
-      await supabase
+      await db
         .from("channels")
         .update({ status: isConnected ? 'active' : 'inactive' })
         .eq("id", channel.id);
@@ -211,7 +211,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
 
   const handleAddQueue = async (queueId: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channel_queues")
         .insert({ channel_id: channel.id, queue_id: queueId });
 
@@ -235,7 +235,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
 
   const handleRemoveQueue = async (queueId: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channel_queues")
         .delete()
         .eq("channel_id", channel.id)

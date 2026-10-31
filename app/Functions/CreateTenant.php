@@ -1,0 +1,87 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Functions;
+
+use App\Data\Hooks;
+use App\Data\RestQuery;
+use App\Data\Schema;
+use App\Data\Viewer;
+use App\Models\User;
+use App\Support\Accounts;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Nova empresa com o administrador dela (Super admin › Empresas). */
+class CreateTenant extends ServerFunction
+{
+    public function handle(Request $request, Viewer $viewer): array|Response
+    {
+        $this->requireSuperAdmin($viewer);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:190'],
+            'slug' => ['nullable', 'string', 'max:190'],
+            'logo_url' => ['nullable', 'string', 'max:500'],
+            'primary_color' => ['nullable', 'string', 'max:20'],
+            'secondary_color' => ['nullable', 'string', 'max:20'],
+            'max_users' => ['nullable', 'integer', 'min:0'],
+            'max_tickets' => ['nullable', 'integer', 'min:0'],
+            'subscription_status' => ['nullable', 'string', 'max:40'],
+            'is_active' => ['nullable', 'boolean'],
+            'admin_name' => ['required', 'string', 'max:190'],
+            'admin_email' => ['required', 'email', 'max:190'],
+            'admin_password' => ['nullable', 'string', 'min:8'],
+        ]);
+        $slug = Str::slug($data['slug'] ?? '') ?: Str::slug($data['name']);
+        if (DB::table('tenants')->where('slug', $slug)->exists()) {
+            $slug .= '-'.Str::lower(Str::random(4));
+        }
+
+        $email = mb_strtolower(trim($data['admin_email']));
+        $user = User::where('email', $email)->first();
+        if (! $user && empty($data['admin_password'])) {
+            $this->fail('Informe a senha do administrador (mínimo 8 caracteres).');
+        }
+
+        $tenant = DB::transaction(function () use ($data, $slug, $email, $user, $viewer) {
+            $values = array_filter([
+                'name' => $data['name'],
+                'slug' => $slug,
+                'logo_url' => $data['logo_url'] ?? null,
+                'primary_color' => $data['primary_color'] ?? null,
+                'secondary_color' => $data['secondary_color'] ?? null,
+                'max_users' => $data['max_users'] ?? null,
+                'max_tickets' => $data['max_tickets'] ?? null,
+                'subscription_status' => $data['subscription_status'] ?? 'active',
+                'is_active' => $data['is_active'] ?? true,
+            ], fn ($v) => $v !== null);
+            $tenant = RestQuery::as($viewer)->run(['table' => 'tenants', 'op' => 'insert', 'values' => $values, 'select' => '*', 'single' => 'single'])['data'];
+
+            if ($user) {
+                $user->forceFill(['name' => $data['admin_name']])->save();
+                $userId = $user->id;
+                if (DB::table('profiles')->where('id', $userId)->exists()) {
+                    DB::table('profiles')->where('id', $userId)->update(['tenant_id' => $tenant['id'], 'full_name' => $data['admin_name'], 'updated_at' => now()]);
+                } else {
+                    DB::table('profiles')->insert(['id' => $userId, 'tenant_id' => $tenant['id'], 'full_name' => $data['admin_name'], 'created_at' => now(), 'updated_at' => now()]);
+                }
+            } else {
+                $userId = Accounts::register($email, $data['admin_password'], $data['admin_name'], $tenant['id'])['user']->id;
+            }
+            DB::table('user_roles')->insertOrIgnore([
+                'id' => Schema::newId(), 'user_id' => $userId, 'tenant_id' => $tenant['id'],
+                'role' => 'tenant_admin', 'created_at' => now(),
+            ]);
+            Hooks::afterUpdate('profiles', (array) DB::table('profiles')->where('id', $userId)->first(), [], Viewer::service());
+
+            return $tenant;
+        });
+
+        return ['success' => true, 'message' => 'Empresa criada com sucesso', 'tenant' => $tenant];
+    }
+}

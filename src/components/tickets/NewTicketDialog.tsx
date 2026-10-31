@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -40,7 +40,7 @@ export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) =>
 
   const fetchContacts = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("contacts")
         .select("id, name, phone")
         .order("name");
@@ -54,7 +54,7 @@ export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) =>
 
   const fetchQueues = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("queues")
         .select("id, name")
         .eq("is_active", true)
@@ -83,7 +83,7 @@ export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) =>
         assigned_to: user?.id,
       };
 
-      const { data: ticket, error: ticketError } = await supabase
+      const { data: ticket, error: ticketError } = await db
         .from("tickets")
         .insert([ticketData])
         .select()
@@ -92,7 +92,7 @@ export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) =>
       if (ticketError) throw ticketError;
 
       if (formData.initial_message) {
-        const { error: messageError } = await supabase.from("messages").insert([
+        const { error: messageError } = await db.from("messages").insert([
           {
             ticket_id: ticket.id,
             contact_id: formData.contact_id,

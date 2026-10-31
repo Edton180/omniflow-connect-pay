@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { Loader2 } from 'lucide-react';
 
 interface AuthGuardProps {
@@ -68,7 +68,7 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
       }
 
       try {
-        const { data: tenant } = await supabase
+        const { data: tenant } = await db
           .from('tenants')
           .select('subscription_status, expiry_date')
           .eq('id', tenantId)

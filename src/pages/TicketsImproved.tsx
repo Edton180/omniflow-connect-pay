@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
@@ -103,7 +103,7 @@ export default function TicketsImproved() {
     
     console.log('🔌 Configurando subscrição realtime de tickets');
     
-    const channel = supabase
+    const channel = db
       .channel('tickets-changes')
       .on(
         'postgres_changes',
@@ -125,7 +125,7 @@ export default function TicketsImproved() {
           // Update local state instead of full reload to keep UI stable
           if (payload.eventType === 'INSERT' && newData) {
             // Fetch the full ticket with relations
-            const { data: fullTicket } = await supabase
+            const { data: fullTicket } = await db
               .from("tickets")
               .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color)")
               .eq("id", newData.id)
@@ -152,7 +152,7 @@ export default function TicketsImproved() {
 
     return () => {
       console.log('🔌 Removendo subscrição de tickets');
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   }, [user?.id, statusFilter, queueFilter, searchTerm]);
 
@@ -162,7 +162,7 @@ export default function TicketsImproved() {
 
     console.log('🔌 Configurando subscrição realtime para ticket:', selectedTicket.id);
 
-    const channel = supabase
+    const channel = db
       .channel(`messages-${selectedTicket.id}`, {
         config: {
           broadcast: { self: true },
@@ -233,7 +233,7 @@ export default function TicketsImproved() {
 
     return () => {
       console.log('🔌 Removendo subscrição realtime');
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   }, [selectedTicket?.id]);
 
@@ -246,7 +246,7 @@ export default function TicketsImproved() {
 
       console.log("Carregando tickets para user:", user.id);
 
-      const { data: userRole, error: roleError } = await supabase
+      const { data: userRole, error: roleError } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
@@ -262,7 +262,7 @@ export default function TicketsImproved() {
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tickets")
         .select(`
           *,
@@ -329,7 +329,7 @@ export default function TicketsImproved() {
     try {
       if (!user?.id) return;
 
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
@@ -337,7 +337,7 @@ export default function TicketsImproved() {
 
       if (!userRole?.tenant_id) return;
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("queues")
         .select("*")
         .eq("tenant_id", userRole.tenant_id)
@@ -356,7 +356,7 @@ export default function TicketsImproved() {
       const tenantIdToUse = profile?.tenant_id || tenantId;
       if (!tenantIdToUse) return;
       
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
         .eq("id", tenantIdToUse)
@@ -386,7 +386,7 @@ export default function TicketsImproved() {
 
   const loadMessages = async (ticketId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("messages")
         .select("*")
         .eq("ticket_id", ticketId)
@@ -423,7 +423,7 @@ export default function TicketsImproved() {
       }
 
       // Insert message into database primeiro para obter o ID
-      const { data: insertedMessage, error: insertError } = await supabase
+      const { data: insertedMessage, error: insertError } = await db
         .from("messages")
         .insert([
           {
@@ -442,7 +442,7 @@ export default function TicketsImproved() {
       if (insertError) throw insertError;
 
       // Update ticket
-      await supabase
+      await db
         .from("tickets")
         .update({ 
           last_message: finalMessage || '[Mídia enviada]',
@@ -466,7 +466,7 @@ export default function TicketsImproved() {
         if (chatId) {
           try {
             // Chamar edge function de envio de mídia com messageId
-            const { data: sendData, error: sendError } = await supabase.functions.invoke(
+            const { data: sendData, error: sendError } = await db.functions.invoke(
               "send-telegram-media",
               {
                 body: {
@@ -489,7 +489,7 @@ export default function TicketsImproved() {
                 variant: "destructive",
               });
               // Atualizar status para failed
-              await supabase
+              await db
                 .from("messages")
                 .update({ status: "failed" })
                 .eq("id", insertedMessage.id);
@@ -501,7 +501,7 @@ export default function TicketsImproved() {
                 variant: "destructive",
               });
               // Atualizar status para failed
-              await supabase
+              await db
                 .from("messages")
                 .update({ status: "failed" })
                 .eq("id", insertedMessage.id);
@@ -520,7 +520,7 @@ export default function TicketsImproved() {
               variant: "destructive",
             });
             // Atualizar status para failed
-            await supabase
+            await db
               .from("messages")
               .update({ status: "failed" })
               .eq("id", insertedMessage.id);
@@ -533,7 +533,7 @@ export default function TicketsImproved() {
             variant: "destructive",
           });
           // Atualizar status para failed
-          await supabase
+          await db
             .from("messages")
             .update({ status: "failed" })
             .eq("id", insertedMessage.id);
@@ -597,7 +597,7 @@ export default function TicketsImproved() {
 
   const loadAgentsAndQueues = async () => {
     try {
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user?.id)
@@ -606,7 +606,7 @@ export default function TicketsImproved() {
       if (!userRole?.tenant_id) return;
 
       // Load agents
-      const { data: agentsData } = await supabase
+      const { data: agentsData } = await db
         .from("profiles")
         .select("id, full_name")
         .eq("tenant_id", userRole.tenant_id)
@@ -615,7 +615,7 @@ export default function TicketsImproved() {
       if (agentsData) setAgents(agentsData);
 
       // Load queues
-      const { data: queuesData } = await supabase
+      const { data: queuesData } = await db
         .from("queues")
         .select("id, name")
         .eq("tenant_id", userRole.tenant_id)
@@ -647,7 +647,7 @@ export default function TicketsImproved() {
         updates.bot_state = { step: "initial" };
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", selectedTicket.id);
@@ -695,7 +695,7 @@ export default function TicketsImproved() {
         updates.closed_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", selectedTicket.id);
@@ -712,7 +712,7 @@ export default function TicketsImproved() {
           
           if (!effectiveTenantId) {
             console.warn("⚠️ tenant_id não disponível, buscando da role do usuário");
-            const { data: userRole } = await supabase
+            const { data: userRole } = await db
               .from("user_roles")
               .select("tenant_id")
               .eq("user_id", user?.id)
@@ -729,7 +729,7 @@ export default function TicketsImproved() {
           const finalTenantId = effectiveTenantId || tenantId;
           console.log("🔍 Buscando configurações de avaliação para tenant:", finalTenantId);
 
-          const { data: evalSettings, error: evalError } = await supabase
+          const { data: evalSettings, error: evalError } = await db
             .from("evaluation_settings")
             .select("*")
             .eq("tenant_id", finalTenantId)
@@ -768,7 +768,7 @@ export default function TicketsImproved() {
 
           // Get fresh ticket data with full contact info
           console.log("🔄 Buscando dados atualizados do ticket...");
-          const { data: freshTicket, error: ticketError } = await supabase
+          const { data: freshTicket, error: ticketError } = await db
             .from("tickets")
             .select(`
               *,
@@ -830,7 +830,7 @@ export default function TicketsImproved() {
             contactId: freshTicket.contact.id,
           });
           
-          const { data: evalResponse, error: sendEvalError } = await supabase.functions.invoke(
+          const { data: evalResponse, error: sendEvalError } = await db.functions.invoke(
             "send-evaluation",
             {
               body: {
@@ -1262,7 +1262,7 @@ export default function TicketsImproved() {
                               return;
                             }
 
-                            const { error } = await supabase.functions.invoke("delete-telegram-message", {
+                            const { error } = await db.functions.invoke("delete-telegram-message", {
                               body: {
                                 messageId: message.id,
                                 chatId: chatId,

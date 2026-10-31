@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Star, TrendingUp, Award, BarChart3 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
@@ -40,7 +40,7 @@ export default function EvaluationRanking() {
       console.log('📊 Buscando avaliações para tenant:', tenantRole.tenant_id);
       
       // Buscar avaliações (incluindo as sem agente para contagem)
-      const { data: evaluations, error } = await supabase
+      const { data: evaluations, error } = await db
         .from('evaluations')
         .select(`
           score,
@@ -74,7 +74,7 @@ export default function EvaluationRanking() {
         return;
       }
 
-      const { data: profiles, error: profilesError } = await supabase
+      const { data: profiles, error: profilesError } = await db
         .from('profiles')
         .select('id, full_name, avatar_url')
         .in('id', agentIds);

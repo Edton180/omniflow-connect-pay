@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Users } from "lucide-react";
 
 interface TeamDialogProps {
@@ -47,7 +47,7 @@ export function TeamDialog({ open, onOpenChange, tenantId, onSuccess }: TeamDial
     setLoading(true);
 
     try {
-      const { data: team, error: teamError } = await supabase
+      const { data: team, error: teamError } = await db
         .from("teams")
         .insert({
           tenant_id: tenantId,
@@ -60,9 +60,9 @@ export function TeamDialog({ open, onOpenChange, tenantId, onSuccess }: TeamDial
       if (teamError) throw teamError;
 
       // Add current user as team member
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (user) {
-        const { error: memberError } = await supabase
+        const { error: memberError } = await db
           .from("team_members")
           .insert({
             team_id: team.id,

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, Trash2, ArrowRight, UserCheck, FileText, Lock, Bot } from "lucide-react";
 import { AITakeoverButton } from "@/components/tickets/AITakeoverButton";
@@ -70,7 +70,7 @@ export default function TicketDetail() {
       const tid = effectiveTenantId || profile?.tenant_id;
       if (!tid) return;
       
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
         .eq("id", tid)
@@ -100,7 +100,7 @@ export default function TicketDetail() {
 
   const fetchMessages = async () => {
     try {
-      const { data: messagesData, error: messagesError } = await supabase
+      const { data: messagesData, error: messagesError } = await db
         .from("messages")
         .select("*")
         .eq("ticket_id", id)
@@ -116,7 +116,7 @@ export default function TicketDetail() {
   const fetchTicketData = async () => {
     setLoading(true);
     try {
-      const { data: ticketData, error: ticketError } = await supabase
+      const { data: ticketData, error: ticketError } = await db
         .from("tickets")
         .select(`
           *,
@@ -130,7 +130,7 @@ export default function TicketDetail() {
       if (ticketError) throw ticketError;
       setTicket(ticketData);
 
-      const { data: messagesData, error: messagesError } = await supabase
+      const { data: messagesData, error: messagesError } = await db
         .from("messages")
         .select("*")
         .eq("ticket_id", id)
@@ -169,7 +169,7 @@ export default function TicketDetail() {
 
     console.log('🔌 Configurando subscrição realtime para ticket:', id);
 
-    const messagesChannel = supabase
+    const messagesChannel = db
       .channel(`messages-${id}`, {
         config: {
           broadcast: { self: true },
@@ -217,7 +217,7 @@ export default function TicketDetail() {
         console.log('📡 Status da subscrição de mensagens:', status);
       });
 
-    const ticketChannel = supabase
+    const ticketChannel = db
       .channel(`ticket-${id}`)
       .on(
         "postgres_changes",
@@ -238,8 +238,8 @@ export default function TicketDetail() {
 
     return () => {
       console.log('🔌 Removendo subscrições realtime');
-      supabase.removeChannel(messagesChannel);
-      supabase.removeChannel(ticketChannel);
+      db.removeChannel(messagesChannel);
+      db.removeChannel(ticketChannel);
     };
   }, [id]);
 
@@ -275,7 +275,7 @@ export default function TicketDetail() {
           const bucket = urlParts[bucketIndex];
           const path = urlParts.slice(bucketIndex + 1).join('/');
           
-          const { data: signedData, error: signError } = await supabase.storage
+          const { data: signedData, error: signError } = await db.storage
             .from(bucket)
             .createSignedUrl(path, 3600); // 1 hora
           
@@ -289,7 +289,7 @@ export default function TicketDetail() {
         }
       }
 
-      const { data: insertedMessage, error: insertError } = await supabase
+      const { data: insertedMessage, error: insertError } = await db
         .from("messages")
         .insert([
           {
@@ -309,7 +309,7 @@ export default function TicketDetail() {
       if (insertError) throw insertError;
 
       // Update ticket's last_message
-      await supabase
+      await db
         .from("tickets")
         .update({ last_message: finalMessage || "[Mídia enviada]" })
         .eq("id", id);
@@ -322,7 +322,7 @@ export default function TicketDetail() {
 
         if (chatId) {
             try {
-              const { data: sendData, error: sendError } = await supabase.functions.invoke(
+              const { data: sendData, error: sendError } = await db.functions.invoke(
                 "send-telegram-media",
                 {
                   body: {
@@ -337,7 +337,7 @@ export default function TicketDetail() {
 
             if (sendError || !sendData?.success) {
               console.error("Erro ao enviar:", sendError || sendData);
-              await supabase
+              await db
                 .from("messages")
                 .update({ status: "failed" })
                 .eq("id", insertedMessage.id);
@@ -356,7 +356,7 @@ export default function TicketDetail() {
             }
           } catch (sendErr: any) {
             console.error("Exceção ao enviar:", sendErr);
-            await supabase
+            await db
               .from("messages")
               .update({ status: "failed" })
               .eq("id", insertedMessage.id);
@@ -373,7 +373,7 @@ export default function TicketDetail() {
         const phoneNumber = ticket?.contact?.phone;
         if (phoneNumber) {
           try {
-            const { error: sendError } = await supabase.functions.invoke(
+            const { error: sendError } = await db.functions.invoke(
               "send-waba-message",
               {
                 body: {
@@ -388,7 +388,7 @@ export default function TicketDetail() {
 
             if (sendError) {
               console.error("Erro ao enviar WhatsApp:", sendError);
-              await supabase
+              await db
                 .from("messages")
                 .update({ status: "failed" })
                 .eq("id", insertedMessage.id);
@@ -406,7 +406,7 @@ export default function TicketDetail() {
             }
           } catch (sendErr: any) {
             console.error("Exceção ao enviar WhatsApp:", sendErr);
-            await supabase
+            await db
               .from("messages")
               .update({ status: "failed" })
               .eq("id", insertedMessage.id);
@@ -421,7 +421,7 @@ export default function TicketDetail() {
         }
       } else {
         // For private notes, just mark as sent immediately
-        await supabase
+        await db
           .from("messages")
           .update({ status: "sent" })
           .eq("id", insertedMessage.id);
@@ -450,10 +450,10 @@ export default function TicketDetail() {
   const handleDeleteTicket = async () => {
     try {
       // Deletar mensagens associadas
-      await supabase.from("messages").delete().eq("ticket_id", id);
+      await db.from("messages").delete().eq("ticket_id", id);
 
       // Deletar o ticket
-      const { error } = await supabase.from("tickets").delete().eq("id", id);
+      const { error } = await db.from("tickets").delete().eq("id", id);
 
       if (error) throw error;
 
@@ -488,7 +488,7 @@ export default function TicketDetail() {
         updates.closed_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", id);
@@ -513,7 +513,7 @@ export default function TicketDetail() {
 
           console.log("🔍 Buscando configurações de avaliação para tenant:", tenantId);
 
-          const { data: evalSettings, error: evalError } = await supabase
+          const { data: evalSettings, error: evalError } = await db
             .from("evaluation_settings")
             .select("*")
             .eq("tenant_id", tenantId)
@@ -553,7 +553,7 @@ export default function TicketDetail() {
 
           // Get fresh ticket data with contact info
           console.log("🔄 Buscando dados atualizados do ticket...");
-          const { data: freshTicket, error: ticketError } = await supabase
+          const { data: freshTicket, error: ticketError } = await db
             .from("tickets")
             .select(`
               *,
@@ -616,7 +616,7 @@ export default function TicketDetail() {
             contactId: freshTicket.contact.id,
           });
 
-          const { data: evalResponse, error: sendEvalError } = await supabase.functions.invoke(
+          const { data: evalResponse, error: sendEvalError } = await db.functions.invoke(
             "send-evaluation",
             {
               body: {
@@ -678,7 +678,7 @@ export default function TicketDetail() {
 
     try {
       // Load agents
-      const { data: agentsData } = await supabase
+      const { data: agentsData } = await db
         .from("profiles")
         .select("id, full_name")
         .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
@@ -687,7 +687,7 @@ export default function TicketDetail() {
       if (agentsData) setAgents(agentsData);
 
       // Load queues
-      const { data: queuesData } = await supabase
+      const { data: queuesData } = await db
         .from("queues")
         .select("id, name")
         .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
@@ -723,7 +723,7 @@ export default function TicketDetail() {
         updates.bot_state = { step: "initial" };
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", id);

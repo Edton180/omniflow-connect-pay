@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Search, Send, Users as UsersIcon, LogOut, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2, Headset } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -79,7 +79,7 @@ export default function InternalChat() {
     if (!isSuperAdmin) return;
     
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .eq("is_active", true)
@@ -103,7 +103,7 @@ export default function InternalChat() {
     if (!forceReload && supportAdminsLoaded) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("list-support-admins");
+      const { data, error } = await db.functions.invoke("list-support-admins");
 
       if (error) throw error;
       if (!data?.success) {
@@ -213,7 +213,7 @@ export default function InternalChat() {
   const setupPresenceSubscription = () => {
     if (!tenantId) return () => {};
 
-    const channel = supabase
+    const channel = db
       .channel(`presence:${tenantId}`)
       .on(
         "postgres_changes",
@@ -237,7 +237,7 @@ export default function InternalChat() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   };
 
@@ -250,7 +250,7 @@ export default function InternalChat() {
       ? `team:${selectedTeam.id}`
       : `global:${tenantId || "none"}`;
 
-    const channel = supabase
+    const channel = db
       .channel(channelName)
       .on(
         "postgres_changes",
@@ -276,7 +276,7 @@ export default function InternalChat() {
 
           // Update messages if it's for the current team
           if (selectedTeam && newMessage.team_id === selectedTeam.id) {
-            const { data: sender } = await supabase
+            const { data: sender } = await db
               .from("profiles")
               .select("full_name, avatar_url")
               .eq("id", newMessage.sender_id)
@@ -294,7 +294,7 @@ export default function InternalChat() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   };
 
@@ -302,7 +302,7 @@ export default function InternalChat() {
     if (!user?.id) return;
 
     try {
-      await supabase
+      await db
         .from("internal_messages")
         .update({ read_at: new Date().toISOString() })
         .eq("sender_id", userId)
@@ -319,7 +319,7 @@ export default function InternalChat() {
     if (!user?.id) return;
 
     try {
-      const { data } = await supabase
+      const { data } = await db
         .from("internal_messages")
         .select("sender_id")
         .eq("recipient_id", user.id)
@@ -344,7 +344,7 @@ export default function InternalChat() {
     setLoading(true);
     try {
       // Fetch profiles with roles for the target tenant
-      const { data: profiles, error: profilesError } = await supabase
+      const { data: profiles, error: profilesError } = await db
         .from("profiles")
         .select("*")
         .eq("tenant_id", targetTenantId);
@@ -354,13 +354,13 @@ export default function InternalChat() {
       // Fetch roles and presence for each user
       const usersWithRoles = await Promise.all(
         (profiles || []).map(async (userProfile) => {
-          const { data: roles } = await supabase
+          const { data: roles } = await db
             .from("user_roles")
             .select("role")
             .eq("user_id", userProfile.id)
             .eq("tenant_id", targetTenantId);
 
-          const { data: presence } = await supabase
+          const { data: presence } = await db
             .from("user_presence")
             .select("is_online, status")
             .eq("user_id", userProfile.id)
@@ -399,7 +399,7 @@ export default function InternalChat() {
     setLoading(true);
 
     try {
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error: profileError } = await db
         .from("profiles")
         .select("tenant_id")
         .eq("id", user.id)
@@ -416,7 +416,7 @@ export default function InternalChat() {
       setTenantId(profile.tenant_id);
 
       // Check if user has role
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id)
@@ -425,7 +425,7 @@ export default function InternalChat() {
 
       // Create role if doesn't exist
       if (!userRole) {
-        await supabase.from("user_roles").insert({
+        await db.from("user_roles").insert({
           user_id: user.id,
           tenant_id: profile.tenant_id,
           role: "tenant_admin",
@@ -433,7 +433,7 @@ export default function InternalChat() {
       }
 
       // Fetch profiles with roles
-      const { data: profiles, error: profilesError } = await supabase
+      const { data: profiles, error: profilesError } = await db
         .from("profiles")
         .select("*")
         .eq("tenant_id", profile.tenant_id)
@@ -444,13 +444,13 @@ export default function InternalChat() {
       // Fetch roles and presence for each user
       const usersWithRoles = await Promise.all(
         (profiles || []).map(async (userProfile) => {
-          const { data: roles } = await supabase
+          const { data: roles } = await db
             .from("user_roles")
             .select("role")
             .eq("user_id", userProfile.id)
             .eq("tenant_id", profile.tenant_id);
 
-          const { data: presence } = await supabase
+          const { data: presence } = await db
             .from("user_presence")
             .select("is_online, status")
             .eq("user_id", userProfile.id)
@@ -482,7 +482,7 @@ export default function InternalChat() {
   const loadTeams = async () => {
     if (!tenantId) return;
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("teams")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -502,7 +502,7 @@ export default function InternalChat() {
   const loadTeamMessages = async () => {
     if (!selectedTeam || !user) return;
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("internal_messages")
         .select("*, sender:profiles!internal_messages_sender_id_fkey(full_name, avatar_url)")
         .eq("team_id", selectedTeam.id)
@@ -523,7 +523,7 @@ export default function InternalChat() {
     if (!selectedUser || !user) return;
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("internal_messages")
         .select("*")
         .or(
@@ -588,7 +588,7 @@ export default function InternalChat() {
         messageData.team_id = selectedTeam.id;
         // For team messages, we need a valid recipient_id
         // Use the first team member that's not the sender
-        const { data: teamMembers } = await supabase
+        const { data: teamMembers } = await db
           .from("team_members")
           .select("user_id")
           .eq("team_id", selectedTeam.id)
@@ -608,7 +608,7 @@ export default function InternalChat() {
         messageData.media_type = mediaType;
       }
 
-      const { error } = await supabase.from("internal_messages").insert(messageData);
+      const { error } = await db.from("internal_messages").insert(messageData);
 
       if (error) {
         console.error("Error sending message:", error);

@@ -4,7 +4,7 @@ import { ChannelCard } from "./ChannelCard";
 import { QrCode, Trash2, MessageSquare, Info, Globe, HelpCircle, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Dialog,
@@ -61,7 +61,7 @@ export const ChannelList = () => {
 
   const loadTenants = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .order("name", { ascending: true });
@@ -77,7 +77,7 @@ export const ChannelList = () => {
     try {
       // Se for super_admin, carrega todos os canais
       if (isSuperAdmin) {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("channels")
           .select("*, tenants(name)")
           .order("created_at", { ascending: false });
@@ -93,7 +93,7 @@ export const ChannelList = () => {
           return;
         }
 
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("channels")
           .select("*")
           .eq("tenant_id", tid)
@@ -224,7 +224,7 @@ export const ChannelList = () => {
           }
         : formData.config;
 
-      const { data: created, error } = await supabase.from("channels").insert({
+      const { data: created, error } = await db.from("channels").insert({
         tenant_id: tenantId,
         name: formData.name,
         type: formData.type,
@@ -276,7 +276,7 @@ export const ChannelList = () => {
     if (!confirm("Tem certeza que deseja excluir este canal?")) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channels")
         .delete()
         .eq("id", channelId);

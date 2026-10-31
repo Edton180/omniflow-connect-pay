@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -62,7 +62,7 @@ export function UserPermissionsDialog({
     const load = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("user_permissions")
           .select("permission_key, granted")
           .eq("user_id", userId);
@@ -101,7 +101,7 @@ export function UserPermissionsDialog({
     setSaving(true);
     try {
       // Delete existing permissions for this user+tenant
-      await supabase
+      await db
         .from("user_permissions")
         .delete()
         .eq("user_id", userId)
@@ -119,7 +119,7 @@ export function UserPermissionsDialog({
         }));
 
       if (rows.length > 0) {
-        const { error } = await supabase
+        const { error } = await db
           .from("user_permissions")
           .insert(rows);
         if (error) throw error;

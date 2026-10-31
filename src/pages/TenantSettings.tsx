@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Save, Bot, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -73,7 +73,7 @@ export default function TenantSettings() {
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('tenants')
         .select('*')
         .eq('id', tid)
@@ -110,7 +110,7 @@ export default function TenantSettings() {
     try {
       const oldDomain = tenant.custom_domain;
       
-      const { error } = await supabase
+      const { error } = await db
         .from('tenants')
         .update({
           name: formData.name,
@@ -134,7 +134,7 @@ export default function TenantSettings() {
       if (oldDomain !== newDomain && newDomain) {
         try {
           // Atualizar webhook do Telegram via edge function
-          await supabase.functions.invoke('telegram-webhook', {
+          await db.functions.invoke('telegram-webhook', {
             body: {
               action: 'update_webhook',
               domain: newDomain,

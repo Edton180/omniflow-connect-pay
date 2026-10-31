@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Bot, Plus, Pencil, Trash2, Sparkles, MessageSquare, Zap, Brain, Save, Key, CheckCircle2, XCircle, Loader2, Wifi, BookOpen, Wand2, FileDown, AlertCircle } from "lucide-react";
@@ -109,17 +109,17 @@ export default function ChatbotSettings() {
     setLoading(true);
 
     const [settingsRes, intentsRes, aiConfigsRes] = await Promise.all([
-      supabase
+      db
         .from("chatbot_settings")
         .select("*")
         .eq("tenant_id", tenantId)
         .maybeSingle(),
-      supabase
+      db
         .from("chatbot_intents")
         .select("*")
         .eq("tenant_id", tenantId)
         .order("name"),
-      supabase
+      db
         .from("ai_configs")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -163,7 +163,7 @@ export default function ChatbotSettings() {
 
     try {
       if (settings.id) {
-        await supabase
+        await db
           .from("chatbot_settings")
           .update({
             is_active: settings.is_active,
@@ -176,7 +176,7 @@ export default function ChatbotSettings() {
           })
           .eq("id", settings.id);
       } else {
-        const { data } = await supabase
+        const { data } = await db
           .from("chatbot_settings")
           .insert({
             tenant_id: tenantId,
@@ -223,13 +223,13 @@ export default function ChatbotSettings() {
       };
 
       if (config.id) {
-        const { error } = await supabase
+        const { error } = await db
           .from('ai_configs')
           .update(configData)
           .eq('id', config.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('ai_configs').insert(configData);
+        const { error } = await db.from('ai_configs').insert(configData);
         if (error) throw error;
       }
 
@@ -254,7 +254,7 @@ export default function ChatbotSettings() {
     setTestResults(prev => ({ ...prev, [provider]: null }));
 
     try {
-      const { data, error } = await supabase.functions.invoke('test-ai-provider', {
+      const { data, error } = await db.functions.invoke('test-ai-provider', {
         body: { provider, api_key: config.api_key_encrypted }
       });
 
@@ -313,7 +313,7 @@ export default function ChatbotSettings() {
     
     try {
       if (editingIntent) {
-        await supabase
+        await db
           .from("chatbot_intents")
           .update({
             name: intentForm.name,
@@ -327,7 +327,7 @@ export default function ChatbotSettings() {
           .eq("id", editingIntent.id);
         toast.success("Intenção atualizada!");
       } else {
-        await supabase
+        await db
           .from("chatbot_intents")
           .insert({
             tenant_id: tenantId,
@@ -353,7 +353,7 @@ export default function ChatbotSettings() {
     if (!confirm("Tem certeza que deseja excluir esta intenção?")) return;
     
     try {
-      await supabase.from("chatbot_intents").delete().eq("id", id);
+      await db.from("chatbot_intents").delete().eq("id", id);
       toast.success("Intenção excluída!");
       loadData();
     } catch (error) {
@@ -376,7 +376,7 @@ export default function ChatbotSettings() {
         is_active: true
       }));
 
-      const { error } = await supabase
+      const { error } = await db
         .from("chatbot_intents")
         .insert(intentsToInsert);
 

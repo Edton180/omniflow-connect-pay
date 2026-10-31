@@ -8,6 +8,12 @@
  */
 
 use App\Http\Controllers\Admin\EvolutionGoServerController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DataController;
+use App\Http\Controllers\Api\FunctionsController;
+use App\Http\Controllers\Api\RealtimeController;
+use App\Http\Controllers\Api\RpcController;
+use App\Http\Controllers\Api\StorageController;
 use App\Http\Controllers\Channels\EvolutionGoController;
 use App\Http\Controllers\Webhooks\EvolutionWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -19,8 +25,28 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
 });
 
+// ------------------------------------------------------------------ sessão e dados
+// Grupo "web": cookie de sessão + CSRF. Visitantes só alcançam o que as regras
+// de acesso liberam como público (ex.: página inicial, planos).
+Route::middleware('web')->group(function () {
+    Route::get('auth/session', [AuthController::class, 'session']);
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:30,1');
+    Route::post('auth/signup', [AuthController::class, 'signup'])->middleware('throttle:10,1');
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::post('data', DataController::class)->middleware('throttle:api-data');
+    Route::match(['get', 'post'], 'functions/{name}', FunctionsController::class)
+        ->where('name', '[a-z0-9-]+')->middleware('throttle:api-data');
+});
+
 // ------------------------------------------------------------------ telas (login)
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::put('auth/user', [AuthController::class, 'update']);
+    Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+');
+    Route::get('realtime', RealtimeController::class);
+    Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);
+    Route::post('storage/{bucket}/remove', [StorageController::class, 'remove']);
+    Route::post('storage/{bucket}/list', [StorageController::class, 'list']);
+
     Route::prefix('channels/{channel}/evolution-go')->controller(EvolutionGoController::class)->group(function () {
         Route::put('/', 'configure');
         Route::post('connect', 'connect');

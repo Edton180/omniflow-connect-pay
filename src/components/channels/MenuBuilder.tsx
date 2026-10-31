@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Plus, Trash2, MessageSquare, GitBranch, Bot, Webhook, FileText } from "lucide-react";
 import {
   AlertDialog,
@@ -90,7 +90,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const loadChannelTenant = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channels")
         .select("tenant_id")
         .eq("id", channelId)
@@ -109,7 +109,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const loadQueues = async (tenantId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("queues")
         .select("id, name, color")
         .eq("tenant_id", tenantId)
@@ -124,7 +124,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const loadMenus = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channel_menus")
         .select("*")
         .eq("channel_id", channelId)
@@ -146,7 +146,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const loadMenuItems = async (menuId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("menu_items")
         .select("*")
         .eq("menu_id", menuId)
@@ -166,7 +166,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const createMenu = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channel_menus")
         .insert({
           channel_id: channelId,
@@ -202,7 +202,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     if (!selectedMenu) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channel_menus")
         .update(menu)
         .eq("id", selectedMenu.id);
@@ -221,7 +221,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const deleteMenu = async (menuId: string) => {
     try {
-      const { error } = await supabase.from("channel_menus").delete().eq("id", menuId);
+      const { error } = await db.from("channel_menus").delete().eq("id", menuId);
 
       if (error) throw error;
       toast({ title: "Menu excluído!" });
@@ -241,7 +241,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("menu_items")
         .insert({
           menu_id: selectedMenu.id,
@@ -290,7 +290,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
         validUpdates.target_id = null;
       }
 
-      const { error } = await supabase.from("menu_items").update(validUpdates).eq("id", itemId);
+      const { error } = await db.from("menu_items").update(validUpdates).eq("id", itemId);
 
       if (error) throw error;
 
@@ -310,7 +310,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
   const deleteMenuItem = async (itemId: string) => {
     try {
-      const { error } = await supabase.from("menu_items").delete().eq("id", itemId);
+      const { error } = await db.from("menu_items").delete().eq("id", itemId);
 
       if (error) throw error;
       toast({ title: "Item excluído!" });

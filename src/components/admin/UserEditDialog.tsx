@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2 } from "lucide-react";
 import { AvatarUpload } from "@/components/common/AvatarUpload";
 
@@ -44,7 +44,7 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
 
     try {
       // Update profile
-      const { error: profileError } = await supabase
+      const { error: profileError } = await db
         .from("profiles")
         .update({
           full_name: formData.full_name,
@@ -57,7 +57,7 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
 
       // Update email if changed
       if (formData.email !== user.email) {
-        const { error: emailError } = await supabase.functions.invoke('create-user', {
+        const { error: emailError } = await db.functions.invoke('create-user', {
           body: {
             action: 'update_email',
             userId: user.id,
@@ -70,7 +70,7 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
 
       // Update password if provided
       if (formData.new_password) {
-        const { error: passwordError } = await supabase.functions.invoke('create-user', {
+        const { error: passwordError } = await db.functions.invoke('create-user', {
           body: {
             action: 'update_password',
             userId: user.id,

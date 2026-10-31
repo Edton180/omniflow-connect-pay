@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle, Loader2, RefreshCw, Shield, Trash2, Copy } from "lucide-react";
@@ -42,17 +42,17 @@ const EmergencyReset = () => {
     
     try {
       // Check profiles count
-      const { count: profileCount } = await supabase
+      const { count: profileCount } = await db
         .from('profiles')
         .select('*', { count: 'exact', head: true });
 
       // Check user_roles count
-      const { count: roleCount } = await supabase
+      const { count: roleCount } = await db
         .from('user_roles')
         .select('*', { count: 'exact', head: true });
 
       // Check tenants count
-      const { count: tenantCount } = await supabase
+      const { count: tenantCount } = await db
         .from('tenants')
         .select('*', { count: 'exact', head: true });
 
@@ -128,7 +128,7 @@ const EmergencyReset = () => {
 
     try {
       // Try to get session, but don't fail if there's none
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       
       console.log('🔴 Iniciando reset de emergência...');
       console.log('📋 Session present:', !!session);
@@ -181,7 +181,7 @@ const EmergencyReset = () => {
         
         // Clear local auth state
         try {
-          await supabase.auth.signOut();
+          await db.auth.signOut();
         } catch (e) {
           console.log('Signout error (expected):', e);
         }

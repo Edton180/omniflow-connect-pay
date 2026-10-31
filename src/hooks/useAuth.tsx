@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { logger } from '@/lib/logger';
-import type { User, Session } from '@supabase/supabase-js';
+import type { AuthUser as User, AuthSession as Session } from '@/lib/db';
 
 export type UserRole = 'super_admin' | 'tenant_admin' | 'supervisor' | 'manager' | 'agent' | 'user';
 
@@ -55,7 +55,7 @@ export const useAuth = () => {
     lastFetchRef.current = now;
 
     try {
-      const { data: profileData, error: profileError } = await supabase
+      const { data: profileData, error: profileError } = await db
         .from('profiles')
         .select('*')
         .eq('id', userId)
@@ -65,7 +65,7 @@ export const useAuth = () => {
         logger.warn('Error fetching profile (non-fatal):', profileError);
       }
 
-      const { data: rolesData, error: rolesError } = await supabase
+      const { data: rolesData, error: rolesError } = await db
         .from('user_roles')
         .select('role, tenant_id')
         .eq('user_id', userId);
@@ -103,7 +103,7 @@ export const useAuth = () => {
     // Initialize session
     const initSession = async () => {
       try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        const { data: { session: currentSession } } = await db.auth.getSession();
 
         if (!mountedRef.current) return;
 
@@ -135,7 +135,7 @@ export const useAuth = () => {
     initSession();
     
     // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const { data: { subscription } } = db.auth.onAuthStateChange(
       (event, newSession) => {
         if (!mountedRef.current) return;
         
@@ -207,7 +207,7 @@ export const useAuth = () => {
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
       // Use the robust signup-user edge function
-      const { data: functionData, error: functionError } = await supabase.functions.invoke('signup-user', {
+      const { data: functionData, error: functionError } = await db.functions.invoke('signup-user', {
         body: {
           email,
           password,
@@ -257,7 +257,7 @@ export const useAuth = () => {
       logger.error('Signup error:', error);
       
       // Fallback to regular signup if edge function fails
-      const { data, error: authError } = await supabase.auth.signUp({
+      const { data, error: authError } = await db.auth.signUp({
         email,
         password,
         options: {
@@ -271,14 +271,14 @@ export const useAuth = () => {
       // If signup successful, check if first user for super_admin
       if (data?.user && !authError) {
         try {
-          const { data: existingSuperAdmin } = await supabase
+          const { data: existingSuperAdmin } = await db
             .from('user_roles')
             .select('id')
             .eq('role', 'super_admin')
             .maybeSingle();
 
           if (!existingSuperAdmin) {
-            await supabase.from('user_roles').insert({
+            await db.from('user_roles').insert({
               user_id: data.user.id,
               tenant_id: null,
               role: 'super_admin'
@@ -295,7 +295,7 @@ export const useAuth = () => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await db.auth.signInWithPassword({
       email,
       password,
     });
@@ -326,7 +326,7 @@ export const useAuth = () => {
       }
       
       // Sign out from Supabase
-      await supabase.auth.signOut();
+      await db.auth.signOut();
       
       // Small delay to ensure state is cleared
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -359,7 +359,7 @@ export const useAuth = () => {
       try {
         const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
         if (saved) {
-          const { data: exists } = await supabase
+          const { data: exists } = await db
             .from('tenants').select('id').eq('id', saved).eq('is_active', true).maybeSingle();
           if (exists) {
             setSuperAdminTenantId(saved);
@@ -367,7 +367,7 @@ export const useAuth = () => {
           }
         }
         // Fallback: pick first active tenant
-        const { data: first } = await supabase
+        const { data: first } = await db
           .from('tenants').select('id').eq('is_active', true).order('name').limit(1).maybeSingle();
         if (first) {
           setSuperAdminTenantId(first.id);

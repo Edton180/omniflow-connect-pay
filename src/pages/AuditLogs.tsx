@@ -1,7 +1,7 @@
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { FileText, Filter, X } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -44,7 +44,7 @@ export default function AuditLogs() {
     queryKey: ["tenants-for-filter"],
     queryFn: async () => {
       if (!isSuperAdmin) return [];
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .order("name");
@@ -57,7 +57,7 @@ export default function AuditLogs() {
   const { data: logsData, isLoading } = useQuery({
     queryKey: ["audit-logs", actionFilter, entityTypeFilter, tenantFilter, page],
     queryFn: async () => {
-      let query = supabase
+      let query = db
         .from("audit_logs")
         .select(`
           *,

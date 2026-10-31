@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useLanguage } from "@/hooks/useLanguage";
 
 interface PlanDialogProps {
@@ -107,7 +107,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       };
 
       if (plan) {
-        const { error } = await supabase
+        const { error } = await db
           .from("plans")
           .update(planData)
           .eq("id", plan.id);
@@ -119,7 +119,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
           description: t('plans.planUpdatedSuccess'),
         });
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("plans")
           .insert(planData);
 

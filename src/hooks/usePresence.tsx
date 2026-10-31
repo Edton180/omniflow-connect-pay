@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "./useAuth";
 
 export function usePresence(tenantId: string | null) {
@@ -9,7 +9,7 @@ export function usePresence(tenantId: string | null) {
     if (!user?.id || !tenantId) return;
 
     try {
-      await supabase
+      await db
         .from("user_presence")
         .upsert({
           user_id: user.id,

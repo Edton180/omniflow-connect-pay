@@ -24,7 +24,7 @@ import {
   FileText,
   Shield,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -47,7 +47,7 @@ export function CommandPalette() {
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await db.auth.signOut();
     navigate("/auth");
     toast({
       title: "Logout realizado",

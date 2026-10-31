@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -113,7 +113,7 @@ export default function WhatsAppTemplates() {
     queryKey: ["whatsapp-channels", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channels")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -132,7 +132,7 @@ export default function WhatsAppTemplates() {
     queryFn: async () => {
       if (!selectedChannel) return [];
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("waba_templates")
         .select("*")
         .eq("channel_id", selectedChannel)
@@ -146,7 +146,7 @@ export default function WhatsAppTemplates() {
   // Sincronizar templates da API Meta
   const syncMutation = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("manage-waba-templates", {
+      const { data, error } = await db.functions.invoke("manage-waba-templates", {
         body: { action: "list", channelId: selectedChannel },
       });
 
@@ -234,7 +234,7 @@ export default function WhatsAppTemplates() {
         components.push(buttonsComponent);
       }
 
-      const { data, error } = await supabase.functions.invoke("manage-waba-templates", {
+      const { data, error } = await db.functions.invoke("manage-waba-templates", {
         body: {
           action: "create",
           channelId: selectedChannel,
@@ -264,7 +264,7 @@ export default function WhatsAppTemplates() {
   // Excluir template
   const deleteMutation = useMutation({
     mutationFn: async (templateName: string) => {
-      const { data, error } = await supabase.functions.invoke("manage-waba-templates", {
+      const { data, error } = await db.functions.invoke("manage-waba-templates", {
         body: {
           action: "delete",
           channelId: selectedChannel,

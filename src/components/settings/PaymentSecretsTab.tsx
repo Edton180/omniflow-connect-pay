@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, Key, Save, Shield, CreditCard, Mail, CheckCircle, XCircle, Info, Sparkles, Bot, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,7 +86,7 @@ export const PaymentSecretsTab = () => {
   const loadSecrets = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('get-system-secrets');
+      const { data, error } = await db.functions.invoke('get-system-secrets');
       
       if (error) throw error;
 
@@ -140,7 +140,7 @@ export const PaymentSecretsTab = () => {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke('save-system-secrets', {
+      const { data, error } = await db.functions.invoke('save-system-secrets', {
         body: { secrets: secretsToSave },
       });
 

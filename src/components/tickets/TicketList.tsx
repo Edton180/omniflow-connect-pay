@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
@@ -55,7 +55,7 @@ export const TicketList = () => {
     
     setLoading(true);
     try {
-      let query = supabase
+      let query = db
         .from("tickets")
         .select(`
           *,
@@ -97,7 +97,7 @@ export const TicketList = () => {
 
   // Realtime subscription for tickets
   useEffect(() => {
-    const channel = supabase
+    const channel = db
       .channel('tickets-changes')
       .on(
         'postgres_changes',
@@ -115,7 +115,7 @@ export const TicketList = () => {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   }, [statusFilter]);
 
@@ -151,10 +151,10 @@ export const TicketList = () => {
 
     try {
       // Deletar mensagens associadas
-      await supabase.from("messages").delete().eq("ticket_id", ticketToDelete);
+      await db.from("messages").delete().eq("ticket_id", ticketToDelete);
 
       // Deletar o ticket
-      const { error } = await supabase.from("tickets").delete().eq("id", ticketToDelete);
+      const { error } = await db.from("tickets").delete().eq("id", ticketToDelete);
 
       if (error) throw error;
 
@@ -181,7 +181,7 @@ export const TicketList = () => {
 
     try {
       // Load agents
-      const { data: agentsData } = await supabase
+      const { data: agentsData } = await db
         .from("profiles")
         .select("id, full_name")
         .eq("tenant_id", tenantId)
@@ -190,7 +190,7 @@ export const TicketList = () => {
       if (agentsData) setAgents(agentsData);
 
       // Load queues
-      const { data: queuesData } = await supabase
+      const { data: queuesData } = await db
         .from("queues")
         .select("id, name")
         .eq("tenant_id", tenantId)
@@ -220,7 +220,7 @@ export const TicketList = () => {
         updates.bot_state = { step: "initial" };
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", ticketToForward.id);

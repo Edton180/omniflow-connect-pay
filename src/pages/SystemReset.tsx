@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { AlertTriangle, Trash2, RefreshCw, Shield, Loader2, Copy, CheckCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -34,7 +34,7 @@ const SystemReset = () => {
   const checkRecoveryMode = async () => {
     try {
       // Check if there's any super_admin in the system
-      const { data: superAdmins, error } = await supabase
+      const { data: superAdmins, error } = await db
         .from('user_roles')
         .select('id')
         .eq('role', 'super_admin')
@@ -52,7 +52,7 @@ const SystemReset = () => {
 
   const checkVisibility = async () => {
     try {
-      const { data } = await supabase
+      const { data } = await db
         .from('system_settings')
         .select('value')
         .eq('key', 'show_system_reset')
@@ -115,7 +115,7 @@ const SystemReset = () => {
     
     try {
       console.log('🔴 Getting current session...');
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -158,7 +158,7 @@ const SystemReset = () => {
       // Fazer logout
       console.log('Signing out...');
       try {
-        await supabase.auth.signOut();
+        await db.auth.signOut();
       } catch (e) {
         console.log('Signout error (expected):', e);
       }

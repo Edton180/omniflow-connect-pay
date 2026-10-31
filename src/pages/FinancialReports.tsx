@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { TrendingUp, DollarSign, CreditCard, AlertCircle, Download } from "lucide-react";
 import { 
@@ -36,7 +36,7 @@ export default function FinancialReports() {
       const startDate = startOfMonth(subMonths(new Date(), monthsAgo - 1));
 
       // Buscar pagamentos
-      const { data: payments, error: paymentsError } = await supabase
+      const { data: payments, error: paymentsError } = await db
         .from("payments")
         .select("*")
         .gte("created_at", startDate.toISOString())
@@ -45,7 +45,7 @@ export default function FinancialReports() {
       if (paymentsError) throw paymentsError;
 
       // Buscar faturas
-      const { data: invoices, error: invoicesError } = await supabase
+      const { data: invoices, error: invoicesError } = await db
         .from("invoices")
         .select("*")
         .gte("created_at", startDate.toISOString());

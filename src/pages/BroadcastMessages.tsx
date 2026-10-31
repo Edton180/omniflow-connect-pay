@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { 
   ArrowLeft, Send, Users, Search, MessageSquare, 
   Phone, Mail, Loader2, CheckCircle2, XCircle, Clock, 
@@ -144,7 +144,7 @@ export default function BroadcastMessages() {
   const loadContacts = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("contacts")
       .select("id, name, phone, email, avatar_url, tags, metadata")
       .eq("tenant_id", tid)
@@ -169,7 +169,7 @@ export default function BroadcastMessages() {
   const loadChannels = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("channels")
       .select("id, name, type, status")
       .eq("tenant_id", tid)
@@ -183,7 +183,7 @@ export default function BroadcastMessages() {
   const loadCampaigns = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("broadcast_campaigns")
       .select("*, channel:channels(name, type)")
       .eq("tenant_id", tid)
@@ -244,13 +244,13 @@ export default function BroadcastMessages() {
       const fileName = `${Date.now()}.${fileExt}`;
       const filePath = `broadcast/${tenantId}/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from("ticket-media")
         .upload(filePath, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = db.storage
         .from("ticket-media")
         .getPublicUrl(filePath);
 
@@ -320,7 +320,7 @@ export default function BroadcastMessages() {
     const channel = channels.find(c => c.id === selectedChannel);
 
     // Criar campanha no banco
-    const { data: campaign, error: campaignError } = await supabase
+    const { data: campaign, error: campaignError } = await db
       .from("broadcast_campaigns")
       .insert({
         tenant_id: tenantId,
@@ -425,7 +425,7 @@ export default function BroadcastMessages() {
           }
 
           if (functionName) {
-            const { error } = await supabase.functions.invoke(functionName, { body });
+            const { error } = await db.functions.invoke(functionName, { body });
             if (error) throw error;
             sentCount++;
           }
@@ -451,7 +451,7 @@ export default function BroadcastMessages() {
       }
 
       // Atualizar campanha
-      await supabase
+      await db
         .from("broadcast_campaigns")
         .update({
           status: "completed",

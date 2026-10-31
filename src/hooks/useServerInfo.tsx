@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 
 interface ServerInfo {
   ip: string | null;
@@ -40,7 +40,7 @@ export function useServerInfo(tenantId?: string) {
 
         // 4. If tenant_id provided, save to database
         if (tenantId) {
-          const { error } = await supabase
+          const { error } = await db
             .from('tenants')
             .update({
               custom_domain: currentDomain === 'localhost' ? null : currentDomain,

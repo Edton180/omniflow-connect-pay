@@ -13,7 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Plus, Pencil, Trash2, Users, Building2, UserCog, Search, Loader2, Layers } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -59,7 +59,7 @@ const Departments = () => {
   const loadDepartments = async () => {
     setLoading(true);
     try {
-      const { data, error } = await (supabase
+      const { data, error } = await (db
         .from("departments")
         .select("*")
         .eq("tenant_id", effectiveTenantId!)
@@ -69,10 +69,10 @@ const Departments = () => {
       const enriched = await Promise.all((data || []).map(async (dept: any) => {
         let supervisor_name = null;
         if (dept.supervisor_id) {
-          const { data: p } = await supabase.from("profiles").select("full_name").eq("id", dept.supervisor_id).maybeSingle();
+          const { data: p } = await db.from("profiles").select("full_name").eq("id", dept.supervisor_id).maybeSingle();
           supervisor_name = p?.full_name;
         }
-        const { count } = await (supabase.from("department_members").select("*", { count: "exact", head: true }).eq("department_id", dept.id) as any);
+        const { count } = await (db.from("department_members").select("*", { count: "exact", head: true }).eq("department_id", dept.id) as any);
         return { ...dept, supervisor_name, member_count: count || 0 };
       }));
 
@@ -85,7 +85,7 @@ const Departments = () => {
   };
 
   const loadUsers = async () => {
-    const { data } = await supabase.from("profiles").select("id, full_name").eq("tenant_id", effectiveTenantId!).order("full_name");
+    const { data } = await db.from("profiles").select("id, full_name").eq("tenant_id", effectiveTenantId!).order("full_name");
     setUsers(data || []);
   };
 
@@ -128,11 +128,11 @@ const Departments = () => {
       };
 
       if (selected) {
-        const { error } = await (supabase.from("departments").update(payload).eq("id", selected.id) as any);
+        const { error } = await (db.from("departments").update(payload).eq("id", selected.id) as any);
         if (error) throw error;
         toast({ title: t("common.success"), description: "Setor atualizado com sucesso!" });
       } else {
-        const { error } = await (supabase.from("departments").insert(payload) as any);
+        const { error } = await (db.from("departments").insert(payload) as any);
         if (error) throw error;
         toast({ title: t("common.success"), description: "Setor criado com sucesso!" });
       }
@@ -147,7 +147,7 @@ const Departments = () => {
   const handleDelete = async () => {
     if (!toDelete) return;
     try {
-      const { error } = await (supabase.from("departments").delete().eq("id", toDelete.id) as any);
+      const { error } = await (db.from("departments").delete().eq("id", toDelete.id) as any);
       if (error) throw error;
       toast({ title: t("common.success"), description: "Setor excluído!" });
       loadDepartments();

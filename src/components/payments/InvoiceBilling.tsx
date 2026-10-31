@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -29,7 +29,7 @@ export function InvoiceBilling() {
   const { data: tenants = [] } = useQuery({
     queryKey: ["tenants_billing"],
     queryFn: async () => {
-      const { data } = await supabase.from("tenants").select("id, name").order("name");
+      const { data } = await db.from("tenants").select("id, name").order("name");
       return data || [];
     },
   });
@@ -37,7 +37,7 @@ export function InvoiceBilling() {
   const { data: invoices = [], isLoading, refetch } = useQuery({
     queryKey: ["invoices_billing", selectedTenant],
     queryFn: async () => {
-      let query = supabase
+      let query = db
         .from("invoices")
         .select("*, tenants(name, slug)")
         .in("status", ["pending", "overdue"])
@@ -87,7 +87,7 @@ export function InvoiceBilling() {
   const sendWhatsApp = async (invoice: any) => {
     setSendingId(invoice.id);
     try {
-      const { data: channels } = await supabase
+      const { data: channels } = await db
         .from("channels")
         .select("id, type, config")
         .eq("tenant_id", invoice.tenant_id)
@@ -100,7 +100,7 @@ export function InvoiceBilling() {
         return false;
       }
 
-      const { data: profiles } = await supabase
+      const { data: profiles } = await db
         .from("profiles")
         .select("id, full_name, phone")
         .eq("tenant_id", invoice.tenant_id)
@@ -126,7 +126,7 @@ export function InvoiceBilling() {
       else if (channel.type === "zapi") functionName = "send-zapi-message";
       else if (channel.type === "twilio") functionName = "send-twilio-message";
 
-      const { error } = await supabase.functions.invoke(functionName, {
+      const { error } = await db.functions.invoke(functionName, {
         body: { channel_id: channel.id, to: profile.phone, message, type: "text" },
       });
 

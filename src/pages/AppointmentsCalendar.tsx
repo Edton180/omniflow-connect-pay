@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
@@ -52,7 +52,7 @@ export default function AppointmentsCalendar() {
     queryKey: ["calendar_integration", user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const { data } = await supabase.from("calendar_integrations").select("*").eq("user_id", user.id).maybeSingle();
+      const { data } = await db.from("calendar_integrations").select("*").eq("user_id", user.id).maybeSingle();
       return data;
     },
     enabled: !!user,
@@ -64,7 +64,7 @@ export default function AppointmentsCalendar() {
     queryKey: ["appointments", tenantId, rangeStart.toISOString(), rangeEnd.toISOString()],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("appointments").select("*, contacts(name, phone)").eq("tenant_id", tenantId).gte("start_time", rangeStart.toISOString()).lte("start_time", rangeEnd.toISOString()).order("start_time");
+      const { data, error } = await db.from("appointments").select("*, contacts(name, phone)").eq("tenant_id", tenantId).gte("start_time", rangeStart.toISOString()).lte("start_time", rangeEnd.toISOString()).order("start_time");
       if (error) throw error;
       return data || [];
     },
@@ -75,7 +75,7 @@ export default function AppointmentsCalendar() {
     queryKey: ["contacts_for_calendar", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("contacts").select("id, name").eq("tenant_id", tenantId).order("name").limit(200);
+      const { data } = await db.from("contacts").select("id, name").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -83,7 +83,7 @@ export default function AppointmentsCalendar() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("appointments").delete().eq("id", id);
+      const { error } = await db.from("appointments").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["appointments"] }); toast({ title: "Compromisso excluído" }); resetForm(); },
@@ -94,8 +94,8 @@ export default function AppointmentsCalendar() {
     mutationFn: async () => {
       if (!tenantId || !user) throw new Error("Missing data");
       const data = { tenant_id: tenantId, user_id: user.id, title: formData.title, description: formData.description || null, start_time: formData.start_time, end_time: formData.end_time, location: formData.location || null, status: formData.status, contact_id: formData.contact_id || null };
-      if (editingAppt) { const { error } = await supabase.from("appointments").update(data).eq("id", editingAppt.id); if (error) throw error; }
-      else { const { error } = await supabase.from("appointments").insert(data); if (error) throw error; }
+      if (editingAppt) { const { error } = await db.from("appointments").update(data).eq("id", editingAppt.id); if (error) throw error; }
+      else { const { error } = await db.from("appointments").insert(data); if (error) throw error; }
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["appointments"] }); toast({ title: editingAppt ? t("calendar.updated") : t("calendar.created") }); resetForm(); },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
@@ -105,8 +105,8 @@ export default function AppointmentsCalendar() {
     mutationFn: async () => {
       if (!tenantId || !user) throw new Error("Missing data");
       const configData: any = { tenant_id: tenantId, user_id: user.id, calendar_id: googleClientId, sync_token: JSON.stringify({ client_secret: googleClientSecret }), sync_enabled: false };
-      if (calendarIntegration) { const { error } = await supabase.from("calendar_integrations").update(configData).eq("id", calendarIntegration.id); if (error) throw error; }
-      else { const { error } = await supabase.from("calendar_integrations").insert(configData); if (error) throw error; }
+      if (calendarIntegration) { const { error } = await db.from("calendar_integrations").update(configData).eq("id", calendarIntegration.id); if (error) throw error; }
+      else { const { error } = await db.from("calendar_integrations").insert(configData); if (error) throw error; }
     },
     onSuccess: () => { toast({ title: "Sucesso", description: "Credenciais salvas!" }); refetchIntegration(); setGoogleConfigOpen(false); },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
@@ -118,7 +118,7 @@ export default function AppointmentsCalendar() {
     if (code && user) {
       const exchangeCode = async () => {
         try {
-          const resp = await supabase.functions.invoke("google-calendar-sync", { body: { action: "exchange_code", code, redirect_uri: `${window.location.origin}/calendar`, tenant_id: tenantId } });
+          const resp = await db.functions.invoke("google-calendar-sync", { body: { action: "exchange_code", code, redirect_uri: `${window.location.origin}/calendar`, tenant_id: tenantId } });
           if (resp.error) throw new Error(resp.error.message || "Exchange failed");
           if (resp.data?.success) { toast({ title: "Google Calendar conectado!" }); refetchIntegration(); window.history.replaceState({}, document.title, window.location.pathname); }
           else if (resp.data?.error) toast({ title: "Erro", description: resp.data.error, variant: "destructive" });
@@ -138,7 +138,7 @@ export default function AppointmentsCalendar() {
   const handleSync = async () => {
     setSyncing(true);
     try {
-      const resp = await supabase.functions.invoke("google-calendar-sync", { body: { action: "sync_events", tenant_id: tenantId } });
+      const resp = await db.functions.invoke("google-calendar-sync", { body: { action: "sync_events", tenant_id: tenantId } });
       if (resp.error) throw new Error(resp.error.message);
       if (resp.data?.success) { toast({ title: "Sincronizado!", description: `${resp.data.synced} eventos.` }); queryClient.invalidateQueries({ queryKey: ["appointments"] }); }
       else toast({ title: "Erro", description: resp.data?.error || "Falha", variant: "destructive" });
@@ -148,7 +148,7 @@ export default function AppointmentsCalendar() {
 
   const handleDisconnect = async () => {
     if (!calendarIntegration) return;
-    try { await supabase.functions.invoke("google-calendar-sync", { body: { action: "disconnect" } }); toast({ title: "Google Calendar desconectado" }); refetchIntegration(); }
+    try { await db.functions.invoke("google-calendar-sync", { body: { action: "disconnect" } }); toast({ title: "Google Calendar desconectado" }); refetchIntegration(); }
     catch (err: any) { toast({ title: "Erro", description: err.message, variant: "destructive" }); }
   };
 

@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, Edit2 } from "lucide-react";
 import { format } from "date-fns";
@@ -25,7 +25,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
   const { data: notes, isLoading } = useQuery({
     queryKey: ["contact-notes", contactId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("contact_notes")
         .select(`
           *,
@@ -41,11 +41,11 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
 
   const addMutation = useMutation({
     mutationFn: async (content: string) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
       // Get tenant_id from profile, fallback to roles, then first active tenant
-      const { data: profile } = await supabase
+      const { data: profile } = await db
         .from("profiles")
         .select("tenant_id")
         .eq("id", user.id)
@@ -55,7 +55,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
       
       if (!tenantId) {
         // Fallback: check user_roles
-        const { data: roleData } = await supabase
+        const { data: roleData } = await db
           .from("user_roles")
           .select("tenant_id")
           .eq("user_id", user.id)
@@ -67,7 +67,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
 
       if (!tenantId) {
         // Last resort for super admin: first active tenant
-        const { data: firstTenant } = await supabase
+        const { data: firstTenant } = await db
           .from("tenants")
           .select("id")
           .eq("is_active", true)
@@ -78,7 +78,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
 
       if (!tenantId) throw new Error("Tenant not found");
 
-      const { error } = await supabase.from("contact_notes").insert({
+      const { error } = await db.from("contact_notes").insert({
         contact_id: contactId,
         tenant_id: tenantId,
         created_by: user.id,
@@ -100,7 +100,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, content }: { id: string; content: string }) => {
-      const { error } = await supabase
+      const { error } = await db
         .from("contact_notes")
         .update({ content })
         .eq("id", id);
@@ -120,7 +120,7 @@ export function ContactNotes({ contactId }: ContactNotesProps) {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("contact_notes").delete().eq("id", id);
+      const { error } = await db.from("contact_notes").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {

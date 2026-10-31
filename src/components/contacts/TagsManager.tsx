@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ export function TagsManager({ contactId, currentTags = [], onTagsChange }: TagsM
     const updatedTags = [...tags, tagToAdd];
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("contacts")
         .update({ tags: updatedTags })
         .eq("id", contactId);
@@ -64,7 +64,7 @@ export function TagsManager({ contactId, currentTags = [], onTagsChange }: TagsM
     const updatedTags = tags.filter((t) => t !== tagToRemove);
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("contacts")
         .update({ tags: updatedTags })
         .eq("id", contactId);

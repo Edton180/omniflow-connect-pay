@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ export function InvoicesContent() {
     try {
       if (!effectiveTenantId) return;
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("invoices")
         .select("*")
         .eq("tenant_id", effectiveTenantId)
@@ -86,7 +86,7 @@ export function InvoicesContent() {
   const handlePayment = async (invoiceId: string) => {
     setProcessingPayment(invoiceId);
     try {
-      const { data, error } = await supabase.functions.invoke("process-invoice-payment", {
+      const { data, error } = await db.functions.invoke("process-invoice-payment", {
         body: { invoiceId },
       });
 
@@ -113,7 +113,7 @@ export function InvoicesContent() {
   const handleGenerateCheckout = async (invoiceId: string) => {
     setGeneratingCheckout(invoiceId);
     try {
-      const { data: gateways, error: gatewayError } = await supabase
+      const { data: gateways, error: gatewayError } = await db
         .from("payment_gateways")
         .select("*")
         .eq("is_active", true)
@@ -135,7 +135,7 @@ export function InvoicesContent() {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke("init-checkout", {
+      const { data, error } = await db.functions.invoke("init-checkout", {
         body: { 
           invoiceId,
           gateway: gateways[0].gateway_name 

@@ -16,7 +16,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface ServerInfo {
   ip: string | null;
@@ -68,7 +68,7 @@ export function ServerInfoPanel() {
     // Check database connection
     let dbStatus: "connected" | "error" = "error";
     try {
-      const { error } = await supabase.from("tenants").select("id").limit(1);
+      const { error } = await db.from("tenants").select("id").limit(1);
       dbStatus = error ? "error" : "connected";
     } catch {
       dbStatus = "error";
@@ -77,7 +77,7 @@ export function ServerInfoPanel() {
     // Check edge functions
     let edgeFunctionsStatus: "connected" | "error" = "error";
     try {
-      const { error } = await supabase.functions.invoke("telegram-check-online", {
+      const { error } = await db.functions.invoke("telegram-check-online", {
         body: { test: true }
       });
       edgeFunctionsStatus = error ? "error" : "connected";

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "./useAuth";
 import { buildBrandGradient, hexToHslString } from "@/lib/color-utils";
 
@@ -91,7 +91,7 @@ export const useBranding = () => {
   const loadBranding = async () => {
     try {
       if (isSuperAdmin) {
-        const { data: landing } = await supabase
+        const { data: landing } = await db
           .from("landing_page_settings")
           .select("hero_title, logo_url, favicon_url, primary_color, secondary_color, accent_color")
           .maybeSingle();
@@ -121,7 +121,7 @@ export const useBranding = () => {
         return;
       }
 
-      const { data: tenantData } = await supabase
+      const { data: tenantData } = await db
         .from("tenants")
         .select("name, slogan, logo_url, primary_color, secondary_color, accent_color, custom_domain, font_family, custom_css")
         .eq("id", tenantId)

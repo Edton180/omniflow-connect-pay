@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, CheckCircle2, XCircle, Info, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { z } from "zod";
 import { ManualPaymentConfig } from "./ManualPaymentConfig";
 
@@ -221,7 +221,7 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
         setTesting(false);
         return;
       }
-      const { data, error } = await supabase.functions.invoke('test-gateway', {
+      const { data, error } = await db.functions.invoke('test-gateway', {
         body: { gateway: gateway.id, credentials },
       });
       if (error) throw error;
@@ -248,14 +248,14 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
         }
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error('Usuário não autenticado');
 
-      const { data: isSuperAdmin } = await supabase
+      const { data: isSuperAdmin } = await db
         .from("user_roles").select("role").eq("user_id", user.id).eq("role", "super_admin").maybeSingle();
       if (!isSuperAdmin) throw new Error('Apenas Super Admins podem configurar gateways de pagamento globais');
 
-      const { data: existingGateway } = await supabase
+      const { data: existingGateway } = await db
         .from("payment_gateways").select("id").eq("gateway_name", gateway.id).is("tenant_id", null).maybeSingle();
 
       const gatewayData: any = {
@@ -268,10 +268,10 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
 
       let error;
       if (existingGateway) {
-        const result = await supabase.from("payment_gateways").update(gatewayData).eq("id", existingGateway.id);
+        const result = await db.from("payment_gateways").update(gatewayData).eq("id", existingGateway.id);
         error = result.error;
       } else {
-        const result = await supabase.from("payment_gateways").insert(gatewayData);
+        const result = await db.from("payment_gateways").insert(gatewayData);
         error = result.error;
       }
       if (error) throw error;

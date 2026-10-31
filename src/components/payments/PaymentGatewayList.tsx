@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PaymentGatewayCard } from "./PaymentGatewayCard";
 import { PaymentGatewayDialog } from "./PaymentGatewayDialog";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Info } from "lucide-react";
 
@@ -41,11 +41,11 @@ export const PaymentGatewayList = () => {
 
   const loadGateways = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
       // Verificar se é super admin
-      const { data: isSuperAdmin } = await supabase
+      const { data: isSuperAdmin } = await db
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id)
@@ -56,7 +56,7 @@ export const PaymentGatewayList = () => {
 
       // CRÍTICO: Carregar APENAS gateways globais (tenant_id NULL)
       // Gateways são sempre globais no sistema
-      const { data: savedGateways, error } = await supabase
+      const { data: savedGateways, error } = await db
         .from("payment_gateways")
         .select("gateway_name, is_active, tenant_id")
         .eq("is_active", true)
@@ -86,11 +86,11 @@ export const PaymentGatewayList = () => {
 
   const handleDisconnect = async (gateway: any) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
       // Verificar se é super admin
-      const { data: isSuperAdmin } = await supabase
+      const { data: isSuperAdmin } = await db
         .from("user_roles")
         .select("role")
         .eq("user_id", user.id)
@@ -105,7 +105,7 @@ export const PaymentGatewayList = () => {
       console.log("Desconectando gateway global:", gateway.id);
 
       // Deletar gateway global
-      const { error } = await supabase
+      const { error } = await db
         .from("payment_gateways")
         .delete()
         .eq("gateway_name", gateway.id)

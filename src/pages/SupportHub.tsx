@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink, Edit, Loader2, Lightbulb, Video, FileText, Headphones } from "lucide-react";
@@ -45,7 +45,7 @@ export default function SupportHub() {
     queryKey: ["support_config"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("landing_page_settings" as any)
           .select("support_chat_mode, custom_webchat_script, show_support_chat")
           .maybeSingle();
@@ -62,7 +62,7 @@ export default function SupportHub() {
     queryKey: ["support_tutorials"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase.from("help_resources" as any).select("*").order("created_at", { ascending: false });
+        const { data, error } = await db.from("help_resources" as any).select("*").order("created_at", { ascending: false });
         if (error) throw error;
         return data || [];
       } catch {
@@ -77,12 +77,12 @@ export default function SupportHub() {
       if (!formData.title || !formData.url) throw new Error("Título e URL obrigatórios");
       try {
         if (editingTutorial) {
-          const { error } = await supabase.from("help_resources" as any).update({
+          const { error } = await db.from("help_resources" as any).update({
             title: formData.title, description: formData.description, url: formData.url, category: formData.category,
           }).eq("id", editingTutorial.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("help_resources" as any).insert({
+          const { error } = await db.from("help_resources" as any).insert({
             title: formData.title, description: formData.description, url: formData.url, category: formData.category,
           });
           if (error) throw error;
@@ -112,7 +112,7 @@ export default function SupportHub() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       try {
-        const { error } = await supabase.from("help_resources" as any).delete().eq("id", id);
+        const { error } = await db.from("help_resources" as any).delete().eq("id", id);
         if (error) throw error;
       } catch {
         const stored = JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]");

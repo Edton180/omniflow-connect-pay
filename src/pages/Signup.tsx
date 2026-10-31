@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { Zap } from "lucide-react";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { validateCNPJCPF, validatePasswordStrength, sanitizeText } from "@/lib/security";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
@@ -65,7 +65,7 @@ const Signup = () => {
 
   const loadPlans = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("plans")
         .select("*")
         .eq("is_active", true)
@@ -115,7 +115,7 @@ const Signup = () => {
       if (authError) throw authError;
 
       // Create tenant with additional info
-      const { data: tenant, error: tenantError } = await supabase
+      const { data: tenant, error: tenantError } = await db
         .from("tenants")
         .insert({
           name: validatedData.companyName,
@@ -136,13 +136,13 @@ const Signup = () => {
 
       // Assign user to tenant as admin
       if (authData.user && tenant) {
-        await supabase.from("user_roles").insert({
+        await db.from("user_roles").insert({
           user_id: authData.user.id,
           tenant_id: tenant.id,
           role: "tenant_admin",
         });
 
-        await supabase.from("profiles").update({
+        await db.from("profiles").update({
           tenant_id: tenant.id,
         }).eq("id", authData.user.id);
       }

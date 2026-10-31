@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Building2, Check } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 
@@ -32,7 +32,7 @@ export const CompanySetupWizard = ({ userId, onComplete }: CompanySetupWizardPro
     setLoading(true);
     try {
       // Chamar função que cria tenant e associa usuário
-      const { data, error } = await supabase.rpc('auto_assign_tenant', {
+      const { data, error } = await db.rpc('auto_assign_tenant', {
         _user_id: userId,
         _company_name: companyName.trim()
       });
@@ -40,7 +40,7 @@ export const CompanySetupWizard = ({ userId, onComplete }: CompanySetupWizardPro
       if (error) throw error;
 
       // Marcar setup como completo
-      await supabase
+      await db
         .from('profiles')
         .update({ setup_completed: true })
         .eq('id', userId);

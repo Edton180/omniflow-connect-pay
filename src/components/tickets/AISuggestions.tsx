@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Sparkles, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import {
   Popover,
@@ -24,7 +24,7 @@ export function AISuggestions({ messages, onSelectSuggestion }: AISuggestionsPro
   const getSuggestions = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("ai-suggestions", {
+      const { data, error } = await db.functions.invoke("ai-suggestions", {
         body: { messages, action: "suggest" },
       });
 

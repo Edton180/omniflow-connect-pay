@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Save, Edit, Copy, Bot, Sparkles, ExternalLink, Info, Zap, Globe, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaymentSecretsTab } from '@/components/settings/PaymentSecretsTab';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -72,7 +72,7 @@ export default function Settings() {
 
   const loadLanguageSettings = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('system_settings')
         .select('key, value')
         .in('key', ['default_language', 'auto_detect_language', 'available_languages']);
@@ -118,7 +118,7 @@ export default function Settings() {
       ];
 
       for (const update of updates) {
-        const { error } = await supabase
+        const { error } = await db
           .from('system_settings')
           .update({ value: update.value })
           .eq('key', update.key);
@@ -405,7 +405,7 @@ export default function Settings() {
                         checked={settings.showSystemReset !== false}
                         onCheckedChange={async (checked) => {
                           try {
-                            const { error } = await supabase
+                            const { error } = await db
                               .from('system_settings')
                               .upsert({ 
                                 key: 'show_system_reset', 

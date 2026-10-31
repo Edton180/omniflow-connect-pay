@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Upload, Link as LinkIcon, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 
 interface MenuMediaUploadProps {
@@ -27,13 +27,13 @@ export function MenuMediaUpload({ onMediaSelected, tenantId }: MenuMediaUploadPr
       const fileName = `${tenantId}/${Math.random()}.${fileExt}`;
       const filePath = `menu-media/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from("ticket-media")
         .upload(filePath, selectedFile);
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage
+      const { data: urlData } = db.storage
         .from("ticket-media")
         .getPublicUrl(filePath);
 

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2 } from "lucide-react";
 import { AvatarUpload } from "@/components/common/AvatarUpload";
 
@@ -96,7 +96,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
 
   const fetchPlans = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("plans")
         .select("*")
         .order("price", { ascending: true });
@@ -142,7 +142,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         if (formData.expiry_date) updateData.expiry_date = formData.expiry_date;
         if (formData.plan_id) updateData.plan_id = formData.plan_id;
 
-        const { error } = await supabase
+        const { error } = await db
           .from("tenants")
           .update(updateData)
           .eq("id", tenant.id);
@@ -155,7 +155,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         });
       } else {
         // Use Edge Function to create tenant with admin user
-        const { data, error } = await supabase.functions.invoke('create-tenant', {
+        const { data, error } = await db.functions.invoke('create-tenant', {
           body: {
             name: formData.name,
             slug: formData.slug,

@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Settings, Bell, Volume2, FileImage, Mic, Smile } from "lucide-react";
 
 interface ChatConfig {
@@ -33,7 +33,7 @@ export function ChatConfigTab({ tenantId }: { tenantId: string }) {
 
   const loadConfig = async () => {
     try {
-      const { data } = await supabase
+      const { data } = await db
         .from("tenants")
         .select("custom_css")
         .eq("id", tenantId)
@@ -53,7 +53,7 @@ export function ChatConfigTab({ tenantId }: { tenantId: string }) {
   const handleSave = async () => {
     setLoading(true);
     try {
-      const { data: tenant } = await supabase
+      const { data: tenant } = await db
         .from("tenants")
         .select("custom_css")
         .eq("id", tenantId)
@@ -61,7 +61,7 @@ export function ChatConfigTab({ tenantId }: { tenantId: string }) {
 
       const existingCss = tenant?.custom_css && typeof tenant.custom_css === 'object' ? tenant.custom_css : {};
       
-      const { error } = await supabase
+      const { error } = await db
         .from("tenants")
         .update({
           custom_css: {

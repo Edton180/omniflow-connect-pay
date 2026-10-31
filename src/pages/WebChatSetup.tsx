@@ -9,7 +9,7 @@ import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2, MessageCircle } from "l
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TenantSelector } from "@/components/common/TenantSelector";
@@ -40,7 +40,7 @@ export default function WebChatSetup() {
 
   const loadSettings = async (tid: string) => {
     try {
-      const { data: channel } = await supabase
+      const { data: channel } = await db
         .from("channels")
         .select("config")
         .eq("tenant_id", tid)
@@ -107,16 +107,16 @@ export default function WebChatSetup() {
     if (!tenantId) return;
     setLoading(true);
     try {
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("channels").select("id").eq("tenant_id", tenantId).eq("type", "webchat").maybeSingle();
 
       const channelData = { tenant_id: tenantId, name: "Web Chat", type: "webchat", status: "active", config: settings };
 
       if (existing) {
-        const { error } = await supabase.from("channels").update({ config: settings }).eq("id", existing.id);
+        const { error } = await db.from("channels").update({ config: settings }).eq("id", existing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("channels").insert(channelData);
+        const { error } = await db.from("channels").insert(channelData);
         if (error) throw error;
       }
       toast({ title: "Configurações salvas com sucesso!" });

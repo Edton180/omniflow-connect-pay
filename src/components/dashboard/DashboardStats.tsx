@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare, Users, Clock, Workflow, TrendingUp, TrendingDown } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 
 interface Stats {
@@ -42,22 +42,22 @@ export const DashboardStats = () => {
       }
 
       // Get open tickets count
-      let ticketsQuery = supabase.from("tickets").select("*", { count: "exact", head: true }).eq("status", "open");
+      let ticketsQuery = db.from("tickets").select("*", { count: "exact", head: true }).eq("status", "open");
       if (tenantFilter) ticketsQuery = ticketsQuery.eq("tenant_id", tenantFilter);
       const { count: openTicketsCount } = await ticketsQuery;
 
       // Get total contacts
-      let contactsQuery = supabase.from("contacts").select("*", { count: "exact", head: true });
+      let contactsQuery = db.from("contacts").select("*", { count: "exact", head: true });
       if (tenantFilter) contactsQuery = contactsQuery.eq("tenant_id", tenantFilter);
       const { count: contactsCount } = await contactsQuery;
 
       // Get active queues
-      let queuesQuery = supabase.from("queues").select("*", { count: "exact", head: true }).eq("is_active", true);
+      let queuesQuery = db.from("queues").select("*", { count: "exact", head: true }).eq("is_active", true);
       if (tenantFilter) queuesQuery = queuesQuery.eq("tenant_id", tenantFilter);
       const { count: queuesCount } = await queuesQuery;
 
       // Calculate average response time (simplified)
-      let recentQuery = supabase.from("tickets").select("created_at, updated_at").eq("status", "closed").order("closed_at", { ascending: false }).limit(10);
+      let recentQuery = db.from("tickets").select("created_at, updated_at").eq("status", "closed").order("closed_at", { ascending: false }).limit(10);
       if (tenantFilter) recentQuery = recentQuery.eq("tenant_id", tenantFilter);
       const { data: recentTickets } = await recentQuery;
 
@@ -75,11 +75,11 @@ export const DashboardStats = () => {
       const lastWeek = new Date();
       lastWeek.setDate(lastWeek.getDate() - 7);
       
-      let trendTicketsQ = supabase.from("tickets").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      let trendTicketsQ = db.from("tickets").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
       if (tenantFilter) trendTicketsQ = trendTicketsQ.eq("tenant_id", tenantFilter);
       const { count: lastWeekTickets } = await trendTicketsQ;
 
-      let trendContactsQ = supabase.from("contacts").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
+      let trendContactsQ = db.from("contacts").select("*", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString());
       if (tenantFilter) trendContactsQ = trendContactsQ.eq("tenant_id", tenantFilter);
       const { count: lastWeekContacts } = await trendContactsQ;
 

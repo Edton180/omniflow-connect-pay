@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface ManualPaymentConfigProps {
   gatewayId: string;
@@ -36,11 +36,11 @@ export function ManualPaymentConfig({ gatewayId, onClose }: ManualPaymentConfigP
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error('Usuário não autenticado');
 
       // Check if gateway already exists
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from('payment_gateways')
         .select('id')
         .eq('gateway_name', 'manual')
@@ -49,7 +49,7 @@ export function ManualPaymentConfig({ gatewayId, onClose }: ManualPaymentConfigP
 
       if (existing) {
         // Update existing
-        const { error } = await supabase
+        const { error } = await db
           .from('payment_gateways')
           .update({
             config: config,
@@ -61,7 +61,7 @@ export function ManualPaymentConfig({ gatewayId, onClose }: ManualPaymentConfigP
         if (error) throw error;
       } else {
         // Create new (global gateway)
-        const { error } = await supabase
+        const { error } = await db
           .from('payment_gateways')
           .insert({
             gateway_name: 'manual',

@@ -10,7 +10,7 @@
  import { ScrollArea } from "@/components/ui/scroll-area";
  import { Progress } from "@/components/ui/progress";
  import { useToast } from "@/hooks/use-toast";
- import { supabase } from "@/integrations/supabase/client";
+ import { db } from "@/lib/db";
  import { useAuth } from "@/hooks/useAuth";
  import { 
    Upload, 
@@ -56,7 +56,7 @@
    // Load tenants for super admin
    const loadTenants = async () => {
      if (isSuperAdmin) {
-       const { data } = await supabase.from("tenants").select("id, name").order("name");
+       const { data } = await db.from("tenants").select("id, name").order("name");
        setTenants(data || []);
      }
    };
@@ -234,7 +234,7 @@
  
        try {
          // Check for duplicates
-         let query = supabase.from("contacts").select("id").eq("tenant_id", tenantId);
+         let query = db.from("contacts").select("id").eq("tenant_id", tenantId);
          
          if (contact.phone) {
            query = query.eq("phone", contact.phone);
@@ -246,14 +246,14 @@
  
          if (existing) {
            // Update existing
-           await supabase.from("contacts").update({
+           await db.from("contacts").update({
              name: contact.name,
              email: contact.email,
              tags: contact.tags,
            }).eq("id", existing.id);
          } else {
            // Insert new
-           await supabase.from("contacts").insert({
+           await db.from("contacts").insert({
              name: contact.name,
              phone: contact.phone,
              email: contact.email,
@@ -291,7 +291,7 @@
  
      try {
        // Get channel
-       const { data: channels } = await supabase
+       const { data: channels } = await db
          .from("channels")
          .select("*")
          .eq("tenant_id", tenantId)
@@ -308,7 +308,7 @@
        }
  
        // Get existing contacts from tickets
-       const { data: tickets } = await supabase
+       const { data: tickets } = await db
          .from("tickets")
          .select("contact_id, contacts(id, name, phone, email, metadata)")
          .eq("tenant_id", tenantId)

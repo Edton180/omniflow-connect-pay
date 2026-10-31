@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 
 interface MessageAssistantTabProps {
@@ -47,7 +47,7 @@ export function MessageAssistantTab({ tenantId, onNavigateToProviders }: Message
     
     try {
       setLoading(true);
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('chatbot_settings')
         .select('suggestions_enabled, suggestions_tone, suggestions_count, auto_improve_enabled, auto_summary_enabled, auto_translate_enabled')
         .eq('tenant_id', tenantId)
@@ -81,7 +81,7 @@ export function MessageAssistantTab({ tenantId, onNavigateToProviders }: Message
     try {
       setSaving(true);
 
-      const { error } = await supabase
+      const { error } = await db
         .from('chatbot_settings')
         .upsert({
           tenant_id: tenantId,

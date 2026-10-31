@@ -11,7 +11,7 @@ import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus,
 import * as LucideIcons from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LandingPreview } from "@/components/landing/LandingPreview";
@@ -225,7 +225,7 @@ export default function LandingPageEditor() {
   const loadSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("landing_page_settings")
         .select("*")
         .maybeSingle();
@@ -290,19 +290,19 @@ export default function LandingPageEditor() {
       filteredData.custom_webchat_script = customWebchatScript;
       filteredData.support_chat_mode = supportChatMode;
 
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("landing_page_settings")
         .select("id")
         .maybeSingle();
 
       if (existing) {
-        const { error } = await supabase
+        const { error } = await db
           .from("landing_page_settings")
           .update({ ...filteredData, updated_at: new Date().toISOString() })
           .eq("id", existing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("landing_page_settings")
           .insert({ ...filteredData });
         if (error) throw error;
@@ -319,9 +319,9 @@ export default function LandingPageEditor() {
   const handleBannerImageUpload = async (index: number, file: File) => {
     try {
       const path = `banners/banner_${Date.now()}_${index}.${file.name.split(".").pop() || "png"}`;
-      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      const { error } = await db.storage.from("tenant-logos").upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      const { data } = db.storage.from("tenant-logos").getPublicUrl(path);
       const updated = [...banners];
       updated[index] = { ...updated[index], image_url: `${data.publicUrl}?v=${Date.now()}` };
       setBanners(updated);
@@ -334,9 +334,9 @@ export default function LandingPageEditor() {
   const handleLandingAssetUpload = async (field: "hero_image_url" | "og_image_url", file: File) => {
     try {
       const path = `landing/${field}_${Date.now()}.${file.name.split(".").pop() || "png"}`;
-      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      const { error } = await db.storage.from("tenant-logos").upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      const { data } = db.storage.from("tenant-logos").getPublicUrl(path);
       updateField(field, `${data.publicUrl}?v=${Date.now()}`);
       toast({ title: "Imagem enviada!" });
     } catch (error: any) {

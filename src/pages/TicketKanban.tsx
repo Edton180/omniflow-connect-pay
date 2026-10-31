@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ export default function TicketKanban() {
   useEffect(() => {
     if (!tenantId) return;
     
-    const channel = supabase
+    const channel = db
       .channel('tickets-kanban-changes')
       .on(
         'postgres_changes',
@@ -54,7 +54,7 @@ export default function TicketKanban() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   }, [tenantId]);
 
@@ -62,7 +62,7 @@ export default function TicketKanban() {
     try {
       if (!tenantId) return;
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tickets")
         .select(`
           *,
@@ -121,7 +121,7 @@ export default function TicketKanban() {
         updates.closed_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", ticketId);

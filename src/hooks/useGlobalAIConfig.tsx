@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 
 export interface GlobalAIConfig {
   defaultModel: string;
@@ -41,7 +41,7 @@ export function useGlobalAIConfig() {
 
   const loadConfig = async () => {
     try {
-      const { data } = await supabase
+      const { data } = await db
         .from('system_secrets')
         .select('*')
         .eq('secret_name', 'global_ai_config')
@@ -64,14 +64,14 @@ export function useGlobalAIConfig() {
 
   const saveConfig = async (newConfig: GlobalAIConfig) => {
     try {
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from('system_secrets')
         .select('id')
         .eq('secret_name', 'global_ai_config')
         .maybeSingle();
 
       if (existing) {
-        await supabase
+        await db
           .from('system_secrets')
           .update({
             secret_value: JSON.stringify(newConfig),
@@ -79,7 +79,7 @@ export function useGlobalAIConfig() {
           })
           .eq('secret_name', 'global_ai_config');
       } else {
-        await supabase
+        await db
           .from('system_secrets')
           .insert({
             secret_name: 'global_ai_config',

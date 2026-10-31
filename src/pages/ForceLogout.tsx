@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -12,7 +12,7 @@ const ForceLogout = () => {
       
       try {
         // Fazer logout do Supabase
-        await supabase.auth.signOut();
+        await db.auth.signOut();
         console.log('✅ Supabase signOut complete');
       } catch (error) {
         console.log('⚠️ Supabase signOut error (expected if no session):', error);

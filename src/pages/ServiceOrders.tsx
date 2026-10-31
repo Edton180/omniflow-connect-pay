@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
@@ -111,11 +111,11 @@ export default function ServiceOrders() {
     queryKey: ["pdv_permissions", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data: { user: u } } = await supabase.auth.getUser();
+      const { data: { user: u } } = await db.auth.getUser();
       if (!u) return null;
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", u.id).eq("role", "super_admin");
+      const { data: roles } = await db.from("user_roles").select("role").eq("user_id", u.id).eq("role", "super_admin");
       if (roles && roles.length > 0) return { can_create_sale: true, can_cancel_sale: true, can_give_discount: true, can_view_reports: true, can_change_payment: true, can_change_price: true, is_admin: true };
-      const { data } = await supabase.from("pdv_permissions").select("*").eq("user_id", u.id).eq("tenant_id", tenantId).maybeSingle();
+      const { data } = await db.from("pdv_permissions").select("*").eq("user_id", u.id).eq("tenant_id", tenantId).maybeSingle();
       return data || { can_create_sale: true };
     },
     enabled: !!tenantId,
@@ -125,7 +125,7 @@ export default function ServiceOrders() {
     queryKey: ["stores", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("stores").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name");
+      const { data } = await db.from("stores").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name");
       return data || [];
     },
     enabled: !!tenantId,
@@ -139,7 +139,7 @@ export default function ServiceOrders() {
     queryKey: ["current_cash_register", selectedStoreId],
     queryFn: async () => {
       if (!selectedStoreId) return null;
-      const { data } = await supabase.from("cash_registers").select("*").eq("store_id", selectedStoreId).eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
+      const { data } = await db.from("cash_registers").select("*").eq("store_id", selectedStoreId).eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
       return data;
     },
     enabled: !!selectedStoreId,
@@ -149,7 +149,7 @@ export default function ServiceOrders() {
     queryKey: ["cash_movements", currentCashRegister?.id],
     queryFn: async () => {
       if (!currentCashRegister) return [];
-      const { data } = await supabase.from("cash_movements").select("*, profiles:created_by(full_name)").eq("cash_register_id", currentCashRegister.id).order("created_at", { ascending: false });
+      const { data } = await db.from("cash_movements").select("*, profiles:created_by(full_name)").eq("cash_register_id", currentCashRegister.id).order("created_at", { ascending: false });
       return data || [];
     },
     enabled: !!currentCashRegister,
@@ -159,7 +159,7 @@ export default function ServiceOrders() {
     queryKey: ["service_orders", tenantId, currentCashRegister?.id],
     queryFn: async () => {
       if (!tenantId) return [];
-      let query = supabase.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
+      let query = db.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
       if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
       const { data, error } = await query;
       if (error) throw error;
@@ -172,7 +172,7 @@ export default function ServiceOrders() {
     queryKey: ["products_pdv", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("products").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name");
+      const { data } = await db.from("products").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name");
       return data || [];
     },
     enabled: !!tenantId,
@@ -182,7 +182,7 @@ export default function ServiceOrders() {
     queryKey: ["contacts_pdv", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("contacts").select("id, name, phone").eq("tenant_id", tenantId).order("name").limit(200);
+      const { data } = await db.from("contacts").select("id, name, phone").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -192,7 +192,7 @@ export default function ServiceOrders() {
     queryKey: ["fiscal_config", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data } = await supabase.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
+      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
       return data;
     },
     enabled: !!tenantId,
@@ -202,7 +202,7 @@ export default function ServiceOrders() {
     queryKey: ["tenant_pdv", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data } = await supabase.from("tenants").select("*").eq("id", tenantId).single();
+      const { data } = await db.from("tenants").select("*").eq("id", tenantId).single();
       return data;
     },
     enabled: !!tenantId,
@@ -213,7 +213,7 @@ export default function ServiceOrders() {
     queryKey: ["all_cash_registers", selectedStoreId],
     queryFn: async () => {
       if (!selectedStoreId) return [];
-      const { data } = await supabase.from("cash_registers").select("*, opened_by_profile:profiles!cash_registers_opened_by_fkey(full_name), closed_by_profile:profiles!cash_registers_closed_by_fkey(full_name)").eq("store_id", selectedStoreId).order("opened_at", { ascending: false }).limit(50);
+      const { data } = await db.from("cash_registers").select("*, opened_by_profile:profiles!cash_registers_opened_by_fkey(full_name), closed_by_profile:profiles!cash_registers_closed_by_fkey(full_name)").eq("store_id", selectedStoreId).order("opened_at", { ascending: false }).limit(50);
       return data || [];
     },
     enabled: !!selectedStoreId && closedRegistersDialog,
@@ -227,7 +227,7 @@ export default function ServiceOrders() {
     queryKey: ["closed_register_sales", selectedClosedRegister?.id],
     queryFn: async () => {
       if (!selectedClosedRegister) return [];
-      const { data } = await supabase.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("cash_register_id", selectedClosedRegister.id).order("created_at", { ascending: false });
+      const { data } = await db.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("cash_register_id", selectedClosedRegister.id).order("created_at", { ascending: false });
       return data || [];
     },
     enabled: !!selectedClosedRegister,
@@ -237,10 +237,10 @@ export default function ServiceOrders() {
   const deleteCashRegisterMutation = useMutation({
     mutationFn: async (registerId: string) => {
       // Delete movements first
-      await supabase.from("cash_movements").delete().eq("cash_register_id", registerId);
+      await db.from("cash_movements").delete().eq("cash_register_id", registerId);
       // Unlink service orders
-      await supabase.from("service_orders").update({ cash_register_id: null }).eq("cash_register_id", registerId);
-      const { error } = await supabase.from("cash_registers").delete().eq("id", registerId);
+      await db.from("service_orders").update({ cash_register_id: null }).eq("cash_register_id", registerId);
+      const { error } = await db.from("cash_registers").delete().eq("id", registerId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -256,7 +256,7 @@ export default function ServiceOrders() {
   const openCashMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !selectedStoreId || !user) throw new Error("Missing data");
-      const { error } = await supabase.from("cash_registers").insert({
+      const { error } = await db.from("cash_registers").insert({
         tenant_id: tenantId, store_id: selectedStoreId,
         opened_by: user.id, opening_balance: openingBalance, status: "open",
       });
@@ -280,7 +280,7 @@ export default function ServiceOrders() {
       }, 0);
       const expected = Number(currentCashRegister.opening_balance) + salesTotal + movementsTotal;
       const diff = closingBalanceReal - expected;
-      const { error } = await supabase.from("cash_registers").update({
+      const { error } = await db.from("cash_registers").update({
         closed_by: user.id, closed_at: new Date().toISOString(),
         closing_balance: closingBalanceReal, expected_balance: expected,
         difference: diff, status: "closed",
@@ -300,7 +300,7 @@ export default function ServiceOrders() {
   const movementMutation = useMutation({
     mutationFn: async () => {
       if (!currentCashRegister || !user) throw new Error("No open register");
-      const { error } = await supabase.from("cash_movements").insert({
+      const { error } = await db.from("cash_movements").insert({
         cash_register_id: currentCashRegister.id, type: movementType,
         amount: movementAmount, reason: movementReason, created_by: user.id,
       });
@@ -320,7 +320,7 @@ export default function ServiceOrders() {
   const newContactMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !newContactData.name) throw new Error("Nome é obrigatório");
-      const { data, error } = await supabase.from("contacts").insert({
+      const { data, error } = await db.from("contacts").insert({
         tenant_id: tenantId,
         name: newContactData.name,
         phone: newContactData.phone || null,
@@ -480,18 +480,18 @@ export default function ServiceOrders() {
 
       let orderId;
       if (editingOrder) {
-        const { error } = await supabase.from("service_orders").update(orderData).eq("id", editingOrder.id);
+        const { error } = await db.from("service_orders").update(orderData).eq("id", editingOrder.id);
         if (error) throw error;
         orderId = editingOrder.id;
-        await supabase.from("service_order_items").delete().eq("service_order_id", orderId);
+        await db.from("service_order_items").delete().eq("service_order_id", orderId);
       } else {
-        const { data, error } = await supabase.from("service_orders").insert(orderData).select("id").single();
+        const { data, error } = await db.from("service_orders").insert(orderData).select("id").single();
         if (error) throw error;
         orderId = data.id;
       }
 
       if (items.length > 0) {
-        const { error } = await supabase.from("service_order_items").insert(items.map(i => ({
+        const { error } = await db.from("service_order_items").insert(items.map(i => ({
           service_order_id: orderId, description: i.description,
           quantity: i.quantity, unit_price: i.unit_price,
           product_id: i.product_id,
@@ -530,7 +530,7 @@ export default function ServiceOrders() {
     acc[sellerId].count += 1;
     return acc;
   }, {});
-  const sellerChartData = Object.values(sellerBreakdown).map(s => ({ name: s.name, value: s.total, count: s.count }));
+  const sellerChartData = (Object.values(sellerBreakdown) as { name: string; total: number; count: number }[]).map(s => ({ name: s.name, value: s.total, count: s.count }));
 
   const currentStore = stores.find((s: any) => s.id === selectedStoreId);
 
@@ -572,7 +572,7 @@ export default function ServiceOrders() {
             )}
             {stores.length === 0 && tenantId && (
               <Button size="sm" variant="outline" onClick={async () => {
-                const { error } = await supabase.from("stores").insert({ tenant_id: tenantId, name: "Loja Principal" });
+                const { error } = await db.from("stores").insert({ tenant_id: tenantId, name: "Loja Principal" });
                 if (!error) { queryClient.invalidateQueries({ queryKey: ["stores"] }); toast({ title: "Loja criada!" }); }
               }}>
                 <Plus className="h-3 w-3 mr-1" /> Criar Loja
@@ -714,7 +714,7 @@ export default function ServiceOrders() {
                   onClick={async () => {
                     if (!tenantId) return;
                     try {
-                      const { error } = await supabase.from("stores").insert({
+                      const { error } = await db.from("stores").insert({
                         tenant_id: tenantId,
                         name: "Loja Principal",
                         is_active: true,
@@ -773,7 +773,7 @@ export default function ServiceOrders() {
                   setSelectedContactId(order.contact_id);
                   setDiscount(Number(order.discount_value) || 0);
                   setPayments(Array.isArray(order.payment_details) ? order.payment_details : []);
-                  supabase.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
+                  db.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
                     setItems(data?.map((i: any) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price, product_id: i.product_id })) || []);
                     setDialogOpen(true);
                   });
@@ -1047,8 +1047,8 @@ export default function ServiceOrders() {
                       }
                       if (!confirm("Deseja realmente excluir esta OS/Venda?")) return;
                       try {
-                        await supabase.from("service_order_items").delete().eq("service_order_id", editingOrder.id);
-                        await supabase.from("service_orders").delete().eq("id", editingOrder.id);
+                        await db.from("service_order_items").delete().eq("service_order_id", editingOrder.id);
+                        await db.from("service_orders").delete().eq("id", editingOrder.id);
                         toast({ title: t("common.success"), description: "Excluída com sucesso" });
                         setDialogOpen(false);
                         queryClient.invalidateQueries({ queryKey: ["service_orders"] });

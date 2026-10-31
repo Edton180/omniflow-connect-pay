@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, BookOpen, HelpCircle, FileText, Lightbulb, Search, Loader2 } from "lucide-react";
 
@@ -59,7 +59,7 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
   const loadData = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('ai_knowledge_base')
         .select('*')
         .eq('tenant_id', tenantId)
@@ -133,14 +133,14 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
       };
 
       if (editingItem) {
-        const { error } = await supabase
+        const { error } = await db
           .from('ai_knowledge_base')
           .update(itemData)
           .eq('id', editingItem.id);
         if (error) throw error;
         toast.success('Item atualizado com sucesso!');
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from('ai_knowledge_base')
           .insert(itemData);
         if (error) throw error;
@@ -160,7 +160,7 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
     if (!confirm('Tem certeza que deseja excluir este item?')) return;
     
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('ai_knowledge_base')
         .delete()
         .eq('id', id);
@@ -174,7 +174,7 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
 
   const toggleActive = async (item: KnowledgeItem) => {
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('ai_knowledge_base')
         .update({ is_active: !item.is_active })
         .eq('id', item.id);

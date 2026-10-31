@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Building2, Plus, Pencil, Trash2, Loader2, Search, Download } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { TenantDialogWithUser } from "./TenantDialogWithUser";
@@ -38,7 +38,7 @@ export const TenantManagement = () => {
   const fetchTenants = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("*")
         .order("created_at", { ascending: false });
@@ -48,7 +48,7 @@ export const TenantManagement = () => {
       // Buscar contagem de usuários para cada tenant
       const tenantsWithUserCount = await Promise.all(
         (data || []).map(async (tenant) => {
-          const { count } = await supabase
+          const { count } = await db
             .from("profiles")
             .select("*", { count: "exact", head: true })
             .eq("tenant_id", tenant.id);
@@ -99,7 +99,7 @@ export const TenantManagement = () => {
     if (!tenantToDelete) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("tenants")
         .delete()
         .eq("id", tenantToDelete.id);

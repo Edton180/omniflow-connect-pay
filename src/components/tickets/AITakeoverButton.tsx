@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Bot, UserCheck, RotateCcw, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 
 interface AITakeoverButtonProps {
@@ -23,7 +23,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
 
   const loadSessionAndSettings = async () => {
     // Check if chatbot is active for this tenant
-    const { data: settings } = await supabase
+    const { data: settings } = await db
       .from("chatbot_settings")
       .select("is_active")
       .eq("tenant_id", tenantId)
@@ -32,7 +32,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
     setChatbotActive(settings?.is_active || false);
 
     // Check if there's an AI session for this ticket
-    const { data: session } = await supabase
+    const { data: session } = await db
       .from("ticket_ai_sessions")
       .select("*")
       .eq("ticket_id", ticketId)
@@ -46,7 +46,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
     try {
       if (aiSession) {
         // Update existing session
-        const { error } = await supabase
+        const { error } = await db
           .from("ticket_ai_sessions")
           .update({
             is_ai_active: false,
@@ -59,7 +59,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
         if (error) throw error;
       } else {
         // Create new session with AI disabled
-        const { error } = await supabase
+        const { error } = await db
           .from("ticket_ai_sessions")
           .insert({
             ticket_id: ticketId,
@@ -88,7 +88,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
     setLoading(true);
     try {
       if (aiSession) {
-        const { error } = await supabase
+        const { error } = await db
           .from("ticket_ai_sessions")
           .update({
             is_ai_active: true,
@@ -98,7 +98,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
 
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("ticket_ai_sessions")
           .insert({
             ticket_id: ticketId,

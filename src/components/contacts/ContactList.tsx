@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download } from "lucide-react";
 import { ContactDialog } from "./ContactDialog";
 import { ContactImportDialog } from "./ContactImportDialog";
@@ -41,7 +41,7 @@ export const ContactList = () => {
   const fetchContacts = async () => {
     setLoading(true);
     try {
-      let query = supabase
+      let query = db
         .from("contacts")
         .select("*")
         .order("name");
@@ -198,7 +198,7 @@ export const ContactList = () => {
     if (!contactToDelete) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("contacts")
         .delete()
         .eq("id", contactToDelete.id);
@@ -238,7 +238,7 @@ export const ContactList = () => {
         tenantId = contact.tenant_id;
       }
 
-      const { data: existingTicket } = await supabase
+      const { data: existingTicket } = await db
         .from("tickets")
         .select("*")
         .eq("contact_id", contact.id)
@@ -278,7 +278,7 @@ export const ContactList = () => {
       const channel = contact.metadata?.telegram_chat_id ? "telegram" : 
                      contact.phone ? "whatsapp" : "email";
 
-      const { data: newTicket, error } = await supabase
+      const { data: newTicket, error } = await db
         .from("tickets")
         .insert({
           contact_id: contact.id,

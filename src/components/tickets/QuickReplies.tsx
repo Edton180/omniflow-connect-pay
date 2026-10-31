@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ export function QuickReplies({ onSelectReply, tenantId }: QuickRepliesProps) {
 
   const loadReplies = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("quick_replies")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -62,7 +62,7 @@ export function QuickReplies({ onSelectReply, tenantId }: QuickRepliesProps) {
     }
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("quick_replies")
         .insert({
           tenant_id: tenantId,
@@ -92,7 +92,7 @@ export function QuickReplies({ onSelectReply, tenantId }: QuickRepliesProps) {
 
   const handleDeleteReply = async (id: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("quick_replies")
         .delete()
         .eq("id", id);

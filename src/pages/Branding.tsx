@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor, RotateCcw, Mail, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BrandingPreview } from "@/components/branding/BrandingPreview";
@@ -91,7 +91,7 @@ export default function Branding() {
 
   const loadGlobalBranding = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("landing_page_settings")
         .select("id, hero_title, logo_url, favicon_url, primary_color, secondary_color, accent_color")
         .maybeSingle();
@@ -116,7 +116,7 @@ export default function Branding() {
 
   const loadTenantDataById = async (tid: string) => {
     try {
-      const { data: tenantData, error } = await supabase
+      const { data: tenantData, error } = await db
         .from("tenants").select("*").eq("id", tid).single();
       if (error) throw error;
       setTenant(tenantData);
@@ -152,13 +152,13 @@ export default function Branding() {
         return;
       }
       
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles").select("tenant_id")
         .eq("user_id", session?.user?.id).not("tenant_id", "is", null).maybeSingle();
       
       if (!userRole?.tenant_id) {
         // Also check profile
-        const { data: profileData } = await supabase
+        const { data: profileData } = await db
           .from("profiles").select("tenant_id")
           .eq("id", session?.user?.id).maybeSingle();
         
@@ -196,9 +196,9 @@ export default function Branding() {
   };
 
   const uploadAsset = async (file: File, targetPath: string) => {
-    const { error } = await supabase.storage.from("tenant-logos").upload(targetPath, file, { upsert: true });
+    const { error } = await db.storage.from("tenant-logos").upload(targetPath, file, { upsert: true });
     if (error) throw error;
-    const { data } = supabase.storage.from("tenant-logos").getPublicUrl(targetPath);
+    const { data } = db.storage.from("tenant-logos").getPublicUrl(targetPath);
     return `${data.publicUrl}?v=${Date.now()}`;
   };
 
@@ -218,10 +218,10 @@ export default function Branding() {
           updated_at: new Date().toISOString(),
         };
         if (landingSettingsId) {
-          const { error } = await supabase.from("landing_page_settings").update(payload).eq("id", landingSettingsId);
+          const { error } = await db.from("landing_page_settings").update(payload).eq("id", landingSettingsId);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("landing_page_settings").insert(payload);
+          const { error } = await db.from("landing_page_settings").insert(payload);
           if (error) throw error;
         }
         toast({ title: "Sucesso", description: "White label global atualizado!" });
@@ -230,7 +230,7 @@ export default function Branding() {
         // Also save domain/tenant-specific settings
         const domainTenantId = tenant?.id || effectiveTenantId;
         if (domainTenantId && formData.custom_domain) {
-          await supabase.from("tenants").update({
+          await db.from("tenants").update({
             custom_domain: formData.custom_domain,
           } as any).eq("id", domainTenantId);
         }
@@ -238,7 +238,7 @@ export default function Branding() {
       }
       if (!tenant) return;
       const logoUrl = logoFile ? await uploadAsset(logoFile, `${tenant.id}/logo.${logoFile.name.split(".").pop() || "png"}`) : tenant.logo_url;
-      const { error } = await supabase.from("tenants").update({
+      const { error } = await db.from("tenants").update({
         name: formData.name, logo_url: logoUrl,
         primary_color: formData.primary_color, secondary_color: formData.secondary_color,
         accent_color: formData.accent_color,

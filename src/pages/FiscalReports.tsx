@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
@@ -30,7 +30,7 @@ export default function FiscalReports() {
     queryKey: ["stores_report", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("stores").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
+      const { data } = await db.from("stores").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
       return data || [];
     },
     enabled: !!tenantId,
@@ -40,7 +40,7 @@ export default function FiscalReports() {
     queryKey: ["fiscal_report", tenantId, startDate, endDate, storeFilter],
     queryFn: async () => {
       if (!tenantId) return [];
-      let query = supabase.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("tenant_id", tenantId)
+      let query = db.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("tenant_id", tenantId)
         .gte("created_at", `${startDate}T00:00:00`).lte("created_at", `${endDate}T23:59:59`)
         .order("created_at", { ascending: false });
       if (storeFilter && storeFilter !== "all") query = query.eq("store_id", storeFilter);
@@ -57,7 +57,7 @@ export default function FiscalReports() {
     queryFn: async () => {
       if (!tenantId || orders.length === 0) return [];
       const orderIds = orders.map((o: any) => o.id);
-      const { data } = await supabase.from("service_order_items").select("description, quantity, unit_price, total").in("service_order_id", orderIds.slice(0, 100));
+      const { data } = await db.from("service_order_items").select("description, quantity, unit_price, total").in("service_order_id", orderIds.slice(0, 100));
       return data || [];
     },
     enabled: !!tenantId && orders.length > 0,
@@ -95,7 +95,7 @@ export default function FiscalReports() {
     acc[id].count += 1;
     return acc;
   }, {});
-  const sellerChartData = Object.values(sellerData).sort((a, b) => b.total - a.total);
+  const sellerChartData = (Object.values(sellerData) as { id: string; name: string; total: number; count: number }[]).sort((a, b) => b.total - a.total);
 
   // Top items
   const itemsAgg = itemsSold.reduce((acc: Record<string, { name: string; qty: number; total: number }>, i: any) => {
@@ -105,7 +105,7 @@ export default function FiscalReports() {
     acc[name].total += Number(i.total) || 0;
     return acc;
   }, {});
-  const topItems = Object.values(itemsAgg).sort((a, b) => b.qty - a.qty).slice(0, 10);
+  const topItems = (Object.values(itemsAgg) as { name: string; qty: number; total: number }[]).sort((a, b) => b.qty - a.qty).slice(0, 10);
 
   const exportCSV = () => {
     const header = "Nº OS,Data,Cliente,Vendedor,Valor,Desconto,Líquido,Forma Pgto,Status\n";

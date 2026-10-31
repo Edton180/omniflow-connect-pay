@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -17,7 +17,7 @@ export function useNotifications() {
 
     // Get user tenant
     const getUserTenant = async () => {
-      const { data } = await supabase
+      const { data } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
@@ -30,7 +30,7 @@ export function useNotifications() {
       if (!tenantId) return;
 
       // Subscribe to new tickets
-      const ticketChannel = supabase
+      const ticketChannel = db
         .channel("new-tickets")
         .on(
           "postgres_changes",
@@ -69,7 +69,7 @@ export function useNotifications() {
         .subscribe();
 
       // Subscribe to ticket assignments
-      const assignmentChannel = supabase
+      const assignmentChannel = db
         .channel("ticket-assignments")
         .on(
           "postgres_changes",
@@ -105,8 +105,8 @@ export function useNotifications() {
         .subscribe();
 
       return () => {
-        supabase.removeChannel(ticketChannel);
-        supabase.removeChannel(assignmentChannel);
+        db.removeChannel(ticketChannel);
+        db.removeChannel(assignmentChannel);
       };
     });
   }, [user?.id, toast]);

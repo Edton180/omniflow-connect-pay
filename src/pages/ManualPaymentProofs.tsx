@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { FileText, Check, X, ExternalLink, Loader2, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
@@ -44,7 +44,7 @@ export default function ManualPaymentProofs() {
 
   const loadPendingProofs = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("invoices")
         .select(`
           *,
@@ -71,7 +71,7 @@ export default function ManualPaymentProofs() {
       setProcessing(invoice.id);
       
       // Process payment - usar invoiceId (sem underscore) conforme edge function espera
-      const { data, error } = await supabase.functions.invoke("process-invoice-payment", {
+      const { data, error } = await db.functions.invoke("process-invoice-payment", {
         body: {
           invoiceId: invoice.id,
           gateway: "manual",
@@ -96,7 +96,7 @@ export default function ManualPaymentProofs() {
     try {
       setProcessing(invoice.id);
 
-      const { error } = await supabase
+      const { error } = await db
         .from("invoices")
         .update({
           status: "pending",

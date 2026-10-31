@@ -3,7 +3,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, AreaChart, Area } from "recharts";
 import { Clock, Star, Users, TrendingUp, MessageSquare, CheckCircle, Timer, Zap, BarChart3, Inbox } from "lucide-react";
@@ -65,7 +65,7 @@ export default function AdvancedAnalytics() {
     const startDate = subDays(new Date(), parseInt(dateRange));
     
     try {
-      const ticketsRes = await supabase
+      const ticketsRes = await db
         .from("tickets")
         .select("id, status, channel, created_at, closed_at, assigned_to, evaluation_score")
         .eq("tenant_id", tenantId)
@@ -82,7 +82,7 @@ export default function AdvancedAnalytics() {
         let allMessages: Message[] = [];
         for (let i = 0; i < ticketIds.length; i += batchSize) {
           const batch = ticketIds.slice(i, i + batchSize);
-          const { data } = await supabase
+          const { data } = await db
             .from("messages")
             .select("id, ticket_id, is_from_contact, created_at, sender_id")
             .in("ticket_id", batch);
@@ -93,7 +93,7 @@ export default function AdvancedAnalytics() {
         setMessages([]);
       }
 
-      const agentsRes = await supabase
+      const agentsRes = await db
         .from("profiles")
         .select("id, full_name")
         .eq("tenant_id", tenantId);

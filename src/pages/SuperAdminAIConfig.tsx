@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers, getAllModels, externalProviderModels } from "@/hooks/useGlobalAIConfig";
 import { useLanguage } from "@/hooks/useLanguage";
 import { 
@@ -60,7 +60,7 @@ export default function SuperAdminAIConfig() {
   const testAI = async () => {
     setTesting(true);
     try {
-      const { data, error } = await supabase.functions.invoke('test-ai-provider', {
+      const { data, error } = await db.functions.invoke('test-ai-provider', {
         body: { model: localConfig.defaultModel, message: "Olá, este é um teste. Responda brevemente." }
       });
       if (error) throw error;

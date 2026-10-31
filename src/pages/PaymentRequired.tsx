@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { AlertCircle, CreditCard, Loader2, Copy, LogOut } from "lucide-react";
 import { format } from "date-fns";
@@ -41,10 +41,10 @@ export default function PaymentRequired() {
 
   const loadInvoices = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
@@ -52,7 +52,7 @@ export default function PaymentRequired() {
 
       if (!userRole?.tenant_id) return;
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("invoices")
         .select("*")
         .eq("tenant_id", userRole.tenant_id)
@@ -74,7 +74,7 @@ export default function PaymentRequired() {
       console.log("💳 Iniciando processo de pagamento para fatura:", invoiceId);
 
       // Buscar gateways globais ativos
-      const { data: gateways, error: gatewayError } = await supabase
+      const { data: gateways, error: gatewayError } = await db
         .from("payment_gateways")
         .select("*")
         .eq("is_active", true)
@@ -133,7 +133,7 @@ export default function PaymentRequired() {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke("init-checkout", {
+      const { data, error } = await db.functions.invoke("init-checkout", {
         body: {
           invoiceId: invoiceId,
           gateway: gatewayName,
@@ -193,7 +193,7 @@ export default function PaymentRequired() {
 
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      await db.auth.signOut();
       navigate("/auth");
     } catch (error) {
       console.error("Error logging out:", error);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { 
@@ -52,14 +52,14 @@ export default function SuperAdminBackup() {
       const stats: Record<string, number> = {};
       
       const [tenants, profiles, tickets, messages, contacts, channels, invoices, payments] = await Promise.all([
-        supabase.from('tenants').select('*', { count: 'exact', head: true }),
-        supabase.from('profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('tickets').select('*', { count: 'exact', head: true }),
-        supabase.from('messages').select('*', { count: 'exact', head: true }),
-        supabase.from('contacts').select('*', { count: 'exact', head: true }),
-        supabase.from('channels').select('*', { count: 'exact', head: true }),
-        supabase.from('invoices').select('*', { count: 'exact', head: true }),
-        supabase.from('payments').select('*', { count: 'exact', head: true }),
+        db.from('tenants').select('*', { count: 'exact', head: true }),
+        db.from('profiles').select('*', { count: 'exact', head: true }),
+        db.from('tickets').select('*', { count: 'exact', head: true }),
+        db.from('messages').select('*', { count: 'exact', head: true }),
+        db.from('contacts').select('*', { count: 'exact', head: true }),
+        db.from('channels').select('*', { count: 'exact', head: true }),
+        db.from('invoices').select('*', { count: 'exact', head: true }),
+        db.from('payments').select('*', { count: 'exact', head: true }),
       ]);
       
       stats['tenants'] = tenants.count || 0;
@@ -89,27 +89,27 @@ export default function SuperAdminBackup() {
 
       switch (type) {
         case 'tenants':
-          const { data: tenantsData } = await supabase.from('tenants').select('*');
+          const { data: tenantsData } = await db.from('tenants').select('*');
           exportData = tenantsData || [];
           filename = `tenants_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
         case 'users':
-          const { data: usersData } = await supabase.from('profiles').select('*');
+          const { data: usersData } = await db.from('profiles').select('*');
           exportData = usersData || [];
           filename = `users_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
         case 'tickets':
-          const { data: ticketsData } = await supabase.from('tickets').select('*');
+          const { data: ticketsData } = await db.from('tickets').select('*');
           exportData = ticketsData || [];
           filename = `tickets_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
         case 'full':
           const [t, u, tk, m, c] = await Promise.all([
-            supabase.from('tenants').select('*'),
-            supabase.from('profiles').select('*'),
-            supabase.from('tickets').select('*'),
-            supabase.from('messages').select('*').limit(10000),
-            supabase.from('contacts').select('*'),
+            db.from('tenants').select('*'),
+            db.from('profiles').select('*'),
+            db.from('tickets').select('*'),
+            db.from('messages').select('*').limit(10000),
+            db.from('contacts').select('*'),
           ]);
           exportData = {
             tenants: t.data || [],

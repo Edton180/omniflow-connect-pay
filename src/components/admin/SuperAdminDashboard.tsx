@@ -10,7 +10,7 @@ import {
   Blocks, Clock, Package, ClipboardList
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ServerInfoPanel } from "./ServerInfoPanel";
 import { useToast } from "@/hooks/use-toast";
@@ -51,24 +51,24 @@ export const SuperAdminDashboard = () => {
         channelsR, weekMsgR, resolvedR, contactsR, leadsR, productsR,
         serviceOrdersR, activeTenantsR,
       ] = await Promise.all([
-        supabase.from('tenants').select('*', { count: 'exact', head: true }),
-        supabase.from('profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'open'),
-        supabase.from('messages').select('*', { count: 'exact', head: true })
+        db.from('tenants').select('*', { count: 'exact', head: true }),
+        db.from('profiles').select('*', { count: 'exact', head: true }),
+        db.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'open'),
+        db.from('messages').select('*', { count: 'exact', head: true })
           .gte('created_at', new Date(new Date().setHours(0,0,0,0)).toISOString()),
-        supabase.from('payments').select('amount').eq('status', 'completed'),
-        supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('channels').select('*', { count: 'exact', head: true }),
-        supabase.from('messages').select('*', { count: 'exact', head: true })
+        db.from('payments').select('amount').eq('status', 'completed'),
+        db.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        db.from('channels').select('*', { count: 'exact', head: true }),
+        db.from('messages').select('*', { count: 'exact', head: true })
           .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()),
-        supabase.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'closed'),
-        supabase.from('contacts').select('*', { count: 'exact', head: true }),
-        supabase.from('crm_leads').select('*', { count: 'exact', head: true }),
-        supabase.from('products').select('*', { count: 'exact', head: true }),
-        supabase.from('service_orders').select('*', { count: 'exact', head: true }),
-        supabase.from('tenants').select('*', { count: 'exact', head: true }).eq('is_active', true),
+        db.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'closed'),
+        db.from('contacts').select('*', { count: 'exact', head: true }),
+        db.from('crm_leads').select('*', { count: 'exact', head: true }),
+        db.from('products').select('*', { count: 'exact', head: true }),
+        db.from('service_orders').select('*', { count: 'exact', head: true }),
+        db.from('tenants').select('*', { count: 'exact', head: true }).eq('is_active', true),
       ]);
-      const activeChR = await supabase.from('channels').select('*', { count: 'exact', head: true }).eq('status', 'active');
+      const activeChR = await db.from('channels').select('*', { count: 'exact', head: true }).eq('status', 'active');
       const totalRevenue = paymentsR.data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
       setStats({
         totalTenants: tenantsR.count || 0, totalUsers: usersR.count || 0,
@@ -91,7 +91,7 @@ export const SuperAdminDashboard = () => {
       const rTrend = await Promise.all(days.map(async (date) => {
         const s = new Date(date); s.setHours(0,0,0,0);
         const e = new Date(date); e.setHours(23,59,59,999);
-        const { data } = await supabase.from('payments').select('amount').eq('status', 'completed')
+        const { data } = await db.from('payments').select('amount').eq('status', 'completed')
           .gte('created_at', s.toISOString()).lte('created_at', e.toISOString());
         const total = data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
         return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), receita: total };
@@ -102,16 +102,16 @@ export const SuperAdminDashboard = () => {
       const tTrend = await Promise.all(days.map(async (date) => {
         const s = new Date(date); s.setHours(0,0,0,0);
         const e = new Date(date); e.setHours(23,59,59,999);
-        const { count: opened } = await supabase.from('tickets').select('*', { count: 'exact', head: true })
+        const { count: opened } = await db.from('tickets').select('*', { count: 'exact', head: true })
           .gte('created_at', s.toISOString()).lte('created_at', e.toISOString());
-        const { count: closed } = await supabase.from('tickets').select('*', { count: 'exact', head: true })
+        const { count: closed } = await db.from('tickets').select('*', { count: 'exact', head: true })
           .gte('closed_at', s.toISOString()).lte('closed_at', e.toISOString()).eq('status', 'closed');
         return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), abertos: opened || 0, fechados: closed || 0 };
       }));
       setTicketsTrend(tTrend);
 
       // Channel distribution
-      const { data: channels } = await supabase.from('channels').select('type');
+      const { data: channels } = await db.from('channels').select('type');
       if (channels) {
         const m: Record<string, number> = {};
         channels.forEach(c => { m[c.type] = (m[c.type] || 0) + 1; });
@@ -121,22 +121,12 @@ export const SuperAdminDashboard = () => {
   };
 
   const checkHealth = async () => {
-    try {
-      const { error } = await supabase.from('tenants').select('id').limit(1);
-      setHealthStatus(prev => ({ ...prev, database: error ? 'error' : 'ok' }));
-    } catch { setHealthStatus(prev => ({ ...prev, database: 'error' })); }
-    try {
-      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/test-gateway`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
-        body: JSON.stringify({ test: true })
-      });
-      setHealthStatus(prev => ({ ...prev, edgeFunctions: r.ok ? 'ok' : 'error' }));
-    } catch { setHealthStatus(prev => ({ ...prev, edgeFunctions: 'error' })); }
-    try {
-      const { error } = await supabase.storage.listBuckets();
-      setHealthStatus(prev => ({ ...prev, storage: error ? 'error' : 'ok' }));
-    } catch { setHealthStatus(prev => ({ ...prev, storage: 'error' })); }
+    // Saúde do servidor: banco, arquivos e fila de envios (POST /api/functions/system-health)
+    const { data, error } = await db.functions.invoke('system-health');
+    const pick = (key: string) => (error || !data?.[key] ? 'error' : data[key] === 'ok' ? 'ok' : 'error') as 'ok' | 'error';
+    setHealthStatus(prev => ({ ...prev, database: pick('database'), edgeFunctions: pick('queue'), storage: pick('storage') }));
   };
+
 
   const refreshData = async () => {
     setRefreshing(true);
@@ -181,7 +171,7 @@ export const SuperAdminDashboard = () => {
         <div className="flex flex-wrap gap-2">
           {[
             { key: 'database', icon: Database, label: 'DB' },
-            { key: 'edgeFunctions', icon: Zap, label: 'Functions' },
+            { key: 'edgeFunctions', icon: Zap, label: 'Fila' },
             { key: 'storage', icon: HardDrive, label: 'Storage' },
           ].map(h => (
             <div key={h.key} className="flex items-center gap-1.5 px-2.5 py-1 bg-card rounded-md border text-xs">

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MessageCircle, Mail, Send, Instagram, Facebook, Globe } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 
 const getIcon = (type: string) => {
@@ -34,7 +34,7 @@ export const ChannelStats = () => {
     try {
       if (!effectiveTenantId) return;
 
-      const { data } = await supabase
+      const { data } = await db
         .from("channels")
         .select("*")
         .eq("tenant_id", effectiveTenantId)

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Palette, Check, Calendar, Eye, Plus, Copy, Trash2, Edit2, Sparkles, AlertTriangle, Loader2, Sun, Moon, Zap, ZapOff } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -99,7 +99,7 @@ export default function ThemeManagement() {
   const { data: themes, isLoading } = useQuery({
     queryKey: ["global-themes"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("global_themes").select("*").order("name");
+      const { data, error } = await db.from("global_themes").select("*").order("name");
       if (error) throw error;
       return data as Theme[];
     },
@@ -131,10 +131,10 @@ export default function ThemeManagement() {
         css_overrides: cssOverrides,
       };
       if (editingId) {
-        const { error } = await supabase.from("global_themes").update(payload).eq("id", editingId);
+        const { error } = await db.from("global_themes").update(payload).eq("id", editingId);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("global_themes").insert(payload);
+        const { error } = await db.from("global_themes").insert(payload);
         if (error) throw error;
       }
     },
@@ -150,7 +150,7 @@ export default function ThemeManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("global_themes").delete().eq("id", id);
+      const { error } = await db.from("global_themes").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -163,8 +163,8 @@ export default function ThemeManagement() {
 
   const activateThemeMutation = useMutation({
     mutationFn: async (themeId: string) => {
-      await supabase.from("global_themes").update({ is_active: false }).neq("id", "00000000-0000-0000-0000-000000000000");
-      const { error } = await supabase.from("global_themes").update({ is_active: true }).eq("id", themeId);
+      await db.from("global_themes").update({ is_active: false }).neq("id", "00000000-0000-0000-0000-000000000000");
+      const { error } = await db.from("global_themes").update({ is_active: true }).eq("id", themeId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -179,7 +179,7 @@ export default function ThemeManagement() {
 
   const deactivateThemeMutation = useMutation({
     mutationFn: async (themeId: string) => {
-      const { error } = await supabase.from("global_themes").update({ is_active: false }).eq("id", themeId);
+      const { error } = await db.from("global_themes").update({ is_active: false }).eq("id", themeId);
       if (error) throw error;
     },
     onSuccess: () => {

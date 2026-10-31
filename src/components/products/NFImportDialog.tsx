@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Upload, FileText, Loader2, Check } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -95,9 +95,9 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess }: NFIm
 
         // Try upsert by barcode or sku
         if (productData.barcode) {
-          const { data: existing } = await supabase.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("barcode", productData.barcode).maybeSingle();
+          const { data: existing } = await db.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("barcode", productData.barcode).maybeSingle();
           if (existing) {
-            await supabase.from("products").update({
+            await db.from("products").update({
               stock_quantity: (existing.stock_quantity || 0) + p.quantity,
               cost_price: p.unitPrice,
               ncm: p.ncm || undefined,
@@ -108,9 +108,9 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess }: NFIm
         }
 
         if (productData.sku) {
-          const { data: existing } = await supabase.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("sku", productData.sku).maybeSingle();
+          const { data: existing } = await db.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("sku", productData.sku).maybeSingle();
           if (existing) {
-            await supabase.from("products").update({
+            await db.from("products").update({
               stock_quantity: (existing.stock_quantity || 0) + p.quantity,
               cost_price: p.unitPrice,
             }).eq("id", existing.id);
@@ -118,7 +118,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess }: NFIm
           }
         }
 
-        await supabase.from("products").insert(productData);
+        await db.from("products").insert(productData);
       }
 
       toast({ title: "Importação concluída", description: `${products.length} produtos importados/atualizados` });

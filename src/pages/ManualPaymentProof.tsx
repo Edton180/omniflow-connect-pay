@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Upload, Check, FileText, Copy, Loader2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface ManualPaymentConfig {
   pix_key?: string;
@@ -48,7 +48,7 @@ export default function ManualPaymentProof() {
       }
 
       // Carregar dados da fatura
-      const { data: invoiceData, error: invoiceError } = await supabase
+      const { data: invoiceData, error: invoiceError } = await db
         .from('invoices')
         .select('*')
         .eq('id', invoiceId)
@@ -58,7 +58,7 @@ export default function ManualPaymentProof() {
       setInvoice(invoiceData);
 
       // Carregar configuração do gateway manual
-      const { data: gatewayData, error: gatewayError } = await supabase
+      const { data: gatewayData, error: gatewayError } = await db
         .from('payment_gateways')
         .select('config')
         .eq('gateway_name', 'manual')
@@ -120,7 +120,7 @@ export default function ManualPaymentProof() {
       setUploading(true);
 
       // Get current session
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session?.user) {
         toast.error('Você precisa estar autenticado para enviar o comprovante');
         navigate('/auth');
@@ -128,7 +128,7 @@ export default function ManualPaymentProof() {
       }
 
       // Get tenant_id from profile
-      const { data: profile } = await supabase
+      const { data: profile } = await db
         .from('profiles')
         .select('tenant_id')
         .eq('id', session.user.id)
@@ -137,11 +137,11 @@ export default function ManualPaymentProof() {
       // Get tenant_id with fallback for super admins
       let tenantIdForUpload = profile?.tenant_id;
       if (!tenantIdForUpload) {
-        const { data: roleData } = await supabase.from('user_roles').select('tenant_id').eq('user_id', session.user.id).not('tenant_id', 'is', null).limit(1).maybeSingle();
+        const { data: roleData } = await db.from('user_roles').select('tenant_id').eq('user_id', session.user.id).not('tenant_id', 'is', null).limit(1).maybeSingle();
         tenantIdForUpload = roleData?.tenant_id;
       }
       if (!tenantIdForUpload) {
-        const { data: firstTenant } = await supabase.from('tenants').select('id').eq('is_active', true).limit(1).maybeSingle();
+        const { data: firstTenant } = await db.from('tenants').select('id').eq('is_active', true).limit(1).maybeSingle();
         tenantIdForUpload = firstTenant?.id;
       }
       if (!tenantIdForUpload) {
@@ -154,7 +154,7 @@ export default function ManualPaymentProof() {
       const fileName = `${invoiceId}_${Date.now()}.${fileExt}`;
       const filePath = `payment-proofs/${tenantIdForUpload}/${fileName}`;
 
-      const { error: uploadError, data: uploadData } = await supabase.storage
+      const { error: uploadError, data: uploadData } = await db.storage
         .from('ticket-media')
         .upload(filePath, file, {
           cacheControl: '3600',
@@ -164,12 +164,12 @@ export default function ManualPaymentProof() {
       if (uploadError) throw uploadError;
 
       // Get public URL
-      const { data: urlData } = supabase.storage
+      const { data: urlData } = db.storage
         .from('ticket-media')
         .getPublicUrl(filePath);
 
       // Send to webhook
-      const { error: webhookError } = await supabase.functions.invoke('manual-payment-webhook', {
+      const { error: webhookError } = await db.functions.invoke('manual-payment-webhook', {
         body: {
           invoice_id: invoiceId,
           tenant_id: tenantIdForUpload,
