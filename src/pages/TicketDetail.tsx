@@ -639,7 +639,7 @@ export default function TicketDetail() {
                             )}
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                        <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>
                         <p
                           className={`text-xs mt-1 ${
                             message.is_from_contact ? "text-muted-foreground" : "opacity-70"

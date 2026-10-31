@@ -360,7 +360,7 @@ export function InvoiceBilling() {
                     variant={inv.status === "overdue" ? "destructive" : "default"}
                     onClick={() => sendWhatsApp(inv)}
                     disabled={sendingId === inv.id || bulkSending}
-                    className="flex-shrink-0"
+                    className="shrink-0"
                   >
                     {sendingId === inv.id ? (
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />

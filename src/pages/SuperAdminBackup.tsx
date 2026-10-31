@@ -88,22 +88,25 @@ export default function SuperAdminBackup() {
       let filename = '';
 
       switch (type) {
-        case 'tenants':
+        case 'tenants': {
           const { data: tenantsData } = await db.from('tenants').select('*');
           exportData = tenantsData || [];
           filename = `tenants_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
-        case 'users':
+        }
+        case 'users': {
           const { data: usersData } = await db.from('profiles').select('*');
           exportData = usersData || [];
           filename = `users_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
-        case 'tickets':
+        }
+        case 'tickets': {
           const { data: ticketsData } = await db.from('tickets').select('*');
           exportData = ticketsData || [];
           filename = `tickets_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
-        case 'full':
+        }
+        case 'full': {
           const [t, u, tk, m, c] = await Promise.all([
             db.from('tenants').select('*'),
             db.from('profiles').select('*'),
@@ -121,6 +124,7 @@ export default function SuperAdminBackup() {
           };
           filename = `full_backup_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
           break;
+        }
       }
 
       const jsonStr = JSON.stringify(exportData, null, 2);

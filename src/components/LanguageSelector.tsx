@@ -29,7 +29,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   // Variant "solid" for better visibility on gradient backgrounds
   const buttonVariant = variant === 'solid' ? 'default' : variant;
   const solidStyles = variant === 'solid' 
-    ? 'bg-background/90 backdrop-blur-sm text-foreground hover:bg-background border border-border shadow-lg' 
+    ? 'bg-background/90 backdrop-blur-xs text-foreground hover:bg-background border border-border shadow-lg' 
     : '';
 
   return (
@@ -67,7 +67,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                   <span className="text-xs text-muted-foreground">{lang.name}</span>
                 </div>
                 {language.code === lang.code && (
-                  <Check className="h-4 w-4 text-primary flex-shrink-0" />
+                  <Check className="h-4 w-4 text-primary shrink-0" />
                 )}
               </DropdownMenuItem>
             ))}

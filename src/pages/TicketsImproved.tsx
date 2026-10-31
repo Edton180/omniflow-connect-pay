@@ -942,7 +942,7 @@ export default function TicketsImproved() {
                         )}
                       </div>
                     )}
-                    <p className="text-sm whitespace-pre-wrap break-words">
+                    <p className="text-sm whitespace-pre-wrap wrap-break-word">
                       {message.deleted_at ? (
                         <span className="italic opacity-60">Mensagem deletada</span>
                       ) : (
@@ -1102,7 +1102,7 @@ export default function TicketsImproved() {
                   onClick={handleSendMessage}
                   disabled={sending || (!messageText.trim() && !mediaUrl) || selectedTicket.status === "closed"}
                   size="icon"
-                  className="flex-shrink-0"
+                  className="shrink-0"
                 >
                   <Send className="h-5 w-5" />
                 </Button>

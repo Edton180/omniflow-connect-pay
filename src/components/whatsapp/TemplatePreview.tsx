@@ -121,7 +121,7 @@ export function TemplatePreview({
               )}
 
               {/* Body */}
-              <div className="text-sm whitespace-pre-wrap break-words">
+              <div className="text-sm whitespace-pre-wrap wrap-break-word">
                 {previewBody || (
                   <span className="text-muted-foreground italic">
                     Digite o corpo da mensagem...

@@ -49,7 +49,7 @@ export default function TransactionHistory() {
         .order("created_at", { ascending: false })
         .limit(100);
 
-      let checkoutsQuery = db
+      const checkoutsQuery = db
         .from("checkout_sessions")
         .select(`
           *,

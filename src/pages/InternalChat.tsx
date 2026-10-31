@@ -1025,7 +1025,7 @@ export default function InternalChat() {
                             )}
                           </div>
                         )}
-                        <p className="text-sm break-words">{msg.content}</p>
+                        <p className="text-sm wrap-break-word">{msg.content}</p>
                         <span className={`text-xs mt-1 block ${isOwnMessage ? "opacity-80" : "text-foreground/60"}`}>
                           {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true, locale: ptBR })}
                         </span>

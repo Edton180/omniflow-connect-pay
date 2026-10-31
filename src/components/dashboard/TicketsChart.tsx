@@ -93,7 +93,7 @@ export const TicketsChart = () => {
   const hasData = chartData.some(d => d.Abertos > 0 || d.Fechados > 0);
 
   return (
-    <Card className="border-border/50 shadow-lg backdrop-blur-sm bg-card/95">
+    <Card className="border-border/50 shadow-lg backdrop-blur-xs bg-card/95">
       <CardHeader>
         <CardTitle className="text-xl font-bold">Atendimento por tipo de canal</CardTitle>
         <CardDescription>Distribuição de tickets por canal nos últimos 7 dias</CardDescription>

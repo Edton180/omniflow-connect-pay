@@ -185,7 +185,7 @@ export default function ManualPaymentProof() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-green-50 to-emerald-50 p-4">
         <Card className="max-w-md w-full p-8 text-center space-y-4">
           <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
             <Check className="h-8 w-8 text-green-600" />
@@ -206,7 +206,7 @@ export default function ManualPaymentProof() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-blue-50 to-indigo-50 p-4">
       <Card className="max-w-2xl w-full p-8 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
@@ -287,7 +287,7 @@ export default function ManualPaymentProof() {
                     onClick={() => window.open(paymentConfig.payment_link, "_blank")}
                   >
                     <span className="truncate">{paymentConfig.payment_link}</span>
-                    <ExternalLink className="h-4 w-4 ml-2 flex-shrink-0" />
+                    <ExternalLink className="h-4 w-4 ml-2 shrink-0" />
                   </Button>
                 </div>
               )}
@@ -328,7 +328,7 @@ export default function ManualPaymentProof() {
             </div>
             {file && (
               <div className="text-sm bg-green-50 p-3 rounded-lg border border-green-200 flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600 flex-shrink-0" />
+                <Check className="h-4 w-4 text-green-600 shrink-0" />
                 <span className="flex-1 font-medium">{file.name}</span>
                 <span className="text-muted-foreground">({(file.size / 1024).toFixed(0)} KB)</span>
               </div>

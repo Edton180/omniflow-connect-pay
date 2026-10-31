@@ -18,7 +18,7 @@ export function BroadcastStats({ status }: BroadcastStatsProps) {
     : 0;
 
   return (
-    <Card className="bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20">
+    <Card className="bg-linear-to-r from-primary/10 to-secondary/10 border-primary/20">
       <CardContent className="p-6">
         <div className="space-y-4">
           <div className="flex items-center justify-between">

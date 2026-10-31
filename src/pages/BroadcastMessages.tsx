@@ -108,7 +108,7 @@ export default function BroadcastMessages() {
   const loadTenantAndData = async () => {
     setLoading(true);
     try {
-      let tid = effectiveTenantId;
+      const tid = effectiveTenantId;
 
       if (!tid) {
         toast({
@@ -375,7 +375,7 @@ export default function BroadcastMessages() {
           let functionName = "";
           let body: any = { message: message.trim(), channelId: channel?.id };
 
-          let personalizedMessage = message.trim()
+          const personalizedMessage = message.trim()
             .replace(/\{\{nome\}\}/g, contact.name || "")
             .replace(/\{\{telefone\}\}/g, contact.phone || "");
 
@@ -522,7 +522,7 @@ export default function BroadcastMessages() {
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
               <Send className="h-5 w-5" />
             </div>
             <div>

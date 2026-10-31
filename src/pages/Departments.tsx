@@ -275,7 +275,7 @@ const Departments = () => {
 
                       <div className="space-y-2.5 mt-4">
                         <div className="flex items-center gap-2 text-sm">
-                          <UserCog className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          <UserCog className="h-4 w-4 text-muted-foreground shrink-0" />
                           <span className="truncate">{dept.supervisor_name || "Sem supervisor"}</span>
                         </div>
                         <div className="flex items-center justify-between">

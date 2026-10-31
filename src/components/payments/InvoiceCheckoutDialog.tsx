@@ -50,7 +50,7 @@ export function InvoiceCheckoutDialog({ invoiceId, open, onOpenChange, onPaid }:
   const [generating, setGenerating] = useState(false);
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [paid, setPaid] = useState(false);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!open) {
@@ -143,7 +143,7 @@ export function InvoiceCheckoutDialog({ invoiceId, open, onOpenChange, onPaid }:
                 {options.map((o) => {
                   const M = METHOD_LABEL[o.method] || METHOD_LABEL.checkout;
                   return (
-                    <Label key={o.value} htmlFor={o.value} className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary">
+                    <Label key={o.value} htmlFor={o.value} className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/50 has-checked:border-primary">
                       <RadioGroupItem value={o.value} id={o.value} />
                       <M.icon className="h-4 w-4 text-muted-foreground" />
                       <span className="flex-1">{M.label}</span>

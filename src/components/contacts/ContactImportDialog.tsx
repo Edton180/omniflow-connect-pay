@@ -197,7 +197,7 @@
  
    const normalizePhone = (phone: string): string => {
      if (!phone) return '';
-     let cleaned = phone.replace(/[^\d+]/g, '');
+     const cleaned = phone.replace(/[^\d+]/g, '');
      if (cleaned.startsWith('55') && cleaned.length >= 12) {
        return '+' + cleaned;
      }
@@ -449,7 +449,7 @@
                            contact.valid ? 'bg-muted/30' : 'bg-destructive/10'
                          }`}
                        >
-                         <Users className="h-4 w-4 flex-shrink-0" />
+                         <Users className="h-4 w-4 shrink-0" />
                          <span className="flex-1 truncate font-medium">{contact.name}</span>
                          {contact.phone && (
                            <span className="flex items-center gap-1 text-muted-foreground">

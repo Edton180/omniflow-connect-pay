@@ -82,7 +82,7 @@ export default function ServiceOrders() {
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
-  const barcodeTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const barcodeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const paymentMethods = [
     { value: "pix_gateway", label: "PIX (Gateway)", icon: "💳" },

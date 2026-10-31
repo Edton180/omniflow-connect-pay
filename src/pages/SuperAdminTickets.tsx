@@ -164,7 +164,7 @@ export default function SuperAdminTickets() {
       <div className="p-8">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/80 flex items-center justify-center text-white">
               <MessageCircle className="w-6 h-6" />
             </div>
             <div>

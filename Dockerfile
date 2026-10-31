@@ -9,12 +9,12 @@
 # =============================================================================
 
 # --- 1. Interface (React + Vite) ---------------------------------------------
-FROM node:20-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json \
-     tailwind.config.ts postcss.config.js components.json ./
+     components.json eslint.config.js ./
 COPY src ./src
 COPY public ./public
 RUN npm run build
@@ -28,8 +28,8 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
 COPY . .
 RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-# --- 3. Imagem final (PHP 8.3 + Apache) --------------------------------------
-FROM php:8.3-apache
+# --- 3. Imagem final (PHP 8.5 + Apache) --------------------------------------
+FROM php:8.5-apache
 
 ARG OMNIFLOW_VERSION=dev
 LABEL org.opencontainers.image.title="OmniFlow" \

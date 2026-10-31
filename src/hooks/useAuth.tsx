@@ -118,7 +118,8 @@ export const useAuth = () => {
               email: currentSession.user.email,
               timestamp: Date.now()
             }));
-          } catch (e) {
+          } catch {
+            // armazenamento local indisponível (modo privado)
           }
 
           await fetchProfile(currentSession.user.id);

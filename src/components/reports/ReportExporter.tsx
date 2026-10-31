@@ -363,7 +363,7 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
                   mode="single"
                   selected={startDate}
                   onSelect={(date) => date && setStartDate(date)}
-                  initialFocus
+                  autoFocus
                 />
               </PopoverContent>
             </Popover>
@@ -383,7 +383,7 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
                   mode="single"
                   selected={endDate}
                   onSelect={(date) => date && setEndDate(date)}
-                  initialFocus
+                  autoFocus
                 />
               </PopoverContent>
             </Popover>

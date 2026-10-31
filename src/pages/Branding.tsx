@@ -303,7 +303,7 @@ export default function Branding() {
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}><ArrowLeft className="h-5 w-5" /></Button>
-            <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white"><Zap className="w-5 h-5" /></div>
+            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-primary to-primary/80 flex items-center justify-center text-white"><Zap className="w-5 h-5" /></div>
             <div>
               <h1 className="text-lg font-bold">Marca Branca</h1>
               <p className="text-xs text-muted-foreground">{mode === "super_admin" ? "White label global" : "Personalize sua plataforma"}</p>

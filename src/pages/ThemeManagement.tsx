@@ -345,7 +345,7 @@ export default function ThemeManagement() {
         {seasonalActive && seasonalActive.length > 0 && (
           <Card className="border-yellow-500/30 bg-yellow-500/5">
             <CardContent className="flex items-center gap-3 py-3">
-              <AlertTriangle className="h-5 w-5 text-yellow-500 flex-shrink-0" />
+              <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0" />
               <p className="text-sm">
                 {seasonalActive.length === 1 ? `O tema "${seasonalActive[0].name}" está no período sazonal mas não está ativo.` : `${seasonalActive.length} temas sazonais estão no período mas não estão ativos.`}
               </p>

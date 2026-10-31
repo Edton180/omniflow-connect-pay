@@ -14,7 +14,7 @@ const Hero = () => {
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-5xl mx-auto text-center">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-card/80 backdrop-blur-sm border border-primary/20 mb-8 animate-fade-in">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-card/80 backdrop-blur-xs border border-primary/20 mb-8 animate-fade-in">
             <Zap className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">Plataforma Omnicanal Completa</span>
           </div>
@@ -46,7 +46,7 @@ const Hero = () => {
 
           {/* Feature cards */}
           <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto animate-fade-in">
-            <div className="p-6 rounded-2xl gradient-card backdrop-blur-sm border border-border/50 hover:shadow-lg transition-all hover:scale-105">
+            <div className="p-6 rounded-2xl gradient-card backdrop-blur-xs border border-border/50 hover:shadow-lg transition-all hover:scale-105">
               <MessageSquare className="w-10 h-10 text-primary mb-4 mx-auto" />
               <h3 className="font-semibold mb-2">Multi-Canal</h3>
               <p className="text-sm text-muted-foreground">
@@ -54,7 +54,7 @@ const Hero = () => {
               </p>
             </div>
             
-            <div className="p-6 rounded-2xl gradient-card backdrop-blur-sm border border-border/50 hover:shadow-lg transition-all hover:scale-105">
+            <div className="p-6 rounded-2xl gradient-card backdrop-blur-xs border border-border/50 hover:shadow-lg transition-all hover:scale-105">
               <Zap className="w-10 h-10 text-secondary mb-4 mx-auto" />
               <h3 className="font-semibold mb-2">Automação Visual</h3>
               <p className="text-sm text-muted-foreground">
@@ -62,7 +62,7 @@ const Hero = () => {
               </p>
             </div>
             
-            <div className="p-6 rounded-2xl gradient-card backdrop-blur-sm border border-border/50 hover:shadow-lg transition-all hover:scale-105">
+            <div className="p-6 rounded-2xl gradient-card backdrop-blur-xs border border-border/50 hover:shadow-lg transition-all hover:scale-105">
               <BarChart3 className="w-10 h-10 text-accent mb-4 mx-auto" />
               <h3 className="font-semibold mb-2">Análises Profundas</h3>
               <p className="text-sm text-muted-foreground">

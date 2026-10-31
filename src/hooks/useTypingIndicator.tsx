@@ -15,7 +15,7 @@ export function useTypingIndicator({
 }: UseTypingIndicatorProps) {
   const { user } = useAuth();
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const sendTypingIndicator = useCallback(async () => {
     if (!user?.id || !tenantId) return;

@@ -335,10 +335,10 @@ export default function EvaluationRanking() {
                         <div
                           className={`absolute -top-2 -left-2 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-lg ${
                             index === 0
-                              ? 'bg-gradient-to-br from-yellow-400 to-yellow-600 text-white'
+                              ? 'bg-linear-to-br from-yellow-400 to-yellow-600 text-white'
                               : index === 1
-                              ? 'bg-gradient-to-br from-gray-300 to-gray-500 text-white'
-                              : 'bg-gradient-to-br from-orange-400 to-orange-600 text-white'
+                              ? 'bg-linear-to-br from-gray-300 to-gray-500 text-white'
+                              : 'bg-linear-to-br from-orange-400 to-orange-600 text-white'
                           }`}
                         >
                           {index + 1}

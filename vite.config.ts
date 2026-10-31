@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 // A interface é compilada para public/build e servida pelo Laravel.
@@ -22,7 +23,7 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     manifest: true,
   },
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -181,7 +181,7 @@ export default function SalesFunnel() {
             const stageOpps = opportunities.filter((o: any) => o.stage_id === stage.id);
             const stageTotal = stageOpps.reduce((s: number, o: any) => s + (Number(o.value) || 0), 0);
             return (
-              <div key={stage.id} className="flex-shrink-0 w-72">
+              <div key={stage.id} className="shrink-0 w-72">
                 <div className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between" style={{ backgroundColor: stage.color }}>
                   <span>{stage.name} ({stageOpps.length})</span>
                   <span className="text-xs opacity-80">R$ {stageTotal.toFixed(0)}</span>

@@ -391,7 +391,7 @@ export default function CRM() {
                       {stage.count > 0 && <span>{stage.count}</span>}
                     </div>
                     {i < pipelineMetrics.conversionFunnel.length - 1 && (
-                      <ArrowRight className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                      <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
                     )}
                   </div>
                 ))}
@@ -446,7 +446,7 @@ export default function CRM() {
             return (
               <div
                 key={col.id}
-                className={`flex-shrink-0 w-72 transition-transform duration-150 ${isDragOver ? "scale-[1.02]" : ""}`}
+                className={`shrink-0 w-72 transition-transform duration-150 ${isDragOver ? "scale-[1.02]" : ""}`}
                 onDragOver={(e) => handleDragOver(e, col.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={() => handleDrop(col.id)}
@@ -555,7 +555,7 @@ export default function CRM() {
             <div className="space-y-3">
               {columns.map((col: any, idx: number) => (
                 <div key={col.id} className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
-                  <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: col.color }} />
+                  <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: col.color }} />
                   <span className="flex-1 text-sm font-medium">{col.name}</span>
                   <Badge variant="outline" className="text-[10px]">
                     {leads.filter((l: any) => l.column_id === col.id).length} leads

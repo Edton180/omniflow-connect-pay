@@ -173,7 +173,7 @@ export default function SupportHub() {
         <Card className="overflow-hidden border-primary/20">
           <div className="flex flex-col sm:flex-row">
             <div className="flex-1 p-6 flex flex-col sm:flex-row items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-primary to-primary/60 flex items-center justify-center shrink-0">
                 <MessageCircle className="h-7 w-7 text-primary-foreground" />
               </div>
               <div className="text-center sm:text-left flex-1">
@@ -186,7 +186,7 @@ export default function SupportHub() {
                 </Button>
               )}
             </div>
-            <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
+            <div className="w-full sm:w-48 bg-linear-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
               <div className="text-center">
                 <Video className="h-8 w-8 text-primary mx-auto mb-1" />
                 <p className="text-xs text-muted-foreground font-medium">{tutorials.length} tutoriais</p>
@@ -261,7 +261,7 @@ export default function SupportHub() {
                       )}
                     </div>
                   ) : (
-                    <div className="aspect-video bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center">
+                    <div className="aspect-video bg-linear-to-br from-muted to-muted/50 flex items-center justify-center">
                       <BookOpen className="h-12 w-12 text-muted-foreground/50" />
                     </div>
                   )}
@@ -372,5 +372,5 @@ function SupportWebchatInjector({ script, visible }: { script: string; visible: 
     };
   }, [script]);
 
-  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto', display: visible ? 'block' : 'none' }} />;
+  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-9999" style={{ pointerEvents: 'auto', display: visible ? 'block' : 'none' }} />;
 }

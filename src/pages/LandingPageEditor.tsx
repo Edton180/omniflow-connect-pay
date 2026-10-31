@@ -397,8 +397,8 @@ export default function LandingPageEditor() {
 
       <div className="flex-1">
         {showPreview ? (
-          <ResizablePanelGroup direction="horizontal" className="h-[calc(100vh-57px)]">
-            <ResizablePanel defaultSize={50} minSize={30}>
+          <ResizablePanelGroup orientation="horizontal" className="h-[calc(100vh-57px)]">
+            <ResizablePanel defaultSize="50" minSize="30">
               <ScrollArea className="h-full">
                 <div className="p-4">
                   <Tabs defaultValue="content">
@@ -644,7 +644,7 @@ export default function LandingPageEditor() {
                                 }}
                               />
                               {banner.image_url && (
-                                <div className="rounded-lg overflow-hidden border aspect-[3/1]">
+                                <div className="rounded-lg overflow-hidden border aspect-3/1">
                                   <img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" />
                                 </div>
                               )}
@@ -674,7 +674,7 @@ export default function LandingPageEditor() {
                             <select
                               value={supportChatMode}
                               onChange={(e) => setSupportChatMode(e.target.value)}
-                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <option value="direct">Chat Direto — Abre conversa com Super Admin</option>
                               <option value="webchat">Webchat Customizado — Usa código injetado</option>
@@ -826,7 +826,7 @@ export default function LandingPageEditor() {
               </ScrollArea>
             </ResizablePanel>
             <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={50} minSize={30}>
+            <ResizablePanel defaultSize="50" minSize="30">
               <LandingPreview formData={formData} banners={banners} showSupportChat={showSupportChat} supportChatMode={supportChatMode} bannerRotationSpeed={bannerRotationSpeed} />
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -986,7 +986,7 @@ export default function LandingPageEditor() {
                           </div>
                           <Input placeholder="Título do banner" value={banner.title} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], title: e.target.value }; setBanners(u); }} />
                           <Input placeholder="Link (URL de destino)" value={banner.link} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], link: e.target.value }; setBanners(u); }} />
-                          {banner.image_url && <div className="rounded-lg overflow-hidden border aspect-[3/1]"><img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" /></div>}
+                          {banner.image_url && <div className="rounded-lg overflow-hidden border aspect-3/1"><img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" /></div>}
                         </div>
                       ))}
                     </CardContent>

@@ -41,7 +41,7 @@ export const ContactList = () => {
   const fetchContacts = async () => {
     setLoading(true);
     try {
-      let query = db
+      const query = db
         .from("contacts")
         .select("*")
         .order("name");

@@ -12,7 +12,7 @@
 #                    mesma rede interna. A GLOBAL_API_KEY é gerada uma vez e
 #                    gravada nos dois .env; o webhook da Evolution Go é
 #                    registrado na rota interna do Laravel.
-#   vps              OmniFlow direto no servidor (PHP 8.3 + Nginx + MySQL),
+#   vps              OmniFlow direto no servidor (PHP 8.5 + Nginx + MySQL),
 #                    worker no systemd e agendador no cron. A Evolution Go
 #                    sobe em Docker ao lado (desligue com --sem-evolution-go).
 #
@@ -313,7 +313,7 @@ install_docker_mode() {
 # MODO VPS (sem Docker para o OmniFlow)
 # =============================================================================
 install_vps_mode() {
-  local php=8.3
+  local php=8.5
   info "Instalando PHP ${php}, Nginx, MySQL, Composer e Node.js"
   apt-get update -qq
   apt_install software-properties-common ca-certificates curl gnupg unzip git lsb-release cron
@@ -334,7 +334,7 @@ install_vps_mode() {
     curl -fsSL https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer >/dev/null
   fi
   if [[ ! -f "${ROOT}/public/build/manifest.json" ]] && ! command -v npm >/dev/null 2>&1; then
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
     apt_install nodejs
   fi
   ok "PHP $(php -r 'echo PHP_VERSION;'), Nginx, MySQL e Composer"

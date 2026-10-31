@@ -203,9 +203,9 @@ export default function AppointmentsCalendar() {
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
-          <Card className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold">{appointments.length}</div><div className="text-xs text-muted-foreground">{t("calendar.appointments")}</div></CardContent></Card>
-          <Card className="bg-gradient-to-br from-blue-500/5 to-blue-500/10 border-blue-500/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{appointments.filter((a: any) => a.status === "scheduled").length}</div><div className="text-xs text-muted-foreground">{t("calendar.scheduled")}</div></CardContent></Card>
-          <Card className="bg-gradient-to-br from-green-500/5 to-green-500/10 border-green-500/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-green-600 dark:text-green-400">{appointments.filter((a: any) => a.status === "completed").length}</div><div className="text-xs text-muted-foreground">{t("calendar.completedCount")}</div></CardContent></Card>
+          <Card className="bg-linear-to-br from-primary/5 to-primary/10 border-primary/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold">{appointments.length}</div><div className="text-xs text-muted-foreground">{t("calendar.appointments")}</div></CardContent></Card>
+          <Card className="bg-linear-to-br from-blue-500/5 to-blue-500/10 border-blue-500/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{appointments.filter((a: any) => a.status === "scheduled").length}</div><div className="text-xs text-muted-foreground">{t("calendar.scheduled")}</div></CardContent></Card>
+          <Card className="bg-linear-to-br from-green-500/5 to-green-500/10 border-green-500/20"><CardContent className="p-4 text-center"><div className="text-2xl font-bold text-green-600 dark:text-green-400">{appointments.filter((a: any) => a.status === "completed").length}</div><div className="text-xs text-muted-foreground">{t("calendar.completedCount")}</div></CardContent></Card>
         </div>
 
         {isLoading ? (
