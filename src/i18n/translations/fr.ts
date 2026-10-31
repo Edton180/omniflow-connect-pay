@@ -260,6 +260,7 @@ export const fr = {
     allTickets: 'Tous les tickets',
     allCRM: 'Tous les leads CRM',
     globalAI: 'Config IA globale',
+    evolutionGo: 'Evolution Go',
     payments: 'Paiements',
     proofs: 'Preuves',
     webhooksDashboard: 'Tableau de bord Webhooks',

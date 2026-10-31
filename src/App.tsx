@@ -67,6 +67,7 @@ import ExportReports from "./pages/ExportReports";
 import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminAIConfig from "./pages/SuperAdminAIConfig";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
+import SuperAdminEvolutionGo from "./pages/SuperAdminEvolutionGo";
 import ServiceOrders from "./pages/ServiceOrders";
 import SalesFunnel from "./pages/SalesFunnel";
 import AppointmentsCalendar from "./pages/AppointmentsCalendar";
@@ -141,6 +142,7 @@ const App = () => (
             <Route path="/admin/invoices" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminInvoices /></AuthGuard>} />
             <Route path="/admin/ai-config" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminAIConfig /></AuthGuard>} />
             <Route path="/admin/backup" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminBackup /></AuthGuard>} />
+            <Route path="/admin/evolution-go" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminEvolutionGo /></AuthGuard>} />
             <Route path="/tenant/settings" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><TenantSettings /></AuthGuard>} />
             <Route path="/tenant/invoices" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><Invoices /></AuthGuard>} />
             <Route path="/crm" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />

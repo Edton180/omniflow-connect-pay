@@ -302,6 +302,7 @@ export const zhCN = {
     allTickets: '所有工单',
     allCRM: '所有CRM线索',
     globalAI: '全局AI配置',
+    evolutionGo: 'Evolution Go',
     payments: '支付',
     proofs: '凭证',
     webhooksDashboard: 'Webhooks仪表板',

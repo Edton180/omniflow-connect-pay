@@ -200,6 +200,7 @@ export const tr = {
     allTickets: 'Tüm Biletler',
     allCRM: 'Tüm CRM Potansiyelleri',
     globalAI: 'Global AI Ayarları',
+    evolutionGo: 'Evolution Go',
     payments: 'Ödemeler',
     proofs: 'Kanıtlar',
     webhooksDashboard: 'Webhook Paneli',

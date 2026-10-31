@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MessageCircle, Instagram, Facebook, Globe, Settings, CheckCircle, XCircle, Mail, Send, Trash2, Copy, Plus, Loader2, RefreshCw } from "lucide-react";
+import { MessageCircle, Instagram, Facebook, Globe, Settings, CheckCircle, XCircle, Mail, Send, Trash2, Copy, Plus, Loader2, RefreshCw, QrCode } from "lucide-react";
+import { evolutionGo, connectionLabel } from "./evolution-go/evolutionGo";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +23,7 @@ interface ChannelCardProps {
     tenant_id: string;
   };
   onDelete?: () => void;
+  onConnect?: () => void;
 }
 
 const getIcon = (type: string) => {
@@ -29,6 +31,7 @@ const getIcon = (type: string) => {
     whatsapp: MessageCircle,
     waba: MessageCircle,
     evolution: MessageCircle,
+    evolution_go: MessageCircle,
     twilio: MessageCircle,
     email: Mail,
     telegram: Send,
@@ -44,6 +47,7 @@ const getColor = (type: string) => {
     whatsapp: "bg-green-500",
     waba: "bg-green-500",
     evolution: "bg-emerald-500",
+    evolution_go: "bg-emerald-600",
     twilio: "bg-red-500",
     email: "bg-red-500",
     telegram: "bg-blue-400",
@@ -54,7 +58,7 @@ const getColor = (type: string) => {
   return colors[type] || "bg-gray-500";
 };
 
-export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
+export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) => {
   const Icon = getIcon(channel.type);
   const colorClass = getColor(channel.type);
   const { toast } = useToast();
@@ -94,6 +98,25 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
   // Função para testar conexão do canal
   const testConnection = async () => {
     setTesting(true);
+    if (channel.type === "evolution_go") {
+      // Status real consultado na Evolution Go pelo backend
+      try {
+        const { channel: updated } = await evolutionGo.status(channel.id);
+        const ok = updated.config.connection_state === "open";
+        setConnectionStatus(ok ? "connected" : "failed");
+        toast({
+          title: ok ? "Conexão OK" : "WhatsApp desconectado",
+          description: ok ? `Número ${updated.config.phone ? "+" + updated.config.phone : ""} conectado` : connectionLabel(updated.config.connection_state).label,
+          variant: ok ? "default" : "destructive",
+        });
+      } catch (error: any) {
+        setConnectionStatus("failed");
+        toast({ title: "Erro ao consultar a Evolution Go", description: error.message, variant: "destructive" });
+      } finally {
+        setTesting(false);
+      }
+      return;
+    }
     try {
       // Buscar config do canal
       const { data: channelData } = await supabase
@@ -379,6 +402,12 @@ export const ChannelCard = ({ channel, onDelete }: ChannelCardProps) => {
             <Settings className="mr-2 h-4 w-4" />
             Configurações
           </Button>
+          {onConnect && (
+            <Button variant="default" className="flex-1" onClick={onConnect}>
+              <QrCode className="mr-2 h-4 w-4" />
+              {channel.connected ? "Conexão" : "Conectar"}
+            </Button>
+          )}
           {channel.type === "webchat" && (
             <Button
               variant="outline"

@@ -200,6 +200,7 @@ export const hi = {
     allTickets: 'सभी टिकट',
     allCRM: 'सभी CRM लीड',
     globalAI: 'वैश्विक AI कॉन्फ़िग',
+    evolutionGo: 'Evolution Go',
     payments: 'भुगतान',
     proofs: 'प्रमाण',
     webhooksDashboard: 'Webhooks डैशबोर्ड',

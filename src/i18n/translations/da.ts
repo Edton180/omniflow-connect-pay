@@ -200,6 +200,7 @@ export const da = {
     allTickets: 'Alle Sager',
     allCRM: 'Alle CRM Leads',
     globalAI: 'Global AI Config',
+    evolutionGo: 'Evolution Go',
     payments: 'Betalinger',
     proofs: 'Beviser',
     webhooksDashboard: 'Webhook Panel',

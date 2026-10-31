@@ -200,6 +200,7 @@ export const el = {
     allTickets: 'Όλα τα Αιτήματα',
     allCRM: 'Όλα τα CRM Leads',
     globalAI: 'Καθολική διαμόρφωση AI',
+    evolutionGo: 'Evolution Go',
     payments: 'Πληρωμές',
     proofs: 'Αποδείξεις',
     webhooksDashboard: 'Πίνακας Webhook',

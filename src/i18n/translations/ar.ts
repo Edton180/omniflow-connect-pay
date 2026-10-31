@@ -194,6 +194,7 @@ export const ar = {
     allTickets: 'جميع التذاكر',
     allCRM: 'جميع عملاء CRM',
     globalAI: 'إعدادات AI العامة',
+    evolutionGo: 'Evolution Go',
     payments: 'المدفوعات',
     proofs: 'الإثباتات',
     webhooksDashboard: 'لوحة الويب هوك',

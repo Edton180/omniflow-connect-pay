@@ -23,6 +23,14 @@ interface; as dependências delas seguem as próprias licenças, listadas em `pa
 | SheetJS (xlsx) | importação e exportação de planilhas | Apache-2.0 |
 | Supabase JS | cliente do banco de dados, autenticação e arquivos | MIT |
 
+## Serviços embutidos
+
+| Componente | Uso no sistema | Licença |
+|---|---|---|
+| Evolution Go (Evolution Foundation) | API de WhatsApp instalada junto com o OmniFlow (`infra/evolution-go`). A imagem oficial ou o código-fonte oficial são usados sem alterações; a documentação oficial está copiada em `docs/evolution-go/oficial/` com `LICENSE` e `NOTICE` originais. "Evolution Go" e "Evolution Foundation" são marcas da Evolution Foundation, citadas apenas para indicar compatibilidade. | Apache-2.0 |
+| PostgreSQL | banco interno da Evolution Go (contêiner oficial `postgres`) | PostgreSQL License |
+| Laravel | backend do OmniFlow | MIT |
+
 ## Todas as dependências diretas
 
 | Pacote | Versão | Licença |

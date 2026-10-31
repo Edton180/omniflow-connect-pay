@@ -200,6 +200,7 @@ export const nl = {
     allTickets: 'Alle Tickets',
     allCRM: 'Alle CRM Leads',
     globalAI: 'Globale AI Config',
+    evolutionGo: 'Evolution Go',
     payments: 'Betalingen',
     proofs: 'Bewijsstukken',
     webhooksDashboard: 'Webhook Dashboard',

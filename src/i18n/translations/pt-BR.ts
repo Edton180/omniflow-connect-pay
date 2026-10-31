@@ -317,6 +317,7 @@ export const ptBR = {
     allTickets: 'Todos Tickets',
     allCRM: 'Todos Leads CRM',
     globalAI: 'Config. IA Global',
+    evolutionGo: 'Evolution Go',
     payments: 'Pagamentos',
     proofs: 'Comprovantes',
     webhooksDashboard: 'Webhooks Dashboard',

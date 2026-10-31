@@ -194,6 +194,7 @@ export const ru = {
     allTickets: 'Все заявки',
     allCRM: 'Все CRM-лиды',
     globalAI: 'Глобальная конфиг ИИ',
+    evolutionGo: 'Evolution Go',
     payments: 'Платежи',
     proofs: 'Подтверждения',
     webhooksDashboard: 'Дашборд Webhooks',

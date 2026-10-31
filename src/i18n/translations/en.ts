@@ -302,6 +302,7 @@ export const en = {
     allTickets: 'All Tickets',
     allCRM: 'All CRM Leads',
     globalAI: 'Global AI Config',
+    evolutionGo: 'Evolution Go',
     payments: 'Payments',
     proofs: 'Proofs',
     webhooksDashboard: 'Webhooks Dashboard',

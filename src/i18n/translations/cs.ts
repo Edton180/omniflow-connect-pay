@@ -200,6 +200,7 @@ export const cs = {
     allTickets: 'Všechny tikety',
     allCRM: 'Všechny CRM leady',
     globalAI: 'Globální AI konfig',
+    evolutionGo: 'Evolution Go',
     payments: 'Platby',
     proofs: 'Důkazy',
     webhooksDashboard: 'Webhook panel',

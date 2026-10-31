@@ -1,0 +1,95 @@
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ *
+ * Ações da Evolution Go nas telas (backend: app/Http/Controllers/Channels/EvolutionGoController.php).
+ */
+import { api } from "@/lib/api";
+
+export type EvolutionGoChannel = {
+  id: string;
+  name: string;
+  status: string;
+  tenant_id: string;
+  config: {
+    server?: "local" | "custom";
+    server_url?: string | null;
+    instance_name?: string;
+    instance_id?: string | null;
+    connection_state?: string;
+    phone?: string | null;
+    profile_name?: string | null;
+    qr_code?: string | null;
+    qr_updated_at?: string;
+    disconnect_reason?: string | null;
+    webhook_configured_at?: string;
+    last_status_at?: string;
+  };
+  has_instance_token?: boolean;
+  has_api_key?: boolean;
+};
+
+const base = (id: string) => `/channels/${id}/evolution-go`;
+
+export const evolutionGo = {
+  configure: (id: string, body: { server: "local" | "custom"; server_url?: string; api_key?: string; instance_name?: string }) =>
+    api<{ channel: EvolutionGoChannel }>(base(id), { method: "PUT", body }),
+  connect: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/connect`, { method: "POST" }),
+  qr: (id: string) =>
+    api<{ connected: boolean; qrcode: string | null; code: string | null; passkey: { stage: string; open_url: string; code: string } | null; channel: EvolutionGoChannel }>(
+      `${base(id)}/qr`,
+    ),
+  pair: (id: string, phone: string) => api<{ code: string; channel: EvolutionGoChannel }>(`${base(id)}/pair`, { method: "POST", body: { phone } }),
+  status: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/status`),
+  reconnect: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/reconnect`, { method: "POST" }),
+  disconnect: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/disconnect`, { method: "POST" }),
+  logout: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/logout`, { method: "POST" }),
+  deleteInstance: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/instance`, { method: "DELETE" }),
+  syncWebhook: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/webhook`, { method: "POST" }),
+  test: (id: string, to: string, message?: string) =>
+    api<{ sent: boolean; message_id: string | null }>(`${base(id)}/test`, { method: "POST", body: { to, message } }),
+
+  // painel do super admin
+  server: () => api<EvolutionGoServerInfo>("/evolution-go/server"),
+  provision: () => api<{ status: string; message: string }>("/evolution-go/provision", { method: "POST" }),
+  registerLicense: () => api<{ status: string; register_url: string | null }>("/evolution-go/license/register", { method: "POST" }),
+};
+
+export type EvolutionGoServerInfo = {
+  enabled: boolean;
+  url: string;
+  has_api_key: boolean;
+  webhook_base_url: string;
+  online: boolean;
+  license: { status: string; instance_id: string | null } | null;
+  pinned_version: string | null;
+  provisioning: { status: string; message: string; ran_at?: string; instance?: string; connection_state?: string } | null;
+  auto_provision: boolean;
+  channels: Array<{ id: string; name: string; tenant_id: string; status: string; instance: string | null; phone: string | null; connection_state: string | null }>;
+};
+
+export const connectionLabel = (state?: string | null): { label: string; tone: "ok" | "warn" | "off" | "error" } => {
+  switch (state) {
+    case "open":
+      return { label: "Conectado", tone: "ok" };
+    case "qr":
+      return { label: "Aguardando leitura do QR Code", tone: "warn" };
+    case "pairing":
+      return { label: "Aguardando código de pareamento", tone: "warn" };
+    case "reconnecting":
+      return { label: "Reconectando", tone: "warn" };
+    case "qr_timeout":
+      return { label: "QR Code expirou", tone: "off" };
+    case "logged_out":
+      return { label: "Sessão encerrada no celular", tone: "off" };
+    case "banned":
+      return { label: "Número bloqueado temporariamente", tone: "error" };
+    case "failed":
+      return { label: "Falha na conexão", tone: "error" };
+    case "not_created":
+    case undefined:
+    case null:
+      return { label: "Instância ainda não criada", tone: "off" };
+    default:
+      return { label: "Desconectado", tone: "off" };
+  }
+};

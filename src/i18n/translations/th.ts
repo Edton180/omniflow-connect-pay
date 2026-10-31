@@ -200,6 +200,7 @@ export const th = {
     allTickets: 'ตั๋วทั้งหมด',
     allCRM: 'CRM Leads ทั้งหมด',
     globalAI: 'การกำหนดค่า AI ทั่วโลก',
+    evolutionGo: 'Evolution Go',
     payments: 'การชำระเงิน',
     proofs: 'หลักฐาน',
     webhooksDashboard: 'แผง Webhook',

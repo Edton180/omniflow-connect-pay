@@ -200,6 +200,7 @@ export const fi = {
     allTickets: 'Kaikki Tiketit',
     allCRM: 'Kaikki CRM Liidit',
     globalAI: 'Globaali AI Config',
+    evolutionGo: 'Evolution Go',
     payments: 'Maksut',
     proofs: 'Todisteet',
     webhooksDashboard: 'Webhook Paneeli',

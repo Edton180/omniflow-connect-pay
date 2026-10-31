@@ -200,6 +200,7 @@ export const he = {
     allTickets: 'כל הפניות',
     allCRM: 'כל CRM Leads',
     globalAI: 'הגדרות AI גלובליות',
+    evolutionGo: 'Evolution Go',
     payments: 'תשלומים',
     proofs: 'הוכחות',
     webhooksDashboard: 'פאנל Webhook',

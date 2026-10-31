@@ -260,6 +260,7 @@ export const de = {
     allTickets: 'Alle Tickets',
     allCRM: 'Alle CRM-Leads',
     globalAI: 'Globale KI-Konfig',
+    evolutionGo: 'Evolution Go',
     payments: 'Zahlungen',
     proofs: 'Nachweise',
     webhooksDashboard: 'Webhooks-Dashboard',

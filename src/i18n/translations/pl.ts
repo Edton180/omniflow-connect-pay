@@ -200,6 +200,7 @@ export const pl = {
     allTickets: 'Wszystkie Zgłoszenia',
     allCRM: 'Wszystkie CRM Leads',
     globalAI: 'Globalna konfiguracja AI',
+    evolutionGo: 'Evolution Go',
     payments: 'Płatności',
     proofs: 'Dowody',
     webhooksDashboard: 'Panel Webhook',

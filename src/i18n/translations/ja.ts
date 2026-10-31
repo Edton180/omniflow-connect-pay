@@ -260,6 +260,7 @@ export const ja = {
     allTickets: 'すべてのチケット',
     allCRM: 'すべてのCRMリード',
     globalAI: 'グローバルAI設定',
+    evolutionGo: 'Evolution Go',
     payments: '支払い',
     proofs: '証明',
     webhooksDashboard: 'Webhooksダッシュボード',

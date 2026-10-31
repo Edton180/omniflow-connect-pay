@@ -200,6 +200,7 @@ export const sv = {
     allTickets: 'Alla Ärenden',
     allCRM: 'Alla CRM Leads',
     globalAI: 'Global AI Config',
+    evolutionGo: 'Evolution Go',
     payments: 'Betalningar',
     proofs: 'Bevis',
     webhooksDashboard: 'Webhook Panel',

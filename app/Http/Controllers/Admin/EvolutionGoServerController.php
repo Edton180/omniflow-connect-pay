@@ -90,16 +90,16 @@ class EvolutionGoServerController extends Controller
         $this->authorizeSuperAdmin();
         $code = (string) $request->query('code', '');
         if ($code === '') {
-            return redirect('/super-admin/evolution-go?license=missing_code');
+            return redirect('/admin/evolution-go?license=missing_code');
         }
         try {
             EvolutionGoClient::fromConfig()->activateLicense($code);
         } catch (EvolutionGoException $e) {
-            return redirect('/super-admin/evolution-go?license=error&message='.rawurlencode($e->friendly()));
+            return redirect('/admin/evolution-go?license=error&message='.rawurlencode($e->friendly()));
         }
         $provisioner->run();
 
-        return redirect('/super-admin/evolution-go?license=active');
+        return redirect('/admin/evolution-go?license=active');
     }
 
     private function authorizeSuperAdmin(): void

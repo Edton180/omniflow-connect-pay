@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Versão do OmniFlow e fuso usado no horário de atendimento dos canais
+    'version' => '10.2.0',
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'America/Sao_Paulo'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

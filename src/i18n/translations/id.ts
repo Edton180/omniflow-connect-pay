@@ -200,6 +200,7 @@ export const id = {
     allTickets: 'Semua Tiket',
     allCRM: 'Semua CRM Leads',
     globalAI: 'Konfigurasi AI global',
+    evolutionGo: 'Evolution Go',
     payments: 'Pembayaran',
     proofs: 'Bukti',
     webhooksDashboard: 'Panel Webhook',

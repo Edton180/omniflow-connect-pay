@@ -194,6 +194,7 @@ export const ptPT = {
     allTickets: 'Todos Tickets',
     allCRM: 'Todos Leads CRM',
     globalAI: 'Config. IA Global',
+    evolutionGo: 'Evolution Go',
     payments: 'Pagamentos',
     proofs: 'Comprovativos',
     webhooksDashboard: 'Webhooks Dashboard',
