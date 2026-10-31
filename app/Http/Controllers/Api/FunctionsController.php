@@ -32,6 +32,7 @@ class FunctionsController extends Controller
         'system-health' => Functions\SystemHealth::class,
         'server-info' => Functions\ServerInfo::class,
         'system-domain' => Functions\SystemDomain::class,
+        'app-settings' => Functions\AppSettings::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,
@@ -59,6 +60,7 @@ class FunctionsController extends Controller
         'test-ai-provider' => Functions\AiFunctions::class,
         'ai-suggestions' => Functions\AiFunctions::class,
         'ai-chatbot' => Functions\AiFunctions::class,
+        'ai-stats' => Functions\AiFunctions::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
 
         // Pagamentos

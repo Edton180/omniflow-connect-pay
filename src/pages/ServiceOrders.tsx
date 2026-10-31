@@ -1040,7 +1040,7 @@ export default function ServiceOrders() {
                 {editingOrder && (
                   <div className="grid grid-cols-3 gap-1">
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>Recibo</Button>
-                    <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Cupom</Button>
+                    <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Comprovante</Button>
                     <Button variant="destructive" size="sm" className="text-xs" onClick={async () => {
                       if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
                         toast({ title: "Sem permissão", variant: "destructive" }); return;

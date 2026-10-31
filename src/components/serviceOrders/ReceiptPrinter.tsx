@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Printer } from "lucide-react";
 import { format } from "date-fns";
-import QRCode from "react-qr-code";
 
 interface ReceiptPrinterProps {
   open: boolean;
@@ -27,12 +26,6 @@ const PAY_LABELS: Record<string, { label: string; code: string }> = {
   payment_link: { label: "Link de Pagamento", code: "99" },
 };
 
-function generateFakeAccessKey() {
-  const parts: string[] = [];
-  for (let i = 0; i < 11; i++) parts.push(String(Math.floor(1000 + Math.random() * 9000)));
-  return parts.join(" ");
-}
-
 export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fiscalConfig, type, payments = [] }: ReceiptPrinterProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
@@ -41,7 +34,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
     if (!content) return;
     const win = window.open("", "", "width=420,height=800");
     if (!win) return;
-    win.document.write(`<html><head><title>${type === "cupom" ? "NFC-e" : "Recibo"}</title>
+    win.document.write(`<html><head><title>${type === "cupom" ? "Comprovante de venda" : "Recibo"}</title>
       <style>
         @page { margin: 0; size: 80mm auto; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -80,28 +73,24 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
   const change = orderPayments.some((p: any) => p.method === "cash") ? Math.max(0, totalPaid - finalTotal) : 0;
   const endereco = fiscalConfig?.endereco as any;
   const logoUrl = tenant?.logo_url;
-  const accessKey = generateFakeAccessKey();
   const now = new Date();
-  const taxFederal = finalTotal * 0.32;
-  const taxEstadual = finalTotal * 0.12;
-  const taxMunicipal = finalTotal * 0.05;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{type === "cupom" ? "Cupom Fiscal (NFC-e)" : "Recibo Não Fiscal"}</DialogTitle>
+          <DialogTitle>{type === "cupom" ? "Comprovante de venda (não fiscal)" : "Recibo Não Fiscal"}</DialogTitle>
         </DialogHeader>
 
         <div ref={printRef} className="font-mono text-[11px] leading-tight p-4 bg-white text-black border rounded-lg">
           {type === "cupom" ? (
             <>
-              {/* ========== NFC-e FISCAL ========== */}
+              {/* ========== COMPROVANTE DE VENDA (NÃO FISCAL) ========== */}
               <div className="text-center">
                 {logoUrl && <div className="logo-area"><img src={logoUrl} alt="Logo" /></div>}
-                <h2 className="bold">{fiscalConfig?.razao_social || tenant?.name || "EMPRESA LTDA"}</h2>
+                <h2 className="bold">{fiscalConfig?.razao_social || tenant?.name}</h2>
                 {fiscalConfig?.nome_fantasia && <p className="bold">{fiscalConfig.nome_fantasia}</p>}
-                <p>CNPJ: {fiscalConfig?.cnpj || "00.000.000/0001-00"}</p>
+                {fiscalConfig?.cnpj && <p>CNPJ: {fiscalConfig.cnpj}</p>}
                 {fiscalConfig?.inscricao_estadual && <p>IE: {fiscalConfig.inscricao_estadual}</p>}
                 {endereco?.street && (
                   <p className="small">
@@ -112,20 +101,12 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
               </div>
 
               <div className="double" />
-              <p className="center bold small">DOCUMENTO AUXILIAR DA NOTA FISCAL<br />DE CONSUMIDOR ELETRÔNICA</p>
+              <p className="center bold small">COMPROVANTE DE VENDA<br />DOCUMENTO SEM VALOR FISCAL</p>
               <div className="dashed" />
 
               <p className="small">{order?.contacts?.name ? `CONSUMIDOR: ${order.contacts.name}` : "CONSUMIDOR NÃO IDENTIFICADO"}</p>
-              {order?.contacts?.phone && <p className="small">CPF/CNPJ: ___.___.___-__</p>}
 
               <div className="dashed" />
-
-              {/* Homologation warning */}
-              {fiscalConfig?.ambiente !== "producao" && (
-                <div className="center bold" style={{ background: "#ef4444", color: "#fff", padding: "4px 0", margin: "4px 0", fontSize: "12px" }}>
-                  ⚠ AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL ⚠
-                </div>
-              )}
 
               {/* Items table */}
               <table>
@@ -172,52 +153,17 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
 
               {/* Fiscal info */}
               <div className="center small">
-                <p>Série: {fiscalConfig?.serie_nfce || 1} | Nº: {String(fiscalConfig?.numero_nfce || 1).padStart(6, "0")}</p>
-                <p>Data Emissão: {format(now, "dd/MM/yyyy HH:mm:ss")}</p>
-                <p>Protocolo: {Math.floor(Math.random() * 9000000000 + 1000000000)}</p>
+                <p>Emissão: {format(now, "dd/MM/yyyy HH:mm:ss")}</p>
                 <p>OS #{order?.order_number || "---"}</p>
               </div>
 
               <div className="dashed" />
 
-              {/* Tax info - Lei 12.741 */}
-              <div className="center small">
-                <p className="bold">INFORMAÇÃO DOS TRIBUTOS TOTAIS INCIDENTES</p>
-                <p>(Lei Federal 12.741/2012)</p>
-                <table>
-                  <tbody>
-                    <tr><td>Federal</td><td className="right">R$ {taxFederal.toFixed(2)} ({((taxFederal / finalTotal) * 100).toFixed(1)}%)</td></tr>
-                    <tr><td>Estadual</td><td className="right">R$ {taxEstadual.toFixed(2)} ({((taxEstadual / finalTotal) * 100).toFixed(1)}%)</td></tr>
-                    <tr><td>Municipal</td><td className="right">R$ {taxMunicipal.toFixed(2)} ({((taxMunicipal / finalTotal) * 100).toFixed(1)}%)</td></tr>
-                  </tbody>
-                </table>
-                <p className="tiny">Fonte: IBPT</p>
-              </div>
-
-              <div className="dashed" />
-
-              {/* Access Key */}
-              <div className="center small">
-                <p className="bold">CHAVE DE ACESSO</p>
-                <p className="tiny" style={{ wordBreak: "break-all" }}>{accessKey}</p>
-              </div>
-
-              <div className="dashed" />
-
-              {/* QR Code */}
-              <div className="qr-container">
-                <QRCode value={`https://www.nfce.fazenda.gov.br/portal/consultarNFCe.aspx?chave=${accessKey.replace(/ /g, "")}`} size={100} />
-              </div>
-
-              <div className="dashed" />
-              <p className="center small bold">
-                {fiscalConfig?.ambiente === "producao" ? "DOCUMENTO FISCAL" : "SEM VALOR FISCAL\nAMBIENTE DE HOMOLOGAÇÃO"}
-              </p>
-              <p className="center tiny">Consulte pela chave de acesso em:</p>
-              <p className="center tiny bold">www.nfce.fazenda.gov.br</p>
+              <p className="center small bold">NÃO É DOCUMENTO FISCAL</p>
+              <p className="center tiny">Solicite a nota fiscal ao estabelecimento, se necessário.</p>
               <div className="dashed" />
               <p className="center small">Obrigado pela preferência!</p>
-              <p className="center tiny" style={{ color: "#999", marginTop: 4 }}>Software emissor: OmniFlow PDV v9.1</p>
+              <p className="center tiny" style={{ color: "#999", marginTop: 4 }}>Emitido pelo OmniFlow</p>
             </>
           ) : (
             <>

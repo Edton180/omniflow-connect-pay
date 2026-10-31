@@ -142,16 +142,6 @@ const Auth = () => {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <Button
-            onClick={() => window.location.href = '/force-logout'}
-            variant="outline"
-            className="w-full"
-          >
-            🔄 {t('auth.clearSession')}
-          </Button>
-        </div>
-
         <Card className="border-border/50 shadow-xl">
           <CardHeader>
             <CardTitle>{t('auth.welcome')}</CardTitle>

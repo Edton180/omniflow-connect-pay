@@ -518,7 +518,7 @@ export default function Branding() {
                     {formData.font_family && (
                       <div className="p-4 border rounded-lg space-y-2" style={{ fontFamily: formData.font_family }}>
                         <p className="text-lg font-bold">Título de Exemplo</p>
-                        <p className="text-sm">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore.</p>
+                        <p className="text-sm">Olá! Este é um exemplo de texto com a fonte e as cores escolhidas para a sua marca.</p>
                         <p className="text-xs text-muted-foreground">AaBbCcDdEeFfGg 0123456789 !@#$%</p>
                       </div>
                     )}

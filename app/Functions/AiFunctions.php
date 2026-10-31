@@ -29,6 +29,7 @@ class AiFunctions extends ServerFunction
         return match ($request->route('name')) {
             'test-ai-provider' => $this->test($request, $viewer),
             'ai-chatbot' => $this->chatbot($request, $viewer),
+            'ai-stats' => $this->stats($viewer),
             default => $this->suggest($request, $viewer),
         };
     }
@@ -106,5 +107,23 @@ class AiFunctions extends ServerFunction
         }
 
         return ['success' => true] + $this->assistant->chatbot($this->tenant($request, $viewer), $message, $request->input('channel'), $request->input('ticketId'));
+    }
+
+    /** Uso da IA nos últimos 30 dias (Super Admin › IA global). */
+    private function stats(Viewer $viewer): array
+    {
+        $this->requireSuperAdmin($viewer);
+        $q = \Illuminate\Support\Facades\DB::table('ai_usage_logs')->where('created_at', '>=', now()->utc()->subDays(30));
+        $row = (clone $q)->selectRaw('COUNT(*) total, SUM(success) ok, AVG(CASE WHEN success = 1 THEN duration_ms END) avg_ms')->first();
+        $byProvider = (clone $q)->selectRaw('provider, COUNT(*) total, SUM(success) ok')->groupBy('provider')->orderByDesc('total')->get();
+
+        return [
+            'success' => true,
+            'total' => (int) ($row->total ?? 0),
+            'successful' => (int) ($row->ok ?? 0),
+            'failed' => (int) ($row->total ?? 0) - (int) ($row->ok ?? 0),
+            'avg_response_ms' => (int) round((float) ($row->avg_ms ?? 0)),
+            'by_provider' => $byProvider,
+        ];
     }
 }

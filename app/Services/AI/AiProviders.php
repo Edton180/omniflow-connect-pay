@@ -69,9 +69,35 @@ class AiProviders
     }
 
     /** Envia o prompt e devolve o texto. */
+    /** Chama o provedor e registra uso (sucesso, tempo, erro) em ai_usage_logs. */
     public function call(string $provider, string $apiKey, ?string $model, string $system, string $user, int $maxTokens = 1000, float $temperature = 0.7, int $timeout = 30): string
     {
         $model = $model ?: (self::DEFAULT_MODELS[$provider] ?? null);
+        $start = hrtime(true);
+        $error = null;
+        try {
+            return $this->request($provider, $apiKey, $model, $system, $user, $maxTokens, $temperature, $timeout);
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+            throw $e;
+        } finally {
+            try {
+                \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
+                    'provider' => mb_substr($provider, 0, 40),
+                    'model' => $model ? mb_substr($model, 0, 120) : null,
+                    'success' => $error === null,
+                    'duration_ms' => (int) ((hrtime(true) - $start) / 1_000_000),
+                    'error' => $error ? mb_substr($error, 0, 500) : null,
+                    'created_at' => now()->utc(),
+                ]);
+            } catch (\Throwable) {
+                // o registro de uso nunca impede a resposta
+            }
+        }
+    }
+
+    private function request(string $provider, string $apiKey, ?string $model, string $system, string $user, int $maxTokens, float $temperature, int $timeout): string
+    {
         $http = Http::timeout($timeout)->connectTimeout(10)->acceptJson();
 
         try {

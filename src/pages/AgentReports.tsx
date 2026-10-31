@@ -301,7 +301,7 @@ export default function AgentReports() {
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-4 mb-4">
                         <Avatar className="h-12 w-12">
-                          <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.agent_id}`} />
+                          {agent.avatar_url && <AvatarImage src={agent.avatar_url} />}
                           <AvatarFallback>
                             {agent.full_name
                               .split(" ")

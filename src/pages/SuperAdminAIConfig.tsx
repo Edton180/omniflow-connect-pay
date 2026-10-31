@@ -32,13 +32,17 @@ export default function SuperAdminAIConfig() {
   useEffect(() => { setLocalConfig(config); }, [config]);
   useEffect(() => { loadStats(); }, []);
 
+  // Uso real dos últimos 30 dias (registrado a cada chamada aos provedores)
   const loadStats = async () => {
-    setAIStats({
-      totalRequests: Math.floor(Math.random() * 10000),
-      successfulRequests: Math.floor(Math.random() * 9000),
-      failedRequests: Math.floor(Math.random() * 100),
-      avgResponseTime: Math.floor(Math.random() * 500) + 200,
-    });
+    const { data } = await db.functions.invoke("ai-stats");
+    if (data?.success) {
+      setAIStats({
+        totalRequests: data.total,
+        successfulRequests: data.successful,
+        failedRequests: data.failed,
+        avgResponseTime: data.avg_response_ms,
+      });
+    }
   };
 
   const handleSaveConfig = async () => {
