@@ -15,7 +15,10 @@ use App\Http\Controllers\Api\RealtimeController;
 use App\Http\Controllers\Api\RpcController;
 use App\Http\Controllers\Api\StorageController;
 use App\Http\Controllers\Channels\EvolutionGoController;
+use App\Http\Controllers\Webhooks\ChannelWebhookController;
 use App\Http\Controllers\Webhooks\EvolutionWebhookController;
+use App\Http\Controllers\Webhooks\N8nController;
+use App\Http\Controllers\Webhooks\WebchatController;
 use Illuminate\Support\Facades\Route;
 
 // ------------------------------------------------------------------ webhooks
@@ -23,6 +26,20 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     Route::post('evolution-go', [EvolutionWebhookController::class, 'global']);
     Route::post('evolution-go/{channel}/{secret}', [EvolutionWebhookController::class, 'channel'])
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
+
+    // Automações do n8n (cabeçalho x-n8n-api-key)
+    Route::post('n8n', N8nController::class);
+
+    // WhatsApp oficial, Evolution API, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
+    Route::match(['get', 'post'], 'canais/{channel}/{secret}', ChannelWebhookController::class)
+        ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
+});
+
+// ------------------------------------------------------------------ chat do site (widget público)
+Route::prefix('webchat')->middleware('throttle:webhooks')->controller(WebchatController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::post('/', 'store');
+    Route::options('/', 'options');
 });
 
 // ------------------------------------------------------------------ sessão e dados

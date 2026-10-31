@@ -18,4 +18,10 @@ interface ChannelDriver
      * @param  string  $mediaType  image | video | audio | document
      */
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string;
+
+    /**
+     * Confere as credenciais no provedor e devolve dados da conta para a tela
+     * (ex.: nome do bot, número). Lança ChannelException quando não conectar.
+     */
+    public function test(array $channel): array;
 }

@@ -27,3 +27,6 @@ Schedule::command('evolution-go:reconnect')
 
 // Tempo real: limpa eventos antigos
 Schedule::command('realtime:prune')->everyTenMinutes();
+
+// Canais de e-mail: lê a caixa de entrada (IMAP)
+Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);

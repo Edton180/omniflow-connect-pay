@@ -6,6 +6,7 @@
 
 namespace App\Services\Channels;
 
+use App\Data\Schema;
 use App\Data\Store;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class InboundMessageService
     public function __construct(
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
+        private readonly EvaluationService $evaluations,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -39,6 +41,11 @@ class InboundMessageService
         // Mensagem que o próprio OmniFlow enviou (eco do envio pela API)
         if ($in->fromMe && $db->exists('messages', ['external_message_id' => $in->externalId])) {
             return ['ticket' => null, 'message' => null, 'duplicate' => true];
+        }
+
+        // Resposta a uma pesquisa de satisfação: registra a nota sem reabrir o ticket
+        if (! $in->fromMe && $in->text !== '' && ($known = $this->findContact($in)) && $this->evaluations->capture($known, $in->text, $this->channels)) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => false];
         }
 
         [$ticket, $contact, $isNew] = DB::transaction(function () use ($in, $channel, $db) {
@@ -117,21 +124,31 @@ class InboundMessageService
     {
         $db = Store::system();
         $tenantId = $in->channel['tenant_id'];
-        $contact = $db->first('contacts', ['tenant_id' => $tenantId, 'phone' => $in->from]);
+        $key = $in->identityKey;
+        $contact = $this->findContact($in);
+        $identity = ($key !== null && $key !== 'email') ? [$key => $in->from] : [];
         $metadata = array_replace(
             is_array($contact['metadata'] ?? null) ? $contact['metadata'] : [],
             $in->contactMetadata,
+            $identity,
             ['source' => $in->channel['type'], 'last_channel_id' => $in->channel['id']],
         );
+        $fallbackName = $in->contactName ?: ($in->phone ?: $in->from);
 
         if ($contact) {
             $patch = ['metadata' => $metadata];
-            // Atualiza o nome só se ainda era o número (não sobrescreve nome editado)
-            if ($in->contactName && ! $in->fromMe && in_array($contact['name'] ?? '', ['', $in->from], true)) {
+            // Atualiza o nome só se ainda era o identificador (não sobrescreve nome editado)
+            if ($in->contactName && ! $in->fromMe && in_array($contact['name'] ?? '', ['', $in->from, $in->phone], true)) {
                 $patch['name'] = $in->contactName;
             }
             if ($in->avatarUrl && empty($contact['avatar_url'])) {
                 $patch['avatar_url'] = $in->avatarUrl;
+            }
+            if ($in->email && empty($contact['email'])) {
+                $patch['email'] = $in->email;
+            }
+            if ($in->phone && empty($contact['phone'])) {
+                $patch['phone'] = $in->phone;
             }
 
             return $db->update('contacts', $contact['id'], $patch) ?? $contact;
@@ -139,18 +156,47 @@ class InboundMessageService
 
         return $db->insert('contacts', [
             'tenant_id' => $tenantId,
-            'name' => (! $in->fromMe && $in->contactName) ? $in->contactName : $in->from,
-            'phone' => $in->from,
+            'name' => $in->fromMe ? ($in->phone ?: $in->from) : $fallbackName,
+            'phone' => $key === null ? $in->from : $in->phone,
+            'email' => $key === 'email' ? $in->from : $in->email,
             'avatar_url' => $in->avatarUrl,
             'metadata' => $metadata + ['created_via' => $in->channel['type'].'_webhook'],
         ]);
+    }
+
+    private function findContact(InboundMessage $in): ?array
+    {
+        $db = Store::system();
+        $tenantId = $in->channel['tenant_id'];
+
+        return match (true) {
+            $in->identityKey === null => $db->first('contacts', ['tenant_id' => $tenantId, 'phone' => $in->from]),
+            $in->identityKey === 'email' => $db->first('contacts', ['tenant_id' => $tenantId, 'email' => $in->from]),
+            default => $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>'.$in->identityKey => $in->from]),
+        };
+    }
+
+    /** Atualiza o status das mensagens enviadas (entregue, lida, falhou). */
+    public function applyStatuses(array $channel, array $statuses): void
+    {
+        $rank = ['sending' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
+        foreach ($statuses as $externalId => $status) {
+            $rows = DB::table('messages')->where('external_message_id', (string) $externalId)->get(['id', 'status']);
+            foreach ($rows as $row) {
+                // Não volta status (um "entregue" atrasado não desfaz o "lida")
+                if ($status !== 'failed' && ($rank[$row->status] ?? -1) >= ($rank[$status] ?? 0)) {
+                    continue;
+                }
+                Store::system()->update('messages', $row->id, ['status' => $status]);
+            }
+        }
     }
 
     private function alreadyProcessed(array $channel, string $externalId): bool
     {
         try {
             DB::table('processed_messages')->insert([
-                'id' => \App\Data\Schema::newId(),
+                'id' => Schema::newId(),
                 'tenant_id' => $channel['tenant_id'],
                 'channel_id' => $channel['id'],
                 'message_id' => $externalId,

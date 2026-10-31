@@ -24,5 +24,12 @@ final class InboundMessage
         public readonly ?string $avatarUrl = null,
         /** Dados extras salvos no contato (ex.: jid do WhatsApp) */
         public readonly array $contactMetadata = [],
+        /**
+         * Como achar o contato: null = pelo telefone ($from); "email" = pelo e-mail;
+         * outra chave = pelos metadados (ex.: telegram_chat_id, facebook_psid).
+         */
+        public readonly ?string $identityKey = null,
+        public readonly ?string $email = null,
+        public readonly ?string $phone = null,
     ) {}
 }

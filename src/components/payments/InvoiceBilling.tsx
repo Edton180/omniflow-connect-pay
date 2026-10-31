@@ -91,7 +91,7 @@ export function InvoiceBilling() {
         .from("channels")
         .select("id, type, config")
         .eq("tenant_id", invoice.tenant_id)
-        .in("type", ["whatsapp", "waba", "evolution", "zapi", "twilio"])
+        .in("type", ["evolution_go", "whatsapp", "waba", "evolution", "zapi", "twilio"])
         .eq("status", "active")
         .limit(1);
 
@@ -121,16 +121,12 @@ export function InvoiceBilling() {
         .replace(/{link}/g, `${window.location.origin}/manual-payment-proof?invoice=${invoice.id}`);
 
       const channel = channels[0];
-      let functionName = "send-waba-message";
-      if (channel.type === "evolution") functionName = "send-evolution-message";
-      else if (channel.type === "zapi") functionName = "send-zapi-message";
-      else if (channel.type === "twilio") functionName = "send-twilio-message";
-
-      const { error } = await db.functions.invoke(functionName, {
+      const { data, error } = await db.functions.invoke("send-channel-message", {
         body: { channel_id: channel.id, to: profile.phone, message, type: "text" },
       });
 
       if (error) throw error;
+      if (data && data.success === false) throw new Error(data.error);
       toast.success(`Cobrança enviada para ${profile.full_name || tenantName}`);
       return true;
     } catch (err: any) {

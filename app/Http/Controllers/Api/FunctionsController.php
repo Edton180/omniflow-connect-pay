@@ -31,6 +31,28 @@ class FunctionsController extends Controller
         'save-system-secrets' => Functions\SaveSystemSecrets::class,
         'system-health' => Functions\SystemHealth::class,
         'server-info' => Functions\ServerInfo::class,
+
+        // Canais
+        'send-channel-message' => Functions\ChannelSend::class,
+        'send-waba-message' => Functions\ChannelSend::class,
+        'send-telegram-message' => Functions\ChannelSend::class,
+        'send-telegram-media' => Functions\ChannelSend::class,
+        'send-facebook-message' => Functions\ChannelSend::class,
+        'send-instagram-message' => Functions\ChannelSend::class,
+        'send-email-message' => Functions\ChannelSend::class,
+        'send-twilio-message' => Functions\ChannelSend::class,
+        'send-zapi-message' => Functions\ChannelSend::class,
+        'send-evolution-message' => Functions\ChannelSend::class,
+        'test-channel' => Functions\ChannelTools::class,
+        'channel-webhook' => Functions\ChannelTools::class,
+        'delete-telegram-message' => Functions\DeleteTelegramMessage::class,
+        'manage-waba-templates' => Functions\ManageTemplates::class,
+        'manage-twilio-templates' => Functions\ManageTemplates::class,
+        'telegram-webhook' => Functions\TelegramWebhook::class,
+        'telegram-check-online' => Functions\TelegramWebhook::class,
+        'send-evaluation' => Functions\SendEvaluation::class,
+        'retry-webhook' => Functions\RetryWebhook::class,
+        'system-reset' => Functions\SystemReset::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

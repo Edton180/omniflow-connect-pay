@@ -6,6 +6,10 @@
 
 namespace App\Data;
 
+use App\Jobs\RegisterChannelWebhook;
+use App\Services\Channels\ChannelManager;
+use App\Services\Channels\EvaluationService;
+use App\Services\EvolutionGo\EvolutionGoService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -110,7 +114,7 @@ class Hooks
         if (self::$muted || ! $row) {
             return;
         }
-        self::safely(function () use ($table, $row, $viewer) {
+        self::safely(function () use ($table, $row) {
             switch ($table) {
                 case 'tickets':
                     if (! empty($row['assigned_to'])) {
@@ -123,6 +127,11 @@ class Hooks
                     break;
                 case 'profiles':
                     self::ensureFirstSuperAdmin($row['id']);
+                    break;
+                case 'channels':
+                    if (in_array($row['type'] ?? null, RegisterChannelWebhook::AUTO, true)) {
+                        RegisterChannelWebhook::queue($row['id']);
+                    }
                     break;
             }
         });
@@ -138,6 +147,13 @@ class Hooks
         self::safely(function () use ($table, $new, $old, $viewer) {
             switch ($table) {
                 case 'tickets':
+                    // Pesquisa automática ao encerrar (quando ativada)
+                    if (($new['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed') {
+                        $svc = app(EvaluationService::class);
+                        if (($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
+                            $svc->send(self::decode('tickets', $new));
+                        }
+                    }
                     if (($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
                         if (! empty($new['assigned_to'])) {
                             self::adjustTicketCount($new['assigned_to'], +1);
@@ -162,6 +178,17 @@ class Hooks
                         self::updateTelegramWebhookUrls($new);
                     }
                     break;
+                case 'channels':
+                    if (in_array($new['type'] ?? null, RegisterChannelWebhook::AUTO, true)) {
+                        $a = (array) (self::decode('channels', $new)['config'] ?? []);
+                        $b = (array) (self::decode('channels', $old)['config'] ?? []);
+                        $changed = array_filter(RegisterChannelWebhook::FIELDS, fn ($k) => ($a[$k] ?? null) !== ($b[$k] ?? null));
+                        $activated = ($new['status'] ?? null) === 'active' && ($old['status'] ?? null) !== 'active';
+                        if ($changed || $activated) {
+                            RegisterChannelWebhook::queue($new['id']);
+                        }
+                    }
+                    break;
             }
         });
         self::audit($table, 'UPDATE', $old, $new, $viewer);
@@ -178,7 +205,7 @@ class Hooks
                 self::adjustTicketCount($old['assigned_to'], -1);
             }
             if ($table === 'channels' && ($old['type'] ?? null) === 'evolution_go') {
-                app(\App\Services\EvolutionGo\EvolutionGoService::class)->onChannelDeleted(self::decode('channels', $old));
+                app(EvolutionGoService::class)->onChannelDeleted(self::decode('channels', $old));
             }
         });
         self::audit($table, 'DELETE', $old, null, $viewer);
@@ -251,8 +278,8 @@ class Hooks
         if (($msg['status'] ?? null) === 'sending' && empty($msg['is_from_contact']) && empty($msg['is_private']) && ! empty($msg['ticket_id'])) {
             $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->first(['channel_id', 'channel']);
             $type = $ticket?->channel_id ? DB::table('channels')->where('id', $ticket->channel_id)->value('type') : ($ticket->channel ?? null);
-            if (\App\Services\Channels\ChannelManager::supports($type)) {
-                \App\Services\Channels\ChannelManager::queue($msg['id']);
+            if (ChannelManager::supports($type)) {
+                ChannelManager::queue($msg['id']);
             }
         }
 
@@ -326,19 +353,12 @@ class Hooks
         }
     }
 
+    /** O endereço público mudou: recadastra o webhook dos bots do Telegram da empresa. */
     private static function updateTelegramWebhookUrls(array $tenant): void
     {
-        $domain = trim((string) ($tenant['custom_domain'] ?? ''));
-        $base = $domain !== '' ? 'https://'.$domain : rtrim((string) config('app.url'), '/');
-        $url = $base.'/api/webhooks/telegram';
-        $channels = DB::table('channels')->where('tenant_id', $tenant['id'])->where('type', 'telegram')->where('status', 'active')->get(['id', 'config']);
-        foreach ($channels as $ch) {
-            $config = json_decode((string) $ch->config, true) ?: [];
-            if (empty($config['bot_token'])) {
-                continue;
-            }
-            $config['webhook_url'] = $url;
-            DB::table('channels')->where('id', $ch->id)->update(['config' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $ids = DB::table('channels')->where('tenant_id', $tenant['id'])->where('type', 'telegram')->where('status', 'active')->pluck('id');
+        foreach ($ids as $id) {
+            RegisterChannelWebhook::queue($id);
         }
     }
 

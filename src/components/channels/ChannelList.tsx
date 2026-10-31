@@ -1045,12 +1045,9 @@ export const ChannelList = () => {
                     Webhook URL
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Após criar o canal, copie a URL de webhook abaixo e cole no painel da Z-API em 
-                    Configurações → Webhooks:
+                    Ao salvar, o OmniFlow cadastra sozinho o webhook na sua instância da Z-API.
+                    O endereço também aparece no cartão do canal, para copiar se precisar.
                   </p>
-                  <code className="text-xs bg-muted p-2 rounded block break-all">
-                    {`${import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co'}/functions/v1/zapi-webhook`}
-                  </code>
                 </div>
               </>
             )}

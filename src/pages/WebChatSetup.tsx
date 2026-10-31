@@ -66,16 +66,13 @@ export default function WebChatSetup() {
 
   const generateEmbedCode = () => {
     if (!tenantId) return "";
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://yfseeexwafzmezufwdxq.supabase.co";
-    const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
     const projectUrl = window.location.origin;
 
     return `<!-- OmniFlow Web Chat -->
 <script>
   (function() {
     window.omniflowConfig = {
-      apiUrl: '${supabaseUrl}/functions/v1/webchat-webhook',
-      anonKey: '${anonKey}',
+      apiUrl: '${projectUrl}/api/webchat',
       tenantId: '${tenantId}',
       welcomeMessage: '${settings.welcome_message.replace(/'/g, "\\'")}',
       offlineMessage: '${settings.offline_message.replace(/'/g, "\\'")}',

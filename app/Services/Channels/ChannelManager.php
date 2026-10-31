@@ -24,7 +24,24 @@ class ChannelManager
     /** Tipo do canal → classe do driver. */
     private const DRIVERS = [
         'evolution_go' => EvolutionGoService::class,
+        'evolution' => Drivers\EvolutionApiDriver::class,
+        'whatsapp' => Drivers\WabaDriver::class,
+        'waba' => Drivers\WabaDriver::class,
+        'zapi' => Drivers\ZApiDriver::class,
+        'twilio' => Drivers\TwilioDriver::class,
+        'twilio_sms' => Drivers\TwilioDriver::class,
+        'telegram' => Drivers\TelegramDriver::class,
+        'facebook' => Drivers\MetaMessengerDriver::class,
+        'instagram' => Drivers\MetaMessengerDriver::class,
+        'email' => Drivers\EmailDriver::class,
+        'webchat' => Drivers\WebchatDriver::class,
     ];
+
+    /** Tipos com envio pelo servidor. */
+    public static function types(): array
+    {
+        return array_keys(self::DRIVERS);
+    }
 
     public static function supports(?string $type): bool
     {
@@ -97,7 +114,7 @@ class ChannelManager
                 'external_channel' => $channel['type'],
             ]);
         } catch (Throwable $e) {
-            $db->update('messages', $messageId, ['status' => 'failed']);
+            $db->update('messages', $messageId, ['status' => 'failed', 'error_message' => mb_substr($e->getMessage(), 0, 500)]);
             Log::warning('Falha ao enviar mensagem pelo canal', [
                 'message_id' => $messageId, 'channel_id' => $channel['id'], 'error' => $e->getMessage(),
             ]);

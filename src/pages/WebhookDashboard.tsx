@@ -73,17 +73,13 @@ export default function WebhookDashboard() {
       const log = logs.find((l) => l.id === logId);
       if (!log) return;
 
-      // Reprocessar webhook
-      const { error } = await db.functions.invoke(
-        `${log.gateway}-webhook`,
-        {
-          body: log.payload,
-        }
-      );
+      // Reprocessa no servidor com o corpo guardado
+      const { data, error } = await db.functions.invoke("retry-webhook", { body: { log_id: log.id } });
 
       if (error) throw error;
+      if (data && data.success === false) throw new Error(data.error);
 
-      toast.success("Webhook reenviado com sucesso!");
+      toast.success("Webhook reprocessado com sucesso!");
       loadLogs();
     } catch (error: any) {
       console.error("Error retrying webhook:", error);

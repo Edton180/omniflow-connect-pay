@@ -490,6 +490,11 @@ const functions = {
       error.context = json;
       return { data: json ?? null, error };
     }
+    // Falha esperada ({success: false, error}) também chega como erro, além de em data
+    if (json && typeof json === "object" && json.success === false && (json.error || json.message)) {
+      const message = String(json.error || json.message);
+      return { data: json as T, error: { message, status } };
+    }
     return { data: json as T, error: null };
   },
 };

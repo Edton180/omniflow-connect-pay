@@ -118,68 +118,12 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
       return;
     }
     try {
-      // Buscar config do canal
-      const { data: channelData } = await db
-        .from("channels")
-        .select("config, credentials_encrypted, type")
-        .eq("id", channel.id)
-        .single();
-
-      if (!channelData) {
-        throw new Error("Canal não encontrado");
-      }
-
-      let isConnected = false;
-      const config = channelData.config as any;
-
-      switch (channel.type) {
-        case 'telegram':
-          // Testar bot token via API Telegram
-          const botToken = config?.bot_token || channelData.credentials_encrypted;
-          if (botToken) {
-            try {
-              const response = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-              const data = await response.json();
-              isConnected = data.ok === true;
-            } catch {
-              isConnected = false;
-            }
-          }
-          break;
-
-        case 'whatsapp':
-        case 'waba':
-          // Verificar se tem phone_number_id e access_token
-          isConnected = !!(config?.phone_number_id && config?.access_token);
-          break;
-
-        case 'twilio':
-          isConnected = !!(config?.account_sid && config?.auth_token && config?.whatsapp_number);
-          break;
-
-        case 'evolution':
-          isConnected = !!(config?.server_url && config?.instance_name && config?.api_key);
-          break;
-
-        case 'facebook':
-        case 'instagram':
-          // Verificar se tem page_access_token
-          isConnected = !!(config?.page_access_token || config?.access_token);
-          break;
-
-        case 'webchat':
-          // WebChat está sempre conectado se configurado
-          isConnected = true;
-          break;
-
-        case 'email':
-          // Verificar se tem configuração SMTP
-          isConnected = !!(config?.smtp_host && config?.smtp_user);
-          break;
-
-        default:
-          isConnected = !!channelData.credentials_encrypted;
-      }
+      // Confere as credenciais direto no provedor, pelo servidor
+      const { data, error } = await db.functions.invoke("test-channel", { body: { channel_id: channel.id } });
+      if (error) throw error;
+      const isConnected = !!data?.success && data?.connected !== false;
+      if (!isConnected && data?.error) throw new Error(data.error);
+      const detail = [data?.name, data?.username, data?.phone].filter(Boolean).join(" · ");
 
       // Atualizar status no banco
       await db
@@ -192,8 +136,8 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
       toast({
         title: isConnected ? "Conexão OK" : "Conexão falhou",
         description: isConnected 
-          ? `Canal ${channel.name} está funcionando corretamente` 
-          : "Verifique as credenciais do canal",
+          ? (detail ? `${channel.name}: ${detail}` : `Canal ${channel.name} está funcionando corretamente`)
+          : (data?.state ? `Situação: ${data.state}` : "Verifique as credenciais do canal"),
         variant: isConnected ? "default" : "destructive",
       });
 
@@ -258,20 +202,34 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
     }
   };
 
-  const getWebhookUrl = () => {
-    const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const webhookMap: Record<string, string> = {
-      'telegram': `${baseUrl}/functions/v1/telegram-webhook`,
-      'whatsapp': `${baseUrl}/functions/v1/waba-webhook`,
-      'waba': `${baseUrl}/functions/v1/waba-webhook`,
-      'twilio': `${baseUrl}/functions/v1/twilio-webhook`,
-      'facebook': `${baseUrl}/functions/v1/facebook-webhook`,
-      'instagram': `${baseUrl}/functions/v1/facebook-webhook`,
-    };
-    return webhookMap[channel.type] || null;
-  };
+  // Endereço do webhook deste canal (gerado pelo servidor, com segredo próprio)
+  const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
+  const [verifyToken, setVerifyToken] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
+  const autoRegister = ["telegram", "zapi", "evolution", "facebook", "instagram"].includes(channel.type);
+  const hasWebhook = ["telegram", "whatsapp", "waba", "twilio", "twilio_sms", "facebook", "instagram", "zapi", "evolution", "email"].includes(channel.type);
 
-  const webhookUrl = getWebhookUrl();
+  useEffect(() => {
+    if (!hasWebhook) return;
+    db.functions.invoke("channel-webhook", { body: { channel_id: channel.id } }).then(({ data }) => {
+      if (data?.url) setWebhookUrl(data.url);
+      if (data?.verify_token) setVerifyToken(data.verify_token);
+    });
+  }, [channel.id, hasWebhook]);
+
+  const registerWebhook = async () => {
+    setRegistering(true);
+    try {
+      const { data, error } = await db.functions.invoke("channel-webhook", { body: { channel_id: channel.id, register: true } });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Não foi possível cadastrar o webhook");
+      toast({ title: "Webhook cadastrado", description: data.registered || "Endereço cadastrado no provedor." });
+    } catch (error: any) {
+      toast({ title: "Erro ao cadastrar webhook", description: error.message, variant: "destructive" });
+    } finally {
+      setRegistering(false);
+    }
+  };
 
   const copyWebhook = () => {
     if (webhookUrl) {
@@ -344,7 +302,17 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
               >
                 <Copy className="h-4 w-4" />
               </Button>
+              {autoRegister && (
+                <Button size="icon" variant="outline" onClick={registerWebhook} disabled={registering} title="Cadastrar no provedor">
+                  {registering ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                </Button>
+              )}
             </div>
+            {verifyToken && (
+              <p className="text-xs text-muted-foreground">
+                Token de verificação (painel da Meta): <code className="font-mono">{verifyToken}</code>
+              </p>
+            )}
           </div>
         )}
 

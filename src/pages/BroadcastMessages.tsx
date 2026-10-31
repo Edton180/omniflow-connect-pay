@@ -413,15 +413,21 @@ export default function BroadcastMessages() {
               body.html = `<p>${personalizedMessage}</p><img src="${mediaUrl}" alt="media" />`;
             }
           } else if (channel?.type === "facebook") {
-            const fbId = contact.metadata?.facebook_id;
+            const fbId = contact.metadata?.facebook_psid || contact.metadata?.facebook_id;
             if (!fbId) throw new Error("Contato sem ID do Facebook");
             functionName = "send-facebook-message";
-            body = { recipientId: fbId, message: personalizedMessage, platform: "facebook" };
+            body = { channelId: channel.id, recipientId: fbId, message: personalizedMessage, platform: "facebook" };
           } else if (channel?.type === "instagram") {
             const igId = contact.metadata?.instagram_id;
             if (!igId) throw new Error("Contato sem ID do Instagram");
             functionName = "send-instagram-message";
             body = { channelId: channel.id, recipientId: igId, message: personalizedMessage, type: "text" };
+          } else if (channel) {
+            // Evolution Go, Evolution API, Z-API, Twilio: envio pelo servidor com o telefone
+            if (!contact.phone) throw new Error("Contato sem telefone");
+            functionName = "send-channel-message";
+            body.channelId = channel.id;
+            body.to = contact.phone;
           }
 
           if (functionName) {

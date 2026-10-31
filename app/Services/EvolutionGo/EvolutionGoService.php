@@ -303,6 +303,19 @@ class EvolutionGoService implements ChannelDriver
         return self::messageId($res);
     }
 
+    public function test(array $channel): array
+    {
+        $channel = $this->refreshStatus($channel);
+        $config = $channel['config'] ?? [];
+
+        return [
+            'connected' => ($config['connection_state'] ?? '') === 'open',
+            'state' => $config['connection_state'] ?? 'unknown',
+            'phone' => $config['phone'] ?? null,
+            'name' => $config['profile_name'] ?? null,
+        ];
+    }
+
     public function sendAudio(array $channel, array $contact, string $mediaUrl): ?string
     {
         return $this->sendMedia($channel, $contact, $mediaUrl, 'audio');

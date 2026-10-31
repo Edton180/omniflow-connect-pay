@@ -964,6 +964,7 @@ return [
             'is_from_contact' => 'bool',
             'created_at' => 'datetime',
             'status' => 'string',
+            'error_message' => 'string',
             'telegram_message_id' => 'int',
             'deleted_at' => 'datetime',
             'is_private' => 'bool',

@@ -61,7 +61,7 @@ export default function N8NIntegration() {
   });
 
   const tenantId = profile?.tenant_id;
-  const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/n8n-webhook`;
+  const webhookUrl = `${window.location.origin}/api/webhooks/n8n`;
 
   // Fetch channels for linking
   const { data: channels = [] } = useQuery({
