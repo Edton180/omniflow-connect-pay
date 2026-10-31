@@ -54,12 +54,11 @@ export default function Settings() {
 
   const loadSettings = async () => {
     try {
-      const webhookUrl = `${window.location.origin}/api/webhooks`;
-      
-      const response = await fetch('https://api.ipify.org?format=json');
-      const data = await response.json();
-      const serverIp = data.ip;
-      
+      // IP público e endereço dos webhooks vêm do próprio servidor
+      const { data } = await db.functions.invoke('server-info');
+      const webhookUrl = data?.webhook_base_url || `${window.location.origin}/api/webhooks`;
+      const serverIp = data?.public_ip || '';
+
       setSettings(prev => ({ 
         ...prev, 
         webhookUrl,

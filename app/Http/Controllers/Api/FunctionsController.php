@@ -30,6 +30,7 @@ class FunctionsController extends Controller
         'get-system-secrets' => Functions\GetSystemSecrets::class,
         'save-system-secrets' => Functions\SaveSystemSecrets::class,
         'system-health' => Functions\SystemHealth::class,
+        'server-info' => Functions\ServerInfo::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

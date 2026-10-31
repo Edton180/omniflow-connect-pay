@@ -41,13 +41,16 @@ export default function WebhookConfig() {
       const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
-      const { data: userRole } = await db
+      const { data: roleRows } = await db
         .from("user_roles")
         .select("tenant_id, role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+        .eq("user_id", user.id);
 
-      if (!userRole) return;
+      if (!roleRows?.length) return;
+      const isSuper = roleRows.some((r: { role: string }) => r.role === "super_admin");
+      const userRole = isSuper
+        ? { role: "super_admin", tenant_id: null }
+        : roleRows.find((r: { tenant_id: string | null }) => r.tenant_id) || roleRows[0];
 
       let query = db
         .from("webhook_configs")
@@ -85,6 +88,8 @@ export default function WebhookConfig() {
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (!userRole?.tenant_id) throw new Error("Tenant não encontrado");

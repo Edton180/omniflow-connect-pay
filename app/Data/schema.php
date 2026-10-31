@@ -8,6 +8,41 @@
  */
 
 return [
+    'evaluation_rankings' => [
+        'pk' => 'agent_id',
+        'view' => true,
+        'columns' => [
+            'tenant_id' => 'uuid',
+            'agent_id' => 'uuid',
+            'agent_name' => 'string',
+            'avatar_url' => 'string',
+            'total_evaluations' => 'int',
+            'average_score' => 'float',
+            'positive_evaluations' => 'int',
+            'negative_evaluations' => 'int',
+            'satisfaction_rate' => 'float',
+        ],
+        'uuid_pk' => false,
+        'fks' => [],
+    ],
+    'payment_statistics' => [
+        'pk' => 'tenant_id',
+        'view' => true,
+        'columns' => [
+            'tenant_id' => 'uuid',
+            'total_payments' => 'int',
+            'total_revenue' => 'float',
+            'pending_revenue' => 'float',
+            'failed_revenue' => 'float',
+            'completed_count' => 'int',
+            'pending_count' => 'int',
+            'failed_count' => 'int',
+            'avg_payment_value' => 'float',
+            'last_payment_date' => 'datetime',
+        ],
+        'uuid_pk' => false,
+        'fks' => [],
+    ],
     'tenants' => [
         'pk' => 'id',
         'columns' => [

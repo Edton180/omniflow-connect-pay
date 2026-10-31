@@ -250,6 +250,8 @@ export default function TicketsImproved() {
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       console.log("User role:", userRole, "Error:", roleError);
@@ -333,6 +335,8 @@ export default function TicketsImproved() {
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (!userRole?.tenant_id) return;
@@ -601,6 +605,8 @@ export default function TicketsImproved() {
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user?.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (!userRole?.tenant_id) return;
@@ -716,6 +722,8 @@ export default function TicketsImproved() {
               .from("user_roles")
               .select("tenant_id")
               .eq("user_id", user?.id)
+              .not("tenant_id", "is", null)
+              .limit(1)
               .maybeSingle();
 
             if (!userRole?.tenant_id) {

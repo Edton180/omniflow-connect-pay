@@ -26,6 +26,10 @@ interface ServerInfo {
   version: string;
   dbStatus: "connected" | "error" | "checking";
   edgeFunctionsStatus: "connected" | "error" | "checking";
+  appUrl?: string;
+  webhookBase?: string;
+  php?: string;
+  installMode?: string;
 }
 
 export function ServerInfoPanel() {
@@ -34,7 +38,7 @@ export function ServerInfoPanel() {
     domain: window.location.hostname,
     isSSL: window.location.protocol === "https:",
     environment: import.meta.env.MODE || "development",
-    version: "1.0.0",
+    version: "-",
     dbStatus: "checking",
     edgeFunctionsStatus: "checking"
   });
@@ -47,53 +51,20 @@ export function ServerInfoPanel() {
 
   const detectServerInfo = async () => {
     setLoading(true);
-    
-    // Get public IP
-    let publicIp: string | null = null;
-    try {
-      const ipResponse = await fetch("https://api.ipify.org?format=json");
-      const ipData = await ipResponse.json();
-      publicIp = ipData.ip;
-    } catch (error) {
-      console.warn("Could not fetch public IP:", error);
-      try {
-        const ipResponse2 = await fetch("https://api.myip.com");
-        const ipData2 = await ipResponse2.json();
-        publicIp = ipData2.ip;
-      } catch (error2) {
-        console.warn("Could not fetch IP from backup service:", error2);
-      }
-    }
-
-    // Check database connection
-    let dbStatus: "connected" | "error" = "error";
-    try {
-      const { error } = await db.from("tenants").select("id").limit(1);
-      dbStatus = error ? "error" : "connected";
-    } catch {
-      dbStatus = "error";
-    }
-
-    // Check edge functions
-    let edgeFunctionsStatus: "connected" | "error" = "error";
-    try {
-      const { error } = await db.functions.invoke("telegram-check-online", {
-        body: { test: true }
-      });
-      edgeFunctionsStatus = error ? "error" : "connected";
-    } catch {
-      // Try a simpler check
-      edgeFunctionsStatus = "connected"; // Assume connected if Supabase URL exists
-    }
-
+    // Dados vêm do servidor (IP público, versão, banco e fila): /api/functions/server-info
+    const { data, error } = await db.functions.invoke("server-info");
     setServerInfo({
-      ip: publicIp,
-      domain: window.location.hostname,
-      isSSL: window.location.protocol === "https:",
-      environment: import.meta.env.MODE || "development",
-      version: "1.0.0",
-      dbStatus,
-      edgeFunctionsStatus
+      ip: data?.public_ip ?? null,
+      domain: data?.domain || window.location.hostname,
+      isSSL: data?.ssl ?? window.location.protocol === "https:",
+      environment: data?.environment || "production",
+      version: data?.version || "-",
+      dbStatus: !error && data?.database === "ok" ? "connected" : "error",
+      edgeFunctionsStatus: !error && data?.queue === "ok" ? "connected" : "error",
+      appUrl: data?.app_url || window.location.origin,
+      webhookBase: data?.webhook_base_url || `${window.location.origin}/api/webhooks`,
+      php: data?.php_version,
+      installMode: data?.install_mode,
     });
     setLoading(false);
   };
@@ -105,8 +76,7 @@ export function ServerInfoPanel() {
     setTimeout(() => setCopied(null), 2000);
   };
 
-  const webhookUrl = `${window.location.origin}/api/webhook`;
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "Não configurado";
+  const webhookBase = serverInfo.webhookBase || `${window.location.origin}/api/webhooks`;
 
   return (
     <Card>
@@ -191,6 +161,16 @@ export function ServerInfoPanel() {
           <Badge variant="outline" className="flex items-center gap-1">
             v{serverInfo.version}
           </Badge>
+          {serverInfo.php && (
+            <Badge variant="outline" className="flex items-center gap-1">
+              PHP {serverInfo.php}
+            </Badge>
+          )}
+          {serverInfo.installMode && (
+            <Badge variant="outline" className="flex items-center gap-1">
+              {serverInfo.installMode === "docker" ? "Docker" : serverInfo.installMode === "vps" ? "VPS" : "Hospedagem"}
+            </Badge>
+          )}
         </div>
 
         {/* Health Checks */}
@@ -216,7 +196,7 @@ export function ServerInfoPanel() {
 
           <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
             <Zap className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm">Edge Functions</span>
+            <span className="text-sm">Fila de envios</span>
             {loading ? (
               <Skeleton className="h-5 w-16 ml-auto" />
             ) : (
@@ -237,16 +217,16 @@ export function ServerInfoPanel() {
         {/* URLs */}
         <div className="space-y-2 pt-2 border-t">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">URL do Backend</label>
+            <label className="text-xs font-medium text-muted-foreground">Base dos webhooks (gateways e canais)</label>
             <div className="flex items-center gap-2">
               <code className="flex-1 px-2 py-1 bg-muted rounded text-xs font-mono truncate">
-                {supabaseUrl}
+                {webhookBase}
               </code>
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                onClick={() => copyToClipboard(supabaseUrl, "URL")}
+                onClick={() => copyToClipboard(webhookBase, "URL")}
               >
                 {copied === "URL" ? (
                   <Check className="h-3 w-3 text-green-500" />

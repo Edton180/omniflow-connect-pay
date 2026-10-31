@@ -19,6 +19,8 @@ export function TicketNotifications() {
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (data?.tenant_id) {

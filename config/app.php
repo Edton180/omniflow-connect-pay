@@ -69,6 +69,9 @@ return [
 
     // Versão do OmniFlow e fuso usado no horário de atendimento dos canais
     'version' => '10.2.0',
+
+    // docker, vps ou hospedagem (definido pelo instalador)
+    'install_mode' => env('OMNIFLOW_INSTALL_MODE') ?: 'hospedagem',
     'business_timezone' => env('BUSINESS_TIMEZONE', 'America/Sao_Paulo'),
 
     /*

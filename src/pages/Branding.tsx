@@ -154,7 +154,7 @@ export default function Branding() {
       
       const { data: userRole } = await db
         .from("user_roles").select("tenant_id")
-        .eq("user_id", session?.user?.id).not("tenant_id", "is", null).maybeSingle();
+        .eq("user_id", session?.user?.id).not("tenant_id", "is", null).limit(1).maybeSingle();
       
       if (!userRole?.tenant_id) {
         // Also check profile

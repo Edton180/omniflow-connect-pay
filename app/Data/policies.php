@@ -25,6 +25,8 @@
  */
 
 return [
+    'evaluation_rankings' => ['select' => ['tenant']],
+    'payment_statistics' => ['select' => ['tenant_admin']],
     'accounts_receivable' => ['all' => ['tenant']],
     'ai_configs' => ['all' => ['tenant_admin']],
     'ai_knowledge_base' => ['select' => ['tenant'], 'all' => ['tenant_admin']],

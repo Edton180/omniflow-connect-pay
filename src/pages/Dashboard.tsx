@@ -54,8 +54,8 @@ const Dashboard = () => {
 
       // Today messages
       const todayStart = new Date(); todayStart.setHours(0,0,0,0);
-      const { count: msgCount } = await (db.from("messages").select("*", { count: "exact", head: true }) as any)
-        .eq("tenant_id", tid).gte("created_at", todayStart.toISOString());
+      const { count: msgCount } = await db.from("messages").select("id", { count: "exact", head: true })
+        .eq("tickets.tenant_id", tid).gte("created_at", todayStart.toISOString());
 
       // Pending tickets
       const { count: pendingCount } = await (db.from("tickets").select("*", { count: "exact", head: true }) as any)
@@ -85,8 +85,8 @@ const Dashboard = () => {
       const trend = await Promise.all(days.map(async (date) => {
         const start = new Date(date); start.setHours(0,0,0,0);
         const end = new Date(date); end.setHours(23,59,59,999);
-        const { count } = await (db.from("messages").select("*", { count: "exact", head: true }) as any)
-          .eq("tenant_id", tid).gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
+        const { count } = await db.from("messages").select("id", { count: "exact", head: true })
+          .eq("tickets.tenant_id", tid).gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
         return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), mensagens: count || 0 };
       }));
       setMessagesTrend(trend);
