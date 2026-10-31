@@ -3,8 +3,11 @@
 # Pilha de produção: Evolution Go + PostgreSQL, com volumes persistentes,
 # healthchecks e rede compartilhada com o OmniFlow.
 #
-# Use pelo instalador:   sudo bash scripts/install-evolution-go.sh
-# Ou manualmente:        cd infra/evolution-go && docker compose up -d
+# Instalação em Docker (tudo em contêiner): já sobe junto pelo docker-compose.yml
+#   da raiz (include). Não rode este arquivo separado nesse modo.
+# OmniFlow direto na VPS ou em outro servidor: sudo bash scripts/install-evolution-go.sh
+#   (ou manualmente: cd infra/evolution-go && docker compose up -d)
+# Segue o guia oficial docs/evolution-go/oficial/wiki/deploy-producao/docker-deployment.md
 #
 # Todas as chaves, senhas e portas vêm do arquivo .env desta pasta
 # (modelo em .env.example). Nada sensível fica neste arquivo.
@@ -53,6 +56,9 @@ services:
       # --- Logs -------------------------------------------------------------
       DEBUG_ENABLED: ${DEBUG_ENABLED:-WARN}
       LOG_TYPE: ${LOG_TYPE:-json}
+      # Mesmos valores com os nomes citados no manual oficial (WADEBUG/LOGTYPE)
+      WADEBUG: ${DEBUG_ENABLED:-WARN}
+      LOGTYPE: ${LOG_TYPE:-json}
       LOG_DIRECTORY: /app/logs
       LOG_MAX_SIZE: ${LOG_MAX_SIZE:-100}
       LOG_MAX_BACKUPS: ${LOG_MAX_BACKUPS:-5}
