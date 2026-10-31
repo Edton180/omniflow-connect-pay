@@ -32,10 +32,11 @@ export function AISuggestions({ messages, onSelectSuggestion }: AISuggestionsPro
 
       // Parse suggestions from the response
       const suggestionText = data.suggestion;
-      const parsedSuggestions = suggestionText
-        .split(/\n\d+\.\s+/)
-        .filter((s: string) => s.trim())
-        .slice(0, 3);
+      const parsedSuggestions = String(suggestionText || "")
+        .split(/^\s*\d+[.)-]\s+/m)
+        .map((s: string) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5);
 
       setSuggestions(parsedSuggestions);
     } catch (error: any) {

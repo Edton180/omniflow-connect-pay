@@ -53,6 +53,12 @@ class FunctionsController extends Controller
         'send-evaluation' => Functions\SendEvaluation::class,
         'retry-webhook' => Functions\RetryWebhook::class,
         'system-reset' => Functions\SystemReset::class,
+
+        // IA
+        'test-ai-provider' => Functions\AiFunctions::class,
+        'ai-suggestions' => Functions\AiFunctions::class,
+        'ai-chatbot' => Functions\AiFunctions::class,
+        'google-calendar-sync' => Functions\GoogleCalendarSync::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

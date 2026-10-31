@@ -27,6 +27,7 @@ class InboundMessageService
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
         private readonly EvaluationService $evaluations,
+        private readonly \App\Services\AI\AiAssistant $assistant,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -109,6 +110,9 @@ class InboundMessageService
                 return;
             }
             $handled = $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
+            if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
+                $handled = $this->chatbot($channel, $ticket, $in->text, $reply);
+            }
             if (! $handled && $isNew) {
                 $greeting = $channel['chatbot_config']['greeting_message'] ?? null;
                 if ($greeting) {
@@ -118,6 +122,24 @@ class InboundMessageService
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
         }
+    }
+
+    /** Robô de IA (Chatbot › Configurações): responde ou passa para um atendente. */
+    private function chatbot(array $channel, array $ticket, string $text, callable $reply): bool
+    {
+        $result = $this->assistant->chatbot($channel['tenant_id'], $text, $channel['type'], $ticket['id']);
+        if (! empty($result['shouldRespond']) && ! empty($result['response'])) {
+            $reply((string) $result['response']);
+        }
+        if (! empty($result['transferToAgent']) && empty($result['reason'])) {
+            $now = now()->utc()->format('Y-m-d H:i:s.u');
+            $exists = DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists();
+            $exists
+                ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'transfer', 'updated_at' => $now])
+                : DB::table('ticket_ai_sessions')->insert(['id' => \App\Data\Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
+        }
+
+        return ! empty($result['shouldRespond']) && ! empty($result['response']);
     }
 
     private function upsertContact(InboundMessage $in): array
