@@ -9,7 +9,8 @@ services:
   evolution-go:
     image: omniflow/evolution-go:${EVOLUTION_GO_VERSION:-0.7.2}-local
     build:
-      context: .
+      # No modo Docker completo o instalador aponta para esta pasta
+      context: ${EVOLUTION_GO_BUILD_CONTEXT:-.}
       dockerfile: Dockerfile
       args:
         EVOLUTION_GO_REPO: ${EVOLUTION_GO_REPO:-https://github.com/evolution-foundation/evolution-go.git}

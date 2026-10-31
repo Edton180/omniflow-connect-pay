@@ -1,57 +1,69 @@
-# ========================================
-# OmniFlow Connect Pay - Dockerfile v9.6.0
-# Multi-stage build otimizado para produção
-# ========================================
+# =============================================================================
+# OmniFlow - imagem de produção (Laravel + interface React)
+#
+# Um só contêiner serve a API (Laravel) e a interface (build do Vite em
+# public/build). A mesma imagem roda o worker das filas e o agendador
+# (veja docker-compose.yml).
+#
+#   docker build -t omniflow .
+# =============================================================================
 
-# Stage 1: Build
-FROM node:20-alpine AS builder
-
-# Instalar dependências de build para módulos nativos
-RUN apk add --no-cache python3 make g++ vips-dev
-
+# --- 1. Interface (React + Vite) ---------------------------------------------
+FROM node:20-alpine AS frontend
 WORKDIR /app
-
-# Copiar arquivos de dependências primeiro (cache layer)
-COPY package*.json ./
-
-# Instalar dependências (npm ci para builds reproduzíveis)
-RUN npm ci --only=production=false
-
-# Copiar código fonte
-COPY . .
-
-# Build da aplicação
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json \
+     tailwind.config.ts postcss.config.js components.json ./
+COPY src ./src
+COPY public ./public
 RUN npm run build
 
-# ========================================
-# Stage 2: Production (imagem mínima)
-# ========================================
-FROM nginx:alpine
+# --- 2. Dependências PHP (Composer) ------------------------------------------
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
+      --no-scripts --no-autoloader --ignore-platform-reqs
+COPY . .
+RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-# Instalar curl para healthcheck
-RUN apk add --no-cache curl
+# --- 3. Imagem final (PHP 8.3 + Apache) --------------------------------------
+FROM php:8.3-apache
 
-# Copiar arquivos buildados
-COPY --from=builder /app/dist /usr/share/nginx/html
+ARG OMNIFLOW_VERSION=dev
+LABEL org.opencontainers.image.title="OmniFlow" \
+      org.opencontainers.image.description="Sistema de atendimento omnichannel com cobrança" \
+      org.opencontainers.image.version="${OMNIFLOW_VERSION}" \
+      org.opencontainers.image.source="https://github.com/Edton180/omniflow-connect-pay" \
+      org.opencontainers.image.vendor="Edton Braz"
 
-# Copiar configuração nginx otimizada
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions pdo_mysql intl zip gd bcmath exif opcache pcntl \
+ && a2enmod rewrite headers expires remoteip \
+ && a2dissite 000-default
 
-# Criar diretório para logs
-RUN mkdir -p /var/log/nginx && \
-    chown -R nginx:nginx /var/log/nginx
+COPY docker/apache.conf /etc/apache2/sites-available/omniflow.conf
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-omniflow.ini
+COPY docker/entrypoint.sh /usr/local/bin/omniflow-entrypoint
+RUN a2ensite omniflow && chmod +x /usr/local/bin/omniflow-entrypoint
 
-# Expor porta 80 (e 443 para SSL)
-EXPOSE 80 443
+WORKDIR /var/www/html
+COPY --from=vendor --chown=www-data:www-data /app /var/www/html
+COPY --from=frontend --chown=www-data:www-data /app/public/build /var/www/html/public/build
 
-# Health check melhorado
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost/health || exit 1
+RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
+      storage/framework/views storage/logs bootstrap/cache \
+ && chown -R www-data:www-data storage bootstrap/cache \
+ && php artisan package:discover --ansi
 
-# Labels para documentação
-LABEL maintainer="OmniFlow Team" \
-      version="9.6.0" \
-      description="OmniFlow Connect Pay - Sistema de Atendimento Omnichannel"
+ENV APP_ENV=production \
+    LOG_CHANNEL=stderr \
+    OMNIFLOW_ROLE=app
 
-# Iniciar nginx em foreground
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
+  CMD if [ "$OMNIFLOW_ROLE" = "app" ]; then curl -fsS http://127.0.0.1/up >/dev/null; else grep -q artisan /proc/1/cmdline; fi
+
+ENTRYPOINT ["omniflow-entrypoint"]
+CMD ["app"]

@@ -70,12 +70,33 @@ random_secret() {
 }
 
 # Docker ---------------------------------------------------------------------
+# Modo de instalação gravado no .env da raiz pelo instalador principal:
+#   docker  tudo em contêineres (docker-compose.yml da raiz, projeto "omniflow")
+#   vps     OmniFlow direto no servidor; só a Evolution Go em Docker
+install_mode() {
+  local m
+  m="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
+  printf '%s' "${m:-vps}"
+}
+
+# Serviços da Evolution Go (os comandos de manutenção só mexem neles)
+EVO_SERVICES=(evolution-go postgres)
+
 compose() {
-  local files=(-f "${EVO_DIR}/docker-compose.yml")
-  if [[ "${EVO_USE_BUILD:-0}" == "1" ]]; then
-    files+=(-f "${EVO_DIR}/docker-compose.build.yml")
+  if [[ "$(install_mode)" == "docker" ]]; then
+    local files=(-f "${OMNIFLOW_ROOT}/docker-compose.yml")
+    if [[ "${EVO_USE_BUILD:-0}" == "1" ]]; then
+      files+=(-f "${EVO_DIR}/docker-compose.build.yml")
+    fi
+    EVOLUTION_GO_BUILD_CONTEXT="${EVO_DIR}" docker compose --project-directory "${OMNIFLOW_ROOT}" \
+      --env-file "${OMNIFLOW_ENV}" --env-file "${EVO_ENV}" "${files[@]}" "$@"
+  else
+    local files=(-f "${EVO_DIR}/docker-compose.yml")
+    if [[ "${EVO_USE_BUILD:-0}" == "1" ]]; then
+      files+=(-f "${EVO_DIR}/docker-compose.build.yml")
+    fi
+    docker compose --project-directory "${EVO_DIR}" --env-file "${EVO_ENV}" "${files[@]}" "$@"
   fi
-  docker compose --project-directory "${EVO_DIR}" --env-file "${EVO_ENV}" "${files[@]}" "$@"
 }
 
 evo_port()      { local p; p="$(env_get "$EVO_ENV" EVOLUTION_GO_PORT)"; printf '%s' "${p:-4000}"; }
@@ -145,6 +166,10 @@ project_owner() {
 }
 
 run_artisan() {
+  if [[ "$(install_mode)" == "docker" ]]; then
+    compose exec -T omniflow php artisan "$@"
+    return
+  fi
   [[ -f "${OMNIFLOW_ROOT}/artisan" && -f "${OMNIFLOW_ENV}" ]] || return 2
   command -v php >/dev/null 2>&1 || return 2
   local owner
@@ -154,4 +179,73 @@ run_artisan() {
   else
     php "${OMNIFLOW_ROOT}/artisan" "$@"
   fi
+}
+
+# Cria/atualiza infra/evolution-go/.env: copia o modelo, acrescenta variáveis
+# novas sem mexer nas existentes e gera GLOBAL_API_KEY e senha do PostgreSQL
+# quando estiverem vazias. Pode rodar quantas vezes quiser.
+evo_prepare_env() {
+  if [[ ! -f "$EVO_ENV" ]]; then
+    cp "$EVO_ENV_EXAMPLE" "$EVO_ENV"
+    ok "infra/evolution-go/.env criado a partir do .env.example"
+  else
+    local added=0 line key
+    while IFS= read -r line; do
+      [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
+      key="${BASH_REMATCH[1]}"
+      if ! grep -qE "^${key}=" "$EVO_ENV"; then
+        printf '%s\n' "$line" >> "$EVO_ENV"
+        added=$((added + 1))
+      fi
+    done < "$EVO_ENV_EXAMPLE"
+    ok "infra/evolution-go/.env mantido (${added} variáveis novas acrescentadas)"
+  fi
+  chmod 600 "$EVO_ENV"
+
+  if [[ -z "$(env_get "$EVO_ENV" GLOBAL_API_KEY)" ]]; then
+    env_set "$EVO_ENV" GLOBAL_API_KEY "$(random_secret 32)"
+    ok "GLOBAL_API_KEY gerada (64 caracteres)"
+  else
+    ok "GLOBAL_API_KEY já existe (mantida)"
+  fi
+  if [[ -z "$(env_get "$EVO_ENV" POSTGRES_PASSWORD)" ]]; then
+    env_set "$EVO_ENV" POSTGRES_PASSWORD "$(random_secret 24)"
+    ok "Senha do PostgreSQL da Evolution Go gerada"
+  fi
+}
+
+# Docker Engine + Compose (repositório oficial do Docker, Ubuntu/Debian)
+apt_install() {
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null
+}
+
+ensure_docker() {
+  if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    info "Instalando Docker Engine e Docker Compose (repositório oficial do Docker)"
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    apt-get update -qq
+    apt_install ca-certificates curl gnupg
+    install -m 0755 -d /etc/apt/keyrings
+    local distro="${ID:-ubuntu}"
+    [[ "$distro" == "debian" ]] || distro="ubuntu"
+    curl -fsSL "https://download.docker.com/linux/${distro}/gpg" -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${distro} ${VERSION_CODENAME} stable" \
+      > /etc/apt/sources.list.d/docker.list
+    apt-get update -qq
+    apt_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    systemctl enable --now docker >/dev/null 2>&1 || true
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    systemctl start docker >/dev/null 2>&1 || service docker start >/dev/null 2>&1 || true
+    sleep 3
+    docker info >/dev/null 2>&1 || fail "O serviço do Docker não está rodando (systemctl status docker)"
+  fi
+  ok "Docker $(docker version --format '{{.Server.Version}}') · Compose $(docker compose version --short 2>/dev/null)"
+}
+
+# Porta TCP em uso?
+port_in_use() {
+  ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .
 }

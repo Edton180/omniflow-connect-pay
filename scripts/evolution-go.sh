@@ -40,7 +40,7 @@ need_root() {
 cmd_status() {
   need_root
   title "Contêineres"
-  compose ps
+  compose ps "${EVO_SERVICES[@]}"
   title "API"
   if curl -fsS --max-time 5 "$(evo_local_url)/server/ok" >/dev/null 2>&1; then
     ok "Online em $(evo_local_url)"
@@ -114,15 +114,15 @@ cmd_restore() {
   [[ -d "${data_dir}/app" ]] && mv "${data_dir}/app" "${data_dir}/app.restore-old"
   tar -C "${data_dir}" -xzf "${tmp}/app.tar.gz"
   rm -rf "$tmp"
-  compose up -d
+  compose up -d "${EVO_SERVICES[@]}"
   wait_for_health 180 && ok "Restaurado e online" || warn "Restaurado, mas a API ainda não respondeu (veja os logs)"
 }
 
 case "${1:-}" in
   status)    cmd_status ;;
-  start)     need_root; compose up -d; wait_for_health 180 && ok "Online" || warn "Ainda iniciando (veja os logs)" ;;
-  stop)      need_root; compose stop; ok "Parada" ;;
-  restart)   need_root; compose restart; wait_for_health 180 && ok "Reiniciada e online" || warn "Ainda iniciando (veja os logs)" ;;
+  start)     need_root; compose up -d "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Online" || warn "Ainda iniciando (veja os logs)" ;;
+  stop)      need_root; compose stop "${EVO_SERVICES[@]}"; ok "Parada" ;;
+  restart)   need_root; compose restart "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Reiniciada e online" || warn "Ainda iniciando (veja os logs)" ;;
   logs)      need_root; compose logs --tail "${2:-200}" -f evolution-go ;;
   update)    shift; cmd_update "$@" ;;
   backup)    cmd_backup ;;

@@ -1,0 +1,12 @@
+# OmniFlow - HTTPS automático (Let's Encrypt) na frente do contêiner omniflow
+{
+	email {$ACME_EMAIL}
+}
+
+{$OMNIFLOW_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 70MB
+	}
+	reverse_proxy omniflow:80
+}

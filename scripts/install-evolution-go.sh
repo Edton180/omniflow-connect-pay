@@ -145,34 +145,7 @@ ok "Docker $(docker version --format '{{.Server.Version}}') · $(docker compose 
 # 2. .env da Evolution Go
 # -----------------------------------------------------------------------------
 info "Preparando infra/evolution-go/.env"
-if [[ ! -f "$EVO_ENV" ]]; then
-  cp "$EVO_ENV_EXAMPLE" "$EVO_ENV"
-  ok "Criado a partir do .env.example"
-else
-  # Acrescenta variáveis novas do modelo sem mexer nas existentes
-  added=0
-  while IFS= read -r line; do
-    [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
-    key="${BASH_REMATCH[1]}"
-    if ! grep -qE "^${key}=" "$EVO_ENV"; then
-      printf '%s\n' "$line" >> "$EVO_ENV"
-      added=$((added + 1))
-    fi
-  done < "$EVO_ENV_EXAMPLE"
-  ok "Mantido o .env existente (${added} variáveis novas acrescentadas)"
-fi
-chmod 600 "$EVO_ENV"
-
-if [[ -z "$(env_get "$EVO_ENV" GLOBAL_API_KEY)" ]]; then
-  env_set "$EVO_ENV" GLOBAL_API_KEY "$(random_secret 32)"
-  ok "GLOBAL_API_KEY gerada (64 caracteres)"
-else
-  ok "GLOBAL_API_KEY já existe (mantida)"
-fi
-if [[ -z "$(env_get "$EVO_ENV" POSTGRES_PASSWORD)" ]]; then
-  env_set "$EVO_ENV" POSTGRES_PASSWORD "$(random_secret 24)"
-  ok "Senha do PostgreSQL gerada"
-fi
+evo_prepare_env
 [[ -n "$OPERATOR_EMAIL" ]]   && env_set "$EVO_ENV" EVOLUTION_OPERATOR_EMAIL "$OPERATOR_EMAIL"
 [[ -n "$PORT_OVERRIDE" ]]    && env_set "$EVO_ENV" EVOLUTION_GO_PORT "$PORT_OVERRIDE"
 [[ -n "$BIND_OVERRIDE" ]]    && env_set "$EVO_ENV" EVOLUTION_GO_BIND "$BIND_OVERRIDE"
@@ -232,10 +205,10 @@ if [[ "$EVO_USE_BUILD" == "1" ]]; then
   compose build --pull evolution-go
 else
   info "Baixando as imagens"
-  compose pull --quiet
+  compose pull --quiet "${EVO_SERVICES[@]}"
 fi
 info "Subindo os contêineres"
-compose up -d --remove-orphans
+compose up -d "${EVO_SERVICES[@]}"
 ok "Contêineres iniciados"
 
 # -----------------------------------------------------------------------------
@@ -263,12 +236,17 @@ API_KEY="$(env_get "$EVO_ENV" GLOBAL_API_KEY)"
 if [[ -f "$OMNIFLOW_ENV" ]]; then
   info "Ligando o OmniFlow à Evolution Go (.env da raiz)"
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED "true"
-  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_URL "$(evo_local_url)"
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_API_KEY "$API_KEY"
+  if [[ "$(install_mode)" == "docker" ]]; then
+    # No Docker completo a URL e o webhook usam a rede interna (docker-compose.yml)
+    env_set "$OMNIFLOW_ENV" EVOLUTION_GO_URL "http://evolution-go:4000"
+  else
+    env_set "$OMNIFLOW_ENV" EVOLUTION_GO_URL "$(evo_local_url)"
+  fi
   # Se o OmniFlow roda com endereço local, a Evolution Go (dentro do Docker)
   # entrega os webhooks pelo host.docker.internal.
   APP_URL="$(env_get "$OMNIFLOW_ENV" APP_URL)"
-  if [[ -z "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_WEBHOOK_BASE_URL)" ]]; then
+  if [[ "$(install_mode)" != "docker" && -z "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_WEBHOOK_BASE_URL)" ]]; then
     if [[ "$APP_URL" =~ ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/.*)?$ ]]; then
       env_set "$OMNIFLOW_ENV" EVOLUTION_GO_WEBHOOK_BASE_URL "$(sed -E 's#://(localhost|127\.0\.0\.1)#://host.docker.internal#' <<<"$APP_URL")"
     else
