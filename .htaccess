@@ -1,0 +1,12 @@
+# OmniFlow: para hospedagens em que a pasta pública do domínio aponta para a raiz do projeto.
+# O ideal é apontar o domínio para a pasta public/. Este arquivo encaminha tudo para lá e
+# bloqueia o acesso direto aos demais arquivos (.env, storage, vendor...).
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>

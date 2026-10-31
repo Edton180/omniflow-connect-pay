@@ -1,0 +1,46 @@
+# =============================================================================
+# OmniFlow - build local da Evolution Go a partir do código-fonte oficial
+#
+# Usado quando você prefere compilar a API em vez de baixar a imagem pronta
+# do Docker Hub (ex.: auditoria do código, rede sem acesso ao Docker Hub ou
+# uma correção que ainda não saiu em imagem).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#   (ou: sudo bash scripts/install-evolution-go.sh --build)
+#
+# Por padrão compila a tag fixada em infra/evolution-go/VERSION do repositório
+# oficial https://github.com/evolution-foundation/evolution-go. Os passos de
+# compilação seguem o Dockerfile oficial do projeto (Apache License 2.0).
+# =============================================================================
+
+ARG GO_VERSION=1.25.0
+
+FROM golang:${GO_VERSION}-alpine AS source
+ARG EVOLUTION_GO_REPO=https://github.com/evolution-foundation/evolution-go.git
+ARG EVOLUTION_GO_REF=0.7.2
+RUN apk add --no-cache git
+WORKDIR /src
+RUN git clone --depth 1 --branch "${EVOLUTION_GO_REF}" "${EVOLUTION_GO_REPO}" . \
+ || (git init -q . && git remote add origin "${EVOLUTION_GO_REPO}" \
+     && git fetch --depth 1 origin "${EVOLUTION_GO_REF}" && git checkout -q FETCH_HEAD)
+
+FROM golang:${GO_VERSION}-alpine AS build
+RUN apk add --no-cache git build-base libjpeg-turbo-dev libwebp-dev
+WORKDIR /build
+COPY --from=source /src/go.mod /src/go.sum ./
+RUN go mod download
+COPY --from=source /src/ ./
+ARG EVOLUTION_GO_REF=0.7.2
+RUN CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=${EVOLUTION_GO_REF}" -o server ./cmd/evolution-go
+
+FROM alpine:3.20 AS final
+# ffmpeg converte áudio para o formato de nota de voz; poppler gera miniatura de PDF
+RUN apk add --no-cache tzdata ffmpeg libjpeg-turbo libwebp poppler-utils ca-certificates wget
+WORKDIR /app
+COPY --from=build /build/server ./server
+COPY --from=build /build/manager/dist ./manager/dist
+COPY --from=build /build/VERSION ./VERSION
+COPY --from=source /src/LICENSE /src/NOTICE ./
+ENV TZ=America/Sao_Paulo
+EXPOSE 4000
+ENTRYPOINT ["/app/server"]

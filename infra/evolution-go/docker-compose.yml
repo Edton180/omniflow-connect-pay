@@ -1,0 +1,159 @@
+# =============================================================================
+# OmniFlow - Evolution Go (API de WhatsApp da Evolution Foundation)
+# Pilha de produção: Evolution Go + PostgreSQL, com volumes persistentes,
+# healthchecks e rede compartilhada com o OmniFlow.
+#
+# Use pelo instalador:   sudo bash scripts/install-evolution-go.sh
+# Ou manualmente:        cd infra/evolution-go && docker compose up -d
+#
+# Todas as chaves, senhas e portas vêm do arquivo .env desta pasta
+# (modelo em .env.example). Nada sensível fica neste arquivo.
+# =============================================================================
+
+name: omniflow-evolution-go
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  evolution-go:
+    image: ${EVOLUTION_GO_IMAGE:-evoapicloud/evolution-go}:${EVOLUTION_GO_VERSION:-0.7.2}
+    container_name: ${EVOLUTION_GO_CONTAINER:-omniflow-evolution-go}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A porta fica presa ao 127.0.0.1 por padrão: o OmniFlow fala com a API
+    # pela própria máquina e o mundo externo só chega pelo proxy (Nginx) se
+    # você quiser expor o Manager. Troque EVOLUTION_GO_BIND para 0.0.0.0 só
+    # se souber o que está fazendo.
+    ports:
+      - "${EVOLUTION_GO_BIND:-127.0.0.1}:${EVOLUTION_GO_PORT:-4000}:4000"
+    environment:
+      # --- Servidor ---------------------------------------------------------
+      SERVER_PORT: "4000"
+      CLIENT_NAME: ${CLIENT_NAME:-omniflow}
+      OS_NAME: ${OS_NAME:-OmniFlow}
+      TZ: ${TZ:-America/Sao_Paulo}
+
+      # --- Segurança --------------------------------------------------------
+      GLOBAL_API_KEY: ${GLOBAL_API_KEY:?Defina GLOBAL_API_KEY no .env (o instalador gera automaticamente)}
+
+      # --- Licença (Evolution Foundation) ---------------------------------
+      EVOLUTION_OPERATOR_EMAIL: ${EVOLUTION_OPERATOR_EMAIL:-}
+
+      # --- Banco de dados ---------------------------------------------------
+      POSTGRES_AUTH_DB: postgresql://${POSTGRES_USER:-evolution}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@postgres:5432/${EVOGO_AUTH_DB:-evogo_auth}?sslmode=disable
+      POSTGRES_USERS_DB: postgresql://${POSTGRES_USER:-evolution}:${POSTGRES_PASSWORD}@postgres:5432/${EVOGO_USERS_DB:-evogo_users}?sslmode=disable
+      DATABASE_SAVE_MESSAGES: ${DATABASE_SAVE_MESSAGES:-false}
+
+      # --- Logs -------------------------------------------------------------
+      DEBUG_ENABLED: ${DEBUG_ENABLED:-WARN}
+      LOG_TYPE: ${LOG_TYPE:-json}
+      LOG_DIRECTORY: /app/logs
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-100}
+      LOG_MAX_BACKUPS: ${LOG_MAX_BACKUPS:-5}
+      LOG_MAX_AGE: ${LOG_MAX_AGE:-30}
+      LOG_COMPRESS: ${LOG_COMPRESS:-true}
+
+      # --- Conexão e eventos ------------------------------------------------
+      CONNECT_ON_STARTUP: ${CONNECT_ON_STARTUP:-true}
+      WEBHOOK_FILES: ${WEBHOOK_FILES:-true}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      EVENT_IGNORE_GROUP: ${EVENT_IGNORE_GROUP:-true}
+      EVENT_IGNORE_STATUS: ${EVENT_IGNORE_STATUS:-true}
+      QRCODE_MAX_COUNT: ${QRCODE_MAX_COUNT:-5}
+      CHECK_USER_EXISTS: ${CHECK_USER_EXISTS:-true}
+
+      # --- Filas (opcionais) ------------------------------------------------
+      AMQP_URL: ${AMQP_URL:-}
+      AMQP_GLOBAL_ENABLED: ${AMQP_GLOBAL_ENABLED:-false}
+      AMQP_GLOBAL_EVENTS: ${AMQP_GLOBAL_EVENTS:-}
+      AMQP_SPECIFIC_EVENTS: ${AMQP_SPECIFIC_EVENTS:-}
+      NATS_URL: ${NATS_URL:-}
+      NATS_GLOBAL_ENABLED: ${NATS_GLOBAL_ENABLED:-false}
+      NATS_GLOBAL_EVENTS: ${NATS_GLOBAL_EVENTS:-}
+
+      # --- Armazenamento de mídia (opcional) --------------------------------
+      MINIO_ENABLED: ${MINIO_ENABLED:-false}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      MINIO_BUCKET: ${MINIO_BUCKET:-}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      MINIO_REGION: ${MINIO_REGION:-}
+
+      # --- Conversor de áudio externo (opcional; padrão usa o ffmpeg interno)
+      API_AUDIO_CONVERTER: ${API_AUDIO_CONVERTER:-}
+      API_AUDIO_CONVERTER_KEY: ${API_AUDIO_CONVERTER_KEY:-}
+
+      # --- Proxy de saída (opcional) ----------------------------------------
+      PROXY_PROTOCOL: ${PROXY_PROTOCOL:-}
+      PROXY_HOST: ${PROXY_HOST:-}
+      PROXY_PORT: ${PROXY_PORT:-}
+      PROXY_USERNAME: ${PROXY_USERNAME:-}
+      PROXY_PASSWORD: ${PROXY_PASSWORD:-}
+
+      # --- Versão do WhatsApp Web (opcional; vazio = automática) ------------
+      WHATSAPP_VERSION_MAJOR: ${WHATSAPP_VERSION_MAJOR:-}
+      WHATSAPP_VERSION_MINOR: ${WHATSAPP_VERSION_MINOR:-}
+      WHATSAPP_VERSION_PATCH: ${WHATSAPP_VERSION_PATCH:-}
+
+      # --- Pareamento por passkey (opcional) --------------------------------
+      PASSKEY_PUBLIC_URL: ${PASSKEY_PUBLIC_URL:-}
+    volumes:
+      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/app:/app/dbdata
+      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/logs:/app/logs
+    extra_hosts:
+      # Permite que a Evolution Go entregue webhooks ao OmniFlow rodando
+      # direto na máquina (fora do Docker) via http://host.docker.internal
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/server/ok || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - omniflow
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-16-alpine}
+    container_name: ${EVOLUTION_GO_CONTAINER:-omniflow-evolution-go}-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evolution}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: postgres
+      EVOGO_AUTH_DB: ${EVOGO_AUTH_DB:-evogo_auth}
+      EVOGO_USERS_DB: ${EVOGO_USERS_DB:-evogo_users}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/postgres:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-evolution-go.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    # O banco não publica porta: só a Evolution Go acessa, pela rede interna.
+    networks:
+      - omniflow
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  omniflow:
+    # Rede com nome fixo: outros contêineres (ex.: OmniFlow em Docker,
+    # Nginx, n8n) podem entrar nela com "external: true" e falar com
+    # http://evolution-go:4000
+    name: ${OMNIFLOW_NETWORK:-omniflow}
+    driver: bridge

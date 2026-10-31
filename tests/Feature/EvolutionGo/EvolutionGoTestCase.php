@@ -1,0 +1,111 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace Tests\Feature\EvolutionGo;
+
+use App\Data\Schema;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Base dos testes da Evolution Go: a API é simulada com Http::fake usando os
+ * mesmos formatos de resposta do código oficial (pkg/instance, pkg/sendMessage).
+ */
+abstract class EvolutionGoTestCase extends TestCase
+{
+    use RefreshDatabase;
+
+    protected const URL = 'http://evolution.test:4000';
+
+    protected const KEY = 'global-key-123';
+
+    /** Requisições recebidas pela API simulada. */
+    protected array $instances = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'app.url' => 'https://omniflow.test',
+            'evolution-go.enabled' => true,
+            'evolution-go.url' => self::URL,
+            'evolution-go.api_key' => self::KEY,
+            'evolution-go.webhook_base_url' => '',
+            'queue.default' => 'sync',
+        ]);
+        Storage::fake('public');
+    }
+
+    protected function tenant(): string
+    {
+        $id = Schema::newId();
+        DB::table('tenants')->insert(['id' => $id, 'name' => 'Empresa Teste', 'slug' => 'empresa-'.substr($id, 0, 6), 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    /** Simula uma Evolution Go licenciada com estado em memória. */
+    protected function fakeApi(bool $licensed = true, bool $loggedIn = false): void
+    {
+        $this->instances = [];
+        Http::fake(function ($request) use ($licensed, $loggedIn) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            $key = $request->header('apikey')[0] ?? null;
+
+            if ($path === '/server/ok') {
+                return Http::response(['status' => 'ok']);
+            }
+            if ($path === '/license/status') {
+                return Http::response(['status' => $licensed ? 'active' : 'inactive', 'instance_id' => 'lic-1']);
+            }
+            if (! $licensed) {
+                return Http::response(['error' => 'service not activated', 'code' => 'LICENSE_REQUIRED', 'message' => 'License required.'], 503);
+            }
+            if (str_starts_with($path, '/instance/') && in_array(explode('/', $path)[2], ['create', 'all', 'info', 'delete'], true)) {
+                if ($key !== self::KEY) {
+                    return Http::response(['error' => 'not authorized'], 401);
+                }
+            }
+            if ($path === '/instance/create') {
+                $body = $request->data();
+                $inst = ['id' => 'inst-'.(count($this->instances) + 1), 'name' => $body['name'], 'token' => $body['token'], 'connected' => false];
+                $this->instances[$inst['id']] = $inst;
+
+                return Http::response(['message' => 'success', 'data' => $inst]);
+            }
+            if ($path === '/instance/all') {
+                return Http::response(['message' => 'success', 'data' => array_values($this->instances)]);
+            }
+            if (preg_match('#^/instance/info/(.+)$#', $path, $m)) {
+                return isset($this->instances[$m[1]])
+                    ? Http::response(['message' => 'success', 'data' => $this->instances[$m[1]]])
+                    : Http::response(['error' => 'record not found'], 500);
+            }
+            if (preg_match('#^/instance/delete/(.+)$#', $path, $m)) {
+                unset($this->instances[$m[1]]);
+
+                return Http::response(['message' => 'success']);
+            }
+            // rotas com token da instância
+            $inst = collect($this->instances)->firstWhere('token', $key);
+            if (! $inst) {
+                return Http::response(['error' => 'not authorized'], 401);
+            }
+            return match ($path) {
+                '/instance/connect' => Http::response(['message' => 'success', 'data' => ['jid' => '', 'webhookUrl' => $request->data()['webhookUrl'], 'eventString' => implode(',', $request->data()['subscribe'])]]),
+                '/instance/status' => Http::response(['message' => 'success', 'data' => ['Connected' => $loggedIn, 'LoggedIn' => $loggedIn, 'Name' => $loggedIn ? 'Loja' : '']]),
+                '/instance/qr' => Http::response(['message' => 'success', 'data' => ['qrcode' => 'data:image/png;base64,iVBORw0KGgo=', 'code' => '2@abc']]),
+                '/instance/pair' => Http::response(['message' => 'success', 'data' => ['PairingCode' => 'ABCD-1234']]),
+                '/instance/disconnect', '/instance/reconnect', '/instance/logout' => Http::response(['message' => 'success']),
+                '/send/text', '/send/media' => Http::response(['message' => 'success', 'data' => ['Info' => ['ID' => '3EB0SENT'.random_int(100, 999)], 'Message' => []]]),
+                default => Http::response(['error' => 'not found'], 404),
+            };
+        });
+    }
+}

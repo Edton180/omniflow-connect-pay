@@ -1,0 +1,107 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ *
+ * Quem pode ler e alterar cada tabela pela API de dados. O administrador do sistema
+ * (super_admin) sempre tem acesso; as regras abaixo valem para os demais usuários.
+ *
+ * Regras (qualquer uma da lista libera):
+ *   tenant             tenant_id é de uma empresa do usuário
+ *   tenant_admin       tenant_id é de uma empresa em que o usuário é administrador
+ *   tenant_or_null     tenant_id do usuário ou registro global (tenant_id nulo)
+ *   null_tenant        só registros globais (tenant_id nulo)
+ *   self:coluna        a coluna é o id do usuário
+ *   via:coluna:tabela:regra   a coluna aponta para um registro de outra tabela que passa na regra
+ *   my_tenants / my_admin_tenants   (tabela tenants) empresas do usuário / que ele administra
+ *   profiles           o próprio perfil ou perfis da mesma empresa
+ *   active             registros com is_active = true
+ *   any                qualquer usuário logado
+ *   public             qualquer visitante, mesmo sem login
+ *   admin_any          administrador de qualquer empresa
+ *
+ * "all" vale para select, insert, update e delete; chaves específicas substituem "all".
+ * Tabelas fora desta lista só são acessadas pelo administrador do sistema.
+ */
+
+return [
+    'accounts_receivable' => ['all' => ['tenant']],
+    'ai_configs' => ['all' => ['tenant_admin']],
+    'ai_knowledge_base' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'appointments' => ['all' => ['tenant']],
+    'audit_logs' => ['select' => ['tenant_admin'], 'insert' => [], 'update' => [], 'delete' => []],
+    'automations' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'broadcast_campaigns' => ['all' => ['tenant']],
+    'broadcast_recipients' => ['all' => ['via:campaign_id:broadcast_campaigns:tenant']],
+    'calendar_integrations' => ['all' => ['self:user_id']],
+    'cash_movements' => ['all' => ['via:cash_register_id:cash_registers:tenant']],
+    'cash_registers' => ['all' => ['tenant']],
+    'channel_configs' => ['all' => ['tenant_admin']],
+    'channel_menus' => ['all' => ['via:channel_id:channels:tenant']],
+    'channel_queues' => ['select' => ['via:channel_id:channels:tenant'], 'all' => ['via:channel_id:channels:tenant_admin']],
+    'channel_sync_status' => ['all' => ['tenant']],
+    'channels' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'chatbot_intents' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'chatbot_settings' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'checkout_sessions' => ['select' => ['via:invoice_id:invoices:tenant'], 'insert' => ['via:invoice_id:invoices:tenant'], 'update' => [], 'delete' => []],
+    'contact_notes' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['self:created_by'], 'delete' => ['self:created_by']],
+    'contacts' => ['all' => ['tenant']],
+    'conversation_metadata' => ['select' => ['via:ticket_id:tickets:tenant'], 'insert' => ['via:ticket_id:tickets:tenant'], 'update' => ['via:ticket_id:tickets:tenant_admin'], 'delete' => ['via:ticket_id:tickets:tenant_admin']],
+    'conversations' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'crm_columns' => ['all' => ['tenant']],
+    'crm_leads' => ['all' => ['tenant']],
+    'department_members' => ['select' => ['via:department_id:departments:tenant'], 'all' => ['via:department_id:departments:tenant_admin']],
+    'departments' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'evaluation_settings' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'evaluations' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['tenant_admin'], 'delete' => ['tenant_admin']],
+    'fiscal_config' => ['all' => ['tenant_admin']],
+    'gateway_customers' => ['all' => ['tenant_admin']],
+    'global_themes' => ['select' => ['public'], 'insert' => [], 'update' => [], 'delete' => []],
+    'help_resources' => ['select' => ['tenant_or_null'], 'all' => ['tenant_admin']],
+    'internal_messages' => ['select' => ['self:sender_id', 'self:recipient_id', 'team_member'], 'insert' => ['tenant'], 'update' => ['self:recipient_id', 'self:sender_id'], 'delete' => ['self:sender_id']],
+    'invoice_notifications' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'invoices' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'landing_page_settings' => ['select' => ['public'], 'insert' => [], 'update' => [], 'delete' => []],
+    'menu_items' => ['all' => ['via:menu_id:channel_menus:via:channel_id:channels:tenant']],
+    'messages' => ['select' => ['via:ticket_id:tickets:tenant'], 'insert' => ['via:ticket_id:tickets:tenant'], 'update' => ['via:ticket_id:tickets:tenant'], 'delete' => ['via:ticket_id:tickets:tenant_admin']],
+    'n8n_configs' => ['all' => ['tenant_admin']],
+    'payment_gateways' => ['select' => ['tenant_admin', 'null_tenant'], 'all' => ['tenant_admin']],
+    'payments' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'pdv_permissions' => ['all' => ['tenant']],
+    'plans' => ['select' => ['tenant_or_null'], 'all' => ['tenant_admin']],
+    'pre_chat_forms' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'processed_messages' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'products' => ['all' => ['tenant']],
+    'profiles' => ['select' => ['profiles'], 'insert' => ['tenant_admin'], 'update' => ['self:id', 'tenant_admin'], 'delete' => []],
+    'queue_members' => ['all' => ['tenant']],
+    'queues' => ['all' => ['tenant']],
+    'quick_replies' => ['all' => ['tenant']],
+    'sales_funnel_stages' => ['all' => ['tenant']],
+    'sales_opportunities' => ['all' => ['tenant']],
+    'service_order_items' => ['all' => ['via:service_order_id:service_orders:tenant']],
+    'service_orders' => ['all' => ['tenant']],
+    'store_inventory' => ['all' => ['via:store_id:stores:tenant']],
+    'store_users' => ['all' => ['via:store_id:stores:tenant']],
+    'stores' => ['all' => ['tenant']],
+    'subscriptions' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'team_members' => ['select' => ['via:team_id:teams:tenant'], 'all' => ['via:team_id:teams:tenant_admin']],
+    'teams' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'telegram_qr_sessions' => ['all' => ['tenant_admin']],
+    'tenant_feature_overrides' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'tenant_payment_connections' => ['all' => ['tenant']],
+    'tenants' => ['select' => ['my_tenants'], 'update' => ['my_admin_tenants'], 'insert' => [], 'delete' => []],
+    'ticket_ai_sessions' => ['all' => ['tenant']],
+    'ticket_metrics' => ['all' => ['tenant']],
+    'tickets' => ['all' => ['tenant']],
+    'twilio_templates' => ['select' => ['via:channel_id:channels:tenant'], 'all' => ['via:channel_id:channels:tenant_admin']],
+    'typing_indicators' => ['select' => ['tenant'], 'all' => ['self:user_id']],
+    'user_permissions' => ['select' => ['self:user_id', 'tenant_admin'], 'all' => ['tenant_admin']],
+    'user_presence' => ['select' => ['tenant'], 'all' => ['self:user_id']],
+    'user_queues' => ['select' => ['via:queue_id:queues:tenant'], 'all' => ['via:queue_id:queues:tenant_admin']],
+    'user_roles' => ['select' => ['self:user_id', 'tenant'], 'all' => ['tenant_admin_roles']],
+    'waba_templates' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'webhook_configs' => ['all' => ['tenant_admin']],
+    'webhook_logs' => ['select' => [], 'insert' => [], 'update' => [], 'delete' => []],
+    // Somente o administrador do sistema: system_settings, system_secrets, global_themes (escrita),
+    // landing_page_settings (escrita), webhook_logs, tenant_feature_overrides (escrita).
+];

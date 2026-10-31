@@ -1,0 +1,187 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace Tests\Feature\EvolutionGo;
+
+use App\Data\Store;
+use App\Services\Channels\ChannelCredentials;
+use App\Services\EvolutionGo\EvolutionGoProvisioner;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+class WebhookTest extends EvolutionGoTestCase
+{
+    private array $channel;
+
+    private string $url;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeApi(loggedIn: true);
+        $this->tenant();
+        app(EvolutionGoProvisioner::class)->run();
+        $this->channel = Store::system()->first('channels', ['type' => 'evolution_go']);
+        $creds = ChannelCredentials::get($this->channel);
+        $this->url = '/api/webhooks/evolution-go/'.$this->channel['id'].'/'.$creds['webhook_secret'];
+    }
+
+    private function messagePayload(array $overrides = [], array $message = ['conversation' => 'Olá, quero um orçamento']): array
+    {
+        $creds = ChannelCredentials::get($this->channel);
+
+        return [
+            'event' => 'Message',
+            'instanceId' => $this->channel['config']['instance_id'],
+            'instanceName' => $this->channel['config']['instance_name'],
+            'instanceToken' => $creds['instance_token'],
+            'data' => [
+                'Info' => array_merge([
+                    'Chat' => '5511988887777@s.whatsapp.net',
+                    'Sender' => '5511988887777@s.whatsapp.net',
+                    'IsFromMe' => false,
+                    'IsGroup' => false,
+                    'ID' => '3EB0C5A277F7F9B6C599',
+                    'PushName' => 'Maria Cliente',
+                    'Timestamp' => '2026-10-31T12:00:00Z',
+                ], $overrides),
+                'Message' => $message,
+            ],
+        ];
+    }
+
+    public function test_mensagem_recebida_cria_contato_ticket_e_mensagem(): void
+    {
+        $this->postJson($this->url, $this->messagePayload())->assertOk()->assertJson(['ok' => true]);
+
+        $contact = Store::system()->first('contacts', ['phone' => '5511988887777']);
+        $this->assertSame('Maria Cliente', $contact['name']);
+        $this->assertSame('5511988887777@s.whatsapp.net', $contact['metadata']['whatsapp_jid']);
+
+        $ticket = Store::system()->first('tickets', ['contact_id' => $contact['id']]);
+        $this->assertSame($this->channel['id'], $ticket['channel_id']);
+        $this->assertSame('evolution_go', $ticket['channel']);
+        $this->assertSame('open', $ticket['status']);
+
+        $msg = Store::system()->first('messages', ['ticket_id' => $ticket['id'], 'is_from_contact' => true]);
+        $this->assertSame('Olá, quero um orçamento', $msg['content']);
+        $this->assertSame('3EB0C5A277F7F9B6C599', $msg['external_message_id']);
+
+        // tempo real para as telas
+        $this->assertTrue(DB::table('realtime_events')->where('table_name', 'messages')->exists());
+        $this->assertSame('processed', DB::table('webhook_logs')->value('status'));
+
+        // repetição do mesmo evento não duplica
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+        $this->assertSame(1, DB::table('messages')->where('external_message_id', '3EB0C5A277F7F9B6C599')->count());
+    }
+
+    public function test_saudacao_automatica_sai_pela_evolution_go(): void
+    {
+        Store::system()->update('channels', $this->channel['id'], ['chatbot_config' => ['greeting_message' => 'Oi {name}, já vamos te atender!']]);
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text')
+            && $r->data()['number'] === '5511988887777'
+            && $r->data()['text'] === 'Oi Maria Cliente, já vamos te atender!');
+        $bot = DB::table('messages')->where('is_from_contact', false)->first();
+        $this->assertSame('sent', $bot->status);
+        $this->assertStringStartsWith('3EB0SENT', $bot->external_message_id);
+    }
+
+    public function test_resposta_do_atendente_e_enviada_e_recibo_atualiza_status(): void
+    {
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+        $ticket = Store::system()->first('tickets', []);
+
+        // a tela grava a mensagem com status "sending"; o servidor envia
+        $sent = Store::system()->insert('messages', [
+            'ticket_id' => $ticket['id'], 'content' => 'Claro! Qual produto?', 'is_from_contact' => false, 'status' => 'sending',
+        ]);
+        $sent = Store::system()->find('messages', $sent['id']);
+        $this->assertSame('sent', $sent['status']);
+        $this->assertSame('evolution_go', $sent['external_channel']);
+
+        $creds = ChannelCredentials::get($this->channel);
+        $this->postJson($this->url, [
+            'event' => 'Receipt', 'instanceToken' => $creds['instance_token'],
+            'data' => ['Chat' => '5511988887777@s.whatsapp.net', 'IsGroup' => false, 'MessageIDs' => [$sent['external_message_id']], 'Type' => 'read'],
+        ])->assertOk();
+        $this->assertSame('read', Store::system()->find('messages', $sent['id'])['status']);
+
+        // recibo de "entregue" depois de "lida" não rebaixa
+        $this->postJson($this->url, [
+            'event' => 'Receipt', 'data' => ['MessageIDs' => [$sent['external_message_id']], 'Type' => ''],
+        ])->assertOk();
+        $this->assertSame('read', Store::system()->find('messages', $sent['id'])['status']);
+
+        // nota privada não sai para o WhatsApp
+        $note = Store::system()->insert('messages', ['ticket_id' => $ticket['id'], 'content' => 'nota', 'is_from_contact' => false, 'is_private' => true, 'status' => 'sending']);
+        $this->assertSame('sending', Store::system()->find('messages', $note['id'])['status']);
+    }
+
+    public function test_midia_em_base64_e_salva_e_mensagem_do_celular_entra_como_enviada(): void
+    {
+        $png = base64_encode('fake-image-bytes');
+        $this->postJson($this->url, $this->messagePayload(['ID' => 'IMG1'], [
+            'imageMessage' => ['caption' => 'Foto do produto', 'mimetype' => 'image/jpeg'],
+            'base64' => $png,
+        ]))->assertOk();
+        $msg = DB::table('messages')->where('external_message_id', 'IMG1')->first();
+        $this->assertSame('image', $msg->media_type);
+        $this->assertSame('Foto do produto', $msg->content);
+        $this->assertStringStartsWith('https://omniflow.test/files/ticket-media/', $msg->media_url);
+        $path = 'ticket-media/'.explode('/files/ticket-media/', $msg->media_url)[1];
+        Storage::disk('public')->assertExists($path);
+
+        $this->postJson($this->url, $this->messagePayload(['ID' => 'ME1', 'IsFromMe' => true], ['conversation' => 'respondi pelo celular']))->assertOk();
+        $mine = DB::table('messages')->where('external_message_id', 'ME1')->first();
+        $this->assertSame(0, (int) $mine->is_from_contact);
+        $this->assertSame('Maria Cliente', Store::system()->first('contacts', ['phone' => '5511988887777'])['name']);
+    }
+
+    public function test_grupos_sao_ignorados(): void
+    {
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '1203630@g.us', 'IsGroup' => true]))->assertOk();
+        $this->assertSame(0, DB::table('messages')->count());
+    }
+
+    public function test_eventos_de_conexao_e_qr_code(): void
+    {
+        $this->postJson($this->url, ['event' => 'QRCode', 'data' => ['qrcode' => 'data:image/png;base64,QR', 'code' => '2@x', 'count' => 1, 'maxCount' => 5]])->assertOk();
+        $ch = Store::system()->find('channels', $this->channel['id']);
+        $this->assertSame('pending', $ch['status']);
+        $this->assertSame('data:image/png;base64,QR', $ch['config']['qr_code']);
+
+        $this->postJson($this->url, ['event' => 'Connected', 'data' => ['status' => 'open', 'jid' => '5511900001111:12@s.whatsapp.net', 'pushName' => 'Loja Centro']])->assertOk();
+        $ch = Store::system()->find('channels', $this->channel['id']);
+        $this->assertSame('active', $ch['status']);
+        $this->assertSame('5511900001111', $ch['config']['phone']);
+        $this->assertNull($ch['config']['qr_code']);
+
+        $this->postJson($this->url, ['event' => 'LoggedOut', 'data' => ['reason' => 'Logged out']])->assertOk();
+        $ch = Store::system()->find('channels', $this->channel['id']);
+        $this->assertSame('inactive', $ch['status']);
+        $this->assertSame('logged_out', $ch['config']['connection_state']);
+    }
+
+    public function test_recusa_segredo_ou_token_errado(): void
+    {
+        $this->postJson('/api/webhooks/evolution-go/'.$this->channel['id'].'/'.str_repeat('x', 48), $this->messagePayload())->assertForbidden();
+        $payload = $this->messagePayload();
+        $payload['instanceToken'] = 'outro-token';
+        $this->postJson($this->url, $payload)->assertForbidden();
+        $this->assertSame(0, DB::table('messages')->count());
+    }
+
+    public function test_webhook_global_acha_o_canal_pela_instancia(): void
+    {
+        $this->postJson('/api/webhooks/evolution-go', $this->messagePayload())->assertOk();
+        $this->assertSame(1, DB::table('messages')->where('is_from_contact', true)->count());
+    }
+}

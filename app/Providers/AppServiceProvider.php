@@ -1,0 +1,23 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Providers;
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void {}
+
+    public function boot(): void
+    {
+        // Webhooks: limite alto por origem (picos de mensagens são normais)
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute((int) env('WEBHOOK_RATE_LIMIT', 1200))->by($request->ip()));
+    }
+}

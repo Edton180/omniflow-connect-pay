@@ -1,0 +1,119 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Data;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Quem está fazendo a requisição: id, perfis e empresas a que tem acesso.
+ * Equivale ao auth.uid(), has_role() e has_tenant_access() do banco antigo.
+ */
+class Viewer
+{
+    /** @var array<int, array{tenant_id: ?string, role: string}> */
+    public array $roles = [];
+
+    /** @var string[] */
+    public array $tenantIds = [];
+
+    /** @var string[] */
+    public array $adminTenantIds = [];
+
+    /** @var string[] */
+    public array $teamIds = [];
+
+    public ?string $profileTenantId = null;
+
+    public bool $isSuperAdmin = false;
+
+    public bool $isService = false;
+
+    public function __construct(public ?string $id = null)
+    {
+        if ($id === null) {
+            return;
+        }
+
+        $this->roles = DB::table('user_roles')->where('user_id', $id)
+            ->get(['tenant_id', 'role'])
+            ->map(fn ($r) => ['tenant_id' => $r->tenant_id, 'role' => $r->role])
+            ->all();
+
+        $this->profileTenantId = DB::table('profiles')->where('id', $id)->value('tenant_id');
+
+        foreach ($this->roles as $r) {
+            if ($r['role'] === 'super_admin') {
+                $this->isSuperAdmin = true;
+            }
+            if ($r['tenant_id']) {
+                $this->tenantIds[] = $r['tenant_id'];
+                if ($r['role'] === 'tenant_admin') {
+                    $this->adminTenantIds[] = $r['tenant_id'];
+                }
+            }
+        }
+        if ($this->profileTenantId) {
+            $this->tenantIds[] = $this->profileTenantId;
+        }
+        $this->tenantIds = array_values(array_unique($this->tenantIds));
+        $this->adminTenantIds = array_values(array_unique($this->adminTenantIds));
+        $this->teamIds = DB::table('team_members')->where('user_id', $id)->pluck('team_id')->all();
+    }
+
+    /** Usuário logado na requisição atual (visitante quando não há login). */
+    public static function current(): self
+    {
+        $id = auth()->id();
+
+        return new self($id !== null ? (string) $id : null);
+    }
+
+    /** Usuário de sistema (webhooks, rotinas agendadas): acesso total. */
+    public static function service(): self
+    {
+        $v = new self(null);
+        $v->isService = true;
+        $v->isSuperAdmin = true;
+
+        return $v;
+    }
+
+    public function isGuest(): bool
+    {
+        return $this->id === null && ! $this->isService;
+    }
+
+    public function hasRole(string $role): bool
+    {
+        if ($role === 'super_admin') {
+            return $this->isSuperAdmin;
+        }
+        foreach ($this->roles as $r) {
+            if ($r['role'] === $role) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function canAccessTenant(?string $tenantId): bool
+    {
+        return $this->isSuperAdmin || ($tenantId !== null && in_array($tenantId, $this->tenantIds, true));
+    }
+
+    public function isAdminOf(?string $tenantId): bool
+    {
+        return $this->isSuperAdmin || ($tenantId !== null && in_array($tenantId, $this->adminTenantIds, true));
+    }
+
+    /** Empresa principal do usuário (a do perfil ou a primeira em que tem papel). */
+    public function primaryTenantId(): ?string
+    {
+        return $this->profileTenantId ?? ($this->tenantIds[0] ?? null);
+    }
+}

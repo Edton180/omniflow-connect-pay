@@ -1,0 +1,16 @@
+# OmniFlow - sobrescreve a imagem da Evolution Go por um build local do
+# código-fonte oficial. Use junto com o docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# A tag compilada vem de EVOLUTION_GO_VERSION no .env (o instalador preenche
+# com infra/evolution-go/VERSION ou com a última versão oficial).
+services:
+  evolution-go:
+    image: omniflow/evolution-go:${EVOLUTION_GO_VERSION:-0.7.2}-local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EVOLUTION_GO_REPO: ${EVOLUTION_GO_REPO:-https://github.com/evolution-foundation/evolution-go.git}
+        EVOLUTION_GO_REF: ${EVOLUTION_GO_VERSION:-0.7.2}
