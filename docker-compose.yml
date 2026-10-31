@@ -36,6 +36,7 @@ x-omniflow: &omniflow-base
   env_file: .env
   environment: &omniflow-env
     APP_ENV: production
+    OMNIFLOW_INSTALL_MODE: docker
     LOG_CHANNEL: stderr
     DB_CONNECTION: mysql
     DB_HOST: mysql
@@ -129,7 +130,6 @@ services:
     container_name: omniflow-caddy
     restart: unless-stopped
     profiles: ["https"]
-    environment:
     ports:
       - "80:80"
       - "443:443"

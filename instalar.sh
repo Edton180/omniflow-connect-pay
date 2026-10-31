@@ -16,8 +16,14 @@
 #                    worker no systemd e agendador no cron. A Evolution Go
 #                    sobe em Docker ao lado (desligue com --sem-evolution-go).
 #
-#   Hospedagem compartilhada (cPanel): não use este script. Envie o pacote
-#   omniflow.zip e abra /instalar no navegador (docs/instalacao/cpanel.md).
+# Sem mexer no sistema operacional (sem sudo):
+#   bash instalar.sh --local   Computador com Linux ou macOS: instala as
+#                              bibliotecas e abre o instalador no navegador.
+#   bash instalar.sh --cpanel  Terminal do cPanel: cria o banco pela UAPI,
+#                              ajusta permissões, .htaccess e o cron.
+#   No Windows: dê dois cliques em instalar-windows.bat.
+#   Hospedagem sem Terminal: envie o omniflow.zip e abra o endereço no
+#   navegador (o instalador abre sozinho). Guias: docs/instalacao/README.md
 #
 # Opções:
 #   --modo docker|vps        Tipo de instalação (padrão: docker)
@@ -51,7 +57,16 @@ EVO_EMAIL=""
 WITH_EVO=1
 ASSUME_YES=0
 
-usage() { sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+
+# Computador e cPanel: instalação sem root, terminada pelo instalador do navegador
+case "${1:-}" in
+  --local|--cpanel)
+    # shellcheck source=scripts/lib/instalar-hospedagem.sh
+    source "${ROOT}/scripts/lib/instalar-hospedagem.sh"
+    if [[ "$1" == "--local" ]]; then instalar_local; else instalar_cpanel; fi
+    exit 0 ;;
+esac
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

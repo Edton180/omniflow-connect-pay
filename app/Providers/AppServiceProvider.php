@@ -6,6 +6,7 @@
 
 namespace App\Providers;
 
+use App\Support\Installation;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,7 +14,13 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // Antes da instalação ainda não há tabelas: sessão e cache do instalador ficam em arquivo.
+        if (! $this->app->runningInConsole() && ! Installation::isComplete()) {
+            config(['session.driver' => 'file', 'cache.default' => 'file']);
+        }
+    }
 
     public function boot(): void
     {

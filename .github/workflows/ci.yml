@@ -1,0 +1,90 @@
+# OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Interface (lint, tipos e build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npm run build
+
+  backend:
+    name: Backend (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.5']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: omniflow_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring, intl, zip, gd, bcmath, openssl
+          coverage: none
+      - name: Dependências
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Ambiente
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Sintaxe
+        run: find app config database routes tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+      - name: Migrations
+        run: php artisan migrate --force --database=mysql
+        env:
+          DB_DATABASE: omniflow_test
+      - name: Testes
+        run: php artisan test
+
+  scripts:
+    name: Scripts de instalação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -S warning instalar.sh scripts/*.sh scripts/lib/*.sh infra/evolution-go/postgres/*.sh docker/*.sh
+      - name: Docker Compose válido
+        run: |
+          cp infra/evolution-go/.env.example infra/evolution-go/.env
+          sed -i 's/^GLOBAL_API_KEY=.*/GLOBAL_API_KEY=ci/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci/' infra/evolution-go/.env
+          cp .env.example .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci/; s/^DB_ROOT_PASSWORD=.*/DB_ROOT_PASSWORD=ci/; s/^APP_KEY=.*/APP_KEY=base64:Y2k=/' .env
+          docker compose config -q
+          docker compose -f infra/evolution-go/docker-compose.yml --env-file infra/evolution-go/.env config -q

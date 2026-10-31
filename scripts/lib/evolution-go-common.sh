@@ -80,6 +80,7 @@ install_mode() {
 }
 
 # Serviços da Evolution Go (os comandos de manutenção só mexem neles)
+# shellcheck disable=SC2034 # usado por install-evolution-go.sh e evolution-go.sh
 EVO_SERVICES=(evolution-go postgres)
 
 compose() {

@@ -6,8 +6,13 @@
 
 use App\Http\Controllers\Admin\EvolutionGoServerController;
 use App\Http\Controllers\FilesController;
+use App\Http\Controllers\InstallController;
 use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
+
+// Instalação pelo navegador (cPanel, computador, hospedagem). Fecha sozinha depois de instalado.
+Route::get('/install', [InstallController::class, 'show'])->name('install.show');
+Route::post('/install', [InstallController::class, 'store'])->name('install.store');
 
 // Arquivos enviados (avatares, logos, mídias das conversas, comprovantes)
 Route::get('/files/{bucket}/{path}', [FilesController::class, 'show'])
@@ -21,5 +26,5 @@ Route::get('/evolution-go/license/callback', [EvolutionGoServerController::class
 
 // Qualquer outra rota é uma tela da interface React
 Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!api/|build/|files/|up$).*$')
+    ->where('any', '^(?!api/|build/|files/|install|up$).*$')
     ->name('spa');

@@ -71,6 +71,9 @@ return [
     'version' => '10.2.0',
 
     // docker, vps ou hospedagem (definido pelo instalador)
+    // Testes: simula o sistema ainda não instalado (instalador do navegador)
+    'testing_not_installed' => false,
+
     'install_mode' => env('OMNIFLOW_INSTALL_MODE') ?: 'hospedagem',
 
     // E-mail do Let's Encrypt (avisos de certificado)
