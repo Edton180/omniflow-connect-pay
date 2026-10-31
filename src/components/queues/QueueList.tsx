@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { Loader2, Search, Plus, Pencil, Trash2, Clock, Users } from "lucide-react";
@@ -39,7 +39,7 @@ export const QueueList = () => {
 
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("queues")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -85,7 +85,7 @@ export const QueueList = () => {
     if (!queueToDelete) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("queues")
         .delete()
         .eq("id", queueToDelete.id);

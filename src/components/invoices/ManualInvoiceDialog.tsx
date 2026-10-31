@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
@@ -55,7 +55,7 @@ export function ManualInvoiceDialog({
       const dueDate = new Date(formData.due_date);
       dueDate.setHours(23, 59, 59);
 
-      const { error } = await supabase.from("invoices").insert({
+      const { error } = await db.from("invoices").insert({
         tenant_id: tenantId,
         subscription_id: subscriptionId || null,
         amount: parseFloat(formData.amount),

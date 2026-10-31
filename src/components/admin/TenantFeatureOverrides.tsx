@@ -3,7 +3,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { ALL_MODULES } from "@/hooks/useFeatureAccess";
 import { Loader2 } from "lucide-react";
 
@@ -20,7 +20,7 @@ export function TenantFeatureOverrides({ tenantId }: TenantFeatureOverridesProps
   useEffect(() => {
     if (!tenantId) return;
     const load = async () => {
-      const { data } = await supabase
+      const { data } = await db
         .from("tenant_feature_overrides")
         .select("feature_key, enabled")
         .eq("tenant_id", tenantId);
@@ -36,10 +36,10 @@ export function TenantFeatureOverrides({ tenantId }: TenantFeatureOverridesProps
     setSaving(true);
     try {
       // Delete existing and re-insert
-      await supabase.from("tenant_feature_overrides").delete().eq("tenant_id", tenantId);
+      await db.from("tenant_feature_overrides").delete().eq("tenant_id", tenantId);
       const entries = Object.entries(overrides);
       if (entries.length > 0) {
-        const { error } = await supabase.from("tenant_feature_overrides").insert(
+        const { error } = await db.from("tenant_feature_overrides").insert(
           entries.map(([key, enabled]) => ({
             tenant_id: tenantId,
             feature_key: key,

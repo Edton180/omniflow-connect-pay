@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Save, Loader2, Info } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useToast } from "@/hooks/use-toast";
@@ -23,7 +23,7 @@ export function FiscalConfigTab() {
     queryKey: ["fiscal_config", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data } = await supabase.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
+      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
       return data;
     },
     enabled: !!tenantId,
@@ -65,10 +65,10 @@ export function FiscalConfigTab() {
         nfe_provider: form.nfe_provider, nfe_api_key: form.nfe_api_key, is_active: form.is_active,
       };
       if (config) {
-        const { error } = await supabase.from("fiscal_config").update(data).eq("id", config.id);
+        const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("fiscal_config").insert(data);
+        const { error } = await db.from("fiscal_config").insert(data);
         if (error) throw error;
       }
     },

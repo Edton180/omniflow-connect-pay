@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { 
   Loader2, Globe, CheckCircle, XCircle, Search, RefreshCw, 
@@ -54,14 +54,14 @@ export default function SuperAdminChannels() {
   }, []);
 
   const fetchTenants = async () => {
-    const { data } = await supabase.from("tenants").select("id, name").order("name");
+    const { data } = await db.from("tenants").select("id, name").order("name");
     setTenants(data || []);
   };
 
   const fetchAllChannels = async () => {
     setLoading(true);
     try {
-      const { data: channelsData, error } = await supabase
+      const { data: channelsData, error } = await db
         .from("channels")
         .select(`
           id,
@@ -101,7 +101,7 @@ export default function SuperAdminChannels() {
   const toggleChannelStatus = async (channel: Channel) => {
     try {
       const newStatus = channel.status === 'active' ? 'inactive' : 'active';
-      const { error } = await supabase
+      const { error } = await db
         .from('channels')
         .update({ status: newStatus })
         .eq('id', channel.id);
@@ -178,7 +178,7 @@ export default function SuperAdminChannels() {
       <div className="p-8">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white">
               <Globe className="w-6 h-6" />
             </div>
             <div>

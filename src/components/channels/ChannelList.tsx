@@ -4,7 +4,7 @@ import { ChannelCard } from "./ChannelCard";
 import { QrCode, Trash2, MessageSquare, Info, Globe, HelpCircle, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Dialog,
@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/select";
 import { ChannelDocsDialog } from "./ChannelDocsDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EvolutionGoConnectDialog } from "./evolution-go/EvolutionGoConnectDialog";
+import { evolutionGo } from "./evolution-go/evolutionGo";
 
 export const ChannelList = () => {
   const { toast } = useToast();
@@ -35,6 +37,7 @@ export const ChannelList = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [docsDialogOpen, setDocsDialogOpen] = useState(false);
   const [selectedDocsChannel, setSelectedDocsChannel] = useState("");
+  const [evolutionGoChannel, setEvolutionGoChannel] = useState<{ id: string; name: string } | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     type: "",
@@ -58,7 +61,7 @@ export const ChannelList = () => {
 
   const loadTenants = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .order("name", { ascending: true });
@@ -74,7 +77,7 @@ export const ChannelList = () => {
     try {
       // Se for super_admin, carrega todos os canais
       if (isSuperAdmin) {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("channels")
           .select("*, tenants(name)")
           .order("created_at", { ascending: false });
@@ -90,7 +93,7 @@ export const ChannelList = () => {
           return;
         }
 
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("channels")
           .select("*")
           .eq("tenant_id", tid)
@@ -117,6 +120,12 @@ export const ChannelList = () => {
       name: "WhatsApp Business API (WABA)",
       icon: "message-circle",
       description: "WhatsApp Business API Oficial da Meta (v24.0)",
+    },
+    {
+      type: "evolution_go",
+      name: "Evolution Go (WhatsApp)",
+      icon: "smartphone",
+      description: "WhatsApp nativo do OmniFlow via Evolution Go (QR Code ou código)",
     },
     {
       type: "evolution",
@@ -205,21 +214,47 @@ export const ChannelList = () => {
         return;
       }
 
-      const { error } = await supabase.from("channels").insert({
+      const isEvolutionGo = formData.type === "evolution_go";
+      const { api_key: evolutionGoKey, ...evolutionGoConfig } = formData.config || {};
+      const config = isEvolutionGo
+        ? {
+            server: evolutionGoConfig.server === "custom" ? "custom" : "local",
+            server_url: evolutionGoConfig.server === "custom" ? evolutionGoConfig.server_url || null : null,
+            instance_name: evolutionGoConfig.instance_name || undefined,
+          }
+        : formData.config;
+
+      const { data: created, error } = await db.from("channels").insert({
         tenant_id: tenantId,
         name: formData.name,
         type: formData.type,
-        status: "inactive",
-        config: formData.config,
+        status: isEvolutionGo ? "pending" : "inactive",
+        config,
         chatbot_config: {
           greeting_message: "Olá! Bem-vindo ao nosso atendimento.",
           main_menu_message: "Como posso ajudar você hoje?",
           timeout_message: "Não recebi resposta. Encerrando atendimento.",
           outside_hours_message: "Estamos fora do horário de atendimento.",
         },
-      });
+      }).select("id, name").single();
 
       if (error) throw error;
+
+      if (isEvolutionGo && created) {
+        // Servidor próprio: valida e guarda a chave criptografada no backend
+        if (config.server === "custom") {
+          await evolutionGo.configure(created.id, {
+            server: "custom",
+            server_url: config.server_url || "",
+            api_key: evolutionGoKey || "",
+            instance_name: config.instance_name,
+          });
+        }
+        setDialogOpen(false);
+        loadChannels();
+        setEvolutionGoChannel({ id: created.id, name: created.name });
+        return;
+      }
 
       toast({
         title: "Canal criado",
@@ -241,7 +276,7 @@ export const ChannelList = () => {
     if (!confirm("Tem certeza que deseja excluir este canal?")) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channels")
         .delete()
         .eq("id", channelId);
@@ -295,6 +330,7 @@ export const ChannelList = () => {
                     description: availableChannelTypes.find((t) => t.type === channel.type)?.description || "",
                   }}
                   onDelete={() => handleDelete(channel.id)}
+                  onConnect={channel.type === "evolution_go" ? () => setEvolutionGoChannel({ id: channel.id, name: channel.name }) : undefined}
                 />
               ))}
           </div>
@@ -480,6 +516,62 @@ export const ChannelList = () => {
                       })
                     }
                     placeholder="Segredo da aplicação"
+                  />
+                </div>
+              </>
+            )}
+
+            {formData.type === "evolution_go" && (
+              <>
+                <Alert className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200">
+                  <Info className="h-4 w-4 text-emerald-600" />
+                  <AlertDescription className="text-xs">
+                    A Evolution Go roda junto com o OmniFlow neste servidor. Depois de salvar, é só ler o QR Code
+                    (ou digitar o código no celular). Instância e webhook são criados sozinhos.
+                  </AlertDescription>
+                </Alert>
+                <div>
+                  <Label>Servidor</Label>
+                  <Select
+                    value={formData.config.server || "local"}
+                    onValueChange={(value) => setFormData({ ...formData, config: { ...formData.config, server: value } })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="local">Servidor do OmniFlow (recomendado)</SelectItem>
+                      <SelectItem value="custom">Meu servidor Evolution Go</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {formData.config.server === "custom" && (
+                  <>
+                    <div>
+                      <Label>URL do servidor</Label>
+                      <Input
+                        value={formData.config.server_url || ""}
+                        onChange={(e) => setFormData({ ...formData, config: { ...formData.config, server_url: e.target.value } })}
+                        placeholder="https://evolution.seudominio.com"
+                      />
+                    </div>
+                    <div>
+                      <Label>Chave global (GLOBAL_API_KEY)</Label>
+                      <Input
+                        type="password"
+                        value={formData.config.api_key || ""}
+                        onChange={(e) => setFormData({ ...formData, config: { ...formData.config, api_key: e.target.value } })}
+                        placeholder="Guardada criptografada"
+                      />
+                    </div>
+                  </>
+                )}
+                <div>
+                  <Label>Nome da instância (opcional)</Label>
+                  <Input
+                    value={formData.config.instance_name || ""}
+                    onChange={(e) => setFormData({ ...formData, config: { ...formData.config, instance_name: e.target.value.replace(/[^A-Za-z0-9_.-]/g, "") } })}
+                    placeholder="Gerado automaticamente"
                   />
                 </div>
               </>
@@ -953,12 +1045,9 @@ export const ChannelList = () => {
                     Webhook URL
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Após criar o canal, copie a URL de webhook abaixo e cole no painel da Z-API em 
-                    Configurações → Webhooks:
+                    Ao salvar, o OmniFlow cadastra sozinho o webhook na sua instância da Z-API.
+                    O endereço também aparece no cartão do canal, para copiar se precisar.
                   </p>
-                  <code className="text-xs bg-muted p-2 rounded block break-all">
-                    {`${import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co'}/functions/v1/zapi-webhook`}
-                  </code>
                 </div>
               </>
             )}
@@ -1032,6 +1121,13 @@ export const ChannelList = () => {
         open={docsDialogOpen} 
         onOpenChange={setDocsDialogOpen} 
         channelType={selectedDocsChannel} 
+      />
+      <EvolutionGoConnectDialog
+        channelId={evolutionGoChannel?.id ?? null}
+        channelName={evolutionGoChannel?.name}
+        open={!!evolutionGoChannel}
+        onOpenChange={(o) => !o && setEvolutionGoChannel(null)}
+        onChanged={loadChannels}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -61,14 +61,14 @@ export default function N8NIntegration() {
   });
 
   const tenantId = profile?.tenant_id;
-  const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/n8n-webhook`;
+  const webhookUrl = `${window.location.origin}/api/webhooks/n8n`;
 
   // Fetch channels for linking
   const { data: channels = [] } = useQuery({
     queryKey: ["channels-for-n8n", tenantId],
     queryFn: async () => {
       if (!tenantId && !isSuperAdmin) return [];
-      const query = supabase.from("channels").select("id, name, type, status");
+      const query = db.from("channels").select("id, name, type, status");
       if (tenantId) query.eq("tenant_id", tenantId);
       const { data } = await query.order("name");
       return data || [];
@@ -80,7 +80,7 @@ export default function N8NIntegration() {
   const { data: existingConfig, isLoading } = useQuery({
     queryKey: ["n8n-config", profile?.tenant_id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("n8n_configs")
         .select("*")
         .eq("tenant_id", profile?.tenant_id)
@@ -136,13 +136,13 @@ export default function N8NIntegration() {
       };
 
       if (existingConfig) {
-        const { error } = await supabase
+        const { error } = await db
           .from("n8n_configs")
           .update(payload)
           .eq("id", existingConfig.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("n8n_configs").insert(payload);
+        const { error } = await db.from("n8n_configs").insert(payload);
         if (error) throw error;
       }
     },

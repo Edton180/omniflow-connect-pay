@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -40,7 +40,7 @@ export default function SalesFunnel() {
     queryKey: ["sales_funnel_stages", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("sales_funnel_stages").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("position");
+      const { data, error } = await db.from("sales_funnel_stages").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("position");
       if (error) throw error;
       return data || [];
     },
@@ -51,7 +51,7 @@ export default function SalesFunnel() {
     queryKey: ["sales_opportunities", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("sales_opportunities").select("*, contacts(name, phone, email)").eq("tenant_id", tenantId).eq("status", "open").order("created_at", { ascending: false });
+      const { data, error } = await db.from("sales_opportunities").select("*, contacts(name, phone, email)").eq("tenant_id", tenantId).eq("status", "open").order("created_at", { ascending: false });
       if (error) throw error;
       return data || [];
     },
@@ -62,7 +62,7 @@ export default function SalesFunnel() {
     queryKey: ["contacts_for_funnel", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("contacts").select("id, name").eq("tenant_id", tenantId).order("name").limit(200);
+      const { data } = await db.from("contacts").select("id, name").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -71,7 +71,7 @@ export default function SalesFunnel() {
   const initStagesMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("No tenant");
-      const { error } = await supabase.from("sales_funnel_stages").insert(DEFAULT_STAGES.map((s) => ({ ...s, tenant_id: tenantId })));
+      const { error } = await db.from("sales_funnel_stages").insert(DEFAULT_STAGES.map((s) => ({ ...s, tenant_id: tenantId })));
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_funnel_stages"] }); toast({ title: t("salesFunnel.stageCreated") }); },
@@ -81,7 +81,7 @@ export default function SalesFunnel() {
     mutationFn: async () => {
       if (!tenantId || !newStageName.trim()) throw new Error("Missing data");
       const maxPos = stages.length > 0 ? Math.max(...stages.map((s: any) => s.position)) + 1 : 0;
-      const { error } = await supabase.from("sales_funnel_stages").insert({ tenant_id: tenantId, name: newStageName, color: newStageColor, position: maxPos });
+      const { error } = await db.from("sales_funnel_stages").insert({ tenant_id: tenantId, name: newStageName, color: newStageColor, position: maxPos });
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_funnel_stages"] }); toast({ title: t("salesFunnel.stageCreated") }); setNewStageName(""); },
@@ -89,7 +89,7 @@ export default function SalesFunnel() {
 
   const updateStageMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => {
-      const { error } = await supabase.from("sales_funnel_stages").update(data).eq("id", id);
+      const { error } = await db.from("sales_funnel_stages").update(data).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_funnel_stages"] }); toast({ title: t("salesFunnel.stageUpdated") }); },
@@ -100,9 +100,9 @@ export default function SalesFunnel() {
       // Move opportunities to first stage if needed
       const firstStage = stages.find((s: any) => s.id !== id);
       if (firstStage) {
-        await supabase.from("sales_opportunities").update({ stage_id: firstStage.id }).eq("stage_id", id);
+        await db.from("sales_opportunities").update({ stage_id: firstStage.id }).eq("stage_id", id);
       }
-      const { error } = await supabase.from("sales_funnel_stages").update({ is_active: false }).eq("id", id);
+      const { error } = await db.from("sales_funnel_stages").update({ is_active: false }).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_funnel_stages"] }); queryClient.invalidateQueries({ queryKey: ["sales_opportunities"] }); toast({ title: t("salesFunnel.stageDeleted") }); },
@@ -112,8 +112,8 @@ export default function SalesFunnel() {
     mutationFn: async () => {
       if (!tenantId || !selectedStageId) throw new Error("Missing data");
       const data = { tenant_id: tenantId, stage_id: selectedStageId, title: formData.title, value: parseFloat(formData.value) || 0, probability: parseInt(formData.probability) || 50, notes: formData.notes || null, expected_close_date: formData.expected_close_date || null, contact_id: formData.contact_id || null, status: "open" as const };
-      if (editingOpp) { const { error } = await supabase.from("sales_opportunities").update(data).eq("id", editingOpp.id); if (error) throw error; }
-      else { const { error } = await supabase.from("sales_opportunities").insert(data); if (error) throw error; }
+      if (editingOpp) { const { error } = await db.from("sales_opportunities").update(data).eq("id", editingOpp.id); if (error) throw error; }
+      else { const { error } = await db.from("sales_opportunities").insert(data); if (error) throw error; }
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_opportunities"] }); toast({ title: editingOpp ? t("salesFunnel.opportunityUpdated") : t("salesFunnel.opportunityCreated") }); resetOppForm(); },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
@@ -121,7 +121,7 @@ export default function SalesFunnel() {
 
   const moveOpportunity = useMutation({
     mutationFn: async ({ oppId, newStageId }: { oppId: string; newStageId: string }) => {
-      const { error } = await supabase.from("sales_opportunities").update({ stage_id: newStageId }).eq("id", oppId);
+      const { error } = await db.from("sales_opportunities").update({ stage_id: newStageId }).eq("id", oppId);
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sales_opportunities"] }),
@@ -129,7 +129,7 @@ export default function SalesFunnel() {
 
   const markWonLost = useMutation({
     mutationFn: async ({ oppId, status }: { oppId: string; status: string }) => {
-      const { error } = await supabase.from("sales_opportunities").update({ status }).eq("id", oppId);
+      const { error } = await db.from("sales_opportunities").update({ status }).eq("id", oppId);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["sales_opportunities"] }); toast({ title: t("salesFunnel.statusUpdated") }); },
@@ -181,7 +181,7 @@ export default function SalesFunnel() {
             const stageOpps = opportunities.filter((o: any) => o.stage_id === stage.id);
             const stageTotal = stageOpps.reduce((s: number, o: any) => s + (Number(o.value) || 0), 0);
             return (
-              <div key={stage.id} className="flex-shrink-0 w-72">
+              <div key={stage.id} className="shrink-0 w-72">
                 <div className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between" style={{ backgroundColor: stage.color }}>
                   <span>{stage.name} ({stageOpps.length})</span>
                   <span className="text-xs opacity-80">R$ {stageTotal.toFixed(0)}</span>

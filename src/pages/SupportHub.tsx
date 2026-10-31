@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink, Edit, Loader2, Lightbulb, Video, FileText, Headphones } from "lucide-react";
@@ -45,7 +45,7 @@ export default function SupportHub() {
     queryKey: ["support_config"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("landing_page_settings" as any)
           .select("support_chat_mode, custom_webchat_script, show_support_chat")
           .maybeSingle();
@@ -62,7 +62,7 @@ export default function SupportHub() {
     queryKey: ["support_tutorials"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase.from("help_resources" as any).select("*").order("created_at", { ascending: false });
+        const { data, error } = await db.from("help_resources" as any).select("*").order("created_at", { ascending: false });
         if (error) throw error;
         return data || [];
       } catch {
@@ -77,12 +77,12 @@ export default function SupportHub() {
       if (!formData.title || !formData.url) throw new Error("Título e URL obrigatórios");
       try {
         if (editingTutorial) {
-          const { error } = await supabase.from("help_resources" as any).update({
+          const { error } = await db.from("help_resources" as any).update({
             title: formData.title, description: formData.description, url: formData.url, category: formData.category,
           }).eq("id", editingTutorial.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("help_resources" as any).insert({
+          const { error } = await db.from("help_resources" as any).insert({
             title: formData.title, description: formData.description, url: formData.url, category: formData.category,
           });
           if (error) throw error;
@@ -112,7 +112,7 @@ export default function SupportHub() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       try {
-        const { error } = await supabase.from("help_resources" as any).delete().eq("id", id);
+        const { error } = await db.from("help_resources" as any).delete().eq("id", id);
         if (error) throw error;
       } catch {
         const stored = JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]");
@@ -173,7 +173,7 @@ export default function SupportHub() {
         <Card className="overflow-hidden border-primary/20">
           <div className="flex flex-col sm:flex-row">
             <div className="flex-1 p-6 flex flex-col sm:flex-row items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-primary to-primary/60 flex items-center justify-center shrink-0">
                 <MessageCircle className="h-7 w-7 text-primary-foreground" />
               </div>
               <div className="text-center sm:text-left flex-1">
@@ -186,7 +186,7 @@ export default function SupportHub() {
                 </Button>
               )}
             </div>
-            <div className="w-full sm:w-48 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
+            <div className="w-full sm:w-48 bg-linear-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
               <div className="text-center">
                 <Video className="h-8 w-8 text-primary mx-auto mb-1" />
                 <p className="text-xs text-muted-foreground font-medium">{tutorials.length} tutoriais</p>
@@ -261,7 +261,7 @@ export default function SupportHub() {
                       )}
                     </div>
                   ) : (
-                    <div className="aspect-video bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center">
+                    <div className="aspect-video bg-linear-to-br from-muted to-muted/50 flex items-center justify-center">
                       <BookOpen className="h-12 w-12 text-muted-foreground/50" />
                     </div>
                   )}
@@ -372,5 +372,5 @@ function SupportWebchatInjector({ script, visible }: { script: string; visible: 
     };
   }, [script]);
 
-  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto', display: visible ? 'block' : 'none' }} />;
+  return <div ref={containerRef} id="support-webchat-injector" className="fixed bottom-0 right-0 z-9999" style={{ pointerEvents: 'auto', display: visible ? 'block' : 'none' }} />;
 }

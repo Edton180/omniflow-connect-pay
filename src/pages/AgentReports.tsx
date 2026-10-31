@@ -3,7 +3,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { BarChart3, Clock, CheckCircle2, Star, TrendingUp, Users, AlertCircle, Calendar } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +43,7 @@ export default function AgentReports() {
   const { data: agentPerformance, isLoading } = useQuery({
     queryKey: ["agent-performance", period],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_agent_performance");
+      const { data, error } = await db.rpc("get_agent_performance");
       if (error) throw error;
       return data || [];
     },
@@ -57,7 +57,7 @@ export default function AgentReports() {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - days);
 
-      let query = supabase
+      let query = db
         .from("tickets")
         .select("status, assigned_to, created_at");
       
@@ -301,7 +301,7 @@ export default function AgentReports() {
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-4 mb-4">
                         <Avatar className="h-12 w-12">
-                          <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.agent_id}`} />
+                          {agent.avatar_url && <AvatarImage src={agent.avatar_url} />}
                           <AvatarFallback>
                             {agent.full_name
                               .split(" ")

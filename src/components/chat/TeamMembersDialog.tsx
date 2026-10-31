@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Search, Users, UserPlus, UserMinus, Loader2 } from "lucide-react";
 
 interface TeamMembersDialogProps {
@@ -46,7 +46,7 @@ export function TeamMembersDialog({ open, onOpenChange, team, tenantId, onSucces
     setLoading(true);
     try {
       // Get all users from tenant
-      const { data: profiles, error: profilesError } = await supabase
+      const { data: profiles, error: profilesError } = await db
         .from("profiles")
         .select("id, full_name, avatar_url")
         .eq("tenant_id", tenantId);
@@ -54,14 +54,14 @@ export function TeamMembersDialog({ open, onOpenChange, team, tenantId, onSucces
       if (profilesError) throw profilesError;
 
       // Get current team members
-      const { data: members, error: membersError } = await supabase
+      const { data: members, error: membersError } = await db
         .from("team_members")
         .select("user_id")
         .eq("team_id", team.id);
 
       if (membersError) throw membersError;
 
-      const memberIds = new Set(members?.map(m => m.user_id) || []);
+      const memberIds = new Set<string>((members || []).map((m: { user_id: string }) => m.user_id));
       
       const usersWithMembership = (profiles || []).map(profile => ({
         ...profile,
@@ -99,12 +99,12 @@ export function TeamMembersDialog({ open, onOpenChange, team, tenantId, onSucces
     setSaving(true);
     try {
       // Get current members
-      const { data: currentMembers } = await supabase
+      const { data: currentMembers } = await db
         .from("team_members")
         .select("user_id")
         .eq("team_id", team.id);
 
-      const currentMemberIds = new Set(currentMembers?.map(m => m.user_id) || []);
+      const currentMemberIds = new Set<string>((currentMembers || []).map((m: { user_id: string }) => m.user_id));
       
       // Find users to add and remove
       const toAdd: string[] = [];
@@ -124,7 +124,7 @@ export function TeamMembersDialog({ open, onOpenChange, team, tenantId, onSucces
 
       // Remove members
       if (toRemove.length > 0) {
-        const { error: removeError } = await supabase
+        const { error: removeError } = await db
           .from("team_members")
           .delete()
           .eq("team_id", team.id)
@@ -135,7 +135,7 @@ export function TeamMembersDialog({ open, onOpenChange, team, tenantId, onSucces
 
       // Add members
       if (toAdd.length > 0) {
-        const { error: addError } = await supabase
+        const { error: addError } = await db
           .from("team_members")
           .insert(toAdd.map(userId => ({
             team_id: team.id,

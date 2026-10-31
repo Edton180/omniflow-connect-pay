@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import {
   MapPin,
   BarChart3,
@@ -84,11 +84,11 @@ export function ChannelActions({
   const sendTypingIndicator = async () => {
     try {
       if (channel === "telegram") {
-        await supabase.functions.invoke("send-telegram-message", {
+        await db.functions.invoke("send-telegram-message", {
           body: { channelId, chatId, type: "action", action: "typing" },
         });
       } else if (channel === "facebook" || channel === "instagram") {
-        await supabase.functions.invoke("send-facebook-message", {
+        await db.functions.invoke("send-facebook-message", {
           body: { channelId, recipientId: chatId, type: "action", action: "typing_on", platform: channel },
         });
       }
@@ -135,12 +135,12 @@ export function ChannelActions({
         };
       }
 
-      const { error } = await supabase.functions.invoke(functionName, { body });
+      const { error } = await db.functions.invoke(functionName, { body });
       
       if (error) throw error;
 
       // Save message to database
-      await supabase.from("messages").insert({
+      await db.from("messages").insert({
         ticket_id: ticketId,
         content: `📍 Localização: ${latitude}, ${longitude}${locationName ? ` (${locationName})` : ""}`,
         is_from_contact: false,
@@ -170,7 +170,7 @@ export function ChannelActions({
     try {
       await sendTypingIndicator();
 
-      const { error } = await supabase.functions.invoke("send-telegram-message", {
+      const { error } = await db.functions.invoke("send-telegram-message", {
         body: {
           channelId,
           chatId,
@@ -184,7 +184,7 @@ export function ChannelActions({
 
       if (error) throw error;
 
-      await supabase.from("messages").insert({
+      await db.from("messages").insert({
         ticket_id: ticketId,
         content: `📊 Enquete: ${pollQuestion}\n${pollOptions.filter(o => o.trim()).map((o, i) => `${i + 1}. ${o}`).join("\n")}`,
         is_from_contact: false,
@@ -247,10 +247,10 @@ export function ChannelActions({
         };
       }
 
-      const { error } = await supabase.functions.invoke(functionName, { body });
+      const { error } = await db.functions.invoke(functionName, { body });
       if (error) throw error;
 
-      await supabase.from("messages").insert({
+      await db.from("messages").insert({
         ticket_id: ticketId,
         content: `${buttonMessage}\n\n🔘 ${validButtons.map(b => b.title).join(" | ")}`,
         is_from_contact: false,
@@ -280,7 +280,7 @@ export function ChannelActions({
     try {
       await sendTypingIndicator();
 
-      const { error } = await supabase.functions.invoke("send-waba-message", {
+      const { error } = await db.functions.invoke("send-waba-message", {
         body: {
           channelId,
           to: phoneNumber,
@@ -296,7 +296,7 @@ export function ChannelActions({
 
       if (error) throw error;
 
-      await supabase.from("messages").insert({
+      await db.from("messages").insert({
         ticket_id: ticketId,
         content: `${listMessage}\n\n📝 Lista: ${validSections.flatMap(s => s.rows.map(r => r.title)).join(", ")}`,
         is_from_contact: false,

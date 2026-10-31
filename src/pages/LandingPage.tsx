@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Check, ArrowRight, Star, Zap, Shield, TrendingUp, Quote, MessageSquare,
 import * as LucideIcons from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { useCallback, useRef } from "react";
 
 function WebchatScriptInjector({ script }: { script: string }) {
@@ -80,14 +81,14 @@ function BannerCarousel({ banners, rotationSpeed = 5 }: { banners: { image_url?:
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
         <div className="relative rounded-2xl overflow-hidden shadow-xl group">
           <Wrapper {...wrapperProps} className="block">
-            <div className="aspect-[3/1] sm:aspect-[4/1] relative">
+            <div className="aspect-3/1 sm:aspect-4/1 relative">
               <img
                 src={imgSrc}
                 alt={banner.title || 'Banner'}
                 className="w-full h-full object-cover transition-opacity duration-500"
               />
               {banner.title && (
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4 sm:p-8">
+                <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent flex items-end p-4 sm:p-8">
                   <h3 className="text-white text-lg sm:text-2xl md:text-3xl font-bold drop-shadow-lg">{banner.title}</h3>
                 </div>
               )}
@@ -151,8 +152,8 @@ function AnimatedCounter({ value, label, color }: { value: string; label: string
   }, [value, hasAnimated]);
 
   return (
-    <Card ref={ref} className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-primary/5 to-transparent">
-      <div className={`text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r ${color} mb-2 sm:mb-3`}>
+    <Card ref={ref} className="text-center p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-linear-to-br from-primary/5 to-transparent">
+      <div className={`text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-clip-text text-transparent bg-linear-to-r ${color} mb-2 sm:mb-3`}>
         {display}
       </div>
       <div className="text-sm sm:text-base md:text-lg text-muted-foreground font-medium">{label}</div>
@@ -175,7 +176,7 @@ function ScrollToTop() {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      className="fixed bottom-20 right-6 z-[9997] w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-110 transition-all duration-300 flex items-center justify-center animate-fade-in"
+      className="fixed bottom-20 right-6 z-9997 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-110 transition-all duration-300 flex items-center justify-center animate-fade-in"
       title="Voltar ao topo"
     >
       <ArrowUp className="h-5 w-5" />
@@ -258,7 +259,7 @@ const Index = () => {
 
   const fetchSettings = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('landing_page_settings')
         .select('*')
         .maybeSingle(); // Changed from .single() to .maybeSingle()
@@ -313,8 +314,8 @@ const Index = () => {
 
       {/* Hero Section - Image first */}
       <section className="relative overflow-hidden gradient-hero">
-        <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px] sm:bg-[size:40px_40px]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-grid-white/5 bg-size-[20px_20px] sm:bg-size-[40px_40px]" />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent" />
         
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32 relative">
           <div className="max-w-6xl mx-auto">
@@ -332,7 +333,7 @@ const Index = () => {
                 </Badge>
 
                 <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-balance">
-                  <span className="bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">
+                  <span className="bg-clip-text text-transparent bg-linear-to-r from-primary via-secondary to-accent">
                     {settings.hero_title}
                   </span>
                 </h1>
@@ -381,13 +382,13 @@ const Index = () => {
 
               <div className="relative mt-4 lg:mt-0">
                 <div className="absolute inset-4 rounded-full bg-primary/20 blur-3xl" />
-                <div className="relative rounded-[1.5rem] sm:rounded-[2rem] border bg-card/80 p-2 sm:p-3 shadow-2xl backdrop-blur-sm">
-                  <div className="overflow-hidden rounded-[1.25rem] sm:rounded-[1.5rem] bg-gradient-to-br from-primary via-secondary to-accent">
+                <div className="relative rounded-3xl sm:rounded-4xl border bg-card/80 p-2 sm:p-3 shadow-2xl backdrop-blur-xs">
+                  <div className="overflow-hidden rounded-[1.25rem] sm:rounded-3xl bg-linear-to-br from-primary via-secondary to-accent">
                     {settings.hero_image_url ? (
-                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] w-full object-cover" />
+                      <img src={settings.hero_image_url} alt={settings.hero_title} className="aspect-16/10 sm:aspect-4/3 lg:aspect-4/5 w-full object-cover" />
                     ) : (
-                      <div className="aspect-[16/10] sm:aspect-[4/3] lg:aspect-[4/5] p-4 sm:p-5 md:p-7 text-primary-foreground">
-                        <div className="flex h-full flex-col justify-between rounded-[1rem] sm:rounded-[1.5rem] border border-white/20 bg-white/10 p-3 sm:p-4 backdrop-blur-sm">
+                      <div className="aspect-16/10 sm:aspect-4/3 lg:aspect-4/5 p-4 sm:p-5 md:p-7 text-primary-foreground">
+                        <div className="flex h-full flex-col justify-between rounded-2xl sm:rounded-3xl border border-white/20 bg-white/10 p-3 sm:p-4 backdrop-blur-xs">
                           <div className="flex items-center justify-between">
                             <Badge className="bg-white/15 text-white border-0 text-xs">Omnichannel</Badge>
                             <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -429,7 +430,7 @@ const Index = () => {
       {/* Banner Carousel Section */}
       {(() => {
         // Prefer JSONB banners array, fallback to legacy banner_1/2/3 fields
-        let bannerList: any[] = [];
+        let bannerList: any[];
         if (settings.banners && Array.isArray(settings.banners) && settings.banners.length > 0) {
           bannerList = (settings.banners as any[]).filter((b: any) => b.image_url);
         } else {
@@ -450,7 +451,7 @@ const Index = () => {
         <>
           {/* Custom Webchat Script Injection — stable full-viewport container */}
           {(settings.support_chat_mode === 'webchat' || settings.support_chat_mode === 'both') && settings.custom_webchat_script && (
-            <div className="fixed bottom-0 right-0 z-[9999]" style={{ pointerEvents: 'auto' }}>
+            <div className="fixed bottom-0 right-0 z-9999" style={{ pointerEvents: 'auto' }}>
               <WebchatScriptInjector script={settings.custom_webchat_script} />
             </div>
           )}
@@ -459,7 +460,7 @@ const Index = () => {
           {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
             <a
               href="/internal-chat?context=support"
-              className="fixed bottom-6 right-6 z-[9998] flex items-center justify-center group"
+              className="fixed bottom-6 right-6 z-9998 flex items-center justify-center group"
               title="Chat com Suporte"
             >
               <span className="w-16 h-16 sm:w-[72px] sm:h-[72px] bg-primary text-primary-foreground rounded-full shadow-2xl hover:scale-110 transition-all duration-300 flex items-center justify-center">
@@ -488,7 +489,7 @@ const Index = () => {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12 md:mb-16 animate-fade-in">
             <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{t('landing.features')}</Badge>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary px-2">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 bg-clip-text text-transparent bg-linear-to-r from-primary to-secondary px-2">
               {t('landing.featuresTitle')}
             </h2>
             <p className="text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto px-4">
@@ -498,7 +499,7 @@ const Index = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 md:gap-8 max-w-6xl mx-auto">
             {/* Feature 1 */}
-            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-card to-primary/5">
+            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-linear-to-br from-card to-primary/5">
               <div 
                 className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform"
                 style={{ 
@@ -517,7 +518,7 @@ const Index = () => {
             </Card>
 
             {/* Feature 2 */}
-            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-secondary/50 transition-all duration-300 bg-gradient-to-br from-card to-secondary/5">
+            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-secondary/50 transition-all duration-300 bg-linear-to-br from-card to-secondary/5">
               <div 
                 className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform"
                 style={{ 
@@ -536,7 +537,7 @@ const Index = () => {
             </Card>
 
             {/* Feature 3 */}
-            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-accent/50 transition-all duration-300 bg-gradient-to-br from-card to-accent/5">
+            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-accent/50 transition-all duration-300 bg-linear-to-br from-card to-accent/5">
               <div 
                 className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform"
                 style={{ 
@@ -555,7 +556,7 @@ const Index = () => {
             </Card>
 
             {/* Feature 4 */}
-            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-gradient-to-br from-card to-primary/5">
+            <Card className="group p-4 sm:p-6 md:p-8 hover-scale border-2 hover:border-primary/50 transition-all duration-300 bg-linear-to-br from-card to-primary/5">
               <div 
                 className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform"
                 style={{ 
@@ -587,7 +588,7 @@ const Index = () => {
               </Badge>
               <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold px-2">
                 {t('landing.whyChooseExcellence')}
-                <span className="block bg-clip-text text-transparent bg-gradient-to-r from-secondary to-accent">
+                <span className="block bg-clip-text text-transparent bg-linear-to-r from-secondary to-accent">
                   {t('landing.excellenceService')}
                 </span>
               </h2>
@@ -595,7 +596,7 @@ const Index = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               <Card className="p-4 sm:p-6 hover-scale border-2 hover:border-primary/30 transition-all group">
                 <div className="flex gap-3 sm:gap-4 items-start">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
                   </div>
                   <div className="min-w-0">
@@ -607,7 +608,7 @@ const Index = () => {
               
               <Card className="p-4 sm:p-6 hover-scale border-2 hover:border-secondary/30 transition-all group">
                 <div className="flex gap-3 sm:gap-4 items-start">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-gradient-to-br from-secondary/20 to-secondary/5 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-linear-to-br from-secondary/20 to-secondary/5 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <Zap className="w-5 h-5 sm:w-6 sm:h-6 text-secondary" />
                   </div>
                   <div className="min-w-0">
@@ -619,7 +620,7 @@ const Index = () => {
               
               <Card className="p-4 sm:p-6 hover-scale border-2 hover:border-accent/30 transition-all group">
                 <div className="flex gap-3 sm:gap-4 items-start">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-gradient-to-br from-accent/20 to-accent/5 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-linear-to-br from-accent/20 to-accent/5 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-accent" />
                   </div>
                   <div className="min-w-0">
@@ -631,7 +632,7 @@ const Index = () => {
               
               <Card className="p-4 sm:p-6 hover-scale border-2 hover:border-primary/30 transition-all group">
                 <div className="flex gap-3 sm:gap-4 items-start">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
                   </div>
                   <div className="min-w-0">
@@ -656,7 +657,7 @@ const Index = () => {
               </Badge>
               <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold px-2">
                 {t('landing.testimonialsTitle')}
-                <span className="block bg-clip-text text-transparent bg-gradient-to-r from-accent to-primary">
+                <span className="block bg-clip-text text-transparent bg-linear-to-r from-accent to-primary">
                   {t('landing.testimonialsTitleHighlight')}
                 </span>
               </h2>
@@ -740,8 +741,8 @@ const Index = () => {
       </section>}
 
       {/* CTA Section - Responsive */}
-      <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-gradient-to-br from-primary/10 via-secondary/5 to-accent/10">
-        <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px] sm:bg-[size:40px_40px]" />
+      <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-linear-to-br from-primary/10 via-secondary/5 to-accent/10">
+        <div className="absolute inset-0 bg-grid-white/5 bg-size-[20px_20px] sm:bg-size-[40px_40px]" />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6 md:space-y-8">
             <Badge variant="outline" className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
@@ -750,7 +751,7 @@ const Index = () => {
             </Badge>
             
             <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight px-2">
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">
+              <span className="bg-clip-text text-transparent bg-linear-to-r from-primary via-secondary to-accent">
                 {settings.cta_title}
               </span>
             </h2>
@@ -798,7 +799,7 @@ const Index = () => {
       </section>
 
       {/* Footer - Responsive */}
-      <footer className="border-t bg-card/80 backdrop-blur-sm">
+      <footer className="border-t bg-card/80 backdrop-blur-xs">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 md:gap-12 max-w-6xl mx-auto">
             {/* Logo e Descrição */}
@@ -928,7 +929,10 @@ const Index = () => {
 
           {/* Bottom Bar - Responsive */}
           <div className="border-t mt-8 sm:mt-10 md:mt-12 pt-6 sm:pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs sm:text-sm text-muted-foreground">
-            <p className="text-center sm:text-left">{settings.footer_text}</p>
+            <div className="text-center sm:text-left space-y-1">
+              <p>{settings.footer_text}</p>
+              <AuthorCredit />
+            </div>
             <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
               <a 
                 href={settings.legal_terms_url || '#'} 

@@ -15,7 +15,7 @@ import { DashboardStats } from "@/components/dashboard/DashboardStats";
 import { TicketsChart } from "@/components/dashboard/TicketsChart";
 import { ChannelStats } from "@/components/dashboard/ChannelStats";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
@@ -54,21 +54,21 @@ const Dashboard = () => {
 
       // Today messages
       const todayStart = new Date(); todayStart.setHours(0,0,0,0);
-      const { count: msgCount } = await (supabase.from("messages").select("*", { count: "exact", head: true }) as any)
-        .eq("tenant_id", tid).gte("created_at", todayStart.toISOString());
+      const { count: msgCount } = await db.from("messages").select("id", { count: "exact", head: true })
+        .eq("tickets.tenant_id", tid).gte("created_at", todayStart.toISOString());
 
       // Pending tickets
-      const { count: pendingCount } = await (supabase.from("tickets").select("*", { count: "exact", head: true }) as any)
+      const { count: pendingCount } = await (db.from("tickets").select("*", { count: "exact", head: true }) as any)
         .eq("tenant_id", tid).eq("status", "pending");
 
       // Avg satisfaction
-      const { data: evals } = await supabase.from("evaluations").select("score").eq("tenant_id", tid).limit(50);
+      const { data: evals } = await db.from("evaluations").select("score").eq("tenant_id", tid).limit(50);
       const avgSat = evals && evals.length > 0
         ? Math.round((evals.reduce((s, e) => s + e.score, 0) / evals.length) * 10) / 10
         : 0;
 
       // Scheduled broadcasts
-      const { count: bcCount } = await supabase.from("broadcast_campaigns").select("*", { count: "exact", head: true })
+      const { count: bcCount } = await db.from("broadcast_campaigns").select("*", { count: "exact", head: true })
         .eq("tenant_id", tid).eq("status", "scheduled");
 
       setExtraStats({
@@ -85,14 +85,14 @@ const Dashboard = () => {
       const trend = await Promise.all(days.map(async (date) => {
         const start = new Date(date); start.setHours(0,0,0,0);
         const end = new Date(date); end.setHours(23,59,59,999);
-        const { count } = await (supabase.from("messages").select("*", { count: "exact", head: true }) as any)
-          .eq("tenant_id", tid).gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
+        const { count } = await db.from("messages").select("id", { count: "exact", head: true })
+          .eq("tickets.tenant_id", tid).gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
         return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), mensagens: count || 0 };
       }));
       setMessagesTrend(trend);
 
       // Channel distribution
-      const { data: channels } = await supabase.from("channels").select("type, status").eq("tenant_id", tid);
+      const { data: channels } = await db.from("channels").select("type, status").eq("tenant_id", tid);
       if (channels) {
         const typeMap: Record<string, number> = {};
         channels.forEach(c => { typeMap[c.type] = (typeMap[c.type] || 0) + 1; });
@@ -248,7 +248,7 @@ const Dashboard = () => {
           </Card>
 
           {/* Tickets Chart */}
-          <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+          <Card className="border-primary/20 bg-linear-to-br from-primary/5 to-transparent">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-primary" />

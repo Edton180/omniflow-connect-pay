@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +73,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
       };
 
       if (contact) {
-        const { error } = await supabase
+        const { error } = await db
           .from("contacts")
           .update(dataToSave)
           .eq("id", contact.id);
@@ -85,7 +85,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
           description: "O contato foi atualizado com sucesso.",
         });
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("contacts")
           .insert([dataToSave]);
 

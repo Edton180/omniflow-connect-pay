@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 
@@ -58,7 +58,7 @@ export function useFeatureAccess(): FeatureAccessState {
     const load = async () => {
       try {
         // 1. Get tenant's plan features
-        const { data: tenant } = await supabase
+        const { data: tenant } = await db
           .from("tenants")
           .select("plan_id")
           .eq("id", tenantId)
@@ -67,7 +67,7 @@ export function useFeatureAccess(): FeatureAccessState {
         let planModules: Record<string, boolean> = {};
 
         if (tenant?.plan_id) {
-          const { data: plan } = await supabase
+          const { data: plan } = await db
             .from("plans")
             .select("features")
             .eq("id", tenant.plan_id)
@@ -80,7 +80,7 @@ export function useFeatureAccess(): FeatureAccessState {
         }
 
         // 2. Get tenant-specific overrides
-        const { data: overrides } = await supabase
+        const { data: overrides } = await db
           .from("tenant_feature_overrides")
           .select("feature_key, enabled")
           .eq("tenant_id", tenantId);

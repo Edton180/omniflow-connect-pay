@@ -14,7 +14,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface ReportData {
   tickets: any[];
@@ -39,23 +39,23 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
     const endStr = endDate.toISOString();
 
     const [ticketsRes, messagesRes, agentsRes, evaluationsRes] = await Promise.all([
-      supabase
+      db
         .from("tickets")
         .select("*, contact:contacts(name), assigned:profiles(full_name), queue:queues(name)")
         .eq("tenant_id", tenantId)
         .gte("created_at", startStr)
         .lte("created_at", endStr),
-      supabase
+      db
         .from("messages")
         .select("*, ticket:tickets!inner(tenant_id)")
         .eq("ticket.tenant_id", tenantId)
         .gte("created_at", startStr)
         .lte("created_at", endStr),
-      supabase
+      db
         .from("profiles")
         .select("id, full_name, avatar_url")
         .eq("tenant_id", tenantId),
-      supabase
+      db
         .from("evaluations")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -363,7 +363,7 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
                   mode="single"
                   selected={startDate}
                   onSelect={(date) => date && setStartDate(date)}
-                  initialFocus
+                  autoFocus
                 />
               </PopoverContent>
             </Popover>
@@ -383,7 +383,7 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
                   mode="single"
                   selected={endDate}
                   onSelect={(date) => date && setEndDate(date)}
-                  initialFocus
+                  autoFocus
                 />
               </PopoverContent>
             </Popover>

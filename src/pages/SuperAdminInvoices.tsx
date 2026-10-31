@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { FileText, Loader2, DollarSign, Calendar, Building2, Search, Plus, CreditCard, Download } from "lucide-react";
 import { format } from "date-fns";
@@ -29,7 +29,7 @@ export default function SuperAdminInvoices() {
 
   const loadData = async () => {
     try {
-      const { data: invoicesData, error: invoicesError } = await supabase
+      const { data: invoicesData, error: invoicesError } = await db
         .from("invoices")
         .select(`
           *,
@@ -52,7 +52,7 @@ export default function SuperAdminInvoices() {
   const handleProcessPayment = async (invoiceId: string) => {
     setProcessingId(invoiceId);
     try {
-      const { data, error } = await supabase.functions.invoke("process-invoice-payment", {
+      const { data, error } = await db.functions.invoke("process-invoice-payment", {
         body: { invoiceId },
       });
 
@@ -71,7 +71,7 @@ export default function SuperAdminInvoices() {
   const handleGenerateCheckout = async (invoiceId: string) => {
     setGeneratingCheckout(invoiceId);
     try {
-      const { data, error } = await supabase.functions.invoke("init-checkout", {
+      const { data, error } = await db.functions.invoke("init-checkout", {
         body: { invoiceId },
       });
 

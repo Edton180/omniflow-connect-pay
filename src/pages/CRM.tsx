@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -50,7 +50,7 @@ export default function CRM() {
     queryKey: ["crm_columns", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("crm_columns").select("*").eq("tenant_id", tenantId).order("position");
+      const { data, error } = await db.from("crm_columns").select("*").eq("tenant_id", tenantId).order("position");
       if (error) throw error;
       return data || [];
     },
@@ -61,7 +61,7 @@ export default function CRM() {
     queryKey: ["crm_leads", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("crm_leads").select("*, contacts(name, phone, email, avatar_url)").eq("tenant_id", tenantId).order("position");
+      const { data, error } = await db.from("crm_leads").select("*, contacts(name, phone, email, avatar_url)").eq("tenant_id", tenantId).order("position");
       if (error) throw error;
       return data || [];
     },
@@ -72,7 +72,7 @@ export default function CRM() {
     queryKey: ["contacts_crm", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("contacts").select("id, name, phone, email").eq("tenant_id", tenantId).order("name").limit(200);
+      const { data } = await db.from("contacts").select("id, name, phone, email").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -126,7 +126,7 @@ export default function CRM() {
   const initColumnsMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("No tenant");
-      const { error } = await supabase.from("crm_columns").insert(DEFAULT_COLUMNS.map(c => ({ ...c, tenant_id: tenantId })));
+      const { error } = await db.from("crm_columns").insert(DEFAULT_COLUMNS.map(c => ({ ...c, tenant_id: tenantId })));
       if (error) throw error;
     },
     onSuccess: () => {
@@ -138,7 +138,7 @@ export default function CRM() {
   const addColumnMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !columnForm.name.trim()) throw new Error("Missing data");
-      const { error } = await supabase.from("crm_columns").insert({
+      const { error } = await db.from("crm_columns").insert({
         tenant_id: tenantId, name: columnForm.name.trim(), color: columnForm.color, position: columns.length,
       });
       if (error) throw error;
@@ -152,7 +152,7 @@ export default function CRM() {
 
   const deleteColumnMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("crm_columns").delete().eq("id", id);
+      const { error } = await db.from("crm_columns").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -177,10 +177,10 @@ export default function CRM() {
         position: editingLead ? editingLead.position : leads.filter((l: any) => l.column_id === selectedColumnId).length,
       };
       if (editingLead) {
-        const { error } = await supabase.from("crm_leads").update(data).eq("id", editingLead.id);
+        const { error } = await db.from("crm_leads").update(data).eq("id", editingLead.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("crm_leads").insert(data);
+        const { error } = await db.from("crm_leads").insert(data);
         if (error) throw error;
       }
     },
@@ -194,7 +194,7 @@ export default function CRM() {
 
   const moveLeadMutation = useMutation({
     mutationFn: async ({ leadId, columnId }: { leadId: string; columnId: string }) => {
-      const { error } = await supabase.from("crm_leads").update({ column_id: columnId }).eq("id", leadId);
+      const { error } = await db.from("crm_leads").update({ column_id: columnId }).eq("id", leadId);
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["crm_leads"] }),
@@ -202,7 +202,7 @@ export default function CRM() {
 
   const deleteLeadMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("crm_leads").delete().eq("id", id);
+      const { error } = await db.from("crm_leads").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -391,7 +391,7 @@ export default function CRM() {
                       {stage.count > 0 && <span>{stage.count}</span>}
                     </div>
                     {i < pipelineMetrics.conversionFunnel.length - 1 && (
-                      <ArrowRight className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                      <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
                     )}
                   </div>
                 ))}
@@ -446,7 +446,7 @@ export default function CRM() {
             return (
               <div
                 key={col.id}
-                className={`flex-shrink-0 w-72 transition-transform duration-150 ${isDragOver ? "scale-[1.02]" : ""}`}
+                className={`shrink-0 w-72 transition-transform duration-150 ${isDragOver ? "scale-[1.02]" : ""}`}
                 onDragOver={(e) => handleDragOver(e, col.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={() => handleDrop(col.id)}
@@ -555,7 +555,7 @@ export default function CRM() {
             <div className="space-y-3">
               {columns.map((col: any, idx: number) => (
                 <div key={col.id} className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
-                  <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: col.color }} />
+                  <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: col.color }} />
                   <span className="flex-1 text-sm font-medium">{col.name}</span>
                   <Badge variant="outline" className="text-[10px]">
                     {leads.filter((l: any) => l.column_id === col.id).length} leads

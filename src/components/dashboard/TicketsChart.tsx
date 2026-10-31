@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -39,7 +39,7 @@ export const TicketsChart = () => {
           const endOfDay = new Date(date);
           endOfDay.setHours(23, 59, 59, 999);
 
-          let openQ = supabase
+          let openQ = db
             .from("tickets")
             .select("*", { count: "exact", head: true })
             .gte("created_at", startOfDay.toISOString())
@@ -48,7 +48,7 @@ export const TicketsChart = () => {
           if (tenantFilter) openQ = openQ.eq("tenant_id", tenantFilter);
           const { count: openCount } = await openQ;
 
-          let closedQ = supabase
+          let closedQ = db
             .from("tickets")
             .select("*", { count: "exact", head: true })
             .gte("closed_at", startOfDay.toISOString())
@@ -93,7 +93,7 @@ export const TicketsChart = () => {
   const hasData = chartData.some(d => d.Abertos > 0 || d.Fechados > 0);
 
   return (
-    <Card className="border-border/50 shadow-lg backdrop-blur-sm bg-card/95">
+    <Card className="border-border/50 shadow-lg backdrop-blur-xs bg-card/95">
       <CardHeader>
         <CardTitle className="text-xl font-bold">Atendimento por tipo de canal</CardTitle>
         <CardDescription>Distribuição de tickets por canal nos últimos 7 dias</CardDescription>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Mail, Send, Instagram, Facebook, Globe } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { MessageCircle, Mail, Send, Globe } from "lucide-react";
+import { Facebook, Instagram } from "@/components/icons/brands";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 
 const getIcon = (type: string) => {
@@ -34,7 +35,7 @@ export const ChannelStats = () => {
     try {
       if (!effectiveTenantId) return;
 
-      const { data } = await supabase
+      const { data } = await db
         .from("channels")
         .select("*")
         .eq("tenant_id", effectiveTenantId)
@@ -93,7 +94,7 @@ export const ChannelStats = () => {
   }
 
   return (
-    <Card className="border-border/50 shadow-lg backdrop-blur-sm bg-card/95">
+    <Card className="border-border/50 shadow-lg backdrop-blur-xs bg-card/95">
       <CardHeader>
         <CardTitle className="text-xl font-bold">Atendimento por fila</CardTitle>
         <CardDescription>Status das filas de atendimento</CardDescription>
@@ -105,7 +106,7 @@ export const ChannelStats = () => {
             return (
               <div
                 key={channel.id}
-                className="flex items-center justify-between p-4 bg-gradient-to-r from-card to-card/50 border border-border/50 rounded-xl hover:shadow-md hover:border-primary/20 transition-all duration-300 group"
+                className="flex items-center justify-between p-4 bg-linear-to-r from-card to-card/50 border border-border/50 rounded-xl hover:shadow-md hover:border-primary/20 transition-all duration-300 group"
               >
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">

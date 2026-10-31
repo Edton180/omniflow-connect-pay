@@ -11,7 +11,7 @@ import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus,
 import * as LucideIcons from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LandingPreview } from "@/components/landing/LandingPreview";
@@ -225,7 +225,7 @@ export default function LandingPageEditor() {
   const loadSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("landing_page_settings")
         .select("*")
         .maybeSingle();
@@ -290,19 +290,19 @@ export default function LandingPageEditor() {
       filteredData.custom_webchat_script = customWebchatScript;
       filteredData.support_chat_mode = supportChatMode;
 
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("landing_page_settings")
         .select("id")
         .maybeSingle();
 
       if (existing) {
-        const { error } = await supabase
+        const { error } = await db
           .from("landing_page_settings")
           .update({ ...filteredData, updated_at: new Date().toISOString() })
           .eq("id", existing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("landing_page_settings")
           .insert({ ...filteredData });
         if (error) throw error;
@@ -319,9 +319,9 @@ export default function LandingPageEditor() {
   const handleBannerImageUpload = async (index: number, file: File) => {
     try {
       const path = `banners/banner_${Date.now()}_${index}.${file.name.split(".").pop() || "png"}`;
-      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      const { error } = await db.storage.from("tenant-logos").upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      const { data } = db.storage.from("tenant-logos").getPublicUrl(path);
       const updated = [...banners];
       updated[index] = { ...updated[index], image_url: `${data.publicUrl}?v=${Date.now()}` };
       setBanners(updated);
@@ -334,9 +334,9 @@ export default function LandingPageEditor() {
   const handleLandingAssetUpload = async (field: "hero_image_url" | "og_image_url", file: File) => {
     try {
       const path = `landing/${field}_${Date.now()}.${file.name.split(".").pop() || "png"}`;
-      const { error } = await supabase.storage.from("tenant-logos").upload(path, file, { upsert: true });
+      const { error } = await db.storage.from("tenant-logos").upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("tenant-logos").getPublicUrl(path);
+      const { data } = db.storage.from("tenant-logos").getPublicUrl(path);
       updateField(field, `${data.publicUrl}?v=${Date.now()}`);
       toast({ title: "Imagem enviada!" });
     } catch (error: any) {
@@ -397,8 +397,8 @@ export default function LandingPageEditor() {
 
       <div className="flex-1">
         {showPreview ? (
-          <ResizablePanelGroup direction="horizontal" className="h-[calc(100vh-57px)]">
-            <ResizablePanel defaultSize={50} minSize={30}>
+          <ResizablePanelGroup orientation="horizontal" className="h-[calc(100vh-57px)]">
+            <ResizablePanel defaultSize="50" minSize="30">
               <ScrollArea className="h-full">
                 <div className="p-4">
                   <Tabs defaultValue="content">
@@ -644,7 +644,7 @@ export default function LandingPageEditor() {
                                 }}
                               />
                               {banner.image_url && (
-                                <div className="rounded-lg overflow-hidden border aspect-[3/1]">
+                                <div className="rounded-lg overflow-hidden border aspect-3/1">
                                   <img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" />
                                 </div>
                               )}
@@ -674,7 +674,7 @@ export default function LandingPageEditor() {
                             <select
                               value={supportChatMode}
                               onChange={(e) => setSupportChatMode(e.target.value)}
-                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <option value="direct">Chat Direto — Abre conversa com Super Admin</option>
                               <option value="webchat">Webchat Customizado — Usa código injetado</option>
@@ -826,7 +826,7 @@ export default function LandingPageEditor() {
               </ScrollArea>
             </ResizablePanel>
             <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={50} minSize={30}>
+            <ResizablePanel defaultSize="50" minSize="30">
               <LandingPreview formData={formData} banners={banners} showSupportChat={showSupportChat} supportChatMode={supportChatMode} bannerRotationSpeed={bannerRotationSpeed} />
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -986,7 +986,7 @@ export default function LandingPageEditor() {
                           </div>
                           <Input placeholder="Título do banner" value={banner.title} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], title: e.target.value }; setBanners(u); }} />
                           <Input placeholder="Link (URL de destino)" value={banner.link} onChange={(e) => { const u = [...banners]; u[i] = { ...u[i], link: e.target.value }; setBanners(u); }} />
-                          {banner.image_url && <div className="rounded-lg overflow-hidden border aspect-[3/1]"><img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" /></div>}
+                          {banner.image_url && <div className="rounded-lg overflow-hidden border aspect-3/1"><img src={banner.image_url} alt={`Banner ${i + 1}`} className="w-full h-full object-cover" /></div>}
                         </div>
                       ))}
                     </CardContent>

@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2, Save, Star } from "lucide-react";
 
 interface EvaluationSettingsTabProps {
@@ -33,7 +33,7 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
   const loadSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("evaluation_settings")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -65,7 +65,7 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
     setSaving(true);
     try {
       // Verificar se já existe
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("evaluation_settings")
         .select("id")
         .eq("tenant_id", tenantId)
@@ -73,7 +73,7 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
 
       if (existing) {
         // Update
-        const { error } = await supabase
+        const { error } = await db
           .from("evaluation_settings")
           .update({
             ...settings,
@@ -84,7 +84,7 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
         if (error) throw error;
       } else {
         // Insert
-        const { error } = await supabase
+        const { error } = await db
           .from("evaluation_settings")
           .insert({
             tenant_id: tenantId,

@@ -1,24 +1,40 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Dependências (instaladas com "composer install" e "npm ci")
+/vendor
+/node_modules
 
-node_modules
-dist
-dist-ssr
-*.local
+# Configuração local e segredos
+.env
+.env.backup
+.env.production
+.env.*
+!.env.example
+auth.json
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# Interface compilada (gerada por "npm run build")
+/public/build
+/dist
+
+# Gerados em tempo de execução
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/app/installed.json
+/.phpunit.cache
+.phpunit.result.cache
+
+# Editores e sistema
+/.idea
+/.vscode
+/.fleet
+/.zed
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
+*.log
+
+# Gerados pelos instaladores
+/composer.phar
+/omniflow.zip
+
+# Gerado pelo agente de domínios
+/infra/caddy/

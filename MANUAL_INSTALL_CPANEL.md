@@ -10,24 +10,13 @@ Guia completo para instalar o OmniFlow em hospedagens com cPanel.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 📋 Pré-requisitos
 
 - **Node.js 20 LTS** instalado **localmente** (no seu computador)
 - npm 10+
 - Git
 - Acesso ao cPanel da sua hospedagem
-- Credenciais do Supabase/Lovable Cloud
+- Credenciais do Supabase
 
 ### Instalar Node.js 20 Localmente
 
@@ -237,17 +226,6 @@ npm install
 npm run build
 
 # Faça upload dos arquivos de dist/ para public_html/
-```
-
----
-
-## 💝 Apoie o Projeto
-
-```
-┌────────────────────────────────────────────────────────────────┐
-│   🔑 PIX: 046.469.472-85 (CPF)                                 │
-│   Sua doação ajuda a manter este projeto open source!          │
-└────────────────────────────────────────────────────────────────┘
 ```
 
 ---

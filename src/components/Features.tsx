@@ -82,7 +82,7 @@ const Features = () => {
                 className="group p-6 rounded-2xl bg-card border border-border hover:border-primary/50 transition-all hover:shadow-lg hover:-translate-y-1 animate-fade-in"
                 style={{ animationDelay: `${index * 50}ms` }}
               >
-                <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${feature.gradient} p-2.5 mb-4 group-hover:shadow-glow transition-all`}>
+                <div className={`w-12 h-12 rounded-xl bg-linear-to-br ${feature.gradient} p-2.5 mb-4 group-hover:shadow-glow transition-all`}>
                   <Icon className="w-full h-full text-white" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>

@@ -20,17 +20,6 @@ Documentação completa para deploy do OmniFlow em produção.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 📋 Índice
 
 1. [Pré-requisitos](#pré-requisitos)
@@ -147,16 +136,7 @@ sudo yum install -y certbot python3-certbot-nginx
 
 ## 🗄️ 1. Configuração do Backend
 
-### Opção A: Lovable Cloud (Recomendado)
-
-Se você está usando o Lovable, o backend já está configurado automaticamente. O Lovable Cloud inclui:
-- Banco de dados PostgreSQL
-- Edge Functions
-- Storage para arquivos
-- Realtime WebSocket
-- Autenticação
-
-### Opção B: Supabase Cloud
+### Supabase
 
 1. Acesse [supabase.com](https://supabase.com) e crie uma conta
 2. Crie um novo projeto
@@ -437,7 +417,7 @@ module.exports = {
 ### Frontend (.env)
 
 ```env
-# Lovable Cloud / Supabase
+# Supabase
 VITE_SUPABASE_URL=https://seu-projeto.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publica
 VITE_SUPABASE_PROJECT_ID=seu-project-id
@@ -518,7 +498,7 @@ curl -vI https://seu-dominio.com 2>&1 | grep "SSL"
 curl -X POST https://seu-projeto.supabase.co/functions/v1/test-ai-provider \
   -H "Authorization: Bearer SEU_ANON_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"provider": "lovable"}'
+  -d '{"provider": "openai", "api_key": "sk-..."}'
 ```
 
 ---
@@ -546,7 +526,6 @@ docker logs frontend -f
 
 Use ferramentas como:
 - PM2 Plus (pm2.io)
-- Lovable Analytics
 - Google Analytics
 - Sentry para erros
 
@@ -603,20 +582,6 @@ npm install
 npm run build
 pm2 restart omniflow
 sudo systemctl reload nginx
-```
-
----
-
-## 💝 Apoie o Projeto
-
-```
-┌────────────────────────────────────────────────────────────────┐
-│                                                                │
-│   🔑 PIX: 046.469.472-85 (CPF)                                 │
-│                                                                │
-│   Sua doação ajuda a manter este projeto open source!          │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
 ```
 
 ---

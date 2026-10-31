@@ -2,6 +2,28 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [10.2.0] - 2026-10-31
+
+### Removido
+- Toda dependência do Lovable: pacotes `@lovable.dev/cloud-auth-js` e `lovable-tagger`, pasta `.lovable/`,
+  login com Google pelo serviço do Lovable, imagens e textos do Lovable nas telas e na documentação.
+- Gateway de IA do Lovable (`LOVABLE_API_KEY`), que limitava o uso a créditos de terceiros.
+- Arquivo `.env` que estava publicado no repositório (agora ignorado pelo Git).
+- Relatórios automáticos de correções e verificações que poluíam a raiz do projeto.
+- Avisos de doação por Pix nos scripts e na documentação.
+
+### Alterado
+- IA chama os provedores diretamente com a chave de API de cada empresa: OpenAI, Google Gemini, Anthropic
+  Claude, xAI, DeepSeek, Mistral, Cohere e Groq, com reserva automática entre provedores. Código único em
+  `supabase/functions/_shared/ai-providers.ts`.
+- O teste de conexão da IA passou a exigir login para testar a chave cadastrada da empresa.
+- Os scripts de instalação baixavam arquivos de outro repositório (`aginfranco/omniflow-connect-pay`); agora
+  usam `Edton180/omniflow-connect-pay`.
+- Licença proprietária (LICENSE), avisos de terceiros (THIRD-PARTY-NOTICES.md), crédito "Desenvolvido por
+  Edton Braz" no painel, na página inicial e nas telas de acesso, e README novo.
+
+---
+
 ## [10.1.0] - 2026-03-20
 
 ### 🐛 Corrigido

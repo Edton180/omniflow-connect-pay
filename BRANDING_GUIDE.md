@@ -72,7 +72,7 @@ A funcionalidade de Marca Branca permite que cada tenant personalize completamen
 - Você pode verificar o status em: https://dnschecker.org
 
 #### Passo 4: SSL Automático
-- O Lovable configurará automaticamente o certificado SSL (HTTPS)
+- Configure o certificado SSL (HTTPS) no servidor, veja HTTPS_SETUP.md
 - Não é necessária nenhuma ação adicional
 
 ## Estrutura Técnica
@@ -144,7 +144,7 @@ As personalizações são aplicadas automaticamente em:
 1. **Domínios Personalizados**
    - Requer configuração manual de DNS
    - Propagação pode levar até 48h
-   - SSL configurado automaticamente pelo Lovable
+   - SSL configurado no servidor (veja HTTPS_SETUP.md)
 
 2. **Logos**
    - Tamanho máximo: 2MB
@@ -187,8 +187,7 @@ Funcionalidades futuras planejadas:
 
 Para dúvidas sobre marca branca:
 1. Consulte este guia
-2. Verifique a documentação do Lovable: https://docs.lovable.dev
-3. Entre em contato com o suporte técnico
+2. Entre em contato com o suporte técnico
 
 ---
 

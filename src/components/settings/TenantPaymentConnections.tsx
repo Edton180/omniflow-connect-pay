@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
@@ -36,7 +36,7 @@ export function TenantPaymentConnections() {
     queryKey: ["tenant_payment_connections", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await supabase.from("tenant_payment_connections").select("*").eq("tenant_id", tenantId).order("created_at");
+      const { data, error } = await db.from("tenant_payment_connections").select("*").eq("tenant_id", tenantId).order("created_at");
       if (error) throw error;
       return data || [];
     },
@@ -46,7 +46,7 @@ export function TenantPaymentConnections() {
   const addMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !selectedGateway || !apiKey) throw new Error("Preencha todos os campos");
-      const { error } = await supabase.from("tenant_payment_connections").upsert({
+      const { error } = await db.from("tenant_payment_connections").upsert({
         tenant_id: tenantId,
         gateway_name: selectedGateway,
         api_key_encrypted: apiKey,
@@ -66,7 +66,7 @@ export function TenantPaymentConnections() {
 
   const toggleMutation = useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await supabase.from("tenant_payment_connections").update({ is_active }).eq("id", id);
+      const { error } = await db.from("tenant_payment_connections").update({ is_active }).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tenant_payment_connections"] }),
@@ -74,7 +74,7 @@ export function TenantPaymentConnections() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("tenant_payment_connections").delete().eq("id", id);
+      const { error } = await db.from("tenant_payment_connections").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {

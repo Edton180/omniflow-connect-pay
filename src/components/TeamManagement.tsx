@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, Plus, Edit, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { TeamDialog } from "./chat/TeamDialog";
 import {
@@ -36,7 +36,7 @@ export function TeamManagement({ tenantId }: TeamManagementProps) {
 
   const fetchTeams = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("teams")
         .select(`
           *,
@@ -79,7 +79,7 @@ export function TeamManagement({ tenantId }: TeamManagementProps) {
     if (!teamToDelete) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("teams")
         .delete()
         .eq("id", teamToDelete.id);

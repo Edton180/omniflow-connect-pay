@@ -59,7 +59,7 @@ export function ParticleSystem({
           let newX = p.x + p.vx + wind;
           let newY = p.y + p.vy;
           let newVy = p.vy + gravity;
-          let newRotation = p.rotation + p.rotationSpeed;
+          const newRotation = p.rotation + p.rotationSpeed;
 
           // Reset particle if it goes off screen
           if (newY > 110) {

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText } from "lucide-react";
@@ -32,7 +32,7 @@ export default function AccountsReceivable() {
     queryKey: ["accounts_receivable", tenantId, statusFilter],
     queryFn: async () => {
       if (!tenantId) return [];
-      let q = supabase.from("accounts_receivable").select("*, contacts(name, phone)").eq("tenant_id", tenantId).order("due_date", { ascending: true });
+      let q = db.from("accounts_receivable").select("*, contacts(name, phone)").eq("tenant_id", tenantId).order("due_date", { ascending: true });
       if (statusFilter !== "all") q = q.eq("status", statusFilter);
       const { data, error } = await q;
       if (error) throw error;
@@ -43,7 +43,7 @@ export default function AccountsReceivable() {
 
   const markPaidMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("accounts_receivable").update({
+      const { error } = await db.from("accounts_receivable").update({
         status: "paid", paid_at: new Date().toISOString(), payment_method: paymentMethod,
       }).eq("id", id);
       if (error) throw error;

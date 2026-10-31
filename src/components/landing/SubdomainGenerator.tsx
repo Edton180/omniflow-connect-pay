@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Link2, Check, X, Loader2 } from "lucide-react";
 
 interface SubdomainGeneratorProps {
@@ -36,7 +36,7 @@ export function SubdomainGenerator({ tenantId, currentSubdomain }: SubdomainGene
 
     setChecking(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id")
         .eq("slug", value)
@@ -73,7 +73,7 @@ export function SubdomainGenerator({ tenantId, currentSubdomain }: SubdomainGene
 
     setSaving(true);
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("tenants")
         .update({ slug: subdomain })
         .eq("id", tenantId);

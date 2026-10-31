@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2, Receipt, CreditCard, ShoppingCart, Search, Download } from "lucide-react";
@@ -30,7 +30,7 @@ export default function TransactionHistory() {
       setLoading(true);
       if (!user) return;
 
-      let paymentsQuery = supabase
+      let paymentsQuery = db
         .from("payments")
         .select(`
           *,
@@ -39,7 +39,7 @@ export default function TransactionHistory() {
         .order("created_at", { ascending: false })
         .limit(100);
 
-      let invoicesQuery = supabase
+      let invoicesQuery = db
         .from("invoices")
         .select(`
           *,
@@ -49,7 +49,7 @@ export default function TransactionHistory() {
         .order("created_at", { ascending: false })
         .limit(100);
 
-      let checkoutsQuery = supabase
+      const checkoutsQuery = db
         .from("checkout_sessions")
         .select(`
           *,

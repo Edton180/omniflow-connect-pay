@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2, Users } from "lucide-react";
 
 interface QueueDialogProps {
@@ -35,10 +35,10 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
   useEffect(() => {
     if (open && tenantId) {
       // Fetch tenant users
-      supabase.from("profiles").select("id, full_name").eq("tenant_id", tenantId).then(({ data }) => setTenantUsers(data || []));
+      db.from("profiles").select("id, full_name").eq("tenant_id", tenantId).then(({ data }) => setTenantUsers(data || []));
       // Fetch existing queue members
       if (queue?.id) {
-        supabase.from("queue_members").select("user_id").eq("queue_id", queue.id).then(({ data }) => setSelectedMembers((data || []).map((m: any) => m.user_id)));
+        db.from("queue_members").select("user_id").eq("queue_id", queue.id).then(({ data }) => setSelectedMembers((data || []).map((m: any) => m.user_id)));
       } else {
         setSelectedMembers([]);
       }
@@ -96,7 +96,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
       let savedQueueId: string | null = null;
 
       if (queue) {
-        const { error } = await supabase
+        const { error } = await db
           .from("queues")
           .update(dataToSave)
           .eq("id", queue.id);
@@ -109,7 +109,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
           description: "A fila foi atualizada com sucesso.",
         });
       } else {
-        const { data: insertedData, error } = await supabase
+        const { data: insertedData, error } = await db
           .from("queues")
           .insert([dataToSave])
           .select("id");
@@ -125,9 +125,9 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
 
       // Save queue members
       if (savedQueueId) {
-        await supabase.from("queue_members").delete().eq("queue_id", savedQueueId);
+        await db.from("queue_members").delete().eq("queue_id", savedQueueId);
         if (selectedMembers.length > 0) {
-          await supabase.from("queue_members").insert(
+          await db.from("queue_members").insert(
             selectedMembers.map((userId) => ({ queue_id: savedQueueId!, user_id: userId, tenant_id: tenantId! }))
           );
         }

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, Trash2, ArrowRight, UserCheck, FileText, Lock, Bot } from "lucide-react";
 import { AITakeoverButton } from "@/components/tickets/AITakeoverButton";
@@ -70,7 +70,7 @@ export default function TicketDetail() {
       const tid = effectiveTenantId || profile?.tenant_id;
       if (!tid) return;
       
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("allow_agent_signature, force_agent_signature")
         .eq("id", tid)
@@ -100,7 +100,7 @@ export default function TicketDetail() {
 
   const fetchMessages = async () => {
     try {
-      const { data: messagesData, error: messagesError } = await supabase
+      const { data: messagesData, error: messagesError } = await db
         .from("messages")
         .select("*")
         .eq("ticket_id", id)
@@ -116,7 +116,7 @@ export default function TicketDetail() {
   const fetchTicketData = async () => {
     setLoading(true);
     try {
-      const { data: ticketData, error: ticketError } = await supabase
+      const { data: ticketData, error: ticketError } = await db
         .from("tickets")
         .select(`
           *,
@@ -130,7 +130,7 @@ export default function TicketDetail() {
       if (ticketError) throw ticketError;
       setTicket(ticketData);
 
-      const { data: messagesData, error: messagesError } = await supabase
+      const { data: messagesData, error: messagesError } = await db
         .from("messages")
         .select("*")
         .eq("ticket_id", id)
@@ -169,7 +169,7 @@ export default function TicketDetail() {
 
     console.log('🔌 Configurando subscrição realtime para ticket:', id);
 
-    const messagesChannel = supabase
+    const messagesChannel = db
       .channel(`messages-${id}`, {
         config: {
           broadcast: { self: true },
@@ -217,7 +217,7 @@ export default function TicketDetail() {
         console.log('📡 Status da subscrição de mensagens:', status);
       });
 
-    const ticketChannel = supabase
+    const ticketChannel = db
       .channel(`ticket-${id}`)
       .on(
         "postgres_changes",
@@ -238,8 +238,8 @@ export default function TicketDetail() {
 
     return () => {
       console.log('🔌 Removendo subscrições realtime');
-      supabase.removeChannel(messagesChannel);
-      supabase.removeChannel(ticketChannel);
+      db.removeChannel(messagesChannel);
+      db.removeChannel(ticketChannel);
     };
   }, [id]);
 
@@ -262,34 +262,8 @@ export default function TicketDetail() {
       
       if (isSignatureEnabled && profile?.full_name) {
         finalMessage = finalMessage ? `[${profile.full_name}]\n${finalMessage}` : `[${profile.full_name}]`;
-        console.log('✅ Assinatura aplicada:', finalMessage);
-      } else {
-        console.log('⚠️ Assinatura NÃO aplicada');
       }
-      // Se houver mídia do storage, criar signed URL
-      let publicMediaUrl = mediaUrl;
-      if (mediaUrl && mediaUrl.includes('supabase.co/storage')) {
-        try {
-          const urlParts = mediaUrl.split('/');
-          const bucketIndex = urlParts.findIndex(part => part === 'object') + 2;
-          const bucket = urlParts[bucketIndex];
-          const path = urlParts.slice(bucketIndex + 1).join('/');
-          
-          const { data: signedData, error: signError } = await supabase.storage
-            .from(bucket)
-            .createSignedUrl(path, 3600); // 1 hora
-          
-          if (!signError && signedData?.signedUrl) {
-            publicMediaUrl = signedData.signedUrl;
-            console.log("✅ Signed URL criada:", publicMediaUrl);
-          }
-        } catch (signErr) {
-          console.error("⚠️ Erro ao criar signed URL:", signErr);
-          // Continua com a URL original se falhar
-        }
-      }
-
-      const { data: insertedMessage, error: insertError } = await supabase
+      const { data: insertedMessage, error: insertError } = await db
         .from("messages")
         .insert([
           {
@@ -309,122 +283,16 @@ export default function TicketDetail() {
       if (insertError) throw insertError;
 
       // Update ticket's last_message
-      await supabase
+      await db
         .from("tickets")
         .update({ last_message: finalMessage || "[Mídia enviada]" })
         .eq("id", id);
 
-      // Only send through channel if it's NOT a private note
-      if (!isPrivateNote) {
-        // Send message through the appropriate channel
-        if (ticket?.channel === "telegram") {
-        const chatId = ticket?.contact?.metadata?.telegram_chat_id;
-
-        if (chatId) {
-            try {
-              const { data: sendData, error: sendError } = await supabase.functions.invoke(
-                "send-telegram-media",
-                {
-                  body: {
-                    chatId: String(chatId),
-                    message: finalMessage,
-                    mediaUrl: publicMediaUrl || null,
-                    mediaType: mediaType || null,
-                    messageId: insertedMessage.id,
-                  },
-                }
-              );
-
-            if (sendError || !sendData?.success) {
-              console.error("Erro ao enviar:", sendError || sendData);
-              await supabase
-                .from("messages")
-                .update({ status: "failed" })
-                .eq("id", insertedMessage.id);
-              
-              toast({
-                title: "Erro ao enviar",
-                description: sendError?.message || sendData?.error || "Erro ao enviar mensagem",
-                variant: "destructive",
-              });
-            } else {
-              console.log("Mensagem enviada com sucesso");
-              toast({
-                title: "Mensagem enviada",
-                description: "Sua mensagem foi enviada com sucesso.",
-              });
-            }
-          } catch (sendErr: any) {
-            console.error("Exceção ao enviar:", sendErr);
-            await supabase
-              .from("messages")
-              .update({ status: "failed" })
-              .eq("id", insertedMessage.id);
-            
-            toast({
-              title: "Erro ao enviar",
-              description: sendErr.message || "Erro ao enviar mensagem",
-              variant: "destructive",
-            });
-          }
-        }
-      } else if (ticket?.channel === "whatsapp") {
-        // WhatsApp sending logic
-        const phoneNumber = ticket?.contact?.phone;
-        if (phoneNumber) {
-          try {
-            const { error: sendError } = await supabase.functions.invoke(
-              "send-waba-message",
-              {
-                body: {
-                  channelId: ticket.channel_id,
-                  to: phoneNumber,
-                  message: finalMessage,
-                  mediaUrl: publicMediaUrl || null,
-                  mediaType: mediaType || null,
-                },
-              }
-            );
-
-            if (sendError) {
-              console.error("Erro ao enviar WhatsApp:", sendError);
-              await supabase
-                .from("messages")
-                .update({ status: "failed" })
-                .eq("id", insertedMessage.id);
-              
-              toast({
-                title: "Erro ao enviar",
-                description: sendError.message || "Erro ao enviar mensagem",
-                variant: "destructive",
-              });
-            } else {
-              toast({
-                title: "Mensagem enviada",
-                description: "Sua mensagem foi enviada com sucesso.",
-              });
-            }
-          } catch (sendErr: any) {
-            console.error("Exceção ao enviar WhatsApp:", sendErr);
-            await supabase
-              .from("messages")
-              .update({ status: "failed" })
-              .eq("id", insertedMessage.id);
-            
-            toast({
-              title: "Erro ao enviar",
-              description: sendErr.message || "Erro ao enviar mensagem",
-              variant: "destructive",
-            });
-          }
-          }
-        }
-      } else {
-        // For private notes, just mark as sent immediately
-        await supabase
-          .from("messages")
-          .update({ status: "sent" })
-          .eq("id", insertedMessage.id);
+      // O servidor envia pelo canal do ticket assim que a mensagem é gravada com
+      // status "sending"; o status (enviada, entregue, lida, falhou) chega em tempo real.
+      // Nota interna não sai do sistema.
+      if (isPrivateNote) {
+        await db.from("messages").update({ status: "sent" }).eq("id", insertedMessage.id);
       }
 
       setMessageText("");
@@ -450,10 +318,10 @@ export default function TicketDetail() {
   const handleDeleteTicket = async () => {
     try {
       // Deletar mensagens associadas
-      await supabase.from("messages").delete().eq("ticket_id", id);
+      await db.from("messages").delete().eq("ticket_id", id);
 
       // Deletar o ticket
-      const { error } = await supabase.from("tickets").delete().eq("id", id);
+      const { error } = await db.from("tickets").delete().eq("id", id);
 
       if (error) throw error;
 
@@ -488,7 +356,7 @@ export default function TicketDetail() {
         updates.closed_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", id);
@@ -498,166 +366,7 @@ export default function TicketDetail() {
       // Update local ticket state
       setTicket((prev: any) => ({ ...prev, ...updates }));
 
-      // Send evaluation if status is closed and auto_send_on_close is enabled
-      if (newStatus === "closed" && id) {
-        console.log("🔐 Ticket fechado, verificando configurações de avaliação...");
-        
-        try {
-          // Get tenant_id from ticket if not available in profile
-          const tenantId = profile?.tenant_id || ticket?.tenant_id;
-          
-          if (!tenantId) {
-            console.error("❌ tenant_id não disponível");
-            throw new Error("Tenant ID não encontrado");
-          }
-
-          console.log("🔍 Buscando configurações de avaliação para tenant:", tenantId);
-
-          const { data: evalSettings, error: evalError } = await supabase
-            .from("evaluation_settings")
-            .select("*")
-            .eq("tenant_id", tenantId)
-            .maybeSingle();
-
-          if (evalError) {
-            console.error("❌ Erro ao buscar configurações:", evalError);
-            throw evalError;
-          }
-
-          console.log("📊 Configurações de avaliação:", {
-            enabled: evalSettings?.enabled,
-            auto_send_on_close: evalSettings?.auto_send_on_close,
-            rating_scale: evalSettings?.rating_scale,
-            message_template: evalSettings?.message_template
-          });
-
-          if (!evalSettings) {
-            console.warn("⚠️ Nenhuma configuração de avaliação encontrada");
-            return;
-          }
-
-          if (!evalSettings.enabled) {
-            console.warn("⚠️ Sistema de avaliação desabilitado");
-            toast({
-              title: "Avaliação desabilitada",
-              description: "O sistema de avaliação não está habilitado. Ative-o nas configurações.",
-              variant: "default",
-            });
-            return;
-          }
-
-          if (!evalSettings.auto_send_on_close) {
-            console.log("ℹ️ Envio automático de avaliação desabilitado");
-            return;
-          }
-
-          // Get fresh ticket data with contact info
-          console.log("🔄 Buscando dados atualizados do ticket...");
-          const { data: freshTicket, error: ticketError } = await supabase
-            .from("tickets")
-            .select(`
-              *,
-              contact:contacts(*)
-            `)
-            .eq("id", id)
-            .single();
-
-          if (ticketError) {
-            console.error("❌ Erro ao buscar ticket:", ticketError);
-            throw ticketError;
-          }
-
-          if (!freshTicket || !freshTicket.contact) {
-            console.error("❌ Ticket ou contato não encontrado");
-            toast({
-              title: "Erro",
-              description: "Não foi possível encontrar os dados do contato para enviar a avaliação.",
-              variant: "destructive",
-            });
-            return;
-          }
-
-          console.log("📱 Dados do ticket:", {
-            id: freshTicket.id,
-            channel: freshTicket.channel,
-            contactId: freshTicket.contact.id,
-            contactPhone: freshTicket.contact.phone,
-            contactName: freshTicket.contact.name,
-            metadata: freshTicket.contact.metadata,
-          });
-
-          // Get contact identifier based on channel
-          const contactMetadata = freshTicket.contact.metadata as any;
-          let contactIdentifier: string;
-          
-          if (freshTicket.channel === "telegram") {
-            contactIdentifier = contactMetadata?.telegram_chat_id || freshTicket.contact.phone;
-            console.log("📞 Telegram chat_id:", contactIdentifier);
-          } else {
-            contactIdentifier = freshTicket.contact.phone;
-            console.log("📞 WhatsApp phone:", contactIdentifier);
-          }
-
-          if (!contactIdentifier) {
-            console.error("❌ Identificador do contato não encontrado");
-            toast({
-              title: "Erro",
-              description: `Não foi possível identificar o contato para o canal ${freshTicket.channel}`,
-              variant: "destructive",
-            });
-            return;
-          }
-
-          console.log("📤 Enviando avaliação automática...");
-          console.log("📦 Payload:", {
-            ticketId: freshTicket.id,
-            channel: freshTicket.channel,
-            contactPhone: contactIdentifier,
-            contactId: freshTicket.contact.id,
-          });
-
-          const { data: evalResponse, error: sendEvalError } = await supabase.functions.invoke(
-            "send-evaluation",
-            {
-              body: {
-                ticketId: freshTicket.id,
-                channel: freshTicket.channel,
-                contactPhone: contactIdentifier,
-                contactId: freshTicket.contact.id,
-              },
-            }
-          );
-
-          if (sendEvalError) {
-            console.error("❌ Erro ao enviar avaliação:", sendEvalError);
-            toast({
-              title: "Aviso",
-              description: `Não foi possível enviar a avaliação: ${sendEvalError.message}`,
-              variant: "destructive",
-            });
-          } else if (evalResponse?.error) {
-            console.error("❌ Erro na resposta da avaliação:", evalResponse.error);
-            toast({
-              title: "Aviso",
-              description: `Erro ao enviar avaliação: ${evalResponse.error}`,
-              variant: "destructive",
-            });
-          } else {
-            console.log("✅ Avaliação enviada com sucesso:", evalResponse);
-            toast({
-              title: "Avaliação enviada ✓",
-              description: "A solicitação de avaliação foi enviada ao cliente.",
-            });
-          }
-        } catch (evalError: any) {
-          console.error("❌ Exceção ao enviar avaliação:", evalError);
-          toast({
-            title: "Erro",
-            description: `Erro ao processar avaliação: ${evalError.message}`,
-            variant: "destructive",
-          });
-        }
-      }
+      // A pesquisa de satisfação ao encerrar é enviada pelo servidor (Configurações › Avaliações)
 
       toast({
         title: "Status atualizado",
@@ -678,7 +387,7 @@ export default function TicketDetail() {
 
     try {
       // Load agents
-      const { data: agentsData } = await supabase
+      const { data: agentsData } = await db
         .from("profiles")
         .select("id, full_name")
         .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
@@ -687,7 +396,7 @@ export default function TicketDetail() {
       if (agentsData) setAgents(agentsData);
 
       // Load queues
-      const { data: queuesData } = await supabase
+      const { data: queuesData } = await db
         .from("queues")
         .select("id, name")
         .eq("tenant_id", effectiveTenantId || profile?.tenant_id || '')
@@ -723,7 +432,7 @@ export default function TicketDetail() {
         updates.bot_state = { step: "initial" };
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .eq("id", id);
@@ -930,7 +639,7 @@ export default function TicketDetail() {
                             )}
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                        <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>
                         <p
                           className={`text-xs mt-1 ${
                             message.is_from_contact ? "text-muted-foreground" : "opacity-70"

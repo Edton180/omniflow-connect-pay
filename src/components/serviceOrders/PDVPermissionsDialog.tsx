@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -41,10 +41,10 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
     if (!tenantId) return;
     setLoading(true);
     try {
-      const { data: profiles } = await supabase.from("profiles").select("id, full_name").eq("tenant_id", tenantId);
+      const { data: profiles } = await db.from("profiles").select("id, full_name").eq("tenant_id", tenantId);
       setUsers(profiles || []);
 
-      const { data: perms } = await supabase.from("pdv_permissions").select("*").eq("tenant_id", tenantId);
+      const { data: perms } = await db.from("pdv_permissions").select("*").eq("tenant_id", tenantId);
       const permMap: Record<string, Record<string, boolean>> = {};
       for (const p of perms || []) {
         permMap[p.user_id] = {
@@ -77,7 +77,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
     try {
       for (const user of users) {
         const userPerms = permissions[user.id] || {};
-        await supabase.from("pdv_permissions").upsert({
+        await db.from("pdv_permissions").upsert({
           user_id: user.id,
           tenant_id: tenantId,
           can_create_sale: userPerms.can_create_sale ?? true,

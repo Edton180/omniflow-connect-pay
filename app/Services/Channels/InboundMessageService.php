@@ -1,0 +1,256 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Channels;
+
+use App\Data\Schema;
+use App\Data\Store;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Entrada de mensagens de todos os canais: evita duplicadas, cria ou atualiza o
+ * contato, abre ou reaproveita o ticket, grava a mensagem (as telas atualizam em
+ * tempo real) e dispara as respostas automáticas: fora do horário, menu e saudação.
+ */
+class InboundMessageService
+{
+    /** Status de ticket que continuam a mesma conversa. */
+    private const OPEN_STATUSES = ['open', 'in_progress', 'pending'];
+
+    public function __construct(
+        private readonly ChannelManager $channels,
+        private readonly MenuRouter $menu,
+        private readonly EvaluationService $evaluations,
+        private readonly \App\Services\AI\AiAssistant $assistant,
+    ) {}
+
+    /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
+    public function handle(InboundMessage $in): array
+    {
+        $channel = $in->channel;
+        $db = Store::system();
+
+        if ($this->alreadyProcessed($channel, $in->externalId)) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => true];
+        }
+        // Mensagem que o próprio OmniFlow enviou (eco do envio pela API)
+        if ($in->fromMe && $db->exists('messages', ['external_message_id' => $in->externalId])) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => true];
+        }
+
+        // Resposta a uma pesquisa de satisfação: registra a nota sem reabrir o ticket
+        if (! $in->fromMe && $in->text !== '' && ($known = $this->findContact($in)) && $this->evaluations->capture($known, $in->text, $this->channels)) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => false];
+        }
+
+        [$ticket, $contact, $isNew] = DB::transaction(function () use ($in, $channel, $db) {
+            $contact = $this->upsertContact($in);
+            $ticket = $db->first('tickets', [
+                'tenant_id' => $channel['tenant_id'],
+                'contact_id' => $contact['id'],
+                'status' => self::OPEN_STATUSES,
+            ], ['created_at' => 'desc']);
+
+            $isNew = false;
+            if ($ticket) {
+                $patch = ['last_message' => self::preview($in)];
+                if (empty($ticket['channel_id'])) {
+                    $patch['channel_id'] = $channel['id'];
+                }
+                $ticket = $db->update('tickets', $ticket['id'], $patch);
+            } else {
+                $isNew = true;
+                $ticket = $db->insert('tickets', [
+                    'tenant_id' => $channel['tenant_id'],
+                    'contact_id' => $contact['id'],
+                    'channel_id' => $channel['id'],
+                    'channel' => $channel['type'],
+                    'queue_id' => $channel['queue_id'] ?? null,
+                    'status' => 'open',
+                    'priority' => 'medium',
+                    'last_message' => self::preview($in),
+                ]);
+            }
+
+            return [$ticket, $contact, $isNew];
+        });
+
+        $message = $db->insert('messages', [
+            'ticket_id' => $ticket['id'],
+            'contact_id' => $contact['id'],
+            'content' => $in->text !== '' ? $in->text : self::preview($in),
+            'media_url' => $in->mediaUrl,
+            'media_type' => $in->mediaType,
+            'is_from_contact' => ! $in->fromMe,
+            'status' => $in->fromMe ? 'sent' : 'received',
+            'external_message_id' => $in->externalId,
+            'external_channel' => $channel['type'],
+        ]);
+
+        if (! $in->fromMe) {
+            $this->autoReplies($channel, $ticket, $contact, $in, $isNew);
+        }
+
+        return ['ticket' => $ticket, 'message' => $message, 'duplicate' => false];
+    }
+
+    private function autoReplies(array $channel, array $ticket, array $contact, InboundMessage $in, bool $isNew): void
+    {
+        $reply = fn (string $text) => $this->channels->reply($ticket, $text);
+        try {
+            if (! BusinessHours::isOpen($channel)) {
+                $reply(BusinessHours::offlineMessage($channel));
+
+                return;
+            }
+            $handled = $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
+            if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
+                $handled = $this->chatbot($channel, $ticket, $in->text, $reply);
+            }
+            if (! $handled && $isNew) {
+                $greeting = $channel['chatbot_config']['greeting_message'] ?? null;
+                if ($greeting) {
+                    $reply(str_replace('{name}', (string) ($contact['name'] ?? ''), $greeting));
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
+        }
+    }
+
+    /** Robô de IA (Chatbot › Configurações): responde ou passa para um atendente. */
+    private function chatbot(array $channel, array $ticket, string $text, callable $reply): bool
+    {
+        $result = $this->assistant->chatbot($channel['tenant_id'], $text, $channel['type'], $ticket['id']);
+        if (! empty($result['shouldRespond']) && ! empty($result['response'])) {
+            $reply((string) $result['response']);
+        }
+        if (! empty($result['transferToAgent']) && empty($result['reason'])) {
+            $now = now()->utc()->format('Y-m-d H:i:s.u');
+            $exists = DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists();
+            $exists
+                ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'transfer', 'updated_at' => $now])
+                : DB::table('ticket_ai_sessions')->insert(['id' => \App\Data\Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
+        }
+
+        return ! empty($result['shouldRespond']) && ! empty($result['response']);
+    }
+
+    private function upsertContact(InboundMessage $in): array
+    {
+        $db = Store::system();
+        $tenantId = $in->channel['tenant_id'];
+        $key = $in->identityKey;
+        $contact = $this->findContact($in);
+        $identity = ($key !== null && $key !== 'email') ? [$key => $in->from] : [];
+        $metadata = array_replace(
+            is_array($contact['metadata'] ?? null) ? $contact['metadata'] : [],
+            $in->contactMetadata,
+            $identity,
+            ['source' => $in->channel['type'], 'last_channel_id' => $in->channel['id']],
+        );
+        $fallbackName = $in->contactName ?: ($in->phone ?: $in->from);
+
+        if ($contact) {
+            $patch = ['metadata' => $metadata];
+            // Atualiza o nome só se ainda era o identificador (não sobrescreve nome editado)
+            if ($in->contactName && ! $in->fromMe && in_array($contact['name'] ?? '', ['', $in->from, $in->phone], true)) {
+                $patch['name'] = $in->contactName;
+            }
+            if ($in->avatarUrl && empty($contact['avatar_url'])) {
+                $patch['avatar_url'] = $in->avatarUrl;
+            }
+            if ($in->email && empty($contact['email'])) {
+                $patch['email'] = $in->email;
+            }
+            if ($in->phone && empty($contact['phone'])) {
+                $patch['phone'] = $in->phone;
+            }
+
+            return $db->update('contacts', $contact['id'], $patch) ?? $contact;
+        }
+
+        return $db->insert('contacts', [
+            'tenant_id' => $tenantId,
+            'name' => $in->fromMe ? ($in->phone ?: $in->from) : $fallbackName,
+            'phone' => $key === null ? $in->from : $in->phone,
+            'email' => $key === 'email' ? $in->from : $in->email,
+            'avatar_url' => $in->avatarUrl,
+            'metadata' => $metadata + ['created_via' => $in->channel['type'].'_webhook'],
+        ]);
+    }
+
+    private function findContact(InboundMessage $in): ?array
+    {
+        $db = Store::system();
+        $tenantId = $in->channel['tenant_id'];
+
+        return match (true) {
+            $in->identityKey === null => $db->first('contacts', ['tenant_id' => $tenantId, 'phone' => $in->from]),
+            $in->identityKey === 'email' => $db->first('contacts', ['tenant_id' => $tenantId, 'email' => $in->from]),
+            default => $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>'.$in->identityKey => $in->from]),
+        };
+    }
+
+    /** Atualiza o status das mensagens enviadas (entregue, lida, falhou). */
+    public function applyStatuses(array $channel, array $statuses): void
+    {
+        $rank = ['sending' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
+        foreach ($statuses as $externalId => $status) {
+            $rows = DB::table('messages')->where('external_message_id', (string) $externalId)->get(['id', 'status']);
+            foreach ($rows as $row) {
+                // Não volta status (um "entregue" atrasado não desfaz o "lida")
+                if ($status !== 'failed' && ($rank[$row->status] ?? -1) >= ($rank[$status] ?? 0)) {
+                    continue;
+                }
+                Store::system()->update('messages', $row->id, ['status' => $status]);
+            }
+        }
+    }
+
+    private function alreadyProcessed(array $channel, string $externalId): bool
+    {
+        try {
+            DB::table('processed_messages')->insert([
+                'id' => Schema::newId(),
+                'tenant_id' => $channel['tenant_id'],
+                'channel_id' => $channel['id'],
+                'message_id' => $externalId,
+                'created_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+            ]);
+
+            return false;
+        } catch (QueryException $e) {
+            // chave única (channel_id, message_id): já recebida
+            if (in_array($e->errorInfo[1] ?? null, [1062], true) || str_contains($e->getMessage(), 'Duplicate')) {
+                return true;
+            }
+
+            throw $e;
+        }
+    }
+
+    public static function preview(InboundMessage $in): string
+    {
+        if ($in->text !== '') {
+            return mb_substr($in->text, 0, 500);
+        }
+
+        return match ($in->mediaType) {
+            'image' => '[Imagem]',
+            'video' => '[Vídeo]',
+            'audio' => '[Áudio]',
+            'document' => '[Documento]',
+            'sticker' => '[Figurinha]',
+            'location' => '[Localização]',
+            'contact' => '[Contato]',
+            default => '[Mensagem]',
+        };
+    }
+}

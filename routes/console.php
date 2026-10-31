@@ -1,0 +1,35 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ *
+ * Rotinas agendadas. No servidor, um único cron roda tudo:
+ *   * * * * * cd /caminho/do/omniflow && php artisan schedule:run >> /dev/null 2>&1
+ */
+
+use Illuminate\Support\Facades\Schedule;
+
+// Fila de envios e webhooks (hospedagem sem supervisor/systemd, ex.: cPanel)
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->when(fn () => config('queue.default') === 'database' && ! env('QUEUE_WORKER_DAEMON', false));
+
+// Evolution Go: provisiona até concluir e mantém webhooks e conexões em dia
+Schedule::command('evolution-go:provision --quiet-if-done')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => config('evolution-go.enabled') && config('evolution-go.provision.auto'));
+Schedule::command('evolution-go:reconnect')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => config('evolution-go.enabled'));
+
+// Tempo real: limpa eventos antigos
+Schedule::command('realtime:prune')->everyTenMinutes();
+
+// Canais de e-mail: lê a caixa de entrada (IMAP)
+Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
+
+// Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
+Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);

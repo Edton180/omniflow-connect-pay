@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 
 interface SendEvaluationParams {
@@ -23,7 +23,7 @@ export function useEvaluation() {
     
     try {
       // Verificar configurações de avaliação
-      const { data: evalSettings, error: settingsError } = await supabase
+      const { data: evalSettings, error: settingsError } = await db
         .from("evaluation_settings")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -42,7 +42,7 @@ export function useEvaluation() {
       }
 
       // Buscar dados completos do ticket e contato
-      const { data: ticket, error: ticketError } = await supabase
+      const { data: ticket, error: ticketError } = await db
         .from("tickets")
         .select(`
           *,
@@ -77,7 +77,7 @@ export function useEvaluation() {
       });
 
       // Enviar avaliação
-      const { data: response, error: sendError } = await supabase.functions.invoke(
+      const { data: response, error: sendError } = await db.functions.invoke(
         "send-evaluation",
         {
           body: {

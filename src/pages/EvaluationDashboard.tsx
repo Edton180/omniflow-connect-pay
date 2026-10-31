@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export default function EvaluationDashboard() {
       if (!tid && !isSuperAdmin) return;
 
       // Load evaluations
-      let evalQuery = supabase
+      let evalQuery = db
         .from("evaluations")
         .select(`
           *,
@@ -67,7 +67,7 @@ export default function EvaluationDashboard() {
       if (evalError) throw evalError;
 
       // Load rankings
-      let rankQuery = supabase
+      let rankQuery = db
         .from("evaluation_rankings")
         .select("*")
         .order("average_score", { ascending: false });

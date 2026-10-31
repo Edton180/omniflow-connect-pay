@@ -9,13 +9,13 @@ export default function ViewTickets() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50 shadow-sm">
+      <header className="border-b bg-card/50 backdrop-blur-xs sticky top-0 z-50 shadow-sm">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white shadow-lg">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/80 flex items-center justify-center text-white shadow-lg">
               <PhoneCall className="w-6 h-6" />
             </div>
             <div>
@@ -36,12 +36,12 @@ export default function ViewTickets() {
 
           <div className="grid gap-6 md:grid-cols-3">
             <Card 
-              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-gradient-to-br from-card to-card/50"
+              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-linear-to-br from-card to-card/50"
               onClick={() => navigate("/tickets")}
             >
               <CardHeader className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-14 w-14 rounded-xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
+                  <div className="h-14 w-14 rounded-xl bg-linear-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
                     <List className="h-7 w-7 text-white" />
                   </div>
                   <div>
@@ -64,12 +64,12 @@ export default function ViewTickets() {
             </Card>
 
             <Card 
-              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-gradient-to-br from-card to-card/50"
+              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-linear-to-br from-card to-card/50"
               onClick={() => navigate("/tickets-improved")}
             >
               <CardHeader className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-14 w-14 rounded-xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
+                  <div className="h-14 w-14 rounded-xl bg-linear-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
                     <MessageCircle className="h-7 w-7 text-white" />
                   </div>
                   <div>
@@ -92,12 +92,12 @@ export default function ViewTickets() {
             </Card>
 
             <Card 
-              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-gradient-to-br from-card to-card/50"
+              className="cursor-pointer hover:shadow-2xl transition-all hover:scale-105 hover:border-primary border-2 bg-linear-to-br from-card to-card/50"
               onClick={() => navigate("/ticket-kanban")}
             >
               <CardHeader className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-14 w-14 rounded-xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
+                  <div className="h-14 w-14 rounded-xl bg-linear-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg">
                     <PhoneCall className="h-7 w-7 text-white" />
                   </div>
                   <div>

@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface UserSelectionDropdownProps {
   tenantId: string;
@@ -41,7 +41,7 @@ export function UserSelectionDropdown({
 
   const loadUsers = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("profiles")
         .select("*")
         .eq("tenant_id", tenantId)

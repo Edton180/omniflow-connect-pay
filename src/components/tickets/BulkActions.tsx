@@ -10,7 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { MoreVertical, Check, X, Archive, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface BulkActionsProps {
   tickets: any[];
@@ -50,7 +50,7 @@ export const BulkActions = ({
         updates.closed_at = new Date().toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .update(updates)
         .in("id", selectedTickets);
@@ -82,13 +82,13 @@ export const BulkActions = ({
     setProcessing(true);
     try {
       // Delete messages first
-      await supabase
+      await db
         .from("messages")
         .delete()
         .in("ticket_id", selectedTickets);
 
       // Delete tickets
-      const { error } = await supabase
+      const { error } = await db
         .from("tickets")
         .delete()
         .in("id", selectedTickets);

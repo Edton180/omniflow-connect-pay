@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Paperclip, Image, FileText, Mic, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import {
   Popover,
   PopoverContent,
@@ -39,14 +39,14 @@ export function MediaUpload({ onMediaSelect }: MediaUploadProps) {
       const filePath = `${fileName}`;
 
       // Upload para Supabase Storage
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from('ticket-media')
         .upload(filePath, file);
 
       if (uploadError) throw uploadError;
 
       // Obter URL pública
-      const { data } = supabase.storage
+      const { data } = db.storage
         .from('ticket-media')
         .getPublicUrl(filePath);
 

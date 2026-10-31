@@ -1,0 +1,229 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\AI;
+
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Chamada direta aos provedores de IA com a chave cadastrada pela empresa em
+ * Chatbot › Provedores de IA (tabela ai_configs), com cadeia de reserva.
+ */
+class AiProviders
+{
+    public const PROVIDERS = ['openai', 'google', 'anthropic', 'xai', 'deepseek', 'mistral', 'cohere', 'groq'];
+
+    public const DEFAULT_MODELS = [
+        'openai' => 'gpt-4.1-mini',
+        'google' => 'gemini-2.5-flash',
+        'anthropic' => 'claude-sonnet-5-5',
+        'xai' => 'grok-3-mini',
+        'deepseek' => 'deepseek-chat',
+        'mistral' => 'mistral-small-latest',
+        'cohere' => 'command-r',
+        'groq' => 'llama-3.3-70b-versatile',
+    ];
+
+    private const OPENAI_COMPATIBLE = [
+        'openai' => 'https://api.openai.com/v1/chat/completions',
+        'xai' => 'https://api.x.ai/v1/chat/completions',
+        'deepseek' => 'https://api.deepseek.com/v1/chat/completions',
+        'mistral' => 'https://api.mistral.ai/v1/chat/completions',
+        'groq' => 'https://api.groq.com/openai/v1/chat/completions',
+    ];
+
+    /** "ext:openai/gpt-4.1-mini" → ['openai', 'gpt-4.1-mini'] */
+    public static function parseModel(?string $id): array
+    {
+        if (! $id) {
+            return [null, null];
+        }
+        $clean = preg_replace('/^ext:/', '', $id);
+        if (! str_contains($clean, '/')) {
+            return [null, $clean];
+        }
+        [$provider, $model] = explode('/', $clean, 2);
+
+        return [in_array($provider, self::PROVIDERS, true) ? $provider : null, $model];
+    }
+
+    /** Chave guardada (aceita texto puro ou criptografada com a APP_KEY). */
+    public static function key(?string $stored): ?string
+    {
+        if (! $stored) {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($stored);
+        } catch (DecryptException) {
+            return $stored;
+        }
+    }
+
+    /** Envia o prompt e devolve o texto. */
+    /** Chama o provedor e registra uso (sucesso, tempo, erro) em ai_usage_logs. */
+    public function call(string $provider, string $apiKey, ?string $model, string $system, string $user, int $maxTokens = 1000, float $temperature = 0.7, int $timeout = 30): string
+    {
+        $model = $model ?: (self::DEFAULT_MODELS[$provider] ?? null);
+        $start = hrtime(true);
+        $error = null;
+        try {
+            return $this->request($provider, $apiKey, $model, $system, $user, $maxTokens, $temperature, $timeout);
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+            throw $e;
+        } finally {
+            try {
+                \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
+                    'provider' => mb_substr($provider, 0, 40),
+                    'model' => $model ? mb_substr($model, 0, 120) : null,
+                    'success' => $error === null,
+                    'duration_ms' => (int) ((hrtime(true) - $start) / 1_000_000),
+                    'error' => $error ? mb_substr($error, 0, 500) : null,
+                    'created_at' => now()->utc(),
+                ]);
+            } catch (\Throwable) {
+                // o registro de uso nunca impede a resposta
+            }
+        }
+    }
+
+    private function request(string $provider, string $apiKey, ?string $model, string $system, string $user, int $maxTokens, float $temperature, int $timeout): string
+    {
+        $http = Http::timeout($timeout)->connectTimeout(10)->acceptJson();
+
+        try {
+            if (isset(self::OPENAI_COMPATIBLE[$provider])) {
+                $res = $http->withToken($apiKey)->post(self::OPENAI_COMPATIBLE[$provider], [
+                    'model' => $model,
+                    'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+                    'max_tokens' => $maxTokens,
+                    'temperature' => $temperature,
+                ]);
+                $this->check($provider, $res);
+
+                return (string) ($res->json('choices.0.message.content') ?? '');
+            }
+            if ($provider === 'google') {
+                $res = $http->withHeaders(['x-goog-api-key' => $apiKey])->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
+                    'systemInstruction' => ['parts' => [['text' => $system]]],
+                    'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
+                    'generationConfig' => ['maxOutputTokens' => $maxTokens, 'temperature' => $temperature],
+                ]);
+                $this->check($provider, $res);
+
+                return implode('', array_map(fn ($p) => $p['text'] ?? '', (array) $res->json('candidates.0.content.parts', [])));
+            }
+            if ($provider === 'anthropic') {
+                $res = $http->withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->post('https://api.anthropic.com/v1/messages', [
+                    'model' => $model,
+                    'system' => $system,
+                    'messages' => [['role' => 'user', 'content' => $user]],
+                    'max_tokens' => $maxTokens,
+                ]);
+                $this->check($provider, $res);
+
+                return implode('', array_map(fn ($b) => ($b['type'] ?? '') === 'text' ? $b['text'] : '', (array) $res->json('content', [])));
+            }
+            if ($provider === 'cohere') {
+                $res = $http->withToken($apiKey)->post('https://api.cohere.com/v2/chat', [
+                    'model' => $model,
+                    'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+                    'max_tokens' => $maxTokens,
+                    'temperature' => $temperature,
+                ]);
+                $this->check($provider, $res);
+
+                return (string) ($res->json('message.content.0.text') ?? '');
+            }
+        } catch (ConnectionException $e) {
+            throw new RuntimeException("{$provider}: não foi possível conectar ({$e->getMessage()})");
+        }
+
+        throw new RuntimeException("Provedor de IA não suportado: {$provider}");
+    }
+
+    private function check(string $provider, $res): void
+    {
+        if ($res->failed()) {
+            $msg = $res->json('error.message') ?? $res->json('message') ?? $res->body();
+            throw new RuntimeException("{$provider} [{$res->status()}]: ".mb_substr(is_string($msg) ? $msg : json_encode($msg), 0, 300));
+        }
+    }
+
+    /**
+     * Ordem de tentativa: modelo escolhido (ou provedor preferido), modelo de
+     * reserva e, por fim, os demais provedores com chave ativa.
+     *
+     * @return array<int, array{provider: string, key: string, model: ?string}>
+     */
+    public function chain(string $tenantId, ?string $preferredModel = null, ?string $preferredProvider = null, ?string $fallbackModel = null): array
+    {
+        $keys = [];
+        foreach (DB::table('ai_configs')->where('tenant_id', $tenantId)->where('is_active', true)->get(['provider', 'api_key_encrypted']) as $row) {
+            if (in_array($row->provider, self::PROVIDERS, true) && ($k = self::key($row->api_key_encrypted))) {
+                $keys[$row->provider] = $k;
+            }
+        }
+        $chain = [];
+        $add = function (?string $provider, ?string $model) use (&$chain, $keys) {
+            if (! $provider || empty($keys[$provider])) {
+                return;
+            }
+            foreach ($chain as $c) {
+                if ($c['provider'] === $provider && $c['model'] === $model) {
+                    return;
+                }
+            }
+            $chain[] = ['provider' => $provider, 'key' => $keys[$provider], 'model' => $model];
+        };
+        [$p, $m] = self::parseModel($preferredModel);
+        $add($p, $m);
+        if ($preferredProvider && in_array($preferredProvider, self::PROVIDERS, true)) {
+            $add($preferredProvider, $p === $preferredProvider ? $m : null);
+        }
+        [$fp, $fm] = self::parseModel($fallbackModel);
+        $add($fp, $fm);
+        foreach (array_keys($keys) as $provider) {
+            $add($provider, null);
+        }
+
+        return $chain;
+    }
+
+    /** Tenta cada provedor até um responder. @return array{text: string, provider: string, model: string} */
+    public function withFallback(array $chain, string $system, string $user, int $maxTokens = 1000, float $temperature = 0.7): array
+    {
+        if (! $chain) {
+            throw new RuntimeException('Nenhum provedor de IA configurado. Cadastre uma chave em Chatbot › Provedores de IA.');
+        }
+        $errors = [];
+        foreach ($chain as $c) {
+            try {
+                $text = $this->call($c['provider'], $c['key'], $c['model'], $system, $user, $maxTokens, $temperature);
+
+                return ['text' => $text, 'provider' => $c['provider'], 'model' => $c['model'] ?: self::DEFAULT_MODELS[$c['provider']]];
+            } catch (RuntimeException $e) {
+                $errors[] = $e->getMessage();
+            }
+        }
+        throw new RuntimeException(implode(' | ', $errors));
+    }
+
+    /** Configuração global definida pelo administrador do sistema. */
+    public static function globalConfig(): array
+    {
+        $raw = \App\Support\SystemSecrets::get('global_ai_config');
+        $data = $raw ? json_decode($raw, true) : null;
+
+        return is_array($data) ? $data : [];
+    }
+}

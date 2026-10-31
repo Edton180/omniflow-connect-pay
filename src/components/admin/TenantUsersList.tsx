@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2, Users as UsersIcon, Pencil } from "lucide-react";
 import { UserEditDialog } from "./UserEditDialog";
 
@@ -37,7 +37,7 @@ export const TenantUsersList = ({ tenantId, tenantName }: TenantUsersListProps) 
       console.log('🔍 Buscando usuários do tenant:', tenantId);
       
       // Buscar usuários via RPC function
-      const { data: usersData, error: usersError } = await supabase
+      const { data: usersData, error: usersError } = await db
         .rpc('get_users_with_emails')
         .eq('tenant_id', tenantId);
 
@@ -46,14 +46,14 @@ export const TenantUsersList = ({ tenantId, tenantName }: TenantUsersListProps) 
       // Buscar roles para cada usuário
       const usersWithRoles = await Promise.all(
         (usersData || []).map(async (userData) => {
-          const { data: rolesData } = await supabase
+          const { data: rolesData } = await db
             .from("user_roles")
             .select("role")
             .eq("user_id", userData.id)
             .eq("tenant_id", tenantId);
 
           // Buscar avatar do profile
-          const { data: profileData } = await supabase
+          const { data: profileData } = await db
             .from("profiles")
             .select("avatar_url")
             .eq("id", userData.id)

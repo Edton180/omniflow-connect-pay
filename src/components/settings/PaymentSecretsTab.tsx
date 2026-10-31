@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, Key, Save, Shield, CreditCard, Mail, CheckCircle, XCircle, Info, Sparkles, Bot, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,7 +86,7 @@ export const PaymentSecretsTab = () => {
   const loadSecrets = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('get-system-secrets');
+      const { data, error } = await db.functions.invoke('get-system-secrets');
       
       if (error) throw error;
 
@@ -140,7 +140,7 @@ export const PaymentSecretsTab = () => {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke('save-system-secrets', {
+      const { data, error } = await db.functions.invoke('save-system-secrets', {
         body: { secrets: secretsToSave },
       });
 
@@ -179,43 +179,22 @@ export const PaymentSecretsTab = () => {
 
   return (
     <div className="space-y-6">
-      {/* Card de IA - Lovable AI */}
-      <Card className="border-purple-500/30 bg-gradient-to-br from-purple-500/5 to-pink-500/5">
+      {/* Inteligência Artificial */}
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-              <Bot className="h-4 w-4 text-white" />
-            </div>
-            Lovable AI (Pré-configurado)
-            <Badge className="ml-2 bg-green-500">Ativo</Badge>
+            <Bot className="h-5 w-5 text-primary" />
+            Inteligência Artificial
           </CardTitle>
           <CardDescription>
-            Inteligência Artificial já configurada e pronta para uso
+            O chatbot e as sugestões de resposta usam a chave de API de cada provedor (OpenAI, Google Gemini,
+            Anthropic Claude, xAI, DeepSeek, Mistral, Cohere ou Groq), cadastrada pela empresa.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <Alert>
-            <Sparkles className="h-4 w-4" />
-            <AlertDescription>
-              <strong>Não é necessária nenhuma configuração!</strong> O Lovable AI Gateway fornece acesso 
-              aos modelos Google Gemini e OpenAI GPT automaticamente. A chave de API já está pré-configurada.
-            </AlertDescription>
-          </Alert>
-          
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">Gemini 2.5 Flash</Badge>
-            <Badge variant="outline">Gemini Pro</Badge>
-            <Badge variant="outline">GPT-5</Badge>
-            <Badge variant="outline">GPT-5 Mini</Badge>
-          </div>
-
-          <Button 
-            variant="outline" 
-            className="w-full"
-            onClick={() => navigate('/admin/ai-config')}
-          >
+        <CardContent>
+          <Button variant="outline" className="w-full" onClick={() => navigate('/admin/ai-config')}>
             <Bot className="mr-2 h-4 w-4" />
-            Configurações Avançadas de IA
+            Configurações de IA
             <ExternalLink className="ml-auto h-4 w-4" />
           </Button>
         </CardContent>

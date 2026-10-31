@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Save, Settings, Clock, GitBranch } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -47,7 +47,7 @@ export default function ChannelConfig() {
     if (!id) return;
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channels")
         .select("*")
         .eq("id", id)
@@ -86,7 +86,7 @@ export default function ChannelConfig() {
 
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channels")
         .update({ chatbot_config: chatbotConfig as any })
         .eq("id", id);

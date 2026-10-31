@@ -10,17 +10,6 @@ Guia completo para resolver problemas de instalação e operação do OmniFlow.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 🔧 Diagnóstico Rápido
 
 Execute o script de diagnóstico para verificar problemas:
@@ -371,7 +360,7 @@ curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo
 
 **Diagnóstico:**
 
-1. Acesse: Lovable → Backend → Edge Functions
+1. Acesse: Painel do Supabase → Edge Functions
 2. Selecione: `telegram-webhook` (ou outro)
 3. Verifique erros nos logs recentes
 
@@ -402,7 +391,7 @@ curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo
 
 **Diagnóstico:**
 
-Verifique Secrets configurados em: Lovable → Backend → Secrets
+Verifique Secrets configurados em: Painel do Supabase → Edge Functions → Secrets
 
 Secrets necessários:
 - `STRIPE_WEBHOOK_SECRET`
@@ -715,20 +704,6 @@ omniflow-health
 
 # Diagnosticar problemas
 omniflow-diagnose
-```
-
----
-
-## 💝 Apoie o Projeto
-
-```
-┌────────────────────────────────────────────────────────────────┐
-│                                                                │
-│   🔑 PIX: 046.469.472-85 (CPF)                                 │
-│                                                                │
-│   Sua doação ajuda a manter este projeto open source!          │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
 ```
 
 ---

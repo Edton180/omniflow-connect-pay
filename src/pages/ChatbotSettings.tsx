@@ -12,14 +12,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Bot, Plus, Pencil, Trash2, Sparkles, MessageSquare, Zap, Brain, Save, Key, CheckCircle2, XCircle, Loader2, Wifi, BookOpen, Wand2, FileDown, AlertCircle } from "lucide-react";
 import { KnowledgeBaseTab } from "@/components/chatbot/KnowledgeBaseTab";
 import { MessageAssistantTab } from "@/components/chatbot/MessageAssistantTab";
 import { IntentTemplates, INTENT_TEMPLATES, IntentTemplate } from "@/components/chatbot/IntentTemplates";
-import { LovableAICard } from "@/components/chatbot/LovableAICard";
 
 interface ChatbotIntent {
   id: string;
@@ -73,7 +72,7 @@ export default function ChatbotSettings() {
     transfer_message: "Aguarde um momento, estou transferindo você para um atendente.",
     welcome_message: "Olá! Sou o assistente virtual. Como posso ajudar?",
     enabled_channels: ["telegram", "whatsapp", "webchat"],
-    ai_provider: "lovable"
+    ai_provider: "openai"
   });
   const [aiConfigs, setAiConfigs] = useState<Record<string, AIConfig>>({
     openai: { provider: 'openai', api_key_encrypted: '', is_active: false },
@@ -110,17 +109,17 @@ export default function ChatbotSettings() {
     setLoading(true);
 
     const [settingsRes, intentsRes, aiConfigsRes] = await Promise.all([
-      supabase
+      db
         .from("chatbot_settings")
         .select("*")
         .eq("tenant_id", tenantId)
         .maybeSingle(),
-      supabase
+      db
         .from("chatbot_intents")
         .select("*")
         .eq("tenant_id", tenantId)
         .order("name"),
-      supabase
+      db
         .from("ai_configs")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -135,7 +134,7 @@ export default function ChatbotSettings() {
         transfer_message: settingsRes.data.transfer_message || "",
         welcome_message: settingsRes.data.welcome_message || "",
         enabled_channels: settingsRes.data.enabled_channels as string[] || [],
-        ai_provider: settingsRes.data.ai_provider || "lovable"
+        ai_provider: (settingsRes.data.ai_provider && settingsRes.data.ai_provider !== "lovable" ? settingsRes.data.ai_provider : "openai")
       });
     }
 
@@ -164,7 +163,7 @@ export default function ChatbotSettings() {
 
     try {
       if (settings.id) {
-        await supabase
+        await db
           .from("chatbot_settings")
           .update({
             is_active: settings.is_active,
@@ -177,7 +176,7 @@ export default function ChatbotSettings() {
           })
           .eq("id", settings.id);
       } else {
-        const { data } = await supabase
+        const { data } = await db
           .from("chatbot_settings")
           .insert({
             tenant_id: tenantId,
@@ -224,13 +223,13 @@ export default function ChatbotSettings() {
       };
 
       if (config.id) {
-        const { error } = await supabase
+        const { error } = await db
           .from('ai_configs')
           .update(configData)
           .eq('id', config.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('ai_configs').insert(configData);
+        const { error } = await db.from('ai_configs').insert(configData);
         if (error) throw error;
       }
 
@@ -255,7 +254,7 @@ export default function ChatbotSettings() {
     setTestResults(prev => ({ ...prev, [provider]: null }));
 
     try {
-      const { data, error } = await supabase.functions.invoke('test-ai-provider', {
+      const { data, error } = await db.functions.invoke('test-ai-provider', {
         body: { provider, api_key: config.api_key_encrypted }
       });
 
@@ -314,7 +313,7 @@ export default function ChatbotSettings() {
     
     try {
       if (editingIntent) {
-        await supabase
+        await db
           .from("chatbot_intents")
           .update({
             name: intentForm.name,
@@ -328,7 +327,7 @@ export default function ChatbotSettings() {
           .eq("id", editingIntent.id);
         toast.success("Intenção atualizada!");
       } else {
-        await supabase
+        await db
           .from("chatbot_intents")
           .insert({
             tenant_id: tenantId,
@@ -354,7 +353,7 @@ export default function ChatbotSettings() {
     if (!confirm("Tem certeza que deseja excluir esta intenção?")) return;
     
     try {
-      await supabase.from("chatbot_intents").delete().eq("id", id);
+      await db.from("chatbot_intents").delete().eq("id", id);
       toast.success("Intenção excluída!");
       loadData();
     } catch (error) {
@@ -377,7 +376,7 @@ export default function ChatbotSettings() {
         is_active: true
       }));
 
-      const { error } = await supabase
+      const { error } = await db
         .from("chatbot_intents")
         .insert(intentsToInsert);
 
@@ -518,9 +517,6 @@ export default function ChatbotSettings() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="lovable">
-                          <span className="flex items-center gap-2">🌟 Lovable AI (Padrão)</span>
-                        </SelectItem>
                         {[
                           { key: "openai", label: "🤖 OpenAI ChatGPT" },
                           { key: "google", label: "✨ Google Gemini" },
@@ -700,15 +696,13 @@ export default function ChatbotSettings() {
           </TabsContent>
 
           <TabsContent value="ai-providers" className="space-y-6">
-            {/* Lovable AI Card - Recomendado */}
-            <LovableAICard />
 
-            {/* Provedores Externos - Dinâmico */}
+            {/* Provedores de IA: cada um usa a sua própria chave de API */}
             {[
               { key: "openai", label: "OpenAI (ChatGPT)", desc: "Configure a API Key do OpenAI para usar GPT-4, GPT-5, etc.", placeholder: "sk-...", icon: "🤖" },
               { key: "google", label: "Google Gemini", desc: "Configure a API Key do Google para usar Gemini Pro, Flash, etc.", placeholder: "AIza...", icon: "✨" },
               { key: "xai", label: "xAI Grok", desc: "Configure a API Key do xAI para usar Grok-2, Grok-3", placeholder: "xai-...", icon: "⚡" },
-              { key: "anthropic", label: "Anthropic Claude", desc: "Configure a API Key da Anthropic para usar Claude 4, Claude 3.5 Sonnet", placeholder: "sk-ant-...", icon: "🧠" },
+              { key: "anthropic", label: "Anthropic Claude", desc: "Configure a API Key da Anthropic para usar Claude Opus, Sonnet e Haiku", placeholder: "sk-ant-...", icon: "🧠" },
               { key: "deepseek", label: "DeepSeek", desc: "Configure a API Key do DeepSeek para modelos V3 e R1", placeholder: "sk-...", icon: "🔬" },
               { key: "mistral", label: "Mistral AI", desc: "Configure a API Key do Mistral para Large, Medium", placeholder: "...", icon: "🌊" },
               { key: "cohere", label: "Cohere", desc: "Configure a API Key do Cohere para Command R+, Embed", placeholder: "...", icon: "📊" },

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { ClipboardList, Loader2, Search } from "lucide-react";
@@ -17,7 +17,7 @@ export default function SuperAdminServiceOrders() {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["admin_service_orders", tenantId],
     queryFn: async () => {
-      let q = supabase.from("service_orders").select("*, contacts(name), tenants(name)").order("created_at", { ascending: false }).limit(100);
+      let q = db.from("service_orders").select("*, contacts(name), tenants(name)").order("created_at", { ascending: false }).limit(100);
       if (tenantId) q = q.eq("tenant_id", tenantId);
       const { data, error } = await q;
       if (error) throw error;

@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -37,7 +37,7 @@ export default function ProductCatalog() {
     queryKey: ["products", tenantId, categoryFilter],
     queryFn: async () => {
       if (!tenantId) return [];
-      let q = supabase.from("products").select("*").eq("tenant_id", tenantId).order("name");
+      let q = db.from("products").select("*").eq("tenant_id", tenantId).order("name");
       if (categoryFilter !== "all") q = q.eq("category", categoryFilter);
       const { data, error } = await q;
       if (error) throw error;
@@ -55,7 +55,7 @@ export default function ProductCatalog() {
     queryKey: ["stores_inv", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("stores").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
+      const { data } = await db.from("stores").select("id, name").eq("tenant_id", tenantId).eq("is_active", true);
       return data || [];
     },
     enabled: !!tenantId,
@@ -65,7 +65,7 @@ export default function ProductCatalog() {
     queryKey: ["store_inventory", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await supabase.from("store_inventory").select("*, stores(name), products(name, sku)").eq("stores.is_active", true);
+      const { data } = await db.from("store_inventory").select("*, stores(name), products(name, sku)").eq("stores.is_active", true);
       return data || [];
     },
     enabled: !!tenantId && activeTab === "inventory",
@@ -76,15 +76,15 @@ export default function ProductCatalog() {
       const qty = parseInt(transferData.quantity);
       if (qty <= 0) throw new Error("Quantidade inválida");
       // Decrease from source
-      const { data: source } = await supabase.from("store_inventory").select("id, quantity").eq("store_id", transferData.from_store_id).eq("product_id", transferData.product_id).maybeSingle();
+      const { data: source } = await db.from("store_inventory").select("id, quantity").eq("store_id", transferData.from_store_id).eq("product_id", transferData.product_id).maybeSingle();
       if (!source || source.quantity < qty) throw new Error("Estoque insuficiente na loja de origem");
-      await supabase.from("store_inventory").update({ quantity: source.quantity - qty }).eq("id", source.id);
+      await db.from("store_inventory").update({ quantity: source.quantity - qty }).eq("id", source.id);
       // Increase at destination
-      const { data: dest } = await supabase.from("store_inventory").select("id, quantity").eq("store_id", transferData.to_store_id).eq("product_id", transferData.product_id).maybeSingle();
+      const { data: dest } = await db.from("store_inventory").select("id, quantity").eq("store_id", transferData.to_store_id).eq("product_id", transferData.product_id).maybeSingle();
       if (dest) {
-        await supabase.from("store_inventory").update({ quantity: dest.quantity + qty }).eq("id", dest.id);
+        await db.from("store_inventory").update({ quantity: dest.quantity + qty }).eq("id", dest.id);
       } else {
-        await supabase.from("store_inventory").insert({ store_id: transferData.to_store_id, product_id: transferData.product_id, quantity: qty });
+        await db.from("store_inventory").insert({ store_id: transferData.to_store_id, product_id: transferData.product_id, quantity: qty });
       }
     },
     onSuccess: () => {
@@ -111,10 +111,10 @@ export default function ProductCatalog() {
         margin: parseFloat(formData.margin) || 0,
       };
       if (editingProduct) {
-        const { error } = await supabase.from("products").update(data).eq("id", editingProduct.id);
+        const { error } = await db.from("products").update(data).eq("id", editingProduct.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("products").insert(data);
+        const { error } = await db.from("products").insert(data);
         if (error) throw error;
       }
     },
@@ -128,7 +128,7 @@ export default function ProductCatalog() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("products").delete().eq("id", id);
+      const { error } = await db.from("products").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -239,7 +239,7 @@ export default function ProductCatalog() {
               <Button onClick={() => {
                 const name = prompt("Nome da loja:");
                 if (name && tenantId) {
-                  supabase.from("stores").insert({ tenant_id: tenantId, name }).then(({ error }) => {
+                  db.from("stores").insert({ tenant_id: tenantId, name }).then(({ error }) => {
                     if (!error) { queryClient.invalidateQueries({ queryKey: ["stores_inv"] }); toast({ title: "Loja criada!" }); }
                     else toast({ title: "Erro", description: error.message, variant: "destructive" });
                   });
@@ -259,10 +259,10 @@ export default function ProductCatalog() {
                       <div className="flex gap-1">
                         <Button variant="outline" size="sm" onClick={() => {
                           const newName = prompt("Novo nome:", s.name);
-                          if (newName) supabase.from("stores").update({ name: newName }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                          if (newName) db.from("stores").update({ name: newName }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
                         }}>Editar</Button>
                         <Button variant="destructive" size="sm" onClick={() => {
-                          if (confirm("Excluir loja?")) supabase.from("stores").update({ is_active: false }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                          if (confirm("Excluir loja?")) db.from("stores").update({ is_active: false }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
                         }}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                     </CardContent>

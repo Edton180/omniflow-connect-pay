@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, 
@@ -42,7 +42,7 @@ const Revenue = () => {
       setLoading(true);
 
       // Fetch all payments
-      const { data: payments, error: paymentsError } = await supabase
+      const { data: payments, error: paymentsError } = await db
         .from('payments')
         .select('*, tenants(name)')
         .eq('status', 'completed')
@@ -51,7 +51,7 @@ const Revenue = () => {
       if (paymentsError) throw paymentsError;
 
       // Fetch all invoices
-      const { data: invoices, error: invoicesError } = await supabase
+      const { data: invoices, error: invoicesError } = await db
         .from('invoices')
         .select('*, tenants(name)')
         .order('created_at', { ascending: false });

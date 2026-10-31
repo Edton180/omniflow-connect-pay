@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Search, User, MessageCircle, ChevronLeft, ChevronRight, X, RefreshCw, Download, Filter } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { AppLayout } from "@/components/layout/AppLayout";
 import {
@@ -41,7 +41,7 @@ export default function SuperAdminTickets() {
 
   const loadTenants = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .order("name");
@@ -60,7 +60,7 @@ export default function SuperAdminTickets() {
   const loadAllTickets = async () => {
     setLoading(true);
     try {
-      let query = supabase
+      let query = db
         .from("tickets")
         .select(`
           *,
@@ -99,7 +99,7 @@ export default function SuperAdminTickets() {
   const handleCloseTicket = async (ticketId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('tickets')
         .update({ status: 'closed' })
         .eq('id', ticketId);
@@ -164,7 +164,7 @@ export default function SuperAdminTickets() {
       <div className="p-8">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/80 flex items-center justify-center text-white">
               <MessageCircle className="w-6 h-6" />
             </div>
             <div>

@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { 
   ArrowLeft, Send, Users, Search, MessageSquare, 
   Phone, Mail, Loader2, CheckCircle2, XCircle, Clock, 
@@ -108,7 +108,7 @@ export default function BroadcastMessages() {
   const loadTenantAndData = async () => {
     setLoading(true);
     try {
-      let tid = effectiveTenantId;
+      const tid = effectiveTenantId;
 
       if (!tid) {
         toast({
@@ -144,7 +144,7 @@ export default function BroadcastMessages() {
   const loadContacts = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("contacts")
       .select("id, name, phone, email, avatar_url, tags, metadata")
       .eq("tenant_id", tid)
@@ -169,7 +169,7 @@ export default function BroadcastMessages() {
   const loadChannels = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("channels")
       .select("id, name, type, status")
       .eq("tenant_id", tid)
@@ -183,7 +183,7 @@ export default function BroadcastMessages() {
   const loadCampaigns = async (tid: string | null) => {
     if (!tid) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("broadcast_campaigns")
       .select("*, channel:channels(name, type)")
       .eq("tenant_id", tid)
@@ -244,13 +244,13 @@ export default function BroadcastMessages() {
       const fileName = `${Date.now()}.${fileExt}`;
       const filePath = `broadcast/${tenantId}/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from("ticket-media")
         .upload(filePath, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = db.storage
         .from("ticket-media")
         .getPublicUrl(filePath);
 
@@ -320,7 +320,7 @@ export default function BroadcastMessages() {
     const channel = channels.find(c => c.id === selectedChannel);
 
     // Criar campanha no banco
-    const { data: campaign, error: campaignError } = await supabase
+    const { data: campaign, error: campaignError } = await db
       .from("broadcast_campaigns")
       .insert({
         tenant_id: tenantId,
@@ -375,7 +375,7 @@ export default function BroadcastMessages() {
           let functionName = "";
           let body: any = { message: message.trim(), channelId: channel?.id };
 
-          let personalizedMessage = message.trim()
+          const personalizedMessage = message.trim()
             .replace(/\{\{nome\}\}/g, contact.name || "")
             .replace(/\{\{telefone\}\}/g, contact.phone || "");
 
@@ -413,19 +413,25 @@ export default function BroadcastMessages() {
               body.html = `<p>${personalizedMessage}</p><img src="${mediaUrl}" alt="media" />`;
             }
           } else if (channel?.type === "facebook") {
-            const fbId = contact.metadata?.facebook_id;
+            const fbId = contact.metadata?.facebook_psid || contact.metadata?.facebook_id;
             if (!fbId) throw new Error("Contato sem ID do Facebook");
             functionName = "send-facebook-message";
-            body = { recipientId: fbId, message: personalizedMessage, platform: "facebook" };
+            body = { channelId: channel.id, recipientId: fbId, message: personalizedMessage, platform: "facebook" };
           } else if (channel?.type === "instagram") {
             const igId = contact.metadata?.instagram_id;
             if (!igId) throw new Error("Contato sem ID do Instagram");
             functionName = "send-instagram-message";
             body = { channelId: channel.id, recipientId: igId, message: personalizedMessage, type: "text" };
+          } else if (channel) {
+            // Evolution Go, Evolution API, Z-API, Twilio: envio pelo servidor com o telefone
+            if (!contact.phone) throw new Error("Contato sem telefone");
+            functionName = "send-channel-message";
+            body.channelId = channel.id;
+            body.to = contact.phone;
           }
 
           if (functionName) {
-            const { error } = await supabase.functions.invoke(functionName, { body });
+            const { error } = await db.functions.invoke(functionName, { body });
             if (error) throw error;
             sentCount++;
           }
@@ -451,7 +457,7 @@ export default function BroadcastMessages() {
       }
 
       // Atualizar campanha
-      await supabase
+      await db
         .from("broadcast_campaigns")
         .update({
           status: "completed",
@@ -516,7 +522,7 @@ export default function BroadcastMessages() {
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
+            <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
               <Send className="h-5 w-5" />
             </div>
             <div>

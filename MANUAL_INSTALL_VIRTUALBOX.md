@@ -10,17 +10,6 @@ Guia completo para instalar o OmniFlow em uma máquina virtual VirtualBox.
 
 ---
 
-## 💝 Apoie o Projeto
-
-```
-┌──────────────────────────────────────────────────┐
-│  🔑 Pix: 046.469.472-85 (CPF)                    │
-│  Qualquer valor ajuda a manter o projeto vivo!  │
-└──────────────────────────────────────────────────┘
-```
-
----
-
 ## 📋 Pré-requisitos
 
 - VirtualBox 6.0+ instalado

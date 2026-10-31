@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Send, Loader2 } from "lucide-react";
 
@@ -73,7 +73,7 @@ export function MessageTester({ channel }: MessageTesterProps) {
           throw new Error("Tipo de canal não suportado");
       }
 
-      const { data, error } = await supabase.functions.invoke(functionName, {
+      const { data, error } = await db.functions.invoke(functionName, {
         body,
       });
 

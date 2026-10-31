@@ -60,11 +60,22 @@ const getSavedLanguage = (): Language | null => {
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
     // Priority: 1. Saved preference, 2. Browser detection, 3. Default
-    const saved = getSavedLanguage();
-    if (saved) return saved;
-    
-    return detectBrowserLanguage();
+    // 1. Preferência salva, 2. padrão do sistema (carregado abaixo), 3. português
+    return getSavedLanguage() ?? getDefaultLanguage();
   });
+
+  // Sem preferência salva: aplica o idioma padrão definido em Configurações
+  useEffect(() => {
+    if (getSavedLanguage()) return;
+    fetch('/api/functions/app-settings', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!cfg?.success) return;
+        const lang = cfg.auto_detect_language ? detectBrowserLanguage() : getLanguageByCode(cfg.default_language);
+        if (lang) setLanguageState(lang);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);

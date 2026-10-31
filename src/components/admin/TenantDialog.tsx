@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Loader2 } from "lucide-react";
 
 interface TenantDialogProps {
@@ -38,7 +38,7 @@ export const TenantDialog = ({ open, onOpenChange, tenant, onSuccess }: TenantDi
     try {
       if (tenant) {
         // Update
-        const { error } = await supabase
+        const { error } = await db
           .from("tenants")
           .update(formData)
           .eq("id", tenant.id);
@@ -51,7 +51,7 @@ export const TenantDialog = ({ open, onOpenChange, tenant, onSuccess }: TenantDi
         });
       } else {
         // Create
-        const { error } = await supabase
+        const { error } = await db
           .from("tenants")
           .insert([formData]);
 

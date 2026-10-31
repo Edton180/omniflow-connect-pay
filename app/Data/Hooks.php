@@ -1,0 +1,479 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Data;
+
+use App\Jobs\RegisterChannelWebhook;
+use App\Services\Channels\ChannelManager;
+use App\Services\Channels\EvaluationService;
+use App\Services\EvolutionGo\EvolutionGoService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Regras automáticas executadas antes e depois de cada gravação (o que no banco
+ * antigo eram gatilhos): datas de atualização, auditoria, contagem de tickets por
+ * atendente, atribuição automática, faturas vencidas, primeiro super admin,
+ * lead automático no CRM e eventos de tempo real para as telas.
+ *
+ * Todas as gravações do sistema passam por aqui: a API de dados (RestQuery) e o
+ * código do servidor (Store, webhooks, rotinas).
+ *
+ * As linhas chegam no formato do banco (valores já convertidos por Schema::castIn).
+ */
+class Hooks
+{
+    /** Tabelas com histórico em audit_logs. */
+    private const AUDITED = ['channels', 'contacts', 'invoices', 'payments', 'tenants', 'tickets', 'user_roles'];
+
+    /** Tabelas que as telas acompanham em tempo real. */
+    private const REALTIME = ['tickets', 'messages', 'user_presence', 'typing_indicators', 'internal_messages', 'channels'];
+
+    /** Desliga os efeitos colaterais (usado em importações e testes). */
+    private static bool $muted = false;
+
+    public static function mute(callable $fn): mixed
+    {
+        $prev = self::$muted;
+        self::$muted = true;
+        try {
+            return $fn();
+        } finally {
+            self::$muted = $prev;
+        }
+    }
+
+    // ------------------------------------------------------------------ antes
+
+    public static function beforeInsert(string $table, array $row, Viewer $viewer): array
+    {
+        $now = self::now();
+        foreach (['created_at', 'updated_at'] as $col) {
+            if (Schema::hasColumn($table, $col) && empty($row[$col])) {
+                $row[$col] = $now;
+            }
+        }
+
+        switch ($table) {
+            case 'invoices':
+                $row = self::markOverdue($row);
+                break;
+            case 'landing_page_settings':
+                self::validateSupportChatMode($row);
+                break;
+            case 'service_orders':
+                if (empty($row['order_number']) && Schema::hasColumn('service_orders', 'order_number')) {
+                    $row['order_number'] = (int) DB::table('service_orders')->lockForUpdate()->max('order_number') + 1;
+                }
+                break;
+            case 'payment_gateways':
+                $row['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($row['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $row['api_key_encrypted'] = null;
+                break;
+            case 'messages':
+                if (! isset($row['status']) || $row['status'] === null) {
+                    $row['status'] = ! empty($row['is_from_contact']) ? 'received' : 'sent';
+                }
+                break;
+        }
+
+        return $row;
+    }
+
+    public static function beforeUpdate(string $table, array $changes, array $old, Viewer $viewer): array
+    {
+        if (! $changes) {
+            return $changes;
+        }
+        if (Schema::hasColumn($table, 'updated_at') && ! array_key_exists('updated_at', $changes)) {
+            $changes['updated_at'] = self::now();
+        }
+
+        switch ($table) {
+            case 'invoices':
+                $merged = array_merge($old, $changes);
+                $computed = self::markOverdue($merged);
+                if (($computed['status'] ?? null) !== ($merged['status'] ?? null)) {
+                    $changes['status'] = $computed['status'];
+                }
+                break;
+            case 'landing_page_settings':
+                self::validateSupportChatMode(array_merge($old, $changes));
+                break;
+            case 'tenants':
+                // Plano, validade e limites só mudam pelo administrador do sistema ou pelo pagamento
+                if (! $viewer->isSuperAdmin && ! $viewer->isService) {
+                    $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets']));
+                }
+                break;
+            case 'payment_gateways':
+                if (array_key_exists('config', $changes)) {
+                    $changes['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($changes['config']), \App\Services\Payments\GatewayConfig::decode($old['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $changes['api_key_encrypted'] = null;
+                }
+                break;
+        }
+
+        return $changes;
+    }
+
+    public static function beforeDelete(string $table, array $old, Viewer $viewer): void {}
+
+    // ------------------------------------------------------------------ depois
+
+    public static function afterInsert(string $table, array $row, Viewer $viewer): void
+    {
+        if (self::$muted || ! $row) {
+            return;
+        }
+        self::safely(function () use ($table, $row) {
+            switch ($table) {
+                case 'tickets':
+                    if (! empty($row['assigned_to'])) {
+                        self::adjustTicketCount($row['assigned_to'], +1);
+                    }
+                    self::createCrmLead($row);
+                    break;
+                case 'messages':
+                    self::afterMessage($row);
+                    break;
+                case 'profiles':
+                    self::ensureFirstSuperAdmin($row['id']);
+                    break;
+                case 'channels':
+                    if (in_array($row['type'] ?? null, RegisterChannelWebhook::AUTO, true)) {
+                        RegisterChannelWebhook::queue($row['id']);
+                    }
+                    break;
+            }
+        });
+        self::audit($table, 'INSERT', null, $row, $viewer);
+        self::realtime($table, 'INSERT', $row, null);
+    }
+
+    public static function afterUpdate(string $table, array $new, array $old, Viewer $viewer): void
+    {
+        if (self::$muted || ! $new) {
+            return;
+        }
+        self::safely(function () use ($table, $new, $old, $viewer) {
+            switch ($table) {
+                case 'tickets':
+                    // Pesquisa automática ao encerrar (quando ativada)
+                    if (($new['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed') {
+                        $svc = app(EvaluationService::class);
+                        if (($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
+                            $svc->send(self::decode('tickets', $new));
+                        }
+                    }
+                    if (($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
+                        if (! empty($new['assigned_to'])) {
+                            self::adjustTicketCount($new['assigned_to'], +1);
+                        }
+                        if (! empty($old['assigned_to'])) {
+                            self::adjustTicketCount($old['assigned_to'], -1);
+                        }
+                    }
+                    break;
+                case 'invoices':
+                    if (($new['status'] ?? null) !== ($old['status'] ?? null)) {
+                        self::writeAudit($viewer, $new['tenant_id'] ?? null, 'STATUS_CHANGE', 'invoices', $new['id'],
+                            ['old_status' => $old['status'] ?? null],
+                            ['new_status' => $new['status'] ?? null, 'approved_by' => $viewer->id]);
+                    }
+                    break;
+                case 'subscriptions':
+                    self::subscriptionExpiry($new, $old);
+                    break;
+                case 'tenants':
+                    if (($new['custom_domain'] ?? null) !== ($old['custom_domain'] ?? null)) {
+                        self::updateTelegramWebhookUrls($new);
+                    }
+                    break;
+                case 'channels':
+                    if (in_array($new['type'] ?? null, RegisterChannelWebhook::AUTO, true)) {
+                        $a = (array) (self::decode('channels', $new)['config'] ?? []);
+                        $b = (array) (self::decode('channels', $old)['config'] ?? []);
+                        $changed = array_filter(RegisterChannelWebhook::FIELDS, fn ($k) => ($a[$k] ?? null) !== ($b[$k] ?? null));
+                        $activated = ($new['status'] ?? null) === 'active' && ($old['status'] ?? null) !== 'active';
+                        if ($changed || $activated) {
+                            RegisterChannelWebhook::queue($new['id']);
+                        }
+                    }
+                    break;
+            }
+        });
+        self::audit($table, 'UPDATE', $old, $new, $viewer);
+        self::realtime($table, 'UPDATE', $new, $old);
+    }
+
+    public static function afterDelete(string $table, array $old, Viewer $viewer): void
+    {
+        if (self::$muted) {
+            return;
+        }
+        self::safely(function () use ($table, $old) {
+            if ($table === 'tickets' && ! empty($old['assigned_to'])) {
+                self::adjustTicketCount($old['assigned_to'], -1);
+            }
+            if ($table === 'channels' && ($old['type'] ?? null) === 'evolution_go') {
+                app(EvolutionGoService::class)->onChannelDeleted(self::decode('channels', $old));
+            }
+        });
+        self::audit($table, 'DELETE', $old, null, $viewer);
+        self::realtime($table, 'DELETE', null, $old);
+    }
+
+    // ------------------------------------------------------------------ regras
+
+    private static function markOverdue(array $row): array
+    {
+        if (($row['status'] ?? null) === 'pending' && ! empty($row['due_date']) && strtotime((string) $row['due_date'].' UTC') < time()) {
+            $row['status'] = 'overdue';
+        }
+
+        return $row;
+    }
+
+    private static function validateSupportChatMode(array $row): void
+    {
+        $mode = $row['support_chat_mode'] ?? null;
+        if ($mode !== null && ! in_array($mode, ['direct', 'webchat', 'both', 'disabled'], true)) {
+            throw new DataException("Modo de chat de suporte inválido: {$mode}", 400);
+        }
+    }
+
+    private static function adjustTicketCount(string $userId, int $delta): void
+    {
+        if ($delta > 0) {
+            DB::table('profiles')->where('id', $userId)->increment('current_ticket_count');
+        } else {
+            DB::table('profiles')->where('id', $userId)->where('current_ticket_count', '>', 0)->decrement('current_ticket_count');
+        }
+    }
+
+    private static function createCrmLead(array $ticket): void
+    {
+        if (empty($ticket['tenant_id']) || empty($ticket['contact_id'])) {
+            return;
+        }
+        $columnId = DB::table('crm_columns')->where('tenant_id', $ticket['tenant_id'])->orderBy('position')->value('id');
+        if (! $columnId) {
+            return;
+        }
+        if (DB::table('crm_leads')->where('ticket_id', $ticket['id'])->exists()) {
+            return;
+        }
+        $contact = DB::table('contacts')->where('id', $ticket['contact_id'])->first();
+        if (! $contact) {
+            return;
+        }
+        $now = self::now();
+        DB::table('crm_leads')->insert([
+            'id' => Schema::newId(),
+            'tenant_id' => $ticket['tenant_id'],
+            'column_id' => $columnId,
+            'ticket_id' => $ticket['id'],
+            'contact_id' => $contact->id,
+            'name' => $contact->name,
+            'email' => $contact->email,
+            'phone' => $contact->phone,
+            'position' => (int) DB::table('crm_leads')->where('column_id', $columnId)->max('position') + 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    private static function afterMessage(array $msg): void
+    {
+        // Mensagem para enviar (tela do atendente ou resposta automática): agenda o envio
+        if (($msg['status'] ?? null) === 'sending' && empty($msg['is_from_contact']) && empty($msg['is_private']) && ! empty($msg['ticket_id'])) {
+            $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->first(['channel_id', 'channel']);
+            $type = $ticket?->channel_id ? DB::table('channels')->where('id', $ticket->channel_id)->value('type') : ($ticket->channel ?? null);
+            if (ChannelManager::supports($type)) {
+                ChannelManager::queue($msg['id']);
+            }
+        }
+
+        // Resposta do atendente: assume o ticket se ninguém assumiu
+        if (empty($msg['is_from_contact']) && ! empty($msg['sender_id']) && ! empty($msg['ticket_id'])) {
+            $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->whereNull('assigned_to')->first();
+            if ($ticket) {
+                $old = (array) $ticket;
+                DB::table('tickets')->where('id', $ticket->id)->update(['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()]);
+                $new = (array) DB::table('tickets')->where('id', $ticket->id)->first();
+                self::afterUpdate('tickets', $new, $old, Viewer::service());
+            }
+        }
+        // Mensagem do contato: atualiza "visto por último"
+        if (! empty($msg['is_from_contact']) && ! empty($msg['contact_id'])) {
+            $meta = DB::table('contacts')->where('id', $msg['contact_id'])->value('metadata');
+            $meta = is_string($meta) ? (json_decode($meta, true) ?: []) : [];
+            $meta['last_seen'] = Schema::isoDate(now());
+            DB::table('contacts')->where('id', $msg['contact_id'])->update(['metadata' => json_encode($meta, JSON_UNESCAPED_UNICODE)]);
+        }
+    }
+
+    private static function ensureFirstSuperAdmin(string $userId): void
+    {
+        if (DB::table('user_roles')->where('role', 'super_admin')->exists()) {
+            return;
+        }
+        DB::table('user_roles')->insertOrIgnore([
+            'id' => Schema::newId(),
+            'user_id' => $userId,
+            'role' => 'super_admin',
+            'tenant_id' => null,
+            'created_at' => self::now(),
+        ]);
+    }
+
+    /** Assinatura venceu: gera a fatura de renovação e marca como expirada. */
+    private static function subscriptionExpiry(array $new, array $old): void
+    {
+        $expires = $new['expires_at'] ?? null;
+        if (! $expires || ($new['status'] ?? null) !== 'active' || strtotime($expires.' UTC') > time()) {
+            return;
+        }
+        $oldExpires = $old['expires_at'] ?? null;
+        if ($oldExpires && strtotime($oldExpires.' UTC') <= time()) {
+            return;
+        }
+        $plan = DB::table('plans')->where('id', $new['plan_id'])->first();
+        if (! $plan) {
+            return;
+        }
+        $pending = DB::table('invoices')->where('subscription_id', $new['id'])->where('status', 'pending')->exists();
+        if (! $pending) {
+            $gatewayId = DB::table('payment_gateways')->where('tenant_id', $new['tenant_id'])->where('is_active', true)->value('id');
+            Store::system()->insert('invoices', [
+                'tenant_id' => $new['tenant_id'],
+                'subscription_id' => $new['id'],
+                'amount' => $plan->price,
+                'currency' => $plan->currency,
+                'due_date' => now()->addDays(7),
+                'status' => 'pending',
+                'description' => 'Renovação - '.$plan->name,
+                'metadata' => [
+                    'gateway_id' => $gatewayId,
+                    'plan_name' => $plan->name,
+                    'billing_period' => $plan->billing_period,
+                    'auto_generated' => true,
+                ],
+            ]);
+            DB::table('subscriptions')->where('id', $new['id'])->update(['status' => 'expired', 'updated_at' => self::now()]);
+        }
+    }
+
+    /** O endereço público mudou: recadastra o webhook dos bots do Telegram da empresa. */
+    private static function updateTelegramWebhookUrls(array $tenant): void
+    {
+        $ids = DB::table('channels')->where('tenant_id', $tenant['id'])->where('type', 'telegram')->where('status', 'active')->pluck('id');
+        foreach ($ids as $id) {
+            RegisterChannelWebhook::queue($id);
+        }
+    }
+
+    // ------------------------------------------------------------------ auditoria
+
+    private static function audit(string $table, string $action, ?array $old, ?array $new, Viewer $viewer): void
+    {
+        if (self::$muted || ! in_array($table, self::AUDITED, true)) {
+            return;
+        }
+        $row = $new ?? $old ?? [];
+        $tenantId = $table === 'tenants' ? ($row['id'] ?? null) : ($row['tenant_id'] ?? null);
+        self::writeAudit($viewer, $tenantId, $action, $table, $row['id'] ?? null, $old ? self::decode($table, $old) : null, $new ? self::decode($table, $new) : null);
+    }
+
+    private static function writeAudit(Viewer $viewer, ?string $tenantId, string $action, string $entity, ?string $entityId, ?array $old, ?array $new): void
+    {
+        self::safely(function () use ($viewer, $tenantId, $action, $entity, $entityId, $old, $new) {
+            $request = app()->bound('request') ? request() : null;
+            DB::table('audit_logs')->insert([
+                'id' => Schema::newId(),
+                'user_id' => $viewer->id,
+                'tenant_id' => $tenantId,
+                'action' => $action,
+                'entity_type' => $entity,
+                'entity_id' => $entityId,
+                'old_data' => $old !== null ? json_encode(self::redact($old), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                'new_data' => $new !== null ? json_encode(self::redact($new), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                'ip_address' => $request?->ip(),
+                'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 500) : null,
+                'created_at' => self::now(),
+            ]);
+        });
+    }
+
+    /** Não guarda credenciais no histórico. */
+    private static function redact(array $data): array
+    {
+        foreach ($data as $k => $v) {
+            if (preg_match('/(secret|password|token|api_key|credentials|private_key)/i', (string) $k)) {
+                $data[$k] = $v === null ? null : '***';
+            } elseif (is_array($v)) {
+                $data[$k] = self::redact($v);
+            }
+        }
+
+        return $data;
+    }
+
+    // ------------------------------------------------------------------ tempo real
+
+    private static function realtime(string $table, string $event, ?array $new, ?array $old): void
+    {
+        if (self::$muted || ! in_array($table, self::REALTIME, true)) {
+            return;
+        }
+        self::safely(function () use ($table, $event, $new, $old) {
+            $row = $new ?? $old ?? [];
+            $tenantId = $row['tenant_id'] ?? null;
+            if (! $tenantId && $table === 'messages' && ! empty($row['ticket_id'])) {
+                $tenantId = DB::table('tickets')->where('id', $row['ticket_id'])->value('tenant_id');
+            }
+            DB::table('realtime_events')->insert([
+                'table_name' => $table,
+                'event' => $event,
+                'tenant_id' => $tenantId,
+                'record' => $new !== null ? json_encode(self::decode($table, $new), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                'old_record' => $old !== null ? json_encode(self::decode($table, $old), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                'created_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+            ]);
+        });
+    }
+
+    // ------------------------------------------------------------------ apoio
+
+    private static function decode(string $table, array $row): array
+    {
+        $out = [];
+        foreach ($row as $k => $v) {
+            $out[$k] = Schema::hasColumn($table, $k) ? Schema::castOut($table, $k, $v) : $v;
+        }
+
+        return $out;
+    }
+
+    private static function now(): string
+    {
+        return now()->utc()->format('Y-m-d H:i:s.u');
+    }
+
+    /** Um efeito colateral com erro não derruba a gravação principal (como no banco antigo). */
+    private static function safely(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (DataException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            Log::warning('Regra automática falhou: '.$e->getMessage(), ['exception' => $e]);
+        }
+    }
+}

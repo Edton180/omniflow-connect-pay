@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Copy, Save, Plus, Trash2, ExternalLink } from "lucide-react";
 import {
@@ -38,18 +38,21 @@ export default function WebhookConfig() {
     try {
       setLoading(true);
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) return;
 
-      const { data: userRole } = await supabase
+      const { data: roleRows } = await db
         .from("user_roles")
         .select("tenant_id, role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+        .eq("user_id", user.id);
 
-      if (!userRole) return;
+      if (!roleRows?.length) return;
+      const isSuper = roleRows.some((r: { role: string }) => r.role === "super_admin");
+      const userRole = isSuper
+        ? { role: "super_admin", tenant_id: null }
+        : roleRows.find((r: { tenant_id: string | null }) => r.tenant_id) || roleRows[0];
 
-      let query = supabase
+      let query = db
         .from("webhook_configs")
         .select("*")
         .order("created_at", { ascending: false });
@@ -78,13 +81,15 @@ export default function WebhookConfig() {
     try {
       setSaving(isNew ? "new" : config.id);
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error("Usuário não autenticado");
 
-      const { data: userRole } = await supabase
+      const { data: userRole } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (!userRole?.tenant_id) throw new Error("Tenant não encontrado");
@@ -95,7 +100,7 @@ export default function WebhookConfig() {
       };
 
       if (isNew) {
-        const { error } = await supabase
+        const { error } = await db
           .from("webhook_configs")
           .insert(data);
 
@@ -109,7 +114,7 @@ export default function WebhookConfig() {
           is_active: true,
         });
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("webhook_configs")
           .update(data)
           .eq("id", config.id);
@@ -131,7 +136,7 @@ export default function WebhookConfig() {
     if (!confirm("Tem certeza que deseja excluir esta configuração?")) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("webhook_configs")
         .delete()
         .eq("id", id);

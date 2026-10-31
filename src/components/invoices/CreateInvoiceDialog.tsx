@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -46,8 +46,8 @@ export const CreateInvoiceDialog = ({ open, onOpenChange, onSuccess }: CreateInv
   const loadData = async () => {
     try {
       const [tenantsRes, plansRes] = await Promise.all([
-        supabase.from("tenants").select("id, name").order("name"),
-        supabase.from("plans").select("*").order("price"),
+        db.from("tenants").select("id, name").order("name"),
+        db.from("plans").select("*").order("price"),
       ]);
 
       if (tenantsRes.error) throw tenantsRes.error;
@@ -72,7 +72,7 @@ export const CreateInvoiceDialog = ({ open, onOpenChange, onSuccess }: CreateInv
       const plan = plans.find(p => p.id === formData.plan_id);
       if (!plan) throw new Error("Plano não encontrado");
 
-      const { error } = await supabase.from("invoices").insert({
+      const { error } = await db.from("invoices").insert({
         tenant_id: formData.tenant_id,
         amount: plan.price,
         currency: plan.currency || "BRL",

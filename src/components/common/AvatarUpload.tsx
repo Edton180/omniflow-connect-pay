@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Upload, Loader2, X } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { toast } from 'sonner';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -54,13 +54,13 @@ export function AvatarUpload({
       const ext = safeExtensions.includes(fileExt) ? fileExt : 'png';
       const fileName = `${folder}/${crypto.randomUUID()}.${ext}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from(bucket)
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = db.storage
         .from(bucket)
         .getPublicUrl(fileName);
 

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { RefreshCw, Search, AlertCircle, CheckCircle, Clock, XCircle } from "lucide-react";
 import { format } from "date-fns";
@@ -36,7 +36,7 @@ export default function WebhookDashboard() {
     try {
       setLoading(true);
       
-      let query = supabase
+      let query = db
         .from("webhook_logs")
         .select("*")
         .order("created_at", { ascending: false })
@@ -73,17 +73,13 @@ export default function WebhookDashboard() {
       const log = logs.find((l) => l.id === logId);
       if (!log) return;
 
-      // Reprocessar webhook
-      const { error } = await supabase.functions.invoke(
-        `${log.gateway}-webhook`,
-        {
-          body: log.payload,
-        }
-      );
+      // Reprocessa no servidor com o corpo guardado
+      const { data, error } = await db.functions.invoke("retry-webhook", { body: { log_id: log.id } });
 
       if (error) throw error;
+      if (data && data.success === false) throw new Error(data.error);
 
-      toast.success("Webhook reenviado com sucesso!");
+      toast.success("Webhook reprocessado com sucesso!");
       loadLogs();
     } catch (error: any) {
       console.error("Error retrying webhook:", error);

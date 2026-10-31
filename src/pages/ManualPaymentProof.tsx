@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Upload, Check, FileText, Copy, Loader2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface ManualPaymentConfig {
   pix_key?: string;
@@ -17,6 +17,7 @@ interface ManualPaymentConfig {
 
 interface Invoice {
   id: string;
+  tenant_id: string;
   amount: number;
   currency: string;
   description: string;
@@ -48,7 +49,7 @@ export default function ManualPaymentProof() {
       }
 
       // Carregar dados da fatura
-      const { data: invoiceData, error: invoiceError } = await supabase
+      const { data: invoiceData, error: invoiceError } = await db
         .from('invoices')
         .select('*')
         .eq('id', invoiceId)
@@ -58,17 +59,10 @@ export default function ManualPaymentProof() {
       setInvoice(invoiceData);
 
       // Carregar configuração do gateway manual
-      const { data: gatewayData, error: gatewayError } = await supabase
-        .from('payment_gateways')
-        .select('config')
-        .eq('gateway_name', 'manual')
-        .is('tenant_id', null)
-        .eq('is_active', true)
-        .single();
-
-      if (gatewayError) throw gatewayError;
-      if (gatewayData?.config) {
-        setPaymentConfig(gatewayData.config as ManualPaymentConfig);
+      const { data: gw } = await db.functions.invoke('payment-gateways', { body: { action: 'list' } });
+      const manual = (gw?.gateways || []).find((g: { gateway_name: string }) => g.gateway_name === 'manual');
+      if (manual?.config) {
+        setPaymentConfig(manual.config as ManualPaymentConfig);
       }
     } catch (error: any) {
       console.error('Error loading payment data:', error);
@@ -120,30 +114,14 @@ export default function ManualPaymentProof() {
       setUploading(true);
 
       // Get current session
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session?.user) {
         toast.error('Você precisa estar autenticado para enviar o comprovante');
         navigate('/auth');
         return;
       }
 
-      // Get tenant_id from profile
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('tenant_id')
-        .eq('id', session.user.id)
-        .single();
-
-      // Get tenant_id with fallback for super admins
-      let tenantIdForUpload = profile?.tenant_id;
-      if (!tenantIdForUpload) {
-        const { data: roleData } = await supabase.from('user_roles').select('tenant_id').eq('user_id', session.user.id).not('tenant_id', 'is', null).limit(1).maybeSingle();
-        tenantIdForUpload = roleData?.tenant_id;
-      }
-      if (!tenantIdForUpload) {
-        const { data: firstTenant } = await supabase.from('tenants').select('id').eq('is_active', true).limit(1).maybeSingle();
-        tenantIdForUpload = firstTenant?.id;
-      }
+      const tenantIdForUpload = invoice?.tenant_id;
       if (!tenantIdForUpload) {
         toast.error('Tenant não encontrado. Entre em contato com o suporte.');
         return;
@@ -154,7 +132,7 @@ export default function ManualPaymentProof() {
       const fileName = `${invoiceId}_${Date.now()}.${fileExt}`;
       const filePath = `payment-proofs/${tenantIdForUpload}/${fileName}`;
 
-      const { error: uploadError, data: uploadData } = await supabase.storage
+      const { error: uploadError, data: uploadData } = await db.storage
         .from('ticket-media')
         .upload(filePath, file, {
           cacheControl: '3600',
@@ -164,12 +142,12 @@ export default function ManualPaymentProof() {
       if (uploadError) throw uploadError;
 
       // Get public URL
-      const { data: urlData } = supabase.storage
+      const { data: urlData } = db.storage
         .from('ticket-media')
         .getPublicUrl(filePath);
 
       // Send to webhook
-      const { error: webhookError } = await supabase.functions.invoke('manual-payment-webhook', {
+      const { error: webhookError } = await db.functions.invoke('manual-payment-webhook', {
         body: {
           invoice_id: invoiceId,
           tenant_id: tenantIdForUpload,
@@ -207,7 +185,7 @@ export default function ManualPaymentProof() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-50 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-green-50 to-emerald-50 p-4">
         <Card className="max-w-md w-full p-8 text-center space-y-4">
           <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
             <Check className="h-8 w-8 text-green-600" />
@@ -228,7 +206,7 @@ export default function ManualPaymentProof() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-blue-50 to-indigo-50 p-4">
       <Card className="max-w-2xl w-full p-8 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
@@ -309,7 +287,7 @@ export default function ManualPaymentProof() {
                     onClick={() => window.open(paymentConfig.payment_link, "_blank")}
                   >
                     <span className="truncate">{paymentConfig.payment_link}</span>
-                    <ExternalLink className="h-4 w-4 ml-2 flex-shrink-0" />
+                    <ExternalLink className="h-4 w-4 ml-2 shrink-0" />
                   </Button>
                 </div>
               )}
@@ -350,7 +328,7 @@ export default function ManualPaymentProof() {
             </div>
             {file && (
               <div className="text-sm bg-green-50 p-3 rounded-lg border border-green-200 flex items-center gap-2">
-                <Check className="h-4 w-4 text-green-600 flex-shrink-0" />
+                <Check className="h-4 w-4 text-green-600 shrink-0" />
                 <span className="flex-1 font-medium">{file.name}</span>
                 <span className="text-muted-foreground">({(file.size / 1024).toFixed(0)} KB)</span>
               </div>

@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers, getAllModels, externalProviderModels } from "@/hooks/useGlobalAIConfig";
 import { useLanguage } from "@/hooks/useLanguage";
 import { 
@@ -32,13 +32,17 @@ export default function SuperAdminAIConfig() {
   useEffect(() => { setLocalConfig(config); }, [config]);
   useEffect(() => { loadStats(); }, []);
 
+  // Uso real dos últimos 30 dias (registrado a cada chamada aos provedores)
   const loadStats = async () => {
-    setAIStats({
-      totalRequests: Math.floor(Math.random() * 10000),
-      successfulRequests: Math.floor(Math.random() * 9000),
-      failedRequests: Math.floor(Math.random() * 100),
-      avgResponseTime: Math.floor(Math.random() * 500) + 200,
-    });
+    const { data } = await db.functions.invoke("ai-stats");
+    if (data?.success) {
+      setAIStats({
+        totalRequests: data.total,
+        successfulRequests: data.successful,
+        failedRequests: data.failed,
+        avgResponseTime: data.avg_response_ms,
+      });
+    }
   };
 
   const handleSaveConfig = async () => {
@@ -60,7 +64,7 @@ export default function SuperAdminAIConfig() {
   const testAI = async () => {
     setTesting(true);
     try {
-      const { data, error } = await supabase.functions.invoke('test-ai-provider', {
+      const { data, error } = await db.functions.invoke('test-ai-provider', {
         body: { model: localConfig.defaultModel, message: "Olá, este é um teste. Responda brevemente." }
       });
       if (error) throw error;
@@ -91,7 +95,7 @@ export default function SuperAdminAIConfig() {
       <div className="p-8 max-w-7xl mx-auto">
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-xl bg-linear-to-br from-purple-500 to-pink-500 flex items-center justify-center">
               <Bot className="h-6 w-6 text-white" />
             </div>
             <div>
@@ -169,31 +173,22 @@ export default function SuperAdminAIConfig() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-purple-500" />
-                  Lovable AI Gateway
+                  Modelo de IA padrão
                 </CardTitle>
                 <CardDescription>
-                  Gateway integrado com acesso a modelos Google Gemini e OpenAI GPT sem necessidade de API key externa.
+                  Modelo usado pelo chatbot e pelas sugestões de resposta quando a empresa não escolhe outro.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="flex items-center justify-between p-4 border rounded-lg bg-gradient-to-r from-purple-500/10 to-pink-500/10">
-                  <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-                      <Zap className="h-6 w-6 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">Lovable AI</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Acesso unificado a {availableModels.length} modelos de IA
-                      </p>
-                    </div>
+                <div className="flex items-center gap-4 p-4 border rounded-lg bg-muted/40">
+                  <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Zap className="h-6 w-6 text-primary" />
                   </div>
-                  <div className="flex items-center gap-4">
-                    <Badge variant="default" className="bg-green-500">Configurado</Badge>
-                    <Switch 
-                      checked={localConfig.lovableAIEnabled}
-                      onCheckedChange={(checked) => setLocalConfig({...localConfig, lovableAIEnabled: checked})}
-                    />
+                  <div>
+                    <h3 className="font-semibold">{availableModels.length} modelos de 8 provedores</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Cada empresa cadastra a chave de API do provedor em Chatbot › Provedores de IA. Sem intermediários e sem limite de uso imposto pelo sistema.
+                    </p>
                   </div>
                 </div>
 
@@ -203,20 +198,11 @@ export default function SuperAdminAIConfig() {
                     <Select value={localConfig.defaultModel} onValueChange={(value) => setLocalConfig({...localConfig, defaultModel: value})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__header_lovable" disabled><span className="font-bold text-xs text-muted-foreground">── Lovable AI Gateway ──</span></SelectItem>
                         {availableModels.map(model => (
                           <SelectItem key={model.id} value={model.id}>
                             <div className="flex items-center gap-2">
-                              🌟 {model.name}
-                              {model.recommended && <Badge variant="secondary" className="text-xs">Recomendado</Badge>}
-                            </div>
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="__header_ext" disabled><span className="font-bold text-xs text-muted-foreground">── Provedores Externos (API Key) ──</span></SelectItem>
-                        {externalProviderModels.map(model => (
-                          <SelectItem key={model.id} value={model.id}>
-                            <div className="flex items-center gap-2">
                               {model.name} <span className="text-xs text-muted-foreground">({model.provider})</span>
+                              {model.recommended && <Badge variant="secondary" className="text-xs">Recomendado</Badge>}
                             </div>
                           </SelectItem>
                         ))}
@@ -234,9 +220,6 @@ export default function SuperAdminAIConfig() {
                         <SelectTrigger><SelectValue placeholder="Modelo de fallback" /></SelectTrigger>
                         <SelectContent>
                           {availableModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
-                            <SelectItem key={model.id} value={model.id}>🌟 {model.name}</SelectItem>
-                          ))}
-                          {externalProviderModels.filter(m => m.id !== localConfig.defaultModel).map(model => (
                             <SelectItem key={model.id} value={model.id}>{model.name} ({model.provider})</SelectItem>
                           ))}
                         </SelectContent>
@@ -281,8 +264,8 @@ export default function SuperAdminAIConfig() {
           <TabsContent value="models" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Modelos Lovable AI Gateway</CardTitle>
-                <CardDescription>Modelos acessíveis sem API key externa</CardDescription>
+                <CardTitle>Modelos por faixa de custo</CardTitle>
+                <CardDescription>Clique em um modelo para torná-lo o padrão do sistema</CardDescription>
               </CardHeader>
               <CardContent>
                 {modelTiers.map(tier => (
@@ -303,7 +286,7 @@ export default function SuperAdminAIConfig() {
                         >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <h4 className="font-semibold">🌟 {model.name}</h4>
+                              <h4 className="font-semibold">{model.name}</h4>
                               <p className="text-xs text-muted-foreground">{model.provider}</p>
                             </div>
                             {localConfig.defaultModel === model.id && <Badge variant="outline">Padrão</Badge>}
@@ -319,8 +302,8 @@ export default function SuperAdminAIConfig() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Modelos de Provedores Externos</CardTitle>
-                <CardDescription>Disponíveis quando o tenant configura sua própria API Key</CardDescription>
+                <CardTitle>Modelos por provedor</CardTitle>
+                <CardDescription>Disponíveis quando a empresa cadastra a chave de API do provedor</CardDescription>
               </CardHeader>
               <CardContent>
                 {["openai", "xai", "anthropic", "google", "deepseek", "mistral", "cohere", "groq"].map(providerKey => {
@@ -380,8 +363,8 @@ export default function SuperAdminAIConfig() {
                           <p className="font-medium">{channel.label}</p>
                           <p className="text-xs text-muted-foreground">
                             {currentModel
-                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || externalProviderModels.find(m => m.id === currentModel)?.name || currentModel}`
-                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name || externalProviderModels.find(m => m.id === localConfig.defaultModel)?.name})`
+                              ? `Usando: ${availableModels.find(m => m.id === currentModel)?.name || currentModel}`
+                              : `Usando modelo padrão (${availableModels.find(m => m.id === localConfig.defaultModel)?.name})`
                             }
                           </p>
                         </div>
@@ -390,11 +373,6 @@ export default function SuperAdminAIConfig() {
                           <SelectContent>
                             <SelectItem value="default">🔄 Modelo Padrão</SelectItem>
                             {availableModels.map(model => (
-                              <SelectItem key={model.id} value={model.id}>
-                                🌟 {model.name}
-                              </SelectItem>
-                            ))}
-                            {externalProviderModels.map(model => (
                               <SelectItem key={model.id} value={model.id}>
                                 {model.name} ({model.provider})
                               </SelectItem>

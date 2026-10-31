@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload } from "lucide-react";
 import {
@@ -60,7 +60,7 @@ export const UserManagement = () => {
 
   const fetchTenants = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .eq("is_active", true)
@@ -79,7 +79,7 @@ export const UserManagement = () => {
 
   const fetchQueues = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("queues")
         .select("id, name, color")
         .eq("is_active", true)
@@ -102,7 +102,7 @@ export const UserManagement = () => {
       console.log('🔍 Carregando usuários. Super Admin?', isSuperAdmin);
       
       // Buscar todos os perfis com avatar
-      const { data: usersData, error: usersError } = await supabase
+      const { data: usersData, error: usersError } = await db
         .rpc('get_users_with_emails');
 
       if (usersError) {
@@ -116,10 +116,10 @@ export const UserManagement = () => {
       let filteredUsers = usersData || [];
       
       if (!isSuperAdmin) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Usuário não autenticado');
         
-        const { data: userRoles } = await supabase
+        const { data: userRoles } = await db
           .from('user_roles')
           .select('tenant_id')
           .eq('user_id', user.id);
@@ -139,13 +139,13 @@ export const UserManagement = () => {
       // Buscar roles para cada usuário
       const usersWithRoles = await Promise.all(
         filteredUsers.map(async (userData: any) => {
-          const { data: rolesData } = await supabase
+          const { data: rolesData } = await db
             .from("user_roles")
             .select("role, tenant_id")
             .eq("user_id", userData.id);
 
           // Buscar avatar do perfil
-          const { data: profileData } = await supabase
+          const { data: profileData } = await db
             .from("profiles")
             .select("avatar_url")
             .eq("id", userData.id)
@@ -205,7 +205,7 @@ export const UserManagement = () => {
     setSelectedUser(user);
     
     // Carregar filas do usuário
-    const { data: userQueues } = await supabase
+    const { data: userQueues } = await db
       .from("user_queues")
       .select("queue_id, role, can_takeover_ai")
       .eq("user_id", user.id);
@@ -244,7 +244,7 @@ export const UserManagement = () => {
     try {
       if (selectedUser) {
         // Update existing user
-        const { error: profileError } = await supabase
+        const { error: profileError } = await db
           .from("profiles")
           .update({
             full_name: formData.full_name,
@@ -258,7 +258,7 @@ export const UserManagement = () => {
 
         // Update role - use upsert pattern to avoid deleting current user's own role
         // First, get existing roles
-        const { data: existingRoles } = await supabase
+        const { data: existingRoles } = await db
           .from("user_roles")
           .select("id, role, tenant_id")
           .eq("user_id", selectedUser.id);
@@ -276,11 +276,11 @@ export const UserManagement = () => {
           ) || [];
 
           for (const r of rolesToDelete) {
-            await supabase.from("user_roles").delete().eq("id", r.id);
+            await db.from("user_roles").delete().eq("id", r.id);
           }
 
           // Insert new role
-          const { error: roleError } = await supabase
+          const { error: roleError } = await db
             .from("user_roles")
             .insert({
               user_id: selectedUser.id,
@@ -295,18 +295,18 @@ export const UserManagement = () => {
             r => !(r.role === targetRole && r.tenant_id === targetTenant)
           ) || [];
           for (const r of extras) {
-            await supabase.from("user_roles").delete().eq("id", r.id);
+            await db.from("user_roles").delete().eq("id", r.id);
           }
         }
 
         // Update queue assignments (dual-write: user_queues + queue_members)
-        await supabase
+        await db
           .from("user_queues")
           .delete()
           .eq("user_id", selectedUser.id);
 
         // Also sync queue_members (source of truth for route_ticket_transaction)
-        await supabase
+        await db
           .from("queue_members")
           .delete()
           .eq("user_id", selectedUser.id);
@@ -320,7 +320,7 @@ export const UserManagement = () => {
             is_active: true,
           }));
 
-          const { error: queueError } = await supabase
+          const { error: queueError } = await db
             .from("user_queues")
             .insert(queueAssignments);
 
@@ -334,7 +334,7 @@ export const UserManagement = () => {
             is_active: true,
           }));
 
-          const { error: memberError } = await supabase
+          const { error: memberError } = await db
             .from("queue_members")
             .insert(queueMemberAssignments);
 
@@ -350,7 +350,7 @@ export const UserManagement = () => {
         });
       } else {
         // Create new user via edge function
-        const { data, error } = await supabase.functions.invoke('create-user', {
+        const { data, error } = await db.functions.invoke('create-user', {
           body: {
             email: formData.email,
             password: formData.password,
@@ -405,7 +405,7 @@ export const UserManagement = () => {
     if (!userToDelete) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("profiles")
         .delete()
         .eq("id", userToDelete.id);
@@ -478,13 +478,13 @@ export const UserManagement = () => {
       const fileName = `${crypto.randomUUID()}-${Date.now()}.${fileExt}`;
       const filePath = `avatars/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from('avatars')
         .upload(filePath, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = db.storage
         .from('avatars')
         .getPublicUrl(filePath);
 
@@ -492,7 +492,7 @@ export const UserManagement = () => {
 
       // Se estiver editando um usuário existente, atualizar imediatamente
       if (userId) {
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
           .from('profiles')
           .update({ avatar_url: publicUrl })
           .eq('id', userId);

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Loader2, Users2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -36,7 +36,7 @@ export default function SuperAdminCRM() {
 
   const fetchTenants = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("tenants")
         .select("id, name")
         .order("name");
@@ -55,7 +55,7 @@ export default function SuperAdminCRM() {
   const fetchAllLeads = async () => {
     setLoading(true);
     try {
-      let query = supabase
+      let query = db
         .from("crm_leads")
         .select(`
           id,

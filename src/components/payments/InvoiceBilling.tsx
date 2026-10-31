@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -29,7 +29,7 @@ export function InvoiceBilling() {
   const { data: tenants = [] } = useQuery({
     queryKey: ["tenants_billing"],
     queryFn: async () => {
-      const { data } = await supabase.from("tenants").select("id, name").order("name");
+      const { data } = await db.from("tenants").select("id, name").order("name");
       return data || [];
     },
   });
@@ -37,7 +37,7 @@ export function InvoiceBilling() {
   const { data: invoices = [], isLoading, refetch } = useQuery({
     queryKey: ["invoices_billing", selectedTenant],
     queryFn: async () => {
-      let query = supabase
+      let query = db
         .from("invoices")
         .select("*, tenants(name, slug)")
         .in("status", ["pending", "overdue"])
@@ -87,11 +87,11 @@ export function InvoiceBilling() {
   const sendWhatsApp = async (invoice: any) => {
     setSendingId(invoice.id);
     try {
-      const { data: channels } = await supabase
+      const { data: channels } = await db
         .from("channels")
         .select("id, type, config")
         .eq("tenant_id", invoice.tenant_id)
-        .in("type", ["whatsapp", "waba", "evolution", "zapi", "twilio"])
+        .in("type", ["evolution_go", "whatsapp", "waba", "evolution", "zapi", "twilio"])
         .eq("status", "active")
         .limit(1);
 
@@ -100,7 +100,7 @@ export function InvoiceBilling() {
         return false;
       }
 
-      const { data: profiles } = await supabase
+      const { data: profiles } = await db
         .from("profiles")
         .select("id, full_name, phone")
         .eq("tenant_id", invoice.tenant_id)
@@ -121,16 +121,12 @@ export function InvoiceBilling() {
         .replace(/{link}/g, `${window.location.origin}/manual-payment-proof?invoice=${invoice.id}`);
 
       const channel = channels[0];
-      let functionName = "send-waba-message";
-      if (channel.type === "evolution") functionName = "send-evolution-message";
-      else if (channel.type === "zapi") functionName = "send-zapi-message";
-      else if (channel.type === "twilio") functionName = "send-twilio-message";
-
-      const { error } = await supabase.functions.invoke(functionName, {
+      const { data, error } = await db.functions.invoke("send-channel-message", {
         body: { channel_id: channel.id, to: profile.phone, message, type: "text" },
       });
 
       if (error) throw error;
+      if (data && data.success === false) throw new Error(data.error);
       toast.success(`Cobrança enviada para ${profile.full_name || tenantName}`);
       return true;
     } catch (err: any) {
@@ -364,7 +360,7 @@ export function InvoiceBilling() {
                     variant={inv.status === "overdue" ? "destructive" : "default"}
                     onClick={() => sendWhatsApp(inv)}
                     disabled={sendingId === inv.id || bulkSending}
-                    className="flex-shrink-0"
+                    className="shrink-0"
                   >
                     {sendingId === inv.id ? (
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />

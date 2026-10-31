@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# =============================================================================
+# OmniFlow - gerenciamento da Evolution Go (ciclo de vida do serviço)
+#
+#   bash scripts/evolution-go.sh <comando> [opções]
+#
+# Comandos:
+#   status                 Contêineres, saúde da API, licença e versão
+#   start | stop | restart Liga, desliga ou reinicia a pilha
+#   logs [N]               Últimas N linhas (padrão 200) e segue o log
+#   update [opções]        Atualiza a API. Opções:
+#                            --source omniflow  versão fixada no repositório do
+#                                               OmniFlow (infra/evolution-go/VERSION)
+#                            --source oficial   última release oficial da
+#                                               Evolution Foundation
+#                            --version X.Y.Z    versão específica
+#                            --build            compila do código-fonte oficial
+#   backup                 Copia banco e sessões para <volumes>/backups
+#   restore ARQUIVO        Restaura um backup (.tar.gz) criado pelo comando backup
+#   reconnect NOME         Reconecta uma instância travada (via OmniFlow)
+#   provision              Roda o provisionamento automático no OmniFlow
+#   version                Versão instalada, fixada e última oficial
+# =============================================================================
+set -Eeuo pipefail
+
+# shellcheck source=lib/evolution-go-common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/evolution-go-common.sh"
+
+[[ -f "$EVO_ENV" ]] || fail "infra/evolution-go/.env não existe. Instale antes: sudo bash scripts/install-evolution-go.sh"
+
+# Se a imagem atual é um build local, os comandos de compose usam o override.
+if [[ "$(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/null || true)" == omniflow/evolution-go:* ]]; then
+  export EVO_USE_BUILD=1
+fi
+
+need_root() {
+  [[ "$(id -u)" == "0" ]] || docker info >/dev/null 2>&1 || fail "Sem acesso ao Docker. Rode com sudo."
+}
+
+cmd_status() {
+  need_root
+  title "Contêineres"
+  compose ps "${EVO_SERVICES[@]}"
+  title "API"
+  if curl -fsS --max-time 5 "$(evo_local_url)/server/ok" >/dev/null 2>&1; then
+    ok "Online em $(evo_local_url)"
+  else
+    warn "Sem resposta em $(evo_local_url)/server/ok"
+  fi
+  case "$(license_status)" in
+    active)   ok "Licença ativa" ;;
+    inactive) warn "Licença não ativada (Manager: $(evo_local_url)/manager/login)" ;;
+    *)        warn "Status da licença indisponível" ;;
+  esac
+  ok "Versão configurada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
+  if run_artisan evolution-go:status 2>/dev/null; then :; fi
+}
+
+cmd_update() {
+  need_root
+  local args=("$@")
+  info "Fazendo backup antes de atualizar"
+  cmd_backup
+  bash "${EVO_SCRIPT_DIR}/install-evolution-go.sh" "${args[@]}"
+}
+
+cmd_backup() {
+  need_root
+  local data_dir stamp target pg_user tmp
+  data_dir="$(evo_data_dir)"
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  target="${data_dir}/backups/evolution-go-${stamp}.tar.gz"
+  pg_user="$(env_get "$EVO_ENV" POSTGRES_USER)"; pg_user="${pg_user:-evolution}"
+  tmp="$(mktemp -d)"
+  mkdir -p "${data_dir}/backups"
+
+  info "Exportando o banco (pg_dumpall)"
+  compose exec -T postgres pg_dumpall -U "$pg_user" --clean --if-exists > "${tmp}/postgres.sql"
+  info "Copiando sessões do WhatsApp e .env"
+  tar -C "${data_dir}" -czf "${tmp}/app.tar.gz" app
+  cp "$EVO_ENV" "${tmp}/evolution-go.env"
+  env_get "$EVO_ENV" EVOLUTION_GO_VERSION > "${tmp}/VERSION"
+  tar -C "$tmp" -czf "$target" postgres.sql app.tar.gz evolution-go.env VERSION
+  chmod 600 "$target"
+  rm -rf "$tmp"
+  ok "Backup salvo em ${target}"
+
+  # Mantém os 14 backups mais recentes
+  ls -1t "${data_dir}/backups"/evolution-go-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+}
+
+cmd_restore() {
+  need_root
+  local file="${1:-}" data_dir pg_user tmp
+  [[ -f "$file" ]] || fail "Informe o arquivo: bash scripts/evolution-go.sh restore /caminho/evolution-go-AAAAMMDD.tar.gz"
+  data_dir="$(evo_data_dir)"
+  pg_user="$(env_get "$EVO_ENV" POSTGRES_USER)"; pg_user="${pg_user:-evolution}"
+  tmp="$(mktemp -d)"
+  tar -C "$tmp" -xzf "$file"
+  [[ -f "${tmp}/postgres.sql" && -f "${tmp}/app.tar.gz" ]] || fail "Arquivo de backup inválido"
+
+  warn "A restauração substitui o banco e as sessões atuais da Evolution Go."
+  read -r -p "Digite RESTAURAR para continuar: " answer
+  [[ "$answer" == "RESTAURAR" ]] || fail "Cancelado"
+
+  info "Parando a API"
+  compose stop evolution-go
+  compose up -d postgres
+  sleep 5
+  info "Restaurando o banco"
+  compose exec -T postgres psql -U "$pg_user" -d postgres -v ON_ERROR_STOP=0 < "${tmp}/postgres.sql" >/dev/null
+  info "Restaurando as sessões"
+  rm -rf "${data_dir}/app.restore-old"
+  [[ -d "${data_dir}/app" ]] && mv "${data_dir}/app" "${data_dir}/app.restore-old"
+  tar -C "${data_dir}" -xzf "${tmp}/app.tar.gz"
+  rm -rf "$tmp"
+  compose up -d "${EVO_SERVICES[@]}"
+  wait_for_health 180 && ok "Restaurado e online" || warn "Restaurado, mas a API ainda não respondeu (veja os logs)"
+}
+
+case "${1:-}" in
+  status)    cmd_status ;;
+  start)     need_root; compose up -d "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Online" || warn "Ainda iniciando (veja os logs)" ;;
+  stop)      need_root; compose stop "${EVO_SERVICES[@]}"; ok "Parada" ;;
+  restart)   need_root; compose restart "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Reiniciada e online" || warn "Ainda iniciando (veja os logs)" ;;
+  logs)      need_root; compose logs --tail "${2:-200}" -f evolution-go ;;
+  update)    shift; cmd_update "$@" ;;
+  backup)    cmd_backup ;;
+  restore)   cmd_restore "${2:-}" ;;
+  reconnect) [[ -n "${2:-}" ]] || fail "Informe o nome da instância"; run_artisan evolution-go:reconnect "$2" ;;
+  provision) run_artisan evolution-go:provision ;;
+  version)
+    echo "Instalada .......... $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
+    echo "Fixada no OmniFlow . $(pinned_version)"
+    echo "Última oficial ..... $(latest_official_version || echo 'indisponível')"
+    ;;
+  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

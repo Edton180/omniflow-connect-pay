@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,7 @@ export function TemplateSelector({ channelId, onSelect, onCancel }: TemplateSele
   const { data: templates, isLoading } = useQuery({
     queryKey: ["waba-templates-approved", channelId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("waba_templates")
         .select("*")
         .eq("channel_id", channelId)

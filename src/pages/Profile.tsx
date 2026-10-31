@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,7 +27,7 @@ export default function Profile() {
     
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('profiles')
         .update({
           full_name: fullName,
@@ -55,7 +55,7 @@ export default function Profile() {
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
+      const { error } = await db.auth.updateUser({
         email: email,
         password: currentPassword,
       });
@@ -89,7 +89,7 @@ export default function Profile() {
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
+      const { error } = await db.auth.updateUser({
         password: newPassword,
       });
 

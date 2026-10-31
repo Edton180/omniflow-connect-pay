@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { useAuth } from '@/hooks/useAuth';
 import { CompanySetupWizard } from './setup/CompanySetupWizard';
 import { toast } from 'sonner';
@@ -17,7 +17,7 @@ export const SetupWizard = () => {
 
       try {
         // Check if user has profile with setup completed
-        const { data: profileData, error: profileError } = await supabase
+        const { data: profileData, error: profileError } = await db
           .from('profiles')
           .select('setup_completed, tenant_id')
           .eq('id', user.id)
@@ -32,7 +32,7 @@ export const SetupWizard = () => {
         }
 
         // Check if user has any roles
-        const { data: rolesData } = await supabase
+        const { data: rolesData } = await db
           .from('user_roles')
           .select('role, tenant_id')
           .eq('user_id', user.id);

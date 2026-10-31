@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Mic, Square, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 
 interface AudioRecorderProps {
   onAudioRecorded: (url: string) => void;
@@ -56,13 +56,13 @@ export function AudioRecorder({ onAudioRecorded }: AudioRecorderProps) {
     setIsUploading(true);
     try {
       const fileName = `audio_${Date.now()}.webm`;
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await db.storage
         .from('ticket-media')
         .upload(fileName, audioBlob);
 
       if (uploadError) throw uploadError;
 
-      const { data } = supabase.storage
+      const { data } = db.storage
         .from('ticket-media')
         .getPublicUrl(fileName);
 

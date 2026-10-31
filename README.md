@@ -1,218 +1,151 @@
-# 🚀 OmniFlow v9.7 - Plataforma Multi-Tenant de Atendimento
+# OmniFlow
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
-[![Lovable](https://img.shields.io/badge/Built%20with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![Version](https://img.shields.io/badge/version-9.7.0-green.svg)](CHANGELOG.md)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](docker-compose.yml)
-[![Node](https://img.shields.io/badge/Node.js-20%20LTS-339933.svg)](https://nodejs.org/)
+Sistema de atendimento omnicanal para empresas: WhatsApp, Telegram, Instagram, Facebook, e-mail e chat do
+site numa única caixa de entrada, com filas, chatbot com IA, CRM, PDV, faturas e pagamentos, para várias
+empresas no mesmo servidor (multiempresa).
 
-Sistema completo de atendimento multi-tenant com suporte a múltiplos canais (WhatsApp, Email, Telegram, Instagram, Facebook, WebChat), PDV profissional, CRM, automações N8N/Typebot, **IA multi-modelo integrada** e gestão financeira.
+> Propriedade de **Edton Braz**, todos os direitos reservados. Veja [LICENSE](LICENSE) e
+> [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
----
+## Índice
 
-## 🏗️ Arquitetura do Sistema
+- [O que o sistema faz](#o-que-o-sistema-faz)
+- [Requisitos](#requisitos)
+- [Instalação](#instalação)
+- [Documentação](#documentação)
+- [Segurança](#segurança)
+- [Desenvolvimento](#desenvolvimento)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Licença e autoria](#licença-e-autoria)
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Frontend (React/Vite)                 │
-│  ┌───────────┐ ┌──────────┐ ┌──────────┐ ┌───────────┐ │
-│  │ Dashboard  │ │ Tickets  │ │   PDV    │ │   CRM     │ │
-│  └───────────┘ └──────────┘ └──────────┘ └───────────┘ │
-├─────────────────────────────────────────────────────────┤
-│               Lovable Cloud / Supabase                  │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌───────────┐ │
-│  │PostgreSQL│ │Edge Funcs│ │ Realtime │ │  Storage  │ │
-│  │  + RLS   │ │  (Deno)  │ │WebSocket │ │  (Files)  │ │
-│  └──────────┘ └──────────┘ └──────────┘ └───────────┘ │
-├─────────────────────────────────────────────────────────┤
-│                  Integrações Externas                    │
-│  WhatsApp · Telegram · Instagram · Facebook · Email     │
-│  Stripe · MercadoPago · Asaas · PayPal · N8N · Typebot  │
-│  Lovable AI · Gemini · GPT-5 · DeepSeek · Mistral      │
-└─────────────────────────────────────────────────────────┘
-```
+## O que o sistema faz
 
----
+**Atendimento**
+- Caixa de entrada única com tickets, filas por departamento, transferência entre atendentes e filas,
+  etiquetas, notas internas, respostas rápidas e quadro Kanban.
+- Canais: WhatsApp Business API oficial (Cloud API), Evolution API, Z-API, Twilio, Telegram, Instagram Direct,
+  Facebook Messenger, e-mail e chat do site (widget `webchat.js`).
+- Envio e recebimento de texto, imagem, áudio, vídeo e documentos; modelos de mensagem do WhatsApp (WABA e
+  Twilio); disparos em massa com agendamento.
+- Avaliação do atendimento (CSAT), ranking de atendentes e mensagens automáticas por horário e evento.
+- Chat interno entre a equipe e central de suporte com o administrador do sistema.
 
-## ✨ Features Principais
+**Inteligência Artificial**
+- Chatbot por empresa com intenções, base de conhecimento (perguntas frequentes e documentos) e transferência
+  para atendente.
+- Sugestões de resposta, melhoria de texto, resumo e tradução para o atendente.
+- Oito provedores, cada empresa usando a própria chave de API: OpenAI, Google Gemini, Anthropic Claude, xAI
+  Grok, DeepSeek, Mistral, Cohere e Groq. Modelo por canal e reserva automática: se um provedor falhar, o
+  próximo com chave ativa responde.
+- Integrações com N8N e Typebot por webhook.
 
-### Multi-tenant & Roles
-- ✅ Isolamento completo via Row Level Security (RLS)
-- ✅ Super Admin, Tenant Admin e Agent roles
-- ✅ Gestão de tenants, planos e assinaturas
-- ✅ Logs de auditoria com triggers automáticos
+**Vendas e financeiro**
+- CRM com funil de vendas, contatos, agenda de compromissos e ordens de serviço.
+- PDV com abertura e fechamento de caixa, sangria e suprimento, pagamento dividido, leitor de código de barras,
+  estoque por loja e cupom (NFC-e e não fiscal).
+- Faturas, contas a receber, relatórios financeiros e fiscais.
+- Planos e assinaturas das empresas, com cobrança por Asaas, Mercado Pago, Stripe, PayPal, Cakto, Cryptomus ou
+  pagamento manual com comprovante.
 
-### Inteligência Artificial Multi-Modelo
-- ✅ **Lovable AI Gateway** — Acesso unificado a 9+ modelos sem API key externa
-- ✅ **Google Gemini** — 3.1 Pro, 3 Flash, 2.5 Pro/Flash/Flash-Lite
-- ✅ **OpenAI GPT** — 5.2, 5, 5 Mini, 5 Nano
-- ✅ **Mapeamento Canal × Modelo** — Modelo de IA específico por canal
-- ✅ **Raciocínio avançado** — Reasoning com níveis configuráveis (low/medium/high)
-- ✅ **Fallback automático** — Cadeia de fallback entre provedores
-- ✅ **Base de conhecimento** — FAQs e documentos para contexto
-- ✅ **Sugestões e sumarização** — Assistente de mensagens para agentes
-- ✅ **Provedores externos** — OpenAI, Google Gemini, xAI Grok via API key do tenant
+**Administração**
+- Perfis de administrador do sistema, administrador da empresa e atendente, com isolamento total dos dados de
+  cada empresa.
+- Marca branca: logotipo, cores, favicon, domínio próprio e editor da página inicial.
+- Registro de auditoria, backup e restauração, relatórios exportáveis (PDF, CSV e XLSX).
+- Interface em 27 idiomas, com tema claro e escuro.
 
-### Atendimento Omnichannel
-- ✅ **WhatsApp Business API (WABA)** — Cloud API v24.0
-- ✅ **Evolution API v2** — WhatsApp não-oficial
-- ✅ **Twilio WhatsApp** — Content API
-- ✅ **Telegram** — Bot API com webhooks automáticos
-- ✅ **Instagram** — Direct Messages via Graph API v24.0
-- ✅ **Facebook** — Messenger Platform v24.0
-- ✅ **WebChat v3.2** — Widget com CORS, dedup, preview inline
-- ✅ **Email** — SMTP configurável por tenant
+## Requisitos
 
-### PDV Profissional (v9.0+)
-- ✅ 3 painéis: Catálogo, Itens, Pagamento
-- ✅ Abertura/fechamento de caixa com saldo
-- ✅ Sangrias e suprimentos com motivo
-- ✅ Split payment (múltiplas formas)
-- ✅ Barcode scanner via teclado
-- ✅ Cupom Fiscal NFC-e com QR Code e Lei 12.741
-- ✅ Recibo não fiscal com assinatura
-- ✅ Estoque por loja com transferências
-- ✅ Relatórios fiscais com filtros e export CSV
+- Node.js 20 LTS (para compilar a interface).
+- Projeto Supabase (PostgreSQL, autenticação, arquivos e Edge Functions), na nuvem ou instalado no servidor.
+- Servidor web para os arquivos compilados (Nginx, Apache ou o contêiner Docker incluído).
+- Domínio com HTTPS, exigido pelos webhooks do WhatsApp, Instagram, Facebook e dos meios de pagamento.
 
-### Automação N8N (v9.2)
-- ✅ 20+ eventos: tickets, mensagens, contatos, tags, faturas, filas
-- ✅ Log de execuções de webhook
-- ✅ Segurança via API Key por tenant
+## Instalação
 
-### Pagamentos Integrados
-- ✅ **ASAAS**, **Mercado Pago**, **Stripe**, **PayPal**
-- ✅ Pagamento Manual com comprovantes
-- ✅ Planos e assinaturas recorrentes
-- ✅ Sistema de faturas automático
-- ✅ Dashboard de receita
+| Guia | Para quem |
+|---|---|
+| [Início rápido](QUICK_START.md) | Visão geral e primeiros passos |
+| [Instalação completa](INSTALLATION.md) | VPS Ubuntu/Debian, Docker ou computador local |
+| [Hospedagem cPanel](MANUAL_INSTALL_CPANEL.md) | Hospedagem compartilhada |
+| [Publicação em produção](DEPLOY.md) | Banco, funções, domínio e HTTPS |
+| [HTTPS](HTTPS_SETUP.md) | Certificado SSL com Certbot |
 
-### Marca Branca (White Label) — v9.6
-- ✅ Logo, cores, favicon customizáveis
-- ✅ Landing page editor com 8 abas (conteúdo, recursos, depoimentos, **banners/carrossel**, CTA, links, estilo, SEO)
-- ✅ **Carrossel de banners** na landing page com auto-rotação
-- ✅ Domínio personalizado
-- ✅ SEO: meta tags, OG images
-- ✅ Export/import de configuração via JSON
-- ✅ Paletas de cores pré-definidas
-- ✅ Tipografia customizável
-- ✅ CSS customizado
-
-### Inteligência Artificial
-- ✅ **Lovable AI** integrado (sem API key)
-- ✅ Sugestões de respostas, resumo, análise de sentimento
-- ✅ Base de conhecimento por tenant
-
-### Internacionalização (i18n)
-- ✅ 27 idiomas suportados
-- ✅ Detecção automática do idioma do navegador
-- ✅ Seletor de idioma acessível em toda a interface
-
-### Dashboard & Analytics
-- ✅ Métricas em tempo real
-- ✅ Relatórios de agentes, equipes, canais
-- ✅ CSAT automático
-- ✅ Logs de auditoria com triggers em tabelas-chave
-- ✅ CRM Kanban integrado
-- ✅ Temas globais sazonais com preview
-
-## 🛠️ Stack Tecnológico
-
-| Camada | Tecnologias |
-|--------|-------------|
-| **Frontend** | React 18, TypeScript 5, Vite, TailwindCSS, shadcn/ui, React Query, Framer Motion |
-| **Backend** | Lovable Cloud (PostgreSQL 15+), Edge Functions (Deno), RLS, Realtime, Storage |
-| **Infra** | Docker, Docker Compose, Nginx, PM2, Node.js 20 LTS, Certbot |
-
----
-
-## 📦 Instalação
-
-### Instalador Automático (Recomendado para VPS)
-
-```bash
-wget https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/scripts/auto-install.sh
-sudo bash auto-install.sh
-```
-
-O instalador interativo oferece:
-- Detecção automática de OS (Ubuntu 20.04/22.04/24.04, Debian)
-- Instalação de dependências (Node.js 20, Docker, Nginx, PM2)
-- Configuração de Supabase (Cloud ou Self-Hosted)
-- SSL automático via Certbot
-- Menu com 8 opções de gerenciamento
-
-### Docker
+Resumo:
 
 ```bash
 git clone https://github.com/Edton180/omniflow-connect-pay.git
 cd omniflow-connect-pay
-cp .env.example .env
-# Edite .env com suas configurações
-docker-compose up -d --build
+cp .env.example .env      # preencha os dados do Supabase
+npm ci
+npm run build             # gera a pasta dist/
 ```
 
-### Desenvolvimento Local
+Na VPS, `sudo bash scripts/install.sh` instala Node.js, Nginx e o certificado, compila e publica o sistema.
+
+**Primeiro acesso:** a primeira conta criada vira administrador do sistema. Depois, crie a primeira empresa e
+conecte os canais em **Canais**.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [Manual do usuário](USER_MANUAL.md) | Uso de cada tela |
+| [Telas do sistema](PAGES_DOCUMENTATION.md) | O que cada página faz |
+| [Integrações](INTEGRATION_GUIDE.md) | Canais, N8N, Typebot e pagamentos |
+| [Webhooks](WEBHOOK_SETUP_GUIDE.md) | Endereços e segredos de cada serviço |
+| [WhatsApp (Evolution API)](EVOLUTION_API_SETUP.md) · [Twilio](TWILIO_WHATSAPP_SETUP.md) · [Instagram](INSTAGRAM_SETUP.md) | Conexão dos canais |
+| [Faturamento](BILLING_SYSTEM.md) | Planos, assinaturas e faturas |
+| [Marca branca](BRANDING_GUIDE.md) | Logotipo, cores e domínio |
+| [Referência da API](API_REFERENCE.md) | Funções e webhooks |
+| [Administrador inicial](SUPER_ADMIN_SETUP.md) | Criação do primeiro administrador |
+| [Segurança](SECURITY_GUIDE.md) · [Checklist de produção](PRODUCTION_CHECKLIST.md) | Boas práticas |
+| [Solução de problemas](TROUBLESHOOTING.md) | Erros comuns |
+| [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |
+
+## Segurança
+
+- Isolamento dos dados de cada empresa no banco (Row Level Security em todas as tabelas).
+- Webhooks dos meios de pagamento validados por assinatura e processados uma única vez.
+- Chaves de API e segredos guardados no servidor, nunca no código ou no navegador.
+- Registro de auditoria nas tabelas principais.
+- O arquivo `.env` não é publicado no repositório (`.gitignore`); use o `.env.example` como modelo.
+
+Para relatar uma falha de segurança, veja [SECURITY.md](SECURITY.md).
+
+## Desenvolvimento
 
 ```bash
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-npm install
-npm run dev
+npm ci
+npm run dev        # http://localhost:8080
+npm run lint
+npm run build
 ```
 
-### Primeiro Acesso
+## Estrutura do projeto
 
-1. Acesse a aplicação no navegador
-2. Crie a primeira conta — ela será automaticamente promovida a **Super Admin**
-3. No painel Super Admin, crie o primeiro Tenant (empresa)
-4. Configure os canais de atendimento desejados
+```
+src/
+  components/        componentes de tela por módulo (tickets, canais, chatbot, PDV...)
+  components/ui/     componentes base (shadcn/ui)
+  core/              normalização e processamento das mensagens recebidas
+  hooks/             autenticação, permissões, idioma, tema e configurações
+  i18n/              traduções (27 idiomas)
+  integrations/      cliente do banco de dados
+  pages/             telas do sistema
+supabase/
+  functions/         webhooks dos canais e pagamentos, envio de mensagens, IA e rotinas
+  migrations/        estrutura do banco de dados
+public/webchat.js    widget de chat para o site do cliente
+scripts/             instalação, atualização, backup e diagnóstico
+```
 
----
+## Licença e autoria
 
-## 📚 Documentação
+**Criado e desenvolvido por [Edton Braz](https://www.linkedin.com/in/edton-braz-8b61732a0).** O crédito
+"Desenvolvido por Edton Braz" aparece no rodapé do painel, da página inicial e das telas de acesso. A licença
+proíbe remover, alterar ou esconder esse crédito.
 
-| Documento | Descrição |
-|-----------|-----------|
-| [USER_MANUAL.md](USER_MANUAL.md) | Manual do usuário |
-| [INSTALLATION.md](INSTALLATION.md) | Guia de instalação detalhado |
-| [DEPLOY.md](DEPLOY.md) | Deploy em produção (VPS/Docker) |
-| [API_REFERENCE.md](API_REFERENCE.md) | Referência de APIs e Edge Functions |
-| [SECURITY_GUIDE.md](SECURITY_GUIDE.md) | Guia de segurança e RLS |
-| [BILLING_SYSTEM.md](BILLING_SYSTEM.md) | Sistema de faturamento |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Erros comuns e soluções |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões |
-
----
-
-## 🔐 Segurança
-
-- Row Level Security (RLS) em **todas** as tabelas
-- Isolamento completo entre tenants via `has_tenant_access()`
-- HTTPS obrigatório em produção
-- Rate limiting no Nginx (10 req/s por IP)
-- Audit logs com triggers automáticos em tabelas-chave
-- Validação de webhooks com assinatura e idempotência
-- Segredos armazenados com criptografia
-- Primeiro usuário auto-promovido a Super Admin
-
----
-
-## 🤝 Contribuindo
-
-Veja [CONTRIBUTING.md](CONTRIBUTING.md).
-
----
-
-## ⚠️ Aviso
-
-Este software **NÃO inclui suporte técnico** para instalação ou configuração. Requer conhecimentos em Linux, Node.js, Docker, Nginx e PostgreSQL/Supabase.
-
-**Apoie o projeto via PIX:** `046.469.472-85`
-
----
-
-## 📄 Licença
-
-MIT — veja [LICENSE](LICENSE).
+O código, as telas e a documentação deste sistema são de propriedade de **Edton Braz**, com todos os direitos
+reservados ([LICENSE](LICENSE)). As bibliotecas de terceiros seguem as licenças de seus autores, listadas em
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

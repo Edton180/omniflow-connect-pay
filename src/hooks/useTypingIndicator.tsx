@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "./useAuth";
 
 interface UseTypingIndicatorProps {
@@ -15,13 +15,13 @@ export function useTypingIndicator({
 }: UseTypingIndicatorProps) {
   const { user } = useAuth();
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const sendTypingIndicator = useCallback(async () => {
     if (!user?.id || !tenantId) return;
 
     try {
-      await supabase.from("typing_indicators").upsert({
+      await db.from("typing_indicators").upsert({
         user_id: user.id,
         conversation_user_id: conversationUserId || null,
         team_id: teamId || null,
@@ -36,7 +36,7 @@ export function useTypingIndicator({
 
       // Auto-clear after 3 seconds
       timeoutRef.current = setTimeout(async () => {
-        await supabase
+        await db
           .from("typing_indicators")
           .delete()
           .eq("user_id", user.id)
@@ -50,7 +50,7 @@ export function useTypingIndicator({
   useEffect(() => {
     if (!user?.id || !tenantId) return;
 
-    const channel = supabase
+    const channel = db
       .channel(`typing:${conversationUserId || teamId || "general"}`)
       .on(
         "postgres_changes",
@@ -68,7 +68,7 @@ export function useTypingIndicator({
           if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
             const typingUser = payload.new as any;
             if (typingUser.user_id !== user.id) {
-              const { data } = await supabase
+              const { data } = await db
                 .from("profiles")
                 .select("full_name")
                 .eq("id", typingUser.user_id)
@@ -91,7 +91,7 @@ export function useTypingIndicator({
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }

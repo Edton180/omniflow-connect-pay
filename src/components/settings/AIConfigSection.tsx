@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Save, Brain } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -55,7 +55,7 @@ export function AIConfigSection() {
     if (!tenantId) return;
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('ai_configs')
         .select('*')
         .eq('tenant_id', tenantId);
@@ -96,13 +96,13 @@ export function AIConfigSection() {
       };
 
       if (config.id) {
-        const { error } = await supabase
+        const { error } = await db
           .from('ai_configs')
           .update(configData)
           .eq('id', config.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('ai_configs').insert(configData);
+        const { error } = await db.from('ai_configs').insert(configData);
         if (error) throw error;
       }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Bell, BellOff } from "lucide-react";
@@ -15,10 +15,12 @@ export function TicketNotifications() {
     const getTenantId = async () => {
       if (!user?.id) return;
       
-      const { data } = await supabase
+      const { data } = await db
         .from("user_roles")
         .select("tenant_id")
         .eq("user_id", user.id)
+        .not("tenant_id", "is", null)
+        .limit(1)
         .maybeSingle();
 
       if (data?.tenant_id) {
@@ -33,7 +35,7 @@ export function TicketNotifications() {
     if (!tenantId) return;
 
     // Subscribe to new tickets
-    const channel = supabase
+    const channel = db
       .channel("new-tickets-notifications")
       .on(
         "postgres_changes",
@@ -76,7 +78,7 @@ export function TicketNotifications() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      db.removeChannel(channel);
     };
   }, [tenantId, soundEnabled, toast]);
 

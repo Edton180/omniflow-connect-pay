@@ -103,7 +103,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
 
                 <div className={`grid gap-2 ${isMobile ? "grid-cols-1" : "grid-cols-3"}`}>
                   {[1, 2, 3].map((num) => (
-                    <div key={num} className="rounded-2xl border bg-card/80 p-3 backdrop-blur-sm">
+                    <div key={num} className="rounded-2xl border bg-card/80 p-3 backdrop-blur-xs">
                       <div className="text-sm font-bold" style={{ color: num === 2 ? colors.secondary : num === 3 ? colors.accent : colors.primary }}>
                         {formData[`stats_${num}_value`] || "0"}
                       </div>
@@ -121,11 +121,11 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                       <img
                         src={formData.hero_image_url}
                         alt={formData.hero_title || "Imagem principal da landing page"}
-                        className={`w-full object-cover ${isMobile ? "aspect-[4/3]" : "aspect-[4/5]"}`}
+                        className={`w-full object-cover ${isMobile ? "aspect-4/3" : "aspect-4/5"}`}
                       />
                     ) : (
-                      <div className={`flex items-center justify-center p-6 ${isMobile ? "aspect-[4/3]" : "aspect-[4/5]"}`} style={{ color: primaryForeground }}>
-                        <div className="w-full max-w-[240px] rounded-[1.5rem] border border-background/20 bg-background/10 p-4 backdrop-blur-sm">
+                      <div className={`flex items-center justify-center p-6 ${isMobile ? "aspect-4/3" : "aspect-4/5"}`} style={{ color: primaryForeground }}>
+                        <div className="w-full max-w-[240px] rounded-3xl border border-background/20 bg-background/10 p-4 backdrop-blur-xs">
                           <div className="mb-4 flex items-center justify-between">
                             <span className="text-xs font-semibold">Central omnichannel</span>
                             <MessageSquare className="h-4 w-4" />
@@ -148,7 +148,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                   </div>
 
                   <div className={`-mt-6 ${isMobile ? "mx-2" : "mx-4"}`}>
-                    <div className="rounded-2xl border bg-background/90 p-3 shadow-md backdrop-blur-sm">
+                    <div className="rounded-2xl border bg-background/90 p-3 shadow-md backdrop-blur-xs">
                       <div className="mb-2 flex items-center justify-between">
                         <span className="text-xs font-semibold">Prova social</span>
                         <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -177,11 +177,11 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 <img
                   src={validBanners[currentBanner]?.image_url}
                   alt={validBanners[currentBanner]?.title || "Banner"}
-                  className={`w-full object-cover ${isMobile ? "aspect-[3/1]" : "aspect-[4/1]"}`}
+                  className={`w-full object-cover ${isMobile ? "aspect-3/1" : "aspect-4/1"}`}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                 />
                 {validBanners[currentBanner]?.title && (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
+                  <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent flex items-end p-4">
                     <span className="text-white font-bold text-sm">{validBanners[currentBanner].title}</span>
                   </div>
                 )}
@@ -250,7 +250,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 const Icon = icons[num - 1];
                 return (
                   <div key={num} className="flex gap-3 p-3 border rounded-lg items-start">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${iconColors[num - 1]}20` }}>
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${iconColors[num - 1]}20` }}>
                       <Icon className="w-4 h-4" style={{ color: iconColors[num - 1] }} />
                     </div>
                     <div>

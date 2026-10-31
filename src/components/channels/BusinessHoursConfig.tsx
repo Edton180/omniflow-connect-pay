@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { Clock, Calendar } from "lucide-react";
 
 interface BusinessHours {
@@ -47,7 +47,7 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
 
   const loadBusinessHours = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("channels")
         .select("business_hours")
         .eq("id", channelId)
@@ -65,7 +65,7 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
   const saveBusinessHours = async () => {
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from("channels")
         .update({ business_hours: hours })
         .eq("id", channelId);

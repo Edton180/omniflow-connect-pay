@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { buildBrandGradient, hexToHslString, hexToHsla, shiftHexLightness } from "@/lib/color-utils";
 
 interface GlobalTheme {
@@ -29,7 +29,7 @@ export function useGlobalTheme() {
         
         // Buscar tema ativo - esta query funciona para todos os usuários
         // devido à RLS policy "Public can view active themes"
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("global_themes")
           .select("*")
           .eq("is_active", true)

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ export default function TypebotIntegration() {
     queryKey: ["channels-for-typebot", tenantId],
     queryFn: async () => {
       if (!tenantId && !isSuperAdmin) return [];
-      const query = supabase.from("channels").select("id, name, type, status");
+      const query = db.from("channels").select("id, name, type, status");
       if (tenantId) query.eq("tenant_id", tenantId);
       const { data } = await query.order("name");
       return data || [];
@@ -55,7 +55,7 @@ export default function TypebotIntegration() {
     queryKey: ["typebot-config", tenantId],
     queryFn: async () => {
       if (!tenantId && !isSuperAdmin) return null;
-      const query = supabase
+      const query = db
         .from("channel_configs")
         .select("*")
         .eq("config_type", "typebot");
@@ -110,13 +110,13 @@ export default function TypebotIntegration() {
       };
 
       if (existingConfig?.id) {
-        const { error } = await supabase
+        const { error } = await db
           .from("channel_configs")
           .update(payload)
           .eq("id", existingConfig.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { error } = await db
           .from("channel_configs")
           .insert(payload);
         if (error) throw error;
@@ -158,7 +158,7 @@ export default function TypebotIntegration() {
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg">
+            <div className="h-12 w-12 rounded-xl bg-linear-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg">
               <Bot className="w-6 h-6" />
             </div>
             <div>
