@@ -39,6 +39,8 @@ export default function TicketsImproved() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [filteredTickets, setFilteredTickets] = useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  // Celular: mostra a lista ou a conversa (no computador as duas ficam lado a lado)
+  const [mobileView, setMobileView] = useState<"list" | "chat">("list");
   const [messages, setMessages] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -85,6 +87,7 @@ export default function TicketsImproved() {
       const ticket = tickets.find(t => t.id === location.state.ticketId);
       if (ticket) {
         setSelectedTicket(ticket);
+        setMobileView("chat");
       }
     }
   }, [location.state, tickets]);
@@ -643,7 +646,7 @@ export default function TicketsImproved() {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
-      <header className="border-b bg-card h-14 flex items-center px-4 justify-between">
+      <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-2 px-2 sm:px-4 py-2 justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-5 w-5" />
@@ -669,7 +672,7 @@ export default function TicketsImproved() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - Lista de Tickets */}
-        <div className="w-80 border-r flex flex-col bg-card">
+        <div className={`${mobileView === "chat" ? "hidden md:flex" : "flex"} w-full md:w-80 lg:w-96 shrink-0 border-r flex-col bg-card`}>
           {/* Filtros e Busca */}
           <div className="p-3 border-b space-y-3">
             <div className="relative">
@@ -740,7 +743,7 @@ export default function TicketsImproved() {
               filteredTickets.map((ticket) => (
               <div
                 key={ticket.id}
-                onClick={() => setSelectedTicket(ticket)}
+                onClick={() => { setSelectedTicket(ticket); setMobileView("chat"); }}
                 className={`p-3 border-b cursor-pointer hover:bg-muted/50 transition-colors ${
                   selectedTicket?.id === ticket.id ? 'bg-muted' : ''
                 }`}
@@ -811,11 +814,14 @@ export default function TicketsImproved() {
 
         {/* Área de Chat */}
         {selectedTicket ? (
-          <div className="flex-1 flex flex-col">
+          <div className={`${mobileView === "list" ? "hidden md:flex" : "flex"} flex-1 min-w-0 flex-col`}>
             {/* Header do Chat */}
-            <div className="border-b p-4 bg-card">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+            <div className="border-b p-3 md:p-4 bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Button variant="ghost" size="icon" className="md:hidden shrink-0" onClick={() => setMobileView("list")} title="Voltar para a lista">
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
                   <Avatar className="h-10 w-10">
                     <AvatarImage src={selectedTicket.contact?.avatar_url} />
                     <AvatarFallback>
@@ -1079,7 +1085,7 @@ export default function TicketsImproved() {
                   onClick={handleSendMessage}
                   disabled={sending || (!messageText.trim() && !mediaUrl) || selectedTicket.status === "closed"}
                   size="icon"
-                  className="shrink-0"
+                  className="shrink-0 ml-auto"
                 >
                   <Send className="h-5 w-5" />
                 </Button>
@@ -1087,7 +1093,7 @@ export default function TicketsImproved() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex items-center justify-center">
+          <div className="hidden md:flex flex-1 items-center justify-center">
             <div className="text-center text-muted-foreground">
               <MessageCircle className="h-16 w-16 mx-auto mb-4 opacity-50" />
               <p>Selecione um ticket para iniciar</p>

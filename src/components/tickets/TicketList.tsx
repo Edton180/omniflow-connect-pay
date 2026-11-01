@@ -318,7 +318,7 @@ export const TicketList = () => {
               className="gradient-card hover-scale"
             >
               <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div 
                     className="space-y-1 flex-1 cursor-pointer"
                     onClick={() => navigate(`/tickets/${ticket.id}`)}

@@ -28,7 +28,7 @@ export function TenantSelector({
         </div>
       )}
       <Select value={value || ""} onValueChange={onChange}>
-        <SelectTrigger className="w-[200px]">
+        <SelectTrigger className="w-full max-w-[200px] sm:w-[200px]">
           <SelectValue placeholder="Selecione uma empresa" />
         </SelectTrigger>
         <SelectContent>

@@ -528,6 +528,12 @@ Nome, foto, telefone, senha e idioma (27 idiomas).
 
 ![Tema escuro](../screenshots/12-tema-escuro.png)
 
+- O texto de botões e selos se ajusta à cor do tema: sobre cores claras fica escuro, sobre cores
+  escuras fica branco. Assim nenhum botão some, nem no modo claro nem no escuro.
+- No celular, **Atendimentos** mostra a lista; ao tocar numa conversa ela abre em tela cheia, com a
+  seta para voltar à lista. Os botões dos cabeçalhos descem para a linha de baixo quando não cabem.
+- Em TVs e monitores grandes o texto fica maior para leitura à distância.
+
 <img src="../screenshots/13-celular.png" alt="Celular" width="300"> <img src="../screenshots/14-tablet.png" alt="Tablet" width="420">
 
 ## Telas de acesso

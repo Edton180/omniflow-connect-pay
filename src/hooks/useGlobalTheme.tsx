@@ -114,6 +114,7 @@ export function useGlobalTheme() {
     root.style.setProperty("--primary", primaryHSL);
     root.style.setProperty("--secondary", secondaryHSL);
     root.style.setProperty("--primary-light", shiftHexLightness(pColor, 10));
+    root.style.setProperty("--primary-dark", shiftHexLightness(pColor, -10));
     root.style.setProperty("--secondary-light", shiftHexLightness(sColor, 10));
     root.style.setProperty("--ring", primaryHSL);
     root.style.setProperty("--sidebar-primary", primaryHSL);
