@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.4.1] - 2026-11-01
+
+### Corrigido
+- Instalador com Docker (`--docker`, VPS modo Docker e Windows opção 1): confere o Docker antes de
+  começar e explica em português cada caso (não instalado, serviço parado, Snap, sem permissão no
+  socket, sem Compose v2). Oferece instalar o Docker, ligar o serviço e colocar o usuário no grupo
+  `docker`, continuando na mesma sessão sem precisar sair e entrar.
+- Pasta vinda do `omniflow.zip` no modo Docker: o instalador completa com o código do GitHub
+  (Dockerfile, `docker/`, interface) mantendo o `.env` e os dados.
+- Windows opção 1: avisa quando falta o código completo e quando o usuário não está no grupo
+  `docker-users`.
+- Download com token: o comando dos guias pede o token, o instalador recusa o texto `SEU_TOKEN` e
+  confere o token antes de baixar; guia do computador com o jeito sem token (zip pela aba Releases).
+
 ## [12.4.0] - 2026-11-01
 
 ### Adicionado

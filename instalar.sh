@@ -230,18 +230,84 @@ falhou() {
   trap - ERR
   printf '\n%s ✗ A instalação parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" "$ETAPA" "$codigo" "$linha" "$C_RESET" >&2
   printf '   Corrija o que a mensagem acima indicar e rode o mesmo comando de novo: nada é perdido.\n' >&2
-  printf '   Ajuda: docs/instalacao/vps.md, seção "Problemas comuns". Diagnóstico: sudo bash %s/instalar.sh --diagnostico\n' "$ROOT" >&2
+  printf '   Ajuda: docs/instalacao/problemas-comuns.md. Diagnóstico: sudo bash %s/instalar.sh --diagnostico\n' "$ROOT" >&2
   exit "$codigo"
 }
 trap 'falhou $LINENO' ERR
 
+confirmar() { # confirmar "Pergunta" -> sim (padrão) ou não; sem terminal (ou com -y) responde não
+  local r=""
+  pode_perguntar || return 1
+  read -r -p "  $1 [S/n]: " r <"$ENTRADA" || return 1
+  [[ -z "$r" || "$r" =~ ^[sSyY] ]]
+}
+
+sudo_ok() { # dá para usar o sudo? (pede a senha no terminal; com -y, só se não pedir senha)
+  command -v sudo >/dev/null 2>&1 || return 1
+  if pode_perguntar; then sudo -v <"$ENTRADA"; else sudo -n true 2>/dev/null; fi
+}
+
+com_grupo_docker() { # o usuário entrou no grupo docker, mas esta sessão ainda não: continua com o grupo, sem sair da sessão
+  [[ "${OMNIFLOW_SG:-0}" != "1" ]] || fail "$(docker_explicar sem-permissao)"
+  command -v sg >/dev/null 2>&1 || fail "Seu usuário já está no grupo docker, mas esta sessão ainda não. Rode: newgrp docker  e depois o mesmo comando (ou saia e entre de novo na sessão)."
+  info "Continuando com o grupo docker nesta sessão (não precisa sair e entrar de novo)"
+  exec sg docker -c "$(printf '%q ' env OMNIFLOW_SG=1 bash "${ROOT}/instalar.sh" "${ARGS_ORIGINAIS[@]}")"
+}
+
+docker_desktop_esperar() { # Docker Desktop (macOS/WSL): abre e espera até 2 minutos
+  [[ "$(uname -s)" != "Darwin" ]] || open -a Docker >/dev/null 2>&1 || true
+  info "Esperando o Docker Desktop ficar pronto (até 2 minutos)"
+  for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && return 0; sleep 2; done
+  return 1
+}
+
+preparar_docker_local() { # computador: confere o Docker e resolve o que der (serviço parado, grupo docker), explicando
+  local estado wsl=0 usuario
+  usuario="$(id -un)"
+  grep -qi microsoft /proc/version 2>/dev/null && wsl=1
+  estado="$(docker_estado)"
+  if [[ "$estado" == "sem-docker" && "$(uname -s)" == "Linux" && "$wsl" == "0" ]] && command -v apt-get >/dev/null 2>&1; then
+    warn "$(docker_explicar sem-docker)"
+    if confirmar "Instalar o Docker agora? (usa o instalador oficial e pede a senha do sudo)" && sudo_ok; then
+      curl -fsSL https://get.docker.com | sudo sh || fail "O Docker não instalou. Veja a mensagem acima e https://docs.docker.com/engine/install/"
+      sudo systemctl enable --now docker >/dev/null 2>&1 || true
+      [[ "$(id -u)" == "0" ]] || sudo usermod -aG docker "$usuario"
+      estado="$(docker_estado)"
+    fi
+  fi
+  if [[ "$estado" == "parado" ]]; then
+    if [[ "$(uname -s)" == "Darwin" || "$wsl" == "1" ]]; then
+      docker_desktop_esperar && estado="$(docker_estado)"
+    elif command -v systemctl >/dev/null 2>&1; then
+      warn "O serviço do Docker está parado."
+      if [[ "$(id -u)" == "0" ]]; then systemctl enable --now docker >/dev/null 2>&1 || true
+      elif confirmar "Ligar o Docker agora (sudo systemctl enable --now docker)?" && sudo_ok; then
+        sudo systemctl enable --now docker >/dev/null 2>&1 || true
+      fi
+      for _ in $(seq 1 15); do [[ "$(docker_estado)" == "parado" ]] || break; sleep 2; done
+      estado="$(docker_estado)"
+    fi
+  fi
+  if [[ "$estado" == "sem-permissao" ]]; then
+    if id -nG "$usuario" 2>/dev/null | tr ' ' '\n' | grep -qx docker \
+      || getent group docker 2>/dev/null | cut -d: -f4 | tr ',' '\n' | grep -qx "$usuario"; then
+      com_grupo_docker
+    fi
+    warn "$(docker_explicar sem-permissao)"
+    if confirmar "Colocar o usuário ${usuario} no grupo docker agora? (pede a senha do sudo)" && sudo_ok; then
+      sudo groupadd -f docker && sudo usermod -aG docker "$usuario" && ok "Usuário ${usuario} adicionado ao grupo docker"
+      com_grupo_docker
+    fi
+    fail "Sem acesso ao Docker. Faça um dos jeitos acima e rode o mesmo comando de novo."
+  fi
+  [[ "$estado" == "ok" ]] || fail "$(docker_explicar "$estado")"
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) · Compose $(docker compose version --short 2>/dev/null)"
+}
+
 [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" != "1" ]] || LOCAL=1
 if [[ "$LOCAL" == "1" ]]; then
   # Computador (Linux, macOS ou WSL) com Docker: tudo em contêineres, sem mexer no sistema operacional
-  command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 \
-    || fail "Instale o Docker (Windows e macOS: Docker Desktop, https://www.docker.com/products/docker-desktop ; Linux: https://docs.docker.com/engine/install/) e rode de novo."
-  docker info >/dev/null 2>&1 \
-    || fail "O Docker não está rodando ou seu usuário não tem acesso a ele. Abra o Docker Desktop (ou rode: sudo bash instalar.sh --docker) e tente de novo."
+  preparar_docker_local
 else
   [[ "$(id -u)" == "0" ]] || fail "Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --docker ou --local)"
 fi
@@ -555,6 +621,20 @@ ensure_admin() { # ensure_admin comando-artisan...
 # =============================================================================
 # MODO DOCKER
 # =============================================================================
+garantir_arquivos_docker() { # a imagem é montada do código: o omniflow.zip (cPanel) não traz Dockerfile, docker/ nem src/
+  local faltam=() f
+  for f in Dockerfile docker/entrypoint.sh docker/apache.conf docker/php.ini package.json package-lock.json src index.html \
+    vite.config.ts composer.json composer.lock infra/evolution-go/docker-compose.yml infra/evolution-go/postgres/init-databases.sh; do
+    [[ -e "${ROOT}/${f}" ]] || faltam+=("$f")
+  done
+  [[ ${#faltam[@]} -gt 0 ]] || return 0
+  warn "Faltam arquivos para montar a imagem Docker: ${faltam[*]}. O pacote omniflow.zip é só para cPanel e computador sem Docker."
+  info "Completando a pasta com o código do GitHub (o .env, a pasta storage e os dados são mantidos)"
+  baixar_codigo "$ROOT"
+  for f in "${faltam[@]}"; do [[ -e "${ROOT}/${f}" ]] || fail "Ainda falta ${f}. Baixe o código completo (GitHub › Code › Download ZIP ou git clone) e rode de novo."; done
+  ok "Código completo para o Docker"
+}
+
 install_docker_mode() {
   if [[ "$LOCAL" != "1" ]]; then
     etapa "Instalando o Docker"
@@ -622,6 +702,7 @@ install_docker_mode() {
   local app_tag
   app_tag="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_TAG)"
   if [[ -z "$app_tag" || "$app_tag" == "local" ]]; then
+    garantir_arquivos_docker
     etapa "Montando a imagem do OmniFlow (na primeira vez leva de 5 a 15 minutos)"
     compose build --pull omniflow
   else

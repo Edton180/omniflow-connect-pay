@@ -221,6 +221,38 @@ apt_install() {
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null
 }
 
+# Por que o Docker não responde? ok | sem-docker | sem-compose | snap | parado | sem-permissao
+docker_estado() {
+  command -v docker >/dev/null 2>&1 || { echo sem-docker; return; }
+  docker compose version >/dev/null 2>&1 || { echo sem-compose; return; }
+  local erro
+  if erro="$(docker info 2>&1 >/dev/null)"; then echo ok; return; fi
+  case "$erro" in
+    *"ermission denied"*) echo sem-permissao ;;
+    *) echo parado ;;
+  esac
+}
+
+# Mensagem em português para cada estado (usada pelo instalador e pelos scripts de manutenção)
+docker_explicar() {
+  case "$1" in
+    sem-docker)
+      echo "O Docker não está instalado. Windows e macOS: instale o Docker Desktop (https://www.docker.com/products/docker-desktop)." \
+        "Linux: curl -fsSL https://get.docker.com | sudo sh  (ou https://docs.docker.com/engine/install/)." ;;
+    sem-compose)
+      echo "Falta o Docker Compose v2 (comando \"docker compose\"). Ubuntu/Debian: sudo apt install docker-compose-plugin" \
+        "(no Ubuntu sem o repositório do Docker: sudo apt install docker-compose-v2). O antigo docker-compose (com hífen) não serve." ;;
+    parado)
+      echo "O Docker está instalado mas não está rodando. Linux: sudo systemctl enable --now docker" \
+        "(se não ligar: sudo systemctl status docker  e  sudo journalctl -u docker -n 50)." \
+        "Windows/macOS/WSL: abra o Docker Desktop e espere \"Engine running\" (no WSL, ative a distribuição em Settings › Resources › WSL integration)." ;;
+    sem-permissao)
+      echo "Seu usuário ($(id -un)) não tem permissão para usar o Docker (o acesso a /var/run/docker.sock é negado)." \
+        "Resolva de um destes jeitos: 1) sudo usermod -aG docker $(id -un)  e depois saia e entre de novo na sessão (ou rode: newgrp docker);" \
+        "2) rode o mesmo comando com sudo na frente. Atenção: quem está no grupo docker tem poder de administrador na máquina." ;;
+  esac
+}
+
 ensure_docker() {
   if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
     info "Instalando Docker Engine e Docker Compose (repositório oficial do Docker)"
@@ -239,10 +271,14 @@ ensure_docker() {
     apt_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     systemctl enable --now docker >/dev/null 2>&1 || true
   fi
+  if [[ "$(command -v docker)" == /snap/* ]]; then
+    fail "O Docker deste servidor foi instalado pelo Snap, que não enxerga /opt nem /var/lib e quebra os volumes. Remova-o (sudo snap remove docker) e rode o instalador de novo: ele instala o Docker oficial."
+  fi
   if ! docker info >/dev/null 2>&1; then
-    systemctl start docker >/dev/null 2>&1 || service docker start >/dev/null 2>&1 || true
-    sleep 3
-    docker info >/dev/null 2>&1 || fail "O serviço do Docker não está rodando (systemctl status docker)"
+    info "O serviço do Docker está parado; ligando"
+    systemctl enable --now docker >/dev/null 2>&1 || systemctl start docker >/dev/null 2>&1 || service docker start >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 2; done
+    docker info >/dev/null 2>&1 || fail "$(docker_explicar "$(docker_estado)")"
   fi
   ok "Docker $(docker version --format '{{.Server.Version}}') · Compose $(docker compose version --short 2>/dev/null)"
 }
