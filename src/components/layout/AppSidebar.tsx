@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useBranding } from "@/hooks/useBranding";
+
+// Posição de rolagem do menu: cada tela monta o layout de novo, então guardamos fora do componente
+// para o menu não voltar ao topo a cada clique.
+let savedNavScroll = 0;
+try { savedNavScroll = Number(sessionStorage.getItem("sidebar-scroll") || 0); } catch { /* sem storage */ }
+
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -282,6 +288,7 @@ export function AppSidebar() {
   useEffect(() => {
     if (initialScrollDone.current || !navRef.current) return;
     initialScrollDone.current = true;
+    if (savedNavScroll > 0) return; // já existe uma posição salva: mantém onde o usuário deixou
     requestAnimationFrame(() => {
       const active = navRef.current?.querySelector('a[class*="bg-white/20"]');
       if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -330,7 +337,29 @@ export function AppSidebar() {
         )}
 
         {/* Navigation */}
-        <nav ref={navRef} className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
+        <nav
+          ref={(el) => {
+            navRef.current = el;
+            if (el && el.dataset.restored !== "1") {
+              el.dataset.restored = "1";
+              // os itens do menu chegam aos poucos (permissões): reaplica a posição até a lista crescer
+              const target = savedNavScroll;
+              el.dataset.restoring = "1";
+              el.scrollTop = target;
+              const obs = new MutationObserver(() => { el.scrollTop = target; });
+              obs.observe(el, { childList: true, subtree: true });
+              const stop = () => { obs.disconnect(); delete el.dataset.restoring; };
+              setTimeout(stop, 1500);
+              el.addEventListener("wheel", stop, { once: true, passive: true });
+              el.addEventListener("touchstart", stop, { once: true, passive: true });
+            }
+          }}
+          onScroll={(e) => {
+            if (e.currentTarget.dataset.restoring === "1") return;
+            savedNavScroll = e.currentTarget.scrollTop;
+            try { sessionStorage.setItem("sidebar-scroll", String(savedNavScroll)); } catch { /* sem storage */ }
+          }}
+          className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
           {/* Main nav items with section headers */}
           {(() => {
             let currentSection = "";

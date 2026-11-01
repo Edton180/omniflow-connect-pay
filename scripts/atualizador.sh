@@ -57,7 +57,7 @@ case "$TARGET" in
     [[ "$SOURCE" == "oficial" ]] && args+=(--source oficial)
     if bash "${ROOT}/scripts/evolution-go.sh" "${args[@]}" >"$LOG" 2>&1; then
       run_artisan evolution-go:reconnect >/dev/null 2>&1 || true
-      report done "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION). Os números continuam conectados."
+      report "done" "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION). Os números continuam conectados."
     else
       report error "A atualização da Evolution Go falhou. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
       exit 1
@@ -66,7 +66,7 @@ case "$TARGET" in
   sistema)
     # O instalar.sh reinicia o site: o resultado é gravado ao final, com a versão nova
     if bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1; then
-      report done "Sistema atualizado para a versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo 'nova')."
+      report "done" "Sistema atualizado para a versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo 'nova')."
     else
       report error "A atualização falhou e nada foi perdido (o backup foi feito antes). Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
       exit 1
