@@ -108,9 +108,9 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
     {
-        $type = in_array($mediaType, ['image', 'video', 'audio', 'document'], true) ? $mediaType : 'document';
+        $type = in_array($mediaType, ['image', 'video', 'audio', 'document', 'sticker'], true) ? $mediaType : 'document';
         $media = ['link' => $mediaUrl];
-        if ($caption && $type !== 'audio') {
+        if ($caption && ! in_array($type, ['audio', 'sticker'], true)) {
             $media['caption'] = $caption;
         }
         if ($type === 'document' && $filename) {

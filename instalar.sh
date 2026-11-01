@@ -1014,6 +1014,10 @@ if [[ "$LOCAL" != "1" ]]; then
   etapa "Agente de domínios e SSL (Sistema › Domínios e SSL)"
   bash "${ROOT}/scripts/dominios.sh" --instalar-cron
 fi
+if command -v crontab >/dev/null 2>&1 && [[ "$(id -u)" == "0" || "$LOCAL" == "1" ]]; then
+  etapa "Agente de atualização (botões Atualizar do painel)"
+  bash "${ROOT}/scripts/atualizador.sh" --instalar-cron
+fi
 trap - ERR
 
 # -----------------------------------------------------------------------------

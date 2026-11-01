@@ -18,19 +18,39 @@ use Throwable;
  */
 class SystemUpdate extends ServerFunction
 {
-    public function __construct(private readonly UpdateService $updates) {}
+    public function __construct(private readonly UpdateService $updates, private readonly \App\Services\System\UpdateAgent $agent) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
         $this->requireSuperAdmin($viewer);
         $action = (string) $request->input('action', 'status');
+        if ($action === 'evolution') {
+            // Evolution Go: sempre pelo agente do servidor (é um contêiner do Docker)
+            try {
+                $this->agent->request('evolution', (string) $request->input('source', 'omniflow'), $viewer->id);
+            } catch (\InvalidArgumentException $e) {
+                $this->fail($e->getMessage());
+            }
+
+            return ['success' => true, 'started' => true, 'agent' => $this->agent->status()];
+        }
         if ($action !== 'apply') {
-            return ['success' => true] + $this->updates->status($action === 'check');
+            return ['success' => true, 'agent' => $this->agent->status()] + $this->updates->status($action === 'check');
         }
 
         $status = $this->updates->status(true);
         if (! $status['can_apply']) {
-            $this->fail('Nesta instalação ('.$status['install_type'].') atualize pelo servidor: '.$status['how_to']);
+            // Docker e VPS: o agente do servidor (scripts/atualizador.sh) aplica em até 1 minuto
+            if ($status['latest'] && ! $status['available'] && ! $request->boolean('force')) {
+                $this->fail('Você já está na versão mais nova.');
+            }
+            try {
+                $this->agent->request('sistema', 'omniflow', $viewer->id);
+            } catch (\InvalidArgumentException $e) {
+                $this->fail($e->getMessage());
+            }
+
+            return ['success' => true, 'started' => true, 'agent' => $this->agent->status()];
         }
         if (! $status['available'] && ! $request->boolean('force')) {
             $this->fail('Você já está na versão mais nova.');

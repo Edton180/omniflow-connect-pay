@@ -559,7 +559,7 @@ export const UserManagement = () => {
                         className="w-12 h-12 rounded-full object-cover border-2 border-primary"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold">
+                      <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground font-bold">
                         {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
                       </div>
                     )}
@@ -651,7 +651,7 @@ export const UserManagement = () => {
                     className="w-20 h-20 rounded-full object-cover border-2 border-primary"
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-2xl">
+                  <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">
                     {formData.full_name?.charAt(0)?.toUpperCase() || 'U'}
                   </div>
                 )}

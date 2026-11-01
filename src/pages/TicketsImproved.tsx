@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
+import { MessageExtras, MessageMenu, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { QuickReplies } from "@/components/tickets/QuickReplies";
 import { TagsManager } from "@/components/contacts/TagsManager";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -38,6 +39,8 @@ export default function TicketsImproved() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [filteredTickets, setFilteredTickets] = useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  // Celular: mostra a lista ou a conversa (no computador as duas ficam lado a lado)
+  const [mobileView, setMobileView] = useState<"list" | "chat">("list");
   const [messages, setMessages] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -45,6 +48,8 @@ export default function TicketsImproved() {
   const [sending, setSending] = useState(false);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<any | null>(null);
+  const caps = useMessageCapabilities(selectedTicket?.id);
   const [forwardDialogOpen, setForwardDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [forwardTarget, setForwardTarget] = useState<"agent" | "queue" | "bot">("agent");
@@ -82,6 +87,7 @@ export default function TicketsImproved() {
       const ticket = tickets.find(t => t.id === location.state.ticketId);
       if (ticket) {
         setSelectedTicket(ticket);
+        setMobileView("chat");
       }
     }
   }, [location.state, tickets]);
@@ -427,6 +433,7 @@ export default function TicketsImproved() {
             media_url: mediaUrl,
             media_type: mediaType,
             status: 'sending',
+            ...(replyTo ? { payload: { reply_to_message_id: replyTo.id } } : {}),
           },
         ])
         .select()
@@ -448,6 +455,7 @@ export default function TicketsImproved() {
       setMessageText("");
       setMediaUrl(null);
       setMediaType(null);
+      setReplyTo(null);
       // Aguardar 300ms para garantir que dados foram persistidos
       await new Promise(resolve => setTimeout(resolve, 300));
       // Recarregar mensagens para garantir que mídia apareça
@@ -482,7 +490,7 @@ export default function TicketsImproved() {
   const getStatusBadge = (status: string) => {
     const colors: Record<string, string> = {
       open: "bg-green-500",
-      in_progress: "bg-yellow-500",
+      in_progress: "bg-yellow-500 !text-yellow-950",
       pending: "bg-orange-500",
       closed: "bg-gray-500",
     };
@@ -638,7 +646,7 @@ export default function TicketsImproved() {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
-      <header className="border-b bg-card h-14 flex items-center px-4 justify-between">
+      <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-2 px-2 sm:px-4 py-2 justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-5 w-5" />
@@ -664,7 +672,7 @@ export default function TicketsImproved() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - Lista de Tickets */}
-        <div className="w-80 border-r flex flex-col bg-card">
+        <div className={`${mobileView === "chat" ? "hidden md:flex" : "flex"} w-full md:w-80 lg:w-96 shrink-0 border-r flex-col bg-card`}>
           {/* Filtros e Busca */}
           <div className="p-3 border-b space-y-3">
             <div className="relative">
@@ -735,7 +743,7 @@ export default function TicketsImproved() {
               filteredTickets.map((ticket) => (
               <div
                 key={ticket.id}
-                onClick={() => setSelectedTicket(ticket)}
+                onClick={() => { setSelectedTicket(ticket); setMobileView("chat"); }}
                 className={`p-3 border-b cursor-pointer hover:bg-muted/50 transition-colors ${
                   selectedTicket?.id === ticket.id ? 'bg-muted' : ''
                 }`}
@@ -806,11 +814,14 @@ export default function TicketsImproved() {
 
         {/* Área de Chat */}
         {selectedTicket ? (
-          <div className="flex-1 flex flex-col">
+          <div className={`${mobileView === "list" ? "hidden md:flex" : "flex"} flex-1 min-w-0 flex-col`}>
             {/* Header do Chat */}
-            <div className="border-b p-4 bg-card">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+            <div className="border-b p-3 md:p-4 bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Button variant="ghost" size="icon" className="md:hidden shrink-0" onClick={() => setMobileView("list")} title="Voltar para a lista">
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
                   <Avatar className="h-10 w-10">
                     <AvatarImage src={selectedTicket.contact?.avatar_url} />
                     <AvatarFallback>
@@ -906,6 +917,7 @@ export default function TicketsImproved() {
                         : "bg-primary text-primary-foreground"
                     }`}
                   >
+                    <MessageExtras message={message} all={messages} position="top" />
                     {message.media_url && !message.deleted_at && (
                       <div className="mb-2">
                         {message.media_type === 'image' && (
@@ -947,7 +959,7 @@ export default function TicketsImproved() {
                     )}
                     <p className="text-sm whitespace-pre-wrap wrap-break-word">
                       {message.deleted_at ? (
-                        <span className="italic opacity-60">Mensagem deletada</span>
+                        <span className="italic opacity-60">{messagePayload(message).deleted_scope === "me" ? "Você apagou esta mensagem (só no sistema)" : "Mensagem apagada"}</span>
                       ) : (
                         message.content
                       )}
@@ -982,53 +994,9 @@ export default function TicketsImproved() {
                         </div>
                       )}
                     </div>
-                    {/* Botão de deletar (só aparece no hover para mensagens não deletadas e enviadas por nós) */}
-                    {!message.is_from_contact && !message.deleted_at && message.telegram_message_id && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="absolute -right-12 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={async () => {
-                          try {
-                            const chatId = selectedTicket.contact?.metadata?.telegram_chat_id;
-                            if (!chatId) {
-                              toast({
-                                title: "Erro",
-                                description: "Chat ID não encontrado",
-                                variant: "destructive",
-                              });
-                              return;
-                            }
-
-                            const { error } = await db.functions.invoke("delete-telegram-message", {
-                              body: {
-                                messageId: message.id,
-                                chatId: chatId,
-                                telegramMessageId: message.telegram_message_id,
-                              },
-                            });
-
-                            if (error) throw error;
-
-                            toast({
-                              title: "Mensagem deletada",
-                              description: "A mensagem foi deletada com sucesso",
-                            });
-
-                            loadMessages(selectedTicket.id);
-                          } catch (error: any) {
-                            console.error("Erro ao deletar mensagem:", error);
-                            toast({
-                              title: "Erro",
-                              description: error.message || "Não foi possível deletar a mensagem",
-                              variant: "destructive",
-                            });
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className={`absolute top-1 ${message.is_from_contact ? "-right-7" : "-left-7"}`}>
+                      <MessageMenu message={message} caps={caps} onReply={setReplyTo} onChanged={() => loadMessages(selectedTicket.id)} />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1036,6 +1004,12 @@ export default function TicketsImproved() {
 
             {/* Input de Mensagem */}
             <div className="border-t p-4 bg-card">
+              {replyTo && (
+                <div className="mb-2 flex items-center gap-2 rounded-md border-l-4 border-primary bg-muted px-3 py-1 text-sm">
+                  <span className="flex-1 line-clamp-1">Respondendo: {replyTo.content || "[Mídia]"}</span>
+                  <Button type="button" size="icon" variant="ghost" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-3 w-3" /></Button>
+                </div>
+              )}
               {mediaUrl && (
                 <div className="mb-2 p-2 bg-muted rounded-lg flex items-center justify-between">
                   <span className="text-sm">Mídia anexada</span>
@@ -1064,7 +1038,13 @@ export default function TicketsImproved() {
                     onSelectReply={(message) => setMessageText(messageText + message)}
                   />
                 )}
-                <StickerPicker onStickerSelect={(sticker) => setMessageText(messageText + sticker)} />
+                <StickerPicker
+                  onStickerSelect={(sticker) => setMessageText(messageText + sticker)}
+                  ticketId={selectedTicket.id}
+                  tenantId={tenantId}
+                  senderId={user?.id}
+                  onStickerSent={() => loadMessages(selectedTicket.id)}
+                />
                 <AudioRecorder onAudioRecorded={(url) => {
                   setMediaUrl(url);
                   setMediaType("audio");
@@ -1105,7 +1085,7 @@ export default function TicketsImproved() {
                   onClick={handleSendMessage}
                   disabled={sending || (!messageText.trim() && !mediaUrl) || selectedTicket.status === "closed"}
                   size="icon"
-                  className="shrink-0"
+                  className="shrink-0 ml-auto"
                 >
                   <Send className="h-5 w-5" />
                 </Button>
@@ -1113,7 +1093,7 @@ export default function TicketsImproved() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex items-center justify-center">
+          <div className="hidden md:flex flex-1 items-center justify-center">
             <div className="text-center text-muted-foreground">
               <MessageCircle className="h-16 w-16 mx-auto mb-4 opacity-50" />
               <p>Selecione um ticket para iniciar</p>

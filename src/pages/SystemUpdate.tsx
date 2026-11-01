@@ -26,6 +26,13 @@ type Status = {
   pending_migrations: string[]; error: string | null;
   progress: { state: "running" | "done" | "error"; percent: number; message: string; at: string } | null;
   history: { at: string; from: string; to: string | null; status: "ok" | "erro"; error: string | null; backup: string | null }[];
+  agent?: AgentStatus;
+};
+
+export type AgentStatus = {
+  agent_online: boolean;
+  agent_install: string;
+  job: { state: "pending" | "running" | "done" | "error"; target: "sistema" | "evolution" | null; message: string; updated_at: string } | null;
 };
 
 const TYPE: Record<string, string> = { docker: "Docker", git: "VPS (git)", pacote: "Pacote (cPanel, hospedagem, Windows)" };
@@ -44,7 +51,8 @@ export default function SystemUpdate() {
   useEffect(() => { load(); }, [load]);
 
   // acompanha o andamento enquanto a atualização roda
-  const running = s?.progress?.state === "running";
+  const job = s?.agent?.job?.target === "sistema" ? s.agent.job : null;
+  const running = s?.progress?.state === "running" || job?.state === "pending" || job?.state === "running";
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => load(), 2500);
@@ -85,6 +93,30 @@ export default function SystemUpdate() {
 
             {s.error && <Alert variant="destructive"><XCircle className="h-4 w-4" /><AlertTitle>Não foi possível consultar o GitHub</AlertTitle><AlertDescription>{s.error}</AlertDescription></Alert>}
 
+            {job && (
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2">
+                  {job.state === "done" ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : job.state === "error" ? <XCircle className="h-5 w-5 text-destructive" /> : <Loader2 className="h-5 w-5 animate-spin" />}
+                  {job.state === "done" ? "Atualização concluída" : job.state === "error" ? "A última atualização falhou" : "Atualizando pelo servidor…"}
+                </CardTitle></CardHeader>
+                <CardContent className="space-y-2">
+                  <p className="text-sm">{job.message}</p>
+                  <p className="text-xs text-muted-foreground">Atualizado em {new Date(job.updated_at).toLocaleString("pt-BR")}. Durante a troca o site pode ficar fora por 1 ou 2 minutos; os números do WhatsApp continuam conectados.</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {!s.can_apply && s.agent && !s.agent.agent_online && (
+              <Alert>
+                <Terminal className="h-4 w-4" />
+                <AlertTitle>Ative o agente de atualização uma vez</AlertTitle>
+                <AlertDescription>
+                  Nesta instalação ({TYPE[s.install_type]}) quem aplica a atualização é o agente do servidor. Ele ainda não respondeu.
+                  Rode uma vez no servidor: <code className="font-mono break-all">{s.agent.agent_install}</code>. Depois disso os botões funcionam sozinhos.
+                </AlertDescription>
+              </Alert>
+            )}
+
             {p && p.state !== "done" && (
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2">{p.state === "running" ? <Loader2 className="h-5 w-5 animate-spin" /> : <XCircle className="h-5 w-5 text-destructive" />}{p.state === "running" ? "Atualizando…" : "A última atualização falhou"}</CardTitle></CardHeader>
@@ -95,16 +127,17 @@ export default function SystemUpdate() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{s.available ? `Versão ${s.latest?.version} disponível` : "Você está na versão mais nova"}</CardTitle>
+                <CardTitle>{s.available ? `Versão ${s.latest?.version} disponível` : s.latest ? "Você está na versão mais nova" : "Atualizar pela versão mais recente do repositório"}</CardTitle>
                 {s.latest?.published_at && <CardDescription>Publicada em {new Date(s.latest.published_at).toLocaleString("pt-BR")}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4">
                 {s.latest?.notes && <pre className="whitespace-pre-wrap text-sm bg-muted rounded-md p-3 max-h-80 overflow-auto font-sans">{s.latest.notes}</pre>}
                 <div className="flex flex-wrap gap-2">
-                  {s.can_apply ? (
-                    <Button onClick={() => setAsk(true)} disabled={!s.available || busy || running}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar agora</Button>
-                  ) : (
-                    <div className="flex items-start gap-2 rounded-md border p-3 text-sm"><Terminal className="h-4 w-4 mt-0.5" /><div>No servidor, rode: <code className="font-mono">{s.how_to}</code></div></div>
+                  <Button onClick={() => setAsk(true)} disabled={(s.latest ? !s.available : !!s.can_apply) || busy || running}>
+                    {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar agora
+                  </Button>
+                  {!s.can_apply && (
+                    <div className="flex items-start gap-2 rounded-md border p-3 text-sm"><Terminal className="h-4 w-4 mt-0.5" /><div>Ou no servidor: <code className="font-mono">{s.how_to}</code></div></div>
                   )}
                   {s.latest?.url && <Button variant="outline" asChild><a href={s.latest.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4 mr-2" />Ver no GitHub</a></Button>}
                 </div>
@@ -136,7 +169,7 @@ export default function SystemUpdate() {
       <AlertDialog open={ask} onOpenChange={setAsk}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Atualizar para a versão {s?.latest?.version}?</AlertDialogTitle>
+            <AlertDialogTitle>{s?.latest?.version ? `Atualizar para a versão ${s.latest.version}?` : "Atualizar o sistema?"}</AlertDialogTitle>
             <AlertDialogDescription>O sistema continua no ar e os canais seguem recebendo. Leva de 1 a 5 minutos. Um backup é feito antes e, se algo falhar, a versão atual volta sozinha.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={apply}>Atualizar</AlertDialogAction></AlertDialogFooter>

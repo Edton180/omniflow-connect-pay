@@ -47,7 +47,7 @@ export function TicketCard({
   const getPriorityConfig = (priority: string) => {
     const configs: Record<string, { color: string; label: string }> = {
       low: { color: "bg-blue-500", label: "Baixa" },
-      medium: { color: "bg-yellow-500", label: "Média" },
+      medium: { color: "bg-yellow-500 text-yellow-950", label: "Média" },
       high: { color: "bg-orange-500", label: "Alta" },
       urgent: { color: "bg-red-500", label: "Urgente" },
     };

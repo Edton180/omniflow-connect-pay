@@ -118,7 +118,7 @@ export default function ChannelConfig() {
             <Button variant="ghost" size="icon" onClick={() => navigate("/channels")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-white shadow-glow">
+            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow">
               <Settings className="w-6 h-6" />
             </div>
             <div>

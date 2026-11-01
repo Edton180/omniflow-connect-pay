@@ -360,6 +360,12 @@ class EvolutionGoClient
     }
 
     /** POST /user/avatar — URL da foto de perfil (ou null). */
+    /** GET /user/contacts: agenda do aparelho conectado. */
+    public function contacts(string $token): array
+    {
+        return $this->call($token, 'get', '/user/contacts')['data'] ?? [];
+    }
+
     public function avatarUrl(string $token, string $number): ?string
     {
         try {

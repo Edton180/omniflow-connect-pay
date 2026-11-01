@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useBranding } from "@/hooks/useBranding";
+
+// Posição de rolagem do menu: cada tela monta o layout de novo, então guardamos fora do componente
+// para o menu não voltar ao topo a cada clique.
+let savedNavScroll = 0;
+try { savedNavScroll = Number(sessionStorage.getItem("sidebar-scroll") || 0); } catch { /* sem storage */ }
+
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -150,12 +156,12 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
       className={cn(
         "relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150",
         isActive
-          ? "bg-white/20 text-white font-medium shadow-sm backdrop-blur-xs"
-          : "hover:bg-white/10 text-primary-foreground/80 hover:text-white"
+          ? "bg-primary-foreground/20 text-primary-foreground font-medium shadow-sm backdrop-blur-xs"
+          : "hover:bg-primary-foreground/10 text-primary-foreground/80 hover:text-primary-foreground"
       )}
     >
       {isActive && (
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-white rounded-r-full" />
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-primary-foreground rounded-r-full" />
       )}
       <item.icon className="h-5 w-5 shrink-0" />
       {!collapsed && (
@@ -184,7 +190,7 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
 }
 
 function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
-  if (collapsed) return <div className="my-2 mx-3 border-t border-white/10" />;
+  if (collapsed) return <div className="my-2 mx-3 border-t border-primary-foreground/10" />;
   return (
     <div className="px-3 py-2 mt-3 first:mt-0">
       <span className="text-[10px] font-bold text-primary-foreground/50 uppercase tracking-widest select-none">
@@ -282,8 +288,9 @@ export function AppSidebar() {
   useEffect(() => {
     if (initialScrollDone.current || !navRef.current) return;
     initialScrollDone.current = true;
+    if (savedNavScroll > 0) return; // já existe uma posição salva: mantém onde o usuário deixou
     requestAnimationFrame(() => {
-      const active = navRef.current?.querySelector('a[class*="bg-white/20"]');
+      const active = navRef.current?.querySelector('a[class*="bg-primary-foreground/20"]');
       if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     });
   }, []);
@@ -294,17 +301,17 @@ export function AppSidebar() {
         style={{ width: collapsed ? 72 : 264 }}
         className={cn(
           "flex flex-col h-full bg-linear-to-b from-primary to-primary-dark text-primary-foreground",
-          "backdrop-blur-xl border-r border-white/10 transition-[width] duration-200"
+          "backdrop-blur-xl border-r border-primary-foreground/10 transition-[width] duration-200"
         )}
       >
         {/* Header */}
-        <div className="p-4 flex items-center justify-between border-b border-white/10">
+        <div className="p-4 flex items-center justify-between border-b border-primary-foreground/10">
           {!collapsed && (
             <div className="flex items-center gap-3 min-w-0">
               {branding.logo_url ? (
                 <img src={branding.logo_url} alt={branding.name} className="w-8 h-8 rounded-lg object-contain shrink-0" />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-xs shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-primary-foreground/20 flex items-center justify-center backdrop-blur-xs shrink-0">
                   <Zap className="w-5 h-5" />
                 </div>
               )}
@@ -316,21 +323,43 @@ export function AppSidebar() {
               </div>
             </div>
           )}
-          <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="hover:bg-white/10 text-primary-foreground shrink-0">
+          <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="hover:bg-primary-foreground/10 text-primary-foreground shrink-0">
             <ChevronLeft className={cn("h-4 w-4 transition-transform duration-200", collapsed && "rotate-180")} />
           </Button>
         </div>
 
         {/* Profile quick link */}
         {!collapsed && (
-          <NavLink to="/profile" className="mx-2 mt-2 flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/10 transition-colors">
+          <NavLink to="/profile" className="mx-2 mt-2 flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-primary-foreground/10 transition-colors">
             <UserCog className="h-4 w-4 text-primary-foreground/60" />
             <span className="text-xs text-primary-foreground/70 truncate">Meu Perfil</span>
           </NavLink>
         )}
 
         {/* Navigation */}
-        <nav ref={navRef} className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
+        <nav
+          ref={(el) => {
+            navRef.current = el;
+            if (el && el.dataset.restored !== "1") {
+              el.dataset.restored = "1";
+              // os itens do menu chegam aos poucos (permissões): reaplica a posição até a lista crescer
+              const target = savedNavScroll;
+              el.dataset.restoring = "1";
+              el.scrollTop = target;
+              const obs = new MutationObserver(() => { el.scrollTop = target; });
+              obs.observe(el, { childList: true, subtree: true });
+              const stop = () => { obs.disconnect(); delete el.dataset.restoring; };
+              setTimeout(stop, 1500);
+              el.addEventListener("wheel", stop, { once: true, passive: true });
+              el.addEventListener("touchstart", stop, { once: true, passive: true });
+            }
+          }}
+          onScroll={(e) => {
+            if (e.currentTarget.dataset.restoring === "1") return;
+            savedNavScroll = e.currentTarget.scrollTop;
+            try { sessionStorage.setItem("sidebar-scroll", String(savedNavScroll)); } catch { /* sem storage */ }
+          }}
+          className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
           {/* Main nav items with section headers */}
           {(() => {
             let currentSection = "";
@@ -368,10 +397,10 @@ export function AppSidebar() {
         </nav>
 
         {/* Footer */}
-        <div className="p-2 border-t border-white/10 space-y-1">
+        <div className="p-2 border-t border-primary-foreground/10 space-y-1">
           {!collapsed && (
             <div className="px-2 py-1">
-              <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-white/10 hover:text-white" />
+              <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground" />
             </div>
           )}
           <div className={cn("flex items-center gap-2", collapsed ? "justify-center" : "px-2")}>
@@ -382,14 +411,14 @@ export function AppSidebar() {
           {collapsed ? (
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white">
+                <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-center px-2 hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
                   <Keyboard className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">{t('navigation.shortcuts')}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white">
+            <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-start hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
               <Keyboard className="h-5 w-5 shrink-0" />
               <span className="ml-3">{t('navigation.shortcuts')}</span>
             </Button>
@@ -398,14 +427,14 @@ export function AppSidebar() {
           {collapsed ? (
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-center px-2 hover:bg-white/10 text-primary-foreground hover:text-white">
+                <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-center px-2 hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
                   <LogOut className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">{t('navigation.logout')}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-start hover:bg-white/10 text-primary-foreground hover:text-white">
+            <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-start hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
               <LogOut className="h-5 w-5 shrink-0" />
               <span className="ml-3">{isSigningOut ? "Saindo..." : t('navigation.logout')}</span>
             </Button>
@@ -442,7 +471,7 @@ export function AppSidebar() {
           <div className="relative h-full">
             <Button
               variant="ghost" size="icon" onClick={() => setMobileOpen(false)}
-              className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-white/10"
+              className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-primary-foreground/10"
             >
               <X className="h-5 w-5" />
             </Button>

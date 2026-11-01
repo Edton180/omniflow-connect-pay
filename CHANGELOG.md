@@ -2,6 +2,33 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.5.0] - 2026-11-01
+
+### Adicionado
+- Vários números da Evolution Go por empresa: a opção **WhatsApp (Evolution Go)** voltou à lista de
+  tipos em **Canais → Novo canal**; instâncias com o mesmo nome ganham um sufixo.
+- Painel da Evolution Go com login automático para o super admin (`/evolution-go/painel`), por um
+  proxy que injeta a chave global no servidor.
+- Figurinhas: aba **Figurinhas** no seletor de emoji; envio por `/send/sticker` (Evolution Go),
+  `/send-sticker` (Z-API), `type: sticker` (WhatsApp oficial) e `sendSticker` (Telegram).
+- **Apagar para mim** (só no OmniFlow) ao lado de **Apagar para todos**; responder mensagem citada
+  no chat principal.
+- Sincronizar contatos da agenda dos números Evolution Go e Z-API (`contacts-sync`).
+- Agente de atualização (`scripts/atualizador.sh`): os botões de atualizar o sistema e a Evolution Go
+  funcionam em VPS e Docker. O instalador já deixa o agente rodando.
+- Favicon e ícones próprios do OmniFlow.
+
+### Corrigido
+- Botões e selos invisíveis: a cor do texto agora acompanha a cor do tema (texto escuro sobre cores
+  claras), as cores do tema são reaplicadas ao trocar entre claro e escuro, e selos de prioridade,
+  filas e etapas usam texto legível.
+- Seletor de empresa da importação de contatos sumia no modo escuro.
+- Menu lateral: mantém a posição ao trocar de tela (não volta mais ao topo) e o texto acompanha a cor
+  do tema.
+- Celular, tablet e TV: no celular, Atendimentos mostra a lista ou a conversa (com botão de voltar);
+  botões dos cabeçalhos e grupos de botões quebram linha em vez de sair da tela; em telas muito
+  grandes o texto fica maior.
+
 ## [12.4.2] - 2026-11-01
 
 ### Adicionado

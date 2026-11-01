@@ -168,7 +168,7 @@ export default function SuperAdminInvoices() {
       <div className="p-8 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-white shadow-glow">
+            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow">
               <FileText className="w-6 h-6" />
             </div>
             <div>

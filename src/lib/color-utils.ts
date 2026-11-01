@@ -102,3 +102,9 @@ export const getReadableForeground = (hex?: string | null, fallback = DEFAULT_HE
 
   return luminance > 0.62 ? "hsl(240 10% 4%)" : "hsl(0 0% 100%)";
 };
+/** Cor do texto (formato "h s% l%" das variáveis CSS) legível sobre a cor de fundo informada. */
+export const readableForegroundHsl = (hex?: string | null, fallback = DEFAULT_HEX) => {
+  const { r, g, b } = hexToRgb(hex, fallback);
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.62 ? "240 10% 4%" : "0 0% 100%";
+};

@@ -99,8 +99,12 @@ class TelegramDriver extends Driver implements \App\Services\Channels\MessageAct
             'image' => ['sendPhoto', 'photo'],
             'video' => ['sendVideo', 'video'],
             'audio' => ['sendAudio', 'audio'],
+            'sticker' => ['sendSticker', 'sticker'],
             default => ['sendDocument', 'document'],
         };
+        if ($mediaType === 'sticker') {
+            $caption = null; // figurinha não tem legenda
+        }
         if (in_array(strtolower(pathinfo((string) parse_url($mediaUrl, PHP_URL_PATH), PATHINFO_EXTENSION)), ['ogg', 'oga', 'opus'], true)) {
             [$method, $field] = ['sendVoice', 'voice'];
         }

@@ -18,6 +18,7 @@ use Throwable;
  *  {action: capabilities, ticketId}              → o que o canal do ticket permite
  *  {action: react, messageId, emoji}             → reage (emoji vazio remove)
  *  {action: delete, messageId}                   → apaga para todos (só mensagens do atendente)
+ *  {action: delete_local, messageId}             → apaga para mim: some só do OmniFlow (qualquer mensagem)
  *  {action: edit, messageId, text}               → edita o texto (só mensagens do atendente)
  * Webchat e conversas sem canal externo fazem a ação só no OmniFlow.
  */
@@ -39,7 +40,7 @@ class MessageAction extends ServerFunction
 
             return ['success' => true] + $this->capabilities($ticket);
         }
-        if (! in_array($action, ['react', 'delete', 'edit'], true)) {
+        if (! in_array($action, ['react', 'delete', 'delete_local', 'edit'], true)) {
             $this->fail('Ação inválida.');
         }
 
@@ -52,6 +53,16 @@ class MessageAction extends ServerFunction
             $this->fail('Esta mensagem já foi apagada.');
         }
         $mine = empty($message['is_from_contact']);
+        if ($action === 'delete_local') {
+            // "Apagar para mim": nada é enviado ao canal; o cliente continua vendo a mensagem
+            $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);
+            $db->update('messages', $message['id'], [
+                'deleted_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+                'payload' => array_merge($payload, ['deleted_scope' => 'me', 'deleted_by' => $viewer->id]),
+            ]);
+
+            return ['success' => true, 'message' => $db->find('messages', $message['id'])];
+        }
         if (in_array($action, ['delete', 'edit'], true) && ! $mine) {
             $this->fail('Só é possível apagar ou editar mensagens enviadas pelo atendimento.');
         }
@@ -88,7 +99,7 @@ class MessageAction extends ServerFunction
         $now = now()->utc()->format('Y-m-d H:i:s.u');
         $update = match ($action) {
             'react' => ['payload' => array_merge($payload, ['agent_reaction' => $emoji ?: null])],
-            'delete' => ['deleted_at' => $now],
+            'delete' => ['deleted_at' => $now, 'payload' => array_merge($payload, ['deleted_scope' => 'all', 'deleted_by' => $viewer->id])],
             'edit' => ['content' => $text, 'payload' => array_merge($payload, ['edited_at' => $now, 'original_content' => $payload['original_content'] ?? $message['content']])],
         };
         $db->update('messages', $message['id'], $update);

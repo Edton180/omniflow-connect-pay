@@ -86,13 +86,16 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
               </div>
             </>
           )}
-          {(canEdit || canDelete) && <DropdownMenuSeparator />}
+          <DropdownMenuSeparator />
           {canEdit && <DropdownMenuItem onClick={() => { setText(message.content || ""); setEditing(true); }}><Pencil className="h-4 w-4 mr-2" />Editar</DropdownMenuItem>}
           {canDelete && (
             <DropdownMenuItem className="text-destructive" onClick={() => confirm("Apagar esta mensagem para todos?") && run({ action: "delete" }, "Mensagem apagada.")}>
               <Trash2 className="h-4 w-4 mr-2" />Apagar para todos
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem onClick={() => confirm("Apagar esta mensagem só no sistema? O cliente continua vendo.") && run({ action: "delete_local" }, "Mensagem apagada para você.")}>
+            <Trash2 className="h-4 w-4 mr-2" />Apagar para mim
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={editing} onOpenChange={setEditing}>

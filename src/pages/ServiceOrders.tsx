@@ -587,7 +587,7 @@ export default function ServiceOrders() {
             )}
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => handleNewOrder("sale")} disabled={!currentCashRegister} className="gap-1">
               <Plus className="h-4 w-4" /> Nova Venda
             </Button>

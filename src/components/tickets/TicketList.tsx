@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getReadableForeground } from "@/lib/color-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +136,7 @@ export const TicketList = () => {
   const getPriorityBadge = (priority: string) => {
     const colors: Record<string, string> = {
       low: "bg-blue-500",
-      medium: "bg-yellow-500",
+      medium: "bg-yellow-500 text-yellow-950",
       high: "bg-red-500",
     };
 
@@ -317,7 +318,7 @@ export const TicketList = () => {
               className="gradient-card hover-scale"
             >
               <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div 
                     className="space-y-1 flex-1 cursor-pointer"
                     onClick={() => navigate(`/tickets/${ticket.id}`)}
@@ -383,7 +384,7 @@ export const TicketList = () => {
                           className="flex items-center gap-1"
                           style={{ 
                             backgroundColor: ticket.queue.color,
-                            color: '#ffffff'
+                            color: getReadableForeground(ticket.queue.color)
                           }}
                         >
                           {ticket.queue.name}

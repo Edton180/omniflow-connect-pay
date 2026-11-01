@@ -248,6 +248,9 @@ Conferidos no código-fonte oficial da versão fixada. A referência completa es
 | `POST /instance/reconnect`, `/instance/disconnect`, `DELETE /instance/logout` | instância | Ações de conexão |
 | `PUT /instance/{id}/advanced-settings` | instância | Grupos, status, ligações, sempre online |
 | `POST /send/text`, `POST /send/media` | instância | Envio de texto, imagem, vídeo, áudio e documento |
+| `POST /send/sticker` | instância | Figurinha (URL http; a Evolution Go converte para WebP) |
+| `POST /message/delete` | instância | Apagar para todos |
+| `GET /user/contacts` | instância | Sincronizar contatos da agenda |
 | `POST /user/check`, `/message/markread` | instância | Validação de número e leitura |
 
 ## Atualização
@@ -276,6 +279,8 @@ Para atualizar o OmniFlow inteiro, Evolution Go incluída:
 ```bash
 cd /opt/omniflow && git pull && sudo bash instalar.sh
 ```
+
+Pelo painel: **Super admin → Evolution Go → Atualizar a Evolution Go** (o agente `scripts/atualizador.sh` roda o mesmo `update`).
 
 Para atualizar a documentação oficial versionada aqui: `bash scripts/evolution-go-sync-docs.sh`.
 
