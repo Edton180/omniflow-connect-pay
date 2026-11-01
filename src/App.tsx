@@ -70,6 +70,10 @@ import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminAIConfig from "./pages/SuperAdminAIConfig";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
 import SystemUpdate from "./pages/SystemUpdate";
+import Tasks from "./pages/Tasks";
+import HelpCenterAdmin from "./pages/HelpCenterAdmin";
+import PublicHelpCenter from "./pages/PublicHelpCenter";
+import { TaskReminders } from "@/hooks/useTaskReminders";
 import SuperAdminEvolutionGo from "./pages/SuperAdminEvolutionGo";
 import SuperAdminDomains from "./pages/SuperAdminDomains";
 import ServiceOrders from "./pages/ServiceOrders";
@@ -105,6 +109,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <CommandPalette />
+          <TaskReminders />
           <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Index />} />
@@ -169,6 +174,10 @@ const App = () => (
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
+            <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
+            <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
+            <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
+            <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
             <Route path="/fiscal-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><FiscalReports /></AuthGuard>} />

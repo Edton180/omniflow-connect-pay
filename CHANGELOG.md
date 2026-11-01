@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.2.0] - 2026-11-01
+
+### Adicionado
+- **Tarefas** (menu Ferramentas): retornos e pendências com prazo, prioridade, responsável e contato;
+  abas Abertas, Atrasadas e Concluídas; filtro por atendente; lembrete na hora do prazo (aviso na tela
+  e notificação do navegador).
+- Cartão **Tarefas** na lateral da conversa, com criação rápida ligada ao contato e ao atendimento.
+- **Central de ajuda** (Administração): artigos com categorias, rascunho/publicado e visualização;
+  página pública `/ajuda/<empresa>` com busca, artigos relacionados e contagem de visualizações.
+- A busca de Contatos aceita `?q=` no endereço (links das tarefas abrem o contato filtrado).
+
 ## [12.1.0] - 2026-11-01
 
 ### Adicionado

@@ -18,10 +18,10 @@ seletor do topo das telas.
   [Produtos](#produtos) · [Ordens de serviço e PDV](#ordens-de-serviço-e-pdv) ·
   [Contas a receber](#contas-a-receber)
 - **Ferramentas:** [Disparo em massa](#disparo-em-massa) · [Mensagens agendadas](#mensagens-agendadas) ·
-  [Modelos do WhatsApp](#modelos-do-whatsapp) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
+  [Modelos do WhatsApp](#modelos-do-whatsapp) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
   [Central de suporte](#central-de-suporte)
 - **Empresa:** [Configurações da empresa](#configurações-da-empresa) · [Departamentos](#departamentos) ·
-  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia)
+  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Central de ajuda](#central-de-ajuda)
 - **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
   [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
 - **Relatórios:** [Relatórios de agentes](#relatórios-de-agentes) · [Analytics](#analytics) ·
@@ -212,6 +212,23 @@ Atendimentos. As abas mostram as próximas, as enviadas e as que falharam, com o
 **Para que serve:** criar e consultar os modelos aprovados pela Meta (WhatsApp oficial) e pela Twilio,
 usados para iniciar conversas fora da janela de 24 horas.
 
+### Tarefas
+
+![Tarefas](../screenshots/barra-lateral/tarefas.png)
+
+**Para que serve:** retornos e pendências da equipe ("ligar para o cliente amanhã às 10h").
+
+- **Nova tarefa:** título, descrição, prazo, prioridade (baixa, média, alta), responsável e contato.
+- **Abas:** Abertas, Atrasadas (com o número de atrasadas) e Concluídas. As abertas aparecem agrupadas
+  em Atrasadas, Hoje, Próximas e Sem prazo.
+- **Filtro:** Minhas tarefas, Todas ou de um atendente (Todas e por atendente só para administradores
+  e supervisores). A busca procura no título, na descrição e no contato.
+- **Concluir:** clique no círculo ao lado da tarefa; clicar de novo reabre.
+- **Lembrete:** na hora do prazo o responsável recebe um aviso no canto da tela (e uma notificação do
+  navegador, se tiver permitido), com o botão **Ver**. Mudar o prazo faz o lembrete valer de novo.
+- **Na conversa:** o cartão **Tarefas** na lateral do atendimento mostra as tarefas abertas do contato
+  e cria uma nova já ligada à conversa e ao contato ("Retornar para ...").
+
 ### Agenda
 
 ![Agenda](../screenshots/barra-lateral/agenda.png)
@@ -229,6 +246,25 @@ usados para iniciar conversas fora da janela de 24 horas.
 ![Central de suporte](../screenshots/barra-lateral/central-de-suporte.png)
 
 **Para que serve:** a empresa fala com o administrador do sistema; tutoriais e perguntas frequentes.
+
+### Central de ajuda
+
+![Central de ajuda](../screenshots/empresa/central-de-ajuda.png)
+
+**Para que serve:** perguntas frequentes e tutoriais da empresa para os clientes dela, numa página
+pública. Menu **Administração › Central de ajuda** (administrador da empresa).
+
+- **Página pública:** ative a chave, defina o título e use **Copiar** ou **Abrir** para pegar o
+  endereço (`/ajuda/<empresa>`). Desativada, a página responde "não encontrada".
+- **Artigos:** título, endereço (gerado do título), categoria, ordem, resumo e texto. O texto aceita
+  formatação simples: `## Título`, `**negrito**`, `*itálico*`, listas com `-` ou `1.`, links
+  `[texto](https://...)`, imagens `![](https://...)` e citações com `>`. A aba **Visualizar** mostra
+  como vai ficar. Código HTML é exibido como texto, nunca executado.
+- **Publicado:** só artigos publicados aparecem na página pública; rascunhos ficam só aqui.
+- **Na página pública:** busca, artigos agrupados por categoria, artigos relacionados, contagem de
+  visualizações e o botão para falar no WhatsApp da empresa (quando cadastrado).
+
+![Central de ajuda pública](../screenshots/publico/central-de-ajuda.png)
 
 ---
 

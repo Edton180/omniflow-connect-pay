@@ -319,6 +319,8 @@ export const en = {
     auditLogs: 'Audit Logs',
     backup: 'Backup/Restore',
     systemUpdate: "Updates",
+    tasks: "Tasks",
+    helpCenter: "Help center",
     theme: 'Theme',
     shortcuts: 'Shortcuts',
     serviceOrders: 'Service Orders',

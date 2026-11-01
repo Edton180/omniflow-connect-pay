@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
+  { titleKey: "navigation.tasks", href: "/tasks", icon: ListChecks, section: "ferramentas" },
   { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays, section: "ferramentas" },
   { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.support", href: "/support", icon: HelpCircle, section: "ferramentas" },
@@ -71,6 +72,7 @@ const adminSections = [
       { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
       { titleKey: "navigation.departments", href: "/departments", icon: Building, roles: ["tenant_admin"] },
+      { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {

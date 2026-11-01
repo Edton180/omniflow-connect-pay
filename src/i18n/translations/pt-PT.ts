@@ -211,6 +211,8 @@ export const ptPT = {
     auditLogs: 'Logs de Auditoria',
     backup: 'Backup/Restauro',
     systemUpdate: "Atualização",
+    tasks: "Tarefas",
+    helpCenter: "Centro de ajuda",
     theme: 'Tema',
     shortcuts: 'Atalhos',
     serviceOrders: 'Ordens de Serviço',
