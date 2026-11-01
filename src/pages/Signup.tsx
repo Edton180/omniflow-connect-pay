@@ -33,7 +33,7 @@ const signupSchema = z.object({
   city: z.string().min(2, "Cidade é obrigatória").max(100, "Cidade muito longa"),
   state: z.string().length(2, "Estado deve ter 2 caracteres (UF)"),
   zipCode: z.string().min(8, "CEP é obrigatório"),
-  planId: z.string().min(1, "Selecione um plano"),
+  planId: z.string().optional(),
 });
 
 const Signup = () => {
@@ -65,14 +65,9 @@ const Signup = () => {
 
   const loadPlans = async () => {
     try {
-      const { data, error } = await db
-        .from("plans")
-        .select("*")
-        .eq("is_active", true)
-        .order("price");
-
+      const { data, error } = await db.functions.invoke("public-plans");
       if (error) throw error;
-      setPlans(data || []);
+      setPlans(data?.plans || []);
     } catch (error: any) {
       console.error("Error loading plans:", error);
     }
@@ -104,52 +99,38 @@ const Signup = () => {
 
       // Validate input
       const validatedData = signupSchema.parse(sanitizedData);
+      if (plans.length && !validatedData.planId) {
+        setErrors({ planId: "Selecione um plano" });
+        return;
+      }
 
-      // Create auth user
+      // Conta + empresa (em período de teste) criadas juntas no servidor
       const { data: authData, error: authError } = await signUp(
         validatedData.email,
         validatedData.password,
-        validatedData.fullName
-      );
-
-      if (authError) throw authError;
-
-      // Create tenant with additional info
-      const { data: tenant, error: tenantError } = await db
-        .from("tenants")
-        .insert({
-          name: validatedData.companyName,
-          slug: validatedData.companyName.toLowerCase().replace(/\s+/g, "-"),
+        validatedData.fullName,
+        {
+          company_name: validatedData.companyName,
           cnpj_cpf: validatedData.cnpjCpf,
           address: validatedData.address,
           city: validatedData.city,
           state: validatedData.state,
           zip_code: validatedData.zipCode,
-          plan_id: validatedData.planId,
-          subscription_status: "trial",
-          is_active: true,
-        })
-        .select()
-        .single();
+          plan_id: validatedData.planId || null,
+        },
+      );
 
-      if (tenantError) throw tenantError;
+      if (authError) throw authError;
 
-      // Assign user to tenant as admin
-      if (authData.user && tenant) {
-        await db.from("user_roles").insert({
-          user_id: authData.user.id,
-          tenant_id: tenant.id,
-          role: "tenant_admin",
-        });
-
-        await db.from("profiles").update({
-          tenant_id: tenant.id,
-        }).eq("id", authData.user.id);
+      if ((authData as any)?.verification_required) {
+        toast({ title: "Confirme seu e-mail", description: (authData as any).message });
+        navigate("/auth");
+        return;
       }
 
       toast({
         title: "Cadastro realizado!",
-        description: "Sua conta foi criada com sucesso.",
+        description: "Sua empresa foi criada em período de teste.",
       });
       navigate("/dashboard");
     } catch (error) {
@@ -308,7 +289,7 @@ const Signup = () => {
               <div className="space-y-4 pt-4 border-t">
                 <h3 className="font-semibold text-sm">Escolha seu Plano</h3>
                 <div className="space-y-2">
-                  <Label htmlFor="planId">Plano *</Label>
+                  <Label htmlFor="planId">Plano{plans.length ? " *" : ""}</Label>
                   <Select value={formData.planId} onValueChange={(value) => handleChange("planId", value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione um plano" />
@@ -321,6 +302,7 @@ const Signup = () => {
                       ))}
                     </SelectContent>
                   </Select>
+                  {!plans.length && <p className="text-sm text-muted-foreground">Você começa no período de teste e escolhe o plano depois, em Faturas.</p>}
                   {errors.planId && <p className="text-sm text-destructive">{errors.planId}</p>}
                 </div>
               </div>

@@ -22,7 +22,10 @@ class FilesController extends Controller
         abort_unless(in_array($bucket, MediaStorage::BUCKETS, true), 404);
         abort_if(str_contains($path, '..'), 404);
         if (in_array($bucket, self::PRIVATE_BUCKETS, true)) {
+            // Comprovantes: só o administrador do sistema e quem é da empresa dona do arquivo
             abort_unless(auth()->check(), 403);
+            $viewer = \App\Data\Viewer::current();
+            abort_unless($viewer->isSuperAdmin || in_array(explode('/', $path)[0], $viewer->tenantIds, true), 403);
         }
         $relative = $bucket.'/'.$path;
         $disk = MediaStorage::disk();

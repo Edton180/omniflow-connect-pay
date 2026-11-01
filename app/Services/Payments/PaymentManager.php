@@ -173,7 +173,7 @@ class PaymentManager
         if (! $tenant) {
             throw new PaymentException('Empresa da fatura não encontrada.');
         }
-        $adminId = DB::table('user_roles')->where('tenant_id', $tenant->id)->where('role', 'admin')->orderBy('created_at')->value('user_id')
+        $adminId = DB::table('user_roles')->where('tenant_id', $tenant->id)->whereIn('role', ['tenant_admin', 'admin'])->orderBy('created_at')->value('user_id')
             ?? DB::table('user_roles')->where('tenant_id', $tenant->id)->orderBy('created_at')->value('user_id');
         $email = $adminId ? DB::table('users')->where('id', $adminId)->value('email') : null;
         if (! $email) {
@@ -293,7 +293,18 @@ class PaymentManager
     {
         $db = Store::system();
         $sub = $inv->subscription_id ? DB::table('subscriptions')->where('id', $inv->subscription_id)->first() : null;
-        $period = GatewayConfig::decode($inv->metadata)['billing_period'] ?? null;
+        $meta = GatewayConfig::decode($inv->metadata);
+        $period = $meta['billing_period'] ?? null;
+        // Fatura avulsa de um plano (criada pelo Super Admin): passa a valer como assinatura desse plano
+        $metaPlan = ! $sub && ! empty($meta['plan_id']) ? DB::table('plans')->where('id', $meta['plan_id'])->first() : null;
+        if ($metaPlan) {
+            $sub = DB::table('subscriptions')->where('tenant_id', $inv->tenant_id)->where('plan_id', $metaPlan->id)->orderByDesc('created_at')->first();
+            if (! $sub) {
+                $subId = $db->insert('subscriptions', ['tenant_id' => $inv->tenant_id, 'plan_id' => $metaPlan->id, 'status' => 'active', 'started_at' => now()->utc()->format('Y-m-d H:i:s.u'), 'payment_gateway' => $meta['gateway'] ?? 'manual'])['id'];
+                $sub = DB::table('subscriptions')->where('id', $subId)->first();
+            }
+            DB::table('invoices')->where('id', $inv->id)->update(['subscription_id' => $sub->id]);
+        }
         if ($sub) {
             $period = $period ?? DB::table('plans')->where('id', $sub->plan_id)->value('billing_period');
         }
@@ -310,6 +321,13 @@ class PaymentManager
         }
         if ($sub) {
             $tenant['plan_id'] = $sub->plan_id;
+            // Limites do plano valem para a empresa
+            $plan = DB::table('plans')->where('id', $sub->plan_id)->first(['max_users', 'max_tickets']);
+            foreach (['max_users', 'max_tickets'] as $col) {
+                if ($plan && $plan->{$col} !== null) {
+                    $tenant[$col] = (int) $plan->{$col};
+                }
+            }
         }
         $db->update('tenants', $inv->tenant_id, $tenant);
     }

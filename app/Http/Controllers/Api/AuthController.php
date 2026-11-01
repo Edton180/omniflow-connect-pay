@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Accounts;
 use App\Support\AuthUser;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,9 +65,17 @@ class AuthController extends Controller
         if (! $user->is_active) {
             return DataController::error('Esta conta está desativada. Fale com o administrador.', 403, 'user_banned');
         }
+        $isSuper = DB::table('user_roles')->where('user_id', $user->id)->where('role', 'super_admin')->exists();
+        if (! $isSuper && Settings::get('maintenance_mode')) {
+            return DataController::error((string) Settings::get('maintenance_message'), 503, 'maintenance');
+        }
+        if (! $isSuper && ! $user->email_verified_at && Settings::get('require_email_verification')) {
+            return DataController::error('Confirme seu e-mail pelo link que enviamos antes de entrar.', 403, 'email_not_verified');
+        }
 
         RateLimiter::clear($key);
-        Auth::login($user, true);
+        // Com tempo de sessão definido, a sessão termina após o tempo sem uso (sem "lembrar login")
+        Auth::login($user, (int) Settings::get('session_timeout') === 0);
         $request->session()->regenerate();
         $user->forceFill(['last_sign_in_at' => now()])->save();
         Audit::log('auth.login', ['email' => $email], 'auth', $user->id, self::tenantOf($user->id), $user->id);
@@ -84,6 +93,138 @@ class AuthController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * Esqueci minha senha: envia o link de redefinição por e-mail. A resposta é sempre a mesma,
+     * exista ou não a conta, para não revelar quais e-mails estão cadastrados.
+     */
+    public function forgot(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
+        $email = mb_strtolower(trim($data['email']));
+        $user = User::where('email', $email)->first();
+        if ($user && $user->is_active) {
+            try {
+                \Illuminate\Support\Facades\Password::broker()->sendResetLink(['email' => $email]);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return DataController::error('Não foi possível enviar o e-mail agora. Confira o e-mail de saída em Configurações do sistema ou fale com o administrador.', 503, 'mail_failed');
+            }
+            Audit::log('auth.password_reset_requested', ['email' => $email], 'auth', $user->id, self::tenantOf($user->id), $user->id);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Se o e-mail estiver cadastrado, você vai receber o link para criar uma nova senha.']);
+    }
+
+    /** Nova senha pelo link recebido por e-mail. */
+    public function reset(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'max:190'],
+        ]);
+        $data['email'] = mb_strtolower(trim($data['email']));
+        $status = \Illuminate\Support\Facades\Password::broker()->reset(
+            ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password'], 'password_confirmation' => $data['password']],
+            function (User $user, string $password) {
+                $user->forceFill(['password' => Hash::make($password), 'remember_token' => \Illuminate\Support\Str::random(60)])->save();
+                // encerra as outras sessões abertas com a senha antiga
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+                }
+                Audit::log('auth.password_reset', [], 'auth', $user->id, self::tenantOf($user->id), $user->id);
+            }
+        );
+        if ($status !== \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+            return DataController::error('Link inválido ou vencido. Peça um novo em "Esqueci minha senha".', 400, 'invalid_token');
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Senha alterada. Entre com a nova senha.']);
+    }
+
+    /** Link de confirmação do e-mail (assinado, vale 3 dias). */
+    public function verify(Request $request, string $id, string $hash): \Illuminate\Http\RedirectResponse
+    {
+        $user = User::find($id);
+        if (! $request->hasValidSignature() || ! $user || ! hash_equals(sha1($user->email), $hash)) {
+            return redirect('/auth?verified=invalid');
+        }
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            Audit::log('auth.email_verified', [], 'auth', $user->id, self::tenantOf($user->id), $user->id);
+        }
+
+        return redirect('/auth?verified=1');
+    }
+
+    /** Reenvia o link de confirmação (tela de login). */
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
+        $user = User::where('email', mb_strtolower(trim($data['email'])))->first();
+        if ($user && $user->is_active && ! $user->email_verified_at) {
+            $this->sendVerification($user);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Se a conta existir e ainda não estiver confirmada, enviamos um novo link.']);
+    }
+
+    /** Empresa do cadastro público: em teste pelos dias definidos em Configurações do sistema. */
+    private function createCompany(User $user, array $data): void
+    {
+        $now = now();
+        $slug = Str::slug($data['company_name']) ?: 'empresa';
+        if (DB::table('tenants')->where('slug', $slug)->exists()) {
+            $slug .= '-'.Str::lower(Str::random(4));
+        }
+        $planId = ! empty($data['plan_id']) && DB::table('plans')->where('id', $data['plan_id'])->where('is_active', true)->whereNull('tenant_id')->exists() ? $data['plan_id'] : null;
+        $plan = $planId ? DB::table('plans')->where('id', $planId)->first(['max_users', 'max_tickets']) : null;
+        $digits = fn ($v) => ($v = preg_replace('/\D/', '', (string) $v)) !== '' ? $v : null;
+        $tenant = array_filter([
+            'id' => \App\Data\Schema::newId(),
+            'name' => trim($data['company_name']),
+            'slug' => $slug,
+            'cnpj_cpf' => $digits($data['cnpj_cpf'] ?? null),
+            'whatsapp' => $digits($data['phone'] ?? null),
+            'address' => $data['address'] ?? null,
+            'city' => $data['city'] ?? null,
+            'state' => isset($data['state']) ? mb_strtoupper($data['state']) : null,
+            'zip_code' => $digits($data['zip_code'] ?? null),
+            'plan_id' => $planId,
+            'max_users' => $plan->max_users ?? null,
+            'max_tickets' => $plan->max_tickets ?? null,
+            'subscription_status' => 'trial',
+            'is_active' => true,
+            'expiry_date' => $now->copy()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u'),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], fn ($v, $k) => $v !== null && \App\Data\Schema::hasColumn('tenants', $k), ARRAY_FILTER_USE_BOTH);
+        DB::table('tenants')->insert($tenant);
+        DB::table('profiles')->where('id', $user->id)->update(['tenant_id' => $tenant['id'], 'updated_at' => $now]);
+        DB::table('user_roles')->insertOrIgnore([
+            'id' => \App\Data\Schema::newId(), 'user_id' => $user->id, 'tenant_id' => $tenant['id'], 'role' => 'tenant_admin', 'created_at' => $now,
+        ]);
+        Audit::log('tenant.signup', ['name' => $tenant['name']], 'tenants', $tenant['id'], $tenant['id'], $user->id);
+    }
+
+    private function sendVerification(User $user): bool
+    {
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('auth.verify', now()->addDays(3), ['id' => $user->id, 'hash' => sha1($user->email)]);
+        try {
+            \Illuminate\Support\Facades\Mail::raw(
+                "Olá!\n\nConfirme seu e-mail para começar a usar o ".config('app.name').":\n\n{$url}\n\nO link vale por 3 dias. Se não foi você, ignore este e-mail.",
+                fn ($m) => $m->to($user->email)->subject('Confirme seu e-mail - '.config('app.name'))
+            );
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
     /** Cadastro público (tela de criar conta). */
     public function signup(Request $request): JsonResponse
     {
@@ -91,14 +232,50 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'max:190'],
             'password' => ['required', 'string', 'min:8', 'max:200'],
             'full_name' => ['nullable', 'string', 'max:190'],
+            // Cadastro completo (tela Criar conta): a empresa nasce junto, em período de teste
+            'company_name' => ['nullable', 'string', 'max:190'],
+            'cnpj_cpf' => ['nullable', 'string', 'max:20'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'address' => ['nullable', 'string', 'max:200'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'state' => ['nullable', 'string', 'max:2'],
+            'zip_code' => ['nullable', 'string', 'max:10'],
+            'plan_id' => ['nullable', 'uuid'],
         ]);
+        $first = ! DB::table('user_roles')->where('role', 'super_admin')->exists();
+        if (! $first && ! Settings::get('allow_signups')) {
+            return DataController::error('O cadastro de novas contas está fechado. Fale com o administrador.', 403, 'signup_disabled');
+        }
+        if (! $first && Settings::get('maintenance_mode')) {
+            return DataController::error((string) Settings::get('maintenance_message'), 503, 'maintenance');
+        }
         $key = 'signup:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
             return DataController::error('Muitos cadastros seguidos. Tente mais tarde.', 429, 'too_many_requests');
         }
         RateLimiter::hit($key, 3600);
 
-        $result = Accounts::register($data['email'], $data['password'], $data['full_name'] ?? null);
+        $result = DB::transaction(function () use ($data, $first) {
+            $result = Accounts::register($data['email'], $data['password'], $data['full_name'] ?? null);
+            if (! $first && ! empty($data['company_name'])) {
+                $this->createCompany($result['user'], $data);
+            }
+
+            return $result;
+        });
+        if (! $result['is_super_admin'] && Settings::get('require_email_verification')) {
+            $result['user']->forceFill(['email_verified_at' => null])->save();
+            $sent = $this->sendVerification($result['user']);
+
+            return response()->json([
+                'success' => true,
+                'verification_required' => true,
+                'user_id' => $result['user']->id,
+                'message' => $sent ? 'Conta criada. Enviamos um link para o seu e-mail: confirme para entrar.' : 'Conta criada, mas o e-mail de confirmação não pôde ser enviado. Fale com o administrador.',
+                'user' => null,
+                'session' => null,
+            ]);
+        }
         Auth::login($result['user'], true);
         $request->session()->regenerate();
         $result['user']->forceFill(['last_sign_in_at' => now()])->save();

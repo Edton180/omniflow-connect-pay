@@ -379,7 +379,7 @@ export const ptPT = {
     monthly: 'Mensal',
     yearly: 'Anual',
     maxUsers: 'Limite de utilizadores',
-    maxTickets: 'Limite de tickets',
+    maxTickets: 'Atendimentos por mês',
     unlimited: 'Ilimitado',
     features: 'Funcionalidades',
     featuresPlaceholder: 'Ex: Suporte prioritário, Relatórios avançados',

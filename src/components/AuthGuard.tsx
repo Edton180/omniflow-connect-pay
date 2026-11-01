@@ -13,6 +13,7 @@ interface AuthGuardProps {
 // Pages that should bypass all auth checks
 const PUBLIC_PATHS = [
   '/auth',
+  '/reset-password',
   '/signup',
   '/force-logout',
   '/emergency-reset',
@@ -23,9 +24,12 @@ const PUBLIC_PATHS = [
   '/'
 ];
 
-// Cache for subscription checks (avoid repeated DB calls)
+// Situação da assinatura da empresa (confirmada no servidor), guardada por 1 minuto
 const subscriptionCheckCache = new Map<string, { valid: boolean; timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 60 * 1000;
+
+/** Esquece a situação guardada (depois de pagar a fatura). */
+export const clearSubscriptionCache = () => subscriptionCheckCache.clear();
 
 export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: AuthGuardProps) => {
   const { user, roles, loading, isSuperAdmin: userIsSuperAdmin, effectiveTenantId } = useAuth();
@@ -68,20 +72,13 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
       }
 
       try {
-        const { data: tenant } = await db
-          .from('tenants')
-          .select('subscription_status, expiry_date')
-          .eq('id', tenantId)
-          .maybeSingle();
-
-        if (tenant) {
-          const isExpired = tenant.subscription_status === 'expired' || tenant.subscription_status === 'past_due' ||
-            (tenant.expiry_date && new Date(tenant.expiry_date) < new Date());
-          subscriptionCheckCache.set(cacheKey, { valid: !isExpired, timestamp: Date.now() });
-          if (isExpired) navigate('/payment-required', { replace: true });
+        const { data } = await db.functions.invoke('billing-status', { body: { tenant_id: tenantId } });
+        if (data && typeof data.blocked === 'boolean') {
+          subscriptionCheckCache.set(cacheKey, { valid: !data.blocked, timestamp: Date.now() });
+          if (data.blocked) navigate('/payment-required', { replace: true });
         }
       } catch {
-        // Silently fail subscription check
+        // Sem resposta: o servidor continua barrando o acesso (402) se a empresa estiver vencida
       }
     };
 

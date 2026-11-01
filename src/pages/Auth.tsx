@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,10 +25,48 @@ const Auth = () => {
   const { signIn, signUp, user } = useAuth();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const [params] = useSearchParams();
+  const [allowSignups, setAllowSignups] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [unverified, setUnverified] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState<string | null>(null);
+
+  useEffect(() => {
+    db.functions.invoke("app-settings").then(({ data }) => {
+      if (data?.success) {
+        setAllowSignups(data.allow_signups !== false);
+        if (data.maintenance_mode) setNotice(data.maintenance_message || "Sistema em manutenção.");
+      }
+    });
+    const v = params.get("verified");
+    if (v === "1") toast({ title: "E-mail confirmado", description: "Agora é só entrar com seu e-mail e senha." });
+    if (v === "invalid") toast({ title: "Link inválido ou vencido", description: "Entre com seu e-mail para receber um novo link.", variant: "destructive" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sendForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const { data, error } = await db.auth.resetPasswordForEmail(forgotEmail.trim());
+    setLoading(false);
+    if (error) {
+      toast({ title: "Não foi possível enviar", description: error.message, variant: "destructive" });
+      return;
+    }
+    setForgotSent(data?.message || "Se o e-mail estiver cadastrado, você vai receber o link.");
+  };
+
+  const resend = async () => {
+    const { data, error } = await db.auth.resendVerification(email.trim());
+    if (error) toast({ title: "Não foi possível reenviar", description: error.message, variant: "destructive" });
+    else toast({ title: "Link reenviado", description: data?.message });
+  };
 
   const authSchema = z.object({
     email: z.string().email(t('auth.invalidEmail')).min(1, t('auth.emailRequired')),
-    password: z.string().min(6, t('auth.passwordMin')),
+    password: z.string().min(1, t('auth.passwordMin')),
     fullName: z.string().min(2, t('auth.nameMin')).optional(),
   });
 
@@ -43,9 +83,15 @@ const Auth = () => {
 
     try {
       const validatedData = authSchema.parse({ email, password, fullName });
+      if (validatedData.password.length < 8) {
+        setErrors({ password: "A senha precisa ter pelo menos 8 caracteres." });
+        return;
+      }
 
-      const { error } = await signUp(validatedData.email, validatedData.password, validatedData.fullName || "");
-      
+      const { data: signData, error } = await signUp(validatedData.email, validatedData.password, validatedData.fullName || "", {
+        company_name: `Empresa de ${validatedData.fullName || validatedData.email.split("@")[0]}`,
+      });
+
       if (error) {
         if (error.message.includes("already registered")) {
           toast({
@@ -59,6 +105,8 @@ const Auth = () => {
             variant: "destructive",
           });
         }
+      } else if ((signData as any)?.verification_required) {
+        toast({ title: "Confirme seu e-mail", description: (signData as any).message });
       } else {
         toast({
           title: t('auth.accountCreated'),
@@ -91,6 +139,7 @@ const Auth = () => {
 
       const { error } = await signIn(validatedData.email, validatedData.password);
       
+      setUnverified((error as any)?.code === "email_not_verified");
       if (error) {
         if (error.message.includes("Invalid login credentials")) {
           toast({
@@ -150,10 +199,13 @@ const Auth = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {notice && (
+              <p className="mb-4 rounded-md bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{notice}</p>
+            )}
             <Tabs defaultValue="signin" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsList className={`grid w-full ${allowSignups ? "grid-cols-2" : "grid-cols-1"} mb-6`}>
                 <TabsTrigger value="signin">{t('auth.login')}</TabsTrigger>
-                <TabsTrigger value="signup">{t('auth.createAccount')}</TabsTrigger>
+                {allowSignups && <TabsTrigger value="signup">{t('auth.createAccount')}</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="signin">
@@ -193,6 +245,18 @@ const Auth = () => {
                   >
                     {loading ? t('auth.signingIn') : t('auth.signIn')}
                   </Button>
+                  {unverified && (
+                    <Button type="button" variant="outline" className="w-full" onClick={resend}>
+                      Reenviar link de confirmação
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    className="w-full text-sm text-primary hover:underline"
+                    onClick={() => { setForgotEmail(email); setForgotSent(null); setForgotOpen(true); }}
+                  >
+                    Esqueci minha senha
+                  </button>
                 </form>
               </TabsContent>
 
@@ -253,7 +317,7 @@ const Auth = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                       />
                       {errors.password && (
                         <p className="text-sm text-destructive">{errors.password}</p>
@@ -275,6 +339,29 @@ const Auth = () => {
         </Card>
         <AuthorCredit className="mt-4 text-center" />
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Esqueci minha senha</DialogTitle>
+            <DialogDescription>Informe o e-mail da sua conta. Enviamos um link para criar uma nova senha.</DialogDescription>
+          </DialogHeader>
+          {forgotSent ? (
+            <div className="space-y-4">
+              <p className="text-sm">{forgotSent}</p>
+              <Button className="w-full" onClick={() => setForgotOpen(false)}>Fechar</Button>
+            </div>
+          ) : (
+            <form onSubmit={sendForgot} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="forgot-email">{t('auth.email')}</Label>
+                <Input id="forgot-email" type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}>Enviar link</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

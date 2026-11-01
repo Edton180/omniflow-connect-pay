@@ -79,6 +79,7 @@ export const CreateInvoiceDialog = ({ open, onOpenChange, onSuccess }: CreateInv
         due_date: formData.due_date,
         status: "pending",
         description: `Fatura Manual - ${plan.name}`,
+        metadata: { manual: true, plan_id: plan.id, plan_name: plan.name, billing_period: plan.billing_period },
       });
 
       if (error) throw error;

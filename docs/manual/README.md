@@ -292,6 +292,25 @@ horário de atendimento e módulos ativos.
 **Para que serve:** as faturas do plano da empresa, com pagamento por Pix, boleto ou cartão, ou envio de
 comprovante quando o pagamento é manual.
 
+### Assinatura vencida
+
+| Administrador da empresa | Funcionário |
+|---|---|
+| ![Assinatura vencida, admin](../screenshots/empresa/assinatura-vencida-admin.png) | ![Assinatura vencida, funcionário](../screenshots/empresa/assinatura-vencida-funcionario.png) |
+
+**Como funciona:**
+
+- Alguns dias antes do vencimento (5, por padrão) o sistema gera sozinho a fatura de renovação do plano.
+- Passado o vencimento (mais a tolerância, se houver) sem pagamento, o administrador e os funcionários
+  da empresa deixam de acessar as telas. Ao entrar, veem só a tela de pagamento.
+- **Os canais não são desconectados.** WhatsApp, Instagram, Telegram e os demais continuam recebendo
+  mensagens, que ficam gravadas. Ao pagar, tudo volta como estava, sem ler QR Code de novo.
+- O administrador paga ali mesmo (Pix, boleto, cartão ou comprovante). Sem plano definido, ele escolhe
+  o plano e a fatura é gerada na hora. O funcionário vê um aviso para falar com o administrador.
+- O comprovante enviado aparece como "em análise" até o Super Admin aprovar. O pagamento confirmado
+  libera o acesso de toda a equipe na hora.
+- Os prazos ficam em **Configurações do sistema > Geral > Sistema**.
+
 ### Chatbot com IA
 
 ![Chatbot com IA](../screenshots/barra-lateral/chatbot-com-ia.png)
@@ -421,6 +440,15 @@ Itens do super admin.
   Cryptomus ou manual) com as chaves criptografadas no banco.
 - **Faturas e comprovantes:** cobranças das empresas; o comprovante do pagamento manual é aprovado
   aqui e a assinatura renova sozinha.
+
+### Configurações do sistema
+
+![Configurações do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)
+
+- **Geral:** modo manutenção, dias de teste das empresas novas, dias antes do vencimento para gerar a
+  fatura de renovação e tolerância após o vencimento.
+- **Autenticação:** cadastro pelo site, confirmação de e-mail e tempo de sessão.
+- Tudo é gravado no servidor e vale para todas as empresas.
 
 ### Marca branca, página inicial e temas
 

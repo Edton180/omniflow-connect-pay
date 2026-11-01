@@ -88,6 +88,12 @@ class Hooks
                 $row['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($row['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $row['api_key_encrypted'] = null;
                 break;
+            case 'channels':
+                self::checkChannelLimit($row, $viewer);
+                break;
+            case 'tickets':
+                self::checkTicketLimit($row, $viewer);
+                break;
             case 'messages':
                 if (! isset($row['status']) || $row['status'] === null) {
                     $row['status'] = ! empty($row['is_from_contact']) ? 'received' : 'sent';
@@ -305,6 +311,36 @@ class Hooks
         }
 
         return $row;
+    }
+
+    /** Canais (conexões) contratados no plano da empresa: features.num_connections. */
+    private static function checkChannelLimit(array $row, Viewer $viewer): void
+    {
+        if ($viewer->isSuperAdmin || empty($row['tenant_id'])) {
+            return;
+        }
+        $planId = DB::table('tenants')->where('id', $row['tenant_id'])->value('plan_id');
+        $features = $planId ? json_decode((string) DB::table('plans')->where('id', $planId)->value('features'), true) : null;
+        $limit = (int) ($features['num_connections'] ?? 0);
+        if ($limit > 0 && DB::table('channels')->where('tenant_id', $row['tenant_id'])->count() >= $limit) {
+            throw new DataException("Limite de {$limit} canais do plano atingido. Fale com o suporte para ampliar o plano.", 403);
+        }
+    }
+
+    /**
+     * Atendimentos abertos pela equipe no mês (tenants.max_tickets, vindo do plano). As conversas que
+     * chegam pelos canais nunca são barradas: o cliente não pode ficar sem resposta.
+     */
+    private static function checkTicketLimit(array $row, Viewer $viewer): void
+    {
+        if ($viewer->isSuperAdmin || empty($row['tenant_id'])) {
+            return;
+        }
+        $limit = (int) DB::table('tenants')->where('id', $row['tenant_id'])->value('max_tickets');
+        $since = now()->utc()->startOfMonth()->format('Y-m-d H:i:s.u');
+        if ($limit > 0 && DB::table('tickets')->where('tenant_id', $row['tenant_id'])->where('created_at', '>=', $since)->count() >= $limit) {
+            throw new DataException("Limite de {$limit} atendimentos por mês do plano atingido. As conversas dos clientes continuam chegando normalmente.", 403);
+        }
     }
 
     private static function validateSupportChatMode(array $row): void

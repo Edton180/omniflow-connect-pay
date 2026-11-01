@@ -53,8 +53,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         description: plan.description || "",
         price: plan.price?.toString() || "",
         billing_period: plan.billing_period || "monthly",
-        max_users: plan.max_users?.toString() || "",
-        max_tickets: plan.max_tickets?.toString() || "",
+        max_users: (plan.max_users ?? plan.features?.user_limit)?.toString() || "",
+        max_tickets: (plan.max_tickets ?? plan.features?.ticket_limit)?.toString() || "",
         num_connections: plan.features?.num_connections?.toString() || "",
         user_limit: plan.features?.user_limit?.toString() || "",
         ticket_limit: plan.features?.ticket_limit?.toString() || "",
@@ -97,8 +97,6 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_tickets: formData.max_tickets ? parseInt(formData.max_tickets) : null,
         features: {
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
-          user_limit: formData.user_limit ? parseInt(formData.user_limit) : null,
-          ticket_limit: formData.ticket_limit ? parseInt(formData.ticket_limit) : null,
           modules: Object.keys(modules).length > 0 ? modules : null,
         },
         currency: "BRL",
@@ -226,7 +224,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
 
             <div className="border-t pt-4">
               <h4 className="font-medium mb-3">{t('plans.additionalLimits')}</h4>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="space-y-2">
                   <Label>{t('plans.numConnections')}</Label>
                   <Input
@@ -234,24 +232,6 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
                     value={formData.num_connections}
                     onChange={(e) => setFormData({ ...formData, num_connections: e.target.value })}
                     placeholder="Ex: 5"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('plans.userLimit')}</Label>
-                  <Input
-                    type="number"
-                    value={formData.user_limit}
-                    onChange={(e) => setFormData({ ...formData, user_limit: e.target.value })}
-                    placeholder="Ex: 10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('plans.ticketLimit')}</Label>
-                  <Input
-                    type="number"
-                    value={formData.ticket_limit}
-                    onChange={(e) => setFormData({ ...formData, ticket_limit: e.target.value })}
-                    placeholder="Ex: 100"
                   />
                 </div>
               </div>

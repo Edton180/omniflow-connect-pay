@@ -78,6 +78,13 @@ async function request(
     if (res.status === 401) {
       authEvents.notifyUnauthenticated();
     }
+    if (res.status === 503 && json?.error?.code === "maintenance" && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("omniflow:maintenance", { detail: json.error.message }));
+    }
+    if (res.status === 402 && json?.error?.code === "payment_required" && typeof window !== "undefined") {
+      // Assinatura da empresa vencida: leva para a tela de pagamento
+      window.dispatchEvent(new CustomEvent("omniflow:payment-required", { detail: json.error.message }));
+    }
     return { status: res.status, ok: res.ok, json };
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
@@ -385,8 +392,29 @@ const auth = {
       body: { email, password, full_name: options?.data?.full_name },
     });
     if (!ok) return authResult({ user: null, session: null }, toError(status, json));
+    if (json?.verification_required) {
+      return authResult({ user: null, session: null, verification_required: true, message: json.message }, null);
+    }
     authEvents.emit("SIGNED_IN", json.session);
     return authResult({ user: json.user, session: json.session }, null);
+  },
+
+  /** Esqueci minha senha: envia o link por e-mail. */
+  async resetPasswordForEmail(email: string) {
+    const { ok, status, json } = await request("/auth/forgot", { body: { email } });
+    return { data: ok ? json : null, error: ok ? null : toError(status, json) };
+  },
+
+  /** Nova senha pelo link recebido. */
+  async resetPassword(body: { email: string; token: string; password: string }) {
+    const { ok, status, json } = await request("/auth/reset", { body });
+    return { data: ok ? json : null, error: ok ? null : toError(status, json) };
+  },
+
+  /** Reenvia o link de confirmação do e-mail. */
+  async resendVerification(email: string) {
+    const { ok, status, json } = await request("/auth/resend-verification", { body: { email } });
+    return { data: ok ? json : null, error: ok ? null : toError(status, json) };
   },
 
   async signOut(_options?: { scope?: string }) {

@@ -123,7 +123,7 @@ export function InvoiceCheckoutDialog({ invoiceId, open, onOpenChange, onPaid }:
         <DialogHeader>
           <DialogTitle>{paid ? "Pagamento confirmado" : "Pagar fatura"}</DialogTitle>
           <DialogDescription>
-            {paid ? "Obrigado! Sua assinatura já foi renovada." : "Escolha como prefere pagar. A confirmação é automática."}
+            {paid ? "Obrigado! Sua assinatura já foi renovada." : "Escolha como prefere pagar. Pix, boleto e cartão são confirmados automaticamente; o pagamento com comprovante é aprovado pela equipe."}
           </DialogDescription>
         </DialogHeader>
 

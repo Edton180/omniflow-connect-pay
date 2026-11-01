@@ -21,7 +21,11 @@ interface Invoice {
   description: string | null;
   subscription_id: string | null;
   created_at: string;
+  proof_file_url?: string | null;
+  metadata?: Record<string, any> | null;
 }
+
+const PAYABLE = ["pending", "overdue"];
 
 export function InvoicesContent() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -112,8 +116,8 @@ export function InvoicesContent() {
   };
 
   const getStatusBadge = (status: string, dueDate: string) => {
-    const isOverdue = new Date(dueDate) < new Date() && status === "pending";
-    
+    const isOverdue = status === "overdue" || (new Date(dueDate) < new Date() && status === "pending");
+
     if (isOverdue) {
       return <Badge variant="destructive">Vencida</Badge>;
     }
@@ -172,7 +176,9 @@ export function InvoicesContent() {
       ) : (
         <div className="grid gap-4">
           {invoices.map((invoice) => {
-            const isOverdue = new Date(invoice.due_date) < new Date() && invoice.status === "pending";
+            const isOverdue = invoice.status === "overdue" || (new Date(invoice.due_date) < new Date() && invoice.status === "pending");
+            const inReview = PAYABLE.includes(invoice.status) && !!invoice.proof_file_url;
+            const rejected = PAYABLE.includes(invoice.status) && !invoice.proof_file_url && invoice.metadata?.proof_rejected_at;
             const daysUntilDue = getDaysUntilDue(invoice.due_date);
             const isDueSoon = daysUntilDue <= 3 && daysUntilDue >= 0 && invoice.status === "pending";
             
@@ -241,7 +247,23 @@ export function InvoicesContent() {
                     </div>
                   )}
 
-                  {invoice.status === "pending" && (
+                  {inReview && (
+                    <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 bg-blue-500/10 p-3 rounded-lg">
+                      <AlertCircle className="h-4 w-4" />
+                      <p className="text-sm font-semibold">Comprovante enviado e em análise. Você será avisado quando for aprovado.</p>
+                    </div>
+                  )}
+
+                  {rejected && (
+                    <div className="flex items-center gap-2 text-destructive bg-destructive/10 p-3 rounded-lg">
+                      <AlertCircle className="h-4 w-4" />
+                      <p className="text-sm font-semibold">
+                        Comprovante recusado{invoice.metadata?.proof_rejection_reason ? `: ${invoice.metadata.proof_rejection_reason}` : ""}. Envie outro comprovante.
+                      </p>
+                    </div>
+                  )}
+
+                  {PAYABLE.includes(invoice.status) && !inReview && (
                     <div className="flex gap-2">
                       <Button
                         onClick={() => setPayInvoiceId(invoice.id)}

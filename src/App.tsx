@@ -14,6 +14,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Suspense, lazy } from "react";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
+import { MaintenanceNotice } from "./components/MaintenanceNotice";
+import { PaymentRequiredListener } from "./components/PaymentRequiredListener";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import Tickets from "./pages/Tickets";
@@ -110,10 +113,13 @@ const App = () => (
         <BrowserRouter>
           <CommandPalette />
           <TaskReminders />
+          <MaintenanceNotice />
+          <PaymentRequiredListener />
           <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/setup" element={<SetupWizard />} />
             <Route path="/force-logout" element={<ForceLogout />} />

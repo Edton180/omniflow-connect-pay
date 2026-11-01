@@ -31,5 +31,5 @@ Route::get('/evolution-go/license/callback', [EvolutionGoServerController::class
 
 // Qualquer outra rota é uma tela da interface React
 Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!api/|build/|files/|install|manual|up$).*$')
+    ->where('any', '^(?!api/|build/|files/|install$|manual(/|$)|up$).*$')
     ->name('spa');

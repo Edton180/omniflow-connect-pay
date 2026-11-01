@@ -24,6 +24,35 @@ export const ALL_MODULES = [
 
 export type ModuleKey = (typeof ALL_MODULES)[number]["key"];
 
+/** Tela → módulo do plano (o menu esconde e a tela mostra o aviso quando o plano não inclui). */
+export const PATH_FEATURE: Record<string, ModuleKey> = {
+  "/crm": "crm",
+  "/sales-funnel": "sales_funnel",
+  "/service-orders": "service_orders",
+  "/products": "products",
+  "/calendar": "calendar",
+  "/internal-chat": "internal_chat",
+  "/broadcast": "broadcast",
+  "/scheduled-messages": "broadcast",
+  "/chatbot-settings": "chatbot",
+  "/advanced-analytics": "analytics",
+  "/queues": "queues",
+  "/channels": "channels",
+  "/evaluation-ranking": "evaluations",
+  "/evaluation-dashboard": "evaluations",
+  "/webchat-setup": "webchat",
+  "/n8n-integration": "n8n",
+  "/webhook-config": "n8n",
+  "/contacts": "contacts",
+  "/tickets": "tickets",
+  "/ticket-kanban": "tickets",
+};
+
+export function featureForPath(pathname: string): ModuleKey | null {
+  const hit = Object.keys(PATH_FEATURE).filter((p) => pathname === p || pathname.startsWith(p + "/")).sort((a, b) => b.length - a.length)[0];
+  return hit ? PATH_FEATURE[hit] : null;
+}
+
 interface FeatureAccessState {
   hasFeature: (key: ModuleKey) => boolean;
   loading: boolean;

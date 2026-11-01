@@ -52,7 +52,7 @@ export default function ManualPaymentProofs() {
             name
           )
         `)
-        .eq("status", "pending_verification")
+        .in("status", ["pending", "overdue", "pending_verification"])
         .not("proof_file_url", "is", null)
         .order("proof_submitted_at", { ascending: false });
 

@@ -24,9 +24,32 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Tempo de sessão sem uso (Configurações do sistema › Autenticação)
+        if (! $this->app->runningInConsole() && Installation::isComplete()) {
+            $minutes = (int) \App\Support\Settings::get('session_timeout');
+            if ($minutes > 0) {
+                config(['session.lifetime' => $minutes]);
+            }
+        }
+
         // Durante uma atualização a fila só espera (os webhooks continuam sendo recebidos e guardados);
         // quando termina, volta a processar com o código novo.
         \Illuminate\Support\Facades\Queue::looping(fn () => ! \App\Services\System\UpdateService::updating());
+
+        // E-mail de redefinição de senha: leva para a tela /reset-password da interface
+        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($user, string $token) {
+            $url = rtrim((string) config('app.url'), '/').'/reset-password?token='.urlencode($token).'&email='.urlencode($user->email);
+            $minutes = (int) config('auth.passwords.users.expire', 60);
+
+            return (new \Illuminate\Notifications\Messages\MailMessage)
+                ->subject('Redefinir sua senha - '.config('app.name'))
+                ->greeting('Olá!')
+                ->line('Recebemos um pedido para criar uma nova senha para a sua conta.')
+                ->action('Criar nova senha', $url)
+                ->line("O link vale por {$minutes} minutos.")
+                ->line('Se não foi você, ignore este e-mail: sua senha continua a mesma.')
+                ->salutation('Equipe '.config('app.name'));
+        });
 
         // Webhooks: limite alto por origem (picos de mensagens são normais)
         RateLimiter::for('api-data', fn (Request $request) => Limit::perMinute(900)->by($request->user()?->id ?: $request->ip()));

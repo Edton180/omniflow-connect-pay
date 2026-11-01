@@ -33,6 +33,8 @@ class FunctionsController extends Controller
         'server-info' => Functions\ServerInfo::class,
         'system-domain' => Functions\SystemDomain::class,
         'app-settings' => Functions\AppSettings::class,
+        'system-settings' => Functions\SystemSettings::class,
+        'public-plans' => Functions\PublicPlans::class,
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,
         'api-tokens' => Functions\ApiTokens::class,
@@ -79,6 +81,7 @@ class FunctionsController extends Controller
         'manual-payment-webhook' => Functions\PaymentFunctions::class,
         'test-gateway' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
+        'billing-status' => Functions\BillingStatus::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

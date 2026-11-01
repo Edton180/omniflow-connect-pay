@@ -169,13 +169,12 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
             admin_name: formData.admin_name,
             admin_email: formData.admin_email,
             admin_password: formData.admin_password,
+            whatsapp: formData.whatsapp || null,
+            expiry_date: formData.expiry_date ? new Date(formData.expiry_date).toISOString() : null,
           },
         });
 
-        console.log('Edge function response:', data, error);
-
         if (error) {
-          console.error('Edge function error:', error);
           throw new Error(data?.error || error.message || 'Erro ao criar empresa');
         }
 
@@ -346,9 +345,9 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
                     type="password"
                     value={formData.admin_password}
                     onChange={(e) => setFormData({ ...formData, admin_password: e.target.value })}
-                    placeholder="Senha (mínimo 6 caracteres)"
+                    placeholder="Senha (mínimo 8 caracteres)"
                     required={!tenant}
-                    minLength={6}
+                    minLength={8}
                   />
                 </div>
               </div>
