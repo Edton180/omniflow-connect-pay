@@ -2,6 +2,32 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.3.0] - 2026-11-01
+
+### Adicionado
+- **Empresa vencida sem pagamento:** o administrador e os funcionários perdem só o acesso às telas
+  (o servidor responde 402); canais, webhooks e robôs continuam funcionando e as mensagens continuam
+  chegando. Ao entrar, o admin vê a fatura e paga ali mesmo; o funcionário vê um aviso para falar com
+  o administrador. O pagamento confirmado libera a equipe na hora.
+- Rotina `billing:check` (de hora em hora): gera a fatura de renovação antes do vencimento, marca
+  faturas vencidas e bloqueia as empresas vencidas, sem desconectar canais.
+- Função `billing-status` e escolha de plano na tela de pagamento quando a empresa não tem plano.
+- Configurações do sistema: dias antes do vencimento para gerar a fatura e tolerância após o vencimento.
+- Login: "Esqueci minha senha", redefinição por e-mail, confirmação de e-mail e reenvio.
+- Configurações do sistema gravadas no servidor (cadastro pelo site, confirmação de e-mail, tempo de
+  sessão, modo manutenção com mensagem, dias de teste).
+- Limites do plano aplicados: número de canais e atendimentos por mês; telas de módulos fora do plano
+  ficam bloqueadas.
+
+### Corrigido
+- Cadastro de empresa pelo site (a empresa agora é criada no servidor com período de teste).
+- `/manual-payment-proof` caía em 404.
+- Comprovantes manuais não apareciam para o Super Admin; agora ficam em pasta privada (só a empresa e o
+  Super Admin abrem).
+- Fatura de plano paga não aplicava o plano nem os limites na empresa.
+- Fatura vencida não mostrava o botão "Pagar"; comprovante em análise e motivo da recusa aparecem.
+- Criar empresa ignorava WhatsApp e vencimento; senha mínima unificada em 8 caracteres.
+
 ## [12.2.0] - 2026-11-01
 
 ### Adicionado

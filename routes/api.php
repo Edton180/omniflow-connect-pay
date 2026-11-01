@@ -21,6 +21,7 @@ use App\Http\Controllers\Webhooks\N8nController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Webhooks\WebchatController;
 use App\Http\Middleware\MaintenanceMode;
+use App\Http\Middleware\SubscriptionGate;
 use Illuminate\Support\Facades\Route;
 
 // ------------------------------------------------------------------ webhooks
@@ -82,14 +83,18 @@ Route::middleware('web')->group(function () {
     Route::post('auth/reset', [AuthController::class, 'reset'])->middleware('throttle:10,1');
     Route::post('auth/resend-verification', [AuthController::class, 'resendVerification'])->middleware('throttle:5,1');
     Route::get('auth/verify/{id}/{hash}', [AuthController::class, 'verify'])->name('auth.verify');
-    Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class]);
+    Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
     Route::match(['get', 'post'], 'functions/{name}', FunctionsController::class)
-        ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class]);
+        ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
 });
 
 // ------------------------------------------------------------------ telas (login)
 Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
+});
+
+// Empresa vencida sem pagamento recebe 402 aqui (SubscriptionGate); os canais seguem conectados.
+Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+')->middleware(MaintenanceMode::class);
     Route::get('realtime', RealtimeController::class);
     Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');

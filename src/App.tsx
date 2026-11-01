@@ -16,6 +16,7 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import { MaintenanceNotice } from "./components/MaintenanceNotice";
+import { PaymentRequiredListener } from "./components/PaymentRequiredListener";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import Tickets from "./pages/Tickets";
@@ -113,6 +114,7 @@ const App = () => (
           <CommandPalette />
           <TaskReminders />
           <MaintenanceNotice />
+          <PaymentRequiredListener />
           <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Index />} />

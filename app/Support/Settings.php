@@ -26,6 +26,8 @@ class Settings
         'maintenance_message' => ['string', 'Estamos em manutenção. Voltamos em instantes.'],
         'show_system_reset' => ['bool', true],
         'trial_days' => ['int', 7],               // dias de teste para empresas novas sem vencimento
+        'grace_days' => ['int', 0],               // dias de tolerância após o vencimento antes de bloquear o acesso
+        'renewal_notice_days' => ['int', 5],      // a fatura de renovação é gerada estes dias antes do vencimento
         'default_language' => ['string', 'pt-BR'],
         'auto_detect_language' => ['bool', false],
         'available_languages' => ['array', []],

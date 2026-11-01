@@ -32,6 +32,8 @@ export default function Settings() {
     requireEmailVerification: false,
     sessionTimeout: 0,
     trialDays: 7,
+    graceDays: 0,
+    renewalNoticeDays: 5,
     webhookUrl: '',
     serverIp: '',
     showSystemReset: true,
@@ -55,7 +57,7 @@ export default function Settings() {
       // IP público e endereço dos webhooks vêm do próprio servidor
       const { data } = await db.functions.invoke('server-info');
       const webhookUrl = data?.webhook_base_url || `${window.location.origin}/api/webhooks`;
-      const serverIp = data?.public_ip || '';
+      const serverIp = data?.public_ip || (data ? 'Não identificado (o servidor não acessou a internet)' : '');
 
       const { data: sys } = await db.functions.invoke('system-settings', { body: { action: 'get' } });
       const v = sys?.settings || {};
@@ -69,6 +71,8 @@ export default function Settings() {
         requireEmailVerification: !!v.require_email_verification,
         sessionTimeout: Number(v.session_timeout ?? 0),
         trialDays: Number(v.trial_days ?? 7),
+        graceDays: Number(v.grace_days ?? 0),
+        renewalNoticeDays: Number(v.renewal_notice_days ?? 5),
         showSystemReset: v.show_system_reset !== false,
       }));
     } catch (error) {
@@ -118,6 +122,8 @@ export default function Settings() {
         require_email_verification: settings.requireEmailVerification,
         session_timeout: settings.sessionTimeout,
         trial_days: settings.trialDays,
+        grace_days: settings.graceDays,
+        renewal_notice_days: settings.renewalNoticeDays,
       });
       toast.success(t('settings.saved'));
     } catch (error: any) {
@@ -281,7 +287,7 @@ export default function Settings() {
                         variant="outline"
                         size="icon"
                         onClick={() => copyToClipboard(settings.serverIp)}
-                        disabled={!settings.serverIp}
+                        disabled={!/^[0-9a-f.:]+$/i.test(settings.serverIp)}
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
@@ -367,6 +373,34 @@ export default function Settings() {
                     onChange={(e) => setSettings({ ...settings, trialDays: Math.max(1, parseInt(e.target.value) || 7) })}
                   />
                   <p className="text-xs text-muted-foreground">Vale para o cadastro pelo site e para empresas criadas em período de teste sem data de vencimento.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="renewalNoticeDays">Gerar a fatura de renovação (dias antes do vencimento)</Label>
+                    <Input
+                      id="renewalNoticeDays"
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={settings.renewalNoticeDays}
+                      onChange={(e) => setSettings({ ...settings, renewalNoticeDays: Math.min(60, Math.max(0, parseInt(e.target.value) || 0)) })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="graceDays">Tolerância após o vencimento (dias)</Label>
+                    <Input
+                      id="graceDays"
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={settings.graceDays}
+                      onChange={(e) => setSettings({ ...settings, graceDays: Math.min(60, Math.max(0, parseInt(e.target.value) || 0)) })}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Passada a tolerância sem pagamento, o administrador e os funcionários da empresa só veem a tela de pagamento.
+                    Os canais continuam conectados e as mensagens continuam chegando.
+                  </p>
                 </div>
               </CardContent>
             </Card>

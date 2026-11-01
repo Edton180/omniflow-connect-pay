@@ -36,6 +36,9 @@ Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
 // Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
 Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);
 
+// Renovação das assinaturas: fatura antes do vencimento e bloqueio das telas de quem venceu (canais seguem conectados)
+Schedule::command('billing:check')->hourly()->withoutOverlapping(30);
+
 // Backup diário do banco (e semanal dos arquivos), mantendo os 7 últimos de cada tipo
 Schedule::command('omniflow:backup')->dailyAt('02:00')->withoutOverlapping(60);
 Schedule::command('omniflow:backup --completo')->weeklyOn(0, '03:00')->withoutOverlapping(120);

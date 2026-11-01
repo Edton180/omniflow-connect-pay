@@ -81,6 +81,10 @@ async function request(
     if (res.status === 503 && json?.error?.code === "maintenance" && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("omniflow:maintenance", { detail: json.error.message }));
     }
+    if (res.status === 402 && json?.error?.code === "payment_required" && typeof window !== "undefined") {
+      // Assinatura da empresa vencida: leva para a tela de pagamento
+      window.dispatchEvent(new CustomEvent("omniflow:payment-required", { detail: json.error.message }));
+    }
     return { status: res.status, ok: res.ok, json };
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;

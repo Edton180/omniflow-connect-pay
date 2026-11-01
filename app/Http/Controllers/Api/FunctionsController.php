@@ -81,6 +81,7 @@ class FunctionsController extends Controller
         'manual-payment-webhook' => Functions\PaymentFunctions::class,
         'test-gateway' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
+        'billing-status' => Functions\BillingStatus::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

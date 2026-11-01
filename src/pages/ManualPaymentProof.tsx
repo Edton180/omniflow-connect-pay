@@ -130,10 +130,10 @@ export default function ManualPaymentProof() {
       // Upload file to storage
       const fileExt = file.name.split('.').pop();
       const fileName = `${invoiceId}_${Date.now()}.${fileExt}`;
-      const filePath = `payment-proofs/${tenantIdForUpload}/${fileName}`;
+      const filePath = `${tenantIdForUpload}/${fileName}`;
 
       const { error: uploadError, data: uploadData } = await db.storage
-        .from('ticket-media')
+        .from('payment-proofs')
         .upload(filePath, file, {
           cacheControl: '3600',
           upsert: false
@@ -143,7 +143,7 @@ export default function ManualPaymentProof() {
 
       // Get public URL
       const { data: urlData } = db.storage
-        .from('ticket-media')
+        .from('payment-proofs')
         .getPublicUrl(filePath);
 
       // Send to webhook

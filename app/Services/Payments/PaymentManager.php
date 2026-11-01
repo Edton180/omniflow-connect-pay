@@ -173,7 +173,7 @@ class PaymentManager
         if (! $tenant) {
             throw new PaymentException('Empresa da fatura não encontrada.');
         }
-        $adminId = DB::table('user_roles')->where('tenant_id', $tenant->id)->where('role', 'admin')->orderBy('created_at')->value('user_id')
+        $adminId = DB::table('user_roles')->where('tenant_id', $tenant->id)->whereIn('role', ['tenant_admin', 'admin'])->orderBy('created_at')->value('user_id')
             ?? DB::table('user_roles')->where('tenant_id', $tenant->id)->orderBy('created_at')->value('user_id');
         $email = $adminId ? DB::table('users')->where('id', $adminId)->value('email') : null;
         if (! $email) {
