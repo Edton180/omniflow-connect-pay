@@ -36,6 +36,8 @@ class FunctionsController extends Controller
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,
         'api-tokens' => Functions\ApiTokens::class,
+        'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
+        'pdv' => Functions\Pdv::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,
@@ -47,7 +49,6 @@ class FunctionsController extends Controller
         'send-email-message' => Functions\ChannelSend::class,
         'send-twilio-message' => Functions\ChannelSend::class,
         'send-zapi-message' => Functions\ChannelSend::class,
-        'send-evolution-message' => Functions\ChannelSend::class,
         'test-channel' => Functions\ChannelTools::class,
         'channel-webhook' => Functions\ChannelTools::class,
         'delete-telegram-message' => Functions\DeleteTelegramMessage::class,

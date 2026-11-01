@@ -105,7 +105,7 @@ seletor do topo das telas.
 |---|---|
 | WhatsApp (Evolution Go) | QR Code ou código de pareamento, direto na tela |
 | WhatsApp oficial (Cloud API) | ID do número e token da Meta; o endereço do webhook aparece no canal |
-| Evolution API, Z-API, Twilio | Dados de acesso do provedor; o webhook é cadastrado sozinho |
+| Z-API, Twilio | Dados de acesso do provedor; o webhook é cadastrado sozinho |
 | Telegram | Token do @BotFather; o webhook é cadastrado sozinho |
 | Facebook Messenger e Instagram Direct | ID da página e token de acesso da página |
 | E-mail | IMAP para receber e SMTP para enviar |

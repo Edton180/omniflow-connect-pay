@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
  * Envio direto por um canal (teste de mensagem, ações da conversa, disparos):
  * send-waba-message, send-telegram-message, send-telegram-media,
  * send-facebook-message, send-instagram-message, send-email-message,
- * send-twilio-message, send-zapi-message, send-evolution-message.
+ * send-twilio-message, send-zapi-message.
  *
  * Corpo: channelId (ou ticketId), destinatário (to | chatId | recipientId |
  * phone), message, mediaUrl, mediaType, type (action, location, poll, buttons,
@@ -36,7 +36,6 @@ class ChannelSend extends ServerFunction
         'send-email-message' => ['email'],
         'send-twilio-message' => ['twilio', 'twilio_sms'],
         'send-zapi-message' => ['zapi'],
-        'send-evolution-message' => ['evolution'],
         'send-channel-message' => null,
     ];
 

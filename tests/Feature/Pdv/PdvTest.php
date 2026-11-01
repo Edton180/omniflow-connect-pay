@@ -1,0 +1,211 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace Tests\Feature\Pdv;
+
+use App\Data\Schema;
+use App\Data\Store;
+use App\Data\Viewer;
+use App\Services\Pdv\FiscalService;
+use App\Services\Pdv\PdvService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+/** PDV pelo servidor, NFC-e (Focus NFe) e eventos para n8n/webhooks de saída. */
+class PdvTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $tenant;
+
+    private string $store;
+
+    private string $product;
+
+    private Viewer $admin;
+
+    private PdvService $pdv;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['queue.default' => 'sync']);
+        $this->tenant = Schema::newId();
+        DB::table('tenants')->insert(['id' => $this->tenant, 'name' => 'Loja', 'slug' => 'loja-'.substr($this->tenant, 0, 6), 'created_at' => now(), 'updated_at' => now()]);
+        $this->store = Schema::newId();
+        DB::table('stores')->insert(['id' => $this->store, 'tenant_id' => $this->tenant, 'name' => 'Matriz', 'is_active' => true]);
+        $this->product = Schema::newId();
+        DB::table('products')->insert(['id' => $this->product, 'tenant_id' => $this->tenant, 'name' => 'Camiseta', 'unit_price' => 15, 'stock_quantity' => 10, 'is_active' => true, 'ncm' => '6109.10.00', 'sku' => 'CAM1']);
+        $this->admin = $this->person();
+        $this->admin->isSuperAdmin = true;
+        $this->pdv = app(PdvService::class);
+    }
+
+    private function person(): Viewer
+    {
+        $v = new Viewer;
+        $v->id = Schema::newId();
+        $v->tenantIds = [$this->tenant];
+        DB::table('users')->insert(['id' => $v->id, 'name' => 'Op', 'email' => $v->id.'@t.dev', 'password' => 'x']);
+        DB::table('profiles')->insert(['id' => $v->id, 'tenant_id' => $this->tenant, 'full_name' => 'Operador']);
+
+        return $v;
+    }
+
+    private function operator(array $perms): Viewer
+    {
+        $v = $this->person();
+        DB::table('pdv_permissions')->insert(['id' => Schema::newId(), 'user_id' => $v->id, 'tenant_id' => $this->tenant] + $perms);
+
+        return $v;
+    }
+
+    private function sale(array $payments, int $qty = 3, float $discount = 0, ?Viewer $v = null, array $extra = []): array
+    {
+        return $this->pdv->saveSale($v ?? $this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store, 'discount' => $discount,
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => $qty, 'unit_price' => 15]],
+            'payments' => $payments,
+        ] + $extra);
+    }
+
+    public function test_venda_baixa_estoque_da_troco_e_fecha_caixa_so_com_dinheiro(): void
+    {
+        $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 100);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 50]], extra: ['cash_register_id' => $reg['id']]);
+        $this->assertSame('paid', $sale['payment_status']);
+        $this->assertSame(45.0, (float) $sale['payment_details'][0]['amount']);
+        $this->assertSame(5.0, (float) $sale['payment_details'][0]['change']);
+        $this->assertEquals(7, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $this->assertSame(1, (int) $sale['order_number']);
+
+        $this->sale([['method' => 'credit_card', 'amount' => 30, 'installments' => 2]], 2, extra: ['cash_register_id' => $reg['id']]);
+        $this->pdv->movement($this->admin, $reg['id'], 'withdrawal', 20, 'Troco do banco');
+        $s = $this->pdv->summary($reg['id']);
+        $this->assertSame(75.0, (float) $s['sales_total']);
+        $this->assertSame(125.0, $s['expected_cash']); // 100 + 45 em dinheiro - 20 de sangria; cartão fica fora
+        $this->assertSame(30.0, (float) $s['by_method']['credit_card']);
+
+        $closed = $this->pdv->closeRegister($this->admin, $reg['id'], 120, null);
+        $this->assertEquals(-5, DB::table('cash_registers')->where('id', $reg['id'])->value('difference'));
+        $this->assertSame('closed', $closed['register']['status']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->sale([['method' => 'cash', 'amount' => 15]], 1, extra: ['cash_register_id' => $reg['id']]);
+    }
+
+    public function test_carne_gera_parcelas_e_cancelamento_devolve_estoque(): void
+    {
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Rita', 'phone' => '5511900001111']);
+        try {
+            $this->sale([['method' => 'carne', 'amount' => 45, 'installments' => 3]]);
+            $this->fail('carnê sem cliente deveria falhar');
+        } catch (InvalidArgumentException) {
+        }
+        $sale = $this->sale([['method' => 'carne', 'amount' => 45, 'installments' => 3, 'first_due' => '2026-12-10']], extra: ['contact_id' => $contact['id']]);
+        $this->assertSame('pending', $sale['payment_status']);
+        $this->assertCount(3, $sale['receivables']);
+        $this->assertSame(['2026-12-10', '2027-01-10', '2027-02-10'], array_map(fn ($r) => substr($r['due_date'], 0, 10), $sale['receivables']));
+        $this->assertEquals(45, array_sum(array_column($sale['receivables'], 'amount')));
+
+        // editar a quantidade refaz o estoque e as parcelas
+        $sale = $this->pdv->saveSale($this->admin, ['tenant_id' => $this->tenant, 'id' => $sale['id'], 'contact_id' => $contact['id'],
+            'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 15]],
+            'payments' => [['method' => 'carne', 'amount' => 15, 'installments' => 1]]]);
+        $this->assertEquals(9, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $this->assertCount(1, $sale['receivables']);
+
+        $this->pdv->cancelSale($this->admin, $sale['id'], 'desistiu');
+        $this->assertEquals(10, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $this->assertSame('cancelled', DB::table('accounts_receivable')->where('service_order_id', $sale['id'])->value('status'));
+        $this->assertSame(4, DB::table('stock_movements')->where('product_id', $this->product)->count());
+    }
+
+    public function test_permissoes_do_operador(): void
+    {
+        $op = $this->operator(['can_create_sale' => true, 'can_give_discount' => false, 'can_change_price' => false, 'can_cancel_sale' => false]);
+        $sale = $this->sale([['method' => 'pix_manual', 'amount' => 45]], v: $op);
+        $this->assertSame($op->id, $sale['created_by']);
+        foreach ([
+            fn () => $this->sale([['method' => 'cash', 'amount' => 40]], 3, 5, $op),
+            fn () => $this->pdv->saveSale($op, ['tenant_id' => $this->tenant, 'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 1]], 'payments' => [['method' => 'cash', 'amount' => 1]]]),
+            fn () => $this->pdv->cancelSale($op, $sale['id'], 'x'),
+            fn () => $this->sale([['method' => 'cash', 'amount' => 10]], v: $op),
+        ] as $i => $call) {
+            try {
+                $call();
+                $this->fail("chamada $i deveria ser recusada");
+            } catch (InvalidArgumentException) {
+            }
+        }
+    }
+
+    public function test_nfce_pela_focus_nfe(): void
+    {
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12.345.678/0001-23', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'tok123', 'ambiente' => 'homologacao', 'is_active' => true]);
+        Http::fake(['homologacao.focusnfe.com.br/v2/nfce*' => fn (Request $r) => $r->method() === 'DELETE'
+            ? Http::response(['status' => 'cancelado', 'status_sefaz' => '135', 'mensagem_sefaz' => 'Evento registrado'])
+            : Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'mensagem_sefaz' => 'Autorizado o uso da NF-e', 'chave_nfe' => 'NFe3525', 'numero' => '7', 'serie' => '1', 'caminho_danfe' => '/arquivos/danfe.html', 'qrcode_url' => 'https://sefaz/qr'], 201)]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 30], ['method' => 'pix_manual', 'amount' => 10]], 3, 5);
+
+        $f = app(FiscalService::class)->issue($sale['id'], '123.456.789-09');
+        $this->assertSame('autorizado', $f['status']);
+        $this->assertSame('https://homologacao.focusnfe.com.br/arquivos/danfe.html', $f['danfe_url']);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return str_contains($r->url(), '/v2/nfce?ref=of-') && $r->hasHeader('Authorization', 'Basic '.base64_encode('tok123:'))
+                && $b['cnpj_emitente'] === '12345678000123' && $b['cpf_destinatario'] === '12345678909'
+                && $b['items'][0]['codigo_ncm'] === '61091000' && $b['items'][0]['valor_desconto'] == 5
+                && $b['formas_pagamento'][0] === ['forma_pagamento' => '01', 'valor_pagamento' => 30.0]
+                && $b['formas_pagamento'][1]['forma_pagamento'] === '17';
+        });
+        // emitir de novo não duplica
+        app(FiscalService::class)->issue($sale['id']);
+        Http::assertSentCount(1);
+
+        $this->expectException(InvalidArgumentException::class);
+        app(FiscalService::class)->cancel($sale['id'], 'curto');
+    }
+
+    public function test_nfce_exige_ncm_e_configuracao(): void
+    {
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+        try {
+            app(FiscalService::class)->issue($sale['id']);
+            $this->fail('sem configuração deveria falhar');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Configurações', $e->getMessage());
+        }
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 't', 'is_active' => true]);
+        DB::table('products')->update(['ncm' => null]);
+        $this->expectExceptionMessage('NCM');
+        app(FiscalService::class)->issue($sale['id']);
+    }
+
+    public function test_eventos_vao_para_n8n_e_webhooks_de_saida(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        DB::table('n8n_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'webhook_url' => 'https://n8n.exemplo.com/webhook/x', 'api_key' => 'k', 'is_active' => true, 'triggers' => json_encode(['new_ticket' => true, 'new_contact' => false])]);
+        $hook = Schema::newId();
+        DB::table('webhook_configs')->insert(['id' => $hook, 'tenant_id' => $this->tenant, 'webhook_url' => 'https://erp.exemplo.com/hook', 'webhook_token' => 'segredo', 'is_active' => true, 'events' => json_encode(['contact.created', 'sale.completed'])]);
+
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Rui', 'phone' => '5511911112222']);
+        Store::system()->insert('tickets', ['tenant_id' => $this->tenant, 'contact_id' => $contact['id'], 'status' => 'open', 'priority' => 'medium', 'channel' => 'webchat']);
+        $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://n8n.exemplo.com/webhook/x' && $r['event'] === 'ticket.created');
+        Http::assertNotSent(fn (Request $r) => $r->url() === 'https://n8n.exemplo.com/webhook/x' && $r['event'] === 'contact.created');
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://erp.exemplo.com/hook' && $r['event'] === 'contact.created'
+            && $r->header('X-OmniFlow-Signature')[0] === 'sha256='.hash_hmac('sha256', $r->body(), 'segredo'));
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://erp.exemplo.com/hook' && $r['event'] === 'sale.completed');
+        Http::assertNotSent(fn (Request $r) => $r->url() === 'https://erp.exemplo.com/hook' && $r['event'] === 'ticket.created');
+        $this->assertSame(200, (int) DB::table('webhook_configs')->where('id', $hook)->value('last_status'));
+    }
+}

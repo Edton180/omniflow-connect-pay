@@ -17,6 +17,7 @@ import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
 import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle } from "lucide-react";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
+import { StockDialog } from "@/components/products/StockDialog";
 export default function ProductCatalog() {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -25,12 +26,13 @@ export default function ProductCatalog() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [stockProduct, setStockProduct] = useState<any>(null);
   const [nfImportOpen, setNfImportOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
     barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false,
-    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "national", margin: "0",
+    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0",
   });
 
   const { data: products = [], isLoading } = useQuery({
@@ -139,7 +141,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "national", margin: "0" });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0" });
   };
 
   const openEdit = (p: any) => {
@@ -152,7 +154,7 @@ export default function ProductCatalog() {
       product_type: p.product_type || "product", is_favorite: p.is_favorite ?? false,
       stock_min: p.stock_min?.toString() || "0", stock_location: p.stock_location || "",
       batch: p.batch || "", ncm: p.ncm || "", cfop: p.cfop || "",
-      cst: p.cst || "", cest: p.cest || "", origin: p.origin || "national",
+      cst: p.cst || "", cest: p.cest || "", origin: ({ national: "0", imported: "1", national_imported_content: "5" } as Record<string, string>)[p.origin] ?? (p.origin || "0"),
       margin: p.margin?.toString() || "0",
     });
     setDialogOpen(true);
@@ -225,6 +227,7 @@ export default function ProductCatalog() {
                         <div className="flex items-center gap-1">
                           {p.stock_quantity <= (p.stock_min || 0) && <AlertTriangle className="h-3 w-3 text-orange-500" />}
                           <span className="text-xs text-muted-foreground">{t("products.stock")}: {p.stock_quantity || 0}</span>
+                          {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); setStockProduct(p); }}>Ajustar</Button>}
                         </div>
                       </div>
                     </CardContent>
@@ -232,6 +235,7 @@ export default function ProductCatalog() {
                 ))}
               </div>
             )}
+            <StockDialog product={stockProduct} onClose={() => setStockProduct(null)} onSaved={() => queryClient.invalidateQueries({ queryKey: ["products"] })} />
           </TabsContent>
 
           <TabsContent value="stores" className="mt-4 space-y-4">
@@ -429,9 +433,15 @@ export default function ProductCatalog() {
                   <Select value={formData.origin} onValueChange={(v) => setFormData({ ...formData, origin: v })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="national">Nacional</SelectItem>
-                      <SelectItem value="imported">Importado</SelectItem>
-                      <SelectItem value="national_imported_content">Nacional c/ conteúdo importado</SelectItem>
+                      <SelectItem value="0">0 - Nacional</SelectItem>
+                      <SelectItem value="1">1 - Estrangeira, importação direta</SelectItem>
+                      <SelectItem value="2">2 - Estrangeira, adquirida no mercado interno</SelectItem>
+                      <SelectItem value="3">3 - Nacional, conteúdo importado de 40% a 70%</SelectItem>
+                      <SelectItem value="4">4 - Nacional, processos produtivos básicos</SelectItem>
+                      <SelectItem value="5">5 - Nacional, conteúdo importado até 40%</SelectItem>
+                      <SelectItem value="6">6 - Estrangeira, importação direta sem similar</SelectItem>
+                      <SelectItem value="7">7 - Estrangeira, mercado interno sem similar</SelectItem>
+                      <SelectItem value="8">8 - Nacional, conteúdo importado acima de 70%</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

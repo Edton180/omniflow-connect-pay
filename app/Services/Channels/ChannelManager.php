@@ -24,7 +24,6 @@ class ChannelManager
     /** Tipo do canal → classe do driver. */
     private const DRIVERS = [
         'evolution_go' => EvolutionGoService::class,
-        'evolution' => Drivers\EvolutionApiDriver::class,
         'whatsapp' => Drivers\WabaDriver::class,
         'waba' => Drivers\WabaDriver::class,
         'zapi' => Drivers\ZApiDriver::class,

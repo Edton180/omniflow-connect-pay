@@ -1,0 +1,77 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Functions;
+
+use App\Data\Viewer;
+use App\Services\Pdv\FiscalService;
+use App\Services\Pdv\PdvService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * pdv {action}: permissions, open_register, movement, close_register, summary,
+ * save_sale, cancel_sale, adjust_stock, nfce_issue, nfce_refresh, nfce_cancel.
+ */
+class Pdv extends ServerFunction
+{
+    public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal) {}
+
+    public function handle(Request $request, Viewer $viewer): array
+    {
+        $in = $request->all();
+        $action = (string) ($in['action'] ?? '');
+        try {
+            return match ($action) {
+                'permissions' => ['permissions' => $this->pdv->permissions($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'open_register' => ['register' => $this->pdv->openRegister($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['store_id'] ?? ''), (float) ($in['opening_balance'] ?? 0))],
+                'movement' => ['movement' => $this->pdv->movement($viewer, $this->register($viewer, $in), (string) ($in['type'] ?? ''), (float) ($in['amount'] ?? 0), (string) ($in['reason'] ?? ''))],
+                'close_register' => ['summary' => $this->pdv->closeRegister($viewer, $this->register($viewer, $in), (float) ($in['closing_balance'] ?? 0), $in['notes'] ?? null)],
+                'summary' => ['summary' => $this->pdv->summary($this->register($viewer, $in))],
+                'save_sale' => ['sale' => $this->pdv->saveSale($viewer, ['tenant_id' => $this->tenant($viewer, $in['tenant_id'] ?? null)] + $in)],
+                'cancel_sale' => ['sale' => $this->pdv->cancelSale($viewer, $this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
+                'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null)],
+                'nfce_issue' => ['fiscal' => $this->fiscal->issue($this->order($viewer, $in), $in['document'] ?? null)],
+                'nfce_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
+                'nfce_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
+                default => $this->fail('Ação inválida.'),
+            } + ['success' => true];
+        } catch (InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
+    }
+
+    private function tenant(Viewer $viewer, ?string $tenantId): string
+    {
+        $tenantId = $tenantId ?: $viewer->primaryTenantId();
+        if (! $tenantId || ! $viewer->canAccessTenant($tenantId)) {
+            $this->fail('Empresa não encontrada.', 403);
+        }
+
+        return $tenantId;
+    }
+
+    private function register(Viewer $viewer, array $in): string
+    {
+        $tenant = DB::table('cash_registers')->where('id', (string) ($in['register_id'] ?? ''))->value('tenant_id');
+        if (! $tenant || ! $viewer->canAccessTenant($tenant)) {
+            $this->fail('Caixa não encontrado.', 404);
+        }
+
+        return (string) $in['register_id'];
+    }
+
+    private function order(Viewer $viewer, array $in): string
+    {
+        $tenant = DB::table('service_orders')->where('id', (string) ($in['id'] ?? ''))->value('tenant_id');
+        if (! $tenant || ! $viewer->canAccessTenant($tenant)) {
+            $this->fail('Venda não encontrada.', 404);
+        }
+
+        return (string) $in['id'];
+    }
+}

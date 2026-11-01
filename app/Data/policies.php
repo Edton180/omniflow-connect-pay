@@ -106,4 +106,10 @@ return [
     'webhook_logs' => ['select' => [], 'insert' => [], 'update' => [], 'delete' => []],
     // Somente o administrador do sistema: system_settings, system_secrets, global_themes (escrita),
     // landing_page_settings (escrita), webhook_logs, tenant_feature_overrides (escrita).
+    'flows' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'flow_sessions' => ['select' => ['tenant'], 'insert' => [], 'update' => ['tenant'], 'delete' => ['tenant_admin']],
+    'tasks' => ['all' => ['tenant']],
+    'contact_fields' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'help_articles' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'stock_movements' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
 ];

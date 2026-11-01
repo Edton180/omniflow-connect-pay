@@ -1,0 +1,479 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Pdv;
+
+use App\Data\Schema;
+use App\Data\Viewer;
+use App\Services\Events\EventBus;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * PDV feito pelo servidor: grava a venda numa transação, baixa e devolve estoque,
+ * gera as parcelas de crediário (carnê, boleto, crédito da loja) em Contas a Receber,
+ * respeita as permissões do operador e calcula o fechamento de caixa por forma de pagamento.
+ */
+class PdvService
+{
+    /** Formas que ficam em Contas a Receber (o cliente paga depois). */
+    public const ON_ACCOUNT = ['carne', 'boleto', 'internal_credit'];
+
+    public const METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'debit_card', 'cash', 'carne', 'boleto', 'transfer', 'credit_installments', 'internal_credit'];
+
+    private const PERMISSIONS = ['can_create_sale', 'can_cancel_sale', 'can_give_discount', 'can_view_reports', 'can_change_payment', 'can_change_price'];
+
+    /** Permissões do operador. Administradores e quem não tem regra cadastrada podem tudo. */
+    public function permissions(Viewer $viewer, string $tenantId): array
+    {
+        $all = array_fill_keys(self::PERMISSIONS, true);
+        if ($viewer->isAdminOf($tenantId)) {
+            return $all;
+        }
+        $row = DB::table('pdv_permissions')->where('user_id', $viewer->id)->where('tenant_id', $tenantId)->first();
+
+        return $row ? array_map(fn ($k) => (bool) $row->{$k}, array_combine(self::PERMISSIONS, self::PERMISSIONS)) : $all;
+    }
+
+    private function need(Viewer $viewer, string $tenantId, string $perm, string $message): void
+    {
+        if (! $this->permissions($viewer, $tenantId)[$perm]) {
+            throw new InvalidArgumentException($message);
+        }
+    }
+
+    // ------------------------------------------------------------------ caixa
+
+    public function openRegister(Viewer $viewer, string $tenantId, string $storeId, float $opening): array
+    {
+        $this->store($tenantId, $storeId);
+        if (DB::table('cash_registers')->where('store_id', $storeId)->where('status', 'open')->exists()) {
+            throw new InvalidArgumentException('Já existe um caixa aberto nesta loja.');
+        }
+        $id = Schema::newId();
+        DB::table('cash_registers')->insert([
+            'id' => $id, 'tenant_id' => $tenantId, 'store_id' => $storeId, 'opened_by' => $viewer->id,
+            'opened_at' => $this->now(), 'opening_balance' => max(0, $opening), 'status' => 'open', 'created_at' => $this->now(),
+        ]);
+
+        return (array) DB::table('cash_registers')->find($id);
+    }
+
+    public function movement(Viewer $viewer, string $registerId, string $type, float $amount, string $reason): array
+    {
+        $reg = $this->openRegisterRow($registerId);
+        if (! in_array($type, ['withdrawal', 'supplement'], true) || $amount <= 0) {
+            throw new InvalidArgumentException('Informe o tipo (sangria ou suprimento) e um valor maior que zero.');
+        }
+        if ($type === 'withdrawal' && $amount > $this->summary($registerId)['expected_cash'] + 0.001) {
+            throw new InvalidArgumentException('A sangria é maior que o dinheiro em caixa.');
+        }
+        $id = Schema::newId();
+        DB::table('cash_movements')->insert([
+            'id' => $id, 'cash_register_id' => $reg->id, 'type' => $type, 'amount' => round($amount, 2),
+            'reason' => $reason ?: null, 'created_by' => $viewer->id, 'created_at' => $this->now(),
+        ]);
+
+        return (array) DB::table('cash_movements')->find($id);
+    }
+
+    public function closeRegister(Viewer $viewer, string $registerId, float $counted, ?string $notes): array
+    {
+        $reg = $this->openRegisterRow($registerId);
+        $s = $this->summary($registerId);
+        DB::table('cash_registers')->where('id', $reg->id)->update([
+            'status' => 'closed', 'closed_by' => $viewer->id, 'closed_at' => $this->now(),
+            'closing_balance' => round($counted, 2), 'expected_balance' => $s['expected_cash'],
+            'difference' => round($counted - $s['expected_cash'], 2), 'notes' => $notes ?: null,
+        ]);
+
+        return $this->summary($registerId);
+    }
+
+    /** Totais do caixa: vendas por forma de pagamento e por vendedor, sangrias, suprimentos e dinheiro esperado. */
+    public function summary(string $registerId): array
+    {
+        $reg = DB::table('cash_registers')->where('id', $registerId)->first();
+        if (! $reg) {
+            throw new InvalidArgumentException('Caixa não encontrado.');
+        }
+        $orders = DB::table('service_orders')->where('cash_register_id', $registerId)->where('status', '!=', 'cancelled')->get();
+        $byMethod = [];
+        $bySeller = [];
+        $total = 0.0;
+        foreach ($orders as $o) {
+            $total += (float) $o->total_value;
+            foreach ($this->decode($o->payment_details) as $p) {
+                $m = (string) ($p['method'] ?? 'other');
+                $byMethod[$m] = round(($byMethod[$m] ?? 0) + (float) ($p['amount'] ?? 0), 2);
+            }
+            $seller = $o->created_by ?: 'sem';
+            $bySeller[$seller] ??= ['user_id' => $o->created_by, 'name' => null, 'total' => 0.0, 'count' => 0];
+            $bySeller[$seller]['total'] = round($bySeller[$seller]['total'] + (float) $o->total_value, 2);
+            $bySeller[$seller]['count']++;
+        }
+        $names = DB::table('profiles')->whereIn('id', array_filter(array_column($bySeller, 'user_id')))->pluck('full_name', 'id');
+        foreach ($bySeller as &$s) {
+            $s['name'] = $s['user_id'] ? ($names[$s['user_id']] ?? 'Usuário') : 'Sem vendedor';
+        }
+        unset($s);
+        $mov = DB::table('cash_movements')->where('cash_register_id', $registerId)->get();
+        $supplements = round((float) $mov->where('type', 'supplement')->sum('amount'), 2);
+        $withdrawals = round((float) $mov->where('type', 'withdrawal')->sum('amount'), 2);
+        $cash = $byMethod['cash'] ?? 0;
+
+        return [
+            'register' => (array) $reg,
+            'sales_count' => $orders->count(),
+            'sales_total' => round($total, 2),
+            'by_method' => $byMethod,
+            'by_seller' => array_values($bySeller),
+            'supplements' => $supplements,
+            'withdrawals' => $withdrawals,
+            // Só o dinheiro vivo fica na gaveta: cartão, Pix e crediário não entram no esperado.
+            'expected_cash' => round((float) $reg->opening_balance + $cash + $supplements - $withdrawals, 2),
+        ];
+    }
+
+    // ------------------------------------------------------------------ vendas
+
+    /**
+     * Grava ou atualiza a venda/OS.
+     *
+     * @param  array{tenant_id: string, id?: ?string, store_id?: ?string, cash_register_id?: ?string, contact_id?: ?string,
+     *               items: list<array{product_id?: ?string, description: string, quantity: float, unit_price: float}>,
+     *               payments?: list<array{method: string, amount: float, installments?: int, first_due?: string}>,
+     *               discount?: float, status?: string}  $d
+     */
+    public function saveSale(Viewer $viewer, array $d): array
+    {
+        $tenantId = (string) $d['tenant_id'];
+        $perms = $this->permissions($viewer, $tenantId);
+        $existing = ! empty($d['id']) ? DB::table('service_orders')->where('id', $d['id'])->where('tenant_id', $tenantId)->first() : null;
+        if (! empty($d['id']) && ! $existing) {
+            throw new InvalidArgumentException('Venda não encontrada.');
+        }
+        if ($existing && $existing->status === 'cancelled') {
+            throw new InvalidArgumentException('Esta venda foi cancelada e não pode ser alterada.');
+        }
+        if (! $existing && ! $perms['can_create_sale']) {
+            throw new InvalidArgumentException('Você não tem permissão para criar vendas.');
+        }
+        $status = (string) ($d['status'] ?? 'completed');
+        if ($status === 'cancelled') {
+            throw new InvalidArgumentException('Use o botão Cancelar venda.');
+        }
+
+        $items = $this->items($tenantId, (array) ($d['items'] ?? []), $perms['can_change_price']);
+        $subtotal = round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'], $items)), 2);
+        $discount = round(max(0, (float) ($d['discount'] ?? 0)), 2);
+        if ($discount > 0 && ! $perms['can_give_discount'] && (! $existing || $discount != (float) $existing->discount_value)) {
+            throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
+        }
+        if ($discount > $subtotal) {
+            throw new InvalidArgumentException('O desconto é maior que o total da venda.');
+        }
+        $total = round($subtotal - $discount, 2);
+        $payments = $this->payments((array) ($d['payments'] ?? []));
+        if ($items && ! $payments && $total > 0) {
+            throw new InvalidArgumentException('Escolha uma forma de pagamento antes de finalizar a venda.');
+        }
+        $paid = round(array_sum(array_column($payments, 'amount')), 2);
+        if ($paid + 0.009 < $total && $items) {
+            throw new InvalidArgumentException('Os pagamentos ('.number_format($paid, 2, ',', '.').') não cobrem o total ('.number_format($total, 2, ',', '.').').');
+        }
+        if ($existing && ! $perms['can_change_payment'] && json_encode($payments) !== json_encode($this->payments($this->decode($existing->payment_details)))) {
+            throw new InvalidArgumentException('Você não tem permissão para alterar a forma de pagamento.');
+        }
+        // Troco: o excedente só pode vir do dinheiro
+        $change = round(max(0, $paid - $total), 2);
+        if ($change > 0) {
+            $cashIdx = array_search('cash', array_column($payments, 'method'), true);
+            if ($cashIdx === false || $payments[$cashIdx]['amount'] < $change) {
+                throw new InvalidArgumentException('O valor pago passou do total; só o dinheiro pode ter troco.');
+            }
+            $payments[$cashIdx]['amount'] = round($payments[$cashIdx]['amount'] - $change, 2);
+            $payments[$cashIdx]['received'] = round($payments[$cashIdx]['amount'] + $change, 2);
+            $payments[$cashIdx]['change'] = $change;
+        }
+        $onAccount = round(array_sum(array_map(fn ($p) => in_array($p['method'], self::ON_ACCOUNT, true) ? $p['amount'] : 0, $payments)), 2);
+        $paymentStatus = $total <= 0 || $onAccount <= 0 ? 'paid' : ($onAccount < $total ? 'partially_paid' : 'pending');
+
+        $registerId = $d['cash_register_id'] ?? ($existing->cash_register_id ?? null);
+        if ($registerId && ! $existing) {
+            $this->openRegisterRow((string) $registerId);
+        }
+        if (! empty($d['contact_id']) && ! DB::table('contacts')->where('id', $d['contact_id'])->where('tenant_id', $tenantId)->exists()) {
+            throw new InvalidArgumentException('Cliente não encontrado.');
+        }
+        if ($onAccount > 0 && empty($d['contact_id'])) {
+            throw new InvalidArgumentException('Para vender no carnê, boleto ou crédito da loja, escolha o cliente.');
+        }
+
+        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status) {
+            $now = $this->now();
+            $fields = [
+                'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
+                'description' => $d['description'] ?? null,
+                'status' => $status,
+                'priority' => $d['priority'] ?? 'medium',
+                'due_date' => $d['due_date'] ?? null,
+                'notes' => $d['notes'] ?? null,
+                'equipment' => $d['equipment'] ?? null,
+                'defect_reported' => $d['defect_reported'] ?? null,
+                'checklist' => json_encode(array_values((array) ($d['checklist'] ?? []))),
+                'contact_id' => $d['contact_id'] ?? null,
+                'total_value' => $total,
+                'discount_value' => $discount,
+                'payment_status' => $paymentStatus,
+                'payment_details' => json_encode($payments, JSON_UNESCAPED_UNICODE),
+                'payment_method' => count($payments) === 1 ? $payments[0]['method'] : (count($payments) > 1 ? 'split' : null),
+                'installments' => count($payments) === 1 ? ($payments[0]['installments'] ?? 1) : 1,
+                'store_id' => $d['store_id'] ?? ($existing->store_id ?? null),
+                'cash_register_id' => $registerId,
+                'updated_at' => $now,
+            ];
+            if (in_array($status, ['completed', 'delivered'], true) && (! $existing || ! $existing->completed_at)) {
+                $fields['completed_at'] = $now;
+            }
+            if ($existing) {
+                $id = $existing->id;
+                $this->restock($existing, $viewer, 'Venda alterada');
+                DB::table('service_order_items')->where('service_order_id', $id)->delete();
+                DB::table('service_orders')->where('id', $id)->update($fields);
+            } else {
+                $id = Schema::newId();
+                $number = (int) DB::table('service_orders')->where('tenant_id', $tenantId)->lockForUpdate()->max('order_number') + 1;
+                DB::table('service_orders')->insert($fields + [
+                    'id' => $id, 'tenant_id' => $tenantId, 'order_number' => $number, 'created_by' => $viewer->id, 'created_at' => $now,
+                ]);
+            }
+            foreach ($items as $i) {
+                DB::table('service_order_items')->insert([
+                    'id' => Schema::newId(), 'service_order_id' => $id, 'product_id' => $i['product_id'],
+                    'description' => $i['description'], 'quantity' => $i['quantity'], 'unit_price' => $i['unit_price'],
+                    'total' => round($i['quantity'] * $i['unit_price'], 2), 'created_at' => $now, 'updated_at' => $now,
+                ]);
+                if ($i['product_id'] && $i['track_stock']) {
+                    $this->moveStock($tenantId, $i['product_id'], -$i['quantity'], 'sale', $viewer, $id, $d['store_id'] ?? null);
+                }
+            }
+            $this->receivables($tenantId, $id, $d['contact_id'] ?? null, $payments);
+
+            return $id;
+        });
+
+        $sale = $this->sale($id);
+        if (! $existing) {
+            EventBus::emit($tenantId, 'sale.completed', $sale);
+        }
+
+        return $sale;
+    }
+
+    public function cancelSale(Viewer $viewer, string $id, string $reason): array
+    {
+        $order = DB::table('service_orders')->where('id', $id)->first();
+        if (! $order) {
+            throw new InvalidArgumentException('Venda não encontrada.');
+        }
+        $this->need($viewer, $order->tenant_id, 'can_cancel_sale', 'Você não tem permissão para cancelar vendas.');
+        if ($order->status === 'cancelled') {
+            throw new InvalidArgumentException('Esta venda já está cancelada.');
+        }
+        if (DB::table('accounts_receivable')->where('service_order_id', $id)->where('status', 'paid')->exists()) {
+            throw new InvalidArgumentException('Há parcelas já pagas desta venda. Estorne-as em Contas a Receber antes de cancelar.');
+        }
+        DB::transaction(function () use ($order, $viewer, $reason) {
+            $this->restock($order, $viewer, 'Venda cancelada');
+            DB::table('accounts_receivable')->where('service_order_id', $order->id)->where('status', '!=', 'paid')->update(['status' => 'cancelled', 'updated_at' => $this->now()]);
+            DB::table('service_orders')->where('id', $order->id)->update([
+                'status' => 'cancelled', 'cancelled_at' => $this->now(), 'cancel_reason' => $reason ?: null, 'updated_at' => $this->now(),
+            ]);
+        });
+
+        return $this->sale($id);
+    }
+
+    /** Entrada, saída ou ajuste de estoque feito pela tela de Produtos. */
+    public function adjustStock(Viewer $viewer, string $productId, string $type, float $quantity, ?string $reason): array
+    {
+        $p = DB::table('products')->where('id', $productId)->first();
+        if (! $p || ! $viewer->canAccessTenant($p->tenant_id)) {
+            throw new InvalidArgumentException('Produto não encontrado.');
+        }
+        $delta = match ($type) {
+            'entry' => abs($quantity),
+            'exit' => -abs($quantity),
+            'adjust' => $quantity - (float) $p->stock_quantity,
+            default => throw new InvalidArgumentException('Tipo inválido.'),
+        };
+        DB::transaction(fn () => $this->moveStock($p->tenant_id, $p->id, $delta, $type, $viewer, null, null, $reason));
+
+        return (array) DB::table('products')->find($productId);
+    }
+
+    public function sale(string $id): array
+    {
+        $o = (array) DB::table('service_orders')->find($id);
+        $o['payment_details'] = $this->decode($o['payment_details'] ?? null);
+        $o['fiscal_data'] = $this->decode($o['fiscal_data'] ?? null);
+        $o['items'] = DB::table('service_order_items')->where('service_order_id', $id)->get()->map(fn ($r) => (array) $r)->all();
+        $o['receivables'] = DB::table('accounts_receivable')->where('service_order_id', $id)->orderBy('installment_number')->get()->map(fn ($r) => (array) $r)->all();
+
+        return $o;
+    }
+
+    // ------------------------------------------------------------------ apoio
+
+    private function items(string $tenantId, array $raw, bool $canChangePrice): array
+    {
+        $out = [];
+        $ids = array_filter(array_column($raw, 'product_id'));
+        $products = DB::table('products')->where('tenant_id', $tenantId)->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($raw as $i) {
+            $qty = round((float) ($i['quantity'] ?? 0), 3);
+            if ($qty <= 0) {
+                throw new InvalidArgumentException('A quantidade de cada item deve ser maior que zero.');
+            }
+            $pid = $i['product_id'] ?? null;
+            $product = $pid ? ($products[$pid] ?? null) : null;
+            if ($pid && ! $product) {
+                throw new InvalidArgumentException('Produto não encontrado.');
+            }
+            $price = round((float) ($i['unit_price'] ?? 0), 2);
+            if ($product && ! $canChangePrice && abs($price - (float) $product->unit_price) > 0.001) {
+                throw new InvalidArgumentException('Você não tem permissão para alterar o preço de "'.$product->name.'".');
+            }
+            if ($price < 0) {
+                throw new InvalidArgumentException('Preço inválido.');
+            }
+            $desc = trim((string) ($i['description'] ?? '')) ?: ($product->name ?? '');
+            if ($desc === '') {
+                throw new InvalidArgumentException('Informe a descrição de cada item.');
+            }
+            $out[] = [
+                'product_id' => $product->id ?? null,
+                'description' => mb_substr($desc, 0, 500),
+                'quantity' => $qty,
+                'unit_price' => $price,
+                'track_stock' => $product && ($product->product_type ?? 'product') !== 'service',
+            ];
+        }
+
+        return $out;
+    }
+
+    private function payments(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $p) {
+            $m = (string) ($p['method'] ?? '');
+            $amount = round((float) ($p['amount'] ?? 0), 2);
+            if ($amount <= 0) {
+                continue;
+            }
+            if (! in_array($m, self::METHODS, true)) {
+                throw new InvalidArgumentException('Forma de pagamento inválida: '.$m);
+            }
+            $row = ['method' => $m, 'amount' => $amount];
+            if (in_array($m, ['credit_card', 'credit_installments', 'carne', 'boleto', 'internal_credit'], true)) {
+                $row['installments'] = max(1, min(48, (int) ($p['installments'] ?? 1)));
+            }
+            if (in_array($m, self::ON_ACCOUNT, true)) {
+                $row['first_due'] = ! empty($p['first_due']) ? Carbon::parse($p['first_due'])->toDateString() : now()->addMonth()->toDateString();
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    /** Parcelas de crediário. Ao editar, as não pagas são refeitas. */
+    private function receivables(string $tenantId, string $orderId, ?string $contactId, array $payments): void
+    {
+        if (DB::table('accounts_receivable')->where('service_order_id', $orderId)->where('status', 'paid')->exists()) {
+            return;
+        }
+        DB::table('accounts_receivable')->where('service_order_id', $orderId)->delete();
+        foreach ($payments as $p) {
+            if (! in_array($p['method'], self::ON_ACCOUNT, true)) {
+                continue;
+            }
+            $n = $p['installments'] ?? 1;
+            $base = floor($p['amount'] / $n * 100) / 100;
+            $first = Carbon::parse($p['first_due']);
+            for ($k = 1; $k <= $n; $k++) {
+                $value = $k === $n ? round($p['amount'] - $base * ($n - 1), 2) : $base;
+                DB::table('accounts_receivable')->insert([
+                    'id' => Schema::newId(), 'tenant_id' => $tenantId, 'contact_id' => $contactId, 'service_order_id' => $orderId,
+                    'installment_number' => $k, 'total_installments' => $n, 'amount' => $value,
+                    'due_date' => $first->copy()->addMonthsNoOverflow($k - 1)->toDateString(), 'status' => 'pending',
+                    'payment_method' => $p['method'], 'created_at' => $this->now(), 'updated_at' => $this->now(),
+                ]);
+            }
+        }
+    }
+
+    private function restock(object $order, Viewer $viewer, string $reason): void
+    {
+        if ($order->status === 'cancelled') {
+            return;
+        }
+        $items = DB::table('service_order_items')->where('service_order_id', $order->id)->whereNotNull('product_id')->get();
+        foreach ($items as $i) {
+            $tracked = DB::table('products')->where('id', $i->product_id)->value('product_type') !== 'service';
+            if ($tracked && DB::table('stock_movements')->where('service_order_id', $order->id)->where('product_id', $i->product_id)->exists()) {
+                $this->moveStock($order->tenant_id, $i->product_id, (float) $i->quantity, 'return', $viewer, $order->id, $order->store_id, $reason);
+            }
+        }
+    }
+
+    private function moveStock(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $orderId, ?string $storeId, ?string $reason = null): void
+    {
+        $current = (float) DB::table('products')->where('id', $productId)->lockForUpdate()->value('stock_quantity');
+        $balance = round($current + $delta, 3);
+        DB::table('products')->where('id', $productId)->update(['stock_quantity' => $balance, 'updated_at' => $this->now()]);
+        DB::table('stock_movements')->insert([
+            'id' => Schema::newId(), 'tenant_id' => $tenantId, 'product_id' => $productId, 'store_id' => $storeId,
+            'service_order_id' => $orderId, 'type' => $type, 'quantity' => round($delta, 3), 'balance_after' => $balance,
+            'reason' => $reason, 'created_by' => $viewer->id ?: null, 'created_at' => $this->now(),
+        ]);
+    }
+
+    private function store(string $tenantId, string $storeId): object
+    {
+        $s = DB::table('stores')->where('id', $storeId)->where('tenant_id', $tenantId)->first();
+        if (! $s) {
+            throw new InvalidArgumentException('Loja não encontrada.');
+        }
+
+        return $s;
+    }
+
+    private function openRegisterRow(string $id): object
+    {
+        $r = DB::table('cash_registers')->where('id', $id)->first();
+        if (! $r || $r->status !== 'open') {
+            throw new InvalidArgumentException('O caixa não está aberto.');
+        }
+
+        return $r;
+    }
+
+    private function decode(mixed $v): array
+    {
+        return is_array($v) ? $v : (json_decode((string) $v, true) ?: []);
+    }
+
+    private function now(): string
+    {
+        return now()->utc()->format('Y-m-d H:i:s.u');
+    }
+}

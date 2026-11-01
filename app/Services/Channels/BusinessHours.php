@@ -15,7 +15,6 @@ class BusinessHours
 
     private const OFFLINE_DEFAULTS = [
         'telegram' => '🌙 Estamos offline.',
-        'evolution' => '🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.',
         'evolution_go' => '🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.',
         'zapi' => '🌙 Nosso atendimento via WhatsApp está fora do horário. Deixe sua mensagem.',
         'waba' => '🌙 WhatsApp fora do horário.',

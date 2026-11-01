@@ -207,8 +207,8 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
   const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
-  const autoRegister = ["telegram", "zapi", "evolution", "facebook", "instagram"].includes(channel.type);
-  const hasWebhook = ["telegram", "whatsapp", "waba", "twilio", "twilio_sms", "facebook", "instagram", "zapi", "evolution", "email"].includes(channel.type);
+  const autoRegister = ["telegram", "zapi", "facebook", "instagram"].includes(channel.type);
+  const hasWebhook = ["telegram", "whatsapp", "waba", "twilio", "twilio_sms", "facebook", "instagram", "zapi", "email"].includes(channel.type);
 
   useEffect(() => {
     if (!hasWebhook) return;

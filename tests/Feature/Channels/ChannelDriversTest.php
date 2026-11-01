@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Cada canal envia (texto e mídia) e recebe mensagens nos formatos oficiais das APIs:
- * WhatsApp Cloud API, Telegram Bot API, Twilio, Z-API, Evolution API v2, Messenger e Instagram.
+ * WhatsApp Cloud API, Telegram Bot API, Twilio, Z-API, Messenger e Instagram.
  * As APIs são simuladas com Http::fake.
  */
 class ChannelDriversTest extends TestCase
@@ -149,20 +149,6 @@ class ChannelDriversTest extends TestCase
 
         $this->webhook($ch, ['type' => 'ReceivedCallback', 'instanceId' => 'INST', 'messageId' => 'ZIN1', 'phone' => '5511955554444', 'fromMe' => false, 'momment' => 1730000000000, 'chatName' => 'Carla', 'senderName' => 'Carla', 'isGroup' => false, 'text' => ['message' => 'Olá Z-API']])->assertOk();
         $this->assertSame('5511955554444', $this->assertInbound('Olá Z-API')['phone']);
-    }
-
-    public function test_evolution_api(): void
-    {
-        $ch = $this->channel('evolution', ['server_url' => 'https://evolution.test', 'api_key' => 'KEY', 'instance_name' => 'loja']);
-        $this->assertSends($ch, $this->contact(['phone' => '5511988887777']),
-            fn (Request $r) => str_ends_with($r->url(), '/message/sendText/loja') && $r['number'] === '5511988887777' && $r['text'] === 'Olá do OmniFlow' && $r->hasHeader('apikey', 'KEY'),
-            fn (Request $r) => str_ends_with($r->url(), '/message/sendMedia/loja') && $r['mediatype'] === 'image');
-
-        $this->webhook($ch, ['event' => 'messages.upsert', 'instance' => 'loja', 'apikey' => 'KEY', 'data' => [
-            'key' => ['remoteJid' => '5511944443333@s.whatsapp.net', 'fromMe' => false, 'id' => 'EVIN1'],
-            'pushName' => 'Diego', 'message' => ['conversation' => 'Olá Evolution'], 'messageType' => 'conversation', 'messageTimestamp' => 1730000000,
-        ]])->assertOk();
-        $this->assertSame('5511944443333', $this->assertInbound('Olá Evolution')['phone']);
     }
 
     public function test_facebook_messenger_e_instagram(): void

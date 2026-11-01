@@ -128,12 +128,6 @@ export const ChannelList = () => {
       description: "WhatsApp nativo do OmniFlow via Evolution Go (QR Code ou código)",
     },
     {
-      type: "evolution",
-      name: "Evolution API (WhatsApp)",
-      icon: "smartphone",
-      description: "WhatsApp via Evolution API v2 self-hosted",
-    },
-    {
       type: "twilio",
       name: "Twilio WhatsApp",
       icon: "phone",
@@ -388,7 +382,6 @@ export const ChannelList = () => {
                 <SelectContent>
                   <SelectItem value="telegram">Telegram Bot</SelectItem>
                   <SelectItem value="whatsapp">WhatsApp Business API (WABA)</SelectItem>
-                  <SelectItem value="evolution">Evolution API (WhatsApp)</SelectItem>
                   <SelectItem value="twilio">Twilio WhatsApp</SelectItem>
                   <SelectItem value="twilio_sms">Twilio SMS</SelectItem>
                   <SelectItem value="webchat">Web Chat</SelectItem>
@@ -572,67 +565,6 @@ export const ChannelList = () => {
                     value={formData.config.instance_name || ""}
                     onChange={(e) => setFormData({ ...formData, config: { ...formData.config, instance_name: e.target.value.replace(/[^A-Za-z0-9_.-]/g, "") } })}
                     placeholder="Gerado automaticamente"
-                  />
-                </div>
-              </>
-            )}
-
-            {formData.type === "evolution" && (
-              <>
-                <Alert className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200">
-                  <Info className="h-4 w-4 text-emerald-600" />
-                  <AlertDescription className="text-xs">
-                    Configure seu servidor Evolution API.{" "}
-                    <a 
-                      href="https://doc.evolution-api.com" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="underline font-medium"
-                    >
-                      Ver documentação
-                    </a>
-                  </AlertDescription>
-                </Alert>
-                <div>
-                  <Label>URL do Servidor</Label>
-                  <Input
-                    value={formData.config.server_url || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        config: { ...formData.config, server_url: e.target.value },
-                      })
-                    }
-                    placeholder="https://evolution.seuservidor.com"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    URL base do seu servidor Evolution API
-                  </p>
-                </div>
-                <div>
-                  <Label>Nome da Instância</Label>
-                  <Input
-                    value={formData.config.instance_name || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        config: { ...formData.config, instance_name: e.target.value },
-                      })
-                    }
-                    placeholder="minha-instancia"
-                  />
-                </div>
-                <div>
-                  <Label>API Key</Label>
-                  <Input
-                    value={formData.config.api_key || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        config: { ...formData.config, api_key: e.target.value },
-                      })
-                    }
-                    placeholder="Chave de API do Evolution"
                   />
                 </div>
               </>

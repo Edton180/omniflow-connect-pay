@@ -31,7 +31,7 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     // Automações do n8n (cabeçalho x-n8n-api-key)
     Route::post('n8n', N8nController::class);
 
-    // WhatsApp oficial, Evolution API, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
+    // WhatsApp oficial, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
     Route::match(['get', 'post'], 'canais/{channel}/{secret}', ChannelWebhookController::class)
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
 

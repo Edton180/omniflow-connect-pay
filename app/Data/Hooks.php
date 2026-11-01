@@ -10,6 +10,7 @@ use App\Jobs\RegisterChannelWebhook;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\EvolutionGo\EvolutionGoService;
+use App\Services\Events\EventBus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -151,6 +152,7 @@ class Hooks
                     break;
             }
         });
+        self::safely(fn () => self::emitInsert($table, $row));
         self::audit($table, 'INSERT', null, $row, $viewer);
         self::realtime($table, 'INSERT', $row, null);
     }
@@ -207,6 +209,7 @@ class Hooks
                     break;
             }
         });
+        self::safely(fn () => self::emitUpdate($table, $new, $old));
         self::audit($table, 'UPDATE', $old, $new, $viewer);
         self::realtime($table, 'UPDATE', $new, $old);
     }
@@ -226,6 +229,58 @@ class Hooks
         });
         self::audit($table, 'DELETE', $old, null, $viewer);
         self::realtime($table, 'DELETE', null, $old);
+    }
+
+    // ------------------------------------------------------------------ eventos externos
+
+    private static function emitInsert(string $table, array $row): void
+    {
+        $row = self::decode($table, $row);
+        switch ($table) {
+            case 'tickets':
+                EventBus::emit($row['tenant_id'] ?? null, 'ticket.created', $row);
+                break;
+            case 'contacts':
+                EventBus::emit($row['tenant_id'] ?? null, 'contact.created', $row);
+                break;
+            case 'tasks':
+                EventBus::emit($row['tenant_id'] ?? null, 'task.created', $row);
+                break;
+            case 'evaluations':
+                EventBus::emit($row['tenant_id'] ?? null, 'evaluation.received', $row);
+                break;
+            case 'messages':
+                if (! empty($row['is_from_contact']) && ! empty($row['ticket_id'])) {
+                    $ticket = DB::table('tickets')->where('id', $row['ticket_id'])->first(['tenant_id', 'channel_id']);
+                    if ($ticket) {
+                        EventBus::emit($ticket->tenant_id, 'message.received', $row + ['channel_id' => $ticket->channel_id]);
+                    }
+                }
+                break;
+        }
+    }
+
+    private static function emitUpdate(string $table, array $new, array $old): void
+    {
+        $tenant = $new['tenant_id'] ?? null;
+        if ($table === 'tickets') {
+            $data = self::decode('tickets', $new);
+            if (($new['status'] ?? null) !== ($old['status'] ?? null)) {
+                EventBus::emit($tenant, 'ticket.status_changed', $data + ['old_status' => $old['status'] ?? null]);
+                if (($new['status'] ?? null) === 'closed') {
+                    EventBus::emit($tenant, 'ticket.closed', $data);
+                }
+            }
+            if (! empty($new['assigned_to']) && ($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
+                EventBus::emit($tenant, 'ticket.assigned', $data);
+            }
+            if (($new['queue_id'] ?? null) !== ($old['queue_id'] ?? null) && ! empty($old['queue_id'])) {
+                EventBus::emit($tenant, 'ticket.transferred', $data + ['old_queue_id' => $old['queue_id']]);
+            }
+        }
+        if ($table === 'invoices' && ($new['status'] ?? null) === 'paid' && ($old['status'] ?? null) !== 'paid') {
+            EventBus::emit($tenant, 'invoice.paid', self::decode('invoices', $new));
+        }
     }
 
     // ------------------------------------------------------------------ regras
