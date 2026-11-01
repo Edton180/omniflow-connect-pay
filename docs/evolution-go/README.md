@@ -2,7 +2,14 @@
 
 A [Evolution Go](https://github.com/evolution-foundation/evolution-go) é a API de WhatsApp da Evolution Foundation, escrita em Go. No OmniFlow ela vem embutida: é instalada junto com o sistema, recebe a chave e o webhook sozinha e aparece como o canal **WhatsApp (Evolution Go)** na tela de Canais.
 
-> Funciona só em **VPS ou servidor dedicado** (precisa de Docker). Em hospedagem compartilhada (cPanel), use um servidor Evolution Go externo: na tela de Canais, escolha *Evolution Go* e marque **Servidor próprio**.
+> Precisa de **Docker**, então vem instalada junto em toda instalação que usa Docker:
+>
+> | Instalação | Evolution Go |
+> |---|---|
+> | VPS ou servidor dedicado (Linux), modo Docker ou direto | ✅ instalada junto ([vps.md](../instalacao/vps.md)) |
+> | Computador Linux, macOS ou WSL com Docker (`bash instalar.sh --docker`) | ✅ instalada junto ([docker.md](../instalacao/docker.md)) |
+> | Windows com Docker Desktop (`instalar-windows.bat`, opção 1) | ✅ instalada junto ([windows.md](../instalacao/windows.md)) |
+> | cPanel, Windows com Laragon/XAMPP, `--local` sem Docker | ➖ use uma Evolution Go de outro servidor: em **Canais**, escolha *Evolution Go* e marque **Servidor próprio** |
 
 ## Sumário
 
@@ -63,32 +70,37 @@ Fluxo de uma resposta: o atendente responde → a mensagem nasce com status `sen
 
 ### Instalação completa (recomendada)
 
-Sobe OmniFlow, MySQL, worker, agendador e Evolution Go juntos:
+Sobe OmniFlow, MySQL, worker, agendador e Evolution Go juntos. Na VPS (o próprio script baixa o sistema):
 
 ```bash
-git clone https://github.com/Edton180/omniflow-connect-pay.git /opt/omniflow
-cd /opt/omniflow
+curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+  https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
 ```
 
+No computador: `bash instalar.sh --docker` (Linux, macOS, WSL) ou `instalar-windows.bat` › opção 1
+(Windows com Docker Desktop). Passo a passo de cada um em [docs/instalacao](../instalacao/README.md).
+
 O instalador:
 
-1. Instala Docker e Docker Compose se faltarem e confere as portas.
+1. Instala Docker e Docker Compose se faltarem (na VPS) e confere as portas.
 2. Cria o `.env` do OmniFlow e o `infra/evolution-go/.env`, com chave da aplicação e senhas aleatórias.
 3. Gera a `GLOBAL_API_KEY` **uma vez** e grava a mesma chave nos dois arquivos. Ao iniciar, o contêiner do OmniFlow ainda relê a chave do `.env` da Evolution Go, então as duas pontas nunca ficam diferentes.
 4. Sobe tudo na rede interna `omniflow` e espera os healthchecks (`/up` do Laravel e `/server/ok` da Evolution Go).
 5. Cria o super administrador.
 6. Provisiona a instância padrão `omniflow` e registra o webhook apontando para `http://omniflow/api/webhooks/evolution-go/...`.
 
-Sem domínio, o sistema fica em `http://IP_DO_SERVIDOR` (use `--porta 8080` para outra porta).
+Sem domínio, o sistema fica em `http://IP_DO_SERVIDOR` (use `--porta 8080` para outra porta). No
+computador, os dados da Evolution Go (sessões, registros e PostgreSQL) ficam em volumes do Docker
+(`EVOLUTION_GO_VOLUME_*` no `infra/evolution-go/.env`), o que funciona também no Docker Desktop.
 
-### OmniFlow direto no servidor (modo VPS)
+### OmniFlow direto no servidor (modo direto da VPS)
 
 ```bash
 sudo bash instalar.sh --modo vps --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
 ```
 
-PHP 8.3, Nginx e MySQL são instalados no servidor, e só a Evolution Go roda em Docker, presa em `127.0.0.1:4000`. Para pular a Evolution Go, use `--sem-evolution-go`.
+PHP 8.5, Nginx e MariaDB/MySQL são instalados no servidor, e só a Evolution Go roda em Docker, presa em `127.0.0.1:4000`. Para pular a Evolution Go, use `--sem-evolution-go`.
 
 ### Só a Evolution Go
 

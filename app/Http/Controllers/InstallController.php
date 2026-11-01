@@ -83,6 +83,13 @@ class InstallController extends Controller
             'evolution_key' => 'chave da Evolution Go',
         ]);
 
+        // Senha em branco = a que o auto instalador (instalar.sh --local/--cpanel) já gravou no .env para este banco.
+        if (blank($data['db_password'] ?? null)
+            && $data['db_database'] === config('database.connections.mysql.database')
+            && $data['db_username'] === config('database.connections.mysql.username')) {
+            $data['db_password'] = (string) config('database.connections.mysql.password');
+        }
+
         $back = fn (string $message): RedirectResponse => back()
             ->withInput($request->except('db_password', 'admin_password', 'admin_password_confirmation', 'evolution_key'))
             ->with('error', $message);

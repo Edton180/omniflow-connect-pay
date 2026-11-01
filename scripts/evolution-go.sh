@@ -68,6 +68,7 @@ cmd_backup() {
   need_root
   local data_dir stamp target pg_user tmp
   data_dir="$(evo_data_dir)"
+  [[ -z "$(env_get "$EVO_ENV" EVOLUTION_GO_VOLUME_SESSOES)" ]] || data_dir="${EVO_DIR}"
   stamp="$(date +%Y%m%d-%H%M%S)"
   target="${data_dir}/backups/evolution-go-${stamp}.tar.gz"
   pg_user="$(env_get "$EVO_ENV" POSTGRES_USER)"; pg_user="${pg_user:-evolution}"
@@ -77,7 +78,13 @@ cmd_backup() {
   info "Exportando o banco (pg_dumpall)"
   compose exec -T postgres pg_dumpall -U "$pg_user" --clean --if-exists > "${tmp}/postgres.sql"
   info "Copiando sessões do WhatsApp e .env"
-  tar -C "${data_dir}" -czf "${tmp}/app.tar.gz" app
+  if [[ -n "$(env_get "$EVO_ENV" EVOLUTION_GO_VOLUME_SESSOES)" ]]; then
+    # Computador com Docker Desktop: as sessões ficam num volume do Docker
+    docker cp "$(evo_container):/app/dbdata" "${tmp}/app" >/dev/null
+    tar -C "$tmp" -czf "${tmp}/app.tar.gz" app && rm -rf "${tmp}/app"
+  else
+    tar -C "${data_dir}" -czf "${tmp}/app.tar.gz" app
+  fi
   cp "$EVO_ENV" "${tmp}/evolution-go.env"
   env_get "$EVO_ENV" EVOLUTION_GO_VERSION > "${tmp}/VERSION"
   tar -C "$tmp" -czf "$target" postgres.sql app.tar.gz evolution-go.env VERSION
@@ -98,6 +105,7 @@ cmd_restore() {
   tmp="$(mktemp -d)"
   tar -C "$tmp" -xzf "$file"
   [[ -f "${tmp}/postgres.sql" && -f "${tmp}/app.tar.gz" ]] || fail "Arquivo de backup inválido"
+  [[ -z "$(env_get "$EVO_ENV" EVOLUTION_GO_VOLUME_SESSOES)" ]] || fail "No computador com Docker Desktop restaure pelo painel (Backup/Restore) ou reinstale; este comando é para a VPS."
 
   warn "A restauração substitui o banco e as sessões atuais da Evolution Go."
   read -r -p "Digite RESTAURAR para continuar: " answer

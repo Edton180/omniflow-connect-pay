@@ -1,66 +1,169 @@
 #!/usr/bin/env bash
 # =============================================================================
-# OmniFlow - instalador principal (Ubuntu 22.04/24.04 ou Debian 12)
+# OmniFlow · Propriedade de Edton Braz - Todos os direitos reservados.
 #
-#   sudo bash instalar.sh                      # pergunta o que precisar
-#   sudo bash instalar.sh --dominio atendimento.suaempresa.com.br \
-#        --email admin@suaempresa.com.br       # sem perguntas, com HTTPS
+# Auto instalador. Basta este arquivo: ele baixa o sistema sozinho.
 #
-# Modos:
-#   docker (padrão)  Tudo em contêineres, num comando: Laravel + interface,
-#                    MySQL, worker, agendador e Evolution Go (WhatsApp), na
-#                    mesma rede interna. A GLOBAL_API_KEY é gerada uma vez e
-#                    gravada nos dois .env; o webhook da Evolution Go é
-#                    registrado na rota interna do Laravel.
-#   vps              OmniFlow direto no servidor (PHP 8.5 + Nginx + MySQL),
-#                    worker no systemd e agendador no cron. A Evolution Go
-#                    sobe em Docker ao lado (desligue com --sem-evolution-go).
+#   VPS com Ubuntu 22.04/24.04 ou Debian 12 (recomendado, inclui o WhatsApp pela Evolution Go):
+#       curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+#         https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
+#       sudo bash instalar.sh
+#   Ele pergunta o domínio, o nome da empresa e o super administrador e faz o resto: baixa o sistema
+#   em /opt/omniflow, instala Docker (ou Nginx + PHP + MariaDB), cria o banco com senha aleatória,
+#   configura o domínio com HTTPS (Let's Encrypt), a fila, as tarefas agendadas, a Evolution Go
+#   (WhatsApp) já ligada ao sistema e o firewall. Dentro de uma cópia do sistema usa os arquivos dela.
 #
-# Sem mexer no sistema operacional (sem sudo):
-#   bash instalar.sh --local   Computador com Linux ou macOS: instala as
-#                              bibliotecas e abre o instalador no navegador.
-#   bash instalar.sh --cpanel  Terminal do cPanel: cria o banco pela UAPI,
-#                              ajusta permissões, .htaccess e o cron.
-#   No Windows: dê dois cliques em instalar-windows.bat.
-#   Hospedagem sem Terminal: envie o omniflow.zip e abra o endereço no
-#   navegador (o instalador abre sozinho). Guias: docs/instalacao/README.md
+#   Sem perguntas (várias VPS, script do provedor):
+#       sudo DOMINIO=atendimento.suaempresa.com.br EMPRESA="Sua Empresa" ADMIN_EMAIL=voce@suaempresa.com.br \
+#         ADMIN_SENHA='Senha#Forte1' GITHUB_TOKEN=SEU_TOKEN bash instalar.sh -y
 #
-# Opções:
-#   --modo docker|vps        Tipo de instalação (padrão: docker)
-#   --dominio DOMINIO        Endereço do sistema. Com domínio, liga o HTTPS
-#                            automático (Let's Encrypt)
-#   --email EMAIL            E-mail do super administrador (e do certificado)
-#   --senha SENHA            Senha do super administrador (padrão: gerada)
-#   --nome NOME              Nome do super administrador
-#   --porta PORTA            Porta HTTP sem domínio (padrão 80)
-#   --evolution-email EMAIL  E-mail da licença da Evolution Go
-#   --sem-evolution-go       (modo vps) Não instala a Evolution Go
-#   --atualizar              Atualiza uma instalação Docker/VPS: backup do banco,
-#                            código novo (git pull) e reaplica tudo, sem perguntas
-#   -y, --sim                Não pergunta nada (usa padrões e gera senhas)
-#   -h, --ajuda              Mostra esta ajuda
+#   Atualizar uma VPS (backup, código novo e reaplica tudo; o WhatsApp continua conectado):
+#       sudo bash /opt/omniflow/instalar.sh --atualizar
+#   Conferir se está tudo funcionando:
+#       sudo bash /opt/omniflow/instalar.sh --diagnostico
 #
-# Pode rodar de novo a qualquer momento: mantém senhas, chaves e dados e só
-# aplica o que mudou (atualização).
+#   Hospedagem cPanel (Terminal): cria o banco pela UAPI, ajusta permissões, .htaccess e cron:
+#       bash instalar.sh --cpanel
+#   Computador com Linux ou macOS (instala o que falta e abre o instalador no navegador):
+#       bash instalar.sh --local
+#   Windows: dois cliques em instalar-windows.bat.
+#
+# Opções (todas também podem ser passadas como variáveis, entre parênteses):
+#   --modo docker|vps        docker (padrão): tudo em contêineres. vps: Nginx + PHP 8.5 + MariaDB no
+#                            servidor e a Evolution Go em Docker ao lado.          (MODO)
+#   --dominio DOMINIO        Endereço do sistema, sem http. Vazio = usa o IP, sem HTTPS. (DOMINIO)
+#   --empresa NOME           Nome do sistema/empresa mostrado nas telas.           (EMPRESA)
+#   --nome NOME              Nome do super administrador.                          (ADMIN_NOME)
+#   --email EMAIL            E-mail (login) do super administrador.                (ADMIN_EMAIL)
+#   --senha SENHA            Senha do super administrador (vazia = gerada).        (ADMIN_SENHA)
+#   --email-ssl EMAIL        E-mail do certificado HTTPS (padrão: o do admin).     (EMAIL_SSL)
+#   --porta PORTA            Porta HTTP quando não há domínio (padrão 80).         (PORTA)
+#   --evolution-email EMAIL  E-mail da licença da Evolution Go.                    (EVOLUTION_EMAIL)
+#   --sem-evolution-go       (modo vps) Não instala a Evolution Go.                (SEM_EVOLUTION_GO=1)
+#   --destino PASTA          Onde instalar ao baixar o sistema (padrão /opt/omniflow). (DESTINO)
+#   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
+#   --atualizar              Atualiza a instalação existente, sem perguntas.
+#   --diagnostico            Confere site, banco, fila, agendador, Evolution Go e HTTPS.
+#   -y, --sim                Não pergunta nada (usa padrões e gera senhas).
+#   -h, --ajuda              Mostra esta ajuda.
+#
+# Se algo falhar, corrija o que a mensagem pedir e rode o mesmo comando de novo: todos os modos podem
+# ser repetidos com segurança (mantêm senhas, chaves e dados). Guias: docs/instalacao/README.md
 # =============================================================================
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPOSITORIO="${REPOSITORIO:-https://github.com/Edton180/omniflow-connect-pay.git}"
+RAMO="${RAMO:-main}"
+DESTINO="${DESTINO:-/opt/omniflow}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
+ARGS_ORIGINAIS=("$@")
+
+ajuda() { sed -n '2,53p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0; }
+
+# -----------------------------------------------------------------------------
+# Leitura do teclado: funciona também com "curl ... | sudo bash" (lê de /dev/tty)
+# -----------------------------------------------------------------------------
+ASSUME_YES="${ASSUME_YES:-0}"
+for a in "$@"; do [[ "$a" == "-y" || "$a" == "--sim" ]] && ASSUME_YES=1; done
+ENTRADA=""
+if [[ -t 0 ]]; then ENTRADA=/dev/stdin
+elif (exec </dev/tty) 2>/dev/null; then ENTRADA=/dev/tty
+fi
+pode_perguntar() { [[ "$ASSUME_YES" != "1" && -n "$ENTRADA" ]]; }
+
+perguntar() { # perguntar VARIAVEL "Pergunta" "padrão" (variável já preenchida não é perguntada)
+  local __r=""
+  [[ -z "${!1:-}" ]] || return 0
+  if pode_perguntar; then read -r -p "  $2${3:+ [$3]}: " __r <"$ENTRADA" || true; fi
+  printf -v "$1" '%s' "${__r:-${3:-}}"
+}
+
+perguntar_senha() { # perguntar_senha VARIAVEL "Pergunta" (sem mostrar o que é digitado)
+  local __r=""
+  [[ -z "${!1:-}" ]] || return 0
+  if pode_perguntar; then read -r -s -p "  $2: " __r <"$ENTRADA" || true; echo; fi
+  printf -v "$1" '%s' "$__r"
+}
+
+# -----------------------------------------------------------------------------
+# 0. Rodando sozinho (só este arquivo): baixa o sistema e continua pela cópia baixada
+# -----------------------------------------------------------------------------
+url_com_token() { # o token só vai na URL do comando, nunca fica gravado no .git
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then printf '%s' "${REPOSITORIO/https:\/\//https://x-access-token:${GITHUB_TOKEN}@}"
+  else printf '%s' "$REPOSITORIO"; fi
+}
+
+baixar_codigo() { # baixar_codigo PASTA: baixa (ou atualiza) o código do GitHub na pasta, sem apagar .env e storage
+  local pasta="$1"
+  command -v git >/dev/null 2>&1 || {
+    [[ "$(id -u)" == "0" ]] && command -v apt-get >/dev/null 2>&1 || { echo "  ✗ Instale o git e rode de novo." >&2; exit 1; }
+    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git ca-certificates >/dev/null
+  }
+  if [[ -z "${GITHUB_TOKEN:-}" ]] && ! GIT_TERMINAL_PROMPT=0 git ls-remote -q "$REPOSITORIO" HEAD >/dev/null 2>&1; then
+    echo "  O repositório é privado: é preciso um token de acesso do GitHub (somente leitura)."
+    echo "  Como criar: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
+    perguntar_senha GITHUB_TOKEN "Cole o token do GitHub"
+    [[ -n "${GITHUB_TOKEN:-}" ]] || { echo "  ✗ Sem o token não dá para baixar o sistema." >&2; exit 1; }
+  fi
+  mkdir -p "$pasta"
+  (
+    cd "$pasta"
+    [[ -d .git ]] || { git init -q && git remote add origin "$REPOSITORIO"; }
+    git config --global --add safe.directory "$pasta" 2>/dev/null || true
+    GIT_TERMINAL_PROMPT=0 git fetch -q --depth 1 "$(url_com_token)" "$RAMO" \
+      || { echo "  ✗ Não deu para baixar o sistema do GitHub. Confira o token (precisa de Contents: Read-only) e a internet." >&2; exit 1; }
+    git checkout -q -f -B "$RAMO" FETCH_HEAD
+  )
+  [[ -f "$pasta/artisan" ]] || { echo "  ✗ O download não trouxe o sistema completo ($pasta/artisan não existe)." >&2; exit 1; }
+}
+
+baixar_pacote() { # baixar_pacote PASTA: baixa e extrai o omniflow.zip da última versão publicada (cPanel/computador)
+  local pasta="$1" api="https://api.github.com/repos/Edton180/omniflow-connect-pay/releases/latest" json url zip
+  command -v php >/dev/null 2>&1 && command -v unzip >/dev/null 2>&1 || return 1
+  local auth=()
+  [[ -z "${GITHUB_TOKEN:-}" ]] || auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+  json="$(curl -fsSL ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null)" || return 1
+  url="$(php -r '$r = json_decode(stream_get_contents(STDIN), true);
+    foreach ($r["assets"] ?? [] as $a) { if ($a["name"] === "omniflow.zip") { echo $a["url"]; } }' <<<"$json")"
+  [[ -n "$url" ]] || return 1
+  zip="$(mktemp /tmp/omniflow.XXXXXX.zip)"
+  curl -fsSL ${auth[@]+"${auth[@]}"} -H 'Accept: application/octet-stream' -o "$zip" "$url" || { rm -f "$zip"; return 1; }
+  mkdir -p "$pasta" && unzip -qo "$zip" -d "$pasta" && rm -f "$zip"
+  [[ -f "$pasta/artisan" ]]
+}
+
+if [[ ! -f "$SCRIPT_DIR/scripts/lib/evolution-go-common.sh" ]]; then
+  printf '\n\033[1mOmniFlow · baixando o sistema\033[0m\n'
+  for a in "$@"; do case "$a" in -h|--ajuda|--help) ajuda ;; esac; done
+  # Token e destino passados como opção valem já para o download
+  prev=""
+  for a in "$@"; do
+    case "$prev" in --token) GITHUB_TOKEN="$a" ;; --destino) DESTINO="$a" ;; esac
+    case "$a" in --token=*) GITHUB_TOKEN="${a#*=}" ;; --destino=*) DESTINO="${a#*=}" ;; esac
+    prev="$a"
+  done
+  COMPUTADOR=0
+  for a in "$@"; do [[ "$a" == "--docker" ]] && COMPUTADOR=1; done
+  case "${1:-}" in
+    --cpanel) PASTA="$SCRIPT_DIR" ;;          # a pasta onde o arquivo foi colocado (ex.: ~/omniflow)
+    --local)  PASTA="$PWD/omniflow" ;;
+    *) if [[ "$COMPUTADOR" == "1" ]]; then PASTA="$PWD/omniflow"; else
+      [[ "$(id -u)" == "0" ]] || { echo "  ✗ Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --local)" >&2; exit 1; }
+      PASTA="$DESTINO"; fi ;;
+  esac
+  if [[ "${1:-}" == "--cpanel" || "${1:-}" == "--local" ]] && baixar_pacote "$PASTA"; then
+    echo "  ✓ Pacote pronto da última versão extraído em $PASTA"
+  else
+    baixar_codigo "$PASTA"
+    echo "  ✓ Sistema baixado em $PASTA"
+  fi
+  export GITHUB_TOKEN="${GITHUB_TOKEN:-}" DESTINO
+  exec bash "$PASTA/instalar.sh" "$@"
+fi
+
+ROOT="$SCRIPT_DIR"
 # shellcheck source=scripts/lib/evolution-go-common.sh
 source "${ROOT}/scripts/lib/evolution-go-common.sh"
-
-MODE=""
-DOMAIN=""
-ADMIN_EMAIL=""
-ADMIN_PASSWORD=""
-ADMIN_NAME="Administrador"
-HTTP_PORT=""
-EVO_EMAIL=""
-WITH_EVO=1
-ASSUME_YES=0
-UPDATE=0
-
-usage() { sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 # Computador e cPanel: instalação sem root, terminada pelo instalador do navegador
 case "${1:-}" in
@@ -71,144 +174,311 @@ case "${1:-}" in
     exit 0 ;;
 esac
 
+# -----------------------------------------------------------------------------
+# Opções
+# -----------------------------------------------------------------------------
+MODO="${MODO:-}"; DOMINIO="${DOMINIO:-}"; EMPRESA="${EMPRESA:-}"; ADMIN_NOME="${ADMIN_NOME:-}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-}"; ADMIN_SENHA="${ADMIN_SENHA:-}"; EMAIL_SSL="${EMAIL_SSL:-}"; PORTA="${PORTA:-}"
+EVOLUTION_EMAIL="${EVOLUTION_EMAIL:-}"; SEM_EVOLUTION_GO="${SEM_EVOLUTION_GO:-0}"; GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+UPDATE=0; DIAGNOSTICO=0; LOCAL="${LOCAL:-0}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --modo)              MODE="${2:-}"; shift 2 ;;
-    --modo=*)            MODE="${1#*=}"; shift ;;
-    --dominio)           DOMAIN="${2:-}"; shift 2 ;;
-    --dominio=*)         DOMAIN="${1#*=}"; shift ;;
-    --email)             ADMIN_EMAIL="${2:-}"; shift 2 ;;
-    --email=*)           ADMIN_EMAIL="${1#*=}"; shift ;;
-    --senha)             ADMIN_PASSWORD="${2:-}"; shift 2 ;;
-    --senha=*)           ADMIN_PASSWORD="${1#*=}"; shift ;;
-    --nome)              ADMIN_NAME="${2:-}"; shift 2 ;;
-    --nome=*)            ADMIN_NAME="${1#*=}"; shift ;;
-    --porta)             HTTP_PORT="${2:-}"; shift 2 ;;
-    --porta=*)           HTTP_PORT="${1#*=}"; shift ;;
-    --evolution-email)   EVO_EMAIL="${2:-}"; shift 2 ;;
-    --evolution-email=*) EVO_EMAIL="${1#*=}"; shift ;;
-    --sem-evolution-go)  WITH_EVO=0; shift ;;
+    --modo)              MODO="${2:-}"; shift 2 ;;            --modo=*)            MODO="${1#*=}"; shift ;;
+    --dominio)           DOMINIO="${2:-}"; shift 2 ;;         --dominio=*)         DOMINIO="${1#*=}"; shift ;;
+    --empresa)           EMPRESA="${2:-}"; shift 2 ;;         --empresa=*)         EMPRESA="${1#*=}"; shift ;;
+    --nome)              ADMIN_NOME="${2:-}"; shift 2 ;;      --nome=*)            ADMIN_NOME="${1#*=}"; shift ;;
+    --email)             ADMIN_EMAIL="${2:-}"; shift 2 ;;     --email=*)           ADMIN_EMAIL="${1#*=}"; shift ;;
+    --senha)             ADMIN_SENHA="${2:-}"; shift 2 ;;     --senha=*)           ADMIN_SENHA="${1#*=}"; shift ;;
+    --email-ssl)         EMAIL_SSL="${2:-}"; shift 2 ;;       --email-ssl=*)       EMAIL_SSL="${1#*=}"; shift ;;
+    --porta)             PORTA="${2:-}"; shift 2 ;;           --porta=*)           PORTA="${1#*=}"; shift ;;
+    --evolution-email)   EVOLUTION_EMAIL="${2:-}"; shift 2 ;; --evolution-email=*) EVOLUTION_EMAIL="${1#*=}"; shift ;;
+    --token)             GITHUB_TOKEN="${2:-}"; shift 2 ;;    --token=*)           GITHUB_TOKEN="${1#*=}"; shift ;;
+    --destino)           shift 2 ;;                           --destino=*)         shift ;;
+    --sem-evolution-go)  SEM_EVOLUTION_GO=1; shift ;;
+    --docker)            LOCAL=1; shift ;;
     --atualizar)         UPDATE=1; ASSUME_YES=1; shift ;;
+    --diagnostico)       DIAGNOSTICO=1; shift ;;
     -y|--sim)            ASSUME_YES=1; shift ;;
-    -h|--ajuda|--help)   usage ;;
+    -h|--ajuda|--help)   ajuda ;;
     *) fail "Opção desconhecida: $1 (use --ajuda)" ;;
   esac
 done
 
-trap 'fail "A instalação parou na linha $LINENO. Veja a mensagem acima e rode de novo depois de corrigir."' ERR
-
-ask() { # ask VAR "pergunta" "padrão"
-  local __var="$1" __q="$2" __def="${3:-}" __ans=""
-  if [[ "$ASSUME_YES" == "1" || ! -t 0 ]]; then
-    printf -v "$__var" '%s' "$__def"; return
-  fi
-  read -r -p "  ${__q}${__def:+ [${__def}]}: " __ans || true
-  printf -v "$__var" '%s' "${__ans:-$__def}"
+ETAPA="início"
+etapa() { ETAPA="$*"; info "$*"; }
+falhou() {
+  local codigo=$? linha="${1:-?}"
+  trap - ERR
+  printf '\n%s ✗ A instalação parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" "$ETAPA" "$codigo" "$linha" "$C_RESET" >&2
+  printf '   Corrija o que a mensagem acima indicar e rode o mesmo comando de novo: nada é perdido.\n' >&2
+  printf '   Ajuda: docs/instalacao/vps.md, seção "Problemas comuns". Diagnóstico: sudo bash %s/instalar.sh --diagnostico\n' "$ROOT" >&2
+  exit "$codigo"
 }
+trap 'falhou $LINENO' ERR
 
-title "OmniFlow · instalação"
+[[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" != "1" ]] || LOCAL=1
+if [[ "$LOCAL" == "1" ]]; then
+  # Computador (Linux, macOS ou WSL) com Docker: tudo em contêineres, sem mexer no sistema operacional
+  command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 \
+    || fail "Instale o Docker (Windows e macOS: Docker Desktop, https://www.docker.com/products/docker-desktop ; Linux: https://docs.docker.com/engine/install/) e rode de novo."
+  docker info >/dev/null 2>&1 \
+    || fail "O Docker não está rodando ou seu usuário não tem acesso a ele. Abra o Docker Desktop (ou rode: sudo bash instalar.sh --docker) e tente de novo."
+else
+  [[ "$(id -u)" == "0" ]] || fail "Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --docker ou --local)"
+fi
 
 # -----------------------------------------------------------------------------
-# 1. Sistema
+# Diagnóstico
 # -----------------------------------------------------------------------------
-[[ "$(id -u)" == "0" ]] || fail "Rode como root: sudo bash instalar.sh"
+diagnostico() {
+  local modo url problemas=0
+  modo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
+  url="$(env_get "$OMNIFLOW_ENV" APP_URL)"
+  title "OmniFlow · diagnóstico (${modo:-não instalado})"
+  [[ -n "$modo" ]] || fail "Não há instalação nesta pasta ($ROOT)."
+  problema() { warn "$*"; problemas=$((problemas + 1)); }
+  if curl -fsS --max-time 10 -o /dev/null "${url}/up" 2>/dev/null; then ok "Site respondendo em ${url}"
+  else problema "O site não respondeu em ${url}/up"; fi
+  if run_artisan omniflow:admin --check >/dev/null 2>&1; then ok "Banco conectado e super administrador cadastrado"
+  else problema "Banco sem conexão ou sem super administrador (veja: $( [[ "$modo" == docker ]] && echo 'docker compose logs omniflow' || echo "$ROOT/storage/logs" ))"; fi
+  if [[ "$modo" == "docker" ]]; then
+    local s
+    for s in omniflow-app omniflow-worker omniflow-scheduler omniflow-mysql; do
+      [[ "$(docker inspect --format '{{.State.Running}}' "$s" 2>/dev/null)" == "true" ]] && ok "Contêiner $s rodando" || problema "Contêiner $s parado (docker compose up -d)"
+    done
+  else
+    systemctl is-active --quiet omniflow-worker && ok "Fila (omniflow-worker) rodando" || problema "Fila parada: systemctl restart omniflow-worker"
+    [[ -f /etc/cron.d/omniflow ]] && ok "Agendador no cron (/etc/cron.d/omniflow)" || problema "Agendador ausente: rode o instalar.sh de novo"
+    systemctl is-active --quiet nginx && ok "Nginx rodando" || problema "Nginx parado: systemctl restart nginx"
+  fi
+  if [[ -f "$EVO_ENV" ]] && [[ "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED)" == "true" ]]; then
+    if wait_for_health 5; then ok "Evolution Go online"; else problema "Evolution Go sem resposta (bash scripts/evolution-go.sh logs)"; fi
+    case "$(license_status)" in
+      active) ok "Licença da Evolution Go ativa" ;;
+      *) problema "Licença da Evolution Go não ativada: ${url}/admin/evolution-go › Ativar licença" ;;
+    esac
+  fi
+  if [[ "$url" == https://* ]]; then
+    local host="${url#https://}"; host="${host%%/*}" fim
+    fim="$(echo | openssl s_client -servername "$host" -connect "${host}:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)"
+    [[ -n "$fim" ]] && ok "Certificado HTTPS válido até ${fim}" || problema "Certificado HTTPS não encontrado para ${host}"
+  fi
+  local livre
+  livre="$(df -Pm "$ROOT" | awk 'NR==2{print $4}')"
+  (( livre > 2048 )) && ok "Disco livre: ${livre} MB" || problema "Pouco disco livre: ${livre} MB"
+  echo
+  (( problemas == 0 )) && ok "Tudo certo." || warn "${problemas} ponto(s) para corrigir (veja acima)."
+}
+if [[ "$DIAGNOSTICO" == "1" ]]; then trap - ERR; diagnostico; exit 0; fi
+
+if [[ "$LOCAL" == "1" ]]; then title "OmniFlow · instalação completa no computador (Docker)"; else title "OmniFlow · instalação no servidor"; fi
+
+# -----------------------------------------------------------------------------
+# 1. Servidor
+# -----------------------------------------------------------------------------
+if [[ "$LOCAL" == "1" ]]; then
+  MEM_MB=0
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) · Compose $(docker compose version --short 2>/dev/null)"
+else
+etapa "Conferindo o servidor"
 if [[ -r /etc/os-release ]]; then
   # shellcheck disable=SC1091
   . /etc/os-release
   case "${ID:-}" in
-    ubuntu|debian) ok "Sistema: ${PRETTY_NAME:-$ID}" ;;
-    *) warn "Sistema ${PRETTY_NAME:-desconhecido}: feito para Ubuntu/Debian. Continuando." ;;
+    ubuntu) case "${VERSION_ID:-}" in 22.04|24.04) ok "Sistema: ${PRETTY_NAME}" ;; *) warn "${PRETTY_NAME}: testado no Ubuntu 22.04 e 24.04. Continuando." ;; esac ;;
+    debian) case "${VERSION_ID:-}" in 12|13) ok "Sistema: ${PRETTY_NAME}" ;; *) warn "${PRETTY_NAME}: testado no Debian 12. Continuando." ;; esac ;;
+    *) fail "Sistema ${PRETTY_NAME:-desconhecido}: o instalador automático é para Ubuntu 22.04/24.04 ou Debian 12. Em hospedagem use --cpanel; no computador, --local." ;;
   esac
 fi
-for bin in curl openssl; do
-  command -v "$bin" >/dev/null 2>&1 || { apt-get update -qq; apt_install curl openssl ca-certificates; break; }
-done
-command -v ss >/dev/null 2>&1 || apt_install iproute2
+command -v apt-get >/dev/null 2>&1 || fail "apt-get não encontrado: use Ubuntu ou Debian."
+case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ok "Arquitetura: $(uname -m)" ;; *) fail "Arquitetura $(uname -m) não suportada (use x86_64 ou arm64)." ;; esac
+FALTAM=()
+for bin in curl openssl git ss crontab; do command -v "$bin" >/dev/null 2>&1 || FALTAM+=("$bin"); done
+if (( ${#FALTAM[@]} > 0 )); then
+  apt-get update -qq
+  apt_install curl openssl git iproute2 cron ca-certificates
+fi
+MEM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
+DISCO_MB="$(df -Pm "$ROOT" | awk 'NR==2{print $4}')"
+ok "Memória: ${MEM_MB} MB · disco livre: ${DISCO_MB} MB"
+(( DISCO_MB >= 6000 )) || warn "Pouco disco livre (${DISCO_MB} MB). Recomendado 20 GB com a Evolution Go."
+fi
 
 PREV_MODE="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
-if [[ -z "$MODE" ]]; then
-  MODE="${PREV_MODE:-}"
-  [[ -n "$MODE" ]] || ask MODE "Tipo de instalação (docker ou vps)" "docker"
-fi
-[[ "$MODE" == "docker" || "$MODE" == "vps" ]] || fail "--modo deve ser docker ou vps"
-if [[ -n "$PREV_MODE" && "$PREV_MODE" != "$MODE" ]]; then
-  fail "Este servidor já está instalado no modo ${PREV_MODE}. Para trocar, faça backup e instale numa pasta nova."
-fi
-ok "Modo: ${MODE}"
+[[ "$PREV_MODE" == "docker" || "$PREV_MODE" == "vps" ]] || PREV_MODE=""
+[[ -n "$GITHUB_TOKEN" ]] || GITHUB_TOKEN="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
 
-if [[ "$UPDATE" == "1" ]]; then
-  [[ -n "$PREV_MODE" ]] || fail "Nada para atualizar: este servidor ainda não tem o OmniFlow instalado (rode sem --atualizar)."
-  title "Atualização"
-  if run_artisan omniflow:backup >/dev/null 2>&1; then
-    ok "Backup do banco feito antes de atualizar (storage/app/private/backups)"
-  else
-    warn "Não deu para fazer o backup antes de atualizar (seguindo mesmo assim)"
-  fi
-  if [[ -d "${ROOT}/.git" ]]; then
-    owner="$(project_owner)"
-    if [[ "$owner" != "root" ]]; then
-      sudo -u "$owner" git -C "$ROOT" pull --ff-only || fail "git pull falhou. Resolva as alterações locais e rode de novo."
-    else
-      git -C "$ROOT" pull --ff-only || fail "git pull falhou. Resolva as alterações locais e rode de novo."
-    fi
-    ok "Código atualizado: $(git -C "$ROOT" log -1 --format='%h %s')"
-    # O próprio instalar.sh pode ter mudado: continua com a versão nova
-    exec bash "${ROOT}/instalar.sh" -y
-  else
-    warn "Sem .git nesta pasta: envie os arquivos da versão nova por cima (sem apagar .env e storage) e rode de novo."
-  fi
+# Cópia dentro de /root ou /home (ex.: zip extraído ali): o servidor web não lê essas pastas.
+# A primeira instalação copia o sistema para $DESTINO e continua de lá.
+if [[ "$LOCAL" != "1" && -z "$PREV_MODE" && "$ROOT" != "$DESTINO" && ( "$ROOT" == /root/* || "$ROOT" == /home/* ) ]]; then
+  [[ ! -f "$DESTINO/.env" ]] || fail "Já existe uma instalação em $DESTINO. Para atualizá-la: sudo bash $DESTINO/instalar.sh --atualizar"
+  etapa "Copiando o sistema para $DESTINO"
+  mkdir -p "$DESTINO"
+  (cd "$ROOT" && tar --exclude=./node_modules --exclude=./vendor -cf - .) | (cd "$DESTINO" && tar -xf -)
+  ok "Sistema copiado para $DESTINO (a pasta $ROOT pode ser apagada depois)"
+  trap - ERR
+  exec env GITHUB_TOKEN="$GITHUB_TOKEN" bash "$DESTINO/instalar.sh" "${ARGS_ORIGINAIS[@]}"
 fi
 
 # -----------------------------------------------------------------------------
-# 2. Endereço e administrador
+# Atualização: backup, código novo e reaplica tudo com a versão nova do instalador
+# -----------------------------------------------------------------------------
+if [[ "$UPDATE" == "1" ]]; then
+  [[ -n "$PREV_MODE" ]] || fail "Nada para atualizar: este servidor ainda não tem o OmniFlow instalado em $ROOT (rode sem --atualizar)."
+  etapa "Backup do banco antes de atualizar"
+  if run_artisan omniflow:backup >/dev/null 2>&1; then ok "Backup feito (Backup/Restore no painel)"; else warn "Não deu para fazer o backup antes de atualizar (seguindo mesmo assim)"; fi
+  etapa "Baixando a versão nova"
+  antes="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '-')"
+  baixar_codigo "$ROOT"
+  ok "Código: ${antes} → $(git -C "$ROOT" log -1 --format='%h %s')"
+  trap - ERR
+  exec env GITHUB_TOKEN="$GITHUB_TOKEN" bash "${ROOT}/instalar.sh" -y
+fi
+
+# -----------------------------------------------------------------------------
+# 2. Perguntas (só na primeira instalação; depois os dados vêm do .env)
 # -----------------------------------------------------------------------------
 CURRENT_URL="$(env_get "$OMNIFLOW_ENV" APP_URL)"
-if [[ -z "$DOMAIN" && -n "$CURRENT_URL" && "$CURRENT_URL" == https://* ]]; then
-  DOMAIN="${CURRENT_URL#https://}"; DOMAIN="${DOMAIN%%/*}"
-fi
-if [[ -z "$DOMAIN" && -z "$CURRENT_URL" ]]; then
-  ask DOMAIN "Domínio do sistema (vazio = usar o IP, sem HTTPS)" ""
-fi
-DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
-
-if [[ -n "$DOMAIN" ]]; then
-  APP_URL="https://${DOMAIN}"
-else
-  HTTP_PORT="${HTTP_PORT:-$(env_get "$OMNIFLOW_ENV" APP_PORT)}"
-  HTTP_PORT="${HTTP_PORT:-80}"
-  if [[ -n "$CURRENT_URL" && "$CURRENT_URL" != https://* ]]; then
-    APP_URL="$CURRENT_URL"
-  else
-    IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-    APP_URL="http://${IP:-localhost}$([[ "$HTTP_PORT" == "80" ]] || echo ":${HTTP_PORT}")"
-  fi
-fi
-ok "Endereço: ${APP_URL}"
-
+# Instalação completa = modo gravado + super administrador no banco. Uma instalação que parou no meio
+# volta a perguntar (com as respostas anteriores como padrão) e continua de onde parou.
 FIRST_INSTALL=1
-[[ -f "$OMNIFLOW_ENV" && -n "$(env_get "$OMNIFLOW_ENV" APP_KEY)" ]] && FIRST_INSTALL=0
+if [[ -n "$PREV_MODE" ]] && run_artisan omniflow:admin --check >/dev/null 2>&1; then FIRST_INSTALL=0; fi
 
-# Super administrador: criado quando ainda não existe nenhum (primeira
-# instalação ou instalação anterior interrompida)
-ADMIN_CREATED=0
-ensure_admin() { # ensure_admin comando-artisan...
-  "$@" omniflow:admin --check >/dev/null 2>&1 && return 0
-  [[ -n "$ADMIN_EMAIL" ]] || ask ADMIN_EMAIL "E-mail do super administrador" "admin@${DOMAIN:-omniflow.local}"
-  if [[ -z "$ADMIN_PASSWORD" ]]; then
-    ADMIN_PASSWORD="$(random_secret 6)Of!"
-    GENERATED_PASSWORD=1
+if [[ "$LOCAL" == "1" ]]; then
+  MODO=docker
+  cat <<TXT
+
+  Instala o sistema completo no seu computador: OmniFlow, MySQL, fila, tarefas agendadas e a
+  Evolution Go (WhatsApp), tudo em contêineres do Docker. Abre em http://localhost:${PORTA:-8080}
+
+TXT
+elif [[ "$FIRST_INSTALL" == "1" ]]; then
+  cat <<TXT
+
+  Antes de continuar: no painel do seu domínio, crie um registro A apontando o endereço do
+  sistema (ex.: atendimento.suaempresa.com.br) para o IP desta VPS. Sem domínio, o sistema
+  fica no IP, sem HTTPS (dá para colocar o domínio depois em Sistema › Domínios e SSL).
+
+  Tipo de instalação:
+    1) Docker (recomendado): tudo em contêineres, isolado e fácil de atualizar
+    2) Direto no servidor: Nginx + PHP 8.5 + MariaDB (a Evolution Go fica em Docker ao lado)
+
+TXT
+  if [[ -z "$MODO" && -z "$PREV_MODE" ]]; then perguntar MODO "Escolha 1 ou 2" "1"; fi
+fi
+case "${MODO:-$PREV_MODE}" in 1|docker|"") MODO=docker ;; 2|vps) MODO=vps ;; *) fail "--modo deve ser docker ou vps" ;; esac
+if [[ -n "$PREV_MODE" && "$PREV_MODE" != "$MODO" ]]; then
+  fail "Este servidor já está instalado no modo ${PREV_MODE}. Para trocar, faça backup e instale em outra VPS (ou outra pasta com --destino)."
+fi
+[[ "$MODO" == "docker" ]] && SEM_EVOLUTION_GO=0
+
+if [[ -z "$DOMINIO" && "$CURRENT_URL" == https://* ]]; then DOMINIO="${CURRENT_URL#https://}"; fi
+if [[ "$FIRST_INSTALL" == "1" && "$LOCAL" != "1" ]]; then
+  perguntar DOMINIO "Domínio do sistema, sem http (Enter = usar o IP, sem HTTPS)" ""
+fi
+DOMINIO="${DOMINIO#http://}"; DOMINIO="${DOMINIO#https://}"; DOMINIO="${DOMINIO%%/*}"
+DOMINIO="$(printf '%s' "$DOMINIO" | tr 'A-Z' 'a-z')"
+[[ -z "$DOMINIO" ]] || valid_domain "$DOMINIO" || fail "Domínio inválido: '$DOMINIO'. Exemplo: atendimento.suaempresa.com.br"
+
+if [[ "$FIRST_INSTALL" == "1" ]]; then
+  perguntar EMPRESA "Nome da empresa/sistema (aparece nas telas)" "OmniFlow"
+  EMPRESA="${EMPRESA//[\"\\\$\`]/}"
+  if ! run_artisan omniflow:admin --check >/dev/null 2>&1; then
+    perguntar ADMIN_NOME "Seu nome (super administrador)" "Administrador"
+    perguntar ADMIN_EMAIL "Seu e-mail (é o login do sistema)" ""
+    [[ -n "$ADMIN_EMAIL" ]] || ADMIN_EMAIL="admin@${DOMINIO:-omniflow.local}"
+    [[ "$ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fail "E-mail inválido: '$ADMIN_EMAIL'."
+    perguntar_senha ADMIN_SENHA "Senha de acesso (mínimo 8 caracteres; Enter gera uma forte)"
+    if [[ -z "$ADMIN_SENHA" ]]; then ADMIN_SENHA="$(random_secret 6)Of!"; SENHA_GERADA=1; fi
+    [[ ${#ADMIN_SENHA} -ge 8 ]] || fail "A senha precisa ter pelo menos 8 caracteres."
   fi
-  "$@" omniflow:admin "$ADMIN_EMAIL" --password="$ADMIN_PASSWORD" --name="$ADMIN_NAME"
-  ADMIN_CREATED=1
-}
-if [[ "$FIRST_INSTALL" == "1" && -z "$ADMIN_EMAIL" ]]; then
-  ask ADMIN_EMAIL "E-mail do super administrador" "admin@${DOMAIN:-omniflow.local}"
+  if [[ -n "$DOMINIO" && "$LOCAL" != "1" ]]; then
+    perguntar EMAIL_SSL "E-mail para o certificado HTTPS" "${ADMIN_EMAIL:-}"
+  fi
+  if [[ "$MODO" == "vps" && "$SEM_EVOLUTION_GO" != "1" ]]; then
+    RESP=""; perguntar RESP "Instalar a Evolution Go (WhatsApp por QR Code)? (S/n)" "s"
+    [[ "$RESP" == [nN]* ]] && SEM_EVOLUTION_GO=1
+  fi
+  if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+    perguntar EVOLUTION_EMAIL "E-mail da licença da Evolution Go (Enter para ativar depois no painel)" ""
+  fi
+fi
+EMAIL_SSL="${EMAIL_SSL:-${ADMIN_EMAIL:-$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)}}"
+[[ "$LOCAL" != "1" ]] || { DOMINIO=""; PORTA="${PORTA:-$(env_get "$OMNIFLOW_ENV" APP_PORT | grep -v '^80$' || true)}"; PORTA="${PORTA:-8080}"; }
+if [[ -z "$PORTA" ]]; then # porta própria só sem domínio (com domínio o HTTPS usa 80 e 443)
+  [[ -n "$DOMINIO" || "$(env_get "$OMNIFLOW_ENV" APP_BIND)" == "127.0.0.1" ]] || PORTA="$(env_get "$OMNIFLOW_ENV" APP_PORT)"
+  PORTA="${PORTA:-80}"
+fi
+
+IP_SERVIDOR=""
+[[ "$LOCAL" == "1" ]] || IP_SERVIDOR="$(curl -fsS4 --max-time 6 https://api.ipify.org 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
+if [[ "$LOCAL" == "1" ]]; then
+  APP_URL="http://localhost$([[ "$PORTA" == "80" ]] || echo ":${PORTA}")"
+elif [[ -n "$DOMINIO" ]]; then
+  APP_URL="https://${DOMINIO}"
+elif [[ -n "$CURRENT_URL" && "$CURRENT_URL" != https://* ]]; then
+  APP_URL="$CURRENT_URL"
+else
+  APP_URL="http://${IP_SERVIDOR:-localhost}$([[ "$PORTA" == "80" ]] || echo ":${PORTA}")"
+fi
+
+if [[ "$FIRST_INSTALL" == "1" ]]; then
+  cat <<TXT
+
+  Resumo
+    Modo ............. ${MODO}
+    Endereço ......... ${APP_URL}
+    Empresa .......... ${EMPRESA}
+    Administrador .... ${ADMIN_EMAIL:-(já existe)}
+    Evolution Go ..... $([[ "$SEM_EVOLUTION_GO" == "1" ]] && echo "não" || echo "sim")
+    Pasta ............ ${ROOT}
+
+TXT
+  RESP=""; perguntar RESP "Tudo certo? Começar a instalação (S/n)" "s"
+  [[ "$RESP" != [nN]* ]] || fail "Cancelado. Nada foi alterado."
 fi
 
 # -----------------------------------------------------------------------------
-# 3. .env do OmniFlow
+# 3. Preparação: memória, DNS e portas
 # -----------------------------------------------------------------------------
-info "Preparando o .env do OmniFlow"
+DNS_OK=1
+if [[ "$LOCAL" != "1" ]]; then
+etapa "Preparando o servidor"
+if (( MEM_MB > 0 && MEM_MB < 3800 )) && ! swapon --show 2>/dev/null | grep -q . && [[ ! -f /swapfile ]]; then
+  # Compilar a interface e subir a Evolution Go passa de 1-2 GB: sem swap a instalação morre por falta de memória
+  if fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none; then
+    chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile 2>/dev/null \
+      && { grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab; } \
+      && ok "Memória de troca (swap) de 2 GB criada" || { rm -f /swapfile; warn "Não deu para criar a swap (seguindo mesmo assim)"; }
+  fi
+else
+  ok "Memória suficiente"
+fi
+
+if [[ -n "$DOMINIO" ]]; then
+  ip_dominio="$(getent ahostsv4 "$DOMINIO" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  if [[ -z "$ip_dominio" ]]; then
+    DNS_OK=0; warn "O domínio ${DOMINIO} ainda não aponta para nenhum IP. Crie o registro A para ${IP_SERVIDOR:-o IP desta VPS}."
+  elif [[ -n "$IP_SERVIDOR" && "$ip_dominio" != "$IP_SERVIDOR" ]]; then
+    DNS_OK=0; warn "O domínio ${DOMINIO} aponta para ${ip_dominio}, mas esta VPS é ${IP_SERVIDOR}. Confira o registro A (com Cloudflare, deixe a nuvem cinza durante a instalação)."
+  else
+    ok "Domínio ${DOMINIO} aponta para esta VPS (${IP_SERVIDOR})"
+  fi
+  [[ "$DNS_OK" == "1" ]] || warn "A instalação continua; o HTTPS sai sozinho quando o DNS propagar (ou em Sistema › Domínios e SSL)."
+fi
+
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null
+  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+  [[ "$PORTA" == "80" ]] || ufw allow "${PORTA}/tcp" >/dev/null
+  ok "Firewall (ufw) liberado para SSH, HTTP e HTTPS"
+fi
+fi
+
+# -----------------------------------------------------------------------------
+# 4. .env do OmniFlow
+# -----------------------------------------------------------------------------
+etapa "Preparando a configuração (.env)"
 if [[ ! -f "$OMNIFLOW_ENV" ]]; then
   cp "${ROOT}/.env.example" "$OMNIFLOW_ENV"
   ok ".env criado a partir do .env.example"
@@ -222,147 +492,167 @@ else
 fi
 chmod 600 "$OMNIFLOW_ENV"
 
-env_set "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE "$MODE"
+env_set "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE "$MODO"
+env_set "$OMNIFLOW_ENV" OMNIFLOW_LOCAL "$([[ "$LOCAL" == "1" ]] && echo 1 || echo "")"
 env_set "$OMNIFLOW_ENV" APP_URL "$APP_URL"
 env_set "$OMNIFLOW_ENV" APP_ENV production
 env_set "$OMNIFLOW_ENV" APP_DEBUG false
+[[ -z "$EMPRESA" ]] || env_set "$OMNIFLOW_ENV" APP_NAME "\"${EMPRESA}\""
 [[ -n "$(env_get "$OMNIFLOW_ENV" APP_KEY)" ]] || env_set "$OMNIFLOW_ENV" APP_KEY "base64:$(openssl rand -base64 32)"
 [[ -n "$(env_get "$OMNIFLOW_ENV" DB_PASSWORD)" ]] || env_set "$OMNIFLOW_ENV" DB_PASSWORD "$(random_secret 20)"
 [[ -n "$(env_get "$OMNIFLOW_ENV" DB_ROOT_PASSWORD)" ]] || env_set "$OMNIFLOW_ENV" DB_ROOT_PASSWORD "$(random_secret 20)"
-[[ -n "$DOMAIN" ]] && env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE true
+if [[ -n "$DOMINIO" ]]; then env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE true; else env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE ""; fi
+[[ -z "$EMAIL_SSL" ]] || env_set "$OMNIFLOW_ENV" ACME_EMAIL "$EMAIL_SSL"
+[[ -z "$GITHUB_TOKEN" ]] || env_set "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN "$GITHUB_TOKEN" # atualizações pelo painel e pelo --atualizar
 env_set "$OMNIFLOW_ENV" QUEUE_CONNECTION database
 env_set "$OMNIFLOW_ENV" QUEUE_WORKER_DAEMON true
 ok "Chave da aplicação e senhas do banco prontas"
 
 # -----------------------------------------------------------------------------
-# 4. Evolution Go: .env próprio e a mesma chave nos dois lados
+# 5. Evolution Go: .env próprio e a mesma chave nos dois lados
 # -----------------------------------------------------------------------------
-if [[ "$MODE" == "docker" || "$WITH_EVO" == "1" ]]; then
-  info "Preparando a Evolution Go"
+if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+  etapa "Preparando a Evolution Go"
   evo_prepare_env
-  [[ -n "$EVO_EMAIL" ]] && env_set "$EVO_ENV" EVOLUTION_OPERATOR_EMAIL "$EVO_EMAIL"
+  [[ -z "$EVOLUTION_EMAIL" ]] || env_set "$EVO_ENV" EVOLUTION_OPERATOR_EMAIL "$EVOLUTION_EMAIL"
   env_set "$EVO_ENV" EVOLUTION_GO_VERSION "$(env_get "$EVO_ENV" EVOLUTION_GO_VERSION | grep . || pinned_version)"
-  EVO_KEY="$(env_get "$EVO_ENV" GLOBAL_API_KEY)"
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED true
-  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_API_KEY "$EVO_KEY"
+  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_API_KEY "$(env_get "$EVO_ENV" GLOBAL_API_KEY)"
   ok "GLOBAL_API_KEY sincronizada em infra/evolution-go/.env e no .env do OmniFlow"
 else
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED false
 fi
 
+# Super administrador: criado quando ainda não existe nenhum
+ADMIN_CREATED=0
+ensure_admin() { # ensure_admin comando-artisan...
+  "$@" omniflow:admin --check >/dev/null 2>&1 && { ok "Super administrador já cadastrado (mantido)"; return 0; }
+  [[ -n "$ADMIN_EMAIL" ]] || ADMIN_EMAIL="admin@${DOMINIO:-omniflow.local}"
+  if [[ -z "$ADMIN_SENHA" ]]; then ADMIN_SENHA="$(random_secret 6)Of!"; SENHA_GERADA=1; fi
+  "$@" omniflow:admin "$ADMIN_EMAIL" --password="$ADMIN_SENHA" --name="${ADMIN_NOME:-Administrador}"
+  ADMIN_CREATED=1
+}
+
 # =============================================================================
 # MODO DOCKER
 # =============================================================================
 install_docker_mode() {
-  ensure_docker
+  if [[ "$LOCAL" != "1" ]]; then
+    etapa "Instalando o Docker"
+    ensure_docker
+  fi
 
-  if [[ -n "$DOMAIN" ]]; then
+  etapa "Configurando endereço e portas"
+  if [[ -n "$DOMINIO" ]]; then
     env_set "$OMNIFLOW_ENV" COMPOSE_PROFILES https
-    env_set "$OMNIFLOW_ENV" OMNIFLOW_DOMAIN "$DOMAIN"
-    env_set "$OMNIFLOW_ENV" ACME_EMAIL "${ADMIN_EMAIL:-$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)}"
-    write_caddyfile "$DOMAIN" "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN)" "$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)"
-    # O Caddy fica com 80/443; o OmniFlow responde só para ele
+    env_set "$OMNIFLOW_ENV" OMNIFLOW_DOMAIN "$DOMINIO"
+    write_caddyfile "$DOMINIO" "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN)" "$EMAIL_SSL"
+    # O Caddy fica com 80/443 e emite o certificado; o OmniFlow responde só para ele
     env_set "$OMNIFLOW_ENV" APP_BIND 127.0.0.1
     env_set "$OMNIFLOW_ENV" APP_PORT 8080
   else
     env_set "$OMNIFLOW_ENV" COMPOSE_PROFILES ""
     env_set "$OMNIFLOW_ENV" APP_BIND 0.0.0.0
-    env_set "$OMNIFLOW_ENV" APP_PORT "$HTTP_PORT"
+    env_set "$OMNIFLOW_ENV" APP_PORT "$PORTA"
   fi
   env_set "$OMNIFLOW_ENV" DB_HOST mysql
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_URL "http://evolution-go:4000"
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_WEBHOOK_BASE_URL "http://omniflow"
 
-  # Portas
-  local running ports=()
+  local running ports=() p holder
   running="$(docker ps --filter "label=com.docker.compose.project=omniflow" --format '{{.Names}}' 2>/dev/null || true)"
-  if [[ -n "$DOMAIN" ]]; then ports=(80 443); else ports=("$HTTP_PORT"); fi
+  if [[ -n "$DOMINIO" ]]; then ports=(80 443); else ports=("$PORTA"); fi
   for p in "${ports[@]}"; do
     if port_in_use "$p"; then
-      local holder
       holder="$(docker ps --filter "publish=${p}" --format '{{.Names}}' | head -n 1)"
       if [[ -n "$holder" && "$running" == *"$holder"* ]]; then
-        ok "Porta ${p} já é do OmniFlow (atualização)"
+        ok "Porta ${p} já é do OmniFlow (reinstalação)"
       else
-        fail "A porta ${p} está em uso${holder:+ pelo contêiner $holder}. Libere-a (ex.: systemctl stop nginx apache2) ou use --porta."
+        fail "A porta ${p} está em uso${holder:+ pelo contêiner $holder}$(ss -ltnpH "( sport = :$p )" 2>/dev/null | grep -o 'users:(("[^"]*' | head -n1 | sed 's/users:(("/ pelo programa /'). Desligue-o (ex.: systemctl disable --now nginx apache2) ou use --porta 8080."
       fi
     else
       ok "Porta ${p} livre"
     fi
   done
 
-  # Evolution Go instalada antes, sozinha: passa a fazer parte do projeto
-  # completo (os dados ficam na mesma pasta e são reaproveitados)
+  # Evolution Go instalada antes, sozinha: passa a fazer parte do projeto completo (dados mantidos)
   if docker ps -a --filter "label=com.docker.compose.project=omniflow-evolution-go" --format '{{.Names}}' | grep -q .; then
     info "Integrando a Evolution Go já instalada ao projeto completo (dados mantidos)"
     docker compose -p omniflow-evolution-go down >/dev/null 2>&1 || true
   fi
 
-  local data_dir
-  data_dir="$(evo_data_dir)"
-  mkdir -p "${data_dir}/app" "${data_dir}/logs" "${data_dir}/postgres" "${data_dir}/backups"
-  chmod 700 "${data_dir}/postgres" "${data_dir}/backups"
-
-  local evo_image evo_version
+  local data_dir evo_image evo_version
+  if [[ "$LOCAL" == "1" ]]; then
+    # Docker Desktop: volumes do Docker (pastas do Windows/macOS quebram as permissões do PostgreSQL)
+    env_set "$EVO_ENV" EVOLUTION_GO_VOLUME_SESSOES evolution-go-sessoes
+    env_set "$EVO_ENV" EVOLUTION_GO_VOLUME_LOGS evolution-go-logs
+    env_set "$EVO_ENV" EVOLUTION_GO_VOLUME_POSTGRES evolution-go-postgres
+  else
+    data_dir="$(evo_data_dir)"
+    mkdir -p "${data_dir}/app" "${data_dir}/logs" "${data_dir}/postgres" "${data_dir}/backups"
+    chmod 700 "${data_dir}/postgres" "${data_dir}/backups"
+  fi
   evo_image="$(env_get "$EVO_ENV" EVOLUTION_GO_IMAGE)"; evo_image="${evo_image:-evoapicloud/evolution-go}"
   evo_version="$(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
-  if ! image_tag_exists "$evo_image" "$evo_version" && ! docker image inspect "${evo_image}:${evo_version}" >/dev/null 2>&1; then
+  if ! docker image inspect "${evo_image}:${evo_version}" >/dev/null 2>&1 && ! image_tag_exists "$evo_image" "$evo_version"; then
     warn "A imagem ${evo_image}:${evo_version} não está no Docker Hub. Vou compilar do código oficial."
     export EVO_USE_BUILD=1
   fi
 
   compose config -q || fail "docker-compose.yml inválido com os .env atuais"
-  # OMNIFLOW_TAG=local (padrão) monta a imagem a partir deste código; outra
-  # tag usa uma imagem pronta (OMNIFLOW_IMAGE:OMNIFLOW_TAG) do registro
   local app_tag
   app_tag="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_TAG)"
   if [[ -z "$app_tag" || "$app_tag" == "local" ]]; then
-    info "Montando a imagem do OmniFlow (na primeira vez leva alguns minutos)"
+    etapa "Montando a imagem do OmniFlow (na primeira vez leva de 5 a 15 minutos)"
     compose build --pull omniflow
   else
-    info "Usando a imagem pronta $(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}"
+    etapa "Usando a imagem pronta $(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}"
     docker image inspect "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}" >/dev/null 2>&1 || compose pull omniflow
   fi
   [[ "${EVO_USE_BUILD:-0}" == "1" ]] && compose build --pull evolution-go
-  info "Baixando MySQL, Evolution Go e PostgreSQL"
+  etapa "Baixando MySQL, Evolution Go e PostgreSQL"
   compose pull --quiet --ignore-buildable 2>/dev/null || compose pull --quiet mysql postgres
-  info "Subindo os contêineres"
+  etapa "Subindo os contêineres"
   compose up -d --remove-orphans
 
-  info "Esperando o OmniFlow ficar pronto (migrações e caches)"
+  etapa "Esperando o OmniFlow ficar pronto (migrações e caches)"
   local start state
   start="$(date +%s)"
   while true; do
     state="$(docker inspect --format '{{.State.Health.Status}}' omniflow-app 2>/dev/null || echo starting)"
     [[ "$state" == "healthy" ]] && break
-    if (( $(date +%s) - start > 420 )); then
+    if (( $(date +%s) - start > 600 )); then
       compose ps || true
-      compose logs --tail 80 omniflow || true
-      fail "O OmniFlow não ficou pronto em 7 minutos. Veja os logs acima."
+      compose logs --tail 80 omniflow mysql || true
+      fail "O OmniFlow não ficou pronto em 10 minutos. Veja os registros acima."
     fi
     sleep 5
   done
   ok "OmniFlow online"
-
   if wait_for_health 240; then ok "Evolution Go online"; else warn "A Evolution Go ainda não respondeu (bash scripts/evolution-go.sh logs)"; fi
 
-  ensure_admin compose exec -T omniflow php artisan
-  info "Provisionando a Evolution Go (instância padrão e webhook interno)"
-  compose exec -T omniflow php artisan evolution-go:provision || warn "Provisionamento pendente: bash scripts/evolution-go.sh provision"
+  etapa "Criando o super administrador"
+  ensure_admin compose exec -T -u www-data omniflow php artisan
+  etapa "Ligando a Evolution Go ao sistema (instância padrão e webhook interno)"
+  compose exec -T -u www-data omniflow php artisan evolution-go:provision || warn "Provisionamento pendente: ative a licença no painel (ele termina sozinho em até 5 minutos)"
 }
 
 # =============================================================================
-# MODO VPS (sem Docker para o OmniFlow)
+# MODO VPS (Nginx + PHP + MariaDB direto no servidor)
 # =============================================================================
 install_vps_mode() {
   local php=8.5
-  info "Instalando PHP ${php}, Nginx, MySQL, Composer e Node.js"
+  etapa "Instalando Nginx, PHP ${php}, MariaDB e Composer (alguns minutos)"
+  if systemctl is-active --quiet apache2 2>/dev/null; then
+    fail "O Apache está ligado e ocupa a porta 80. Este modo usa o Nginx: desligue-o (systemctl disable --now apache2) e rode de novo, ou use --modo docker."
+  fi
   apt-get update -qq
-  apt_install software-properties-common ca-certificates curl gnupg unzip git lsb-release cron
+  apt_install software-properties-common ca-certificates curl gnupg unzip git lsb-release cron rsync
   if ! apt-cache policy "php${php}-fpm" 2>/dev/null | grep -q 'Candidate: [0-9]'; then
     if [[ "${ID:-}" == "ubuntu" ]]; then
       add-apt-repository -y ppa:ondrej/php >/dev/null
     else
+      install -m 0755 -d /etc/apt/keyrings
       curl -fsSL https://packages.sury.org/php/apt.gpg -o /etc/apt/keyrings/sury-php.gpg
       echo "deb [signed-by=/etc/apt/keyrings/sury-php.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/sury-php.list
     fi
@@ -370,55 +660,96 @@ install_vps_mode() {
   fi
   apt_install nginx "php${php}-fpm" "php${php}-cli" "php${php}-mysql" "php${php}-intl" "php${php}-zip" \
     "php${php}-gd" "php${php}-bcmath" "php${php}-mbstring" "php${php}-xml" "php${php}-curl"
-  command -v mysql >/dev/null 2>&1 || apt_install mysql-server || apt_install mariadb-server
-  systemctl enable --now mysql >/dev/null 2>&1 || systemctl enable --now mariadb >/dev/null 2>&1 || true
+  update-alternatives --set php "/usr/bin/php${php}" >/dev/null 2>&1 || true
+  if ! command -v mysql >/dev/null 2>&1 && ! command -v mariadb >/dev/null 2>&1; then
+    apt_install mariadb-server
+  fi
+  local db_service
+  for db_service in mariadb mysql; do systemctl enable --now "$db_service" >/dev/null 2>&1 && break; done
+  systemctl enable --now "php${php}-fpm" cron >/dev/null 2>&1 || true
   if ! command -v composer >/dev/null 2>&1; then
-    curl -fsSL https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer >/dev/null
+    local esperado atual
+    esperado="$(curl -fsSL https://composer.github.io/installer.sig)"
+    curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+    atual="$(php -r "echo hash_file('sha384', '/tmp/composer-setup.php');")"
+    [[ "$esperado" == "$atual" ]] || fail "A assinatura do instalador do Composer não confere (tente de novo em alguns minutos)."
+    php /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
+    rm -f /tmp/composer-setup.php
   fi
-  if [[ ! -f "${ROOT}/public/build/manifest.json" ]] && ! command -v npm >/dev/null 2>&1; then
-    curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
-    apt_install nodejs
+  # Limites do PHP: anexos de até 64 MB e rotinas longas (backup, importação)
+  local ini
+  for ini in "/etc/php/${php}/fpm/conf.d" "/etc/php/${php}/cli/conf.d"; do
+    [[ -d "$ini" ]] && printf 'upload_max_filesize=64M\npost_max_size=70M\nmemory_limit=512M\nmax_execution_time=300\n' > "${ini}/99-omniflow.ini"
+  done
+  systemctl restart "php${php}-fpm"
+  if [[ ! -f "${ROOT}/public/build/index.html" || -d "${ROOT}/.git" ]]; then
+    if ! command -v npm >/dev/null 2>&1 || (( $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0) < 22 )); then
+      curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
+      apt_install nodejs
+    fi
   fi
-  ok "PHP $(php -r 'echo PHP_VERSION;'), Nginx, MySQL e Composer"
+  ok "PHP $(php -r 'echo PHP_VERSION;'), Nginx, $(mysql --version 2>/dev/null | grep -o 'MariaDB\|Distrib [0-9.]*' | head -n1 || echo MySQL) e Composer"
 
-  info "Criando o banco de dados"
+  etapa "Criando o banco de dados"
   local db user pass
   db="$(env_get "$OMNIFLOW_ENV" DB_DATABASE)"; db="${db:-omniflow}"
   user="$(env_get "$OMNIFLOW_ENV" DB_USERNAME)"; user="${user:-omniflow}"
   pass="$(env_get "$OMNIFLOW_ENV" DB_PASSWORD)"
+  mysql -uroot -e 'SELECT 1' >/dev/null 2>&1 || fail "Não foi possível entrar no banco como root (sudo mysql). Se o MySQL já existia com senha de root, crie o banco e o usuário à mão (docs/instalacao/vps.md, passo manual)."
+  # Usuário para localhost (socket) e 127.0.0.1 (TCP): são contas diferentes. Usuários anônimos causam "Access denied".
   mysql -uroot <<SQL
 CREATE DATABASE IF NOT EXISTS \`${db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+DROP USER IF EXISTS ''@'localhost';
+DROP USER IF EXISTS ''@'$(hostname)';
 CREATE USER IF NOT EXISTS '${user}'@'localhost' IDENTIFIED BY '${pass}';
+CREATE USER IF NOT EXISTS '${user}'@'127.0.0.1' IDENTIFIED BY '${pass}';
 ALTER USER '${user}'@'localhost' IDENTIFIED BY '${pass}';
+ALTER USER '${user}'@'127.0.0.1' IDENTIFIED BY '${pass}';
 GRANT ALL PRIVILEGES ON \`${db}\`.* TO '${user}'@'localhost';
+GRANT ALL PRIVILEGES ON \`${db}\`.* TO '${user}'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
+  mysql -h 127.0.0.1 -u "$user" -p"$pass" -e 'SELECT 1' "$db" >/dev/null 2>&1 \
+    || fail "O usuário ${user} foi criado mas não entra no banco por 127.0.0.1. Confira: sudo mysql -e \"SELECT user,host FROM mysql.user\""
   env_set "$OMNIFLOW_ENV" DB_HOST 127.0.0.1
-  ok "Banco ${db} e usuário ${user}"
+  env_set "$OMNIFLOW_ENV" DB_DATABASE "$db"
+  env_set "$OMNIFLOW_ENV" DB_USERNAME "$user"
+  ok "Banco ${db} e usuário ${user} (conexão testada)"
 
-  info "Instalando dependências e montando a interface"
+  etapa "Instalando as bibliotecas e montando a interface"
   chown -R www-data:www-data "$ROOT"
-  runuser -u www-data -- env COMPOSER_HOME=/tmp/composer composer install --no-dev --optimize-autoloader --no-interaction --working-dir="$ROOT" >/dev/null
-  if [[ ! -f "${ROOT}/public/build/manifest.json" || -d "${ROOT}/.git" ]] && command -v npm >/dev/null 2>&1; then
-    (cd "$ROOT" && runuser -u www-data -- env npm_config_cache=/tmp/npm npm ci --no-audit --no-fund >/dev/null && runuser -u www-data -- npm run build >/dev/null)
+  git config --system --add safe.directory "$ROOT" 2>/dev/null || true
+  runuser -u www-data -- env COMPOSER_HOME=/tmp/omniflow-composer COMPOSER_MEMORY_LIMIT=-1 composer install --no-dev --prefer-dist \
+    --optimize-autoloader --no-interaction --no-progress --working-dir="$ROOT" >/dev/null \
+    || fail "O Composer não instalou as bibliotecas. Confira a internet e a memória e rode de novo."
+  if [[ ! -f "${ROOT}/public/build/index.html" || -d "${ROOT}/.git" ]]; then
+    (cd "$ROOT" && runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm npm ci --no-audit --no-fund --loglevel=error >/dev/null \
+      && runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm npm run build >/dev/null) \
+      || fail "A interface não compilou (pouca memória?). Rode de novo; com 1 GB de memória o instalador cria swap."
   fi
+  [[ -f "${ROOT}/public/build/index.html" ]] || fail "Falta a interface compilada (public/build/index.html)."
   local artisan=(runuser -u www-data -- php "${ROOT}/artisan")
-  "${artisan[@]}" migrate --force
-  "${artisan[@]}" db:seed --force
+  # Sem optimize:clear aqui: ele limpa o cache no banco, e na primeira vez a tabela cache ainda não existe
+  "${artisan[@]}" config:clear >/dev/null
+  "${artisan[@]}" route:clear >/dev/null
+  "${artisan[@]}" view:clear >/dev/null
+  "${artisan[@]}" migrate --force --no-interaction
+  "${artisan[@]}" db:seed --force --no-interaction
   ensure_admin "${artisan[@]}"
-  "${artisan[@]}" optimize:clear >/dev/null
+  "${artisan[@]}" storage:link --force >/dev/null 2>&1 || true
   "${artisan[@]}" config:cache >/dev/null
   "${artisan[@]}" route:cache >/dev/null
-  ok "Laravel pronto"
+  ok "Tabelas, dados padrão e caches"
 
-  info "Configurando o Nginx"
-  local server_name="${DOMAIN:-_}" listen="${HTTP_PORT:-80}"
-  [[ -n "$DOMAIN" ]] && listen=80
+  etapa "Configurando o Nginx"
+  local server_name="${DOMINIO:-_}" listen="$PORTA" ipv6=""
+  [[ -n "$DOMINIO" ]] && listen=80
+  [[ -s /proc/net/if_inet6 ]] && ipv6="    listen [::]:${listen};"
   cat > /etc/nginx/sites-available/omniflow <<NGINX
 # OmniFlow (gerado por instalar.sh)
 server {
     listen ${listen};
-    listen [::]:${listen};
+${ipv6}
     server_name ${server_name};
     root ${ROOT}/public;
     index index.php;
@@ -428,6 +759,11 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml;
 
     location /build/assets/ {
         expires 1y;
@@ -443,7 +779,8 @@ server {
         fastcgi_pass unix:/run/php/php${php}-fpm.sock;
         fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
         include fastcgi_params;
-        fastcgi_read_timeout 120;
+        fastcgi_hide_header X-Powered-By;
+        fastcgi_read_timeout 300;
     }
 
     location ~ /\.(?!well-known).* { deny all; }
@@ -451,21 +788,30 @@ server {
 NGINX
   ln -sf /etc/nginx/sites-available/omniflow /etc/nginx/sites-enabled/omniflow
   [[ "$listen" == "80" ]] && rm -f /etc/nginx/sites-enabled/default
-  nginx -t >/dev/null 2>&1 || fail "Configuração do Nginx inválida (nginx -t)"
-  systemctl reload nginx || systemctl restart nginx
+  nginx -t >/dev/null 2>&1 || { nginx -t || true; fail "Configuração do Nginx inválida (veja acima)."; }
+  systemctl enable nginx >/dev/null 2>&1 || true
+  systemctl reload nginx 2>/dev/null || systemctl restart nginx
   ok "Nginx servindo ${ROOT}/public"
 
-  if [[ -n "$DOMAIN" ]]; then
-    info "Emitindo o certificado HTTPS (Let's Encrypt)"
+  if [[ -n "$DOMINIO" ]]; then
+    etapa "Emitindo o certificado HTTPS (Let's Encrypt)"
     apt_install certbot python3-certbot-nginx
-    if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "${ADMIN_EMAIL:-admin@${DOMAIN}}" --redirect >/dev/null 2>&1; then
-      ok "HTTPS ativo em https://${DOMAIN}"
+    local cb_mail=(--register-unsafely-without-email)
+    [[ -z "$EMAIL_SSL" ]] || cb_mail=(-m "$EMAIL_SSL")
+    if certbot --nginx -d "$DOMINIO" --non-interactive --agree-tos "${cb_mail[@]}" --redirect --keep-until-expiring >/dev/null 2>&1; then
+      ok "HTTPS ativo em https://${DOMINIO} (renovação automática)"
     else
-      warn "Não consegui emitir o certificado. Confira se o domínio aponta para este servidor e rode: certbot --nginx -d ${DOMAIN}"
+      # Sem certificado o sistema fica em http até o DNS propagar (com https no .env o login falharia)
+      APP_URL="http://${DOMINIO}"
+      env_set "$OMNIFLOW_ENV" APP_URL "$APP_URL"
+      env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE ""
+      "${artisan[@]}" config:cache >/dev/null
+      warn "O certificado ainda não saiu (o domínio aponta para esta VPS? portas 80/443 liberadas no provedor?)."
+      warn "O sistema fica em ${APP_URL} por enquanto. Depois: Sistema › Domínios e SSL › Salvar (ou rode este instalador de novo)."
     fi
   fi
 
-  info "Worker das filas (systemd) e agendador (cron)"
+  etapa "Fila (systemd) e tarefas agendadas (cron)"
   cat > /etc/systemd/system/omniflow-worker.service <<UNIT
 [Unit]
 Description=OmniFlow - fila de envios e webhooks
@@ -484,54 +830,80 @@ UNIT
   systemctl daemon-reload
   systemctl enable omniflow-worker >/dev/null 2>&1
   systemctl restart omniflow-worker
-  echo "* * * * * www-data php ${ROOT}/artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/omniflow
+  echo "* * * * * www-data cd ${ROOT} && php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/omniflow
   chmod 644 /etc/cron.d/omniflow
   ok "omniflow-worker ativo e agendador a cada minuto"
 
-  if [[ "$WITH_EVO" == "1" ]]; then
-    info "Instalando a Evolution Go"
-    bash "${ROOT}/scripts/install-evolution-go.sh" ${EVO_EMAIL:+--email "$EVO_EMAIL"}
-    runuser -u www-data -- php "${ROOT}/artisan" config:cache >/dev/null
+  if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+    etapa "Instalando a Evolution Go (WhatsApp)"
+    bash "${ROOT}/scripts/install-evolution-go.sh" ${EVOLUTION_EMAIL:+--email "$EVOLUTION_EMAIL"}
+    chown www-data:www-data "$OMNIFLOW_ENV"
+    "${artisan[@]}" config:cache >/dev/null
+    systemctl restart omniflow-worker
   fi
+  chown www-data:www-data "$OMNIFLOW_ENV"
+  chmod 640 "$OMNIFLOW_ENV"
 }
 
-if [[ "$MODE" == "docker" ]]; then install_docker_mode; else install_vps_mode; fi
-# Domínios e SSL configuráveis pelo painel (Super Admin › Domínios)
-bash "${ROOT}/scripts/dominios.sh" --instalar-cron
+if [[ "$MODO" == "docker" ]]; then install_docker_mode; else install_vps_mode; fi
+
+if [[ "$LOCAL" != "1" ]]; then
+  etapa "Agente de domínios e SSL (Sistema › Domínios e SSL)"
+  bash "${ROOT}/scripts/dominios.sh" --instalar-cron
+fi
 trap - ERR
 
 # -----------------------------------------------------------------------------
-# Resumo
+# Resumo e credenciais
 # -----------------------------------------------------------------------------
+CRED=/root/omniflow-credenciais.txt
+[[ "$LOCAL" != "1" ]] || CRED="${HOME:-$ROOT}/omniflow-credenciais.txt"
+if [[ "$ADMIN_CREATED" == "1" || ! -f "$CRED" ]]; then
+  umask 077
+  {
+    echo "OmniFlow - instalado em $(date '+%d/%m/%Y %H:%M') (modo ${MODO})"
+    echo "Endereço do sistema:  ${APP_URL}"
+    [[ "$ADMIN_CREATED" == "1" ]] && echo "Login:                ${ADMIN_EMAIL}" && echo "Senha:                ${ADMIN_SENHA}"
+    echo "Pasta:                ${ROOT}"
+    echo "Banco:                $(env_get "$OMNIFLOW_ENV" DB_DATABASE) / usuário $(env_get "$OMNIFLOW_ENV" DB_USERNAME) / senha $(env_get "$OMNIFLOW_ENV" DB_PASSWORD)"
+    [[ "$SEM_EVOLUTION_GO" == "1" ]] || echo "Evolution Go:         GLOBAL_API_KEY em ${EVO_ENV}"
+  } > "$CRED"
+fi
+
 title "OmniFlow instalado"
 cat <<EOF
   Endereço ........... ${APP_URL}
-  Modo ............... ${MODE}
+  Modo ............... ${MODO}
 EOF
 if [[ "$ADMIN_CREATED" == "1" ]]; then
   cat <<EOF
-  Super administrador  ${ADMIN_EMAIL}
-  Senha .............. ${ADMIN_PASSWORD}$( [[ "${GENERATED_PASSWORD:-0}" == "1" ]] && echo "  (gerada; troque no primeiro acesso)")
+  Login .............. ${ADMIN_EMAIL}
+  Senha .............. $( [[ "${SENHA_GERADA:-0}" == "1" ]] && echo "${ADMIN_SENHA}  (gerada agora: anote)" || echo "a que você digitou")
 EOF
 fi
-if [[ "$MODE" == "docker" ]]; then
-  cat <<EOF
-  Contêineres ........ docker compose ps
-  Logs ............... docker compose logs -f omniflow
-  Atualizar .......... git pull && sudo bash instalar.sh
+cat <<EOF
+  Credenciais ........ ${CRED} (só a sua conta lê)
+  Diagnóstico ........ $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --diagnostico
+  Atualizar .......... $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --atualizar
 EOF
+if [[ "$LOCAL" == "1" ]]; then
+  echo "  Parar / ligar ...... cd ${ROOT} && docker compose stop  |  docker compose start"
+fi
+if [[ "$MODO" == "docker" ]]; then
+  echo "  Registros .......... cd ${ROOT} && docker compose logs -f omniflow"
 else
-  cat <<EOF
-  Logs ............... ${ROOT}/storage/logs
-  Worker ............. systemctl status omniflow-worker
-  Atualizar .......... git pull && sudo bash instalar.sh
-EOF
-fi
-if [[ "$MODE" == "docker" || "$WITH_EVO" == "1" ]]; then
-  cat <<EOF
-  Evolution Go ....... bash scripts/evolution-go.sh status
-  Licença ............ ative em ${APP_URL}/admin/evolution-go (botão "Ativar licença")
-  Domínios e SSL ..... ${APP_URL}/admin/dominios
-EOF
+  echo "  Registros .......... ${ROOT}/storage/logs · systemctl status omniflow-worker"
 fi
 echo
+echo "  Próximos passos:"
+echo "    1. Entre em ${APP_URL} com o login acima."
+if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+  echo "    2. Menu Sistema › Evolution Go › Ativar licença (uma vez). O WhatsApp fica pronto sozinho."
+  echo "    3. Canais › WhatsApp (Evolution Go) › ler o QR Code com o celular."
+fi
+echo "    $([[ "$SEM_EVOLUTION_GO" != "1" ]] && echo 4 || echo 2). E-mail para recuperação de senha e avisos: preencha MAIL_* em ${ROOT}/.env (docs/instalacao/depois-de-instalar.md)."
+[[ "$DNS_OK" == "1" ]] || echo "    ! Quando o DNS apontar para esta VPS, o HTTPS sai sozinho (Docker) ou em Sistema › Domínios e SSL › Salvar."
+echo
+if [[ "$LOCAL" == "1" ]]; then
+  { command -v xdg-open >/dev/null && xdg-open "$APP_URL" || open "$APP_URL"; } >/dev/null 2>&1 || true
+fi

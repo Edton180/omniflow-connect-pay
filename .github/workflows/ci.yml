@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -S warning instalar.sh scripts/*.sh scripts/lib/*.sh infra/evolution-go/postgres/*.sh docker/*.sh
+        run: shellcheck -S warning instalar.sh scripts/*.sh scripts/lib/*.sh .github/scripts/*.sh infra/evolution-go/postgres/*.sh docker/*.sh
       - name: Docker Compose válido
         run: |
           cp infra/evolution-go/.env.example infra/evolution-go/.env
@@ -88,3 +88,61 @@ jobs:
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci/; s/^DB_ROOT_PASSWORD=.*/DB_ROOT_PASSWORD=ci/; s/^APP_KEY=.*/APP_KEY=base64:Y2k=/' .env
           docker compose config -q
           docker compose -f infra/evolution-go/docker-compose.yml --env-file infra/evolution-go/.env config -q
+      - name: Instalador do Windows (sintaxe do PowerShell)
+        shell: pwsh
+        run: |
+          $erros = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/windows/instalar-docker.ps1", [ref]$null, [ref]$erros) | Out-Null
+          if ($erros) { $erros | ForEach-Object { Write-Error $_.Message }; exit 1 }
+
+  # Instalação de verdade, como numa VPS nova: roda o instalar.sh e entra no sistema com o administrador criado
+  instalacao-docker:
+    name: Instalação completa (Docker + Evolution Go)
+    runs-on: ubuntu-24.04
+    needs: scripts
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: sudo bash instalar.sh (modo docker, sem perguntas)
+        run: sudo ADMIN_EMAIL=ci@omniflow.test ADMIN_SENHA='Senha#Ci12345' EMPRESA="OmniFlow CI" bash instalar.sh -y --modo docker --porta 8080
+      # Instalado a partir de /home, o sistema é copiado para /opt/omniflow e continua de lá
+      - name: Diagnóstico
+        run: sudo bash /opt/omniflow/instalar.sh --diagnostico
+      - name: Entrar no sistema com o administrador criado
+        run: bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Rodar de novo não perde nada (mesmas senhas, mesmo administrador)
+        run: |
+          sudo bash /opt/omniflow/instalar.sh -y
+          bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Registros (se falhar)
+        if: failure()
+        working-directory: /opt/omniflow
+        run: sudo docker compose --env-file .env --env-file infra/evolution-go/.env logs --tail 150 || true
+
+  instalacao-vps:
+    name: Instalação direta no servidor (Nginx + PHP 8.5 + Evolution Go)
+    runs-on: ubuntu-24.04
+    needs: scripts
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar o runner (o MySQL do GitHub vem com senha de root)
+        run: |
+          printf '[client]\nuser=root\npassword=root\n' | sudo tee /root/.my.cnf >/dev/null
+          sudo systemctl start mysql
+      - name: sudo bash instalar.sh (modo vps, sem perguntas)
+        run: sudo ADMIN_EMAIL=ci@omniflow.test ADMIN_SENHA='Senha#Ci12345' EMPRESA="OmniFlow CI" bash instalar.sh -y --modo vps
+      - name: Diagnóstico
+        run: sudo bash /opt/omniflow/instalar.sh --diagnostico
+      - name: Entrar no sistema com o administrador criado
+        run: bash .github/scripts/login-teste.sh http://localhost ci@omniflow.test 'Senha#Ci12345'
+      - name: Rodar de novo não perde nada
+        run: |
+          sudo bash /opt/omniflow/instalar.sh -y
+          bash .github/scripts/login-teste.sh http://localhost ci@omniflow.test 'Senha#Ci12345'
+      - name: Registros (se falhar)
+        if: failure()
+        run: |
+          sudo tail -n 80 /opt/omniflow/storage/logs/*.log || true
+          sudo journalctl -u omniflow-worker --no-pager -n 40 || true
+          sudo tail -n 40 /var/log/nginx/error.log || true

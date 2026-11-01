@@ -105,31 +105,44 @@ Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manua
 
 | Instalação | Requisitos |
 |---|---|
-| **VPS** (recomendado) | Ubuntu 22.04/24.04 ou Debian 12, 2 GB de memória. O instalador põe tudo: PHP 8.5, MySQL, Evolution Go, HTTPS |
+| **VPS** (recomendado) | Ubuntu 22.04/24.04 ou Debian 12, 2 GB de memória. O instalador põe tudo: Docker ou PHP 8.5 + Nginx + MariaDB, Evolution Go, HTTPS |
+| **Computador com Docker** | Linux, macOS ou Windows com Docker (Docker Desktop), 8 GB de memória. Inclui a Evolution Go |
 | **cPanel / hospedagem** | PHP 8.3+ com `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `gd`, `zip`, `curl`, `dom`, `xml`; MySQL 8 ou MariaDB 10.6+; cron |
-| **Computador** | Windows (Laragon ou XAMPP), Linux ou macOS com PHP 8.3+ e MySQL/MariaDB |
+| **Computador sem Docker** | Windows (Laragon ou XAMPP), Linux ou macOS com PHP 8.3+ e MySQL/MariaDB |
 
 Domínio com HTTPS é exigido pelos webhooks do WhatsApp oficial, Instagram, Facebook e dos meios de pagamento.
 
 ## Instalação
 
-Guias passo a passo: **[docs/instalacao](docs/instalacao/README.md)** · resumo em [INSTALACAO.txt](INSTALACAO.txt).
+Guias passo a passo, explicando como funciona cada forma: **[docs/instalacao](docs/instalacao/README.md)** ·
+resumo em [INSTALACAO.txt](INSTALACAO.txt). Todos os auto instaladores baixam o sistema, criam o banco,
+configuram tudo e podem ser rodados de novo sem perder nada.
 
-| Onde | Como |
-|---|---|
-| VPS | `sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br` |
-| cPanel | Envie o `omniflow.zip` (aba Releases), extraia e abra o endereço: o instalador abre sozinho. Com Terminal: `bash instalar.sh --cpanel` |
-| Windows | Extraia o `omniflow.zip` e dê dois cliques em `instalar-windows.bat` |
-| Linux / macOS | `bash instalar.sh --local` |
-| Atualizar | VPS: `sudo bash instalar.sh --atualizar` · hospedagem: envie os arquivos novos e rode `php artisan omniflow:atualizar` |
+| Onde | Comando | WhatsApp Evolution Go | Guia |
+|---|---|---|---|
+| VPS (Docker, padrão) | `sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br` | ✅ junto | [vps.md](docs/instalacao/vps.md) |
+| VPS (direto, sem Docker no sistema) | `sudo bash instalar.sh --modo vps --dominio ... --email ...` | ✅ junto | [vps.md](docs/instalacao/vps.md) |
+| Linux / macOS / WSL com Docker | `bash instalar.sh --docker` | ✅ junto | [docker.md](docs/instalacao/docker.md) |
+| Windows com Docker Desktop | `instalar-windows.bat` › opção 1 | ✅ junto | [windows.md](docs/instalacao/windows.md) |
+| Windows com Laragon/XAMPP | `instalar-windows.bat` › opção 2 | ➖ externa | [windows.md](docs/instalacao/windows.md) |
+| Linux / macOS sem Docker | `bash instalar.sh --local` | ➖ externa | [computador.md](docs/instalacao/computador.md) |
+| cPanel | `bash instalar.sh --cpanel` no Terminal, ou só o instalador do navegador | ➖ externa | [cpanel.md](docs/instalacao/cpanel.md) |
+| Atualizar | `sudo bash instalar.sh --atualizar` · painel **Sistema › Atualização** | | [README](docs/instalacao/README.md#4-atualizar-e-mudar-de-servidor) |
+| Conferir | `sudo bash instalar.sh --diagnostico` | | [problemas-comuns.md](docs/instalacao/problemas-comuns.md) |
 
-O pacote `omniflow.zip` (bibliotecas e interface já compiladas) é gerado pelo GitHub Actions a cada versão.
+O repositório é privado: baixe o `instalar.sh` com um token do GitHub ([como gerar](docs/instalacao/antes-de-comecar.md#3-token-do-github-repositório-privado)).
+O pacote `omniflow.zip` (bibliotecas e interface já compiladas, para cPanel e Laragon/XAMPP) é gerado
+pelo GitHub Actions a cada versão publicada.
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [Guia de instalação](docs/instalacao/README.md) | Antes de começar, VPS, cPanel e computador |
+| [Guia de instalação](docs/instalacao/README.md) | Como funciona cada forma de instalar e qual escolher |
+| [Antes de começar](docs/instalacao/antes-de-comecar.md) | Requisitos, onde baixar, token do GitHub, domínio |
+| [VPS](docs/instalacao/vps.md) · [Docker](docs/instalacao/docker.md) · [Windows](docs/instalacao/windows.md) · [Computador](docs/instalacao/computador.md) · [cPanel](docs/instalacao/cpanel.md) | Passo a passo de cada instalação |
+| [Primeiros passos](docs/instalacao/depois-de-instalar.md) | Licença da Evolution Go, WhatsApp, e-mail, pagamentos, backup |
+| [Problemas comuns](docs/instalacao/problemas-comuns.md) | Cada mensagem dos instaladores e como resolver |
 | [Manual do sistema](docs/manual/README.md) | Cada tela, com imagens |
 | [Evolution Go](docs/evolution-go/README.md) | WhatsApp pela Evolution Go: instalação, licença, canais e manutenção |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
@@ -167,10 +180,10 @@ src/                 interface React (telas, componentes, idiomas)
 public/              ponto de entrada, interface compilada (build/) e widget webchat.js
 infra/evolution-go/  Evolution Go + PostgreSQL (Docker)
 docker/              imagem Docker do OmniFlow
-scripts/             manutenção da Evolution Go, domínios e instaladores
+scripts/             manutenção da Evolution Go, domínios e instaladores (scripts/windows)
 docs/                guias de instalação, manual, Evolution Go e ferramentas
-instalar.sh          instalador (VPS, --local, --cpanel, --atualizar)
-instalar-windows.bat instalador para Windows
+instalar.sh          auto instalador (VPS, --docker, --local, --cpanel, --atualizar, --diagnostico)
+instalar-windows.bat instalador para Windows (Docker Desktop ou Laragon/XAMPP)
 ```
 
 ## Licença e autoria

@@ -168,7 +168,8 @@ project_owner() {
 
 run_artisan() {
   if [[ "$(install_mode)" == "docker" ]]; then
-    compose exec -T omniflow php artisan "$@"
+    # Como www-data: rodando como root, o artisan criaria logs e caches que o site não consegue gravar
+    compose exec -T -u www-data omniflow php artisan "$@"
     return
   fi
   [[ -f "${OMNIFLOW_ROOT}/artisan" && -f "${OMNIFLOW_ENV}" ]] || return 2
@@ -176,7 +177,7 @@ run_artisan() {
   local owner
   owner="$(project_owner)"
   if [[ "$(id -u)" == "0" && "$owner" != "root" ]]; then
-    sudo -u "$owner" php "${OMNIFLOW_ROOT}/artisan" "$@"
+    runuser -u "$owner" -- php "${OMNIFLOW_ROOT}/artisan" "$@"
   else
     php "${OMNIFLOW_ROOT}/artisan" "$@"
   fi
@@ -248,7 +249,11 @@ ensure_docker() {
 
 # Porta TCP em uso?
 port_in_use() {
-  ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .
+  else # macOS e sistemas sem o ss
+    (echo >"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1
+  fi
 }
 
 # Caddy (modo Docker com HTTPS) ----------------------------------------------
