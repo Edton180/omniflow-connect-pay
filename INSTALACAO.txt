@@ -1,0 +1,74 @@
+OMNIFLOW - GUIA RÁPIDO DE INSTALAÇÃO
+Propriedade de Edton Braz - Todos os direitos reservados.
+======================================================================
+
+Guias ilustrados, passo a passo (VPS, cPanel e computador): docs/instalacao/README.md
+
+  VPS Ubuntu/Debian (recomendado, inclui o WhatsApp pela Evolution Go):
+      sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
+  Atualizar a VPS:                sudo bash instalar.sh --atualizar
+  Terminal do cPanel:             bash instalar.sh --cpanel
+  Computador Linux/macOS:         bash instalar.sh --local
+  Computador Windows:             dois cliques em instalar-windows.bat
+
+REQUISITOS (cPanel e computador)
+--------------------------------
+- PHP 8.3 ou superior com as extensões: pdo_mysql, mbstring, openssl, tokenizer,
+  xml, ctype, json, fileinfo, gd, zip, curl, dom, zlib.
+- MySQL 8 ou MariaDB 10.6 ou superior.
+- Apache com mod_rewrite (ou Nginx) e acesso ao cron.
+- Use o pacote omniflow.zip: ele já traz as bibliotecas (vendor/) e a
+  interface compilada (public/build/).
+
+1. ENVIAR OS ARQUIVOS
+---------------------
+Extraia o omniflow.zip na pasta do domínio (com os arquivos ocultos, como
+.htaccess). O ideal é o domínio apontar para a pasta public/; se a hospedagem
+só permite public_html, extraia nela: o .htaccess da raiz encaminha tudo para
+public/ e bloqueia o resto (.env, storage, vendor).
+
+Permissão de escrita (755) para storage/ e bootstrap/cache/ e para a pasta
+raiz, se o arquivo .env ainda não existir.
+
+2. CRIAR O BANCO DE DADOS
+-------------------------
+Crie um banco vazio (utf8mb4) e um usuário com todas as permissões nele.
+
+3. RODAR O INSTALADOR
+---------------------
+Abra o endereço do sistema no navegador. O instalador abre sozinho, confere o
+servidor, pede o banco e o super administrador e cria as tabelas. Depois de
+instalado, o endereço /install deixa de funcionar.
+
+4. CONFIGURAR O CRON (a cada minuto)
+------------------------------------
+    * * * * * cd /caminho/do/omniflow && php artisan schedule:run >> /dev/null 2>&1
+
+Sem o cron não rodam a fila de envios, a leitura dos e-mails, a conferência
+de pagamentos nem o backup diário.
+
+5. WHATSAPP
+-----------
+- WhatsApp Cloud API (oficial da Meta): funciona em qualquer instalação.
+- Evolution Go: precisa de Docker (VPS). Na hospedagem, informe uma Evolution Go
+  instalada em outro servidor em Super Admin > Evolution Go.
+
+6. ATUALIZAR
+------------
+Faça backup (Backup/Restore), envie os arquivos novos por cima sem apagar o
+.env e a pasta storage/, e rode:  php artisan omniflow:atualizar
+
+7. BACKUP
+---------
+Automático: banco todo dia às 2h e arquivos aos domingos, em
+storage/app/private/backups. Manual e download em Backup/Restore.
+Terminal: php artisan omniflow:backup --arquivos
+Restaurar: php artisan omniflow:restaurar NOME.sql.gz
+
+PROBLEMAS COMUNS
+----------------
+- Página em branco ou erro 500: permissões de storage/ e bootstrap/cache/ e o
+  arquivo storage/logs/laravel.log.
+- Erro 404 nas telas: .htaccess não enviado ou mod_rewrite desligado.
+- "Access denied" no banco: no cPanel o banco e o usuário levam o prefixo da
+  conta e o usuário precisa estar adicionado ao banco.

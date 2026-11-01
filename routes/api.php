@@ -53,6 +53,18 @@ Route::prefix('webchat')->middleware('throttle:webhooks')->controller(WebchatCon
 // ------------------------------------------------------------------ sessão e dados
 // Grupo "web": cookie de sessão + CSRF. Visitantes só alcançam o que as regras
 // de acesso liberam como público (ex.: página inicial, planos).
+// API externa v1 (token da empresa em Authorization: Bearer)
+Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
+    ->controller(\App\Http\Controllers\ApiV1\ApiController::class)->group(function () {
+        Route::get('canais', 'channels');
+        Route::post('mensagens', 'send');
+        Route::get('mensagens/{id}', 'message')->whereUuid('id');
+        Route::get('contatos', 'contacts');
+        Route::post('contatos', 'saveContact');
+        Route::get('tickets', 'tickets');
+        Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
+    });
+
 Route::middleware('web')->group(function () {
     Route::get('auth/session', [AuthController::class, 'session']);
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:30,1');
@@ -68,6 +80,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+');
     Route::get('realtime', RealtimeController::class);
+    Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
     Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);
     Route::post('storage/{bucket}/remove', [StorageController::class, 'remove']);
     Route::post('storage/{bucket}/list', [StorageController::class, 'list']);

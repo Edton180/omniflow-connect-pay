@@ -2,6 +2,9 @@
 
 return [
 
+    // Limite de webhooks por minuto e por IP (picos de mensagens são normais)
+    'webhook_rate_limit' => (int) env('WEBHOOK_RATE_LIMIT', 1200),
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

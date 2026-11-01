@@ -106,6 +106,15 @@
   }
 }
 
+/* Fundos em degradê usados como bg-gradient-* nas telas */
+@utility bg-gradient-primary {
+  background: var(--gradient-primary);
+}
+
+@utility bg-gradient-hero {
+  background: var(--gradient-hero);
+}
+
 @utility gradient-primary {
   background: var(--gradient-primary);
 }

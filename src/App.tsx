@@ -61,6 +61,8 @@ import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
 import ThemeManagement from "./pages/ThemeManagement";
 import BroadcastMessages from "./pages/BroadcastMessages";
+import ScheduledMessages from "./pages/ScheduledMessages";
+import ApiTokens from "./pages/ApiTokens";
 import AdvancedAnalytics from "./pages/AdvancedAnalytics";
 import ChatbotSettings from "./pages/ChatbotSettings";
 import ExportReports from "./pages/ExportReports";
@@ -151,6 +153,8 @@ const App = () => (
             <Route path="/evaluation-dashboard" element={<AuthGuard requireAuth><EvaluationDashboard /></AuthGuard>} />
             <Route path="/internal-chat" element={<AuthGuard requireAuth><InternalChat /></AuthGuard>} />
             <Route path="/broadcast" element={<AuthGuard requireAuth><BroadcastMessages /></AuthGuard>} />
+            <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />
+            <Route path="/api-tokens" element={<AuthGuard requireAuth><ApiTokens /></AuthGuard>} />
             <Route path="/whatsapp-templates" element={<AuthGuard requireAuth><WhatsAppTemplates /></AuthGuard>} />
             <Route path="/n8n-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><N8NIntegration /></AuthGuard>} />
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />

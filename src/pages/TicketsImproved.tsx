@@ -693,27 +693,30 @@ export default function TicketsImproved() {
             </Select>
 
             <Tabs value={statusFilter} onValueChange={setStatusFilter} className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="all" className="text-xs">
+              <TabsList className="grid w-full grid-cols-4 h-auto">
+                <TabsTrigger value="all" className="text-[11px] px-1 flex-col gap-0.5 h-auto py-1">
                   Todos
-                  <Badge variant="secondary" className="ml-1 text-xs">
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
                     {tickets.length}
                   </Badge>
                 </TabsTrigger>
-                <TabsTrigger value="open" className="text-xs">
+                <TabsTrigger value="open" className="text-[11px] px-1 flex-col gap-0.5 h-auto py-1">
                   Abertos
-                  <Badge variant="secondary" className="ml-1 text-xs">
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
                     {tickets.filter(t => t.status === 'open').length}
                   </Badge>
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="text-xs">
+                <TabsTrigger value="pending" className="text-[11px] px-1 flex-col gap-0.5 h-auto py-1">
                   Pendentes
-                  <Badge variant="secondary" className="ml-1 text-xs">
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
                     {tickets.filter(t => t.status === 'pending').length}
                   </Badge>
                 </TabsTrigger>
-                <TabsTrigger value="closed" className="text-xs">
+                <TabsTrigger value="closed" className="text-[11px] px-1 flex-col gap-0.5 h-auto py-1">
                   Fechados
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                    {tickets.filter(t => t.status === 'closed').length}
+                  </Badge>
                 </TabsTrigger>
               </TabsList>
             </Tabs>

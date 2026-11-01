@@ -807,7 +807,7 @@ export default function TicketDetail() {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Prioridade</span>
                 <Badge>
-                  {ticket.priority.charAt(0).toUpperCase() + ticket.priority.slice(1)}
+                  {({ low: "Baixa", medium: "Média", high: "Alta", urgent: "Urgente" } as Record<string, string>)[ticket.priority] || ticket.priority}
                 </Badge>
               </div>
             </CardContent>

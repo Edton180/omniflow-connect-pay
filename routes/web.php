@@ -6,13 +6,23 @@
 
 use App\Http\Controllers\Admin\EvolutionGoServerController;
 use App\Http\Controllers\FilesController;
+use App\Http\Controllers\InstallController;
+use App\Http\Controllers\ManualController;
 use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
+
+// Instalação pelo navegador (cPanel, computador, hospedagem). Fecha sozinha depois de instalado.
+Route::get('/install', [InstallController::class, 'show'])->name('install.show');
+Route::post('/install', [InstallController::class, 'store'])->name('install.store');
 
 // Arquivos enviados (avatares, logos, mídias das conversas, comprovantes)
 Route::get('/files/{bucket}/{path}', [FilesController::class, 'show'])
     ->where('path', '.*')
     ->name('files.show');
+
+// Manual do sistema (docs/manual) com as capturas de tela
+Route::get('/manual', [ManualController::class, 'show'])->name('manual');
+Route::get('/manual/imagens/{path}', [ManualController::class, 'image'])->where('path', '[a-z0-9/-]+\.png');
 
 // Retorno do portal de licenças da Evolution Foundation
 Route::get('/evolution-go/license/callback', [EvolutionGoServerController::class, 'licenseCallback'])
@@ -21,5 +31,5 @@ Route::get('/evolution-go/license/callback', [EvolutionGoServerController::class
 
 // Qualquer outra rota é uma tela da interface React
 Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!api/|build/|files/|up$).*$')
+    ->where('any', '^(?!api/|build/|files/|install|manual|up$).*$')
     ->name('spa');
