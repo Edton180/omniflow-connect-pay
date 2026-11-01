@@ -5,7 +5,7 @@
 # Uso, na raiz do repositório: bash docs/ferramentas/empacotar.sh [saida.zip]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-SAIDA="$(pwd)/${1:-omniflow.zip}"
+SAIDA="${1:-omniflow.zip}"; [[ "$SAIDA" = /* ]] || SAIDA="$(pwd)/$SAIDA"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
