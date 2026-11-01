@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download } from "lucide-react";
+import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal } from "lucide-react";
 import { ContactDialog } from "./ContactDialog";
 import { ContactImportDialog } from "./ContactImportDialog";
+import { ContactFieldsManager } from "./customFields";
 import { useAuth } from "@/hooks/useAuth";
 import {
   AlertDialog,
@@ -33,6 +34,7 @@ export const ContactList = () => {
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilterType>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<any>(null);
@@ -368,6 +370,11 @@ export const ContactList = () => {
           </SelectContent>
         </Select>
         
+        <Button variant="outline" onClick={() => setFieldsOpen(true)}>
+          <SlidersHorizontal className="mr-2 h-4 w-4" />
+          Campos
+        </Button>
+
         <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
           <Upload className="mr-2 h-4 w-4" />
           Importar
@@ -507,6 +514,8 @@ export const ContactList = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ContactFieldsManager open={fieldsOpen} onOpenChange={setFieldsOpen} tenantId={effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null} />
 
       <ContactImportDialog
         open={importDialogOpen}

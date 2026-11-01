@@ -15,7 +15,7 @@ use InvalidArgumentException;
 
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
- * save_sale, cancel_sale, adjust_stock, nfce_issue, nfce_refresh, nfce_cancel.
+ * save_sale, cancel_sale, adjust_stock, transfer_stock, save_store, delete_store, nfce_issue, nfce_refresh, nfce_cancel.
  */
 class Pdv extends ServerFunction
 {
@@ -32,9 +32,13 @@ class Pdv extends ServerFunction
                 'movement' => ['movement' => $this->pdv->movement($viewer, $this->register($viewer, $in), (string) ($in['type'] ?? ''), (float) ($in['amount'] ?? 0), (string) ($in['reason'] ?? ''))],
                 'close_register' => ['summary' => $this->pdv->closeRegister($viewer, $this->register($viewer, $in), (float) ($in['closing_balance'] ?? 0), $in['notes'] ?? null)],
                 'summary' => ['summary' => $this->pdv->summary($this->register($viewer, $in))],
+                'stores_today' => ['stores' => $this->pdv->storesToday($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'save_sale' => ['sale' => $this->pdv->saveSale($viewer, ['tenant_id' => $this->tenant($viewer, $in['tenant_id'] ?? null)] + $in)],
                 'cancel_sale' => ['sale' => $this->pdv->cancelSale($viewer, $this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
-                'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null)],
+                'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null, $in['store_id'] ?? null)],
+                'transfer_stock' => ['done' => $this->pdv->transferStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['from_store_id'] ?? ''), (string) ($in['to_store_id'] ?? ''), (float) ($in['quantity'] ?? 0)) ?? true],
+                'save_store' => ['store' => $this->pdv->saveStore($this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'delete_store' => ['done' => $this->pdv->deleteStore($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
                 'nfce_issue' => ['fiscal' => $this->fiscal->issue($this->order($viewer, $in), $in['document'] ?? null)],
                 'nfce_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
                 'nfce_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],

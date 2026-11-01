@@ -67,30 +67,30 @@ export default function ProductCatalog() {
     queryKey: ["store_inventory", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await db.from("store_inventory").select("*, stores(name), products(name, sku)").eq("stores.is_active", true);
+      const ids = stores.map((s: any) => s.id);
+      if (!ids.length) return [];
+      const { data } = await db.from("store_inventory").select("*").in("store_id", ids);
       return data || [];
     },
-    enabled: !!tenantId && activeTab === "inventory",
+    enabled: !!tenantId && stores.length > 0 && activeTab === "inventory",
   });
+
+  const storeAction = async (body: Record<string, unknown>, ok: string) => {
+    const { error } = await db.functions.invoke("pdv", { body: { tenant_id: tenantId, ...body } });
+    if (error) return toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    toast({ title: ok });
+    queryClient.invalidateQueries({ queryKey: ["stores_inv"] });
+    queryClient.invalidateQueries({ queryKey: ["stores"] });
+  };
 
   const transferMutation = useMutation({
     mutationFn: async () => {
-      const qty = parseInt(transferData.quantity);
-      if (qty <= 0) throw new Error("Quantidade inválida");
-      // Decrease from source
-      const { data: source } = await db.from("store_inventory").select("id, quantity").eq("store_id", transferData.from_store_id).eq("product_id", transferData.product_id).maybeSingle();
-      if (!source || source.quantity < qty) throw new Error("Estoque insuficiente na loja de origem");
-      await db.from("store_inventory").update({ quantity: source.quantity - qty }).eq("id", source.id);
-      // Increase at destination
-      const { data: dest } = await db.from("store_inventory").select("id, quantity").eq("store_id", transferData.to_store_id).eq("product_id", transferData.product_id).maybeSingle();
-      if (dest) {
-        await db.from("store_inventory").update({ quantity: dest.quantity + qty }).eq("id", dest.id);
-      } else {
-        await db.from("store_inventory").insert({ store_id: transferData.to_store_id, product_id: transferData.product_id, quantity: qty });
-      }
+      const { error } = await db.functions.invoke("pdv", { body: { action: "transfer_stock", ...transferData, quantity: Number(transferData.quantity) } });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["store_inventory"] });
+      setTransferData({ product_id: "", from_store_id: "", to_store_id: "", quantity: "1" });
       toast({ title: "Transferência realizada!" });
       setTransferDialog(false);
     },
@@ -235,20 +235,12 @@ export default function ProductCatalog() {
                 ))}
               </div>
             )}
-            <StockDialog product={stockProduct} onClose={() => setStockProduct(null)} onSaved={() => queryClient.invalidateQueries({ queryKey: ["products"] })} />
+            <StockDialog product={stockProduct} stores={stores} onClose={() => setStockProduct(null)} onSaved={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); }} />
           </TabsContent>
 
           <TabsContent value="stores" className="mt-4 space-y-4">
             <div className="flex justify-end">
-              <Button onClick={() => {
-                const name = prompt("Nome da loja:");
-                if (name && tenantId) {
-                  db.from("stores").insert({ tenant_id: tenantId, name }).then(({ error }) => {
-                    if (!error) { queryClient.invalidateQueries({ queryKey: ["stores_inv"] }); toast({ title: "Loja criada!" }); }
-                    else toast({ title: "Erro", description: error.message, variant: "destructive" });
-                  });
-                }
-              }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
+              <Button onClick={() => { const name = prompt("Nome da loja:"); if (name) storeAction({ action: "save_store", name }, "Loja criada!"); }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
             </div>
             {stores.length === 0 ? (
               <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhuma loja cadastrada. Crie uma para gerenciar estoque por local.</CardContent></Card>
@@ -263,10 +255,10 @@ export default function ProductCatalog() {
                       <div className="flex gap-1">
                         <Button variant="outline" size="sm" onClick={() => {
                           const newName = prompt("Novo nome:", s.name);
-                          if (newName) db.from("stores").update({ name: newName }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                          if (newName) storeAction({ action: "save_store", id: s.id, name: newName }, "Loja atualizada!");
                         }}>Editar</Button>
                         <Button variant="destructive" size="sm" onClick={() => {
-                          if (confirm("Excluir loja?")) db.from("stores").update({ is_active: false }).eq("id", s.id).then(() => queryClient.invalidateQueries({ queryKey: ["stores_inv"] }));
+                          if (confirm("Excluir loja?")) storeAction({ action: "delete_store", id: s.id }, "Loja excluída.");
                         }}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                     </CardContent>
@@ -290,6 +282,7 @@ export default function ProductCatalog() {
                           <th className="p-3 text-left">Produto</th>
                           <th className="p-3 text-left">SKU</th>
                           {stores.map((s: any) => <th key={s.id} className="p-3 text-center">{s.name}</th>)}
+                          <th className="p-3 text-center" title="Estoque lançado sem loja definida">Sem loja</th>
                           <th className="p-3 text-center">Total</th>
                         </tr>
                       </thead>
@@ -297,9 +290,10 @@ export default function ProductCatalog() {
                         {products.map((p: any) => {
                           const inventoryByStore = stores.map((s: any) => {
                             const inv = storeInventory.find((si: any) => si.product_id === p.id && si.store_id === s.id);
-                            return { storeId: s.id, qty: inv?.quantity || 0, minQty: inv?.min_quantity || 0 };
+                            return { storeId: s.id, qty: Number(inv?.quantity || 0), minQty: Number(inv?.min_quantity || 0) };
                           });
-                          const totalQty = inventoryByStore.reduce((s, i) => s + i.qty, 0);
+                          const totalQty = Number(p.stock_quantity || 0);
+                          const unassigned = totalQty - inventoryByStore.reduce((s, i) => s + i.qty, 0);
                           return (
                             <tr key={p.id} className="border-b hover:bg-muted/30">
                               <td className="p-3 font-medium">{p.name}</td>
@@ -309,6 +303,7 @@ export default function ProductCatalog() {
                                   <span className={inv.qty <= inv.minQty && inv.minQty > 0 ? "text-orange-600 dark:text-orange-400 font-bold" : ""}>{inv.qty}</span>
                                 </td>
                               ))}
+                              <td className="p-3 text-center text-muted-foreground">{unassigned}</td>
                               <td className="p-3 text-center font-bold">{totalQty}</td>
                             </tr>
                           );

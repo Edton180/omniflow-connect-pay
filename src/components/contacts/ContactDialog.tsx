@@ -10,6 +10,7 @@ import { Loader2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContactNotes } from "./ContactNotes";
+import { CustomFieldInputs, missingRequired, useContactFields } from "./customFields";
 
 interface ContactDialogProps {
   open: boolean;
@@ -23,6 +24,8 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
   const { profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [tagInput, setTagInput] = useState("");
+  const [custom, setCustom] = useState<Record<string, unknown>>({});
+  const { fields } = useContactFields(contact?.tenant_id || profile?.tenant_id);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -40,6 +43,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         avatar_url: contact.avatar_url || "",
         tags: contact.tags || [],
       });
+      setCustom((typeof contact.custom_fields === "string" ? JSON.parse(contact.custom_fields || "{}") : contact.custom_fields) || {});
     } else {
       setFormData({
         name: "",
@@ -48,6 +52,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         avatar_url: "",
         tags: [],
       });
+      setCustom({});
     }
   }, [contact, open]);
 
@@ -64,12 +69,18 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const missing = missingRequired(fields, custom);
+    if (missing.length) {
+      toast({ title: "Preencha os campos obrigatórios", description: missing.join(", "), variant: "destructive" });
+      return;
+    }
     setLoading(true);
 
     try {
       const dataToSave = {
         ...formData,
-        tenant_id: profile?.tenant_id,
+        custom_fields: custom,
+        tenant_id: contact?.tenant_id || profile?.tenant_id,
       };
 
       if (contact) {
@@ -188,6 +199,13 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
           </div>
         )}
       </div>
+
+      {fields.length > 0 && (
+        <div className="space-y-2 border-t pt-3">
+          <p className="text-sm font-medium">Campos personalizados</p>
+          <CustomFieldInputs fields={fields} values={custom} onChange={setCustom} />
+        </div>
+      )}
 
       <div className="flex justify-end gap-2 pt-4">
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

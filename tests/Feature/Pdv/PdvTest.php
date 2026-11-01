@@ -69,11 +69,11 @@ class PdvTest extends TestCase
 
     private function sale(array $payments, int $qty = 3, float $discount = 0, ?Viewer $v = null, array $extra = []): array
     {
-        return $this->pdv->saveSale($v ?? $this->admin, [
+        return $this->pdv->saveSale($v ?? $this->admin, array_merge([
             'tenant_id' => $this->tenant, 'store_id' => $this->store, 'discount' => $discount,
             'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => $qty, 'unit_price' => 15]],
             'payments' => $payments,
-        ] + $extra);
+        ], $extra));
     }
 
     public function test_venda_baixa_estoque_da_troco_e_fecha_caixa_so_com_dinheiro(): void
@@ -207,5 +207,58 @@ class PdvTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->url() === 'https://erp.exemplo.com/hook' && $r['event'] === 'sale.completed');
         Http::assertNotSent(fn (Request $r) => $r->url() === 'https://erp.exemplo.com/hook' && $r['event'] === 'ticket.created');
         $this->assertSame(200, (int) DB::table('webhook_configs')->where('id', $hook)->value('last_status'));
+    }
+
+    public function test_ordem_de_servico_aberta_sem_pagamento_e_paga_depois(): void
+    {
+        $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 0);
+        $os = $this->pdv->saveSale($this->admin, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'cash_register_id' => $reg['id'],
+            'status' => 'open', 'title' => 'Troca de tela', 'equipment' => 'Celular X', 'assigned_to' => $this->admin->id,
+            'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 15]]]);
+        $this->assertSame('pending', $os['payment_status']);
+        $this->assertSame($this->admin->id, $os['assigned_to']);
+        try {
+            $this->pdv->saveSale($this->admin, ['tenant_id' => $this->tenant, 'id' => $os['id'], 'status' => 'delivered',
+                'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 15]]]);
+            $this->fail('entregar sem pagamento deveria falhar');
+        } catch (InvalidArgumentException) {
+        }
+        $this->pdv->closeRegister($this->admin, $reg['id'], 0, null);
+        $reg2 = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 0);
+        $done = $this->pdv->saveSale($this->admin, ['tenant_id' => $this->tenant, 'id' => $os['id'], 'status' => 'delivered', 'cash_register_id' => $reg2['id'],
+            'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 15]], 'payments' => [['method' => 'cash', 'amount' => 15]]]);
+        $this->assertSame('paid', $done['payment_status']);
+        $this->assertSame($reg2['id'], $done['cash_register_id']); // pago no caixa de hoje
+        $meta = json_decode((string) $done['metadata'], true);
+        $this->assertSame(['open', 'delivered'], array_column($meta['status_history'], 'status'));
+        $this->assertSame(15.0, $this->pdv->summary($reg2['id'])['expected_cash']);
+        $this->assertEquals(9, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+    }
+
+    public function test_estoque_por_loja_e_transferencia(): void
+    {
+        $filial = $this->pdv->saveStore($this->tenant, ['name' => 'Filial'])['id'];
+        $this->pdv->adjustStock($this->admin, $this->product, 'entry', 5, 'compra', $this->store);
+        $this->assertEquals(15, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $this->pdv->transferStock($this->admin, $this->product, $this->store, $filial, 2);
+        $inv = fn ($store) => (float) DB::table('store_inventory')->where('store_id', $store)->where('product_id', $this->product)->value('quantity');
+        $this->assertSame(3.0, $inv($this->store));
+        $this->assertSame(2.0, $inv($filial));
+        $this->assertEquals(15, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+
+        $this->sale([['method' => 'cash', 'amount' => 15]], 1, extra: ['store_id' => $filial]);
+        $this->assertSame(1.0, $inv($filial));
+        try {
+            $this->pdv->transferStock($this->admin, $this->product, $filial, $this->store, 5);
+            $this->fail('transferência maior que o saldo deveria falhar');
+        } catch (InvalidArgumentException) {
+        }
+        try {
+            $this->pdv->deleteStore($this->tenant, $filial);
+            $this->fail('loja com estoque não pode ser excluída');
+        } catch (InvalidArgumentException) {
+        }
+        $today = $this->pdv->storesToday($this->tenant);
+        $this->assertCount(2, $today);
     }
 }

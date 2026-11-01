@@ -16,9 +16,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit } from "lucide-react";
 import { format } from "date-fns";
+import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
+import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
@@ -92,6 +94,10 @@ export default function ServiceOrders() {
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
+  const [assignedTo, setAssignedTo] = useState("");
+  const [notifyCustomer, setNotifyCustomer] = useState(false);
+  const [listView, setListView] = useState<"register" | "open_os">("register");
+  const [storesTodayOpen, setStoresTodayOpen] = useState(false);
   const barcodeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const paymentMethods = [
@@ -161,6 +167,15 @@ export default function ServiceOrders() {
     enabled: !!currentCashRegister,
   });
 
+  const { data: staff = [] } = useQuery({
+    queryKey: ["pdv_staff", tenantId],
+    queryFn: async () => {
+      const { data } = await db.from("profiles").select("id, full_name").eq("tenant_id", tenantId!).order("full_name");
+      return data || [];
+    },
+    enabled: !!tenantId,
+  });
+
   const { data: cashSummary } = useQuery({
     queryKey: ["cash_summary", currentCashRegister?.id],
     queryFn: async () => (await pdv<{ summary: any }>({ action: "summary", register_id: currentCashRegister!.id })).summary,
@@ -168,11 +183,12 @@ export default function ServiceOrders() {
   });
 
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["service_orders", tenantId, currentCashRegister?.id],
+    queryKey: ["service_orders", tenantId, currentCashRegister?.id, listView],
     queryFn: async () => {
       if (!tenantId) return [];
-      let query = db.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
-      if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
+      let query = db.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(listView === "open_os" ? 300 : 100);
+      if (listView === "open_os") query = query.in("status", ["open", "in_progress", "awaiting_parts", "completed"]).neq("payment_status", "paid");
+      else if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
       const { data, error } = await query;
       if (error) throw error;
       return data || [];
@@ -364,7 +380,7 @@ export default function ServiceOrders() {
     const handleShortcut = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); document.getElementById("product-search")?.focus(); }
-      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder(); }
+      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); }
       if (e.key === "F2") { e.preventDefault(); saveMutation.mutate(); }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -372,7 +388,7 @@ export default function ServiceOrders() {
   }, []);
 
   // ========== FORM HELPERS ==========
-  const handleNewOrder = () => {
+  const handleNewOrder = (kind: "sale" | "os" = "sale") => {
     if (!currentCashRegister) {
       toast({ title: "Caixa fechado", description: "Abra o caixa antes de registrar vendas.", variant: "destructive" });
       return;
@@ -381,15 +397,16 @@ export default function ServiceOrders() {
       toast({ title: "Sem permissão", description: "Você não tem permissão para criar vendas.", variant: "destructive" });
       return;
     }
-    resetForm();
+    resetForm(kind);
     setDialogOpen(true);
   };
 
-  const resetForm = () => {
+  const resetForm = (kind: "sale" | "os" = "sale") => {
     setEditingOrder(null);
+    setAssignedTo(""); setNotifyCustomer(kind === "os");
     setFormData({
-      title: `Venda #${Math.floor(Date.now() / 1000).toString().slice(-6)}`,
-      description: "", status: "open", priority: "medium",
+      title: kind === "os" ? "Ordem de serviço" : `Venda #${Math.floor(Date.now() / 1000).toString().slice(-6)}`,
+      description: "", status: kind === "os" ? "open" : "completed", priority: "medium",
       due_date: new Date().toISOString().split('T')[0], notes: "",
       equipment: "", defect_reported: "", checklist: [],
     });
@@ -447,8 +464,8 @@ export default function ServiceOrders() {
       if (!tenantId) throw new Error("Missing tenant");
       
       // PAYMENT VALIDATION: Block save without payment when items exist
-      if (items.length > 0 && payments.length === 0 && formData.status !== "cancelled") {
-        throw new Error("Selecione uma forma de pagamento antes de finalizar a venda.");
+      if (items.length > 0 && payments.length === 0 && ["completed", "delivered"].includes(formData.status)) {
+        throw new Error("Selecione uma forma de pagamento antes de concluir. Para deixar a OS em aberto, mude o status em Detalhes.");
       }
 
       const r = await pdv<{ sale: any }>({
@@ -460,6 +477,7 @@ export default function ServiceOrders() {
         contact_id: selectedContactId, discount, items,
         payments: payments.map((p) => p.method === "cash" && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
         store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
+        assigned_to: assignedTo || null, notify_customer: notifyCustomer,
       });
       return r.sale;
     },
@@ -570,8 +588,21 @@ export default function ServiceOrders() {
           </div>
           
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={handleNewOrder} disabled={!currentCashRegister} className="gap-1">
+            <Button size="sm" onClick={() => handleNewOrder("sale")} disabled={!currentCashRegister} className="gap-1">
               <Plus className="h-4 w-4" /> Nova Venda
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => handleNewOrder("os")} disabled={!currentCashRegister} className="gap-1">
+              <ClipboardList className="h-4 w-4" /> Nova OS
+            </Button>
+            <Select value={listView} onValueChange={(v) => setListView(v as "register" | "open_os")}>
+              <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="register">Vendas deste caixa</SelectItem>
+                <SelectItem value="open_os">OS em aberto</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" onClick={() => setStoresTodayOpen(true)} className="gap-1">
+              <Store className="h-4 w-4" /> Caixas das lojas
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -700,7 +731,7 @@ export default function ServiceOrders() {
               <div className="text-center space-y-4">
                 <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto" />
                 <h3 className="text-lg font-medium">Nenhuma venda neste caixa</h3>
-                <Button onClick={handleNewOrder}><Plus className="h-4 w-4 mr-2" /> Nova Venda</Button>
+                <Button onClick={() => handleNewOrder("sale")}><Plus className="h-4 w-4 mr-2" /> Nova Venda</Button>
               </div>
             </Card>
           ) : (
@@ -724,6 +755,7 @@ export default function ServiceOrders() {
                     checklist: Array.isArray(order.checklist) ? order.checklist : [],
                   });
                   setSelectedContactId(order.contact_id);
+                  setAssignedTo(order.assigned_to || ""); setNotifyCustomer(false);
                   setDiscount(Number(order.discount_value) || 0);
                   setPayments(Array.isArray(order.payment_details) ? order.payment_details : []);
                   db.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
@@ -854,6 +886,29 @@ export default function ServiceOrders() {
                     <div className="space-y-1"><Label className="text-xs">Equipamento</Label><Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} className="h-8" /></div>
                     <div className="space-y-1"><Label className="text-xs">Defeito</Label><Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} className="h-8" /></div>
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1"><Label className="text-xs">Técnico responsável</Label>
+                      <Select value={assignedTo || "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
+                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Ninguém</SelectItem>
+                          {staff.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1"><Label className="text-xs">Previsão de entrega</Label><Input type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} className="h-8" /></div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs"><Switch checked={notifyCustomer} onCheckedChange={setNotifyCustomer} />Avisar o cliente pelo WhatsApp/canal quando o status mudar</label>
+                  {Array.isArray(editingOrder?.metadata?.status_history) && editingOrder.metadata.status_history.length > 0 && (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Histórico</Label>
+                      <div className="text-xs space-y-0.5 border rounded p-2 max-h-28 overflow-auto">
+                        {editingOrder.metadata.status_history.map((h: any, i: number) => (
+                          <div key={i} className="flex justify-between"><span>{statusMap[h.status]?.label || h.status}</span><span className="text-muted-foreground">{format(new Date(h.at), "dd/MM/yyyy HH:mm")}</span></div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-1"><Label className="text-xs">Observações</Label><Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} /></div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1"><Label className="text-xs">Status</Label>
@@ -1296,6 +1351,7 @@ export default function ServiceOrders() {
       </Dialog>
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
+      <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
       <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={editingOrder} items={items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} payments={payments} />
     </AppLayout>
   );

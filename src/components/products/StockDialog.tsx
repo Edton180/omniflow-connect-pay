@@ -14,27 +14,28 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 
-const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução" };
+const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução", transfer: "Transferência" };
 
-export function StockDialog({ product, onClose, onSaved }: { product: any; onClose: () => void; onSaved: () => void }) {
+export function StockDialog({ product, stores = [], onClose, onSaved }: { product: any; stores?: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
   const [type, setType] = useState("entry");
   const [qty, setQty] = useState("");
   const [reason, setReason] = useState("");
+  const [storeId, setStoreId] = useState("none");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
 
   useEffect(() => {
     if (!product) return;
-    setType("entry"); setQty(""); setReason("");
+    setType("entry"); setQty(""); setReason(""); setStoreId(stores.length === 1 ? stores[0].id : "none");
     db.from("stock_movements").select("*").eq("product_id", product.id).order("created_at", { ascending: false }).limit(20)
       .then(({ data }) => setHistory(data || []));
-  }, [product]);
+  }, [product, stores]);
 
   const save = async () => {
     const n = Number(qty);
     if (!qty || Number.isNaN(n) || (type !== "adjust" && n <= 0) || n < 0) return toast.error("Informe uma quantidade válida.");
     setBusy(true);
-    const { error } = await db.functions.invoke("pdv", { body: { action: "adjust_stock", product_id: product.id, type, quantity: n, reason } });
+    const { error } = await db.functions.invoke("pdv", { body: { action: "adjust_stock", product_id: product.id, type, quantity: n, reason, store_id: storeId === "none" ? null : storeId } });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Estoque atualizado.");
@@ -61,6 +62,18 @@ export function StockDialog({ product, onClose, onSaved }: { product: any; onClo
           </div>
           <div><Label>{type === "adjust" ? "Saldo contado" : "Quantidade"}</Label><Input type="number" min="0" step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} /></div>
         </div>
+        {stores.length > 0 && (
+          <div>
+            <Label>Loja</Label>
+            <Select value={storeId} onValueChange={setStoreId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sem loja (estoque geral)</SelectItem>
+                {stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div><Label>Motivo</Label><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: NF 1234 do fornecedor" /></div>
         <div className="max-h-48 overflow-auto border rounded">
           <table className="w-full text-xs">

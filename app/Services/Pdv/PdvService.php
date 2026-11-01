@@ -10,7 +10,9 @@ namespace App\Services\Pdv;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Data\Store;
 use App\Services\Events\EventBus;
+use App\Services\Outbound\OutboundService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -94,6 +96,26 @@ class PdvService
         ]);
 
         return $this->summary($registerId);
+    }
+
+    /** Painel do dia: cada loja ativa com o caixa aberto (ou o último do dia) e seus totais. */
+    public function storesToday(string $tenantId): array
+    {
+        $out = [];
+        $today = now()->setTimezone('America/Sao_Paulo')->startOfDay()->utc();
+        foreach (DB::table('stores')->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get() as $store) {
+            $reg = DB::table('cash_registers')->where('store_id', $store->id)
+                ->where(fn ($q) => $q->where('status', 'open')->orWhere('opened_at', '>=', $today))
+                ->orderByRaw("status = 'open' desc")->orderByDesc('opened_at')->first();
+            $out[] = [
+                'store' => (array) $store,
+                'summary' => $reg ? $this->summary($reg->id) : null,
+                'opened_by' => $reg ? DB::table('profiles')->where('id', $reg->opened_by)->value('full_name') : null,
+                'closed_by' => $reg && $reg->closed_by ? DB::table('profiles')->where('id', $reg->closed_by)->value('full_name') : null,
+            ];
+        }
+
+        return $out;
     }
 
     /** Totais do caixa: vendas por forma de pagamento e por vendedor, sangrias, suprimentos e dinheiro esperado. */
@@ -181,11 +203,16 @@ class PdvService
         }
         $total = round($subtotal - $discount, 2);
         $payments = $this->payments((array) ($d['payments'] ?? []));
-        if ($items && ! $payments && $total > 0) {
-            throw new InvalidArgumentException('Escolha uma forma de pagamento antes de finalizar a venda.');
+        // OS em andamento pode ficar sem pagamento; venda concluída/entregue precisa estar coberta
+        $closing = in_array($status, ['completed', 'delivered'], true);
+        if (! in_array($status, self::STATUSES, true)) {
+            throw new InvalidArgumentException('Status inválido.');
+        }
+        if ($closing && $items && ! $payments && $total > 0) {
+            throw new InvalidArgumentException('Escolha uma forma de pagamento antes de concluir.');
         }
         $paid = round(array_sum(array_column($payments, 'amount')), 2);
-        if ($paid + 0.009 < $total && $items) {
+        if (($closing || $payments) && $paid + 0.009 < $total && $items) {
             throw new InvalidArgumentException('Os pagamentos ('.number_format($paid, 2, ',', '.').') não cobrem o total ('.number_format($total, 2, ',', '.').').');
         }
         if ($existing && ! $perms['can_change_payment'] && json_encode($payments) !== json_encode($this->payments($this->decode($existing->payment_details)))) {
@@ -203,11 +230,17 @@ class PdvService
             $payments[$cashIdx]['change'] = $change;
         }
         $onAccount = round(array_sum(array_map(fn ($p) => in_array($p['method'], self::ON_ACCOUNT, true) ? $p['amount'] : 0, $payments)), 2);
-        $paymentStatus = $total <= 0 || $onAccount <= 0 ? 'paid' : ($onAccount < $total ? 'partially_paid' : 'pending');
+        $paymentStatus = ! $payments && $total > 0 ? 'pending' : ($total <= 0 || $onAccount <= 0 ? 'paid' : ($onAccount < $total ? 'partially_paid' : 'pending'));
 
-        $registerId = $d['cash_register_id'] ?? ($existing->cash_register_id ?? null);
-        if ($registerId && ! $existing) {
+        // O pagamento entra no caixa aberto agora (OS aberta em outro dia é paga no caixa de hoje)
+        $hadPayments = $existing && $this->decode($existing->payment_details);
+        $registerId = $existing && ($hadPayments || ! $payments) ? ($existing->cash_register_id ?: ($d['cash_register_id'] ?? null)) : ($d['cash_register_id'] ?? ($existing->cash_register_id ?? null));
+        if ($registerId && $registerId !== ($existing->cash_register_id ?? null)) {
             $this->openRegisterRow((string) $registerId);
+        }
+        if (! empty($d['assigned_to']) && ! DB::table('profiles')->where('id', $d['assigned_to'])->where('tenant_id', $tenantId)->exists()
+            && ! DB::table('user_roles')->where('user_id', $d['assigned_to'])->where('tenant_id', $tenantId)->exists()) {
+            throw new InvalidArgumentException('Técnico não encontrado nesta empresa.');
         }
         if (! empty($d['contact_id']) && ! DB::table('contacts')->where('id', $d['contact_id'])->where('tenant_id', $tenantId)->exists()) {
             throw new InvalidArgumentException('Cliente não encontrado.');
@@ -237,8 +270,15 @@ class PdvService
                 'installments' => count($payments) === 1 ? ($payments[0]['installments'] ?? 1) : 1,
                 'store_id' => $d['store_id'] ?? ($existing->store_id ?? null),
                 'cash_register_id' => $registerId,
+                'assigned_to' => $d['assigned_to'] ?? ($existing->assigned_to ?? null),
                 'updated_at' => $now,
             ];
+            // Histórico de status da OS
+            $meta = $existing ? $this->decode($existing->metadata) : [];
+            if (! $existing || $existing->status !== $status) {
+                $meta['status_history'][] = ['status' => $status, 'at' => now()->utc()->toIso8601String(), 'by' => $viewer->id];
+                $fields['metadata'] = json_encode($meta, JSON_UNESCAPED_UNICODE);
+            }
             if (in_array($status, ['completed', 'delivered'], true) && (! $existing || ! $existing->completed_at)) {
                 $fields['completed_at'] = $now;
             }
@@ -270,11 +310,53 @@ class PdvService
         });
 
         $sale = $this->sale($id);
-        if (! $existing) {
+        if ($closing && (! $existing || ! in_array($existing->status, ['completed', 'delivered'], true))) {
             EventBus::emit($tenantId, 'sale.completed', $sale);
+        }
+        if (! empty($d['notify_customer']) && $existing && $existing->status !== $status) {
+            $sale['notified'] = $this->notifyStatus($sale);
         }
 
         return $sale;
+    }
+
+    public const STATUSES = ['open', 'in_progress', 'awaiting_parts', 'completed', 'delivered'];
+
+    private const STATUS_TEXT = [
+        'open' => 'foi aberta',
+        'in_progress' => 'está em andamento',
+        'awaiting_parts' => 'está aguardando peças',
+        'completed' => 'está pronta',
+        'delivered' => 'foi entregue',
+    ];
+
+    /** Avisa o cliente pela conversa mais recente (ou primeiro canal ativo) que o status da OS mudou. */
+    public function notifyStatus(array $order): bool
+    {
+        if (empty($order['contact_id'])) {
+            return false;
+        }
+        $contact = Store::system()->find('contacts', $order['contact_id']);
+        $channelId = DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
+            ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
+        $channel = $channelId ? Store::system()->find('channels', $channelId) : null;
+        if (! $contact || ! $channel) {
+            return false;
+        }
+        $first = explode(' ', trim((string) $contact['name']))[0] ?: 'cliente';
+        $text = "Olá, {$first}! Sua ordem de serviço nº {$order['order_number']}".($order['equipment'] ? " ({$order['equipment']})" : '').' '.(self::STATUS_TEXT[$order['status']] ?? 'foi atualizada').'.';
+        if ($order['status'] === 'completed' && (float) $order['total_value'] > 0) {
+            $text .= ' Valor: R$ '.number_format((float) $order['total_value'], 2, ',', '.').'.';
+        }
+        try {
+            app(OutboundService::class)->send($channel, $contact, $text);
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function cancelSale(Viewer $viewer, string $id, string $reason): array
@@ -302,21 +384,88 @@ class PdvService
     }
 
     /** Entrada, saída ou ajuste de estoque feito pela tela de Produtos. */
-    public function adjustStock(Viewer $viewer, string $productId, string $type, float $quantity, ?string $reason): array
+    public function adjustStock(Viewer $viewer, string $productId, string $type, float $quantity, ?string $reason, ?string $storeId = null): array
     {
         $p = DB::table('products')->where('id', $productId)->first();
         if (! $p || ! $viewer->canAccessTenant($p->tenant_id)) {
             throw new InvalidArgumentException('Produto não encontrado.');
         }
+        if ($storeId) {
+            $this->store($p->tenant_id, $storeId);
+        }
+        // Acerto por loja compara com o saldo daquela loja; sem loja, com o total do produto
+        $base = $storeId ? (float) DB::table('store_inventory')->where('store_id', $storeId)->where('product_id', $productId)->value('quantity') : (float) $p->stock_quantity;
         $delta = match ($type) {
             'entry' => abs($quantity),
             'exit' => -abs($quantity),
-            'adjust' => $quantity - (float) $p->stock_quantity,
+            'adjust' => $quantity - $base,
             default => throw new InvalidArgumentException('Tipo inválido.'),
         };
-        DB::transaction(fn () => $this->moveStock($p->tenant_id, $p->id, $delta, $type, $viewer, null, null, $reason));
+        DB::transaction(fn () => $this->moveStock($p->tenant_id, $p->id, $delta, $type, $viewer, null, $storeId, $reason));
 
         return (array) DB::table('products')->find($productId);
+    }
+
+    /** Transfere estoque entre lojas: o total do produto não muda. */
+    public function transferStock(Viewer $viewer, string $productId, string $from, string $to, float $quantity): void
+    {
+        $p = DB::table('products')->where('id', $productId)->first();
+        if (! $p || ! $viewer->canAccessTenant($p->tenant_id)) {
+            throw new InvalidArgumentException('Produto não encontrado.');
+        }
+        if ($from === $to || $quantity <= 0) {
+            throw new InvalidArgumentException('Escolha lojas diferentes e uma quantidade maior que zero.');
+        }
+        $this->store($p->tenant_id, $from);
+        $this->store($p->tenant_id, $to);
+        DB::transaction(function () use ($p, $from, $to, $quantity, $viewer) {
+            $have = (float) DB::table('store_inventory')->where('store_id', $from)->where('product_id', $p->id)->lockForUpdate()->value('quantity');
+            if ($have + 0.0001 < $quantity) {
+                throw new InvalidArgumentException('Estoque insuficiente na loja de origem (tem '.rtrim(rtrim(number_format($have, 3, ',', ''), '0'), ',').').');
+            }
+            $this->storeStock($from, $p->id, -$quantity);
+            $this->storeStock($to, $p->id, $quantity);
+            foreach ([[$from, -$quantity], [$to, $quantity]] as [$store, $q]) {
+                DB::table('stock_movements')->insert([
+                    'id' => Schema::newId(), 'tenant_id' => $p->tenant_id, 'product_id' => $p->id, 'store_id' => $store,
+                    'type' => 'transfer', 'quantity' => $q, 'balance_after' => (float) $p->stock_quantity,
+                    'reason' => 'Transferência entre lojas', 'created_by' => $viewer->id, 'created_at' => $this->now(),
+                ]);
+            }
+        });
+    }
+
+    /** Cria ou edita uma loja. */
+    public function saveStore(string $tenantId, array $d): array
+    {
+        $name = trim((string) ($d['name'] ?? ''));
+        if ($name === '') {
+            throw new InvalidArgumentException('Informe o nome da loja.');
+        }
+        $row = ['name' => mb_substr($name, 0, 120), 'address' => $d['address'] ?? null, 'phone' => $d['phone'] ?? null, 'updated_at' => $this->now()];
+        if (! empty($d['id'])) {
+            $this->store($tenantId, (string) $d['id']);
+            DB::table('stores')->where('id', $d['id'])->update($row);
+            $id = (string) $d['id'];
+        } else {
+            $id = Schema::newId();
+            DB::table('stores')->insert($row + ['id' => $id, 'tenant_id' => $tenantId, 'is_active' => true, 'created_at' => $this->now()]);
+        }
+
+        return (array) DB::table('stores')->find($id);
+    }
+
+    /** Desativa a loja; recusa se houver caixa aberto ou estoque nela. */
+    public function deleteStore(string $tenantId, string $id): void
+    {
+        $this->store($tenantId, $id);
+        if (DB::table('cash_registers')->where('store_id', $id)->where('status', 'open')->exists()) {
+            throw new InvalidArgumentException('Feche o caixa desta loja antes de excluí-la.');
+        }
+        if (DB::table('store_inventory')->where('store_id', $id)->where('quantity', '>', 0)->exists()) {
+            throw new InvalidArgumentException('A loja ainda tem estoque. Transfira para outra loja antes de excluir.');
+        }
+        DB::table('stores')->where('id', $id)->update(['is_active' => false, 'updated_at' => $this->now()]);
     }
 
     public function sale(string $id): array
@@ -440,6 +589,10 @@ class PdvService
         $current = (float) DB::table('products')->where('id', $productId)->lockForUpdate()->value('stock_quantity');
         $balance = round($current + $delta, 3);
         DB::table('products')->where('id', $productId)->update(['stock_quantity' => $balance, 'updated_at' => $this->now()]);
+        // Vendas só mexem no estoque da loja quando o produto já é controlado nela (tem saldo lançado)
+        if ($storeId && (! in_array($type, ['sale', 'return'], true) || DB::table('store_inventory')->where('store_id', $storeId)->where('product_id', $productId)->exists())) {
+            $this->storeStock($storeId, $productId, $delta);
+        }
         DB::table('stock_movements')->insert([
             'id' => Schema::newId(), 'tenant_id' => $tenantId, 'product_id' => $productId, 'store_id' => $storeId,
             'service_order_id' => $orderId, 'type' => $type, 'quantity' => round($delta, 3), 'balance_after' => $balance,
@@ -447,9 +600,19 @@ class PdvService
         ]);
     }
 
+    private function storeStock(string $storeId, string $productId, float $delta): void
+    {
+        $row = DB::table('store_inventory')->where('store_id', $storeId)->where('product_id', $productId)->lockForUpdate()->first();
+        if ($row) {
+            DB::table('store_inventory')->where('id', $row->id)->update(['quantity' => round((float) $row->quantity + $delta, 3), 'updated_at' => $this->now()]);
+        } else {
+            DB::table('store_inventory')->insert(['id' => Schema::newId(), 'store_id' => $storeId, 'product_id' => $productId, 'quantity' => round($delta, 3), 'updated_at' => $this->now()]);
+        }
+    }
+
     private function store(string $tenantId, string $storeId): object
     {
-        $s = DB::table('stores')->where('id', $storeId)->where('tenant_id', $tenantId)->first();
+        $s = DB::table('stores')->where('id', $storeId)->where('tenant_id', $tenantId)->where('is_active', true)->first();
         if (! $s) {
             throw new InvalidArgumentException('Loja não encontrada.');
         }
