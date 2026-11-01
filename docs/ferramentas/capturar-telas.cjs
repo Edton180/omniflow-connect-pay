@@ -54,7 +54,15 @@ async function open(page, url, file, options = {}) {
     try {
         await page.goto(BASE + url);
         await settle(page);
-        const now = page.url().replace(BASE, '');
+        let now = page.url().replace(BASE, '');
+        // Sessão caiu no meio (ex.: limite de requisições): entra de novo e tenta outra vez
+        if (now.startsWith('/auth') && !url.startsWith('/auth') && page.__login) {
+            console.log('  (sessão caiu em ' + url + ', entrando de novo)');
+            await login(page, page.__login);
+            await page.goto(BASE + url);
+            await settle(page);
+            now = page.url().replace(BASE, '');
+        }
         if (!options.allowRedirect && now.split('?')[0] !== url.split('?')[0]) {
             skipped.push(`${file} (${url} foi para ${now})`);
             return false;
@@ -68,6 +76,7 @@ async function open(page, url, file, options = {}) {
 }
 
 async function login(page, [email, password]) {
+    page.__login = [email, password];
     await page.goto(BASE + '/auth');
     await page.fill('input[type=email]', email);
     await page.fill('input[type=password]', password);
@@ -112,7 +121,7 @@ async function system(browser) {
     await open(page, '/tickets-improved', '05-tickets-chat.png');
     await page.goto(BASE + '/tickets');
     await settle(page);
-    const row = page.locator('main [class*="cursor-pointer"]').filter({ hasText: /\S/ }).first();
+    const row = page.locator('text=/^#[0-9a-f]{8}$/').first();
     if (await row.count()) {
         await row.click().catch(() => {});
         await page.waitForURL(/\/tickets\/[0-9a-f-]{36}/, { timeout: 8000 }).catch(() => {});
@@ -121,6 +130,10 @@ async function system(browser) {
     else skipped.push('06-conversa.png (nenhum ticket na lista)');
 
     await open(page, '/ticket-kanban', '07-kanban.png');
+    // Telas da empresa (administrador da empresa)
+    for (const [url, file] of [['/tenant/settings', 'configuracoes-da-empresa'], ['/departments', 'departamentos'], ['/tenant/invoices', 'faturas-da-empresa'], ['/whatsapp-templates', 'modelos-de-mensagem']]) {
+        await open(page, url, `empresa/${file}.png`);
+    }
     await open(page, '/sales-funnel', '08-funil-de-vendas.png');
     await open(page, '/profile', '09-perfil.png');
     await open(page, '/scheduled-messages', '16-mensagens-agendadas.png');

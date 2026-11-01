@@ -2,6 +2,38 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [11.0.0] - 2026-11-01
+
+### Alterado
+- Servidor refeito em Laravel 13 com MySQL/MariaDB no lugar do Supabase, mantendo a interface React.
+  Dados de cada empresa isolados por regras no servidor; chaves e credenciais criptografadas no banco.
+- Instaladores no mesmo padrão dos outros sistemas: VPS (`instalar.sh`, com HTTPS e Evolution Go),
+  cPanel (instalador pelo navegador ou `bash instalar.sh --cpanel`), Linux/macOS (`--local`) e Windows
+  (`instalar-windows.bat`). Pacote `omniflow.zip` gerado pelo GitHub Actions.
+- Disparos em massa enviados pelo servidor (tarefa `broadcasts:run`): continuam com a página fechada,
+  campanhas agendadas começam sozinhas, intervalo entre mensagens com variação, pausar, continuar e
+  cancelar, progresso na tela e variáveis `{{primeiro_nome}}` e `{{email}}`.
+
+### Adicionado
+- WhatsApp pela Evolution Go, instalada e configurada junto (QR Code ou código de pareamento).
+- API externa v1 (`/api/v1`) com tokens por empresa: enviar mensagens, cadastrar e buscar contatos,
+  listar tickets e mudar status. Tela Integrações › API e tokens.
+- Mensagens agendadas para um contato (tarefa `messages:send-scheduled`).
+- Backup e restauração do banco e dos arquivos pela tela e pelo terminal (`omniflow:backup`,
+  `omniflow:restaurar`), automáticos todos os dias; atualização com `omniflow:atualizar`.
+- Manual do sistema com capturas de tela reais (`docs/manual`) e script que refaz as capturas
+  (`docs/ferramentas/capturar-telas.cjs`) com o banco de demonstração (`DemoSeeder`).
+- Testes automáticos de envio e recebimento de todos os canais: WhatsApp Cloud API, Telegram, Twilio,
+  Z-API, Evolution API, Messenger, Instagram e Evolution Go.
+
+### Corrigido
+- O cadastro automático do webhook (Telegram, Z-API, Evolution API, Facebook e Instagram) falhava sempre;
+  no Telegram o segredo do canal agora vai junto desde o primeiro cadastro.
+- Tela Todos os tickets dava erro ao carregar; Chat do site falhava com mais de um canal de chat.
+- Ícones em degradê das telas apareciam em branco; abas de status do chat se sobrepunham; prioridade
+  aparecia em inglês na lista de tickets.
+- Textos sem tradução em um idioma passam a aparecer em português em vez do nome da chave.
+
 ## [10.2.0] - 2026-10-31
 
 ### Removido

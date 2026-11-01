@@ -141,7 +141,7 @@ export const TicketList = () => {
 
     return (
       <Badge className={colors[priority] || "bg-gray-500"}>
-        {priority.charAt(0).toUpperCase() + priority.slice(1)}
+        {({ low: "Baixa", medium: "Média", high: "Alta", urgent: "Urgente" } as Record<string, string>)[priority] || priority}
       </Badge>
     );
   };

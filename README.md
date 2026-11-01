@@ -7,9 +7,12 @@ empresas no mesmo servidor (multiempresa).
 > Propriedade de **Edton Braz**, todos os direitos reservados. Veja [LICENSE](LICENSE) e
 > [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
+![Painel](docs/screenshots/barra-lateral/dashboard.png)
+
 ## Índice
 
 - [O que o sistema faz](#o-que-o-sistema-faz)
+- [Telas](#telas)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Documentação](#documentação)
@@ -27,7 +30,8 @@ empresas no mesmo servidor (multiempresa).
   Business API oficial (Cloud API), Evolution API, Z-API, Twilio, Telegram, Instagram Direct, Facebook
   Messenger, e-mail (IMAP/SMTP) e chat do site (widget `webchat.js`).
 - Envio e recebimento de texto, imagem, áudio, vídeo e documentos; modelos de mensagem do WhatsApp (WABA e
-  Twilio); disparos em massa com agendamento.
+  Twilio); disparos em massa enviados pelo servidor, com agendamento, intervalo entre mensagens,
+  pausa e cancelamento; mensagens agendadas para um contato.
 - Avaliação do atendimento (CSAT), ranking de atendentes e mensagens automáticas por horário e evento.
 - Chat interno entre a equipe e central de suporte com o administrador do sistema.
 
@@ -38,7 +42,8 @@ empresas no mesmo servidor (multiempresa).
 - Oito provedores, cada empresa usando a própria chave de API: OpenAI, Google Gemini, Anthropic Claude, xAI
   Grok, DeepSeek, Mistral, Cohere e Groq. Modelo por canal e reserva automática: se um provedor falhar, o
   próximo com chave ativa responde.
-- Integrações com N8N e Typebot por webhook.
+- Integrações com N8N e Typebot e API externa (REST) com tokens por empresa para enviar mensagens,
+  cadastrar contatos e consultar tickets.
 
 **Vendas e financeiro**
 - CRM com funil de vendas, contatos, agenda de compromissos e ordens de serviço.
@@ -56,6 +61,45 @@ empresas no mesmo servidor (multiempresa).
 - Domínio do sistema e da Evolution Go com HTTPS automático, configurados pela tela do super admin.
 - Registro de auditoria, backup e restauração no servidor, relatórios exportáveis (PDF, CSV e XLSX).
 - Interface em 27 idiomas, com tema claro e escuro.
+
+## Telas
+
+Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manual/README.md).
+
+**Atendimento**
+
+| | |
+|---|---|
+| ![Atendimentos em chat](docs/screenshots/05-tickets-chat.png) | ![Lista de tickets](docs/screenshots/04-tickets-lista.png) |
+| ![Kanban de tickets](docs/screenshots/07-kanban.png) | ![Canais](docs/screenshots/barra-lateral/canais.png) |
+| ![Contatos](docs/screenshots/barra-lateral/contatos.png) | ![Filas](docs/screenshots/barra-lateral/filas.png) |
+| ![Disparo em massa](docs/screenshots/barra-lateral/disparo-em-massa.png) | ![Histórico de disparos](docs/screenshots/11-disparos-historico.png) |
+| ![Mensagens agendadas](docs/screenshots/barra-lateral/mensagens-agendadas.png) | ![Chatbot com IA](docs/screenshots/barra-lateral/chatbot-com-ia.png) |
+| ![Chat do site](docs/screenshots/10-chat-do-site.png) | ![Avaliações](docs/screenshots/barra-lateral/avaliacoes.png) |
+
+**Vendas e gestão**
+
+| | |
+|---|---|
+| ![CRM](docs/screenshots/barra-lateral/crm-kanban.png) | ![Funil de vendas](docs/screenshots/08-funil-de-vendas.png) |
+| ![Produtos](docs/screenshots/barra-lateral/produtos.png) | ![PDV e ordens de serviço](docs/screenshots/barra-lateral/ordens-de-servico.png) |
+| ![Relatórios de agentes](docs/screenshots/barra-lateral/relatorios-de-agentes.png) | ![Analytics](docs/screenshots/barra-lateral/analytics-avancado.png) |
+| ![API e tokens](docs/screenshots/barra-lateral/api-e-tokens.png) | ![Configurações da empresa](docs/screenshots/empresa/configuracoes-da-empresa.png) |
+
+**Administração do sistema**
+
+| | |
+|---|---|
+| ![Empresas](docs/screenshots/barra-lateral/todas-empresas.png) | ![Pagamentos](docs/screenshots/barra-lateral/pagamentos.png) |
+| ![Evolution Go](docs/screenshots/barra-lateral/evolution-go.png) | ![Domínios e SSL](docs/screenshots/barra-lateral/dominios-e-ssl.png) |
+| ![Marca branca](docs/screenshots/barra-lateral/marca-branca.png) | ![Backup](docs/screenshots/barra-lateral/backup-restore.png) |
+| ![Login](docs/screenshots/01-login.png) | ![Página inicial](docs/screenshots/02-pagina-inicial.png) |
+
+**Tema escuro, celular e tablet**
+
+![Tema escuro](docs/screenshots/12-tema-escuro.png)
+
+<img src="docs/screenshots/13-celular.png" alt="Celular" width="300"> <img src="docs/screenshots/14-tablet.png" alt="Tablet" width="420">
 
 ## Requisitos
 

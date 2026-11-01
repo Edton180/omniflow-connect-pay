@@ -1,0 +1,456 @@
+# Manual do sistema
+
+OmniFlow · Propriedade de Edton Braz - Todos os direitos reservados.
+
+Este manual percorre a barra lateral do sistema, item por item, na ordem em que aparece. Cada item tem
+uma captura de tela, para que serve, como usar e quem vê. As capturas são do banco de demonstração
+(dados fictícios).
+
+Cada pessoa só vê na barra lateral o que o perfil dela permite: **atendente**, **administrador da
+empresa** ou **administrador do sistema** (super admin). O super admin vê tudo e escolhe a empresa no
+seletor do topo das telas.
+
+## Sumário
+
+- **Atendimento:** [Painel](#painel) · [Atendimentos](#atendimentos) · [Contatos](#contatos) ·
+  [Filas](#filas) · [Canais](#canais) · [Chat interno](#chat-interno)
+- **Vendas e CRM:** [CRM / Kanban](#crm--kanban) · [Funil de vendas](#funil-de-vendas) ·
+  [Produtos](#produtos) · [Ordens de serviço e PDV](#ordens-de-serviço-e-pdv) ·
+  [Contas a receber](#contas-a-receber)
+- **Ferramentas:** [Disparo em massa](#disparo-em-massa) · [Mensagens agendadas](#mensagens-agendadas) ·
+  [Modelos do WhatsApp](#modelos-do-whatsapp) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
+  [Central de suporte](#central-de-suporte)
+- **Empresa:** [Configurações da empresa](#configurações-da-empresa) · [Departamentos](#departamentos) ·
+  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia)
+- **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
+  [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
+- **Relatórios:** [Relatórios de agentes](#relatórios-de-agentes) · [Analytics](#analytics) ·
+  [Exportar relatórios](#exportar-relatórios) · [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
+- **Administração do sistema:** [Empresas, usuários e visões gerais](#empresas-usuários-e-visões-gerais) ·
+  [Pagamentos e faturas](#pagamentos-e-faturas) · [Marca branca, página inicial e temas](#marca-branca-página-inicial-e-temas) ·
+  [IA global](#ia-global) · [Evolution Go](#evolution-go) · [Domínios e SSL](#domínios-e-ssl) ·
+  [Auditoria](#auditoria) · [Backup](#backup)
+- [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
+  [Capturas de tela](#capturas-de-tela)
+
+---
+
+## Atendimento
+
+### Painel
+
+![Painel](../screenshots/barra-lateral/dashboard.png)
+
+**Para que serve:** resumo do sistema logo depois do login.
+
+- Empresas, usuários, tickets, receita, mensagens da semana, canais ativos, faturas, contatos, produtos
+  e ordens de serviço.
+- Gráficos de receita e tickets dos últimos 7 dias e canais por tipo.
+- Informações do sistema: banco, fila de envios, armazenamento, domínio, HTTPS e versão.
+
+**Quem vê:** todos. O atendente vê os números da própria empresa.
+
+### Atendimentos
+
+![Atendimentos](../screenshots/barra-lateral/atendimentos.png)
+
+**Para que serve:** a caixa de entrada com as conversas de todos os canais. Escolha a visualização:
+
+| Lista | Chat |
+|---|---|
+| ![Lista de tickets](../screenshots/04-tickets-lista.png) | ![Chat](../screenshots/05-tickets-chat.png) |
+
+- **Lista:** filtros por status e busca por nome, telefone ou mensagem; **Novo ticket** abre uma
+  conversa com um contato.
+- **Chat:** conversas à esquerda (filtro por fila e status) e a conversa aberta à direita. Envie texto,
+  emoji, arquivos e áudio gravado; marque **nota interna** para escrever só para a equipe; mude o
+  **status**, **encaminhe** para outro atendente ou fila e adicione **tags** ao contato.
+- **Kanban:** os tickets em colunas por status; arraste para mudar.
+
+![Kanban](../screenshots/07-kanban.png)
+
+**Quem vê:** todos. O atendente vê os tickets das filas em que está.
+
+### Contatos
+
+![Contatos](../screenshots/barra-lateral/contatos.png)
+
+**Para que serve:** a agenda de clientes da empresa.
+
+- Busca, tags, importação por planilha (CSV) e exportação.
+- **Nova conversa** abre um ticket com o contato pelo canal escolhido.
+- A ficha mostra telefone, e-mail, tags, notas e o histórico de atendimentos.
+
+**Quem vê:** todos da empresa.
+
+### Filas
+
+![Filas](../screenshots/barra-lateral/filas.png)
+
+**Para que serve:** separar os atendimentos por assunto (Vendas, Suporte, Financeiro).
+
+- Cada fila tem cor, tempo de resposta esperado (SLA), mensagem de boas-vindas e atendentes.
+- Os tickets novos de um canal entram na fila ligada a ele e são distribuídos entre os atendentes da
+  fila, um de cada vez.
+
+**Quem vê:** administrador da empresa e supervisores.
+
+### Canais
+
+![Canais](../screenshots/barra-lateral/canais.png)
+
+**Para que serve:** conectar os canais de atendimento da empresa.
+
+| Canal | Como conecta |
+|---|---|
+| WhatsApp (Evolution Go) | QR Code ou código de pareamento, direto na tela |
+| WhatsApp oficial (Cloud API) | ID do número e token da Meta; o endereço do webhook aparece no canal |
+| Evolution API, Z-API, Twilio | Dados de acesso do provedor; o webhook é cadastrado sozinho |
+| Telegram | Token do @BotFather; o webhook é cadastrado sozinho |
+| Facebook Messenger e Instagram Direct | ID da página e token de acesso da página |
+| E-mail | IMAP para receber e SMTP para enviar |
+| Chat do site | Código para colar no site (veja [Chat do site](#chat-do-site)) |
+
+- Em cada canal: **Testar conexão**, horário de atendimento, menu de opções (URA), fila de entrada e
+  chatbot.
+
+**Quem vê:** administrador da empresa.
+
+### Chat interno
+
+![Chat interno](../screenshots/barra-lateral/chat-interno.png)
+
+**Para que serve:** conversa entre a equipe, sem sair do sistema.
+
+**Quem vê:** todos da empresa.
+
+---
+
+## Vendas e CRM
+
+### CRM / Kanban
+
+![CRM](../screenshots/barra-lateral/crm-kanban.png)
+
+**Para que serve:** acompanhar os leads em colunas (Novo lead, Em negociação, Proposta enviada,
+Fechado). Arraste o cartão para mudar de etapa; cada cartão tem valor, contato e anotações.
+
+**Quem vê:** administrador da empresa.
+
+### Funil de vendas
+
+![Funil de vendas](../screenshots/08-funil-de-vendas.png)
+
+**Para que serve:** oportunidades com valor, probabilidade e previsão de fechamento por etapa, com o
+total de cada coluna.
+
+### Produtos
+
+![Produtos](../screenshots/barra-lateral/produtos.png)
+
+**Para que serve:** catálogo com preço, custo, margem, estoque mínimo, código de barras e dados fiscais
+(NCM, CFOP, CST). Alerta de estoque baixo.
+
+### Ordens de serviço e PDV
+
+![Ordens de serviço](../screenshots/barra-lateral/ordens-de-servico.png)
+
+**Para que serve:** ponto de venda com lojas, abertura e fechamento de caixa, sangria e suprimento,
+venda com leitor de código de barras, pagamento dividido e comprovante (não fiscal), além das ordens de
+serviço.
+
+### Contas a receber
+
+![Contas a receber](../screenshots/barra-lateral/contas-a-receber.png)
+
+**Para que serve:** valores a receber dos clientes, com vencimento, baixa e situação.
+
+---
+
+## Ferramentas
+
+### Disparo em massa
+
+![Disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)
+
+**Para que serve:** enviar uma mensagem para muitos contatos.
+
+- Filtre os contatos por canal e tag, escolha o canal de envio, escreva a mensagem (com
+  `{{nome}}`, `{{primeiro_nome}}`, `{{telefone}}` e `{{email}}`) e anexe imagem ou arquivo.
+- **Agendar** marca dia e hora; **Intervalo entre mensagens** define a pausa entre os envios (com uma
+  pequena variação, para reduzir o risco de bloqueio do número).
+- O envio é feito pelo servidor: continua com a página fechada. No **Histórico**, acompanhe enviados e
+  falhas e use **Pausar**, **Continuar** ou **Cancelar**.
+
+![Histórico de disparos](../screenshots/11-disparos-historico.png)
+
+**Quem vê:** administrador da empresa.
+
+### Mensagens agendadas
+
+![Mensagens agendadas](../screenshots/barra-lateral/mensagens-agendadas.png)
+
+**Para que serve:** agendar uma mensagem para um contato (lembrete de horário, cobrança, retorno).
+Escolha o contato, o canal, a data e a hora. O servidor envia no horário e a conversa aparece em
+Atendimentos. As abas mostram as próximas, as enviadas e as que falharam, com o motivo.
+
+**Quem vê:** todos da empresa.
+
+### Modelos do WhatsApp
+
+![Modelos](../screenshots/empresa/modelos-de-mensagem.png)
+
+**Para que serve:** criar e consultar os modelos aprovados pela Meta (WhatsApp oficial) e pela Twilio,
+usados para iniciar conversas fora da janela de 24 horas.
+
+### Agenda
+
+![Agenda](../screenshots/barra-lateral/agenda.png)
+
+**Para que serve:** compromissos com contatos e atendentes, por dia, semana ou mês.
+
+### Avaliações
+
+![Avaliações](../screenshots/barra-lateral/avaliacoes.png)
+
+**Para que serve:** a nota que o cliente dá ao fim do atendimento (CSAT) e o ranking dos atendentes.
+
+### Central de suporte
+
+![Central de suporte](../screenshots/barra-lateral/central-de-suporte.png)
+
+**Para que serve:** a empresa fala com o administrador do sistema; tutoriais e perguntas frequentes.
+
+---
+
+## Empresa
+
+### Configurações da empresa
+
+![Configurações da empresa](../screenshots/empresa/configuracoes-da-empresa.png)
+
+**Para que serve:** dados da empresa, logotipo e cores, assinatura do atendente nas mensagens,
+horário de atendimento e módulos ativos.
+
+**Quem vê:** administrador da empresa.
+
+### Departamentos
+
+![Departamentos](../screenshots/empresa/departamentos.png)
+
+**Para que serve:** organizar a equipe em departamentos com supervisor.
+
+### Faturas da empresa
+
+![Faturas da empresa](../screenshots/empresa/faturas-da-empresa.png)
+
+**Para que serve:** as faturas do plano da empresa, com pagamento por Pix, boleto ou cartão, ou envio de
+comprovante quando o pagamento é manual.
+
+### Chatbot com IA
+
+![Chatbot com IA](../screenshots/barra-lateral/chatbot-com-ia.png)
+
+**Para que serve:** o robô que responde antes do atendente.
+
+- Provedor e modelo de IA (OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere, Groq) com a chave
+  da própria empresa; se um falhar, o próximo com chave responde.
+- Intenções, base de conhecimento (perguntas e documentos) e quando transferir para um atendente.
+
+---
+
+## Integrações
+
+### N8N
+
+![N8N](../screenshots/barra-lateral/integracao-n8n.png)
+
+**Para que serve:** enviar eventos (mensagem recebida, ticket criado...) para fluxos do N8N e receber
+ações dele.
+
+### Typebot
+
+![Typebot](../screenshots/barra-lateral/typebot.png)
+
+**Para que serve:** usar um fluxo do Typebot como chatbot de um canal.
+
+### API e tokens
+
+![API e tokens](../screenshots/barra-lateral/api-e-tokens.png)
+
+**Para que serve:** integrar o OmniFlow com o site, o ERP, o N8N ou o Make.
+
+- **Criar token:** dê um nome; o token aparece uma única vez. **Revogar** desliga na hora.
+- Endereço: `https://SEU-DOMINIO/api/v1`, com o cabeçalho `Authorization: Bearer SEU_TOKEN`.
+
+| Método | Endereço | O que faz |
+|---|---|---|
+| GET | `/canais` | Canais da empresa |
+| POST | `/mensagens` | Envia mensagem: `to` (telefone com DDI ou e-mail), `message`, `media_url`, `media_type`, `channel_id`, `name` |
+| GET | `/mensagens/{id}` | Status do envio (`sending`, `sent`, `failed`) |
+| GET | `/contatos?busca=&pagina=` | Lista e busca contatos |
+| POST | `/contatos` | Cria ou atualiza contato: `name`, `phone` ou `email`, `tags` |
+| GET | `/tickets?status=open` | Lista tickets |
+| PATCH | `/tickets/{id}` | Muda o status, ex.: `{"status": "closed"}` |
+
+```bash
+curl -X POST https://SEU-DOMINIO/api/v1/mensagens \
+  -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" \
+  -d '{"to": "5511999998888", "message": "Olá! Seu pedido saiu para entrega."}'
+```
+
+Limite de 120 chamadas por minuto por token. Erros voltam com `error` e o código HTTP 401, 404 ou 422.
+
+**Quem vê:** administrador da empresa.
+
+### Webhooks
+
+| Painel | Configuração |
+|---|---|
+| ![Webhooks](../screenshots/barra-lateral/webhooks-dashboard.png) | ![Configurar webhooks](../screenshots/barra-lateral/config-webhooks.png) |
+
+**Para que serve:** o registro de tudo que os canais e os meios de pagamento enviaram ao sistema, com
+reprocessamento, e os endereços para cadastrar em cada provedor.
+
+### Chat do site
+
+![Chat do site](../screenshots/10-chat-do-site.png)
+
+**Para que serve:** o balão de conversa para o site da empresa. Escolha cor, posição, mensagens e o
+formulário inicial (nome e e-mail) e copie o código para o site. As conversas chegam em Atendimentos.
+
+---
+
+## Relatórios
+
+### Relatórios de agentes
+
+![Relatórios de agentes](../screenshots/barra-lateral/relatorios-de-agentes.png)
+
+**Para que serve:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente.
+
+### Analytics
+
+![Analytics](../screenshots/barra-lateral/analytics-avancado.png)
+
+**Para que serve:** volume por canal, fila, hora e dia, tempo de resposta e evolução no período.
+
+### Exportar relatórios
+
+![Exportar relatórios](../screenshots/barra-lateral/exportar-relatorios.png)
+
+**Para que serve:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel.
+
+### Relatórios financeiros e fiscais
+
+| Financeiro | Fiscal |
+|---|---|
+| ![Relatórios financeiros](../screenshots/barra-lateral/relatorios-financeiros.png) | ![Relatórios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png) |
+
+---
+
+## Administração do sistema
+
+Itens do super admin.
+
+### Empresas, usuários e visões gerais
+
+| | |
+|---|---|
+| ![Empresas](../screenshots/barra-lateral/todas-empresas.png) | ![Usuários](../screenshots/barra-lateral/todos-usuarios.png) |
+| ![Todos os canais](../screenshots/barra-lateral/todos-canais.png) | ![Todos os tickets](../screenshots/barra-lateral/todos-tickets.png) |
+| ![Todos os leads](../screenshots/barra-lateral/todos-leads-crm.png) | ![Todas as ordens de serviço](../screenshots/barra-lateral/todas-ordens-de-servico.png) |
+
+- **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio.
+- **Usuários:** criar, mudar perfil e empresa, desativar.
+- As visões gerais mostram canais, tickets, leads, ordens e produtos de todas as empresas.
+
+### Pagamentos e faturas
+
+| | |
+|---|---|
+| ![Pagamentos](../screenshots/barra-lateral/pagamentos.png) | ![Faturas](../screenshots/barra-lateral/todas-faturas.png) |
+| ![Comprovantes](../screenshots/barra-lateral/comprovantes.png) | ![Receita](../screenshots/barra-lateral/receita.png) |
+
+- **Pagamentos:** os gateways (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Efí, Pagar.me, Cakto,
+  Cryptomus ou manual) com as chaves criptografadas no banco.
+- **Faturas e comprovantes:** cobranças das empresas; o comprovante do pagamento manual é aprovado
+  aqui e a assinatura renova sozinha.
+
+### Marca branca, página inicial e temas
+
+| | |
+|---|---|
+| ![Marca branca](../screenshots/barra-lateral/marca-branca.png) | ![Página inicial](../screenshots/barra-lateral/landing-page.png) |
+| ![Temas](../screenshots/barra-lateral/temas-globais.png) | ![Página inicial pública](../screenshots/02-pagina-inicial.png) |
+
+### IA global
+
+![IA global](../screenshots/barra-lateral/config-ia-global.png)
+
+**Para que serve:** provedores e modelos de IA oferecidos às empresas e o uso de cada uma.
+
+### Evolution Go
+
+![Evolution Go](../screenshots/barra-lateral/evolution-go.png)
+
+**Para que serve:** o servidor de WhatsApp instalado junto: estado, licença, instâncias e manutenção.
+Guia completo em [docs/evolution-go](../evolution-go/README.md).
+
+### Domínios e SSL
+
+![Domínios e SSL](../screenshots/barra-lateral/dominios-e-ssl.png)
+
+**Para que serve:** o domínio do sistema e o da Evolution Go, com HTTPS automático (VPS).
+
+### Auditoria
+
+![Auditoria](../screenshots/barra-lateral/logs-de-auditoria.png)
+
+**Para que serve:** quem criou, alterou ou apagou cada registro, com data e valores.
+
+### Backup
+
+![Backup](../screenshots/barra-lateral/backup-restore.png)
+
+**Para que serve:** backups do banco (todo dia às 2h) e dos arquivos (domingo às 3h), com download,
+restauração e exclusão. Pelo terminal: `php artisan omniflow:backup --arquivos` e
+`php artisan omniflow:restaurar`.
+
+---
+
+## Meu perfil
+
+![Meu perfil](../screenshots/09-perfil.png)
+
+Nome, foto, telefone, senha e idioma (27 idiomas).
+
+## Tema escuro, celular e tablet
+
+![Tema escuro](../screenshots/12-tema-escuro.png)
+
+<img src="../screenshots/13-celular.png" alt="Celular" width="300"> <img src="../screenshots/14-tablet.png" alt="Tablet" width="420">
+
+## Telas de acesso
+
+| Login | Cadastro |
+|---|---|
+| ![Login](../screenshots/01-login.png) | ![Cadastro](../screenshots/03-cadastro.png) |
+
+---
+
+## Capturas de tela
+
+As capturas deste manual são feitas pelo script [`docs/ferramentas/capturar-telas.cjs`](../ferramentas/capturar-telas.cjs),
+com o banco de demonstração (use um banco separado):
+
+```bash
+php artisan migrate:fresh --seed
+php artisan db:seed --class=DemoSeeder
+npm run build && php -S 127.0.0.1:8000 -t public server.php
+node docs/ferramentas/capturar-telas.cjs
+```
+
+O script lê a barra lateral da própria tela; um item novo ganha captura em
+`docs/screenshots/barra-lateral/` sem mudar o script. Ao acrescentar um item, inclua uma seção neste
+manual.
