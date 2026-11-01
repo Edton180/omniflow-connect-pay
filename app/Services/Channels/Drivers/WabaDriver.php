@@ -144,6 +144,24 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 'latitude' => (float) $l['latitude'], 'longitude' => (float) $l['longitude'], 'name' => $l['name'] ?? null, 'address' => $l['address'] ?? null,
             ])]);
         }
+        if ($type === 'contact' && ! empty($body['contact']['phone'])) {
+            $c = $body['contact'];
+            $digits = preg_replace('/\D/', '', (string) $c['phone']);
+
+            return $this->send($channel, $to, ['type' => 'contacts', 'contacts' => [[
+                'name' => ['formatted_name' => (string) ($c['name'] ?? $c['phone']), 'first_name' => (string) ($c['name'] ?? $c['phone'])],
+                'phones' => [['phone' => '+'.$digits, 'wa_id' => $digits, 'type' => 'CELL']],
+            ]]]);
+        }
+        // Botão de link (CTA URL): um botão que abre um endereço
+        $urlButton = collect((array) ($body['buttons'] ?? []))->first(fn ($b) => ! empty($b['url']));
+        if ($urlButton) {
+            return $this->send($channel, $to, ['type' => 'interactive', 'interactive' => [
+                'type' => 'cta_url',
+                'body' => ['text' => $message ?: ' '],
+                'action' => ['name' => 'cta_url', 'parameters' => ['display_text' => mb_substr((string) ($urlButton['title'] ?? 'Abrir'), 0, 20), 'url' => (string) $urlButton['url']]],
+            ]]);
+        }
         if (! empty($body['buttons'])) {
             return $this->send($channel, $to, ['type' => 'interactive', 'interactive' => [
                 'type' => 'button',

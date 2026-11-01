@@ -33,6 +33,59 @@ class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
         return str_contains($id, '-group') ? $id : self::digits($id);
     }
 
+    /**
+     * Mensagens especiais pela Z-API: localização, contato, enquete, botões, lista e
+     * botão de link. "Digitando" vai junto da próxima mensagem (delayTyping).
+     */
+    public function sendRich(array $channel, array $contact, array $body): ?string
+    {
+        $to = $this->to($contact);
+        $type = $body['type'] ?? 'text';
+        $message = (string) ($body['message'] ?? '');
+        [$path, $payload] = match (true) {
+            $type === 'action' => [null, null],
+            $type === 'location' && isset($body['location']['latitude']) => ['/send-location', [
+                'phone' => $to, 'title' => (string) ($body['location']['name'] ?? ''), 'address' => (string) ($body['location']['address'] ?? ''),
+                'latitude' => (string) $body['location']['latitude'], 'longitude' => (string) $body['location']['longitude'],
+            ]],
+            $type === 'contact' && ! empty($body['contact']['phone']) => ['/send-contact', [
+                'phone' => $to, 'contactName' => (string) ($body['contact']['name'] ?? $body['contact']['phone']), 'contactPhone' => self::digits((string) $body['contact']['phone']),
+            ]],
+            $type === 'poll' && ! empty($body['poll']['question']) => ['/send-poll', [
+                'phone' => $to, 'message' => (string) $body['poll']['question'],
+                'poll' => array_map(fn ($o) => ['name' => (string) $o], array_values(array_filter((array) ($body['poll']['options'] ?? [])))),
+                'pollMaxOptions' => (int) ($body['poll']['max_answers'] ?? 1),
+            ]],
+            ! empty($body['buttons']) && collect((array) $body['buttons'])->contains(fn ($b) => ! empty($b['url']) || ! empty($b['phone'])) => ['/send-button-actions', [
+                'phone' => $to, 'message' => $message ?: ' ',
+                'buttonActions' => array_map(fn ($b, $i) => ! empty($b['url']) ? ['id' => (string) $i, 'type' => 'URL', 'url' => (string) $b['url'], 'label' => (string) ($b['title'] ?? 'Abrir')]
+                    : (! empty($b['phone']) ? ['id' => (string) $i, 'type' => 'CALL', 'phone' => self::digits((string) $b['phone']), 'label' => (string) ($b['title'] ?? 'Ligar')]
+                        : ['id' => (string) ($b['id'] ?? $i), 'type' => 'REPLY', 'label' => (string) ($b['title'] ?? '')]), array_values((array) $body['buttons']), array_keys(array_values((array) $body['buttons']))),
+            ]],
+            ! empty($body['buttons']) => ['/send-button-list', [
+                'phone' => $to, 'message' => $message ?: ' ',
+                'buttonList' => ['buttons' => array_map(fn ($b, $i) => ['id' => (string) ($b['id'] ?? $b['payload'] ?? $i + 1), 'label' => (string) ($b['title'] ?? $b['text'] ?? '')], array_values((array) $body['buttons']), array_keys(array_values((array) $body['buttons'])))],
+            ]],
+            ! empty($body['listSections']) => ['/send-option-list', [
+                'phone' => $to, 'message' => $message ?: ' ',
+                'optionList' => [
+                    'title' => (string) ($body['listSections'][0]['title'] ?? 'Opções'), 'buttonLabel' => (string) ($body['listButtonText'] ?? 'Ver opções'),
+                    'options' => array_merge(...array_map(fn ($s) => array_map(fn ($r) => ['id' => (string) ($r['id'] ?? ''), 'title' => (string) ($r['title'] ?? ''), 'description' => (string) ($r['description'] ?? '')], (array) ($s['rows'] ?? [])), (array) $body['listSections'])),
+                ],
+            ]],
+            default => ['text', null],
+        };
+        if ($path === null) {
+            return null;
+        }
+        if ($path === 'text') {
+            return parent::sendRich($channel, $contact, $body);
+        }
+        $res = $this->call(fn () => $this->api($channel)->post($path, $payload));
+
+        return $res['messageId'] ?? $res['zaapId'] ?? null;
+    }
+
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
         $body = ['phone' => $this->to($contact), 'message' => $text];
@@ -138,6 +191,19 @@ class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
                 $mediaUrl = $this->storeRemoteMedia($channel, $url, [], $filename) ?? $url;
                 break;
             }
+        }
+        // respostas de botão/lista, contato e voto em enquete
+        if ($text === '' && $request->filled('buttonsResponseMessage.message')) {
+            $text = (string) $request->input('buttonsResponseMessage.message');
+        } elseif ($text === '' && $request->filled('buttonReply.message')) {
+            $text = (string) $request->input('buttonReply.message');
+        } elseif ($text === '' && $request->filled('listResponseMessage.title')) {
+            $text = (string) $request->input('listResponseMessage.title');
+        } elseif ($request->filled('contact.displayName')) {
+            $mediaType = 'contact';
+            $text = '👤 '.$request->input('contact.displayName')."\n".implode(', ', (array) $request->input('contact.phones', []));
+        } elseif ($request->filled('pollVote.options')) {
+            $text = '🗳️ '.implode(', ', array_map(fn ($o) => $o['name'] ?? '', (array) $request->input('pollVote.options')));
         }
         if ($request->filled('location.latitude')) {
             $mediaType = 'location';

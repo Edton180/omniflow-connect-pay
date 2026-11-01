@@ -389,6 +389,54 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
     }
 
     /** ID da mensagem na resposta de /send/* ({Info: {ID}}). */
+    /**
+     * Mensagens especiais pela Evolution Go: localização, contato, enquete, botões, lista
+     * e "digitando". Formato do corpo igual ao das outras APIs (Driver::sendRich).
+     */
+    public function sendRich(array $channel, array $contact, array $body): ?string
+    {
+        $client = $this->clientFor($channel);
+        $token = $this->token($channel);
+        $to = $this->recipient($contact);
+        $type = $body['type'] ?? 'text';
+        $message = (string) ($body['message'] ?? '');
+        $res = null;
+        if ($type === 'action') {
+            $client->presence($token, $to, ($body['action'] ?? '') === 'recording' ? 'recording' : 'composing', 3000);
+
+            return null;
+        }
+        if ($type === 'location' && isset($body['location']['latitude'])) {
+            $l = $body['location'];
+            $res = $client->sendKind($token, 'location', ['number' => $to, 'latitude' => (float) $l['latitude'], 'longitude' => (float) $l['longitude'], 'name' => (string) ($l['name'] ?? ''), 'address' => (string) ($l['address'] ?? '')]);
+        } elseif ($type === 'contact' && ! empty($body['contact']['phone'])) {
+            $c = $body['contact'];
+            $res = $client->sendKind($token, 'contact', ['number' => $to, 'vcard' => ['fullName' => (string) ($c['name'] ?? $c['phone']), 'phone' => self::digits((string) $c['phone']), 'organization' => (string) ($c['organization'] ?? '')]]);
+        } elseif ($type === 'poll' && ! empty($body['poll']['question'])) {
+            $opts = array_values(array_filter(array_map('strval', (array) ($body['poll']['options'] ?? []))));
+            $res = $client->sendKind($token, 'poll', ['number' => $to, 'question' => (string) $body['poll']['question'], 'options' => array_slice($opts, 0, 12), 'maxAnswer' => (int) ($body['poll']['max_answers'] ?? 1)]);
+        } elseif (! empty($body['buttons'])) {
+            $buttons = array_map(fn ($b, $i) => ! empty($b['url'])
+                ? ['type' => 'url', 'displayText' => (string) ($b['title'] ?? 'Abrir'), 'url' => (string) $b['url']]
+                : (! empty($b['phone']) ? ['type' => 'call', 'displayText' => (string) ($b['title'] ?? 'Ligar'), 'phoneNumber' => (string) $b['phone']]
+                    : ['type' => 'reply', 'displayText' => (string) ($b['title'] ?? $b['text'] ?? ''), 'id' => (string) ($b['id'] ?? $b['payload'] ?? 'btn_'.$i)]),
+                array_values((array) $body['buttons']), array_keys(array_values((array) $body['buttons'])));
+            $res = $client->sendKind($token, 'button', ['number' => $to, 'title' => (string) ($body['title'] ?? ''), 'description' => $message ?: ' ', 'footer' => (string) ($body['footer'] ?? ' '), 'buttons' => $buttons]);
+        } elseif (! empty($body['listSections'])) {
+            $res = $client->sendKind($token, 'list', [
+                'number' => $to, 'description' => $message ?: ' ', 'footerText' => (string) ($body['footer'] ?? ' '),
+                'buttonText' => (string) ($body['listButtonText'] ?? 'Ver opções'), 'title' => (string) ($body['title'] ?? ''),
+                'sections' => array_map(fn ($s) => ['title' => (string) ($s['title'] ?? ''), 'rows' => array_map(fn ($r) => ['rowId' => (string) ($r['id'] ?? ''), 'title' => (string) ($r['title'] ?? ''), 'description' => (string) ($r['description'] ?? '')], (array) ($s['rows'] ?? []))], (array) $body['listSections']),
+            ]);
+        } else {
+            $text = \App\Services\Channels\Drivers\Driver::richAsText($body);
+
+            return $text === null ? null : $this->sendText($channel, $contact, $text);
+        }
+
+        return self::messageId($res ?? []);
+    }
+
     private static function messageId(array $res): ?string
     {
         return $res['Info']['ID'] ?? $res['info']['id'] ?? $res['key']['id'] ?? $res['messageId'] ?? null;

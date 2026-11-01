@@ -10,7 +10,6 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelException;
 use App\Services\Channels\ChannelManager;
-use App\Services\Channels\Drivers\Driver;
 use App\Services\Channels\Drivers\EmailDriver;
 use Illuminate\Http\Request;
 
@@ -81,8 +80,8 @@ class ChannelSend extends ServerFunction
         if ($driver instanceof EmailDriver) {
             return $driver->sendEmail($channel, $contact, $text, $r->input('subject'), $mediaUrl ? [[$mediaUrl, $r->input('fileName')]] : []);
         }
-        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template'], true) || $r->filled('buttons') || $r->filled('listSections');
-        if ($rich && $driver instanceof Driver) {
+        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template', 'contact'], true) || $r->filled('buttons') || $r->filled('listSections');
+        if ($rich && method_exists($driver, 'sendRich')) {
             return $driver->sendRich($channel, $contact, $r->all());
         }
         if ($type === 'action') {

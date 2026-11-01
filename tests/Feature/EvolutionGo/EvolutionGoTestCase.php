@@ -103,7 +103,7 @@ abstract class EvolutionGoTestCase extends TestCase
                 '/instance/qr' => Http::response(['message' => 'success', 'data' => ['qrcode' => 'data:image/png;base64,iVBORw0KGgo=', 'code' => '2@abc']]),
                 '/instance/pair' => Http::response(['message' => 'success', 'data' => ['PairingCode' => 'ABCD-1234']]),
                 '/instance/disconnect', '/instance/reconnect', '/instance/logout' => Http::response(['message' => 'success']),
-                '/send/text', '/send/media' => Http::response(['message' => 'success', 'data' => ['Info' => ['ID' => '3EB0SENT'.random_int(100, 999)], 'Message' => []]]),
+                '/send/text', '/send/media', '/send/location', '/send/contact', '/send/poll', '/send/button', '/send/list', '/message/presence', '/message/react', '/message/delete', '/message/edit', '/message/markread' => Http::response(['message' => 'success', 'data' => ['Info' => ['ID' => '3EB0SENT'.random_int(100, 999)], 'Message' => []]]),
                 default => Http::response(['error' => 'not found'], 404),
             };
         });

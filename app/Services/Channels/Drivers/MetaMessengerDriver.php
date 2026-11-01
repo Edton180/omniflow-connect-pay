@@ -116,7 +116,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
             $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
             $this->call(fn () => $this->http(10)->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
                 'recipient' => ['id' => $this->recipient($channel, $contact)],
-                'sender_action' => $body['action'] ?? 'typing_on',
+                'sender_action' => in_array($body['action'] ?? '', ['typing_on', 'typing_off', 'mark_seen'], true) ? $body['action'] : 'typing_on',
             ]));
 
             return null;
@@ -125,8 +125,20 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
             return $this->send($channel, $contact, ['attachment' => ['type' => 'template', 'payload' => [
                 'template_type' => 'button',
                 'text' => mb_substr((string) ($body['message'] ?? ' '), 0, 640),
-                'buttons' => array_map(fn ($b) => ['type' => 'postback', 'title' => mb_substr((string) ($b['title'] ?? $b['text'] ?? ''), 0, 20), 'payload' => (string) ($b['payload'] ?? $b['title'] ?? '')], array_slice((array) $body['buttons'], 0, 3)),
+                'buttons' => array_map(fn ($b) => ! empty($b['url'])
+                    ? ['type' => 'web_url', 'title' => mb_substr((string) ($b['title'] ?? 'Abrir'), 0, 20), 'url' => (string) $b['url']]
+                    : ['type' => 'postback', 'title' => mb_substr((string) ($b['title'] ?? $b['text'] ?? ''), 0, 20), 'payload' => (string) ($b['id'] ?? $b['payload'] ?? $b['title'] ?? '')], array_slice((array) $body['buttons'], 0, 3)),
             ]]]);
+        }
+        if (! empty($body['listSections']) && empty($body['buttons'])) {
+            // lista vira respostas rápidas (até 13)
+            $rows = array_merge(...array_map(fn ($sec) => (array) ($sec['rows'] ?? []), (array) $body['listSections']));
+            $body['buttons'] = array_map(fn ($r) => ['title' => $r['title'] ?? '', 'payload' => $r['id'] ?? $r['title'] ?? ''], $rows);
+
+            return $this->send($channel, $contact, [
+                'text' => (string) ($body['message'] ?? '') ?: 'Escolha uma opção:',
+                'quick_replies' => array_map(fn ($b) => ['content_type' => 'text', 'title' => mb_substr((string) $b['title'], 0, 20), 'payload' => (string) $b['payload']], array_slice($body['buttons'], 0, 13)),
+            ]);
         }
         if (! empty($body['buttons'])) {
             // Instagram: respostas rápidas

@@ -122,8 +122,12 @@ class TelegramDriver extends Driver implements \App\Services\Channels\MessageAct
         $res = match (true) {
             $type === 'action' => $this->api($channel, 'sendChatAction', ['chat_id' => $chat, 'action' => $body['action'] ?? 'typing']) && false,
             $type === 'location' => $this->api($channel, 'sendLocation', ['chat_id' => $chat, 'latitude' => (float) $body['location']['latitude'], 'longitude' => (float) $body['location']['longitude']]),
-            $type === 'poll' => $this->api($channel, 'sendPoll', ['chat_id' => $chat, 'question' => mb_substr((string) $body['poll']['question'], 0, 300), 'options' => array_values(array_slice(array_filter((array) $body['poll']['options']), 0, 10)), 'is_anonymous' => false]),
-            ! empty($body['buttons']) => $this->api($channel, 'sendMessage', ['chat_id' => $chat, 'text' => (string) ($body['message'] ?? ''), 'reply_markup' => ['inline_keyboard' => array_map(fn ($b) => [['text' => $b['text'] ?? $b['title'] ?? '', 'callback_data' => mb_substr((string) ($b['callback_data'] ?? $b['payload'] ?? $b['text'] ?? $b['title'] ?? ''), 0, 64)]], (array) $body['buttons'])]]),
+            $type === 'poll' => $this->api($channel, 'sendPoll', ['chat_id' => $chat, 'question' => mb_substr((string) $body['poll']['question'], 0, 300), 'options' => array_map(fn ($o) => ['text' => mb_substr((string) $o, 0, 100)], array_values(array_slice(array_filter((array) $body['poll']['options']), 0, 10))), 'is_anonymous' => false, 'allows_multiple_answers' => (int) ($body['poll']['max_answers'] ?? 1) > 1]),
+            $type === 'contact' && ! empty($body['contact']['phone']) => $this->api($channel, 'sendContact', ['chat_id' => $chat, 'phone_number' => (string) $body['contact']['phone'], 'first_name' => (string) ($body['contact']['name'] ?? $body['contact']['phone'])]),
+            ! empty($body['buttons']) => $this->api($channel, 'sendMessage', ['chat_id' => $chat, 'text' => (string) ($body['message'] ?? ''), 'reply_markup' => ['inline_keyboard' => array_map(fn ($b) => [! empty($b['url'])
+                ? ['text' => $b['text'] ?? $b['title'] ?? 'Abrir', 'url' => (string) $b['url']]
+                : ['text' => $b['text'] ?? $b['title'] ?? '', 'callback_data' => mb_substr((string) ($b['callback_data'] ?? $b['id'] ?? $b['payload'] ?? $b['text'] ?? $b['title'] ?? ''), 0, 64)]], (array) $body['buttons'])]]),
+            ! empty($body['listSections']) => $this->api($channel, 'sendMessage', ['chat_id' => $chat, 'text' => (string) ($body['message'] ?? '') ?: 'Escolha uma opção:', 'reply_markup' => ['inline_keyboard' => array_merge(...array_map(fn ($sec) => array_map(fn ($r) => [['text' => mb_substr((string) ($r['title'] ?? ''), 0, 64), 'callback_data' => mb_substr((string) ($r['id'] ?? $r['title'] ?? ''), 0, 64)]], (array) ($sec['rows'] ?? [])), (array) $body['listSections']))]]),
             default => null,
         };
         if ($res === null) {

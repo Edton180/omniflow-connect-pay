@@ -174,6 +174,9 @@ abstract class Driver implements ChannelDriver, ReceivesWebhooks
 
             return "📊 {$body['poll']['question']}\n".implode("\n", array_map(fn ($o, $i) => ($i + 1).'. '.$o, $opts, array_keys($opts)));
         }
+        if ($type === 'contact' && ! empty($body['contact']['phone'])) {
+            return '👤 '.trim(($body['contact']['name'] ?? '')."\n".$body['contact']['phone']);
+        }
         $message = (string) ($body['message'] ?? $body['text'] ?? '');
         if (! empty($body['buttons'])) {
             $titles = array_map(fn ($b) => $b['title'] ?? $b['text'] ?? '', (array) $body['buttons']);

@@ -115,7 +115,7 @@ class ChannelManager
                 }
             }
             $externalId = match (true) {
-                $rich !== null && $driver instanceof Drivers\Driver => $driver->sendRich($channel, $contact, $rich + ['message' => (string) $message['content']]),
+                $rich !== null && method_exists($driver, 'sendRich') => $driver->sendRich($channel, $contact, $rich + ['message' => (string) $message['content']]),
                 ! empty($message['media_url']) => $driver->sendMedia($channel, $contact, $message['media_url'], self::mediaKind($message['media_type'] ?? null), self::caption($message), self::filename($message)),
                 default => $driver->sendText($channel, $contact, (string) $message['content'], $options),
             };

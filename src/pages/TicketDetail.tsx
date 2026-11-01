@@ -521,10 +521,8 @@ export default function TicketDetail() {
               )}
               <ChannelActions
                 channel={ticket.channel}
-                chatId={ticket.contact?.metadata?.telegram_chat_id || ticket.contact?.phone || ""}
-                phoneNumber={ticket.contact?.phone}
                 ticketId={ticket.id}
-                channelId={ticket.channel_id || ""}
+                contactId={ticket.contact_id}
                 onMessageSent={fetchMessages}
               />
               <Button

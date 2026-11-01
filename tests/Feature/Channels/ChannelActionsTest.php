@@ -139,4 +139,34 @@ class ChannelActionsTest extends TestCase
         $this->act(['action' => 'delete', 'messageId' => $m['id']]);
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_contains($r->url(), 'messageId=ZOUT1'));
     }
+
+    public function test_recursos_especiais_zapi_telegram_e_whatsapp_oficial(): void
+    {
+        $rich = fn (array $t, array $r) => $this->agentSays($t, 'x', ['rich' => $r]);
+        [$z] = $this->conversation('zapi', ['instance_id' => 'INST', 'token' => 'TK'], ['phone' => '5511966665555'], 1);
+        foreach ([
+            ['type' => 'location', 'location' => ['latitude' => 1, 'longitude' => 2]],
+            ['type' => 'contact', 'contact' => ['name' => 'Ana', 'phone' => '5511900001111']],
+            ['type' => 'poll', 'poll' => ['question' => 'Q?', 'options' => ['A', 'B']]],
+            ['type' => 'buttons', 'message' => 'Oi', 'buttons' => [['title' => 'Sim']]],
+            ['type' => 'list', 'message' => 'Menu', 'listSections' => [['rows' => [['id' => '1', 'title' => 'Um']]]]],
+        ] as $r) {
+            $this->assertSame('sent', $rich($z, $r)['status']);
+        }
+        foreach (['/send-location', '/send-contact', '/send-poll', '/send-button-list', '/send-option-list'] as $path) {
+            Http::assertSent(fn (Request $r) => str_ends_with($r->url(), $path));
+        }
+
+        [$t] = $this->conversation('telegram', ['bot_token' => '123:ABC'], ['metadata' => ['telegram_chat_id' => 555]], 1);
+        $this->assertSame('sent', $rich($t, ['type' => 'contact', 'contact' => ['name' => 'Ana', 'phone' => '5511900001111']])['status']);
+        $this->assertSame('sent', $rich($t, ['type' => 'buttons', 'message' => 'Veja', 'buttons' => [['title' => 'Site', 'url' => 'https://loja.test']]])['status']);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/sendContact'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/sendMessage') && ($r['reply_markup']['inline_keyboard'][0][0]['url'] ?? '') === 'https://loja.test');
+
+        [$w] = $this->conversation('whatsapp', self::WABA, ['phone' => '5511955554444'], 1);
+        $this->assertSame('sent', $rich($w, ['type' => 'contact', 'contact' => ['name' => 'Ana', 'phone' => '5511900001111']])['status']);
+        $this->assertSame('sent', $rich($w, ['type' => 'buttons', 'message' => 'Veja', 'buttons' => [['title' => 'Site', 'url' => 'https://loja.test']]])['status']);
+        Http::assertSent(fn (Request $r) => ($r['type'] ?? '') === 'contacts' && $r['contacts'][0]['phones'][0]['wa_id'] === '5511900001111');
+        Http::assertSent(fn (Request $r) => ($r['interactive']['type'] ?? '') === 'cta_url');
+    }
 }

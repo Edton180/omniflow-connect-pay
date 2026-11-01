@@ -285,6 +285,16 @@ class EvolutionGoClient
         ], self::sendOptions($options)))['data'] ?? [];
     }
 
+    /** POST /send/{tipo}: location, contact, poll, button, list, sticker, link. */
+    public function sendKind(string $token, string $kind, array $payload): array
+    {
+        if (! in_array($kind, ['location', 'contact', 'poll', 'button', 'list', 'sticker', 'link'], true)) {
+            throw new EvolutionGoException('Tipo de envio inválido: '.$kind, 422);
+        }
+
+        return $this->call($token, 'post', '/send/'.$kind, $payload)['data'] ?? [];
+    }
+
     /**
      * POST /send/media por URL pública.
      *
