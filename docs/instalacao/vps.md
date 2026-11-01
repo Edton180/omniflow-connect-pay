@@ -60,14 +60,22 @@ nos exemplos abaixo.
 
 ## Passo 3: baixar o auto instalador
 
-Um arquivo só. Ele mesmo baixa o sistema no passo 4. Troque `SEU_TOKEN` pelo token de leitura do
-GitHub ([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)):
+Um arquivo só. Ele mesmo baixa o sistema no passo 4. O comando pede o token de leitura do GitHub
+([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)):
 
 ```bash
 cd /root
-curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
   https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 ```
+
+> **Não digite `SEU_TOKEN`.** O primeiro comando pede o token e você cola o seu (o texto não aparece
+> enquanto cola, é normal). Sem um token válido o GitHub responde `404`, porque o repositório é privado.
+> Como criar o token: [Antes de começar › Token](antes-de-comecar.md#3-token-do-github-repositório-privado).
+
+No passo 4, use `sudo -E bash instalar.sh ...` (o `-E` passa o token adiante) ou cole o token de novo
+quando o instalador pedir.
 
 Confira: `ls -l instalar.sh` deve mostrar o arquivo. Se aparecer `404`, o token está errado ou sem
 acesso ao repositório.

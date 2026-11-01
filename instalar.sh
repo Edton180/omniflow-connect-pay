@@ -5,9 +5,12 @@
 # Auto instalador. Basta este arquivo: ele baixa o sistema sozinho.
 #
 #   VPS com Ubuntu 22.04/24.04 ou Debian 12 (recomendado, inclui o WhatsApp pela Evolution Go):
-#       curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+#       read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+#       curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
 #         https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
-#       sudo bash instalar.sh
+#       sudo -E bash instalar.sh
+#   (o token é o seu, de leitura; com o texto SEU_TOKEN o GitHub responde 404. Sem token: baixe o
+#   omniflow.zip em GitHub › Releases pelo navegador e rode o instalar.sh de dentro da pasta.)
 #   Ele pergunta o domínio, o nome da empresa e o super administrador e faz o resto: baixa o sistema
 #   em /opt/omniflow, instala Docker (ou Nginx + PHP + MariaDB), cria o banco com senha aleatória,
 #   configura o domínio com HTTPS (Let's Encrypt), a fila, as tarefas agendadas, a Evolution Go
@@ -93,18 +96,33 @@ url_com_token() { # o token só vai na URL do comando, nunca fica gravado no .gi
   else printf '%s' "$REPOSITORIO"; fi
 }
 
+pedir_token() { # repositório privado sem token: pede (e confere) o token antes de baixar
+  [[ "${GITHUB_TOKEN:-}" != "SEU_TOKEN" ]] || GITHUB_TOKEN="" # texto de exemplo dos guias, não é um token
+  local api="https://api.github.com/repos/Edton180/omniflow-connect-pay" tentativa
+  if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+    curl -fsS -o /dev/null "$api" 2>/dev/null && return 0 # repositório público
+    echo "  O repositório é privado: é preciso um token de acesso do GitHub (somente leitura)."
+    echo "  Como criar: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
+  fi
+  for tentativa in 1 2 3; do
+    if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+      perguntar_senha GITHUB_TOKEN "Cole o token do GitHub (começa com github_pat_ ou ghp_)"
+      [[ -n "${GITHUB_TOKEN:-}" ]] || { echo "  ✗ Sem o token não dá para baixar o sistema. Ou baixe o omniflow.zip pelo navegador (GitHub › Releases)." >&2; exit 1; }
+    fi
+    curl -fsS -o /dev/null -H "Authorization: Bearer ${GITHUB_TOKEN}" "$api" 2>/dev/null && return 0
+    echo "  ✗ O GitHub recusou este token (errado, vencido ou sem acesso ao omniflow-connect-pay). Tente de novo." >&2
+    GITHUB_TOKEN=""
+    [[ "$tentativa" -lt 3 ]] || exit 1
+  done
+}
+
 baixar_codigo() { # baixar_codigo PASTA: baixa (ou atualiza) o código do GitHub na pasta, sem apagar .env e storage
   local pasta="$1"
   command -v git >/dev/null 2>&1 || {
     [[ "$(id -u)" == "0" ]] && command -v apt-get >/dev/null 2>&1 || { echo "  ✗ Instale o git e rode de novo." >&2; exit 1; }
     apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git ca-certificates >/dev/null
   }
-  if [[ -z "${GITHUB_TOKEN:-}" ]] && ! GIT_TERMINAL_PROMPT=0 git ls-remote -q "$REPOSITORIO" HEAD >/dev/null 2>&1; then
-    echo "  O repositório é privado: é preciso um token de acesso do GitHub (somente leitura)."
-    echo "  Como criar: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
-    perguntar_senha GITHUB_TOKEN "Cole o token do GitHub"
-    [[ -n "${GITHUB_TOKEN:-}" ]] || { echo "  ✗ Sem o token não dá para baixar o sistema." >&2; exit 1; }
-  fi
+  pedir_token
   mkdir -p "$pasta"
   (
     cd "$pasta"
@@ -151,6 +169,7 @@ if [[ ! -f "$SCRIPT_DIR/scripts/lib/evolution-go-common.sh" ]]; then
       [[ "$(id -u)" == "0" ]] || { echo "  ✗ Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --local)" >&2; exit 1; }
       PASTA="$DESTINO"; fi ;;
   esac
+  pedir_token
   if [[ "${1:-}" == "--cpanel" || "${1:-}" == "--local" ]] && baixar_pacote "$PASTA"; then
     echo "  ✓ Pacote pronto da última versão extraído em $PASTA"
   else

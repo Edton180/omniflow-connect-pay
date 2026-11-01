@@ -24,13 +24,21 @@ menos **4 GB de memória** em *Settings › Resources*.
 
 ## Passo 2: baixar o auto instalador
 
-Troque `SEU_TOKEN` pelo token de leitura do GitHub ([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)):
+O comando pede o token de leitura do GitHub ([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)):
 
 ```bash
 cd ~
-curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
   https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 ```
+
+> **Não digite `SEU_TOKEN`.** O primeiro comando pede o token e você cola o seu (o texto não aparece
+> enquanto cola, é normal). Sem um token válido o GitHub responde `404`, porque o repositório é privado.
+> Como criar o token: [Antes de começar › Token](antes-de-comecar.md#3-token-do-github-repositório-privado).
+
+Sem token: baixe o código pelo navegador (GitHub › botão verde **Code** › **Download ZIP**), extraia e
+rode o passo 3 de dentro da pasta.
 
 Já tem a pasta do sistema (zip ou `git clone`)? Pule este passo e rode o passo 3 de dentro dela.
 

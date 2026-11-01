@@ -8,11 +8,16 @@ docs/instalacao/README.md (no GitHub, abra a pasta docs/instalacao).
 Todos os auto instaladores baixam o sistema, criam o banco de dados,
 configuram tudo e podem ser rodados de novo sem perder nada.
 
-O repositório é privado: baixe o instalar.sh com um token do GitHub
-(docs/instalacao/antes-de-comecar.md, item 3):
+O repositório é privado. Dois jeitos de baixar:
+  a) Sem token: entre no GitHub pelo navegador > Releases > omniflow.zip,
+     extraia e rode o instalar.sh de dentro da pasta.
+  b) Com token (docs/instalacao/antes-de-comecar.md, item 3). O primeiro
+     comando pede o token: cole o seu, NÃO digite SEU_TOKEN (dá erro 404).
 
-  curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+  read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+  curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
     https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
+  (na VPS use sudo -E bash instalar.sh ... para o token seguir junto)
 
 ESCOLHA ONDE INSTALAR
 ---------------------

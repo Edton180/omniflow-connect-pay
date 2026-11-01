@@ -26,11 +26,14 @@ Na **VPS** e no **computador com Linux/macOS** não é preciso baixar nada antes
 o sistema sozinho (passo a passo em cada guia). Baixe só o arquivo do instalador:
 
 ```bash
-curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
   https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 ```
 
-(Repositório público: tire o trecho `-H "Authorization: token SEU_TOKEN"`.)
+O primeiro comando pede o token ([item 3](#3-token-do-github-repositório-privado)): cole o seu, **não
+digite `SEU_TOKEN`**. Sem token válido o GitHub responde `404`. Prefere não usar token? Entre no GitHub
+pelo navegador e baixe o **`omniflow.zip`** em **Releases** (tabela abaixo); ele roda do mesmo jeito.
 
 No **Windows** e no **cPanel** baixe o sistema inteiro:
 

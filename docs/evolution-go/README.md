@@ -73,9 +73,10 @@ Fluxo de uma resposta: o atendente responde → a mensagem nasce com status `sen
 Sobe OmniFlow, MySQL, worker, agendador e Evolution Go juntos. Na VPS (o próprio script baixa o sistema):
 
 ```bash
-curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+read -rsp "Cole o token do GitHub e aperte Enter: " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+curl -fsSL -H "Authorization: token $GITHUB_TOKEN" -o instalar.sh \
   https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
-sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
+sudo -E bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
 ```
 
 No computador: `bash instalar.sh --docker` (Linux, macOS, WSL) ou `instalar-windows.bat` › opção 1
