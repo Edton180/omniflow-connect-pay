@@ -17,7 +17,7 @@ bash instalar.sh --diagnostico                      # Docker no computador (na p
 
 | Mensagem | Causa e solução |
 |---|---|
-| `curl: (22) ... 404` ao baixar o `instalar.sh` | Token errado, vencido ou sem acesso ao repositório. Gere outro com **Contents: Read-only** só para o `omniflow-connect-pay` ([como](antes-de-comecar.md#3-token-do-github-repositório-privado)) |
+| `curl: (22) ... 404` ao baixar o `instalar.sh` | O comando foi rodado com o texto `SEU_TOKEN` em vez do token, ou o token está errado, vencido ou sem acesso ao repositório. Use o comando que pede o token, ou baixe o `omniflow.zip` pelo navegador em **Releases**. Gere outro com **Contents: Read-only** só para o `omniflow-connect-pay` ([como](antes-de-comecar.md#3-token-do-github-repositório-privado)) |
 | `O repositório é privado: é preciso um token` | Cole o token quando pedir, ou rode com `GITHUB_TOKEN=SEU_TOKEN` antes do comando |
 | `Não deu para baixar o sistema do GitHub` | Token sem permissão de leitura ou sem internet. Teste: `curl -I https://github.com` |
 | `--atualizar` pede token de novo | O token guardado venceu: gere outro e troque `OMNIFLOW_UPDATE_TOKEN=` no `.env` |
