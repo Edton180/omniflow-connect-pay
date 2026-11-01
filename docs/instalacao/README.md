@@ -77,4 +77,15 @@ baixar. Instale no servidor novo, entre e use **Backup/Restore** › enviar e re
 domínio para o servidor novo e, na Evolution Go, leia o QR Code de novo (as sessões do WhatsApp ficam no
 servidor antigo; veja `bash scripts/evolution-go.sh backup` para levá-las junto).
 
+## 5. Publicar uma versão nova (para o dono do repositório)
+
+O cPanel, o `--local` e a tela **Sistema › Atualização** baixam o `omniflow.zip` da última release do
+GitHub. Para publicar uma versão:
+
+1. Suba o número em `config/app.php` e `package.json` e escreva a seção dela no `CHANGELOG.md`.
+2. Depois do merge na `main`: aba **Actions** › **Pacote para instalação** › **Run workflow** › em
+   **versao** digite o número (ex.: `12.4.0`) › **Run workflow**.
+3. Em uns 5 minutos a release `v12.4.0` aparece na aba **Releases**, com o `omniflow.zip`, o
+   `omniflow.zip.sha256` e as notas do CHANGELOG. Enviar uma tag `v*` pelo git faz o mesmo.
+
 Depois de instalado, veja o [manual do sistema](../manual/README.md), tela por tela.
