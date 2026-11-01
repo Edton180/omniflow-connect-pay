@@ -95,13 +95,28 @@ Sem domínio, o sistema fica em `http://IP_DO_SERVIDOR` (use `--porta 8080` para
 computador, os dados da Evolution Go (sessões, registros e PostgreSQL) ficam em volumes do Docker
 (`EVOLUTION_GO_VOLUME_*` no `infra/evolution-go/.env`), o que funciona também no Docker Desktop.
 
+### Endereço da Evolution Go no navegador
+
+O instalador já deixa a Evolution Go com endereço próprio para você abrir o Manager dela
+(`/manager`, entra com a `GLOBAL_API_KEY`):
+
+| Instalação | Endereço |
+|---|---|
+| VPS com domínio | `https://evolution.suaempresa.com.br/manager` (sugerido como `evolution.` + o domínio; troque com `--dominio-evolution` ou na pergunta). HTTPS pelo Caddy (Docker) ou Nginx + Certbot (modo direto) |
+| VPS só com IP | `http://IP_DA_VPS:4000/manager` (porta liberada no `ufw`) |
+| Computador (Docker, Windows) | `http://localhost:4000/manager` |
+
+Crie o registro A do subdomínio apontando para a VPS. O endereço e a chave aparecem no fim da instalação
+e ficam no arquivo de credenciais (`/root/omniflow-credenciais.txt` na VPS). Para trocar depois:
+**Sistema › Domínios e SSL**.
+
 ### OmniFlow direto no servidor (modo direto da VPS)
 
 ```bash
 sudo bash instalar.sh --modo vps --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
 ```
 
-PHP 8.5, Nginx e MariaDB/MySQL são instalados no servidor, e só a Evolution Go roda em Docker, presa em `127.0.0.1:4000`. Para pular a Evolution Go, use `--sem-evolution-go`.
+PHP 8.5, Nginx e MariaDB/MySQL são instalados no servidor, e só a Evolution Go roda em Docker, em `127.0.0.1:4000`, publicada pelo Nginx no endereço dela. Para pular a Evolution Go, use `--sem-evolution-go`.
 
 ### Só a Evolution Go
 

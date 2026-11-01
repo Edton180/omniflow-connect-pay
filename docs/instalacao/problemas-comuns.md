@@ -29,6 +29,8 @@ bash instalar.sh --diagnostico                      # Docker no computador (na p
 | `Rode como administrador` | Use `sudo bash instalar.sh` (ou entre como `root`) |
 | `o instalador automático é para Ubuntu 22.04/24.04 ou Debian 12` | Reinstale a VPS com Ubuntu 24.04 pelo painel do provedor (recomendado) ou use a [instalação manual](vps.md#instalação-manual-sem-o-auto-instalador) |
 | `O domínio ... ainda não aponta para nenhum IP` | Crie o registro A (passo 1 do [guia da VPS](vps.md)). A instalação continua; o HTTPS sai quando o DNS propagar |
+| O endereço da Evolution Go (`evolution.seudominio`) não abre | Crie o registro A do subdomínio apontando para a VPS. No Docker o certificado sai sozinho quando o DNS propagar; no modo direto, salve em **Sistema › Domínios e SSL** (ou rode o instalador de novo). Confira com `sudo bash /opt/omniflow/instalar.sh --diagnostico` |
+| `Endereço da Evolution Go inválido` / `precisa ser diferente do domínio do sistema` | Use um subdomínio só para ela, ex.: `evolution.suaempresa.com.br`, ou responda `nao` |
 | `O certificado ainda não saiu` | Confira o DNS e se as portas **80 e 443** estão liberadas no firewall do **provedor** (Oracle Cloud: *Security List*; AWS: *Security Group*; Google Cloud: *Firewall rules*). Depois rode o instalador de novo ou salve em **Sistema › Domínios e SSL** |
 | `A porta 80 está em uso pelo programa apache2/nginx` | Outro servidor web está ligado: `sudo systemctl disable --now apache2 nginx` e rode de novo (no modo direto, só o Apache precisa sair) |
 | `O Apache está ligado e ocupa a porta 80` | Modo direto usa o Nginx: `sudo systemctl disable --now apache2` |

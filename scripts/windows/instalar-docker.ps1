@@ -263,10 +263,12 @@ if ((Artisan 'evolution-go:provision') -ne 0) { Aviso 'Ative a licença no paine
 $casa = $env:USERPROFILE
 if (-not $casa) { $casa = $HOME }
 $cred = Join-Path $casa 'omniflow-credenciais.txt'
+$evoUrl = "http://localhost:$(if (Env-Ler $EvoEnv 'EVOLUTION_GO_PORT') { Env-Ler $EvoEnv 'EVOLUTION_GO_PORT' } else { '4000' })"
 if ($criado) {
     $txt = @(
         "OmniFlow - instalado em $(Get-Date -Format 'dd/MM/yyyy HH:mm') (Docker Desktop)",
-        "Endereço: $url", "Login: $email", "Senha: $senha", "Pasta: $Raiz"
+        "Endereço: $url", "Login: $email", "Senha: $senha", "Pasta: $Raiz",
+        "Evolution Go: $evoUrl/manager", "Chave da Evolution (GLOBAL_API_KEY): $(Env-Ler $EvoEnv 'GLOBAL_API_KEY')"
     )
     Gravar-Linhas $cred $txt
 }
@@ -278,6 +280,7 @@ if ($criado) {
     if ($senhaGerada) { Write-Host "  Senha .............. $senha  (gerada agora: anote)" } else { Write-Host '  Senha .............. a que você digitou' }
     Write-Host "  Guardado em ........ $cred"
 }
+Write-Host "  Evolution Go ....... $evoUrl/manager (chave GLOBAL_API_KEY em $cred)"
 Write-Host '  Parar / ligar ...... Docker Desktop › Containers › omniflow (botões Stop / Start)'
 Write-Host '  Atualizar .......... rode o instalar-windows.bat de novo depois de baixar a versão nova'
 Write-Host ''

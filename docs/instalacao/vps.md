@@ -9,7 +9,9 @@ instalador leva de 10 a 20 minutos e no fim o sistema está no ar com:
 - o OmniFlow (sistema e interface) no seu domínio, com **HTTPS** gratuito e renovação automática;
 - o banco de dados criado com senha aleatória;
 - a **fila de envios** e as **tarefas agendadas** ligadas (cobranças, e-mails, backups);
-- a **Evolution Go** (WhatsApp por QR Code) instalada e já ligada ao sistema, com chave e webhook;
+- a **Evolution Go** (WhatsApp por QR Code) instalada e já ligada ao sistema, com chave e webhook, e
+  com **endereço próprio com HTTPS** (ex.: `https://evolution.suaempresa.com.br/manager`) para você abrir
+  o painel dela no navegador;
 - o **super administrador** criado com o e-mail e a senha que você escolher;
 - o firewall liberado e as credenciais guardadas em `/root/omniflow-credenciais.txt`.
 
@@ -36,11 +38,16 @@ No site onde você comprou o domínio (Registro.br, GoDaddy, Hostinger, Cloudfla
 | Tipo | Nome | Valor |
 |---|---|---|
 | A | `atendimento` (para `atendimento.suaempresa.com.br`) ou `@` (para o domínio sem nada antes) | IP da sua VPS |
+| A | `evolution` (para `evolution.suaempresa.com.br`, o endereço da Evolution Go) | IP da sua VPS |
 
 - O IP vem no e-mail do provedor da VPS ou no painel dele.
 - **Cloudflare:** deixe a nuvem **cinza** ("DNS only") durante a instalação. Depois pode ligar a laranja
   com SSL no modo *Full (strict)*.
 - Para conferir, no seu computador: `ping atendimento.suaempresa.com.br` deve responder com o IP da VPS.
+- O segundo registro é para abrir a Evolution Go pelo navegador. O instalador sugere
+  `evolution.` + o seu domínio e você pode trocar (ex.: `whatsapp.suaempresa.com.br`), desde que crie o
+  registro A com o mesmo nome. Sem ele o WhatsApp funciona igual; só o painel da Evolution Go fica sem
+  endereço até o DNS apontar.
 
 Não tem domínio ainda? Pode instalar mesmo assim: o sistema fica no IP da VPS, sem HTTPS, e você coloca
 o domínio depois em **Sistema › Domínios e SSL** (veja [Domínio depois](#domínio-depois-da-instalação)).
@@ -107,12 +114,13 @@ colchetes):
 | E-mail para o certificado HTTPS | Enter usa o seu e-mail. A Let's Encrypt avisa nele se o certificado tiver problema |
 | Instalar a Evolution Go? | Só no modo direto: `S` instala o WhatsApp por QR Code |
 | E-mail da licença da Evolution Go | Enter para ativar depois pelo painel (mais fácil) |
+| Endereço da Evolution Go | Enter usa o sugerido (`evolution.suaempresa.com.br`). Digite outro subdomínio ou `nao` para não ter endereço próprio. Só aparece quando você informou o domínio |
 
 Aparece um **resumo**. Confira e aperte **Enter** para começar. Daí em diante não pergunta mais nada:
 
 1. Confere o servidor (sistema, memória, disco) e cria 2 GB de memória de troca se a VPS tiver pouca.
 2. Baixa o sistema em `/opt/omniflow`.
-3. Confere se o domínio já aponta para a VPS (só avisa, não para).
+3. Confere se o domínio do sistema e o da Evolution Go já apontam para a VPS (só avisa, não para).
 4. Libera o firewall (`ufw`) para SSH, HTTP e HTTPS, se ele estiver ligado.
 5. Gera o `.env` com chave da aplicação, senhas do banco e a chave da Evolution Go.
 6. **Docker:** instala o Docker, monta a imagem do OmniFlow e sobe MySQL, sistema, fila, agendador,
@@ -121,7 +129,8 @@ Aparece um **resumo**. Confira e aperte **Enter** para começar. Daí em diante 
    configura o Nginx, emite o certificado com o Certbot e liga o serviço `omniflow-worker` e o cron;
    depois instala a Evolution Go em Docker ao lado.
 7. Cria as tabelas, os dados padrão e o **super administrador**.
-8. Liga a Evolution Go ao sistema (chave, instância padrão e webhook interno).
+8. Liga a Evolution Go ao sistema (chave, instância padrão e webhook interno) e publica a Evolution Go no
+   endereço dela com HTTPS (Caddy no Docker, Nginx + Certbot no modo direto).
 9. Agenda o agente de domínios (para trocar o domínio pelo painel).
 
 No fim aparece:
@@ -132,13 +141,19 @@ OmniFlow instalado
   Modo ............... docker
   Login .............. voce@suaempresa.com.br
   Senha .............. a que você digitou
+  Evolution Go ....... https://evolution.suaempresa.com.br/manager (chave GLOBAL_API_KEY nas credenciais)
   Credenciais ........ /root/omniflow-credenciais.txt (só a sua conta lê)
   Diagnóstico ........ sudo bash /opt/omniflow/instalar.sh --diagnostico
   Atualizar .......... sudo bash /opt/omniflow/instalar.sh --atualizar
 ```
 
-O login, a senha e os dados do banco ficam em `/root/omniflow-credenciais.txt`:
+O login, a senha, os dados do banco, o endereço da Evolution Go e a chave dela (`GLOBAL_API_KEY`, que
+entra no Manager da Evolution Go) ficam em `/root/omniflow-credenciais.txt`:
 `sudo cat /root/omniflow-credenciais.txt`.
+
+> **Endereço da Evolution Go sem domínio.** Instalando só com o IP, a Evolution Go fica em
+> `http://IP_DA_VPS:4000/manager` (porta 4000 liberada no `ufw`; libere também no firewall do provedor,
+> se ele tiver um). É sem HTTPS: assim que tiver domínio, cadastre os dois em **Sistema › Domínios e SSL**.
 
 **Deu erro?** A mensagem diz em que etapa parou. Corrija o que ela pedir e rode **o mesmo comando de
 novo**: o instalador continua de onde parou e não perde nada. Veja [Problemas comuns](problemas-comuns.md).
@@ -154,8 +169,9 @@ sudo DOMINIO=atendimento.suaempresa.com.br EMPRESA="Sua Empresa" ADMIN_NOME="Ana
   bash instalar.sh -y
 ```
 
-Outras variáveis: `MODO=vps`, `EMAIL_SSL=...`, `EVOLUTION_EMAIL=...`, `SEM_EVOLUTION_GO=1` (só modo
-vps), `PORTA=8080` (sem domínio), `DESTINO=/srv/omniflow` (outra pasta). Também existem como opções:
+Outras variáveis: `MODO=vps`, `EMAIL_SSL=...`, `EVOLUTION_EMAIL=...`,
+`DOMINIO_EVOLUTION=whatsapp.suaempresa.com.br` (padrão `evolution.` + o domínio; `nao` para nenhum),
+`SEM_EVOLUTION_GO=1` (só modo vps), `PORTA=8080` (sem domínio), `DESTINO=/srv/omniflow` (outra pasta). Também existem como opções:
 `sudo bash instalar.sh --ajuda`.
 
 </details>
@@ -191,7 +207,7 @@ pasta: faça um backup e instale numa VPS nova.
 
 Instalou sem domínio, ou quer trocar? Aponte o registro A (passo 1), entre como super administrador e
 abra **Sistema › Domínios e SSL**. Informe o domínio do sistema (e, se quiser, um para a Evolution Go,
-ex.: `evo.suaempresa.com.br`) e salve. Em até 1 minuto o servidor configura o proxy, emite os
+ex.: `evolution.suaempresa.com.br`) e salve. Em até 1 minuto o servidor configura o proxy, emite os
 certificados, atualiza o endereço e recadastra os webhooks dos canais. O resultado aparece na mesma tela.
 
 ## Atualizar

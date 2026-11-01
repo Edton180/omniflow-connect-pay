@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.4.2] - 2026-11-01
+
+### Adicionado
+- Instalador: a Evolution Go já sai com endereço próprio para abrir o Manager no navegador. Com
+  domínio, sugere `evolution.` + o domínio (pergunta, `--dominio-evolution` ou `DOMINIO_EVOLUTION`),
+  confere o DNS e publica com HTTPS (Caddy no Docker, Nginx + Certbot no modo direto). Só com IP,
+  fica em `http://IP:4000`; no computador, em `http://localhost:4000`.
+- O fim da instalação e o arquivo de credenciais mostram o endereço `/manager` e a `GLOBAL_API_KEY`
+  (também no Windows). O `--diagnostico` confere o endereço da Evolution Go.
+
 ## [12.4.1] - 2026-11-01
 
 ### Corrigido

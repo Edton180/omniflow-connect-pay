@@ -42,6 +42,8 @@
 #   --email-ssl EMAIL        E-mail do certificado HTTPS (padrão: o do admin).     (EMAIL_SSL)
 #   --porta PORTA            Porta HTTP quando não há domínio (padrão 80).         (PORTA)
 #   --evolution-email EMAIL  E-mail da licença da Evolution Go.                    (EVOLUTION_EMAIL)
+#   --dominio-evolution DOM  Endereço da Evolution Go no navegador. Padrão:        (DOMINIO_EVOLUTION)
+#                            evolution. + o domínio; "nao" = sem endereço próprio.
 #   --sem-evolution-go       (modo vps) Não instala a Evolution Go.                (SEM_EVOLUTION_GO=1)
 #   --destino PASTA          Onde instalar ao baixar o sistema (padrão /opt/omniflow). (DESTINO)
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
@@ -199,6 +201,7 @@ esac
 MODO="${MODO:-}"; DOMINIO="${DOMINIO:-}"; EMPRESA="${EMPRESA:-}"; ADMIN_NOME="${ADMIN_NOME:-}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"; ADMIN_SENHA="${ADMIN_SENHA:-}"; EMAIL_SSL="${EMAIL_SSL:-}"; PORTA="${PORTA:-}"
 EVOLUTION_EMAIL="${EVOLUTION_EMAIL:-}"; SEM_EVOLUTION_GO="${SEM_EVOLUTION_GO:-0}"; GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"
 UPDATE=0; DIAGNOSTICO=0; LOCAL="${LOCAL:-0}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -211,6 +214,7 @@ while [[ $# -gt 0 ]]; do
     --email-ssl)         EMAIL_SSL="${2:-}"; shift 2 ;;       --email-ssl=*)       EMAIL_SSL="${1#*=}"; shift ;;
     --porta)             PORTA="${2:-}"; shift 2 ;;           --porta=*)           PORTA="${1#*=}"; shift ;;
     --evolution-email)   EVOLUTION_EMAIL="${2:-}"; shift 2 ;; --evolution-email=*) EVOLUTION_EMAIL="${1#*=}"; shift ;;
+    --dominio-evolution) DOMINIO_EVOLUTION="${2:-}"; shift 2 ;; --dominio-evolution=*) DOMINIO_EVOLUTION="${1#*=}"; shift ;;
     --token)             GITHUB_TOKEN="${2:-}"; shift 2 ;;    --token=*)           GITHUB_TOKEN="${1#*=}"; shift ;;
     --destino)           shift 2 ;;                           --destino=*)         shift ;;
     --sem-evolution-go)  SEM_EVOLUTION_GO=1; shift ;;
@@ -338,6 +342,11 @@ diagnostico() {
   fi
   if [[ -f "$EVO_ENV" ]] && [[ "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED)" == "true" ]]; then
     if wait_for_health 5; then ok "Evolution Go online"; else problema "Evolution Go sem resposta (bash scripts/evolution-go.sh logs)"; fi
+    local evo_dom; evo_dom="$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN)"
+    if [[ -n "$evo_dom" ]]; then
+      if curl -fsS --max-time 10 -o /dev/null "https://${evo_dom}/server/ok" 2>/dev/null; then ok "Evolution Go aberta em https://${evo_dom}/manager"
+      else problema "A Evolution Go não respondeu em https://${evo_dom} (DNS do subdomínio aponta para o servidor? Sistema › Domínios e SSL › Salvar)"; fi
+    fi
     case "$(license_status)" in
       active) ok "Licença da Evolution Go ativa" ;;
       *) problema "Licença da Evolution Go não ativada: ${url}/admin/evolution-go › Ativar licença" ;;
@@ -488,6 +497,22 @@ if [[ "$FIRST_INSTALL" == "1" ]]; then
     perguntar EVOLUTION_EMAIL "E-mail da licença da Evolution Go (Enter para ativar depois no painel)" ""
   fi
 fi
+
+# Endereço próprio da Evolution Go (para abrir o Manager no navegador): subdomínio com HTTPS
+if [[ "$SEM_EVOLUTION_GO" == "1" || "$LOCAL" == "1" || -z "$DOMINIO" ]]; then
+  [[ "$DOMINIO_EVOLUTION" == [nN]* || "$LOCAL" == "1" || "$SEM_EVOLUTION_GO" == "1" ]] && DOMINIO_EVOLUTION=""
+else
+  [[ -n "$DOMINIO_EVOLUTION" ]] || DOMINIO_EVOLUTION="$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN 2>/dev/null || true)"
+  if [[ -z "$DOMINIO_EVOLUTION" && "$FIRST_INSTALL" == "1" ]]; then
+    DOMINIO_EVOLUTION="$(sugerir_dominio_evolution "$DOMINIO")"
+    perguntar DOMINIO_EVOLUTION "Endereço da Evolution Go, para abrir o painel dela (\"nao\" = sem endereço próprio)" "$DOMINIO_EVOLUTION"
+  fi
+  DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION#http://}"; DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION#https://}"; DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION%%/*}"
+  DOMINIO_EVOLUTION="$(printf '%s' "$DOMINIO_EVOLUTION" | tr 'A-Z' 'a-z')"
+  [[ "$DOMINIO_EVOLUTION" == n* && "$DOMINIO_EVOLUTION" != *.* ]] && DOMINIO_EVOLUTION=""
+  [[ -z "$DOMINIO_EVOLUTION" ]] || valid_domain "$DOMINIO_EVOLUTION" || fail "Endereço da Evolution Go inválido: '$DOMINIO_EVOLUTION'. Exemplo: evolution.suaempresa.com.br"
+  [[ "$DOMINIO_EVOLUTION" != "$DOMINIO" ]] || fail "O endereço da Evolution Go precisa ser diferente do domínio do sistema (ex.: evolution.${DOMINIO#*.})."
+fi
 EMAIL_SSL="${EMAIL_SSL:-${ADMIN_EMAIL:-$(env_get "$OMNIFLOW_ENV" ACME_EMAIL)}}"
 [[ "$LOCAL" != "1" ]] || { DOMINIO=""; PORTA="${PORTA:-$(env_get "$OMNIFLOW_ENV" APP_PORT | grep -v '^80$' || true)}"; PORTA="${PORTA:-8080}"; }
 if [[ -z "$PORTA" ]]; then # porta própria só sem domínio (com domínio o HTTPS usa 80 e 443)
@@ -515,7 +540,7 @@ if [[ "$FIRST_INSTALL" == "1" ]]; then
     Endereço ......... ${APP_URL}
     Empresa .......... ${EMPRESA}
     Administrador .... ${ADMIN_EMAIL:-(já existe)}
-    Evolution Go ..... $([[ "$SEM_EVOLUTION_GO" == "1" ]] && echo "não" || echo "sim")
+    Evolution Go ..... $([[ "$SEM_EVOLUTION_GO" == "1" ]] && echo "não" || echo "sim${DOMINIO_EVOLUTION:+, em https://${DOMINIO_EVOLUTION}}")
     Pasta ............ ${ROOT}
 
 TXT
@@ -540,15 +565,19 @@ else
   ok "Memória suficiente"
 fi
 
-if [[ -n "$DOMINIO" ]]; then
-  ip_dominio="$(getent ahostsv4 "$DOMINIO" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+conferir_dns() { # conferir_dns dominio -> 0 se aponta para esta VPS
+  local d="$1" ip_dominio
+  ip_dominio="$(getent ahostsv4 "$d" 2>/dev/null | awk 'NR==1{print $1}' || true)"
   if [[ -z "$ip_dominio" ]]; then
-    DNS_OK=0; warn "O domínio ${DOMINIO} ainda não aponta para nenhum IP. Crie o registro A para ${IP_SERVIDOR:-o IP desta VPS}."
+    warn "O domínio ${d} ainda não aponta para nenhum IP. Crie o registro A para ${IP_SERVIDOR:-o IP desta VPS}."; return 1
   elif [[ -n "$IP_SERVIDOR" && "$ip_dominio" != "$IP_SERVIDOR" ]]; then
-    DNS_OK=0; warn "O domínio ${DOMINIO} aponta para ${ip_dominio}, mas esta VPS é ${IP_SERVIDOR}. Confira o registro A (com Cloudflare, deixe a nuvem cinza durante a instalação)."
-  else
-    ok "Domínio ${DOMINIO} aponta para esta VPS (${IP_SERVIDOR})"
+    warn "O domínio ${d} aponta para ${ip_dominio}, mas esta VPS é ${IP_SERVIDOR}. Confira o registro A (com Cloudflare, deixe a nuvem cinza durante a instalação)."; return 1
   fi
+  ok "Domínio ${d} aponta para esta VPS (${IP_SERVIDOR})"
+}
+if [[ -n "$DOMINIO" ]]; then
+  conferir_dns "$DOMINIO" || DNS_OK=0
+  [[ -z "$DOMINIO_EVOLUTION" ]] || conferir_dns "$DOMINIO_EVOLUTION" || DNS_OK=0
   [[ "$DNS_OK" == "1" ]] || warn "A instalação continua; o HTTPS sai sozinho quando o DNS propagar (ou em Sistema › Domínios e SSL)."
 fi
 
@@ -556,6 +585,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null
   ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
   [[ "$PORTA" == "80" ]] || ufw allow "${PORTA}/tcp" >/dev/null
+  [[ -n "$DOMINIO" || "$SEM_EVOLUTION_GO" == "1" || "$FIRST_INSTALL" != "1" ]] || ufw allow 4000/tcp >/dev/null
   ok "Firewall (ufw) liberado para SSH, HTTP e HTTPS"
 fi
 fi
@@ -604,6 +634,23 @@ if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED true
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_API_KEY "$(env_get "$EVO_ENV" GLOBAL_API_KEY)"
   ok "GLOBAL_API_KEY sincronizada em infra/evolution-go/.env e no .env do OmniFlow"
+  # Endereço para abrir a Evolution Go no navegador
+  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN "$DOMINIO_EVOLUTION"
+  if [[ -n "$DOMINIO_EVOLUTION" ]]; then
+    EVO_URL_PUBLICA="https://${DOMINIO_EVOLUTION}"
+    env_set "$EVO_ENV" EVOLUTION_GO_BIND 127.0.0.1 # o Caddy/Nginx publica com HTTPS
+  elif [[ "$LOCAL" == "1" ]]; then
+    EVO_URL_PUBLICA="http://localhost:$(evo_port)"
+  else # sem domínio: pelo IP do servidor, na porta da Evolution Go
+    [[ "$FIRST_INSTALL" != "1" ]] || env_set "$EVO_ENV" EVOLUTION_GO_BIND 0.0.0.0
+    if [[ "$(env_get "$EVO_ENV" EVOLUTION_GO_BIND)" == "0.0.0.0" ]]; then
+      EVO_URL_PUBLICA="http://${IP_SERVIDOR:-localhost}:$(evo_port)"
+    else
+      EVO_URL_PUBLICA="http://127.0.0.1:$(evo_port)"
+    fi
+  fi
+  env_set "$EVO_ENV" PASSKEY_PUBLIC_URL "${DOMINIO_EVOLUTION:+https://${DOMINIO_EVOLUTION}}"
+  ok "Evolution Go no endereço ${EVO_URL_PUBLICA}"
 else
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED false
 fi
@@ -936,7 +983,23 @@ UNIT
 
   if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
     etapa "Instalando a Evolution Go (WhatsApp)"
-    bash "${ROOT}/scripts/install-evolution-go.sh" ${EVOLUTION_EMAIL:+--email "$EVOLUTION_EMAIL"}
+    bash "${ROOT}/scripts/install-evolution-go.sh" ${EVOLUTION_EMAIL:+--email "$EVOLUTION_EMAIL"} \
+      --bind "$(env_get "$EVO_ENV" EVOLUTION_GO_BIND | grep . || echo 127.0.0.1)"
+    if [[ -n "$DOMINIO_EVOLUTION" ]]; then
+      etapa "Publicando a Evolution Go em ${DOMINIO_EVOLUTION}"
+      nginx_site_evolution "$DOMINIO_EVOLUTION"
+      nginx -t >/dev/null 2>&1 || { nginx -t || true; fail "Configuração do Nginx inválida (Evolution Go)."; }
+      systemctl reload nginx
+      local cb_evo=(--register-unsafely-without-email)
+      [[ -z "$EMAIL_SSL" ]] || cb_evo=(-m "$EMAIL_SSL")
+      if certbot --nginx -d "$DOMINIO_EVOLUTION" --non-interactive --agree-tos "${cb_evo[@]}" --redirect --keep-until-expiring >/dev/null 2>&1; then
+        ok "Evolution Go com HTTPS em https://${DOMINIO_EVOLUTION}"
+      else
+        EVO_URL_PUBLICA="http://${DOMINIO_EVOLUTION}"
+        warn "O certificado da Evolution Go ainda não saiu: fica em ${EVO_URL_PUBLICA} até o DNS apontar para esta VPS."
+        warn "Depois: Sistema › Domínios e SSL › Salvar (ou rode este instalador de novo)."
+      fi
+    fi
     chown www-data:www-data "$OMNIFLOW_ENV"
     "${artisan[@]}" config:cache >/dev/null
     systemctl restart omniflow-worker
@@ -966,7 +1029,10 @@ if [[ "$ADMIN_CREATED" == "1" || ! -f "$CRED" ]]; then
     [[ "$ADMIN_CREATED" == "1" ]] && echo "Login:                ${ADMIN_EMAIL}" && echo "Senha:                ${ADMIN_SENHA}"
     echo "Pasta:                ${ROOT}"
     echo "Banco:                $(env_get "$OMNIFLOW_ENV" DB_DATABASE) / usuário $(env_get "$OMNIFLOW_ENV" DB_USERNAME) / senha $(env_get "$OMNIFLOW_ENV" DB_PASSWORD)"
-    [[ "$SEM_EVOLUTION_GO" == "1" ]] || echo "Evolution Go:         GLOBAL_API_KEY em ${EVO_ENV}"
+    if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+      echo "Evolution Go:         ${EVO_URL_PUBLICA:-}/manager"
+      echo "Chave da Evolution:   $(env_get "$EVO_ENV" GLOBAL_API_KEY)  (GLOBAL_API_KEY, entra no Manager)"
+    fi
   } > "$CRED"
 fi
 
@@ -986,6 +1052,9 @@ cat <<EOF
   Diagnóstico ........ $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --diagnostico
   Atualizar .......... $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --atualizar
 EOF
+if [[ "$SEM_EVOLUTION_GO" != "1" && -n "${EVO_URL_PUBLICA:-}" ]]; then
+  echo "  Evolution Go ....... ${EVO_URL_PUBLICA}/manager (chave GLOBAL_API_KEY nas credenciais)"
+fi
 if [[ "$LOCAL" == "1" ]]; then
   echo "  Parar / ligar ...... cd ${ROOT} && docker compose stop  |  docker compose start"
 fi

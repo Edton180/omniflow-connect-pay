@@ -100,31 +100,7 @@ else
   site=/etc/nginx/sites-available/omniflow
   [[ -f "$site" ]] || { report error "Configuração do Nginx do OmniFlow não encontrada (${site})."; exit 1; }
   sed -i -E "s/server_name [^;]*;/server_name ${SYS};/g" "$site"
-  if [[ -n "$EVO" ]]; then
-    cat > /etc/nginx/sites-available/omniflow-evolution <<NGINX
-# Evolution Go (gerado por scripts/dominios.sh)
-server {
-    listen 80;
-    listen [::]:80;
-    server_name ${EVO};
-    client_max_body_size 70M;
-    location / {
-        proxy_pass http://127.0.0.1:$(evo_port);
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 120;
-    }
-}
-NGINX
-    ln -sf /etc/nginx/sites-available/omniflow-evolution /etc/nginx/sites-enabled/omniflow-evolution
-  else
-    rm -f /etc/nginx/sites-enabled/omniflow-evolution
-  fi
+  nginx_site_evolution "$EVO"
   nginx -t >/dev/null 2>&1 || { report error "Configuração do Nginx inválida após a troca (nginx -t)."; exit 1; }
   systemctl reload nginx
   command -v certbot >/dev/null 2>&1 || apt_install certbot python3-certbot-nginx
