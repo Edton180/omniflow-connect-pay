@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -381,9 +382,10 @@ export default function CRM() {
                 {pipelineMetrics.conversionFunnel.map((stage, i) => (
                   <div key={i} className="flex items-center gap-1 flex-1">
                     <div
-                      className="h-7 rounded flex items-center justify-center text-white text-[10px] font-medium transition-all min-w-[40px]"
+                      className="h-7 rounded flex items-center justify-center text-[10px] font-medium transition-all min-w-[40px]"
                       style={{
                         backgroundColor: stage.color,
+                        color: getReadableForeground(stage.color),
                         width: `${Math.max(stage.conversionRate, 15)}%`,
                       }}
                       title={`${stage.name}: ${stage.count} leads (${stage.conversionRate}%)`}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -503,7 +504,7 @@ export default function TicketDetail() {
                     <Badge 
                       style={{ 
                         backgroundColor: ticket.queue.color,
-                        color: '#fff'
+                        color: getReadableForeground(ticket.queue.color)
                       }}
                     >
                       {ticket.queue.name}
@@ -705,7 +706,13 @@ export default function TicketDetail() {
                     setMediaUrl(url);
                     setMediaType(type);
                   }} />
-                  <StickerPicker onStickerSelect={(sticker) => setMessageText(messageText + sticker)} />
+                  <StickerPicker
+                    onStickerSelect={(sticker) => setMessageText(messageText + sticker)}
+                    ticketId={ticket.id}
+                    tenantId={effectiveTenantId}
+                    senderId={user?.id}
+                    onStickerSent={fetchMessages}
+                  />
                   <AudioRecorder onAudioRecorded={(url) => {
                     setMediaUrl(url);
                     setMediaType("audio");

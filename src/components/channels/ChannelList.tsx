@@ -380,6 +380,7 @@ export const ChannelList = () => {
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="evolution_go">WhatsApp (Evolution Go) - QR Code</SelectItem>
                   <SelectItem value="telegram">Telegram Bot</SelectItem>
                   <SelectItem value="whatsapp">WhatsApp Business API (WABA)</SelectItem>
                   <SelectItem value="twilio">Twilio WhatsApp</SelectItem>

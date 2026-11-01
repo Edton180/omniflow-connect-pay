@@ -299,7 +299,7 @@ export default function EvaluationDashboard() {
                     {Number(rank.average_score) >= 4 ? (
                       <Badge className="bg-green-500">Excelente</Badge>
                     ) : Number(rank.average_score) >= 3 ? (
-                      <Badge className="bg-yellow-500">Bom</Badge>
+                      <Badge className="bg-yellow-500 text-yellow-950">Bom</Badge>
                     ) : (
                       <Badge variant="destructive">Precisa Melhorar</Badge>
                     )}

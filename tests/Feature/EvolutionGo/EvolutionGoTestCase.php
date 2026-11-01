@@ -103,6 +103,7 @@ abstract class EvolutionGoTestCase extends TestCase
             $this->calls[] = [$path, $request->data()];
 
             return match ($path) {
+                '/user/contacts' => Http::response(['message' => 'success', 'data' => [['Jid' => '5511911112222@s.whatsapp.net', 'FullName' => 'Ana Agenda'], ['Jid' => '5511933334444@s.whatsapp.net', 'PushName' => 'Bruno'], ['Jid' => '120363@g.us', 'FullName' => 'Grupo']]]),
                 '/user/check' => Http::response(['message' => 'success', 'data' => ['Users' => [['Query' => '5511999990000', 'IsInWhatsapp' => true, 'JID' => '5511999990000@s.whatsapp.net']]]]),
                 '/label/list' => Http::response(['message' => 'success', 'data' => [['LabelID' => '3', 'Name' => 'VIP', 'Color' => 2]]]),
                 '/group/myall' => Http::response(['message' => 'success', 'data' => [['JID' => '120363000@g.us', 'GroupName' => ['Name' => 'Equipe'], 'Participants' => [['JID' => 'a'], ['JID' => 'b']]]]]),
@@ -112,7 +113,7 @@ abstract class EvolutionGoTestCase extends TestCase
                 '/instance/qr' => Http::response(['message' => 'success', 'data' => ['qrcode' => 'data:image/png;base64,iVBORw0KGgo=', 'code' => '2@abc']]),
                 '/instance/pair' => Http::response(['message' => 'success', 'data' => ['PairingCode' => 'ABCD-1234']]),
                 '/instance/disconnect', '/instance/reconnect', '/instance/logout' => Http::response(['message' => 'success']),
-                '/send/text', '/send/media', '/send/location', '/send/contact', '/send/poll', '/send/button', '/send/list', '/message/presence', '/message/react', '/message/delete', '/message/edit', '/message/markread' => Http::response(['message' => 'success', 'data' => ['Info' => ['ID' => '3EB0SENT'.random_int(100, 999)], 'Message' => []]]),
+                '/send/text', '/send/media', '/send/sticker', '/send/location', '/send/contact', '/send/poll', '/send/button', '/send/list', '/message/presence', '/message/react', '/message/delete', '/message/edit', '/message/markread' => Http::response(['message' => 'success', 'data' => ['Info' => ['ID' => '3EB0SENT'.random_int(100, 999)], 'Message' => []]]),
                 default => Http::response(['error' => 'not found'], 404),
             };
         });

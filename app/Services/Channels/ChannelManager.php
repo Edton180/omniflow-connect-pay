@@ -207,7 +207,7 @@ class ChannelManager
     public static function mediaKind(?string $type): string
     {
         $t = strtolower((string) $type);
-        foreach (['image', 'video', 'audio'] as $kind) {
+        foreach (['sticker', 'image', 'video', 'audio'] as $kind) {
             if (str_starts_with($t, $kind)) {
                 return $kind;
             }

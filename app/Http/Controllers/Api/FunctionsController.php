@@ -82,6 +82,7 @@ class FunctionsController extends Controller
         'test-gateway' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
         'billing-status' => Functions\BillingStatus::class,
+        'contacts-sync' => Functions\ContactsSync::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

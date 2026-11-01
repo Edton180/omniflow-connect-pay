@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -182,7 +183,7 @@ export default function SalesFunnel() {
             const stageTotal = stageOpps.reduce((s: number, o: any) => s + (Number(o.value) || 0), 0);
             return (
               <div key={stage.id} className="shrink-0 w-72">
-                <div className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between" style={{ backgroundColor: stage.color }}>
+                <div className="rounded-t-lg p-3 font-semibold flex items-center justify-between" style={{ backgroundColor: stage.color, color: getReadableForeground(stage.color) }}>
                   <span>{stage.name} ({stageOpps.length})</span>
                   <span className="text-xs opacity-80">R$ {stageTotal.toFixed(0)}</span>
                 </div>

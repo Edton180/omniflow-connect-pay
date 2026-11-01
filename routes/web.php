@@ -29,7 +29,15 @@ Route::get('/evolution-go/license/callback', [EvolutionGoServerController::class
     ->middleware('auth')
     ->name('evolution-go.license.callback');
 
+// Painel da Evolution Go aberto já logado (super admin), passando pelo OmniFlow
+Route::middleware('auth')->group(function () {
+    Route::get('/evolution-go/painel', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'open']);
+    Route::get('/manager/{path?}', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'asset'])->where('path', '.*');
+    Route::any('/evolution-go/painel/api/{path?}', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'api'])
+        ->where('path', '.*')->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+});
+
 // Qualquer outra rota é uma tela da interface React
 Route::get('/{any?}', SpaController::class)
-    ->where('any', '^(?!api/|build/|files/|install$|manual(/|$)|up$).*$')
+    ->where('any', '^(?!api/|build/|files/|install$|manual(/|$)|manager(/|$)|evolution-go/painel|up$).*$')
     ->name('spa');

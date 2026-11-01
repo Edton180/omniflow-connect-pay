@@ -97,6 +97,12 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
 
         if (! $instance) {
             $name = $config['instance_name'] ?? null ?: $this->defaultInstanceName($channel);
+            // Cada canal tem a sua instância: um nome já usado por outro canal ganha sufixo
+            $taken = \Illuminate\Support\Facades\DB::table('channels')->where('type', 'evolution_go')->where('id', '!=', $channel['id'])
+                ->where('config->instance_name', $name)->exists();
+            if ($taken) {
+                $name = $name.'-'.Str::lower(Str::random(4));
+            }
             $existing = $client->findInstanceByName($name);
             if ($existing && ! empty($existing['token'])) {
                 $instance = $existing; // reaproveita (ex.: reinstalação do OmniFlow)
@@ -294,6 +300,14 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         $client = $this->clientFor($channel);
         $token = $this->token($channel);
         $to = $this->recipient($contact);
+        if ($mediaType === 'sticker') {
+            // POST /send/sticker só aceita URL (a Evolution Go converte para WebP): arquivo deste
+            // servidor vai pelo endereço interno que a Evolution Go alcança (o mesmo dos webhooks)
+            $local = MediaStorage::localPath($mediaUrl);
+            $url = $local ? rtrim((string) (config('evolution-go.webhook_base_url') ?: config('app.url')), '/').'/files/'.implode('/', array_map('rawurlencode', explode('/', $local))) : $mediaUrl;
+
+            return self::messageId($client->sendKind($token, 'sticker', ['number' => $to, 'sticker' => $url]));
+        }
         $type = in_array($mediaType, ['image', 'video', 'audio', 'document'], true) ? $mediaType : 'document';
 
         // Arquivo deste servidor: envia o conteúdo (a Evolution Go pode não alcançar a URL)

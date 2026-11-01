@@ -417,7 +417,7 @@ export default function BroadcastMessages() {
     switch (status) {
       case "draft": return <Badge variant="secondary">Rascunho</Badge>;
       case "scheduled": return <Badge variant="outline" className="border-blue-500 text-blue-500">Agendado</Badge>;
-      case "running": return <Badge variant="default" className="bg-yellow-500">Enviando</Badge>;
+      case "running": return <Badge variant="default" className="bg-yellow-500 text-yellow-950">Enviando</Badge>;
       case "completed": return <Badge variant="default" className="bg-green-500">Concluído</Badge>;
       case "paused": return <Badge variant="secondary">Pausado</Badge>;
       case "cancelled": return <Badge variant="outline">Cancelado</Badge>;

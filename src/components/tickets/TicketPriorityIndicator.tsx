@@ -25,7 +25,7 @@ export function TicketPriorityIndicator({ priority, showLabel = true }: TicketPr
         return {
           icon: <Minus className="h-3 w-3" />,
           label: "Média",
-          className: "bg-yellow-500 text-white hover:bg-yellow-600",
+          className: "bg-yellow-500 text-yellow-950 hover:bg-yellow-600",
         };
       case "low":
         return {
@@ -37,7 +37,7 @@ export function TicketPriorityIndicator({ priority, showLabel = true }: TicketPr
         return {
           icon: <Minus className="h-3 w-3" />,
           label: "Média",
-          className: "bg-yellow-500 text-white hover:bg-yellow-600",
+          className: "bg-yellow-500 text-yellow-950 hover:bg-yellow-600",
         };
     }
   };

@@ -69,6 +69,12 @@ seletor do topo das telas.
   funções do canal sobre o contato: verificar número, atualizar foto, dados do perfil, etiquetas do
   WhatsApp Business, bloquear, arquivar, fixar, silenciar, marcar como não lida, limpar e apagar a
   conversa no aparelho.
+- **Figurinhas:** no botão de emoji, a aba **Figurinhas** envia uma imagem (WEBP, PNG, JPG ou GIF
+  até 2 MB) como figurinha ou reenvia uma que já passou pela conversa. Sai como figurinha de verdade
+  na Evolution Go, Z-API, WhatsApp oficial e Telegram; no Messenger e no Instagram vai como imagem.
+- **Responder, reagir, editar e apagar:** no menu **⋮** de cada mensagem. **Apagar para mim** tira a
+  mensagem só do OmniFlow (o cliente continua vendo); **Apagar para todos** apaga também no WhatsApp,
+  Telegram ou Messenger, quando a API do canal permite.
 - **Kanban:** os tickets em colunas por status; arraste para mudar.
 
 ![Kanban](../screenshots/07-kanban.png)
@@ -82,6 +88,10 @@ seletor do topo das telas.
 **Para que serve:** a agenda de clientes da empresa.
 
 - Busca, tags, importação por planilha (CSV) e exportação.
+- **Importar → Sincronizar** traz a agenda dos números de WhatsApp conectados (Evolution Go e Z-API):
+  cria os contatos novos e preenche o nome de quem estava só com o número, sem duplicar. Telegram,
+  Instagram, Facebook e WhatsApp oficial não liberam a agenda pela API; nesses canais o contato entra
+  sozinho na primeira mensagem.
 - **Nova conversa** abre um ticket com o contato pelo canal escolhido.
 - A ficha mostra telefone, e-mail, tags, notas e o histórico de atendimentos.
 
@@ -469,6 +479,22 @@ Itens do super admin.
 
 **Para que serve:** o servidor de WhatsApp instalado junto: estado, licença, instâncias e manutenção.
 Guia completo em [docs/evolution-go](../evolution-go/README.md).
+
+- **Abrir painel da Evolution Go:** abre o Manager da Evolution Go já logado, numa aba nova, sem digitar
+  URL nem chave. A chave global fica no servidor e nunca vai para o navegador.
+- **Atualizar a Evolution Go:** escolha a versão testada com o OmniFlow ou a última oficial. Quem
+  executa é o agente de atualização do servidor (veja abaixo); a tela mostra o andamento.
+- Cada empresa pode ter vários números: em **Canais → Novo canal → WhatsApp (Evolution Go)**.
+
+### Atualização do sistema
+
+Os botões **Atualizar agora** (sistema) e **Atualizar a Evolution Go** funcionam em qualquer forma de
+instalação. Em VPS e Docker, quem aplica é o agente `scripts/atualizador.sh`, que o instalador deixa
+rodando a cada minuto. Se a tela disser que o agente não respondeu, rode uma vez no servidor:
+
+```bash
+sudo bash scripts/atualizador.sh --instalar-cron
+```
 
 ### Domínios e SSL
 

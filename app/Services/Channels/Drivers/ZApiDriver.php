@@ -20,6 +20,26 @@ class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
 
     protected string $label = 'Z-API';
 
+    /** GET /contacts (paginado): contatos do aparelho. @return array<int, array{phone:string, name:?string}> */
+    public function listContacts(array $channel, int $maxPages = 50): array
+    {
+        $out = [];
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $rows = $this->call(fn () => $this->api($channel, 60)->get('/contacts', ['page' => $page, 'pageSize' => 500]));
+            if (! $rows || ! array_is_list($rows)) {
+                break;
+            }
+            foreach ($rows as $r) {
+                $out[] = ['phone' => (string) ($r['phone'] ?? ''), 'name' => $r['name'] ?? $r['vname'] ?? $r['notify'] ?? $r['short'] ?? null];
+            }
+            if (count($rows) < 500) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     private function api(array $channel, int $timeout = 30)
     {
         $c = $this->required($channel, ['instance_id' => 'o ID da instância', 'token' => 'o token da instância']);
@@ -135,6 +155,7 @@ class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
             'image' => ['/send-image', ['phone' => $to, 'image' => $mediaUrl, 'caption' => $caption]],
             'video' => ['/send-video', ['phone' => $to, 'video' => $mediaUrl, 'caption' => $caption]],
             'audio' => ['/send-audio', ['phone' => $to, 'audio' => $mediaUrl]],
+            'sticker' => ['/send-sticker', ['phone' => $to, 'sticker' => $mediaUrl]],
             default => ['/send-document/'.(strtolower(pathinfo((string) ($filename ?: parse_url($mediaUrl, PHP_URL_PATH)), PATHINFO_EXTENSION)) ?: 'pdf'),
                 ['phone' => $to, 'document' => $mediaUrl, 'fileName' => $filename, 'caption' => $caption]],
         };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/lib/db";
-import { buildBrandGradient, hexToHslString, hexToHsla, shiftHexLightness } from "@/lib/color-utils";
+import { buildBrandGradient, hexToHslString, readableForegroundHsl, hexToHsla, shiftHexLightness } from "@/lib/color-utils";
 
 interface GlobalTheme {
   id: string;
@@ -85,6 +85,15 @@ export function useGlobalTheme() {
     };
   }, []);
 
+  // Reaplica as cores do tema quando o modo claro/escuro muda (o tema pode ter cores próprias do escuro).
+  const [darkClass, setDarkClass] = useState(() => document.documentElement.classList.contains("dark"));
+  useEffect(() => {
+    const el = document.documentElement;
+    const obs = new MutationObserver(() => setDarkClass(el.classList.contains("dark")));
+    obs.observe(el, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!activeTheme) return;
 
@@ -109,10 +118,15 @@ export function useGlobalTheme() {
     root.style.setProperty("--ring", primaryHSL);
     root.style.setProperty("--sidebar-primary", primaryHSL);
     root.style.setProperty("--sidebar-ring", primaryHSL);
+    // Texto dos botões e selos: escuro sobre cor clara, branco sobre cor escura (evita botão "sumido").
+    root.style.setProperty("--primary-foreground", readableForegroundHsl(pColor));
+    root.style.setProperty("--secondary-foreground", readableForegroundHsl(sColor));
+    root.style.setProperty("--sidebar-primary-foreground", readableForegroundHsl(pColor));
 
     if (aColor) {
       root.style.setProperty("--accent", hexToHslString(aColor));
       root.style.setProperty("--accent-light", shiftHexLightness(aColor, 8));
+      root.style.setProperty("--accent-foreground", readableForegroundHsl(aColor));
     }
 
     root.style.setProperty(
@@ -146,7 +160,7 @@ export function useGlobalTheme() {
       document.body.classList.remove(`theme-${activeTheme.slug}`);
       delete document.body.dataset.activeTheme;
     };
-  }, [activeTheme]);
+  }, [activeTheme, darkClass]);
 
   return { activeTheme, effectsEnabled, setEffectsEnabled };
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { db } from "@/lib/db";
 import { useAuth } from "./useAuth";
-import { buildBrandGradient, hexToHslString } from "@/lib/color-utils";
+import { buildBrandGradient, hexToHslString, readableForegroundHsl } from "@/lib/color-utils";
 
 interface BrandingConfig {
   name: string;
@@ -164,6 +164,10 @@ export const useBranding = () => {
       root.style.setProperty("--ring", hexToHslString(primaryColor));
       root.style.setProperty("--sidebar-primary", hexToHslString(primaryColor));
       root.style.setProperty("--sidebar-ring", hexToHslString(primaryColor));
+      root.style.setProperty("--primary-foreground", readableForegroundHsl(primaryColor));
+      root.style.setProperty("--secondary-foreground", readableForegroundHsl(secondaryColor));
+      root.style.setProperty("--accent-foreground", readableForegroundHsl(accentColor));
+      root.style.setProperty("--sidebar-primary-foreground", readableForegroundHsl(primaryColor));
       root.style.setProperty("--gradient-primary", buildBrandGradient([primaryColor, secondaryColor, accentColor]));
     }
   };

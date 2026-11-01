@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# =============================================================================
+# OmniFlow - agente de atualização
+#
+# Aplica as atualizações pedidas no painel (Super Admin › Atualização e › Evolution Go):
+#   sistema    sudo bash instalar.sh --atualizar   (backup, código novo, migrações, reinício)
+#   evolution  sudo bash scripts/evolution-go.sh update [--source oficial]
+# e informa o resultado ao painel.
+#
+# Roda pelo cron do root a cada minuto (instalado pelo instalar.sh):
+#   sudo bash scripts/atualizador.sh --instalar-cron
+# Uso manual:
+#   sudo bash scripts/atualizador.sh            aplica o pedido pendente, se houver
+# =============================================================================
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/evolution-go-common.sh
+source "${ROOT}/scripts/lib/evolution-go-common.sh"
+
+# No computador (instalação local com Docker) roda como o próprio usuário; no servidor, como root
+if [[ "$(id -u)" == "0" ]]; then
+  LOGDIR=/var/log; LOCKDIR=/var/lock
+else
+  [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" == "1" ]] || fail "Rode como root (sudo)."
+  LOGDIR="${ROOT}/storage/logs"; LOCKDIR="${TMPDIR:-/tmp}"
+fi
+
+if [[ "${1:-}" == "--instalar-cron" ]]; then
+  if [[ "$(id -u)" == "0" ]]; then
+    echo "* * * * * root /bin/bash ${ROOT}/scripts/atualizador.sh >> /var/log/omniflow-atualizador.log 2>&1" > /etc/cron.d/omniflow-atualizador
+    chmod 644 /etc/cron.d/omniflow-atualizador
+    ok "Agente de atualização agendado (/etc/cron.d/omniflow-atualizador)"
+  else
+    line="* * * * * /bin/bash ${ROOT}/scripts/atualizador.sh >> ${LOGDIR}/omniflow-atualizador.log 2>&1"
+    { crontab -l 2>/dev/null | grep -v 'scripts/atualizador.sh' || true; echo "$line"; } | crontab -
+    ok "Agente de atualização agendado no cron do usuário $(id -un)"
+  fi
+  exit 0
+fi
+
+exec 9>"${LOCKDIR}/omniflow-atualizador.lock"
+flock -n 9 || exit 0
+
+REQ="$(run_artisan omniflow:atualizacao --pendente 2>/dev/null | grep '^{' | tail -n 1 || true)"
+[[ -n "$REQ" ]] || exit 0
+
+json() { printf '%s' "$REQ" | grep -o "\"$1\":\"[^\"]*\"" | head -n 1 | cut -d'"' -f4; }
+TARGET="$(json target)"
+SOURCE="$(json source)"
+LOG="${LOGDIR}/omniflow-atualizacao-$(date +%Y%m%d-%H%M%S).log"
+report() { run_artisan omniflow:atualizacao --status="$1" --mensagem="$2" >/dev/null 2>&1 || true; }
+info "$(date '+%F %T') Atualizando: ${TARGET} (${SOURCE:-omniflow}) · log em ${LOG}"
+
+case "$TARGET" in
+  evolution)
+    args=(update)
+    [[ "$SOURCE" == "oficial" ]] && args+=(--source oficial)
+    if bash "${ROOT}/scripts/evolution-go.sh" "${args[@]}" >"$LOG" 2>&1; then
+      run_artisan evolution-go:reconnect >/dev/null 2>&1 || true
+      report done "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION). Os números continuam conectados."
+    else
+      report error "A atualização da Evolution Go falhou. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+      exit 1
+    fi
+    ;;
+  sistema)
+    # O instalar.sh reinicia o site: o resultado é gravado ao final, com a versão nova
+    if bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1; then
+      report done "Sistema atualizado para a versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo 'nova')."
+    else
+      report error "A atualização falhou e nada foi perdido (o backup foi feito antes). Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+      exit 1
+    fi
+    ;;
+  *) report error "Pedido de atualização desconhecido." ;;
+esac
+ok "Concluído"

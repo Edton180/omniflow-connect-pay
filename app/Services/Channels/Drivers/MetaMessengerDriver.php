@@ -101,7 +101,8 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
     {
-        $type = in_array($mediaType, ['image', 'video', 'audio'], true) ? $mediaType : 'file';
+        // Messenger e Instagram não recebem figurinha de terceiros: vai como imagem
+        $type = $mediaType === 'sticker' ? 'image' : (in_array($mediaType, ['image', 'video', 'audio'], true) ? $mediaType : 'file');
         $id = $this->send($channel, $contact, ['attachment' => ['type' => $type, 'payload' => ['url' => $mediaUrl, 'is_reusable' => true]]]);
         if ($caption) {
             $this->send($channel, $contact, ['text' => $caption]);

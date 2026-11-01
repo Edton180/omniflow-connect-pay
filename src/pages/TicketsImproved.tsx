@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
+import { MessageExtras, MessageMenu, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { QuickReplies } from "@/components/tickets/QuickReplies";
 import { TagsManager } from "@/components/contacts/TagsManager";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -45,6 +46,8 @@ export default function TicketsImproved() {
   const [sending, setSending] = useState(false);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<any | null>(null);
+  const caps = useMessageCapabilities(selectedTicket?.id);
   const [forwardDialogOpen, setForwardDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [forwardTarget, setForwardTarget] = useState<"agent" | "queue" | "bot">("agent");
@@ -427,6 +430,7 @@ export default function TicketsImproved() {
             media_url: mediaUrl,
             media_type: mediaType,
             status: 'sending',
+            ...(replyTo ? { payload: { reply_to_message_id: replyTo.id } } : {}),
           },
         ])
         .select()
@@ -448,6 +452,7 @@ export default function TicketsImproved() {
       setMessageText("");
       setMediaUrl(null);
       setMediaType(null);
+      setReplyTo(null);
       // Aguardar 300ms para garantir que dados foram persistidos
       await new Promise(resolve => setTimeout(resolve, 300));
       // Recarregar mensagens para garantir que mídia apareça
@@ -482,7 +487,7 @@ export default function TicketsImproved() {
   const getStatusBadge = (status: string) => {
     const colors: Record<string, string> = {
       open: "bg-green-500",
-      in_progress: "bg-yellow-500",
+      in_progress: "bg-yellow-500 !text-yellow-950",
       pending: "bg-orange-500",
       closed: "bg-gray-500",
     };
@@ -906,6 +911,7 @@ export default function TicketsImproved() {
                         : "bg-primary text-primary-foreground"
                     }`}
                   >
+                    <MessageExtras message={message} all={messages} position="top" />
                     {message.media_url && !message.deleted_at && (
                       <div className="mb-2">
                         {message.media_type === 'image' && (
@@ -947,7 +953,7 @@ export default function TicketsImproved() {
                     )}
                     <p className="text-sm whitespace-pre-wrap wrap-break-word">
                       {message.deleted_at ? (
-                        <span className="italic opacity-60">Mensagem deletada</span>
+                        <span className="italic opacity-60">{messagePayload(message).deleted_scope === "me" ? "Você apagou esta mensagem (só no sistema)" : "Mensagem apagada"}</span>
                       ) : (
                         message.content
                       )}
@@ -982,53 +988,9 @@ export default function TicketsImproved() {
                         </div>
                       )}
                     </div>
-                    {/* Botão de deletar (só aparece no hover para mensagens não deletadas e enviadas por nós) */}
-                    {!message.is_from_contact && !message.deleted_at && message.telegram_message_id && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="absolute -right-12 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={async () => {
-                          try {
-                            const chatId = selectedTicket.contact?.metadata?.telegram_chat_id;
-                            if (!chatId) {
-                              toast({
-                                title: "Erro",
-                                description: "Chat ID não encontrado",
-                                variant: "destructive",
-                              });
-                              return;
-                            }
-
-                            const { error } = await db.functions.invoke("delete-telegram-message", {
-                              body: {
-                                messageId: message.id,
-                                chatId: chatId,
-                                telegramMessageId: message.telegram_message_id,
-                              },
-                            });
-
-                            if (error) throw error;
-
-                            toast({
-                              title: "Mensagem deletada",
-                              description: "A mensagem foi deletada com sucesso",
-                            });
-
-                            loadMessages(selectedTicket.id);
-                          } catch (error: any) {
-                            console.error("Erro ao deletar mensagem:", error);
-                            toast({
-                              title: "Erro",
-                              description: error.message || "Não foi possível deletar a mensagem",
-                              variant: "destructive",
-                            });
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className={`absolute top-1 ${message.is_from_contact ? "-right-7" : "-left-7"}`}>
+                      <MessageMenu message={message} caps={caps} onReply={setReplyTo} onChanged={() => loadMessages(selectedTicket.id)} />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1036,6 +998,12 @@ export default function TicketsImproved() {
 
             {/* Input de Mensagem */}
             <div className="border-t p-4 bg-card">
+              {replyTo && (
+                <div className="mb-2 flex items-center gap-2 rounded-md border-l-4 border-primary bg-muted px-3 py-1 text-sm">
+                  <span className="flex-1 line-clamp-1">Respondendo: {replyTo.content || "[Mídia]"}</span>
+                  <Button type="button" size="icon" variant="ghost" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-3 w-3" /></Button>
+                </div>
+              )}
               {mediaUrl && (
                 <div className="mb-2 p-2 bg-muted rounded-lg flex items-center justify-between">
                   <span className="text-sm">Mídia anexada</span>
@@ -1064,7 +1032,13 @@ export default function TicketsImproved() {
                     onSelectReply={(message) => setMessageText(messageText + message)}
                   />
                 )}
-                <StickerPicker onStickerSelect={(sticker) => setMessageText(messageText + sticker)} />
+                <StickerPicker
+                  onStickerSelect={(sticker) => setMessageText(messageText + sticker)}
+                  ticketId={selectedTicket.id}
+                  tenantId={tenantId}
+                  senderId={user?.id}
+                  onStickerSent={() => loadMessages(selectedTicket.id)}
+                />
                 <AudioRecorder onAudioRecorded={(url) => {
                   setMediaUrl(url);
                   setMediaType("audio");

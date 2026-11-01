@@ -119,7 +119,7 @@ export default function SuperAdminTickets() {
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       open: "bg-green-500",
-      in_progress: "bg-yellow-500",
+      in_progress: "bg-yellow-500 !text-yellow-950",
       pending: "bg-orange-500",
       closed: "bg-gray-500",
     };

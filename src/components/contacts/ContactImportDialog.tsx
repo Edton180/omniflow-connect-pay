@@ -1,4 +1,5 @@
- import { useState } from "react";
+ import { useEffect, useState } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
  import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
  import { Button } from "@/components/ui/button";
  import { Input } from "@/components/ui/input";
@@ -53,15 +54,15 @@
    const [selectedTenantId, setSelectedTenantId] = useState<string>("");
    const [tenants, setTenants] = useState<any[]>([]);
  
-   // Load tenants for super admin
-   const loadTenants = async () => {
-     if (isSuperAdmin) {
-       const { data } = await db.from("tenants").select("id, name").order("name");
-       setTenants(data || []);
-     }
-   };
- 
-   const getTenantId = async (): Promise<string | null> => {
+   const [syncResult, setSyncResult] = useState<{ total: number; created: number; updated: number; errors: string[] } | null>(null);
+
+  // Empresas para o super admin (carrega ao abrir o diálogo)
+  useEffect(() => {
+    if (!open || !isSuperAdmin) return;
+    db.from("tenants").select("id, name").order("name").then(({ data }) => setTenants(data || []));
+  }, [open, isSuperAdmin]);
+
+  const getTenantId = async (): Promise<string | null> => {
      if (isSuperAdmin && selectedTenantId) {
        return selectedTenantId;
      }
@@ -280,65 +281,32 @@
      onOpenChange(false);
    };
  
-   const syncFromChannel = async (channelType: string) => {
-     const tenantId = await getTenantId();
-     if (!tenantId) {
-       toast({ title: "Selecione uma empresa", variant: "destructive" });
-       return;
-     }
- 
-     setSyncing(true);
- 
-     try {
-       // Get channel
-       const { data: channels } = await db
-         .from("channels")
-         .select("*")
-         .eq("tenant_id", tenantId)
-         .eq("type", channelType)
-         .eq("status", "active");
- 
-       if (!channels || channels.length === 0) {
-         toast({
-           title: "Canal não encontrado",
-           description: `Nenhum canal ${channelType} ativo encontrado`,
-           variant: "destructive",
-         });
-         return;
-       }
- 
-       // Get existing contacts from tickets
-       const { data: tickets } = await db
-         .from("tickets")
-         .select("contact_id, contacts(id, name, phone, email, metadata)")
-         .eq("tenant_id", tenantId)
-         .eq("channel", channelType);
- 
-       const uniqueContacts = new Map();
-       tickets?.forEach((ticket: any) => {
-         if (ticket.contacts && !uniqueContacts.has(ticket.contacts.id)) {
-           uniqueContacts.set(ticket.contacts.id, ticket.contacts);
-         }
-       });
- 
-       toast({
-         title: "Sincronização concluída",
-         description: `${uniqueContacts.size} contatos encontrados do ${channelType}`,
-       });
- 
-       onSuccess();
-     } catch (error: any) {
-       toast({
-         title: "Erro na sincronização",
-         description: error.message,
-         variant: "destructive",
-       });
-     } finally {
-       setSyncing(false);
-     }
-   };
- 
-   const downloadTemplate = () => {
+   const syncFromChannel = async () => {
+    const tenantId = await getTenantId();
+    if (!tenantId) {
+      toast({ title: "Selecione uma empresa", variant: "destructive" });
+      return;
+    }
+
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const { data, error } = await db.functions.invoke("contacts-sync", { body: { tenant_id: tenantId } });
+      if (error) throw error;
+      setSyncResult(data);
+      toast({
+        title: "Sincronização concluída",
+        description: `${data.created} novos, ${data.updated} atualizados de ${data.total} contatos do WhatsApp`,
+      });
+      onSuccess();
+    } catch (error: any) {
+      toast({ title: "Erro na sincronização", description: error.message, variant: "destructive" });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const downloadTemplate = () => {
      const template = `nome,telefone,email,tags
  João Silva,+5511999999999,joao@email.com,cliente;vip
  Maria Santos,+5521988888888,maria@email.com,lead
@@ -371,17 +339,16 @@
          {isSuperAdmin && (
            <div className="mb-4">
              <Label>Empresa</Label>
-             <select
-               className="w-full p-2 border rounded-md mt-1"
-               value={selectedTenantId}
-               onChange={(e) => setSelectedTenantId(e.target.value)}
-               onFocus={loadTenants}
-             >
-               <option value="">Selecione uma empresa</option>
-               {tenants.map((t) => (
-                 <option key={t.id} value={t.id}>{t.name}</option>
-               ))}
-             </select>
+             <Select value={selectedTenantId} onValueChange={setSelectedTenantId}>
+              <SelectTrigger className="mt-1">
+                <SelectValue placeholder="Selecione uma empresa" />
+              </SelectTrigger>
+              <SelectContent>
+                {tenants.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
            </div>
          )}
  
@@ -490,69 +457,43 @@
            </TabsContent>
  
            <TabsContent value="sync" className="flex-1 overflow-auto space-y-4 mt-4">
-             <Alert>
-               <AlertCircle className="h-4 w-4" />
-               <AlertDescription>
-                 Sincronize contatos dos canais ativos. Serão importados contatos que já tiveram conversas.
-               </AlertDescription>
-             </Alert>
- 
-             <div className="grid gap-3 md:grid-cols-2">
-               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => syncFromChannel('whatsapp')}>
-                 <CardHeader className="pb-2">
-                   <CardTitle className="flex items-center gap-2 text-base">
-                     <MessageSquare className="h-5 w-5 text-green-500" />
-                     WhatsApp
-                   </CardTitle>
-                 </CardHeader>
-                 <CardContent>
-                   <CardDescription>Sincronizar contatos do WhatsApp</CardDescription>
-                 </CardContent>
-               </Card>
- 
-               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => syncFromChannel('telegram')}>
-                 <CardHeader className="pb-2">
-                   <CardTitle className="flex items-center gap-2 text-base">
-                     <MessageSquare className="h-5 w-5 text-blue-500" />
-                     Telegram
-                   </CardTitle>
-                 </CardHeader>
-                 <CardContent>
-                   <CardDescription>Sincronizar contatos do Telegram</CardDescription>
-                 </CardContent>
-               </Card>
- 
-               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => syncFromChannel('instagram')}>
-                 <CardHeader className="pb-2">
-                   <CardTitle className="flex items-center gap-2 text-base">
-                     <MessageSquare className="h-5 w-5 text-pink-500" />
-                     Instagram
-                   </CardTitle>
-                 </CardHeader>
-                 <CardContent>
-                   <CardDescription>Sincronizar contatos do Instagram</CardDescription>
-                 </CardContent>
-               </Card>
- 
-               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => syncFromChannel('facebook')}>
-                 <CardHeader className="pb-2">
-                   <CardTitle className="flex items-center gap-2 text-base">
-                     <MessageSquare className="h-5 w-5 text-blue-600" />
-                     Facebook
-                   </CardTitle>
-                 </CardHeader>
-                 <CardContent>
-                   <CardDescription>Sincronizar contatos do Facebook</CardDescription>
-                 </CardContent>
-               </Card>
-             </div>
- 
-             {syncing && (
-               <div className="flex items-center justify-center py-4">
-                 <Loader2 className="h-6 w-6 animate-spin mr-2" />
-                 <span>Sincronizando...</span>
-               </div>
-             )}
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Traz a agenda dos números de WhatsApp conectados (Evolution Go e Z-API) para os contatos da empresa.
+                Contatos novos são criados e os que estão sem nome recebem o nome da agenda. Telegram, Instagram,
+                Facebook e WhatsApp oficial não liberam a agenda pela API: nesses canais o contato entra sozinho na
+                primeira mensagem.
+              </AlertDescription>
+            </Alert>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageSquare className="h-5 w-5 text-green-500" />
+                  WhatsApp (Evolution Go / Z-API)
+                </CardTitle>
+                <CardDescription>Sincroniza todos os números conectados da empresa</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={syncFromChannel} disabled={syncing} className="w-full sm:w-auto">
+                  {syncing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                  {syncing ? "Sincronizando..." : "Sincronizar contatos agora"}
+                </Button>
+              </CardContent>
+            </Card>
+
+            {syncResult && (
+              <Alert>
+                <CheckCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {syncResult.total} contatos lidos: {syncResult.created} novos e {syncResult.updated} atualizados.
+                  {syncResult.errors?.length > 0 && (
+                    <span className="block mt-1 text-destructive">{syncResult.errors.join(" ")}</span>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
            </TabsContent>
          </Tabs>
  

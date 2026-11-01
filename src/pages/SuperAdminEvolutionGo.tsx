@@ -15,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { BadgeCheck, CircleAlert, ExternalLink, Loader2, RefreshCw, Rocket, Server, ShieldCheck, Smartphone, Terminal } from "lucide-react";
 import { connectionLabel, evolutionGo, type EvolutionGoServerInfo } from "@/components/channels/evolution-go/evolutionGo";
+import { db } from "@/lib/db";
+import type { AgentStatus } from "@/pages/SystemUpdate";
 
 const provisioningText: Record<string, string> = {
   connected: "Canal padrão conectado",
@@ -91,6 +93,33 @@ export default function SuperAdminEvolutionGo() {
     }
   };
 
+  // Atualização da Evolution Go pelo agente do servidor
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const loadAgent = useCallback(async () => {
+    const { data } = await db.functions.invoke("system-update", { body: { action: "status" } });
+    if (data?.agent) setAgent(data.agent as AgentStatus);
+  }, []);
+  useEffect(() => { loadAgent(); }, [loadAgent]);
+  const evoJob = agent?.job?.target === "evolution" ? agent.job : null;
+  const evoRunning = evoJob?.state === "pending" || evoJob?.state === "running";
+  useEffect(() => {
+    if (!evoRunning) return;
+    const t = setInterval(() => { loadAgent(); load(); }, 5000);
+    return () => clearInterval(t);
+  }, [evoRunning, loadAgent, load]);
+
+  const updateEvolution = async (source: "omniflow" | "oficial") => {
+    setBusy("update-" + source);
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source } });
+    setBusy(null);
+    if (error || data?.success === false) {
+      toast({ title: "Não foi possível pedir a atualização", description: error?.message || data?.error, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Atualização pedida", description: "O servidor começa em até 1 minuto. Os números continuam conectados." });
+    if (data?.agent) setAgent(data.agent);
+  };
+
   const licenseActive = info?.license?.status === "active";
 
   return (
@@ -106,6 +135,11 @@ export default function SuperAdminEvolutionGo() {
           <div className="flex gap-2">
             <Button variant="outline" onClick={load} disabled={loading}>
               <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Atualizar
+            </Button>
+            <Button variant="outline" asChild disabled={!info?.online}>
+              <a href="/evolution-go/painel" target="_blank" rel="noopener">
+                <ExternalLink className="mr-2 h-4 w-4" /> Abrir painel da Evolution Go
+              </a>
             </Button>
             <Button onClick={provision} disabled={!!busy || !info?.enabled}>
               {busy === "provision" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />} Provisionar agora
@@ -221,6 +255,39 @@ export default function SuperAdminEvolutionGo() {
                 )}
               </TableBody>
             </Table>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Atualizar a Evolution Go</CardTitle>
+            <CardDescription>
+              Versão fixada no OmniFlow: {info?.pinned_version || "-"}. A sessão dos números é mantida: não precisa ler o QR Code de novo.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => updateEvolution("omniflow")} disabled={!!busy || evoRunning}>
+                {busy === "update-omniflow" || evoRunning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                Atualizar (versão testada com o OmniFlow)
+              </Button>
+              <Button variant="outline" onClick={() => updateEvolution("oficial")} disabled={!!busy || evoRunning}>
+                Atualizar para a última versão oficial
+              </Button>
+            </div>
+            {evoJob && (
+              <Alert variant={evoJob.state === "error" ? "destructive" : "default"}>
+                {evoJob.state === "error" ? <CircleAlert className="h-4 w-4" /> : evoJob.state === "done" ? <BadgeCheck className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+                <AlertTitle>{evoJob.state === "done" ? "Atualizada" : evoJob.state === "error" ? "A atualização falhou" : "Atualizando…"}</AlertTitle>
+                <AlertDescription>{evoJob.message}</AlertDescription>
+              </Alert>
+            )}
+            {agent && !agent.agent_online && (
+              <p className="text-xs text-muted-foreground">
+                O agente de atualização do servidor ainda não respondeu. Rode uma vez no servidor:{" "}
+                <code className="font-mono break-all">{agent.agent_install}</code>
+              </p>
+            )}
           </CardContent>
         </Card>
 
