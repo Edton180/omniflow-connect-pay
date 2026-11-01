@@ -685,7 +685,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                               },
                             })
                           }
-                          placeholder="https://... ou URL do Supabase Storage"
+                          placeholder="https://... ou link público do arquivo"
                         />
                         <Label>Tipo de Mídia</Label>
                         <Select

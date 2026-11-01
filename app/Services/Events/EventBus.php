@@ -100,7 +100,7 @@ class EventBus
         try {
             $res = Http::timeout(10)->withHeaders($headers)->withBody($json, 'application/json')->post($url);
 
-            return ['ok' => $res->successful(), 'status' => $res->status(), 'error' => $res->successful() ? null : mb_substr($res->body(), 0, 500)];
+            return ['ok' => $res->successful(), 'status' => $res->status(), 'error' => $res->successful() ? null : mb_substr($res->body(), 0, 500), 'body' => mb_substr($res->body(), 0, 4000)];
         } catch (\Throwable $e) {
             return ['ok' => false, 'status' => null, 'error' => mb_substr($e->getMessage(), 0, 500)];
         }

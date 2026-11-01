@@ -332,7 +332,7 @@ export const useAuth = () => {
         // Ignore localStorage errors
       }
       
-      // Sign out from Supabase
+      // Encerra a sessão no servidor
       await db.auth.signOut();
       
       // Small delay to ensure state is cleared

@@ -134,7 +134,7 @@ export default function ChatbotSettings() {
         transfer_message: settingsRes.data.transfer_message || "",
         welcome_message: settingsRes.data.welcome_message || "",
         enabled_channels: settingsRes.data.enabled_channels as string[] || [],
-        ai_provider: (settingsRes.data.ai_provider && settingsRes.data.ai_provider !== "lovable" ? settingsRes.data.ai_provider : "openai")
+        ai_provider: (settingsRes.data.ai_provider || "openai")
       });
     }
 

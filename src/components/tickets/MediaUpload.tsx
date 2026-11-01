@@ -38,7 +38,7 @@ export function MediaUpload({ onMediaSelect }: MediaUploadProps) {
       const fileName = `${Math.random()}.${fileExt}`;
       const filePath = `${fileName}`;
 
-      // Upload para Supabase Storage
+      // Envio para o armazenamento de arquivos do OmniFlow
       const { error: uploadError } = await db.storage
         .from('ticket-media')
         .upload(filePath, file);

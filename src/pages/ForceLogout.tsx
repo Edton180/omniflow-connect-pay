@@ -11,11 +11,11 @@ const ForceLogout = () => {
       console.log('🔴 Force logout initiated...');
       
       try {
-        // Fazer logout do Supabase
+        // Encerra a sessão no servidor
         await db.auth.signOut();
-        console.log('✅ Supabase signOut complete');
+        console.log('✅ Sessão encerrada');
       } catch (error) {
-        console.log('⚠️ Supabase signOut error (expected if no session):', error);
+        console.log('⚠️ Erro ao encerrar a sessão (normal se já não havia sessão):', error);
       }
       
       try {
