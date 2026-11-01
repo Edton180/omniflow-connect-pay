@@ -39,6 +39,7 @@ class FunctionsController extends Controller
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
         'message-action' => Functions\MessageAction::class,
+        'dashboard-stats' => Functions\DashboardStats::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,

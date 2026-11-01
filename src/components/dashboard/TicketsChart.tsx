@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { db } from "@/lib/db";
+import { fetchDashboardStats, weekday } from "@/hooks/useDashboardStats";
 import { BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -18,57 +18,9 @@ export const TicketsChart = () => {
 
   const loadChartData = async () => {
     try {
-      const tenantFilter = effectiveTenantId;
-
-      if (!tenantFilter && !isSuperAdmin) {
-        setLoading(false);
-        return;
-      }
-
-      // Get tickets from last 7 days
-      const last7Days = Array.from({ length: 7 }, (_, i) => {
-        const date = new Date();
-        date.setDate(date.getDate() - (6 - i));
-        return date;
-      });
-
-      const data = await Promise.all(
-        last7Days.map(async (date) => {
-          const startOfDay = new Date(date);
-          startOfDay.setHours(0, 0, 0, 0);
-          const endOfDay = new Date(date);
-          endOfDay.setHours(23, 59, 59, 999);
-
-          let openQ = db
-            .from("tickets")
-            .select("*", { count: "exact", head: true })
-            .gte("created_at", startOfDay.toISOString())
-            .lte("created_at", endOfDay.toISOString())
-            .eq("status", "open");
-          if (tenantFilter) openQ = openQ.eq("tenant_id", tenantFilter);
-          const { count: openCount } = await openQ;
-
-          let closedQ = db
-            .from("tickets")
-            .select("*", { count: "exact", head: true })
-            .gte("closed_at", startOfDay.toISOString())
-            .lte("closed_at", endOfDay.toISOString())
-            .eq("status", "closed");
-          if (tenantFilter) closedQ = closedQ.eq("tenant_id", tenantFilter);
-          const { count: closedCount } = await closedQ;
-
-          return {
-            name: date.toLocaleDateString("pt-BR", { weekday: "short" }),
-            Abertos: openCount || 0,
-            Fechados: closedCount || 0,
-          };
-        })
-      );
-
-      setChartData(data);
-    } catch (error) {
-      console.error("Error loading chart data:", error);
-      setChartData([]);
+      if (!effectiveTenantId && !isSuperAdmin) return;
+      const s = await fetchDashboardStats(effectiveTenantId || null);
+      setChartData((s?.trend || []).map((d) => ({ name: weekday(d.date), Abertos: d.opened, Fechados: d.closed })));
     } finally {
       setLoading(false);
     }

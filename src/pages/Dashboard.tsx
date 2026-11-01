@@ -15,7 +15,7 @@ import { DashboardStats } from "@/components/dashboard/DashboardStats";
 import { TicketsChart } from "@/components/dashboard/TicketsChart";
 import { ChannelStats } from "@/components/dashboard/ChannelStats";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { db } from "@/lib/db";
+import { fetchDashboardStats, weekday } from "@/hooks/useDashboardStats";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
@@ -47,63 +47,24 @@ const Dashboard = () => {
     }
   }, [session, effectiveTenantId]);
 
-  const loadExtraData = async () => {
-    try {
-      const tid = effectiveTenantId;
-      if (!tid) return;
-
-      // Today messages
-      const todayStart = new Date(); todayStart.setHours(0,0,0,0);
-      const { count: msgCount } = await db.from("messages").select("id", { count: "exact", head: true })
-        .eq("tickets.tenant_id", tid).gte("created_at", todayStart.toISOString());
-
-      // Pending tickets
-      const { count: pendingCount } = await (db.from("tickets").select("*", { count: "exact", head: true }) as any)
-        .eq("tenant_id", tid).eq("status", "pending");
-
-      // Avg satisfaction
-      const { data: evals } = await db.from("evaluations").select("score").eq("tenant_id", tid).limit(50);
-      const avgSat = evals && evals.length > 0
-        ? Math.round((evals.reduce((s, e) => s + e.score, 0) / evals.length) * 10) / 10
-        : 0;
-
-      // Scheduled broadcasts
-      const { count: bcCount } = await db.from("broadcast_campaigns").select("*", { count: "exact", head: true })
-        .eq("tenant_id", tid).eq("status", "scheduled");
-
-      setExtraStats({
-        todayMessages: msgCount || 0,
-        avgSatisfaction: avgSat,
-        pendingTickets: pendingCount || 0,
-        scheduledBroadcasts: bcCount || 0,
-      });
-
-      // Messages trend (7 days)
-      const days = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d;
-      });
-      const trend = await Promise.all(days.map(async (date) => {
-        const start = new Date(date); start.setHours(0,0,0,0);
-        const end = new Date(date); end.setHours(23,59,59,999);
-        const { count } = await db.from("messages").select("id", { count: "exact", head: true })
-          .eq("tickets.tenant_id", tid).gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
-        return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), mensagens: count || 0 };
-      }));
-      setMessagesTrend(trend);
-
-      // Channel distribution
-      const { data: channels } = await db.from("channels").select("type, status").eq("tenant_id", tid);
-      if (channels) {
-        const typeMap: Record<string, number> = {};
-        channels.forEach(c => { typeMap[c.type] = (typeMap[c.type] || 0) + 1; });
-        setChannelDistribution(Object.entries(typeMap).map(([name, value]) => ({ name, value })));
-      }
-    } catch (e) { console.error("Error loading extra data:", e); }
+  const loadExtraData = async (force = false) => {
+    const tid = effectiveTenantId;
+    if (!tid) return;
+    const s = await fetchDashboardStats(tid, force);
+    if (!s) return;
+    setExtraStats({
+      todayMessages: s.counts.messages_today || 0,
+      avgSatisfaction: s.counts.avg_satisfaction || 0,
+      pendingTickets: s.counts.tickets_pending || 0,
+      scheduledBroadcasts: s.counts.broadcasts_scheduled || 0,
+    });
+    setMessagesTrend(s.trend.map((d) => ({ name: weekday(d.date), mensagens: d.messages })));
+    setChannelDistribution(s.channels_by_type);
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await loadExtraData();
+    await loadExtraData(true);
     setRefreshing(false);
   };
 

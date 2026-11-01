@@ -27,7 +27,7 @@ interface Invoice {
 export default function ManualPaymentProof() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const invoiceId = searchParams.get('invoice_id');
+  const invoiceId = searchParams.get('invoice_id') || searchParams.get('invoice');
   
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);

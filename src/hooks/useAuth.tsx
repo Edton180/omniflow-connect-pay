@@ -15,6 +15,29 @@ export interface UserProfile {
   phone: string | null;
 }
 
+/**
+ * Perfil e papéis são lidos uma vez e compartilhados por todas as telas/componentes
+ * que usam useAuth ao mesmo tempo (antes cada um fazia as suas consultas).
+ */
+const profileShared = new Map<string, { at: number; p: Promise<{ profileData: any; rolesData: any[] }> }>();
+export const invalidateProfileCache = () => profileShared.clear();
+const loadProfileShared = (userId: string, force = false) => {
+  const hit = profileShared.get(userId);
+  if (!force && hit && Date.now() - hit.at < 10000) return hit.p;
+  const p = (async () => {
+    const [{ data: profileData, error: profileError }, { data: rolesData, error: rolesError }] = await Promise.all([
+      db.from('profiles').select('*').eq('id', userId).maybeSingle(),
+      db.from('user_roles').select('role, tenant_id').eq('user_id', userId),
+    ]);
+    if (profileError) logger.warn('Error fetching profile (non-fatal):', profileError);
+    if (rolesError) logger.warn('Error fetching roles (non-fatal):', rolesError);
+    return { profileData, rolesData: rolesData || [] };
+  })();
+  p.catch(() => profileShared.delete(userId));
+  profileShared.set(userId, { at: Date.now(), p });
+  return p;
+};
+
 // Session persistence key
 const SESSION_CACHE_KEY = 'omniflow_session_cache';
 
@@ -55,24 +78,7 @@ export const useAuth = () => {
     lastFetchRef.current = now;
 
     try {
-      const { data: profileData, error: profileError } = await db
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (profileError) {
-        logger.warn('Error fetching profile (non-fatal):', profileError);
-      }
-
-      const { data: rolesData, error: rolesError } = await db
-        .from('user_roles')
-        .select('role, tenant_id')
-        .eq('user_id', userId);
-
-      if (rolesError) {
-        logger.warn('Error fetching roles (non-fatal):', rolesError);
-      }
+      const { profileData, rolesData } = await loadProfileShared(userId, retryCount > 0);
 
       if (mountedRef.current) {
         setProfile(profileData || null);
@@ -399,6 +405,7 @@ export const useAuth = () => {
 
   const refetchProfile = useCallback(() => {
     if (user) {
+      invalidateProfileCache();
       return fetchProfile(user.id);
     }
     return Promise.resolve();

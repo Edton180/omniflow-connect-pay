@@ -320,6 +320,8 @@ const authEvents = (() => {
     listeners,
     emit(event: AuthEvent, session: AuthSession | null) {
       current = session;
+      sessionCache.at = Date.now();
+      sessionCache.value = true;
       listeners.forEach((l) => {
         try {
           l(event, session);
@@ -340,14 +342,30 @@ const authEvents = (() => {
   };
 })();
 
+const sessionCache: { at: number; value: boolean; pending: Promise<{ data: { session: AuthSession | null }; error: DbError | null }> | null } = { at: 0, value: false, pending: null };
+
 const authResult = (data: any, error: DbError | null) => ({ data, error });
 
 const auth = {
+  /**
+   * Sessão atual. Várias telas pedem ao mesmo tempo ao abrir: as chamadas simultâneas
+   * viram uma só e o resultado vale por alguns segundos (login/logout limpam na hora).
+   */
   async getSession(): Promise<{ data: { session: AuthSession | null }; error: DbError | null }> {
-    const { ok, status, json } = await request("/auth/session");
-    if (!ok) return { data: { session: null }, error: toError(status, json) };
-    authEvents.current = json?.session ?? null;
-    return { data: { session: json?.session ?? null }, error: null };
+    const now = Date.now();
+    if (sessionCache.pending) return sessionCache.pending;
+    if (sessionCache.value && now - sessionCache.at < 15000 && authEvents.current !== undefined) {
+      return { data: { session: authEvents.current ?? null }, error: null };
+    }
+    sessionCache.pending = (async () => {
+      const { ok, status, json } = await request("/auth/session");
+      if (!ok) return { data: { session: null }, error: toError(status, json) };
+      authEvents.current = json?.session ?? null;
+      sessionCache.value = true;
+      sessionCache.at = Date.now();
+      return { data: { session: json?.session ?? null }, error: null };
+    })().finally(() => { sessionCache.pending = null; });
+    return sessionCache.pending;
   },
 
   async getUser(): Promise<{ data: { user: AuthUser | null }; error: DbError | null }> {

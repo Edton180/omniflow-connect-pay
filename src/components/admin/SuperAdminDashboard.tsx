@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { db } from "@/lib/db";
+import { fetchDashboardStats, weekday } from "@/hooks/useDashboardStats";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ServerInfoPanel } from "./ServerInfoPanel";
 import { useToast } from "@/hooks/use-toast";
@@ -43,81 +44,32 @@ export const SuperAdminDashboard = () => {
 
   useEffect(() => { fetchStats(); checkHealth(); loadCharts(); }, []);
 
-  const fetchStats = async () => {
+  const fetchStats = async (force = false) => {
     try {
       setLoading(true);
-      const [
-        tenantsR, usersR, ticketsR, messagesR, paymentsR, invoicesR,
-        channelsR, weekMsgR, resolvedR, contactsR, leadsR, productsR,
-        serviceOrdersR, activeTenantsR,
-      ] = await Promise.all([
-        db.from('tenants').select('*', { count: 'exact', head: true }),
-        db.from('profiles').select('*', { count: 'exact', head: true }),
-        db.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'open'),
-        db.from('messages').select('*', { count: 'exact', head: true })
-          .gte('created_at', new Date(new Date().setHours(0,0,0,0)).toISOString()),
-        db.from('payments').select('amount').eq('status', 'completed'),
-        db.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        db.from('channels').select('*', { count: 'exact', head: true }),
-        db.from('messages').select('*', { count: 'exact', head: true })
-          .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()),
-        db.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'closed'),
-        db.from('contacts').select('*', { count: 'exact', head: true }),
-        db.from('crm_leads').select('*', { count: 'exact', head: true }),
-        db.from('products').select('*', { count: 'exact', head: true }),
-        db.from('service_orders').select('*', { count: 'exact', head: true }),
-        db.from('tenants').select('*', { count: 'exact', head: true }).eq('is_active', true),
-      ]);
-      const activeChR = await db.from('channels').select('*', { count: 'exact', head: true }).eq('status', 'active');
-      const totalRevenue = paymentsR.data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
+      const s = await fetchDashboardStats(null, force);
+      if (!s) return;
+      const c = s.counts;
       setStats({
-        totalTenants: tenantsR.count || 0, totalUsers: usersR.count || 0,
-        activeTickets: ticketsR.count || 0, todayMessages: messagesR.count || 0,
-        totalRevenue, pendingInvoices: invoicesR.count || 0,
-        totalChannels: channelsR.count || 0, activeChannels: activeChR.count || 0,
-        weekMessages: weekMsgR.count || 0, resolvedTickets: resolvedR.count || 0,
-        totalContacts: contactsR.count || 0, totalLeads: leadsR.count || 0,
-        totalProducts: productsR.count || 0, totalServiceOrders: serviceOrdersR.count || 0,
-        activeTenants: activeTenantsR.count || 0,
+        totalTenants: c.tenants || 0, totalUsers: c.users || 0,
+        activeTickets: c.tickets_open || 0, todayMessages: c.messages_today || 0,
+        totalRevenue: c.revenue_total || 0, pendingInvoices: c.invoices_pending || 0,
+        totalChannels: c.channels || 0, activeChannels: c.channels_active || 0,
+        weekMessages: c.messages_week || 0, resolvedTickets: c.tickets_closed || 0,
+        totalContacts: c.contacts || 0, totalLeads: c.leads || 0,
+        totalProducts: c.products || 0, totalServiceOrders: c.service_orders || 0,
+        activeTenants: c.tenants_active || 0,
       });
     } catch (e) { console.error('Error fetching stats:', e); }
     finally { setLoading(false); }
   };
 
-  const loadCharts = async () => {
-    try {
-      // Revenue trend (last 7 days)
-      const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
-      const rTrend = await Promise.all(days.map(async (date) => {
-        const s = new Date(date); s.setHours(0,0,0,0);
-        const e = new Date(date); e.setHours(23,59,59,999);
-        const { data } = await db.from('payments').select('amount').eq('status', 'completed')
-          .gte('created_at', s.toISOString()).lte('created_at', e.toISOString());
-        const total = data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
-        return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), receita: total };
-      }));
-      setRevenueTrend(rTrend);
-
-      // Tickets trend (7 days)
-      const tTrend = await Promise.all(days.map(async (date) => {
-        const s = new Date(date); s.setHours(0,0,0,0);
-        const e = new Date(date); e.setHours(23,59,59,999);
-        const { count: opened } = await db.from('tickets').select('*', { count: 'exact', head: true })
-          .gte('created_at', s.toISOString()).lte('created_at', e.toISOString());
-        const { count: closed } = await db.from('tickets').select('*', { count: 'exact', head: true })
-          .gte('closed_at', s.toISOString()).lte('closed_at', e.toISOString()).eq('status', 'closed');
-        return { name: date.toLocaleDateString("pt-BR", { weekday: "short" }), abertos: opened || 0, fechados: closed || 0 };
-      }));
-      setTicketsTrend(tTrend);
-
-      // Channel distribution
-      const { data: channels } = await db.from('channels').select('type');
-      if (channels) {
-        const m: Record<string, number> = {};
-        channels.forEach(c => { m[c.type] = (m[c.type] || 0) + 1; });
-        setChannelDist(Object.entries(m).map(([name, value]) => ({ name, value })));
-      }
-    } catch (e) { console.error('Chart error:', e); }
+  const loadCharts = async (force = false) => {
+    const s = await fetchDashboardStats(null, force);
+    if (!s) return;
+    setRevenueTrend(s.trend.map((d) => ({ name: weekday(d.date), receita: d.revenue })));
+    setTicketsTrend(s.trend.map((d) => ({ name: weekday(d.date), abertos: d.opened, fechados: d.closed })));
+    setChannelDist(s.channels_by_type);
   };
 
   const checkHealth = async () => {
@@ -130,7 +82,7 @@ export const SuperAdminDashboard = () => {
 
   const refreshData = async () => {
     setRefreshing(true);
-    await Promise.all([fetchStats(), checkHealth(), loadCharts()]);
+    await Promise.all([fetchStats(true), checkHealth(), loadCharts(true)]);
     setRefreshing(false);
     toast({ title: "Dados atualizados" });
   };
