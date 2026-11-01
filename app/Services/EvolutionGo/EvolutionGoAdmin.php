@@ -1,0 +1,182 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\EvolutionGo;
+
+use App\Services\Channels\ChannelException;
+
+/**
+ * Funções de gestão da Evolution Go (ver docs/evolution-go/oficial/swagger.yaml):
+ * /user/*, /chat/*, /label/*, /unlabel/*, /group/*.
+ */
+trait EvolutionGoAdmin
+{
+    public function adminActions(array $channel): array
+    {
+        return [
+            'check_number', 'contact_photo', 'contact_info', 'block', 'unblock', 'blocklist',
+            'archive', 'unarchive', 'pin', 'unpin', 'mute', 'unmute',
+            'labels', 'label_add', 'label_remove', 'label_edit',
+            'groups', 'group_info', 'group_create', 'group_participants', 'group_update', 'group_invite', 'group_leave',
+            'profile', 'profile_update',
+        ];
+    }
+
+    public function admin(array $channel, string $action, array $args = [], ?array $contact = null): array
+    {
+        $client = $this->clientFor($channel);
+        $token = $this->token($channel);
+        $call = fn (string $method, string $path, array $payload = []) => $client->request($token, $method, $path, $payload);
+        $jid = function () use ($contact, $args): string {
+            if (! empty($args['group_id'])) {
+                return self::groupJid((string) $args['group_id']);
+            }
+            if (! $contact) {
+                throw new ChannelException('Informe o contato.');
+            }
+            $meta = is_array($contact['metadata'] ?? null) ? $contact['metadata'] : [];
+            foreach (['whatsapp_jid', 'group_jid'] as $k) {
+                if (! empty($meta[$k]) && str_contains((string) $meta[$k], '@')) {
+                    return (string) $meta[$k];
+                }
+            }
+
+            return $this->recipient($contact).'@s.whatsapp.net';
+        };
+        $number = fn () => ! empty($args['phone']) ? self::digits((string) $args['phone']) : explode('@', $jid())[0];
+        $phones = fn () => array_values(array_filter(array_map(fn ($p) => self::digits((string) $p), (array) ($args['phones'] ?? []))));
+
+        switch ($action) {
+            case 'check_number':
+                $res = $client->checkNumbers($token, [$number()]);
+                $row = ($res['Users'] ?? $res)[0] ?? [];
+
+                return ['exists' => (bool) ($row['IsInWhatsapp'] ?? $row['isInWhatsapp'] ?? $row['exists'] ?? false), 'phone' => $number(), 'jid' => $row['JID'] ?? $row['jid'] ?? null];
+            case 'contact_photo':
+                return ['url' => $client->avatarUrl($token, $number())];
+            case 'contact_info':
+                $users = $call('post', '/user/info', ['number' => [$number()]])['data']['Users'] ?? [];
+                $u = is_array($users) ? (array) (reset($users) ?: []) : [];
+
+                return ['status' => $u['Status'] ?? null, 'verified_name' => $u['VerifiedName']['Details']['VerifiedName'] ?? null, 'business' => ! empty($u['VerifiedName'])];
+            case 'block':
+            case 'unblock':
+                $call('post', '/user/'.$action, ['number' => $number()]);
+
+                return ['ok' => true];
+            case 'blocklist':
+                $data = $call('get', '/user/blocklist')['data'] ?? [];
+                $list = $data['JIDs'] ?? $data['jids'] ?? (array_is_list((array) $data) ? $data : []);
+
+                return ['items' => array_values(array_map(fn ($j) => explode('@', (string) (is_array($j) ? ($j['JID'] ?? '') : $j))[0], (array) $list))];
+            case 'archive':
+            case 'unarchive':
+            case 'pin':
+            case 'unpin':
+            case 'mute':
+            case 'unmute':
+                $call('post', '/chat/'.$action, ['chat' => $jid()]);
+
+                return ['ok' => true];
+            case 'labels':
+                $data = $call('get', '/label/list')['data'] ?? [];
+
+                return ['items' => array_values(array_map(fn ($l) => [
+                    'id' => (string) ($l['LabelID'] ?? $l['labelId'] ?? $l['id'] ?? $l['ID'] ?? ''),
+                    'name' => (string) ($l['Name'] ?? $l['name'] ?? ''),
+                    'color' => $l['Color'] ?? $l['color'] ?? null,
+                ], (array) $data))];
+            case 'label_add':
+            case 'label_remove':
+                $call('post', $action === 'label_add' ? '/label/chat' : '/unlabel/chat', ['jid' => $jid(), 'labelId' => (string) ($args['label_id'] ?? '')]);
+
+                return ['ok' => true];
+            case 'label_edit':
+                $call('post', '/label/edit', ['labelId' => (string) ($args['label_id'] ?? ''), 'name' => (string) ($args['name'] ?? ''), 'color' => (int) ($args['color'] ?? 0), 'deleted' => (bool) ($args['deleted'] ?? false)]);
+
+                return ['ok' => true];
+            case 'groups':
+                $data = $call('get', '/group/myall')['data'] ?? [];
+
+                return ['items' => array_values(array_map(fn ($g) => [
+                    'id' => (string) ($g['JID'] ?? $g['jid'] ?? ''),
+                    'name' => (string) ($g['GroupName']['Name'] ?? $g['Name'] ?? $g['name'] ?? ''),
+                    'participants' => count((array) ($g['Participants'] ?? [])),
+                ], (array) $data))];
+            case 'group_info':
+                $g = $call('post', '/group/info', ['groupJid' => $jid()])['data'] ?? [];
+
+                return [
+                    'id' => (string) ($g['JID'] ?? $jid()),
+                    'name' => $g['GroupName']['Name'] ?? $g['Name'] ?? null,
+                    'description' => $g['GroupTopic']['Topic'] ?? $g['Topic'] ?? null,
+                    'owner' => isset($g['OwnerJID']) ? explode('@', (string) $g['OwnerJID'])[0] : null,
+                    'participants' => array_values(array_map(fn ($p) => [
+                        'phone' => explode('@', (string) ($p['PhoneNumber'] ?? $p['JID'] ?? ''))[0],
+                        'admin' => (bool) ($p['IsAdmin'] ?? false) || (bool) ($p['IsSuperAdmin'] ?? false),
+                    ], (array) ($g['Participants'] ?? []))),
+                    'invite_link' => null,
+                ];
+            case 'group_create':
+                $g = $call('post', '/group/create', ['groupName' => (string) ($args['name'] ?? ''), 'participants' => $phones()])['data'] ?? [];
+
+                return ['id' => (string) ($g['JID'] ?? $g['jid'] ?? '')];
+            case 'group_participants':
+                $op = (string) ($args['op'] ?? '');
+                if (! in_array($op, ['add', 'remove', 'promote', 'demote'], true)) {
+                    throw new ChannelException('Operação inválida.');
+                }
+                $call('post', '/group/participant', ['groupJid' => $jid(), 'action' => $op, 'participants' => $phones()]);
+
+                return ['ok' => true];
+            case 'group_update':
+                if (isset($args['name']) && $args['name'] !== '') {
+                    $call('post', '/group/name', ['groupJid' => $jid(), 'name' => (string) $args['name']]);
+                }
+                if (isset($args['description'])) {
+                    $call('post', '/group/description', ['groupJid' => $jid(), 'description' => (string) $args['description']]);
+                }
+                if (! empty($args['photo'])) {
+                    $call('post', '/group/photo', ['groupJid' => $jid(), 'image' => (string) $args['photo']]);
+                }
+
+                return ['ok' => true];
+            case 'group_invite':
+                $d = $call('post', '/group/invitelink', ['groupJid' => $jid(), 'reset' => (bool) ($args['reset'] ?? false)])['data'] ?? [];
+
+                return ['link' => is_string($d) ? $d : ($d['link'] ?? $d['InviteLink'] ?? $d['inviteLink'] ?? null)];
+            case 'group_leave':
+                $call('post', '/group/leave', ['groupJid' => $jid()]);
+
+                return ['ok' => true];
+            case 'profile':
+                $fresh = $this->refreshStatus($channel);
+                $cfg = is_array($fresh['config'] ?? null) ? $fresh['config'] : (array) ($channel['config'] ?? []);
+                $phone = self::digits((string) ($cfg['phone'] ?? $cfg['number'] ?? ''));
+
+                return ['name' => $cfg['profile_name'] ?? null, 'status' => null, 'phone' => $phone ?: null, 'photo' => $phone ? $client->avatarUrl($token, $phone) : null, 'business' => null];
+            case 'profile_update':
+                if (! empty($args['name'])) {
+                    $call('post', '/user/profileName', ['name' => (string) $args['name']]);
+                }
+                if (isset($args['status']) && $args['status'] !== '') {
+                    $call('post', '/user/profileStatus', ['status' => (string) $args['status']]);
+                }
+                if (! empty($args['photo'])) {
+                    $call('post', '/user/profilePicture', ['image' => (string) $args['photo']]);
+                }
+
+                return ['ok' => true];
+        }
+
+        throw new ChannelException('A Evolution Go não oferece esta função.');
+    }
+
+    private static function groupJid(string $id): string
+    {
+        return str_contains($id, '@') ? $id : preg_replace('/-group$/', '', $id).'@g.us';
+    }
+}

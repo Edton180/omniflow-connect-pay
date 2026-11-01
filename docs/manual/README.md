@@ -65,6 +65,10 @@ seletor do topo das telas.
 - **Chat:** conversas à esquerda (filtro por fila e status) e a conversa aberta à direita. Envie texto,
   emoji, arquivos e áudio gravado; marque **nota interna** para escrever só para a equipe; mude o
   **status**, **encaminhe** para outro atendente ou fila e adicione **tags** ao contato.
+- **Recursos:** botões, lista, enquete, localização, contato e chave PIX. O botão **⚙** traz as
+  funções do canal sobre o contato: verificar número, atualizar foto, dados do perfil, etiquetas do
+  WhatsApp Business, bloquear, arquivar, fixar, silenciar, marcar como não lida, limpar e apagar a
+  conversa no aparelho.
 - **Kanban:** os tickets em colunas por status; arraste para mudar.
 
 ![Kanban](../screenshots/07-kanban.png)
@@ -113,6 +117,11 @@ seletor do topo das telas.
 
 - Em cada canal: **Testar conexão**, horário de atendimento, menu de opções (URA), fila de entrada e
   chatbot.
+- **Conta e API** (em Configurar): perfil da conta (nome, recado, foto), verificar números, lista de
+  bloqueados, etiquetas do WhatsApp Business, grupos (criar, adicionar e remover participantes,
+  promover, link de convite, sair), comandos do bot do Telegram, saudação e menu fixo do Messenger e
+  automações do WhatsApp oficial. Só aparece o que a API do canal oferece; veja a
+  [tabela de recursos por canal](../canais/recursos-por-canal.md).
 
 **Quem vê:** administrador da empresa.
 

@@ -16,15 +16,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { BarChart3, ListOrdered, Loader2, MapPin, MessageSquare, Plus, Trash2, UserSquare } from "lucide-react";
+import { BarChart3, ListOrdered, Loader2, MapPin, MessageSquare, Plus, QrCode, Trash2, UserSquare } from "lucide-react";
 
-type Kind = "location" | "contact" | "poll" | "buttons" | "list";
+type Kind = "location" | "contact" | "poll" | "buttons" | "list" | "pix";
 
 /** Canais com o recurso nativo; nos demais vai como texto. */
 const NATIVE: Record<Kind, string[]> = {
   location: ["whatsapp", "waba", "evolution_go", "zapi", "telegram"],
   contact: ["whatsapp", "waba", "evolution_go", "zapi", "telegram"],
   poll: ["telegram", "evolution_go", "zapi"],
+  pix: ["evolution_go", "zapi"],
   buttons: ["whatsapp", "waba", "evolution_go", "zapi", "telegram", "facebook", "instagram"],
   list: ["whatsapp", "waba", "evolution_go", "zapi", "telegram", "facebook", "instagram"],
 };
@@ -53,6 +54,7 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
   const [message, setMessage] = useState("");
   const [loc, setLoc] = useState({ latitude: "", longitude: "", name: "", address: "" });
   const [card, setCard] = useState({ name: "", phone: "" });
+  const [pix, setPix] = useState({ key: "", key_type: "EVP", name: "" });
   const [poll, setPoll] = useState({ question: "", options: ["", ""], multi: false });
   const [btns, setBtns] = useState<Btn[]>([{ kind: "reply", title: "", value: "" }]);
   const [listButton, setListButton] = useState("Ver opções");
@@ -63,7 +65,7 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
   const native = (k: Kind) => NATIVE[k].includes(channel);
 
   const reset = () => {
-    setOpen(null); setMessage(""); setLoc({ latitude: "", longitude: "", name: "", address: "" }); setCard({ name: "", phone: "" });
+    setOpen(null); setMessage(""); setLoc({ latitude: "", longitude: "", name: "", address: "" }); setCard({ name: "", phone: "" }); setPix({ key: "", key_type: "EVP", name: "" });
     setPoll({ question: "", options: ["", ""], multi: false }); setBtns([{ kind: "reply", title: "", value: "" }]); setRows([{ title: "", description: "" }]);
   };
 
@@ -77,6 +79,12 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
       case "contact":
         if (!card.name.trim() || card.phone.replace(/\D/g, "").length < 8) return "Informe o nome e o telefone do contato.";
         return { rich: { type: "contact", contact: { name: card.name.trim(), phone: card.phone } }, text: `👤 ${card.name}\n${card.phone}` };
+      case "pix":
+        if (!pix.key.trim()) return "Informe a chave PIX.";
+        return {
+          rich: { type: "pix", pix: { key: pix.key.trim(), key_type: pix.key_type, name: pix.name.trim() || undefined }, message: message.trim() || undefined },
+          text: `${message.trim() ? message.trim() + "\n\n" : ""}💠 PIX${pix.name.trim() ? " — " + pix.name.trim() : ""}\nChave (${pix.key_type}): ${pix.key.trim()}`,
+        };
       case "poll": {
         const opts = poll.options.map((o) => o.trim()).filter(Boolean);
         if (!poll.question.trim() || opts.length < 2) return "Escreva a pergunta e pelo menos duas opções.";
@@ -124,7 +132,7 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
     </DropdownMenuItem>
   );
 
-  const titles: Record<Kind, string> = { location: "Enviar localização", contact: "Enviar contato", poll: "Enviar enquete", buttons: "Mensagem com botões", list: "Mensagem com lista" };
+  const titles: Record<Kind, string> = { location: "Enviar localização", contact: "Enviar contato", pix: "Enviar chave PIX", poll: "Enviar enquete", buttons: "Mensagem com botões", list: "Mensagem com lista" };
 
   return (
     <>
@@ -136,6 +144,7 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
           {item("poll", <BarChart3 className="h-4 w-4 mr-2" />, "Enquete")}
           {item("location", <MapPin className="h-4 w-4 mr-2" />, "Localização")}
           {item("contact", <UserSquare className="h-4 w-4 mr-2" />, "Contato")}
+          {item("pix", <QrCode className="h-4 w-4 mr-2" />, "Chave PIX")}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -159,6 +168,25 @@ export function ChannelActions({ channel, ticketId, contactId, onMessageSent }: 
             <div className="space-y-3">
               <div><Label>Nome</Label><Input value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} /></div>
               <div><Label>Telefone (com DDI)</Label><Input value={card.phone} onChange={(e) => setCard({ ...card, phone: e.target.value })} placeholder="5511999999999" /></div>
+            </div>
+          )}
+
+          {open === "pix" && (
+            <div className="space-y-3">
+              <div><Label>Mensagem (opcional)</Label><Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Segue a chave para pagamento do pedido." /></div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <Label>Tipo</Label>
+                  <Select value={pix.key_type} onValueChange={(v) => setPix({ ...pix, key_type: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {["EVP", "CPF", "CNPJ", "PHONE", "EMAIL"].map((t) => <SelectItem key={t} value={t}>{t === "EVP" ? "Aleatória" : t === "PHONE" ? "Telefone" : t === "EMAIL" ? "E-mail" : t}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="col-span-2"><Label>Chave</Label><Input value={pix.key} onChange={(e) => setPix({ ...pix, key: e.target.value })} /></div>
+              </div>
+              <div><Label>Nome do recebedor (opcional)</Label><Input value={pix.name} onChange={(e) => setPix({ ...pix, name: e.target.value })} /></div>
             </div>
           )}
 

@@ -2,6 +2,25 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.1.0] - 2026-11-01
+
+### Adicionado
+- Funções de gestão de todas as APIs de canal, conferidas na documentação oficial de cada uma
+  (tabela em `docs/canais/recursos-por-canal.md`):
+  - Na conversa (botão ⚙): verificar número, atualizar foto, dados do perfil, etiquetas do WhatsApp
+    Business, bloquear/desbloquear, arquivar, fixar, silenciar, marcar como não lida, limpar e apagar
+    a conversa no aparelho.
+  - Em Canais › Configurar › **Conta e API**: perfil da conta (nome, recado, foto; no WhatsApp
+    oficial também descrição, e-mail, endereço e sites), verificar números, bloqueados, etiquetas,
+    grupos (criar, participantes, admins, nome, descrição, foto, link de convite, sair), comandos do
+    bot do Telegram, saudação/Começar/perguntas/menu fixo do Messenger e Instagram, boas-vindas,
+    sugestões e comandos do WhatsApp oficial.
+  - Botão de pagamento **PIX** (Evolution Go e Z-API) e botão "copiar código" (Evolution Go).
+- Ações que mudam a conta só para administradores e registradas na auditoria.
+
+### Corrigido
+- Telegram: métodos que devolvem só "ok" (apagar mensagem, por exemplo) davam erro interno.
+
 ## [12.0.0] - 2026-11-01
 
 ### Adicionado

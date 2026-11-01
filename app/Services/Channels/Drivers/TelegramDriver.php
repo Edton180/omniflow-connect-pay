@@ -18,8 +18,10 @@ use Illuminate\Http\Request;
  * O webhook é cadastrado sozinho (setWebhook) com um secret_token conferido a
  * cada chamada.
  */
-class TelegramDriver extends Driver implements \App\Services\Channels\MessageActions
+class TelegramDriver extends Driver implements \App\Services\Channels\MessageActions, \App\Services\Channels\ChannelAdmin
 {
+    use TelegramAdmin;
+
     protected string $label = 'Telegram';
 
     private function token(array $channel): string
@@ -37,7 +39,10 @@ class TelegramDriver extends Driver implements \App\Services\Channels\MessageAct
     {
         $res = $this->call(fn () => $this->http($timeout)->post('https://api.telegram.org/bot'.$this->token($channel).'/'.$method, $params));
 
-        return $res['result'] ?? [];
+        $result = $res['result'] ?? [];
+
+        // Vários métodos devolvem true/número em vez de objeto (deleteMessage, setMyName...)
+        return is_array($result) ? $result : ['result' => $result];
     }
 
     private function chatId(array $contact): string

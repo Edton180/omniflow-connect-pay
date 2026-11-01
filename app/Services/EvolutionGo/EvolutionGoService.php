@@ -26,8 +26,10 @@ use Throwable;
  *  - credenciais criptografadas: instance_token, webhook_secret e, para servidor
  *    próprio, api_key.
  */
-class EvolutionGoService implements ChannelDriver, \App\Services\Channels\MessageActions
+class EvolutionGoService implements ChannelDriver, \App\Services\Channels\MessageActions, \App\Services\Channels\ChannelAdmin
 {
+    use EvolutionGoAdmin;
+
     public const TYPE = 'evolution_go';
 
     // ------------------------------------------------------------- cliente
@@ -415,11 +417,17 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         } elseif ($type === 'poll' && ! empty($body['poll']['question'])) {
             $opts = array_values(array_filter(array_map('strval', (array) ($body['poll']['options'] ?? []))));
             $res = $client->sendKind($token, 'poll', ['number' => $to, 'question' => (string) $body['poll']['question'], 'options' => array_slice($opts, 0, 12), 'maxAnswer' => (int) ($body['poll']['max_answers'] ?? 1)]);
+        } elseif ($type === 'pix' && ! empty($body['pix']['key'])) {
+            $p = $body['pix'];
+            $res = $client->sendKind($token, 'button', ['number' => $to, 'title' => (string) ($body['title'] ?? 'Pagamento PIX'), 'description' => $message ?: 'Realize o pagamento via PIX:', 'footer' => ' ', 'buttons' => [[
+                'type' => 'pix', 'currency' => 'BRL', 'name' => (string) ($p['name'] ?? ''), 'keyType' => strtoupper((string) ($p['key_type'] ?? 'EVP')), 'key' => (string) $p['key'],
+            ]]]);
         } elseif (! empty($body['buttons'])) {
             $buttons = array_map(fn ($b, $i) => ! empty($b['url'])
                 ? ['type' => 'url', 'displayText' => (string) ($b['title'] ?? 'Abrir'), 'url' => (string) $b['url']]
                 : (! empty($b['phone']) ? ['type' => 'call', 'displayText' => (string) ($b['title'] ?? 'Ligar'), 'phoneNumber' => (string) $b['phone']]
-                    : ['type' => 'reply', 'displayText' => (string) ($b['title'] ?? $b['text'] ?? ''), 'id' => (string) ($b['id'] ?? $b['payload'] ?? 'btn_'.$i)]),
+                : (! empty($b['copy']) ? ['type' => 'copy', 'displayText' => (string) ($b['title'] ?? 'Copiar'), 'copyCode' => (string) $b['copy']]
+                    : ['type' => 'reply', 'displayText' => (string) ($b['title'] ?? $b['text'] ?? ''), 'id' => (string) ($b['id'] ?? $b['payload'] ?? 'btn_'.$i)])),
                 array_values((array) $body['buttons']), array_keys(array_values((array) $body['buttons'])));
             $res = $client->sendKind($token, 'button', ['number' => $to, 'title' => (string) ($body['title'] ?? ''), 'description' => $message ?: ' ', 'footer' => (string) ($body['footer'] ?? ' '), 'buttons' => $buttons]);
         } elseif (! empty($body['listSections'])) {
