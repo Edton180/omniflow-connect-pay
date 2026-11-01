@@ -111,8 +111,10 @@ services:
       # --- Pareamento por passkey (opcional) --------------------------------
       PASSKEY_PUBLIC_URL: ${PASSKEY_PUBLIC_URL:-}
     volumes:
-      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/app:/app/dbdata
-      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/logs:/app/logs
+      # Pastas no servidor (VPS) ou volumes do Docker (computador com Docker Desktop:
+      # EVOLUTION_GO_VOLUME_*=evolution-go-sessoes etc., gravado pelo instalador do computador)
+      - ${EVOLUTION_GO_VOLUME_SESSOES:-${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/app}:/app/dbdata
+      - ${EVOLUTION_GO_VOLUME_LOGS:-${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/logs}:/app/logs
     extra_hosts:
       # Permite que a Evolution Go entregue webhooks ao OmniFlow rodando
       # direto na máquina (fora do Docker) via http://host.docker.internal
@@ -141,7 +143,7 @@ services:
       EVOGO_USERS_DB: ${EVOGO_USERS_DB:-evogo_users}
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
-      - ${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/postgres:/var/lib/postgresql/data
+      - ${EVOLUTION_GO_VOLUME_POSTGRES:-${EVOLUTION_GO_DATA_DIR:-/var/lib/omniflow/evolution-go}/postgres}:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-evolution-go.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
@@ -155,6 +157,12 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+
+# Usados só quando EVOLUTION_GO_VOLUME_* aponta para eles (computador com Docker Desktop)
+volumes:
+  evolution-go-sessoes:
+  evolution-go-logs:
+  evolution-go-postgres:
 
 networks:
   omniflow:

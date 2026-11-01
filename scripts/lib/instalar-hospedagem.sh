@@ -66,13 +66,52 @@ garantir_interface() { # public/build: vem pronto no omniflow.zip; numa cópia d
     ok "Interface compilada presente"
     return
   fi
-  command -v npm >/dev/null || fail "Falta a interface compilada (public/build). Instale o Node.js 22 ou mais novo e rode de novo, ou use o pacote pronto omniflow.zip."
+  command -v npm >/dev/null || fail "Falta a interface compilada (public/build) e o Node.js não está instalado. Use o pacote pronto omniflow.zip (GitHub › Actions › Pacote para instalação › Run workflow) ou instale o Node.js 22+ e rode de novo."
   info "Compilando a interface (alguns minutos na primeira vez)"
   (cd "$ROOT" && npm ci --no-audit --no-fund && npm run build) || fail "A interface não compilou. Veja a mensagem acima."
   ok "Interface compilada"
 }
 
 # ------------------------------------------------------------------ computador (localhost)
+
+criar_banco_local() { # cria o banco "omniflow" e um usuário no MySQL/MariaDB do computador, se der para entrar como root
+  [[ ! -f "$ROOT/storage/app/installed.json" ]] || return 0
+  local cliente="" entrar=() senha
+  for cliente in mariadb mysql; do command -v "$cliente" >/dev/null && break; cliente=""; done
+  if [[ -z "$cliente" ]]; then
+    warn "MySQL/MariaDB não encontrado neste computador. Instale-o (docs/instalacao/computador.md) ou use um banco de outro servidor no instalador."
+    return 0
+  fi
+  local hosts="'localhost' '127.0.0.1'"
+  if "$cliente" -uroot -e 'SELECT 1' >/dev/null 2>&1; then entrar=("$cliente" -uroot)
+  elif "$cliente" -uroot -h127.0.0.1 -e 'SELECT 1' >/dev/null 2>&1; then
+    entrar=("$cliente" -uroot -h127.0.0.1)
+    hosts="$hosts '%'" # MySQL em Docker no computador: a conexão chega pelo IP da rede do Docker
+  elif sudo -n true 2>/dev/null && sudo -n "$cliente" -e 'SELECT 1' >/dev/null 2>&1; then entrar=(sudo -n "$cliente")
+  elif [[ -t 0 ]] && command -v sudo >/dev/null; then
+    info "Para criar o banco sozinho é preciso a senha do sudo (Enter vazio pula: você cria o banco à mão)"
+    sudo -v 2>/dev/null && sudo -n "$cliente" -e 'SELECT 1' >/dev/null 2>&1 && entrar=(sudo -n "$cliente")
+  fi
+  if [[ ${#entrar[@]} -eq 0 ]]; then
+    warn "Não deu para entrar no banco como root: crie o banco omniflow à mão (docs/instalacao/computador.md) e informe no instalador."
+    return 0
+  fi
+  senha="$(random_secret 12)"
+  local sql="CREATE DATABASE IF NOT EXISTS omniflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" h
+  for h in $hosts; do
+    sql+=" CREATE USER IF NOT EXISTS 'omniflow'@${h} IDENTIFIED BY '${senha}'; ALTER USER 'omniflow'@${h} IDENTIFIED BY '${senha}';"
+    sql+=" GRANT ALL PRIVILEGES ON omniflow.* TO 'omniflow'@${h};"
+  done
+  "${entrar[@]}" -e "${sql} FLUSH PRIVILEGES;" \
+    || { warn "Não deu para criar o banco automaticamente; crie à mão e informe no instalador."; return 0; }
+  env_set "$ROOT/.env" DB_HOST 127.0.0.1
+  env_set "$ROOT/.env" DB_PORT 3306
+  env_set "$ROOT/.env" DB_DATABASE omniflow
+  env_set "$ROOT/.env" DB_USERNAME omniflow
+  env_set "$ROOT/.env" DB_PASSWORD "$senha"
+  BANCO_CRIADO="$senha"
+  ok "Banco omniflow e usuário omniflow criados (senha gravada no .env)"
+}
 
 instalar_local() {
   [[ "$(id -u)" -ne 0 ]] || warn "Rodando como root no modo --local: nada do sistema (Nginx, MySQL, cron) é alterado; prefira rodar sem sudo."
@@ -81,6 +120,8 @@ instalar_local() {
   garantir_bibliotecas
   garantir_interface
   preparar_env
+  BANCO_CRIADO=""
+  criar_banco_local
   aplicar_permissoes 644
   (cd "$ROOT" && php artisan config:clear --quiet && php artisan route:clear --quiet && php artisan view:clear --quiet) || warn "Não deu para limpar os caches (seguindo mesmo assim)"
   [[ ! -f "$ROOT/storage/app/installed.json" ]] || ok "Sistema já instalado: o navegador abre direto na tela de acesso"
@@ -92,7 +133,13 @@ instalar_local() {
     [[ "$porta" -lt 8100 ]] || fail "Nenhuma porta livre entre 8000 e 8099. Rode: PORTA=9000 bash instalar.sh --local"
   done
   title "Pronto! Abrindo http://127.0.0.1:$porta"
-  echo "  O instalador pede os dados do banco MySQL ou MariaDB do seu computador."
+  if [[ -n "$BANCO_CRIADO" ]]; then
+    echo "  No passo \"Banco de dados\" do instalador use: servidor 127.0.0.1, porta 3306, banco omniflow,"
+    echo "  usuário omniflow e a senha: $BANCO_CRIADO (ou deixe a senha em branco: o instalador usa a gravada)"
+  else
+    echo "  O instalador pede os dados do banco MySQL ou MariaDB do seu computador."
+  fi
+  echo "  WhatsApp pela Evolution Go no computador: veja docs/instalacao/docker.md (Docker ou WSL no Windows)."
   echo "  As tarefas agendadas (fila de envios, e-mail, pagamentos) rodam junto com este servidor."
   echo "  Para parar, aperte Ctrl+C. Para abrir de novo: bash instalar.sh --local"
   (sleep 2 && { command -v xdg-open >/dev/null && xdg-open "http://127.0.0.1:$porta" || open "http://127.0.0.1:$porta"; } >/dev/null 2>&1 || true) &
@@ -156,7 +203,7 @@ instalar_cpanel() {
   [[ "$php_caminho" != "$HOME/.omniflow-bin/php" ]] || php_caminho="$(readlink -f "$php_caminho")"
 
   [[ -f vendor/autoload.php ]] || garantir_bibliotecas
-  [[ -f public/build/index.html ]] || fail "Falta a interface compilada (public/build). Envie o pacote pronto omniflow.zip (aba Releases do GitHub)."
+  [[ -f public/build/index.html ]] || garantir_interface
   ok "Bibliotecas e interface presentes"
 
   preparar_env
@@ -193,6 +240,11 @@ instalar_cpanel() {
     env_set "$ROOT/.env" DB_DATABASE "$banco"
     env_set "$ROOT/.env" DB_USERNAME "$usuario"
     env_set "$ROOT/.env" DB_PASSWORD "$senha_banco"
+    if php -r 'try { new PDO("mysql:host=localhost;dbname=".$argv[1], $argv[2], $argv[3], [PDO::ATTR_TIMEOUT => 5]); } catch (Throwable $e) { fwrite(STDERR, $e->getMessage()); exit(1); }' "$banco" "$usuario" "$senha_banco"; then
+      ok "Conexão com o banco testada"
+    else
+      warn "A conexão de teste falhou (veja acima); o instalador do navegador mostra o motivo."
+    fi
   else
     warn "Comando uapi não encontrado: crie o banco e o usuário pelo painel (Assistente de banco de dados MySQL)."
   fi
@@ -203,6 +255,7 @@ instalar_cpanel() {
   aplicar_permissoes 640
   [[ -f "$ROOT/.htaccess" && -f "$ROOT/public/.htaccess" ]] || fail "Faltam os arquivos .htaccess: extraia o omniflow.zip de novo (com os arquivos ocultos)."
   ok ".htaccess da raiz e de public/ presentes"
+  php artisan storage:link --force >/dev/null 2>&1 && ok "Link public/storage criado" || warn "A hospedagem não permite link simbólico: as imagens saem por /files (sem problema)."
   { php artisan config:clear; php artisan route:clear; php artisan view:clear; } >/dev/null 2>&1 || true
 
   info "Cron (tarefas agendadas: fila de envios, e-mail, pagamentos)"

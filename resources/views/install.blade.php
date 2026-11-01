@@ -112,7 +112,7 @@
                     {!! $field('db_port', 'Porta', ['type' => 'number', 'value' => $defaults['db_port'], 'required' => true]) !!}
                     {!! $field('db_database', 'Nome do banco', ['value' => $defaults['db_database'], 'required' => true, 'help' => 'No cPanel o nome leva o prefixo da conta (ex.: conta_omniflow).']) !!}
                     {!! $field('db_username', 'Usuário', ['value' => $defaults['db_username'], 'required' => true]) !!}
-                    {!! $field('db_password', 'Senha', ['type' => 'password', 'help' => 'No Laragon e no XAMPP: usuário root e senha em branco.']) !!}
+                    {!! $field('db_password', 'Senha', ['type' => 'password', 'help' => 'No Laragon e no XAMPP: usuário root e senha em branco. Se o auto instalador criou o banco, pode deixar em branco: ele usa a senha que já gravou.']) !!}
                     @if (session('db_previous') || old('db_reset'))
                         <label class="note warn"><input type="checkbox" name="db_reset" value="1" @checked(old('db_reset'))>
                             <span>Apagar a instalação anterior do OmniFlow neste banco e instalar do zero. Todos os dados cadastrados nele serão perdidos.</span></label>
