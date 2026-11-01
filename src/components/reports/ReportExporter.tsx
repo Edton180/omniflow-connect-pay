@@ -177,7 +177,7 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
       yPos += 10;
 
       const statusData = Object.entries(metrics.ticketsByStatus).map(([status, count]) => [
-        status.charAt(0).toUpperCase() + status.slice(1),
+        ({ open: "Aberto", pending: "Pendente", in_progress: "Em atendimento", closed: "Fechado" } as Record<string, string>)[status] || status,
         count.toString()
       ]);
 

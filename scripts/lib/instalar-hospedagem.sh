@@ -42,7 +42,7 @@ preparar_env() {
 }
 
 garantir_bibliotecas() { # baixa o Composer se preciso e instala vendor/
-  if [[ -f "$ROOT/vendor/autoload.php" && "${1:-}" != "--atualizar" ]]; then
+  if [[ -f "$ROOT/vendor/autoload.php" ]]; then
     ok "Bibliotecas PHP presentes"
     return
   fi

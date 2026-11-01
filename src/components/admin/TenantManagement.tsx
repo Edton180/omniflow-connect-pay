@@ -134,7 +134,7 @@ export const TenantManagement = () => {
 
     return (
       <Badge variant={variants[status] || "default"}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+        {({ trial: "Teste", active: "Ativa", suspended: "Suspensa", cancelled: "Cancelada", expired: "Vencida", pending: "Pendente" } as Record<string, string>)[status] || status}
       </Badge>
     );
   };

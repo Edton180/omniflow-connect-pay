@@ -19,7 +19,7 @@ git archive --format=tar HEAD | tar -x -C "$TMP"
   test -f public/build/index.html
 )
 # arquivos que não servem no servidor
-rm -rf "$TMP"/{node_modules,src,tests,.github,docs/screenshots,docs/evolution-go/oficial,phpunit.xml,eslint.config.js,tsconfig*.json,vite.config.ts,components.json,index.html,package.json,package-lock.json,Dockerfile,docker,.dockerignore}
+rm -rf "$TMP"/{node_modules,src,tests,.github,docs/evolution-go/oficial,phpunit.xml,eslint.config.js,tsconfig*.json,vite.config.ts,components.json,index.html,package.json,package-lock.json,Dockerfile,docker,.dockerignore}
 mkdir -p "$TMP"/storage/{app/public,logs,framework/{cache/data,sessions,views}} "$TMP/bootstrap/cache"
 rm -f "$SAIDA"
 (cd "$TMP" && zip -qr -X - .) >"$SAIDA"
