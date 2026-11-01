@@ -300,6 +300,8 @@ export const ptBR = {
     crm: 'CRM / Kanban',
     internalChat: 'Chat Interno',
     broadcast: 'Disparo em Massa',
+    scheduledMessages: 'Mensagens agendadas',
+    apiTokens: 'API e tokens',
     templates: 'Templates WhatsApp',
     evaluations: 'Avaliações',
     administration: 'Administração',

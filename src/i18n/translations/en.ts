@@ -285,6 +285,8 @@ export const en = {
     crm: 'CRM / Kanban',
     internalChat: 'Internal Chat',
     broadcast: 'Broadcast',
+    scheduledMessages: 'Scheduled messages',
+    apiTokens: 'API & tokens',
     templates: 'WhatsApp Templates',
     evaluations: 'Evaluations',
     administration: 'Administration',

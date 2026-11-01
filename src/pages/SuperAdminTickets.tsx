@@ -66,8 +66,7 @@ export default function SuperAdminTickets() {
           *,
           contact:contacts(name, phone),
           tenant:tenants(name),
-          queue:queues(name, color),
-          messages:messages(count)
+          queue:queues(name, color)
         `, { count: 'exact' })
         .order("updated_at", { ascending: false })
         .range((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE - 1);

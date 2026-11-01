@@ -101,7 +101,9 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       // Fallback to pt-BR
       return getNestedValue(translations['pt-BR'], key);
     }
-    return getNestedValue(translation, key);
+    const value = getNestedValue(translation, key);
+    // Chave ainda sem tradução neste idioma: usa o português
+    return value === key && language.code !== 'pt-BR' ? getNestedValue(translations['pt-BR'], key) : value;
   }, [language]);
 
   const value: LanguageContextType = {

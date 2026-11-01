@@ -77,6 +77,7 @@ return [
     'queue_members' => ['all' => ['tenant']],
     'queues' => ['all' => ['tenant']],
     'quick_replies' => ['all' => ['tenant']],
+    'scheduled_messages' => ['all' => ['tenant']],
     'sales_funnel_stages' => ['all' => ['tenant']],
     'sales_opportunities' => ['all' => ['tenant']],
     'service_order_items' => ['all' => ['via:service_order_id:service_orders:tenant']],

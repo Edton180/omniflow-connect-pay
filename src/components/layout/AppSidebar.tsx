@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
   { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays, section: "ferramentas" },
   { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
@@ -78,6 +79,7 @@ const adminSections = [
     items: [
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
       { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
+      { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {
@@ -129,6 +131,7 @@ const superAdminSections = [
     items: [
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["super_admin"] },
       { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"] },
+      { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
       { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
       { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["super_admin"] },

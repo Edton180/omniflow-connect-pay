@@ -41,3 +41,6 @@ Schedule::command('omniflow:backup --arquivos')->weeklyOn(0, '03:00')->withoutOv
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo
 Schedule::command('broadcasts:run')->everyMinute()->withoutOverlapping(10)->runInBackground();
+
+// Mensagens agendadas para contatos
+Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(5);

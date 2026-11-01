@@ -1195,6 +1195,32 @@ return [
             ],
         ],
     ],
+    'scheduled_messages' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'contact_id' => 'uuid',
+            'channel_id' => 'uuid',
+            'ticket_id' => 'uuid',
+            'body' => 'string',
+            'media_url' => 'string',
+            'media_type' => 'string',
+            'send_at' => 'datetime',
+            'status' => 'string',
+            'error_message' => 'string',
+            'sent_at' => 'datetime',
+            'created_by' => 'uuid',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'scheduled_messages_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+            ['name' => 'scheduled_messages_contact_id_foreign', 'column' => 'contact_id', 'table' => 'contacts', 'ref' => 'id'],
+            ['name' => 'scheduled_messages_channel_id_foreign', 'column' => 'channel_id', 'table' => 'channels', 'ref' => 'id'],
+        ],
+    ],
     'quick_replies' => [
         'pk' => 'id',
         'columns' => [

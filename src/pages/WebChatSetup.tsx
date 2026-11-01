@@ -45,6 +45,8 @@ export default function WebChatSetup() {
         .select("config")
         .eq("tenant_id", tid)
         .eq("type", "webchat")
+        .order("created_at", { ascending: true })
+        .limit(1)
         .maybeSingle();
 
       if (channel?.config) {
@@ -105,7 +107,7 @@ export default function WebChatSetup() {
     setLoading(true);
     try {
       const { data: existing } = await db
-        .from("channels").select("id").eq("tenant_id", tenantId).eq("type", "webchat").maybeSingle();
+        .from("channels").select("id").eq("tenant_id", tenantId).eq("type", "webchat").order("created_at", { ascending: true }).limit(1).maybeSingle();
 
       const channelData = { tenant_id: tenantId, name: "Web Chat", type: "webchat", status: "active", config: settings };
 

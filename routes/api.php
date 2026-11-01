@@ -53,6 +53,18 @@ Route::prefix('webchat')->middleware('throttle:webhooks')->controller(WebchatCon
 // ------------------------------------------------------------------ sessão e dados
 // Grupo "web": cookie de sessão + CSRF. Visitantes só alcançam o que as regras
 // de acesso liberam como público (ex.: página inicial, planos).
+// API externa v1 (token da empresa em Authorization: Bearer)
+Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
+    ->controller(\App\Http\Controllers\ApiV1\ApiController::class)->group(function () {
+        Route::get('canais', 'channels');
+        Route::post('mensagens', 'send');
+        Route::get('mensagens/{id}', 'message')->whereUuid('id');
+        Route::get('contatos', 'contacts');
+        Route::post('contatos', 'saveContact');
+        Route::get('tickets', 'tickets');
+        Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
+    });
+
 Route::middleware('web')->group(function () {
     Route::get('auth/session', [AuthController::class, 'session']);
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:30,1');

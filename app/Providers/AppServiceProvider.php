@@ -27,5 +27,6 @@ class AppServiceProvider extends ServiceProvider
         // Webhooks: limite alto por origem (picos de mensagens são normais)
         RateLimiter::for('api-data', fn (Request $request) => Limit::perMinute(900)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute((int) config('services.webhook_rate_limit', 1200))->by($request->ip()));
+        RateLimiter::for('api-v1', fn (Request $request) => Limit::perMinute(120)->by(hash('sha256', (string) $request->bearerToken()) ?: $request->ip()));
     }
 }

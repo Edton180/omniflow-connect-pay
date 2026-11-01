@@ -35,6 +35,7 @@ class FunctionsController extends Controller
         'app-settings' => Functions\AppSettings::class,
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,
+        'api-tokens' => Functions\ApiTokens::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,

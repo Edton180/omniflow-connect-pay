@@ -39,7 +39,7 @@ class RegisterChannelWebhook implements ShouldQueue
         $this->afterCommit();
     }
 
-    public static function queue(string $channelId): void
+    public static function enqueue(string $channelId): void
     {
         $job = new self($channelId);
         config('queue.default') === 'sync' && ! app()->runningInConsole() ? dispatch($job)->afterResponse() : dispatch($job);
@@ -57,7 +57,10 @@ class RegisterChannelWebhook implements ShouldQueue
             return;
         }
         try {
-            $message = $driver->registerWebhook($channel, ChannelWebhooks::url($channel));
+            // url() cria o segredo na primeira vez: relê o canal para o driver enviar o segredo junto
+            $url = ChannelWebhooks::url($channel);
+            $channel = $db->find('channels', $channel['id']) ?? $channel;
+            $message = $driver->registerWebhook($channel, $url);
             $status = ['ok' => true, 'message' => $message, 'at' => now()->toIso8601String()];
         } catch (Throwable $e) {
             $status = ['ok' => false, 'message' => mb_substr($e->getMessage(), 0, 300), 'at' => now()->toIso8601String()];

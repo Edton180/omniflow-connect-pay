@@ -146,7 +146,7 @@ class Hooks
                     break;
                 case 'channels':
                     if (in_array($row['type'] ?? null, RegisterChannelWebhook::AUTO, true)) {
-                        RegisterChannelWebhook::queue($row['id']);
+                        RegisterChannelWebhook::enqueue($row['id']);
                     }
                     break;
             }
@@ -201,7 +201,7 @@ class Hooks
                         $changed = array_filter(RegisterChannelWebhook::FIELDS, fn ($k) => ($a[$k] ?? null) !== ($b[$k] ?? null));
                         $activated = ($new['status'] ?? null) === 'active' && ($old['status'] ?? null) !== 'active';
                         if ($changed || $activated) {
-                            RegisterChannelWebhook::queue($new['id']);
+                            RegisterChannelWebhook::enqueue($new['id']);
                         }
                     }
                     break;
@@ -374,7 +374,7 @@ class Hooks
     {
         $ids = DB::table('channels')->where('tenant_id', $tenant['id'])->where('type', 'telegram')->where('status', 'active')->pluck('id');
         foreach ($ids as $id) {
-            RegisterChannelWebhook::queue($id);
+            RegisterChannelWebhook::enqueue($id);
         }
     }
 
