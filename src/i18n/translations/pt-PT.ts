@@ -210,6 +210,7 @@ export const ptPT = {
     allInvoices: 'Todas Faturas',
     auditLogs: 'Logs de Auditoria',
     backup: 'Backup/Restauro',
+    systemUpdate: "Atualização",
     theme: 'Tema',
     shortcuts: 'Atalhos',
     serviceOrders: 'Ordens de Serviço',

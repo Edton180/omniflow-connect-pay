@@ -23,7 +23,7 @@ use ZipArchive;
  */
 class BackupService
 {
-    public const KEEP = 7;
+    public const KEEP = 7; // padrão; o painel mostra config('omniflow.backup_keep')
 
     public function dir(): string
     {
@@ -40,11 +40,15 @@ class BackupService
     {
         $items = [];
         foreach (glob($this->dir().'/omniflow-*.{sql.gz,zip}', GLOB_BRACE) ?: [] as $file) {
+            $name = basename($file);
+            $sum = is_file($file.'.sha256') ? trim((string) file_get_contents($file.'.sha256')) : null;
             $items[] = [
-                'name' => basename($file),
-                'type' => str_ends_with($file, '.zip') ? 'arquivos' : 'banco',
+                'name' => $name,
+                'type' => self::typeOf($name),
                 'size' => (int) filesize($file),
                 'created_at' => date(DATE_ATOM, (int) filemtime($file)),
+                'sha256' => $sum ?: null,
+                'uploaded' => str_contains($name, '-enviado-'),
             ];
         }
         usort($items, fn ($a, $b) => strcmp($b['created_at'], $a['created_at']));
@@ -52,10 +56,80 @@ class BackupService
         return $items;
     }
 
+    /** banco | arquivos | completo | codigo, pelo nome do arquivo. */
+    public static function typeOf(string $name): string
+    {
+        if (preg_match('/^omniflow-(completo|codigo|arquivos)-/', $name, $m)) {
+            return $m[1];
+        }
+        if (str_ends_with($name, '.sql.gz')) {
+            return 'banco';
+        }
+        // enviado pelo painel: .zip com manifest = completo, sem = arquivos
+        return str_contains($name, '-enviado-completo-') ? 'completo' : 'arquivos';
+    }
+
+    /** Grava o SHA-256 ao lado do backup (conferido antes de restaurar). */
+    private function seal(string $file): string
+    {
+        $sum = hash_file('sha256', $file);
+        file_put_contents($file.'.sha256', $sum);
+
+        return $sum;
+    }
+
+    /** Confere se o backup está íntegro (checksum e conteúdo). @return array{ok: bool, message: string} */
+    public function verify(string $name): array
+    {
+        $path = $this->path($name);
+        if (is_file($path.'.sha256') && trim((string) file_get_contents($path.'.sha256')) !== hash_file('sha256', $path)) {
+            return ['ok' => false, 'message' => 'O arquivo foi alterado ou corrompido (o SHA-256 não confere).'];
+        }
+        if (str_ends_with($path, '.sql.gz')) {
+            $gz = @gzopen($path, 'rb');
+            if (! $gz) {
+                return ['ok' => false, 'message' => 'Não é um .sql.gz válido.'];
+            }
+            $head = (string) gzread($gz, 4096);
+            while (! gzeof($gz)) {
+                if (gzread($gz, 1024 * 1024) === false) {
+                    gzclose($gz);
+
+                    return ['ok' => false, 'message' => 'O .sql.gz está truncado.'];
+                }
+            }
+            gzclose($gz);
+            if (! preg_match('/(CREATE TABLE|INSERT INTO|DROP TABLE)/i', $head.' ')) {
+                // cabeçalhos longos: só exige que não esteja vazio
+                if (trim($head) === '') {
+                    return ['ok' => false, 'message' => 'O backup do banco está vazio.'];
+                }
+            }
+
+            return ['ok' => true, 'message' => 'Backup do banco íntegro.'];
+        }
+        $zip = new ZipArchive;
+        if ($zip->open($path, ZipArchive::CHECKCONS) !== true) {
+            return ['ok' => false, 'message' => 'O .zip está corrompido.'];
+        }
+        $manifest = $zip->getFromName('manifest.json');
+        $zip->close();
+        if (self::typeOf($name) === 'completo') {
+            $m = json_decode((string) $manifest, true);
+            if (! is_array($m) || empty($m['database'])) {
+                return ['ok' => false, 'message' => 'Backup completo sem manifest.json válido.'];
+            }
+
+            return ['ok' => true, 'message' => 'Backup completo íntegro (versão '.($m['version'] ?? '?').', '.($m['files'] ?? 0).' arquivos).'];
+        }
+
+        return ['ok' => true, 'message' => 'Arquivo .zip íntegro.'];
+    }
+
     /** Caminho seguro de um backup pelo nome (nunca sai da pasta de backups). */
     public function path(string $name): string
     {
-        if (! preg_match('/^omniflow-[a-z]+-\d{8}-\d{6}(-[a-z0-9]{4})?\.(sql\.gz|zip)$/', $name)) {
+        if (! preg_match('/^omniflow-[a-z]+-(completo-)?\d{8}-\d{6}(-[a-z0-9]{4})?\.(sql\.gz|zip)$/', $name)) {
             throw new InvalidArgumentException('Nome de backup inválido.');
         }
         $path = $this->dir().'/'.$name;
@@ -68,7 +142,9 @@ class BackupService
 
     public function delete(string $name): void
     {
-        @unlink($this->path($name));
+        $path = $this->path($name);
+        @unlink($path);
+        @unlink($path.'.sha256');
     }
 
     /** Banco de dados inteiro em .sql.gz. */
@@ -87,6 +163,7 @@ class BackupService
             @unlink($file);
             throw new RuntimeException('O backup do banco ficou vazio. Veja storage/logs/laravel.log.');
         }
+        $this->seal($file);
 
         return basename($file);
     }
@@ -114,18 +191,219 @@ class BackupService
             }
         }
         $zip->close();
+        $this->seal($file);
 
         return basename($file);
+    }
+
+    /**
+     * Backup completo num arquivo só: banco (database.sql.gz), arquivos enviados (public/)
+     * e manifest.json com versão, data, tabelas e SHA-256. É o que se usa para migrar de servidor.
+     */
+    public function full(): string
+    {
+        if (! class_exists(ZipArchive::class)) {
+            throw new RuntimeException('A extensão zip do PHP não está ativa.');
+        }
+        @set_time_limit(0);
+        $dbName = $this->database();
+        $dbPath = $this->dir().'/'.$dbName;
+        $file = $this->dir().'/omniflow-completo-'.date('Ymd-His').'-'.Str::lower(Str::random(4)).'.zip';
+        $zip = new ZipArchive;
+        if ($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Não foi possível criar o arquivo do backup.');
+        }
+        $zip->addFile($dbPath, 'database.sql.gz');
+        $count = 0;
+        $root = storage_path('app/public');
+        if (is_dir($root)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if ($f->isFile()) {
+                    $zip->addFile($f->getPathname(), 'public/'.ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($root))), '/'));
+                    $count++;
+                }
+            }
+        }
+        $tables = [];
+        foreach (DB::select('SELECT table_name AS t, table_rows AS r FROM information_schema.tables WHERE table_schema = DATABASE()') as $row) {
+            $tables[$row->t] = (int) $row->r;
+        }
+        $zip->addFromString('manifest.json', json_encode([
+            'app' => 'OmniFlow',
+            'version' => config('app.version'),
+            'created_at' => now()->utc()->toIso8601String(),
+            'url' => config('app.url'),
+            'database' => ['file' => 'database.sql.gz', 'sha256' => hash_file('sha256', $dbPath), 'tables' => count($tables), 'rows_estimate' => $tables],
+            'files' => $count,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $zip->close();
+        // o .sql.gz avulso fica só dentro do completo
+        @unlink($dbPath);
+        @unlink($dbPath.'.sha256');
+        $this->seal($file);
+
+        return basename($file);
+    }
+
+    /**
+     * Recebe um backup enviado pelo painel (outro servidor ou cópia guardada no computador).
+     * Aceita .sql.gz, .sql (compacta) e .zip (completo com manifest ou só arquivos).
+     */
+    public function import(string $tmpPath, string $originalName): string
+    {
+        $lower = strtolower($originalName);
+        $stamp = date('Ymd-His').'-'.Str::lower(Str::random(4));
+        if (str_ends_with($lower, '.sql.gz')) {
+            $gz = @gzopen($tmpPath, 'rb');
+            if (! $gz || gzread($gz, 16) === false) {
+                throw new InvalidArgumentException('O arquivo .sql.gz está corrompido.');
+            }
+            gzclose($gz);
+            $name = "omniflow-enviado-{$stamp}.sql.gz";
+            rename($tmpPath, $this->dir().'/'.$name) || copy($tmpPath, $this->dir().'/'.$name);
+        } elseif (str_ends_with($lower, '.sql')) {
+            $name = "omniflow-enviado-{$stamp}.sql.gz";
+            $in = fopen($tmpPath, 'rb');
+            $out = gzopen($this->dir().'/'.$name, 'wb6');
+            while (! feof($in)) {
+                gzwrite($out, (string) fread($in, 1024 * 1024));
+            }
+            fclose($in);
+            gzclose($out);
+        } elseif (str_ends_with($lower, '.zip')) {
+            $zip = new ZipArchive;
+            if ($zip->open($tmpPath, ZipArchive::CHECKCONS) !== true) {
+                throw new InvalidArgumentException('O .zip está corrompido.');
+            }
+            $full = $zip->locateName('manifest.json') !== false && $zip->locateName('database.sql.gz') !== false;
+            $zip->close();
+            $name = 'omniflow-enviado-'.($full ? 'completo-' : '').$stamp.'.zip';
+            rename($tmpPath, $this->dir().'/'.$name) || copy($tmpPath, $this->dir().'/'.$name);
+        } else {
+            throw new InvalidArgumentException('Envie um backup .zip, .sql.gz ou .sql.');
+        }
+        @unlink($tmpPath);
+        $this->seal($this->dir().'/'.$name);
+
+        return $name;
+    }
+
+    /** Restaura os arquivos enviados (pasta public/ de um .zip) sem apagar o que já existe. */
+    public function restoreFiles(string $zipPath): int
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath) !== true) {
+            throw new RuntimeException('Não foi possível abrir o .zip.');
+        }
+        $root = storage_path('app/public');
+        $n = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entry = (string) $zip->getNameIndex($i);
+            if (! str_starts_with($entry, 'public/') || str_ends_with($entry, '/')) {
+                continue;
+            }
+            $rel = substr($entry, 7);
+            // bloqueia caminhos que tentam sair da pasta (../)
+            if ($rel === '' || str_contains($rel, '..') || str_starts_with($rel, '/') || str_contains($rel, "\0")) {
+                continue;
+            }
+            $dest = $root.'/'.$rel;
+            @mkdir(dirname($dest), 0755, true);
+            $in = $zip->getStream($entry);
+            $out = fopen($dest, 'wb');
+            if ($in && $out) {
+                stream_copy_to_stream($in, $out);
+                $n++;
+            }
+            $in && fclose($in);
+            $out && fclose($out);
+        }
+        $zip->close();
+
+        return $n;
+    }
+
+    /**
+     * Restaura qualquer backup (banco, arquivos ou completo). Antes, salva o estado atual;
+     * depois, aplica as migrations para o banco ficar no formato desta versão.
+     * @return array{safety: string, message: string}
+     */
+    public function restoreAny(string $name): array
+    {
+        $check = $this->verify($name);
+        if (! $check['ok']) {
+            throw new InvalidArgumentException($check['message']);
+        }
+        $path = $this->path($name);
+        $type = self::typeOf($name);
+        @set_time_limit(0);
+        if ($type === 'banco') {
+            $safety = $this->restore($name);
+            $this->afterRestore();
+
+            return ['safety' => $safety, 'message' => 'Banco restaurado e atualizado para a versão '.config('app.version').'.'];
+        }
+        if ($type === 'arquivos') {
+            $safety = $this->files();
+            $n = $this->restoreFiles($path);
+
+            return ['safety' => $safety, 'message' => "{$n} arquivos restaurados."];
+        }
+        if ($type === 'completo') {
+            $zip = new ZipArchive;
+            $zip->open($path);
+            $m = json_decode((string) $zip->getFromName('manifest.json'), true) ?: [];
+            if (! empty($m['version']) && version_compare((string) $m['version'], (string) config('app.version'), '>')) {
+                $zip->close();
+                throw new InvalidArgumentException('Este backup é da versão '.$m['version'].', mais nova que a instalada ('.config('app.version').'). Atualize o sistema antes de restaurar.');
+            }
+            $tmp = $this->dir().'/restore-'.Str::random(8).'.sql.gz';
+            copy('zip://'.$path.'#database.sql.gz', $tmp);
+            $zip->close();
+            if (! empty($m['database']['sha256']) && hash_file('sha256', $tmp) !== $m['database']['sha256']) {
+                @unlink($tmp);
+                throw new InvalidArgumentException('O banco dentro do backup completo está corrompido.');
+            }
+            $safety = $this->full();
+            try {
+                if (! $this->mysqlClient($tmp)) {
+                    $this->phpRestore($tmp);
+                }
+            } finally {
+                @unlink($tmp);
+            }
+            $n = $this->restoreFiles($path);
+            $this->afterRestore();
+
+            return ['safety' => $safety, 'message' => "Backup completo restaurado: banco e {$n} arquivos (versão de origem ".($m['version'] ?? '?').')'];
+        }
+        throw new InvalidArgumentException('Este tipo de backup não é restaurável pelo painel.');
+    }
+
+    /** Depois de restaurar um banco antigo: migrations novas e caches limpos. */
+    private function afterRestore(): void
+    {
+        \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+        \Illuminate\Support\Facades\Artisan::call('optimize:clear');
     }
 
     /** Apaga os mais antigos, mantendo os últimos $keep de cada tipo. */
     public function prune(int $keep = self::KEEP): int
     {
         $removed = 0;
-        foreach (['banco', 'arquivos'] as $type) {
-            $list = array_values(array_filter($this->list(), fn ($b) => $b['type'] === $type));
+        // envios pela metade com mais de um dia
+        foreach (glob($this->dir().'/tmp/*.part*') ?: [] as $part) {
+            if (time() - (int) filemtime($part) > 86400) {
+                @unlink($part);
+            }
+        }
+        foreach (['banco', 'arquivos', 'completo', 'codigo'] as $type) {
+            // backups enviados pelo painel não são apagados automaticamente
+            $list = array_values(array_filter($this->list(), fn ($b) => $b['type'] === $type && ! $b['uploaded']));
             foreach (array_slice($list, $keep) as $old) {
                 @unlink($this->dir().'/'.$old['name']);
+                @unlink($this->dir().'/'.$old['name'].'.sha256');
                 $removed++;
             }
         }

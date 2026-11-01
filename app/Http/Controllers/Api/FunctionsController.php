@@ -40,6 +40,8 @@ class FunctionsController extends Controller
         'pdv' => Functions\Pdv::class,
         'message-action' => Functions\MessageAction::class,
         'dashboard-stats' => Functions\DashboardStats::class,
+        'audit-logs' => Functions\AuditLogs::class,
+        'system-update' => Functions\SystemUpdate::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,

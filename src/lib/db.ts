@@ -753,3 +753,4 @@ export const db = {
 
 export type DbClient = typeof db;
 export default db;
+export { request as apiRequest };

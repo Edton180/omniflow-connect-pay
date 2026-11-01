@@ -12,7 +12,7 @@ use Throwable;
 
 class RestoreCommand extends Command
 {
-    protected $signature = 'omniflow:restaurar {arquivo? : Nome do backup .sql.gz (sem ele, lista os disponíveis)} {--forcar : Não pede confirmação}';
+    protected $signature = 'omniflow:restaurar {arquivo? : Nome do backup (.sql.gz, .zip de arquivos ou completo; sem ele, lista os disponíveis)} {--forcar : Não pede confirmação}';
 
     protected $description = 'Restaura um backup do banco (faz antes um backup do estado atual)';
 
@@ -28,9 +28,10 @@ class RestoreCommand extends Command
             return self::FAILURE;
         }
         try {
-            $safety = $backups->restore($name);
+            $r = $backups->restoreAny($name);
             $this->call('optimize:clear');
-            $this->info("Restaurado. Backup do estado anterior: {$safety}");
+            \App\Support\Audit::log('backup.restored', ['name' => $name, 'safety' => $r['safety'], 'via' => 'terminal'], 'backup');
+            $this->info($r['message']." Backup do estado anterior: {$r['safety']}");
         } catch (Throwable $e) {
             $this->error($e->getMessage());
 

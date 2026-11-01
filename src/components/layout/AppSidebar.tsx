@@ -4,8 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound
-} from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -149,6 +148,7 @@ const superAdminSections = [
       { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["super_admin"] },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
       { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
+      { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: ["super_admin"] },
     ] as NavItem[],
   },
 ];

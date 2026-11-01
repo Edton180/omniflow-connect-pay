@@ -333,6 +333,7 @@ export const ptBR = {
     allInvoices: 'Todas Faturas',
     auditLogs: 'Logs de Auditoria',
     backup: 'Backup/Restore',
+    systemUpdate: "Atualização",
     theme: 'Tema',
     shortcuts: 'Atalhos',
     serviceOrders: 'Ordens de Serviço',
