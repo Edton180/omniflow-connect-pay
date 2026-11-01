@@ -50,6 +50,13 @@ Route::prefix('webchat')->middleware('throttle:webhooks')->controller(WebchatCon
     Route::options('/', 'options');
 });
 
+// ------------------------------------------------------------------ central de ajuda pública
+Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant' => '[a-z0-9-]{1,100}'])
+    ->controller(\App\Http\Controllers\Public\HelpCenterController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
+    });
+
 // ------------------------------------------------------------------ sessão e dados
 // Grupo "web": cookie de sessão + CSRF. Visitantes só alcançam o que as regras
 // de acesso liberam como público (ex.: página inicial, planos).

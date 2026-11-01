@@ -35,6 +35,7 @@ import { AISuggestions } from "@/components/tickets/AISuggestions";
 import { Switch } from "@/components/ui/switch";
 import { ChannelActions } from "@/components/tickets/ChannelActions";
 import { ContactChannelMenu } from "@/components/tickets/ContactChannelMenu";
+import { TicketTasks } from "@/components/tasks/TicketTasks";
 import { MessageExtras, MessageMenu, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
 
 export default function TicketDetail() {
@@ -791,6 +792,8 @@ export default function TicketDetail() {
               )}
             </CardContent>
           </Card>
+
+          <TicketTasks ticketId={ticket.id} contactId={ticket.contact_id} contactName={ticket.contact?.name} />
 
           {/* Ticket Info */}
           <Card className="gradient-card">

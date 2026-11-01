@@ -319,6 +319,8 @@ export const es = {
     auditLogs: 'Logs de Auditoría',
     backup: 'Backup/Restore',
     systemUpdate: "Actualización",
+    tasks: "Tareas",
+    helpCenter: "Centro de ayuda",
     theme: 'Tema',
     shortcuts: 'Atajos',
     serviceOrders: 'Órdenes de Servicio',

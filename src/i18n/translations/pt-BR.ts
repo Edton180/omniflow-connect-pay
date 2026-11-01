@@ -334,6 +334,8 @@ export const ptBR = {
     auditLogs: 'Logs de Auditoria',
     backup: 'Backup/Restore',
     systemUpdate: "Atualização",
+    tasks: "Tarefas",
+    helpCenter: "Central de ajuda",
     theme: 'Tema',
     shortcuts: 'Atalhos',
     serviceOrders: 'Ordens de Serviço',

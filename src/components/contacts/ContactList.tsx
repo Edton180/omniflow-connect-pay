@@ -31,7 +31,7 @@ export const ContactList = () => {
   const { toast } = useToast();
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
   const [channelFilter, setChannelFilter] = useState<ChannelFilterType>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
