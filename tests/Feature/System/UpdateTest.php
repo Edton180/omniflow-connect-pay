@@ -31,6 +31,7 @@ class UpdateTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.version' => '11.0.0']);
         $this->root = sys_get_temp_dir().'/of-update-'.Str::random(6);
         $this->write($this->root, [
             'artisan' => '<?php', 'config/app.php' => "<?php return ['version' => '11.0.0'];",
