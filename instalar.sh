@@ -729,7 +729,10 @@ SQL
   fi
   [[ -f "${ROOT}/public/build/index.html" ]] || fail "Falta a interface compilada (public/build/index.html)."
   local artisan=(runuser -u www-data -- php "${ROOT}/artisan")
-  "${artisan[@]}" optimize:clear >/dev/null
+  # Sem optimize:clear aqui: ele limpa o cache no banco, e na primeira vez a tabela cache ainda não existe
+  "${artisan[@]}" config:clear >/dev/null
+  "${artisan[@]}" route:clear >/dev/null
+  "${artisan[@]}" view:clear >/dev/null
   "${artisan[@]}" migrate --force --no-interaction
   "${artisan[@]}" db:seed --force --no-interaction
   ensure_admin "${artisan[@]}"

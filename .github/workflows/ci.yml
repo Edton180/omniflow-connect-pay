@@ -105,16 +105,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: sudo bash instalar.sh (modo docker, sem perguntas)
         run: sudo ADMIN_EMAIL=ci@omniflow.test ADMIN_SENHA='Senha#Ci12345' EMPRESA="OmniFlow CI" bash instalar.sh -y --modo docker --porta 8080
+      # Instalado a partir de /home, o sistema é copiado para /opt/omniflow e continua de lá
       - name: Diagnóstico
-        run: sudo bash instalar.sh --diagnostico
+        run: sudo bash /opt/omniflow/instalar.sh --diagnostico
       - name: Entrar no sistema com o administrador criado
         run: bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
       - name: Rodar de novo não perde nada (mesmas senhas, mesmo administrador)
         run: |
-          sudo bash instalar.sh -y
+          sudo bash /opt/omniflow/instalar.sh -y
           bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
       - name: Registros (se falhar)
         if: failure()
+        working-directory: /opt/omniflow
         run: sudo docker compose --env-file .env --env-file infra/evolution-go/.env logs --tail 150 || true
 
   instalacao-vps:
