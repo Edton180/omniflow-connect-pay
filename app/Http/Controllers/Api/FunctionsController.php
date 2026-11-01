@@ -39,6 +39,7 @@ class FunctionsController extends Controller
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
         'message-action' => Functions\MessageAction::class,
+        'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,
         'audit-logs' => Functions\AuditLogs::class,
         'system-update' => Functions\SystemUpdate::class,

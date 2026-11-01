@@ -51,6 +51,9 @@ abstract class EvolutionGoTestCase extends TestCase
     }
 
     /** Simula uma Evolution Go licenciada com estado em memória. */
+    /** Rotas da instância chamadas (caminho e corpo). */
+    protected array $calls = [];
+
     protected function fakeApi(bool $licensed = true, bool $loggedIn = false): void
     {
         $this->instances = [];
@@ -97,7 +100,13 @@ abstract class EvolutionGoTestCase extends TestCase
             if (! $inst) {
                 return Http::response(['error' => 'not authorized'], 401);
             }
+            $this->calls[] = [$path, $request->data()];
+
             return match ($path) {
+                '/user/check' => Http::response(['message' => 'success', 'data' => ['Users' => [['Query' => '5511999990000', 'IsInWhatsapp' => true, 'JID' => '5511999990000@s.whatsapp.net']]]]),
+                '/label/list' => Http::response(['message' => 'success', 'data' => [['LabelID' => '3', 'Name' => 'VIP', 'Color' => 2]]]),
+                '/group/myall' => Http::response(['message' => 'success', 'data' => [['JID' => '120363000@g.us', 'GroupName' => ['Name' => 'Equipe'], 'Participants' => [['JID' => 'a'], ['JID' => 'b']]]]]),
+                '/user/block', '/user/unblock', '/chat/archive', '/chat/pin', '/label/chat', '/unlabel/chat', '/group/participant', '/user/profileName', '/user/profileStatus' => Http::response(['message' => 'success']),
                 '/instance/connect' => Http::response(['message' => 'success', 'data' => ['jid' => '', 'webhookUrl' => $request->data()['webhookUrl'], 'eventString' => implode(',', $request->data()['subscribe'])]]),
                 '/instance/status' => Http::response(['message' => 'success', 'data' => ['Connected' => $loggedIn, 'LoggedIn' => $loggedIn, 'Name' => $loggedIn ? 'Loja' : '']]),
                 '/instance/qr' => Http::response(['message' => 'success', 'data' => ['qrcode' => 'data:image/png;base64,iVBORw0KGgo=', 'code' => '2@abc']]),

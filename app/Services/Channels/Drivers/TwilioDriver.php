@@ -18,8 +18,10 @@ use Illuminate\Http\Request;
  * Configuração: account_sid, auth_token e whatsapp_number / sms_number, ou
  * messaging_service_sid.
  */
-class TwilioDriver extends Driver
+class TwilioDriver extends Driver implements \App\Services\Channels\ChannelAdmin
 {
+    use TwilioAdmin;
+
     protected string $label = 'Twilio';
 
     private function creds(array $channel): array

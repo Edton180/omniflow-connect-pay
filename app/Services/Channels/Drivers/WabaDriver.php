@@ -19,8 +19,10 @@ use Symfony\Component\HttpFoundation\Response;
  * usuário do sistema), business_account_id (para modelos), verify_token e
  * app_secret (assinatura dos webhooks).
  */
-class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
+class WabaDriver extends Driver implements \App\Services\Channels\MessageActions, \App\Services\Channels\ChannelAdmin
 {
+    use WabaAdmin;
+
     public const GRAPH = 'https://graph.facebook.com/v21.0';
 
     protected string $label = 'WhatsApp oficial';
@@ -135,6 +137,17 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         $type = $body['type'] ?? 'text';
         $message = (string) ($body['message'] ?? '');
         if ($type === 'action') {
+            // "Digitando…" da Cloud API: vai junto da confirmação de leitura da última mensagem do cliente
+            $last = ! empty($contact['id']) ? \Illuminate\Support\Facades\DB::table('messages')
+                ->where('contact_id', $contact['id'])->where('is_from_contact', true)->whereNotNull('external_message_id')
+                ->where('created_at', '>=', now()->subHours(24))->orderByDesc('created_at')->value('external_message_id') : null;
+            if ($last && str_starts_with((string) $last, 'wamid.')) {
+                $c = $this->creds($channel);
+                $this->http(10)->withToken($c['access_token'])->post(self::GRAPH.'/'.$c['phone_number_id'].'/messages', [
+                    'messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $last, 'typing_indicator' => ['type' => 'text'],
+                ]);
+            }
+
             return null;
         }
         if ($type === 'location' && isset($body['location']['latitude'])) {

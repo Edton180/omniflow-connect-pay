@@ -19,8 +19,10 @@ use Symfony\Component\HttpFoundation\Response;
  * Configuração: page_id, page_access_token (ou access_token), verify_token,
  * app_secret e, no Instagram, instagram_account_id.
  */
-class MetaMessengerDriver extends Driver implements \App\Services\Channels\MessageActions
+class MetaMessengerDriver extends Driver implements \App\Services\Channels\MessageActions, \App\Services\Channels\ChannelAdmin
 {
+    use MetaMessengerAdmin;
+
     protected string $label = 'Meta';
 
     private function isInstagram(array $channel): bool

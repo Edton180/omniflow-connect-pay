@@ -14,8 +14,10 @@ use Illuminate\Http\Request;
  * Z-API (WhatsApp). Configuração do canal: instance_id, token e client_token
  * (token de segurança da conta, quando ativado no painel da Z-API).
  */
-class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
+class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions, \App\Services\Channels\ChannelAdmin
 {
+    use ZApiAdmin;
+
     protected string $label = 'Z-API';
 
     private function api(array $channel, int $timeout = 30)
@@ -50,6 +52,9 @@ class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
             ]],
             $type === 'contact' && ! empty($body['contact']['phone']) => ['/send-contact', [
                 'phone' => $to, 'contactName' => (string) ($body['contact']['name'] ?? $body['contact']['phone']), 'contactPhone' => self::digits((string) $body['contact']['phone']),
+            ]],
+            $type === 'pix' && ! empty($body['pix']['key']) => ['/send-button-pix', [
+                'phone' => $to, 'pixKey' => (string) $body['pix']['key'], 'type' => strtoupper((string) ($body['pix']['key_type'] ?? 'EVP')), 'merchantName' => (string) ($body['pix']['name'] ?? ''),
             ]],
             $type === 'poll' && ! empty($body['poll']['question']) => ['/send-poll', [
                 'phone' => $to, 'message' => (string) $body['poll']['question'],

@@ -406,6 +406,12 @@ class EvolutionGoClient
         ]);
     }
 
+    /** Chamada direta a qualquer rota da instância (funções de gestão). */
+    public function request(string $token, string $method, string $path, array $payload = []): array
+    {
+        return $this->call($token, $method, $path, $payload);
+    }
+
     // ------------------------------------------------------------- base
 
     private static function sendOptions(array $o, bool $flat = false): array

@@ -34,6 +34,7 @@ import { TicketStatusBadge } from "@/components/tickets/TicketStatusBadge";
 import { AISuggestions } from "@/components/tickets/AISuggestions";
 import { Switch } from "@/components/ui/switch";
 import { ChannelActions } from "@/components/tickets/ChannelActions";
+import { ContactChannelMenu } from "@/components/tickets/ContactChannelMenu";
 import { MessageExtras, MessageMenu, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
 
 export default function TicketDetail() {
@@ -123,7 +124,7 @@ export default function TicketDetail() {
         .from("tickets")
         .select(`
           *,
-          contact:contacts(name, phone, email, avatar_url),
+          contact:contacts(name, phone, email, avatar_url, tags, metadata),
           queue:queues(name, color),
           assigned:profiles(full_name, avatar_url)
         `)
@@ -525,6 +526,7 @@ export default function TicketDetail() {
                 contactId={ticket.contact_id}
                 onMessageSent={fetchMessages}
               />
+              <ContactChannelMenu ticketId={ticket.id} contact={ticket.contact} onChanged={fetchTicketData} />
               <Button
                 variant="outline"
                 size="sm"

@@ -7,13 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, Save, Settings, Clock, GitBranch } from "lucide-react";
+import { ArrowLeft, Save, Settings, Clock, GitBranch, UserCog } from "lucide-react";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BusinessHoursConfig } from "@/components/channels/BusinessHoursConfig";
 import { MenuBuilder } from "@/components/channels/MenuBuilder";
+import { ChannelAccountPanel } from "@/components/channels/ChannelAccountPanel";
 
 interface ChatbotConfig {
   greeting_message: string;
@@ -133,7 +134,7 @@ export default function ChannelConfig() {
 
       <div className="container mx-auto px-4 py-8">
         <Tabs defaultValue="behavior" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto">
             <TabsTrigger value="behavior">
               <Settings className="h-4 w-4 mr-2" />
               Comportamento
@@ -145,6 +146,10 @@ export default function ChannelConfig() {
             <TabsTrigger value="menus">
               <GitBranch className="h-4 w-4 mr-2" />
               Menus & Roteamento
+            </TabsTrigger>
+            <TabsTrigger value="account">
+              <UserCog className="h-4 w-4 mr-2" />
+              Conta e API
             </TabsTrigger>
           </TabsList>
 
@@ -247,6 +252,11 @@ export default function ChannelConfig() {
           {/* Bloco C - Menus & Roteamento */}
           <TabsContent value="menus" className="space-y-6">
             <MenuBuilder channelId={id!} />
+          </TabsContent>
+
+          {/* Bloco D - Funções de gestão da API do canal */}
+          <TabsContent value="account" className="space-y-6">
+            <ChannelAccountPanel channelId={id!} />
           </TabsContent>
         </Tabs>
       </div>
