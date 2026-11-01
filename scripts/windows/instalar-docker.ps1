@@ -270,7 +270,7 @@ Write-Host '  Atualizar .......... rode o instalar-windows.bat de novo depois de
 Write-Host ''
 Write-Host '  Próximos passos:'
 Write-Host "    1. Entre em $url com o login acima."
-Write-Host '    2. Super Admin › Evolution Go › Ativar licença (uma vez).'
+Write-Host '    2. Menu Sistema › Evolution Go › Ativar licença (uma vez).'
 Write-Host '    3. Canais › WhatsApp (Evolution Go) › ler o QR Code com o celular.'
 Write-Host ''
 if ($env:OS -eq 'Windows_NT') { Start-Process $url }

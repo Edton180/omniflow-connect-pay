@@ -1,74 +1,91 @@
 OMNIFLOW - GUIA RÁPIDO DE INSTALAÇÃO
-Propriedade de Edton Braz - Todos os direitos reservados.
+Desenvolvido por Edton Braz - Todos os direitos reservados.
 ======================================================================
 
-Guias ilustrados, passo a passo (VPS, cPanel e computador): docs/instalacao/README.md
+Guias completos, explicando como funciona cada forma de instalar:
+docs/instalacao/README.md (no GitHub, abra a pasta docs/instalacao).
 
-  VPS Ubuntu/Debian (recomendado, inclui o WhatsApp pela Evolution Go):
-      sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
-  Atualizar a VPS:                sudo bash instalar.sh --atualizar
-  Terminal do cPanel:             bash instalar.sh --cpanel
-  Computador Linux/macOS:         bash instalar.sh --local
-  Computador Windows:             dois cliques em instalar-windows.bat
+Todos os auto instaladores baixam o sistema, criam o banco de dados,
+configuram tudo e podem ser rodados de novo sem perder nada.
 
-REQUISITOS (cPanel e computador)
---------------------------------
-- PHP 8.3 ou superior com as extensões: pdo_mysql, mbstring, openssl, tokenizer,
-  xml, ctype, json, fileinfo, gd, zip, curl, dom, zlib.
-- MySQL 8 ou MariaDB 10.6 ou superior.
-- Apache com mod_rewrite (ou Nginx) e acesso ao cron.
-- Use o pacote omniflow.zip: ele já traz as bibliotecas (vendor/) e a
-  interface compilada (public/build/).
+O repositório é privado: baixe o instalar.sh com um token do GitHub
+(docs/instalacao/antes-de-comecar.md, item 3):
 
-1. ENVIAR OS ARQUIVOS
+  curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+    https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
+
+ESCOLHA ONDE INSTALAR
 ---------------------
-Extraia o omniflow.zip na pasta do domínio (com os arquivos ocultos, como
-.htaccess). O ideal é o domínio apontar para a pasta public/; se a hospedagem
-só permite public_html, extraia nela: o .htaccess da raiz encaminha tudo para
-public/ e bloqueia o resto (.env, storage, vendor).
+1) VPS Ubuntu 22.04/24.04 ou Debian 12 (recomendado, com WhatsApp Evolution Go)
+     sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br
+   Sem Docker no sistema (Nginx + PHP 8.5 + MariaDB):  acrescente --modo vps
+   Sem domínio ainda: rode sem --dominio; o sistema abre em http://IP_DA_VPS
+   Guia: docs/instalacao/vps.md
 
-Permissão de escrita (755) para storage/ e bootstrap/cache/ e para a pasta
-raiz, se o arquivo .env ainda não existir.
+2) Computador Linux, macOS ou WSL com Docker (com Evolution Go)
+     bash instalar.sh --docker            -> http://localhost:8080
+   Guia: docs/instalacao/docker.md
 
-2. CRIAR O BANCO DE DADOS
--------------------------
-Crie um banco vazio (utf8mb4) e um usuário com todas as permissões nele.
+3) Windows
+   Dois cliques em instalar-windows.bat:
+     opção 1 = Docker Desktop (completo, com Evolution Go) -> http://localhost:8080
+     opção 2 = Laragon ou XAMPP (simples)                  -> http://127.0.0.1:8000
+   Guia: docs/instalacao/windows.md
 
-3. RODAR O INSTALADOR
----------------------
-Abra o endereço do sistema no navegador. O instalador abre sozinho, confere o
-servidor, pede o banco e o super administrador e cria as tabelas. Depois de
-instalado, o endereço /install deixa de funcionar.
+4) Computador Linux/macOS sem Docker (PHP + MySQL/MariaDB do computador)
+     bash instalar.sh --local             -> http://127.0.0.1:8000
+   Guia: docs/instalacao/computador.md
 
-4. CONFIGURAR O CRON (a cada minuto)
-------------------------------------
-    * * * * * cd /caminho/do/omniflow && php artisan schedule:run >> /dev/null 2>&1
+5) Hospedagem com cPanel
+   Envie o omniflow.zip para ~/omniflow, extraia e, no Terminal do cPanel:
+     cd ~/omniflow && bash instalar.sh --cpanel
+   (cria o banco, o .env, as permissões e o cron). Depois abra o endereço
+   no navegador e termine no instalador. Sem Terminal: crie o banco e o
+   cron pelo painel. Guia: docs/instalacao/cpanel.md
 
-Sem o cron não rodam a fila de envios, a leitura dos e-mails, a conferência
-de pagamentos nem o backup diário.
+Na VPS e no Docker o super administrador é criado pelo instalador e a
+senha fica em omniflow-credenciais.txt (em /root ou na sua pasta de
+usuário). Nas outras formas você o cria no instalador do navegador.
 
-5. WHATSAPP
------------
+REQUISITOS
+----------
+- VPS: 2 GB de memória (4 GB com muitos números), 20 GB de disco.
+- Computador com Docker: 8 GB de memória.
+- cPanel/computador sem Docker: PHP 8.3 ou superior com pdo_mysql,
+  mbstring, openssl, tokenizer, xml, ctype, json, fileinfo, gd, zip, curl,
+  dom, zlib; MySQL 8 ou MariaDB 10.6+; cron (ou janela aberta no PC).
+
+DEPOIS DE INSTALAR (docs/instalacao/depois-de-instalar.md)
+----------------------------------------------------------
+1. Sistema > Evolution Go > Ativar licença (VPS e Docker).
+2. Canais > WhatsApp (Evolution Go) > Conectar > ler o QR Code.
+3. E-mail (SMTP): preencha MAIL_* no arquivo .env.
+4. Financeiro > Pagamentos: gateways e planos.
+5. Backup/Restore: gere e baixe o primeiro backup.
+
+WHATSAPP
+--------
+- Evolution Go (QR Code): instalada junto na VPS e no Docker. No cPanel,
+  Laragon/XAMPP e --local, use uma Evolution Go de outro servidor
+  (Canais > Evolution Go > Servidor próprio).
 - WhatsApp Cloud API (oficial da Meta): funciona em qualquer instalação.
-- Evolution Go: precisa de Docker (VPS). Na hospedagem, informe uma Evolution Go
-  instalada em outro servidor em Super Admin > Evolution Go.
 
-6. ATUALIZAR
-------------
-Faça backup (Backup/Restore), envie os arquivos novos por cima sem apagar o
-.env e a pasta storage/, e rode:  php artisan omniflow:atualizar
-
-7. BACKUP
+ATUALIZAR
 ---------
+- Pelo painel: Sistema > Atualização > Atualizar agora.
+- VPS/Docker:  sudo bash instalar.sh --atualizar
+- cPanel/computador: envie os arquivos novos por cima sem apagar o .env e a
+  pasta storage/, e rode:  php artisan omniflow:atualizar
+
+CONFERIR E RESOLVER PROBLEMAS
+-----------------------------
+  sudo bash instalar.sh --diagnostico
+Mostra o que está errado (site, banco, fila, agendador, Evolution Go,
+licença, certificado, disco) e como corrigir.
+Lista de mensagens e soluções: docs/instalacao/problemas-comuns.md
+
+BACKUP
+------
 Automático: banco todo dia às 2h e arquivos aos domingos, em
 storage/app/private/backups. Manual e download em Backup/Restore.
-Terminal: php artisan omniflow:backup --arquivos
-Restaurar: php artisan omniflow:restaurar NOME.sql.gz
-
-PROBLEMAS COMUNS
-----------------
-- Página em branco ou erro 500: permissões de storage/ e bootstrap/cache/ e o
-  arquivo storage/logs/laravel.log.
-- Erro 404 nas telas: .htaccess não enviado ou mod_rewrite desligado.
-- "Access denied" no banco: no cPanel o banco e o usuário levam o prefixo da
-  conta e o usuário precisa estar adicionado ao banco.
+Sessões do WhatsApp (VPS/Docker): bash scripts/evolution-go.sh backup

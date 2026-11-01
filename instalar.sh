@@ -142,12 +142,14 @@ if [[ ! -f "$SCRIPT_DIR/scripts/lib/evolution-go-common.sh" ]]; then
     case "$a" in --token=*) GITHUB_TOKEN="${a#*=}" ;; --destino=*) DESTINO="${a#*=}" ;; esac
     prev="$a"
   done
+  COMPUTADOR=0
+  for a in "$@"; do [[ "$a" == "--docker" ]] && COMPUTADOR=1; done
   case "${1:-}" in
     --cpanel) PASTA="$SCRIPT_DIR" ;;          # a pasta onde o arquivo foi colocado (ex.: ~/omniflow)
     --local)  PASTA="$PWD/omniflow" ;;
-    *)
+    *) if [[ "$COMPUTADOR" == "1" ]]; then PASTA="$PWD/omniflow"; else
       [[ "$(id -u)" == "0" ]] || { echo "  ✗ Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --local)" >&2; exit 1; }
-      PASTA="$DESTINO" ;;
+      PASTA="$DESTINO"; fi ;;
   esac
   if [[ "${1:-}" == "--cpanel" || "${1:-}" == "--local" ]] && baixar_pacote "$PASTA"; then
     echo "  ✓ Pacote pronto da última versão extraído em $PASTA"
@@ -355,7 +357,7 @@ elif [[ "$FIRST_INSTALL" == "1" ]]; then
 
   Antes de continuar: no painel do seu domínio, crie um registro A apontando o endereço do
   sistema (ex.: atendimento.suaempresa.com.br) para o IP desta VPS. Sem domínio, o sistema
-  fica no IP, sem HTTPS (dá para colocar o domínio depois em Super Admin › Domínios).
+  fica no IP, sem HTTPS (dá para colocar o domínio depois em Sistema › Domínios e SSL).
 
   Tipo de instalação:
     1) Docker (recomendado): tudo em contêineres, isolado e fácil de atualizar
@@ -462,7 +464,7 @@ if [[ -n "$DOMINIO" ]]; then
   else
     ok "Domínio ${DOMINIO} aponta para esta VPS (${IP_SERVIDOR})"
   fi
-  [[ "$DNS_OK" == "1" ]] || warn "A instalação continua; o HTTPS sai sozinho quando o DNS propagar (ou em Super Admin › Domínios)."
+  [[ "$DNS_OK" == "1" ]] || warn "A instalação continua; o HTTPS sai sozinho quando o DNS propagar (ou em Sistema › Domínios e SSL)."
 fi
 
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
@@ -802,7 +804,7 @@ NGINX
       env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE ""
       "${artisan[@]}" config:cache >/dev/null
       warn "O certificado ainda não saiu (o domínio aponta para esta VPS? portas 80/443 liberadas no provedor?)."
-      warn "O sistema fica em ${APP_URL} por enquanto. Depois: Super Admin › Domínios › Salvar (ou rode este instalador de novo)."
+      warn "O sistema fica em ${APP_URL} por enquanto. Depois: Sistema › Domínios e SSL › Salvar (ou rode este instalador de novo)."
     fi
   fi
 
@@ -843,7 +845,7 @@ UNIT
 if [[ "$MODO" == "docker" ]]; then install_docker_mode; else install_vps_mode; fi
 
 if [[ "$LOCAL" != "1" ]]; then
-  etapa "Agente de domínios e SSL (Super Admin › Domínios)"
+  etapa "Agente de domínios e SSL (Sistema › Domínios e SSL)"
   bash "${ROOT}/scripts/dominios.sh" --instalar-cron
 fi
 trap - ERR
@@ -893,11 +895,11 @@ echo
 echo "  Próximos passos:"
 echo "    1. Entre em ${APP_URL} com o login acima."
 if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
-  echo "    2. Super Admin › Evolution Go › Ativar licença (uma vez). O WhatsApp fica pronto sozinho."
+  echo "    2. Menu Sistema › Evolution Go › Ativar licença (uma vez). O WhatsApp fica pronto sozinho."
   echo "    3. Canais › WhatsApp (Evolution Go) › ler o QR Code com o celular."
 fi
-echo "    $([[ "$SEM_EVOLUTION_GO" != "1" ]] && echo 4 || echo 2). Configurações › E-mail (SMTP), para recuperação de senha e avisos."
-[[ "$DNS_OK" == "1" ]] || echo "    ! Quando o DNS apontar para esta VPS, o HTTPS sai sozinho (Docker) ou em Super Admin › Domínios › Salvar."
+echo "    $([[ "$SEM_EVOLUTION_GO" != "1" ]] && echo 4 || echo 2). E-mail para recuperação de senha e avisos: preencha MAIL_* em ${ROOT}/.env (docs/instalacao/depois-de-instalar.md)."
+[[ "$DNS_OK" == "1" ]] || echo "    ! Quando o DNS apontar para esta VPS, o HTTPS sai sozinho (Docker) ou em Sistema › Domínios e SSL › Salvar."
 echo
 if [[ "$LOCAL" == "1" ]]; then
   { command -v xdg-open >/dev/null && xdg-open "$APP_URL" || open "$APP_URL"; } >/dev/null 2>&1 || true

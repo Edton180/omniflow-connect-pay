@@ -4,52 +4,69 @@
 
 ## 1. O que você precisa
 
-| Item | Detalhe |
-|---|---|
-| **Domínio** | O endereço do atendimento, por exemplo `atendimento.suaempresa.com.br`. No computador não precisa. |
-| **Servidor** | Uma **VPS** com Ubuntu 22.04/24.04 ou Debian 12 (mínimo 2 GB de memória e 20 GB de disco com a Evolution Go) **ou** uma hospedagem com **cPanel**. |
-| **PHP 8.3 ou mais novo** | Com as extensões `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `fileinfo`, `gd`, `zip`, `curl`, `dom` e `zlib`. Na VPS o instalador usa o PHP 8.5 e instala tudo. |
-| **Banco de dados** | MySQL 8 ou MariaDB 10.6 ou mais novo. |
-| **Cron** | O agendador de tarefas. Ele envia a fila de mensagens, lê as caixas de e-mail, confere pagamentos e faz o backup diário. Na VPS é configurado sozinho. |
-| **E-mail (SMTP)** | Para recuperar senha e mandar avisos (variáveis `MAIL_*` do arquivo `.env`). |
+| Item | VPS | Computador | cPanel |
+|---|---|---|---|
+| **Sistema** | Ubuntu 22.04/24.04 ou Debian 12 (64 bits) | Windows 10/11, Linux ou macOS | Hospedagem com PHP 8.3+ e Terminal (recomendado) |
+| **Memória** | 2 GB (1 GB funciona: o instalador cria memória de troca) | 4 GB com o Docker | — |
+| **Disco** | 20 GB livres | 10 GB livres com o Docker | 1 GB |
+| **Domínio** | Recomendado (ex.: `atendimento.suaempresa.com.br`) | Não precisa | Sim |
+| **Banco de dados** | O instalador cria | O instalador cria | O instalador cria pela UAPI (ou você, no painel) |
+| **Token do GitHub** | Se o repositório for privado | Se o repositório for privado | Se o repositório for privado |
 
-> **Dica:** antes de contratar uma hospedagem compartilhada, pergunte se ela oferece **PHP 8.3** e
-> **cron**. Quase todas oferecem.
+O PHP 8.3 ou mais novo precisa das extensões `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`,
+`ctype`, `json`, `fileinfo`, `gd`, `zip`, `curl`, `dom` e `zlib`. Na VPS e no Docker o instalador põe
+tudo; no computador sem Docker e no cPanel ele confere e diz o que falta.
+
+> **Dica:** domínio com HTTPS é obrigatório para receber as mensagens do WhatsApp oficial (Meta),
+> Instagram, Facebook e as confirmações dos meios de pagamento. Para testar no computador não precisa.
 
 ## 2. Baixar o sistema
 
-| Onde vai instalar | O que baixar |
-|---|---|
-| cPanel ou Windows | **`omniflow.zip`**: pacote pronto, já traz as bibliotecas (`vendor/`) e a interface compilada (`public/build/`) |
-| VPS ou Linux | O pacote pronto **ou** o código do repositório (o instalador baixa e compila o que faltar) |
-
-**Onde encontrar o pacote pronto:**
-
-- Junto com a licença do sistema.
-- No GitHub: aba **Releases**, arquivo `omniflow.zip` da versão mais nova.
-- Para gerar na hora: no GitHub, aba **Actions** › **Pacote para instalação** › **Run workflow**. Quando
-  terminar (cerca de 3 minutos), abra a execução e baixe **omniflow** em *Artifacts*.
-
-**Código do repositório (VPS ou computador):**
+Na **VPS** e no **computador com Linux/macOS** não é preciso baixar nada antes: o `instalar.sh` baixa
+o sistema sozinho (passo a passo em cada guia). Baixe só o arquivo do instalador:
 
 ```bash
-git clone https://github.com/Edton180/omniflow-connect-pay.git omniflow
+curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+  https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 ```
 
-**Repositório privado:** o GitHub não aceita a senha da conta no `git clone`. Crie um token em **Settings**
-› **Developer settings** › **Personal access tokens** › **Fine-grained tokens**, só para este repositório,
-com *Contents: Read-only*, e use-o como senha.
+(Repositório público: tire o trecho `-H "Authorization: token SEU_TOKEN"`.)
+
+No **Windows** e no **cPanel** baixe o sistema inteiro:
+
+| Pacote | Quando usar | Onde encontrar |
+|---|---|---|
+| **`omniflow.zip`** (pronto) | cPanel e Windows opção 2: já traz as bibliotecas (`vendor/`) e a interface compilada (`public/build/`) | GitHub › aba **Releases** › versão mais nova. Ou gere na hora: aba **Actions** › **Pacote para instalação** › **Run workflow**; quando terminar (uns 3 minutos), abra a execução e baixe **omniflow** em *Artifacts* |
+| Código do repositório | Windows opção 1 (Docker Desktop): o Docker compila tudo | GitHub › botão verde **Code** › **Download ZIP**, ou `git clone` |
+
+## 3. Token do GitHub (repositório privado)
+
+O GitHub não aceita a senha da conta para baixar um repositório privado. Crie um token só de leitura:
+
+1. Entre no GitHub com a conta que tem acesso ao repositório.
+2. Clique na sua foto (canto de cima) › **Settings** › no fim do menu da esquerda, **Developer settings**.
+3. **Personal access tokens** › **Fine-grained tokens** › **Generate new token**.
+4. **Token name:** `OmniFlow instalação`. **Expiration:** o prazo que preferir (anote para renovar).
+5. **Repository access:** *Only select repositories* › escolha `omniflow-connect-pay`.
+6. **Permissions** › **Repository permissions** › **Contents:** *Read-only*. Deixe o resto como está.
+7. **Generate token** e copie o código (começa com `github_pat_`). Ele só aparece uma vez.
+
+Use esse token no comando do passo 2 e quando o instalador pedir. Na VPS ele fica guardado no `.env`
+(`OMNIFLOW_UPDATE_TOKEN`, que só o sistema lê) para as atualizações funcionarem sem pedir de novo. Se
+o token vencer, gere outro e troque essa linha.
+
+## 4. Glossário rápido
+
+| Termo | O que é |
+|---|---|
+| **VPS** | Um servidor seu na internet, alugado por mês (Contabo, Hostinger VPS, DigitalOcean, Vultr, Hetzner, AWS Lightsail, Oracle Cloud...). |
+| **SSH** | O jeito de "entrar" na VPS pelo terminal do seu computador para colar comandos. |
+| **Registro A (DNS)** | A configuração no site onde você comprou o domínio que diz "este endereço fica neste IP". |
+| **Docker** | Programa que roda o sistema em "caixas" isoladas (contêineres), com tudo o que ele precisa dentro. |
+| **Evolution Go** | A API de WhatsApp por QR Code que vem junto com o OmniFlow. Exige licença da Evolution Foundation (grátis para começar), ativada pelo painel. |
+| **Cron** | O agendador do servidor: roda a fila de envios, a leitura de e-mails, as cobranças e o backup diário. |
+
+Próximo passo: [VPS](vps.md) · [Docker no computador](docker.md) · [Windows](windows.md) ·
+[Computador sem Docker](computador.md) · [cPanel](cpanel.md)
 
 > O uso do sistema depende de autorização do titular, conforme o arquivo [LICENSE](../../LICENSE).
-
-## 3. Depois de instalar
-
-1. Entre com o super administrador criado na instalação.
-2. **Domínios e SSL**: confira o endereço e o certificado (VPS).
-3. **Evolution Go**: ative a licença da Evolution Foundation e o WhatsApp fica pronto para conectar.
-4. **Pagamentos**: crie os planos e configure os gateways (Asaas, Mercado Pago, Stripe, PayPal, PagBank,
-   Efí, Pagar.me, Cakto, Cryptomus ou o pagamento manual por Pix com comprovante).
-5. **Todas Empresas**: cadastre as empresas clientes, ou deixe o cadastro aberto na página inicial.
-6. **Backup/Restore**: faça o primeiro backup e baixe uma cópia.
-
-Próximo passo: [VPS](vps.md) · [cPanel](cpanel.md) · [Computador](computador.md)

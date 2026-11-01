@@ -1,71 +1,100 @@
-# 💻 Instalar no computador (localhost)
+# 🐧 Instalar no computador sem Docker (Linux e macOS)
 
-[← Guia de instalação](README.md)
+[← Guia de instalação](README.md) · Windows: [windows.md](windows.md) · Com WhatsApp pela Evolution Go: [docker.md](docker.md)
 
-Para usar numa rede interna ou conhecer o sistema. Funciona no Windows, Linux e macOS.
+O modo mais leve: usa o PHP e o MySQL/MariaDB do próprio computador e o servidor embutido do PHP. O
+`instalar.sh --local` confere o PHP, instala as bibliotecas, compila a interface se preciso, **cria o
+banco e o usuário** no MySQL/MariaDB e abre o **instalador do navegador**, onde você cria o super
+administrador.
 
-## Windows (Laragon, recomendado, ou XAMPP)
+> A Evolution Go (WhatsApp por QR Code) precisa de Docker. Para tê-la no computador, use
+> [docker.md](docker.md). Neste modo funcionam o WhatsApp oficial (Meta) e uma Evolution Go externa.
 
-### Passo 1: instalar o Laragon
+## Linux (Ubuntu, Debian, Mint)
 
-Baixe o **Laragon Full** em <https://laragon.org/download> e instale (ele traz PHP, MySQL e Composer).
-Abra o Laragon e clique em **Start All**. Confira em **Menu › PHP › Versão** que o PHP é 8.3 ou mais novo
-(se não for, baixe o PHP 8.3+ "Thread Safe" em <https://windows.php.net/download> e descompacte em
-`C:\laragon\bin\php`).
-
-> **XAMPP:** instale o XAMPP com PHP 8.3+, ligue o **MySQL** no painel e, no `php.ini` (botão **Config**
-> do Apache), tire o `;` das linhas `extension=gd`, `extension=zip`, `extension=intl`, `extension=fileinfo`.
-
-### Passo 2: criar o banco
-
-No Laragon: **Banco de dados** (abre o HeidiSQL) › botão direito › **Criar novo › Banco de dados** ›
-nome `omniflow`, agrupamento `utf8mb4_unicode_ci`. No XAMPP, use o phpMyAdmin (`http://localhost/phpmyadmin`).
-
-### Passo 3: rodar o auto instalador
-
-1. Descompacte o `omniflow.zip` numa pasta (ex.: `C:\laragon\www\omniflow`).
-2. No Laragon, clique em **Terminal**, entre na pasta e rode `instalar-windows.bat`
-   (ou dê dois cliques no arquivo, se o `php` estiver no PATH do Windows).
-3. O navegador abre o instalador. No passo **Banco de dados** use: servidor `127.0.0.1`, porta `3306`,
-   banco `omniflow`, usuário `root`, senha em branco.
-
-Deixe a janela aberta enquanto usa o sistema; uma segunda janela minimizada roda as tarefas agendadas.
-Para abrir de novo outro dia, rode o `instalar-windows.bat` de novo.
-
-## Linux (Ubuntu 24.04 / Debian 13)
+### Passo 1: programas
 
 ```bash
-sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip \
-  php8.3-gd php8.3-intl mariadb-server unzip
-sudo mysql -e "CREATE DATABASE omniflow CHARACTER SET utf8mb4; CREATE USER 'omniflow'@'localhost' IDENTIFIED BY 'troque-esta-senha'; GRANT ALL ON omniflow.* TO 'omniflow'@'localhost';"
-unzip omniflow.zip -d omniflow && cd omniflow
+sudo apt update
+sudo apt install -y php-cli php-mysql php-mbstring php-xml php-curl php-zip php-gd php-intl \
+  mariadb-server unzip curl git
+php -v    # precisa ser 8.3 ou mais novo
+```
+
+**PHP mais antigo que 8.3** (Ubuntu 22.04, Debian 12)? Antes do comando acima:
+Ubuntu: `sudo add-apt-repository -y ppa:ondrej/php` · Debian: siga <https://packages.sury.org/php/README.txt>.
+Depois instale com a versão no nome: `php8.3-cli php8.3-mysql php8.3-mbstring ...`.
+
+Usando o código do repositório (e não o `omniflow.zip`)? Instale também o Node.js 22 ou mais novo
+(<https://nodejs.org>) para compilar a interface.
+
+### Passo 2: baixar e rodar
+
+```bash
+cd ~
+curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+  https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
 bash instalar.sh --local
 ```
 
-O navegador abre o instalador em `http://127.0.0.1:8000`. Use o banco e o usuário criados acima.
-Com o código do repositório em vez do zip, o instalador também baixa as bibliotecas (Composer) e compila
-a interface (precisa do Node.js 22 ou mais novo).
+Sozinho, o instalador baixa o sistema na pasta `~/omniflow` (o pacote pronto da última versão, ou o
+código do GitHub) e continua de lá. Com o `omniflow.zip`: `unzip omniflow.zip -d omniflow && cd omniflow
+&& bash instalar.sh --local`.
 
-> Quer o WhatsApp pela Evolution Go no seu Linux? Instale o Docker e use `sudo bash instalar.sh`
-> (modo docker), como numa [VPS](vps.md).
+Para criar o banco ele entra no MySQL/MariaDB como `root` (pode pedir a senha do `sudo`). Se não
+conseguir, ele avisa e você cria à mão:
+
+```bash
+sudo mysql -e "CREATE DATABASE omniflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'omniflow'@'localhost' IDENTIFIED BY 'troque-esta-senha';
+GRANT ALL ON omniflow.* TO 'omniflow'@'localhost';"
+```
+
+### Passo 3: terminar no navegador
+
+O navegador abre em `http://127.0.0.1:8000` com o instalador:
+
+1. **Sistema:** nome e endereço (já preenchido).
+2. **Banco de dados:** já vem preenchido quando o instalador criou o banco; **deixe a senha em branco**
+   que ele usa a que gravou (ou digite a mostrada no terminal).
+3. **Administrador:** seu nome, e-mail (login) e senha.
+4. **WhatsApp:** endereço e chave de uma Evolution Go externa (opcional).
+
+Clique em **Instalar**. Em segundos a tela de acesso abre.
+
+**Deixe o terminal aberto** enquanto usa o sistema: ele também roda as tarefas agendadas (fila de
+envios, e-mails, cobranças). Para parar: **Ctrl+C**. Para abrir outro dia: `bash instalar.sh --local`
+na pasta do sistema.
 
 ## macOS
 
 ```bash
-brew install php mysql && brew services start mysql
-mysql -uroot -e "CREATE DATABASE omniflow CHARACTER SET utf8mb4"
-unzip omniflow.zip -d omniflow && cd omniflow && bash instalar.sh --local
+# Homebrew: https://brew.sh
+brew install php mysql
+brew services start mysql
+cd ~ && curl -fsSL -H "Authorization: token SEU_TOKEN" -o instalar.sh \
+  https://raw.githubusercontent.com/Edton180/omniflow-connect-pay/main/instalar.sh
+bash instalar.sh --local
 ```
+
+O MySQL do Homebrew vem com `root` sem senha: o instalador cria o banco sozinho. Siga o passo 3 acima.
 
 ## Dicas
 
-- Para outra porta: `PORTA=9000 bash instalar.sh --local` (no Windows o instalador procura uma livre).
-- Para outras máquinas da rede acessarem, use uma [VPS](vps.md) ou o modo docker.
-- Os arquivos enviados ficam em `storage/app/public` e os backups em `storage/app/private/backups`.
+- Outra porta: `PORTA=9000 bash instalar.sh --local`.
+- Arquivos enviados: `storage/app/public`. Backups: `storage/app/private/backups`.
+- Para outros computadores da rede acessarem, use o [Docker](docker.md) ou uma [VPS](vps.md).
+- Vai mandar para uma hospedagem depois? Use o `omniflow.zip` e o guia do [cPanel](cpanel.md).
 
 ## Problemas comuns
 
-- **"PHP não encontrado":** rode pelo Terminal do Laragon/XAMPP ou adicione a pasta do PHP ao PATH.
-- **"Extensão do PHP desativada":** ative a linha `extension=...` indicada no `php.ini` e rode de novo.
-- **"Access denied" no banco:** no Laragon/XAMPP o usuário é `root` com senha em branco; no Linux, use o
-  usuário criado no comando acima.
+| Mensagem | Solução |
+|---|---|
+| `PHP não encontrado` / `É preciso o PHP 8.3` | Instale o PHP 8.3+ (passo 1) |
+| `Extensões do PHP faltando: gd zip` | `sudo apt install php8.3-gd php8.3-zip` (troque pela sua versão) |
+| `Falta a interface compilada` | Use o `omniflow.zip` ou instale o Node.js 22+ e rode de novo |
+| `Não deu para entrar no banco como root` | Crie o banco à mão (passo 2) e informe no instalador |
+| `Access denied for user` no instalador | Senha do banco errada: use a mostrada no terminal ou a que você criou |
+| `Porta 8000 ocupada` | O instalador tenta a próxima sozinho; ou use `PORTA=9000` |
+
+Mais em [Problemas comuns](problemas-comuns.md).

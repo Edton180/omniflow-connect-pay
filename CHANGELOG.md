@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.4.0] - 2026-11-01
+
+### Adicionado
+- **Auto instaladores completos:** o `instalar.sh` baixa o sistema sozinho (código do GitHub ou pacote
+  da última versão, pedindo o token do repositório privado), cria o banco e o usuário, configura o
+  domínio e o HTTPS, cria o super administrador e instala a Evolution Go junto. Pode ser rodado de novo
+  sem perder nada e mostra em que etapa parou se algo falhar.
+- `instalar.sh --docker`: sistema completo com Evolution Go no computador (Linux, macOS, WSL).
+- Windows: `instalar-windows.bat` com duas opções, Docker Desktop (completo, com Evolution Go) e
+  Laragon/XAMPP (cria o banco sozinho).
+- `instalar.sh --local` e `--cpanel` criam o banco e o usuário (MySQL/MariaDB local ou UAPI do cPanel).
+- `instalar.sh --diagnostico` confere site, banco, fila, agendador, Evolution Go, licença, certificado
+  e disco.
+- Evolution Go com volumes do Docker no computador (`EVOLUTION_GO_VOLUME_*`), com backup.
+- Documentação de instalação reescrita: como funciona cada forma, passo a passo de VPS, Docker,
+  Windows, computador e cPanel, primeiros passos e problemas comuns.
+- GitHub Actions instala o sistema de verdade (Docker e modo direto) e testa o login a cada envio.
+
+### Corrigido
+- Modo direto da VPS: banco MariaDB quando não há MySQL, usuário do banco em `localhost` e
+  `127.0.0.1`, HTTP quando o certificado ainda não saiu (o login não quebra), Node só quando precisa.
+- Instalador do navegador aceita a senha do banco em branco quando o auto instalador já gravou a senha.
+- Agendador do Windows (Laragon/XAMPP) não rodava em laço.
+- Comandos do Laravel no Docker rodam como `www-data` (sem arquivos de cache com dono errado).
+
 ## [12.3.0] - 2026-11-01
 
 ### Adicionado
