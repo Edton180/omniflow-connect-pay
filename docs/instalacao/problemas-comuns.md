@@ -42,7 +42,12 @@ bash instalar.sh --diagnostico                      # Docker no computador (na p
 | Mensagem | Causa e solução |
 |---|---|
 | `Instale o Docker` | Veja o [passo 1 do guia Docker](docker.md#passo-1-instalar-o-docker) |
-| `O Docker não está rodando ou seu usuário não tem acesso` | Abra o Docker Desktop, ou no Linux: `sudo usermod -aG docker $USER` e entre de novo na sessão (ou use `sudo`) |
+| `O Docker está instalado mas não está rodando` | Linux: `sudo systemctl enable --now docker` (se não ligar: `sudo systemctl status docker` e `sudo journalctl -u docker -n 50`). Windows/macOS/WSL: abra o Docker Desktop e espere *Engine running*; no WSL ative a distribuição em *Settings › Resources › WSL integration*. O instalador oferece ligar sozinho |
+| `Seu usuário (...) não tem permissão para usar o Docker` | O acesso a `/var/run/docker.sock` foi negado. Responda **S** quando o instalador oferecer entrar no grupo `docker` (ele continua na hora), ou: `sudo usermod -aG docker $USER` e `newgrp docker`, ou rode com `sudo` na frente |
+| `Falta o Docker Compose v2` | `sudo apt install docker-compose-plugin` (Ubuntu sem o repositório do Docker: `sudo apt install docker-compose-v2`). O antigo `docker-compose` com hífen não serve |
+| `O Docker deste servidor foi instalado pelo Snap` | `sudo snap remove docker` e rode o instalador de novo: ele instala o Docker oficial |
+| `Faltam arquivos para montar a imagem Docker` | A pasta veio do `omniflow.zip` (que é para cPanel). O instalador completa com o código do GitHub (pede o token); ou baixe o código completo (git clone / Download ZIP) |
+| Windows: `Seu usuário do Windows não tem permissão para usar o Docker Desktop` | PowerShell como administrador: `net localgroup docker-users "SEU_USUARIO" /add`, saia e entre de novo no Windows |
 | `A porta 8080 está em uso` | Use outra: `bash instalar.sh --docker --porta 9000` |
 | `A porta 4000 ... em uso` | Outro programa usa a porta da Evolution Go. Troque `EVOLUTION_GO_PORT` em `infra/evolution-go/.env` |
 | `toomanyrequests` ao baixar imagens | Limite do Docker Hub: espere alguns minutos ou entre com `docker login` |

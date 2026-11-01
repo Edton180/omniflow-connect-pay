@@ -76,8 +76,23 @@ Evolution Go em **Sistema › Evolution Go** e conecte o WhatsApp em **Canais**.
 **Outra porta:** `bash instalar.sh --docker --porta 9000`. **Sem perguntas:**
 `ADMIN_EMAIL=voce@email.com ADMIN_SENHA='Senha#Forte1' bash instalar.sh --docker -y`.
 
-> **"permission denied" no Docker (Linux):** seu usuário ainda não está no grupo `docker`. Rode
-> `sudo usermod -aG docker $USER`, saia e entre de novo, ou use `sudo bash instalar.sh --docker`.
+> **O instalador confere o Docker antes de começar** e resolve o que der, sempre perguntando antes:
+>
+> | Situação | O que ele faz |
+> |---|---|
+> | Docker não instalado (Ubuntu/Debian/Mint) | Oferece instalar pelo instalador oficial (pede a senha do `sudo`) |
+> | Serviço do Docker parado | Oferece ligar (`sudo systemctl enable --now docker`). No macOS/WSL, abre e espera o Docker Desktop |
+> | Seu usuário sem permissão (`permission denied` em `/var/run/docker.sock`) | Oferece colocar você no grupo `docker` e **continua na mesma hora**, sem precisar sair e entrar na sessão |
+> | Já está no grupo, mas a sessão é antiga | Continua sozinho com o grupo `docker` |
+> | Falta o `docker compose` v2 | Explica como instalar (`sudo apt install docker-compose-plugin`) |
+>
+> Se preferir não deixar ele mexer: `sudo usermod -aG docker $USER` e `newgrp docker`, ou rode com
+> `sudo bash instalar.sh --docker`. Com `-y` (sem perguntas) ele só explica o que fazer. Veja os
+> [Problemas comuns](problemas-comuns.md#docker-vps-e-computador).
+>
+> **Precisa do código completo** (git clone, Download ZIP ou o próprio instalador baixando). O
+> `omniflow.zip` da aba Releases não traz o `Dockerfile` nem a pasta `docker/`; se rodar a partir dele, o
+> instalador completa a pasta com o código do GitHub (pede o token) sem mexer no `.env` e nos dados.
 
 ## Como funciona
 

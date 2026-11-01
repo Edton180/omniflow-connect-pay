@@ -108,6 +108,15 @@ function Artisan {
 
 Titulo 'OmniFlow - instalação completa no Windows (Docker Desktop)'
 
+# --- 0. Arquivos: a opção 1 monta a imagem a partir do código (o omniflow.zip não serve aqui) -------
+$faltam = @('Dockerfile', 'docker\entrypoint.sh', 'docker\apache.conf', 'docker\php.ini', 'package.json', 'src',
+    'docker-compose.yml', 'infra\evolution-go\docker-compose.yml', 'infra\evolution-go\.env.example') |
+    Where-Object { -not (Test-Path (Join-Path $Raiz $_)) }
+if ($faltam) {
+    Falha ("Faltam arquivos do código: $($faltam -join ', '). A opção 1 precisa do código completo: no GitHub, botão verde " +
+        "Code > Download ZIP (o omniflow.zip da aba Releases é para a opção 2). Extraia e rode o instalar-windows.bat dessa pasta.")
+}
+
 # --- 1. Docker ----------------------------------------------------------------------------------
 Passo 'Conferindo o Docker Desktop'
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -115,7 +124,11 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 & docker compose version *> $null
 if ($LASTEXITCODE -ne 0) { Falha 'O Docker Compose não está disponível. Atualize o Docker Desktop.' }
-& docker info *> $null
+$erroDocker = (& docker info 2>&1 | Out-String)
+if ($LASTEXITCODE -ne 0 -and $erroDocker -match 'denied|negado') {
+    Falha ("Seu usuário do Windows não tem permissão para usar o Docker Desktop. Abra o PowerShell como administrador e rode: " +
+        "net localgroup docker-users `"$env:USERNAME`" /add  ; depois saia e entre de novo no Windows e rode o instalador outra vez.")
+}
 if ($LASTEXITCODE -ne 0) {
     Aviso 'O Docker Desktop não está ligado. Tentando abrir...'
     $exe = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'

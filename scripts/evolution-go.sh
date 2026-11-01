@@ -34,7 +34,8 @@ if [[ "$(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/n
 fi
 
 need_root() {
-  [[ "$(id -u)" == "0" ]] || docker info >/dev/null 2>&1 || fail "Sem acesso ao Docker. Rode com sudo."
+  local estado_docker; estado_docker="$(docker_estado)"
+  [[ "$estado_docker" == "ok" ]] || fail "$(docker_explicar "$estado_docker")"
 }
 
 cmd_status() {

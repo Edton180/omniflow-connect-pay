@@ -82,7 +82,9 @@ acesso ao repositório.
 
 **Prefere enviar o ZIP?** Envie o `omniflow.zip` por SFTP (WinSCP ou FileZilla, porta 22) para `/root`,
 rode `apt-get install -y unzip && unzip omniflow.zip -d /root/omniflow` e, no passo 4, use
-`sudo bash /root/omniflow/instalar.sh`. O instalador copia o sistema para `/opt/omniflow` sozinho.
+`sudo bash /root/omniflow/instalar.sh`. O instalador copia o sistema para `/opt/omniflow` sozinho. No modo
+Docker (o padrão) ele completa a pasta com o código do GitHub, porque o zip não traz o `Dockerfile`; o
+modo direto (`--modo vps`) usa o zip como está.
 
 ## Passo 4: rodar o auto instalador
 
