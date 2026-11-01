@@ -60,10 +60,18 @@ class ChannelDriversTest extends TestCase
         return Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Cliente'] + $values);
     }
 
+    /** Cliente escreveu há pouco: abre a janela de atendimento das APIs da Meta. */
+    private function customerWrote(array $contact, int $hoursAgo = 1): void
+    {
+        $ticket = Store::system()->insert('tickets', ['tenant_id' => $this->tenant, 'contact_id' => $contact['id'], 'channel' => 'webchat', 'status' => 'open']);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'content' => 'Oi', 'is_from_contact' => true, 'status' => 'received', 'created_at' => now()->subHours($hoursAgo)]);
+    }
+
     /** Envia texto e imagem pela conversa e confere a chamada à API. */
     private function assertSends(array $channel, array $contact, callable $textCheck, callable $mediaCheck): void
     {
         $out = app(OutboundService::class);
+        $this->customerWrote($contact);
         $msg = $out->send($channel, $contact, 'Olá do OmniFlow')['message'];
         $this->assertSame('sent', $msg['status'], (string) ($msg['error_message'] ?? ''));
         $this->assertNotEmpty($msg['external_message_id']);

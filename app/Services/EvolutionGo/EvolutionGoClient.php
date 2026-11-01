@@ -367,6 +367,24 @@ class EvolutionGoClient
         $this->call($token, 'post', '/message/markread', ['number' => $number, 'id' => array_values($messageIds)]);
     }
 
+    /** POST /message/react — reação com emoji (vazio remove). */
+    public function react(string $token, string $number, string $messageId, string $emoji, bool $fromMe = false): void
+    {
+        $this->call($token, 'post', '/message/react', ['number' => $number, 'id' => $messageId, 'reaction' => $emoji, 'fromMe' => $fromMe]);
+    }
+
+    /** POST /message/delete — apaga para todos (só mensagens enviadas pela instância). */
+    public function deleteMessage(string $token, string $chat, string $messageId): void
+    {
+        $this->call($token, 'post', '/message/delete', ['chat' => $chat, 'messageId' => $messageId]);
+    }
+
+    /** POST /message/edit — edita o texto de uma mensagem enviada. */
+    public function editMessage(string $token, string $chat, string $messageId, string $text): void
+    {
+        $this->call($token, 'post', '/message/edit', ['chat' => $chat, 'messageId' => $messageId, 'message' => $text]);
+    }
+
     /** POST /message/presence — "composing", "recording" ou "paused". */
     public function presence(string $token, string $number, string $state = 'composing', int $delayMs = 0): void
     {

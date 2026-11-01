@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
  * Z-API (WhatsApp). Configuração do canal: instance_id, token e client_token
  * (token de segurança da conta, quando ativado no painel da Z-API).
  */
-class ZApiDriver extends Driver
+class ZApiDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     protected string $label = 'Z-API';
 
@@ -35,9 +35,39 @@ class ZApiDriver extends Driver
 
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
-        $res = $this->call(fn () => $this->api($channel)->post('/send-text', ['phone' => $this->to($contact), 'message' => $text]));
+        $body = ['phone' => $this->to($contact), 'message' => $text];
+        if (! empty($options['reply_to'])) {
+            $body['messageId'] = (string) $options['reply_to']; // responde citando a mensagem
+        }
+        $res = $this->call(fn () => $this->api($channel)->post('/send-text', $body));
 
         return $res['messageId'] ?? $res['zaapId'] ?? null;
+    }
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return in_array($action, ['react', 'read', 'delete', 'edit'], true);
+    }
+
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        $path = $emoji === '' ? '/send-remove-reaction' : '/send-reaction';
+        $this->call(fn () => $this->api($channel)->post($path, array_filter(['phone' => $this->to($contact), 'messageId' => $externalId, 'reaction' => $emoji ?: null])));
+    }
+
+    public function markRead(array $channel, array $contact, string $externalId): void
+    {
+        $this->call(fn () => $this->api($channel, 10)->post('/read-message', ['phone' => $this->to($contact), 'messageId' => $externalId]));
+    }
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        $this->call(fn () => $this->api($channel)->delete('/messages?'.http_build_query(['messageId' => $externalId, 'phone' => $this->to($contact), 'owner' => 'true'])));
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        $this->call(fn () => $this->api($channel)->post('/send-text', ['phone' => $this->to($contact), 'message' => $text, 'editMessageId' => $externalId]));
     }
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
@@ -91,6 +121,9 @@ class ZApiDriver extends Driver
         }
         if ($type !== 'ReceivedCallback' || $request->boolean('isStatusReply') || ! $request->filled('messageId')) {
             return $result;
+        }
+        if ($request->filled('reaction.referencedMessage.messageId')) {
+            return $result->reaction((string) $request->input('reaction.referencedMessage.messageId'), (string) $request->input('reaction.value', ''));
         }
 
         $text = (string) $request->input('text.message', '');

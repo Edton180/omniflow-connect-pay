@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  * usuário do sistema), business_account_id (para modelos), verify_token e
  * app_secret (assinatura dos webhooks).
  */
-class WabaDriver extends Driver
+class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     public const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -35,7 +35,73 @@ class WabaDriver extends Driver
         return $this->send($channel, $this->to($contact), [
             'type' => 'text',
             'text' => ['body' => $text, 'preview_url' => true],
+        ] + self::context($options));
+    }
+
+    /** Resposta citando uma mensagem do cliente. */
+    private static function context(array $options): array
+    {
+        return ! empty($options['reply_to']) ? ['context' => ['message_id' => (string) $options['reply_to']]] : [];
+    }
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return in_array($action, ['react', 'read'], true); // a Cloud API não apaga nem edita
+    }
+
+    /** Reação com emoji a uma mensagem (emoji vazio remove a reação). */
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        $this->send($channel, $this->to($contact), ['type' => 'reaction', 'reaction' => ['message_id' => $externalId, 'emoji' => $emoji]]);
+    }
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        throw new ChannelException('A API oficial do WhatsApp não permite apagar mensagens enviadas.');
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        throw new ChannelException('A API oficial do WhatsApp não permite editar mensagens enviadas.');
+    }
+
+    /** Marca como lida a mensagem recebida (os dois tiques azuis no celular do cliente). */
+    public function markRead(array $channel, array $contact, string $messageId): void
+    {
+        $c = $this->creds($channel);
+        $this->http(10)->withToken($c['access_token'])->post(self::GRAPH.'/'.$c['phone_number_id'].'/messages', [
+            'messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $messageId,
         ]);
+    }
+
+    /** Mensagem legível para os erros mais comuns da Cloud API. */
+    public static function errorText(array $e): string
+    {
+        $known = [
+            131047 => 'Fora da janela de 24 h: o cliente não escreve há mais de 24 horas. Envie um modelo aprovado.',
+            131026 => 'Não entregue: o número não tem WhatsApp ou não aceitou os termos atuais.',
+            131051 => 'Tipo de mensagem não suportado.',
+            131053 => 'Falha ao enviar a mídia (arquivo inválido ou inacessível).',
+            132000 => 'O número de variáveis não confere com o modelo.',
+            132001 => 'Modelo não existe ou não está aprovado neste idioma.',
+            131049 => 'A Meta não entregou para manter a qualidade (limite de mensagens de marketing para este cliente).',
+            130472 => 'O número do cliente faz parte de um experimento da Meta e não recebeu a mensagem de marketing.',
+            131056 => 'Muitas mensagens para o mesmo número em pouco tempo.',
+        ];
+        $code = (int) ($e['code'] ?? 0);
+
+        return $known[$code] ?? trim(($e['title'] ?? 'Erro').' '.($e['error_data']['details'] ?? $e['message'] ?? '')).($code ? " ({$code})" : '');
+    }
+
+    private function templateStatus(array $channel, array $v): void
+    {
+        $status = strtolower((string) ($v['event'] ?? ''));
+        if ($status === '') {
+            return;
+        }
+        \Illuminate\Support\Facades\DB::table('waba_templates')->where('channel_id', $channel['id'])
+            ->where(fn ($q) => $q->where('template_id', (string) ($v['message_template_id'] ?? '-'))->orWhere('template_name', (string) ($v['message_template_name'] ?? '-')))
+            ->update(['status' => $status, 'rejected_reason' => $v['reason'] ?? null, 'updated_at' => now()->utc()]);
     }
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
@@ -190,11 +256,21 @@ class WabaDriver extends Driver
                     $names[$c['wa_id'] ?? ''] = $c['profile']['name'] ?? null;
                 }
                 foreach ((array) ($value['messages'] ?? []) as $m) {
+                    if (($m['type'] ?? '') === 'reaction') {
+                        $result->reaction((string) ($m['reaction']['message_id'] ?? ''), (string) ($m['reaction']['emoji'] ?? ''));
+
+                        continue;
+                    }
                     $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? null));
                 }
                 foreach ((array) ($value['statuses'] ?? []) as $st) {
-                    $result->status((string) ($st['id'] ?? ''), (string) ($st['status'] ?? ''));
+                    $err = $st['errors'][0] ?? null;
+                    $result->status((string) ($st['id'] ?? ''), (string) ($st['status'] ?? ''), $err ? self::errorText($err) : null);
                     $result->event = 'status';
+                }
+                if (($change['field'] ?? '') === 'message_template_status_update') {
+                    $this->templateStatus($channel, $value);
+                    $result->event = 'template_status';
                 }
             }
         }

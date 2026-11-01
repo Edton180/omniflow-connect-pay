@@ -26,7 +26,7 @@ use Throwable;
  *  - credenciais criptografadas: instance_token, webhook_secret e, para servidor
  *    próprio, api_key.
  */
-class EvolutionGoService implements ChannelDriver
+class EvolutionGoService implements ChannelDriver, \App\Services\Channels\MessageActions
 {
     public const TYPE = 'evolution_go';
 
@@ -279,6 +279,9 @@ class EvolutionGoService implements ChannelDriver
 
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
+        if (! empty($options['reply_to'])) {
+            $options['quoted_id'] = $options['reply_to'];
+        }
         $res = $this->clientFor($channel)->sendText($this->token($channel), $this->recipient($contact), $text, $options);
 
         return self::messageId($res);
@@ -389,5 +392,32 @@ class EvolutionGoService implements ChannelDriver
     private static function messageId(array $res): ?string
     {
         return $res['Info']['ID'] ?? $res['info']['id'] ?? $res['key']['id'] ?? $res['messageId'] ?? null;
+    }
+
+    // ------------------------------------------------------------- ações na mensagem
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return in_array($action, ['react', 'read', 'delete', 'edit'], true);
+    }
+
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        $this->clientFor($channel)->react($this->token($channel), $this->recipient($contact), $externalId, $emoji, $fromMe);
+    }
+
+    public function markRead(array $channel, array $contact, string $externalId): void
+    {
+        $this->clientFor($channel)->markRead($this->token($channel), $this->recipient($contact), [$externalId]);
+    }
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        $this->clientFor($channel)->deleteMessage($this->token($channel), $this->recipient($contact), $externalId);
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        $this->clientFor($channel)->editMessage($this->token($channel), $this->recipient($contact), $externalId, $text);
     }
 }

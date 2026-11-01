@@ -979,6 +979,7 @@ return [
             'mentioned_users' => 'array',
             'external_message_id' => 'string',
             'external_channel' => 'string',
+            'payload' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [

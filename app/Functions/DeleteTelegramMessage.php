@@ -41,7 +41,7 @@ class DeleteTelegramMessage extends ServerFunction
         }
         [$chatId, $msgId] = explode(':', $external, 2);
         try {
-            $this->telegram->deleteMessage($channel, $chatId, $msgId);
+            $this->telegram->deleteByChat($channel, $chatId, $msgId);
         } catch (ChannelException $e) {
             $this->fail($e->getMessage());
         }

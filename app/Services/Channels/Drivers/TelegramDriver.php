@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
  * O webhook é cadastrado sozinho (setWebhook) com um secret_token conferido a
  * cada chamada.
  */
-class TelegramDriver extends Driver
+class TelegramDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     protected string $label = 'Telegram';
 
@@ -48,9 +48,44 @@ class TelegramDriver extends Driver
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
         $chat = $this->chatId($contact);
+        if (! empty($options['reply_to'])) {
+            $options['reply_parameters'] = ['message_id' => (int) self::messagePart((string) $options['reply_to']), 'allow_sending_without_reply' => true];
+        }
+        unset($options['reply_to'], $options['tag']);
         $res = $this->api($channel, 'sendMessage', ['chat_id' => $chat, 'text' => $text] + $options);
 
         return isset($res['message_id']) ? $chat.':'.$res['message_id'] : null;
+    }
+
+    /** IDs do Telegram ficam como "chat:mensagem". */
+    private static function messagePart(string $externalId): string
+    {
+        return str_contains($externalId, ':') ? substr($externalId, strrpos($externalId, ':') + 1) : $externalId;
+    }
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return in_array($action, ['react', 'delete', 'edit'], true); // bots não marcam como lida
+    }
+
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        $this->api($channel, 'setMessageReaction', [
+            'chat_id' => $this->chatId($contact), 'message_id' => (int) self::messagePart($externalId),
+            'reaction' => $emoji === '' ? [] : [['type' => 'emoji', 'emoji' => $emoji]],
+        ]);
+    }
+
+    public function markRead(array $channel, array $contact, string $externalId): void {}
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        $this->api($channel, 'deleteMessage', ['chat_id' => $this->chatId($contact), 'message_id' => (int) self::messagePart($externalId)]);
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        $this->api($channel, 'editMessageText', ['chat_id' => $this->chatId($contact), 'message_id' => (int) self::messagePart($externalId), 'text' => $text]);
     }
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
@@ -98,8 +133,8 @@ class TelegramDriver extends Driver
         return is_array($res) && isset($res['message_id']) ? $chat.':'.$res['message_id'] : null;
     }
 
-    /** Apaga no Telegram. $externalId = "chat:mensagem" (como gravado em external_message_id). */
-    public function deleteMessage(array $channel, string $chatId, string $messageId): void
+    /** Apaga no Telegram pelo chat e id da mensagem (usado pela função delete-telegram-message). */
+    public function deleteByChat(array $channel, string $chatId, string $messageId): void
     {
         if (str_contains($messageId, ':')) {
             [$chatId, $messageId] = explode(':', $messageId, 2);

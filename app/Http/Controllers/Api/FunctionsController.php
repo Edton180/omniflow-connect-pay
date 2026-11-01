@@ -38,6 +38,7 @@ class FunctionsController extends Controller
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
+        'message-action' => Functions\MessageAction::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,

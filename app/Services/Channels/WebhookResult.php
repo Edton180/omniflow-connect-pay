@@ -17,6 +17,12 @@ final class WebhookResult
     /** @var array<string, string> ID da mensagem no canal => sent | delivered | read | failed */
     public array $statuses = [];
 
+    /** @var array<string, string> ID da mensagem no canal => motivo da falha informado pelo provedor */
+    public array $errors = [];
+
+    /** @var array<string, string> ID da mensagem no canal => emoji da reação do cliente ('' = removeu) */
+    public array $reactions = [];
+
     /** Resposta específica que o provedor espera (ex.: TwiML da Twilio). */
     public ?Response $response = null;
 
@@ -30,10 +36,22 @@ final class WebhookResult
         return $this;
     }
 
-    public function status(string $externalId, string $status): self
+    public function reaction(string $externalId, string $emoji): self
+    {
+        if ($externalId !== '') {
+            $this->reactions[$externalId] = $emoji;
+        }
+
+        return $this;
+    }
+
+    public function status(string $externalId, string $status, ?string $error = null): self
     {
         if ($externalId !== '' && in_array($status, ['sent', 'delivered', 'read', 'failed'], true)) {
             $this->statuses[$externalId] = $status;
+            if ($error) {
+                $this->errors[$externalId] = mb_substr($error, 0, 500);
+            }
         }
 
         return $this;
