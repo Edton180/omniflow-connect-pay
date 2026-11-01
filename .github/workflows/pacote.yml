@@ -1,10 +1,17 @@
 # OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
 # Gera o pacote pronto para cPanel, hospedagem e computador (com vendor/ e a interface compilada)
 # a cada versão publicada (tag v*) ou quando você clicar em "Run workflow" na aba Actions.
+# Em "Run workflow", preencha "versao" (ex.: 12.4.0) para publicar a versão: cria a tag v12.4.0 no commit
+# escolhido e a release com o omniflow.zip e as notas do CHANGELOG.md. Em branco, só gera o pacote.
 name: Pacote para instalação
 
 on:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão a publicar (ex.: 12.4.0). Em branco: só gera o pacote, sem release.'
+        required: false
+        default: ''
   push:
     tags: ['v*']
 
@@ -35,9 +42,24 @@ jobs:
             omniflow.zip
             omniflow.zip.sha256
           retention-days: 30
-      - if: startsWith(github.ref, 'refs/tags/')
+      - name: Notas da versão (do CHANGELOG.md)
+        if: startsWith(github.ref, 'refs/tags/') || inputs.versao != ''
+        env:
+          VERSAO: ${{ inputs.versao || github.ref_name }}
+        run: |
+          v="${VERSAO#v}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notas.md
+          [ -s notas.md ] || echo "OmniFlow $v" > notas.md
+          printf '\nGuia de instalação: docs/instalacao/README.md\n' >> notas.md
+          echo "TAG=v$v" >> "$GITHUB_ENV"
+      - if: startsWith(github.ref, 'refs/tags/') || inputs.versao != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          name: OmniFlow ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          body_path: notas.md
+          make_latest: true
           files: |
             omniflow.zip
             omniflow.zip.sha256
