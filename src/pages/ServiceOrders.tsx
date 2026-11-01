@@ -16,8 +16,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit } from "lucide-react";
 import { format } from "date-fns";
+import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
+import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
+import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
@@ -33,6 +36,15 @@ interface PaymentSplit {
   method: string;
   amount: number;
   installments?: number;
+  first_due?: string;
+}
+
+const ON_ACCOUNT = ["carne", "boleto", "internal_credit"];
+
+async function pdv<T = any>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db.functions.invoke("pdv", { body });
+  if (error) throw new Error(error.message);
+  return data as T;
 }
 
 export default function ServiceOrders() {
@@ -82,6 +94,10 @@ export default function ServiceOrders() {
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
+  const [assignedTo, setAssignedTo] = useState("");
+  const [notifyCustomer, setNotifyCustomer] = useState(false);
+  const [listView, setListView] = useState<"register" | "open_os">("register");
+  const [storesTodayOpen, setStoresTodayOpen] = useState(false);
   const barcodeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const paymentMethods = [
@@ -111,12 +127,8 @@ export default function ServiceOrders() {
     queryKey: ["pdv_permissions", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data: { user: u } } = await db.auth.getUser();
-      if (!u) return null;
-      const { data: roles } = await db.from("user_roles").select("role").eq("user_id", u.id).eq("role", "super_admin");
-      if (roles && roles.length > 0) return { can_create_sale: true, can_cancel_sale: true, can_give_discount: true, can_view_reports: true, can_change_payment: true, can_change_price: true, is_admin: true };
-      const { data } = await db.from("pdv_permissions").select("*").eq("user_id", u.id).eq("tenant_id", tenantId).maybeSingle();
-      return data || { can_create_sale: true };
+      const r = await pdv<{ permissions: Record<string, boolean> }>({ action: "permissions", tenant_id: tenantId });
+      return r.permissions;
     },
     enabled: !!tenantId,
   });
@@ -155,12 +167,28 @@ export default function ServiceOrders() {
     enabled: !!currentCashRegister,
   });
 
+  const { data: staff = [] } = useQuery({
+    queryKey: ["pdv_staff", tenantId],
+    queryFn: async () => {
+      const { data } = await db.from("profiles").select("id, full_name").eq("tenant_id", tenantId!).order("full_name");
+      return data || [];
+    },
+    enabled: !!tenantId,
+  });
+
+  const { data: cashSummary } = useQuery({
+    queryKey: ["cash_summary", currentCashRegister?.id],
+    queryFn: async () => (await pdv<{ summary: any }>({ action: "summary", register_id: currentCashRegister!.id })).summary,
+    enabled: !!currentCashRegister,
+  });
+
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["service_orders", tenantId, currentCashRegister?.id],
+    queryKey: ["service_orders", tenantId, currentCashRegister?.id, listView],
     queryFn: async () => {
       if (!tenantId) return [];
-      let query = db.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100);
-      if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
+      let query = db.from("service_orders").select("*, contacts(name, phone), profiles:created_by(full_name)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(listView === "open_os" ? 300 : 100);
+      if (listView === "open_os") query = query.in("status", ["open", "in_progress", "awaiting_parts", "completed"]).neq("payment_status", "paid");
+      else if (currentCashRegister) query = query.eq("cash_register_id", currentCashRegister.id);
       const { data, error } = await query;
       if (error) throw error;
       return data || [];
@@ -256,11 +284,7 @@ export default function ServiceOrders() {
   const openCashMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId || !selectedStoreId || !user) throw new Error("Missing data");
-      const { error } = await db.from("cash_registers").insert({
-        tenant_id: tenantId, store_id: selectedStoreId,
-        opened_by: user.id, opening_balance: openingBalance, status: "open",
-      });
-      if (error) throw error;
+      await pdv({ action: "open_register", tenant_id: tenantId, store_id: selectedStoreId, opening_balance: openingBalance });
     },
     onSuccess: () => {
       toast({ title: t("common.success"), description: "Caixa aberto com sucesso!" });
@@ -274,18 +298,7 @@ export default function ServiceOrders() {
   const closeCashMutation = useMutation({
     mutationFn: async () => {
       if (!currentCashRegister || !user) throw new Error("No open register");
-      const salesTotal = orders.reduce((s, o: any) => s + (Number(o.total_value) || 0), 0);
-      const movementsTotal = cashMovements.reduce((s, m: any) => {
-        return m.type === "supplement" ? s + Number(m.amount) : s - Number(m.amount);
-      }, 0);
-      const expected = Number(currentCashRegister.opening_balance) + salesTotal + movementsTotal;
-      const diff = closingBalanceReal - expected;
-      const { error } = await db.from("cash_registers").update({
-        closed_by: user.id, closed_at: new Date().toISOString(),
-        closing_balance: closingBalanceReal, expected_balance: expected,
-        difference: diff, status: "closed",
-      }).eq("id", currentCashRegister.id);
-      if (error) throw error;
+      await pdv({ action: "close_register", register_id: currentCashRegister.id, closing_balance: closingBalanceReal });
     },
     onSuccess: () => {
       toast({ title: t("common.success"), description: "Caixa fechado!" });
@@ -300,11 +313,7 @@ export default function ServiceOrders() {
   const movementMutation = useMutation({
     mutationFn: async () => {
       if (!currentCashRegister || !user) throw new Error("No open register");
-      const { error } = await db.from("cash_movements").insert({
-        cash_register_id: currentCashRegister.id, type: movementType,
-        amount: movementAmount, reason: movementReason, created_by: user.id,
-      });
-      if (error) throw error;
+      await pdv({ action: "movement", register_id: currentCashRegister.id, type: movementType, amount: movementAmount, reason: movementReason });
     },
     onSuccess: () => {
       toast({ title: t("common.success"), description: movementType === "withdrawal" ? "Sangria registrada" : "Suprimento registrado" });
@@ -312,6 +321,7 @@ export default function ServiceOrders() {
       setMovementAmount(0);
       setMovementReason("");
       queryClient.invalidateQueries({ queryKey: ["cash_movements"] });
+      queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
     },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
@@ -370,7 +380,7 @@ export default function ServiceOrders() {
     const handleShortcut = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); document.getElementById("product-search")?.focus(); }
-      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder(); }
+      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); }
       if (e.key === "F2") { e.preventDefault(); saveMutation.mutate(); }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -378,7 +388,7 @@ export default function ServiceOrders() {
   }, []);
 
   // ========== FORM HELPERS ==========
-  const handleNewOrder = () => {
+  const handleNewOrder = (kind: "sale" | "os" = "sale") => {
     if (!currentCashRegister) {
       toast({ title: "Caixa fechado", description: "Abra o caixa antes de registrar vendas.", variant: "destructive" });
       return;
@@ -387,15 +397,16 @@ export default function ServiceOrders() {
       toast({ title: "Sem permissão", description: "Você não tem permissão para criar vendas.", variant: "destructive" });
       return;
     }
-    resetForm();
+    resetForm(kind);
     setDialogOpen(true);
   };
 
-  const resetForm = () => {
+  const resetForm = (kind: "sale" | "os" = "sale") => {
     setEditingOrder(null);
+    setAssignedTo(""); setNotifyCustomer(kind === "os");
     setFormData({
-      title: `Venda #${Math.floor(Date.now() / 1000).toString().slice(-6)}`,
-      description: "", status: "open", priority: "medium",
+      title: kind === "os" ? "Ordem de serviço" : `Venda #${Math.floor(Date.now() / 1000).toString().slice(-6)}`,
+      description: "", status: kind === "os" ? "open" : "completed", priority: "medium",
       due_date: new Date().toISOString().split('T')[0], notes: "",
       equipment: "", defect_reported: "", checklist: [],
     });
@@ -426,8 +437,9 @@ export default function ServiceOrders() {
   const addPayment = (method: string) => {
     const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
     if (remaining <= 0) return;
-    const installments = (method === "credit_card" || method === "credit_installments") ? 1 : undefined;
-    setPayments([...payments, { method, amount: remaining, installments }]);
+    const installments = (method === "credit_card" || method === "credit_installments" || ON_ACCOUNT.includes(method)) ? 1 : undefined;
+    const first_due = ON_ACCOUNT.includes(method) ? new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0] : undefined;
+    setPayments([...payments, { method, amount: remaining, installments, first_due }]);
   };
 
   const updatePayment = (index: number, field: string, value: any) => {
@@ -452,57 +464,29 @@ export default function ServiceOrders() {
       if (!tenantId) throw new Error("Missing tenant");
       
       // PAYMENT VALIDATION: Block save without payment when items exist
-      if (items.length > 0 && payments.length === 0 && formData.status !== "cancelled") {
-        throw new Error("Selecione uma forma de pagamento antes de finalizar a venda.");
+      if (items.length > 0 && payments.length === 0 && ["completed", "delivered"].includes(formData.status)) {
+        throw new Error("Selecione uma forma de pagamento antes de concluir. Para deixar a OS em aberto, mude o status em Detalhes.");
       }
 
-      const orderData: any = {
-        tenant_id: tenantId,
-        title: formData.title || "Nova Venda",
-        description: formData.description,
-        status: formData.status,
-        priority: formData.priority,
-        due_date: formData.due_date,
-        notes: formData.notes,
-        equipment: formData.equipment,
-        defect_reported: formData.defect_reported,
-        checklist: formData.checklist,
-        contact_id: selectedContactId,
-        total_value: total,
-        discount_value: discount,
-        payment_status: paymentStatus,
-        payment_details: payments,
-        payment_method: payments.length === 1 ? payments[0].method : (payments.length > 1 ? "split" : null),
-        installments: payments.length === 1 ? payments[0].installments : 1,
-        store_id: selectedStoreId || null,
-        cash_register_id: currentCashRegister?.id || null,
-      };
-
-      let orderId;
-      if (editingOrder) {
-        const { error } = await db.from("service_orders").update(orderData).eq("id", editingOrder.id);
-        if (error) throw error;
-        orderId = editingOrder.id;
-        await db.from("service_order_items").delete().eq("service_order_id", orderId);
-      } else {
-        const { data, error } = await db.from("service_orders").insert(orderData).select("id").single();
-        if (error) throw error;
-        orderId = data.id;
-      }
-
-      if (items.length > 0) {
-        const { error } = await db.from("service_order_items").insert(items.map(i => ({
-          service_order_id: orderId, description: i.description,
-          quantity: i.quantity, unit_price: i.unit_price,
-          product_id: i.product_id,
-        })));
-        if (error) throw error;
-      }
+      const r = await pdv<{ sale: any }>({
+        action: "save_sale", tenant_id: tenantId, id: editingOrder?.id,
+        title: formData.title || "Nova Venda", description: formData.description,
+        status: formData.status === "cancelled" ? "completed" : formData.status, priority: formData.priority,
+        due_date: formData.due_date, notes: formData.notes, equipment: formData.equipment,
+        defect_reported: formData.defect_reported, checklist: formData.checklist,
+        contact_id: selectedContactId, discount, items,
+        payments: payments.map((p) => p.method === "cash" && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
+        store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
+        assigned_to: assignedTo || null, notify_customer: notifyCustomer,
+      });
+      return r.sale;
     },
-    onSuccess: () => {
-      toast({ title: t("common.success"), description: t("serviceOrders.savedSuccess") });
+    onSuccess: (sale: any) => {
+      toast({ title: t("common.success"), description: `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
       setDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["service_orders"] });
+      queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
+      queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
     },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
@@ -512,25 +496,12 @@ export default function ServiceOrders() {
   );
 
   // Cash dashboard calculations
-  const salesToday = orders.reduce((s, o: any) => s + (Number(o.total_value) || 0), 0);
-  const paidToday = orders.filter((o: any) => o.payment_status === "paid").length;
-  const movementsNet = cashMovements.reduce((s, m: any) => m.type === "supplement" ? s + Number(m.amount) : s - Number(m.amount), 0);
-  const paymentBreakdown = orders.reduce((acc: Record<string, number>, o: any) => {
-    const method = o.payment_method || "other";
-    acc[method] = (acc[method] || 0) + (Number(o.total_value) || 0);
-    return acc;
-  }, {});
-
-  // Sales by seller
-  const sellerBreakdown = orders.reduce((acc: Record<string, { name: string; total: number; count: number }>, o: any) => {
-    const sellerId = o.created_by || "unknown";
-    const sellerName = (o as any).profiles?.full_name || "Sem vendedor";
-    if (!acc[sellerId]) acc[sellerId] = { name: sellerName, total: 0, count: 0 };
-    acc[sellerId].total += Number(o.total_value) || 0;
-    acc[sellerId].count += 1;
-    return acc;
-  }, {});
-  const sellerChartData = (Object.values(sellerBreakdown) as { name: string; total: number; count: number }[]).map(s => ({ name: s.name, value: s.total, count: s.count }));
+  const paidToday = orders.filter((o: any) => o.payment_status === "paid" && o.status !== "cancelled").length;
+  const salesToday = Number(cashSummary?.sales_total ?? 0);
+  const movementsNet = Number(cashSummary?.supplements ?? 0) - Number(cashSummary?.withdrawals ?? 0);
+  const expectedCash = Number(cashSummary?.expected_cash ?? currentCashRegister?.opening_balance ?? 0);
+  const paymentBreakdown: Record<string, number> = cashSummary?.by_method ?? {};
+  const sellerChartData = ((cashSummary?.by_seller ?? []) as { name: string; total: number; count: number }[]).map(s => ({ name: s.name, value: s.total, count: s.count }));
 
   const currentStore = stores.find((s: any) => s.id === selectedStoreId);
 
@@ -617,8 +588,21 @@ export default function ServiceOrders() {
           </div>
           
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={handleNewOrder} disabled={!currentCashRegister} className="gap-1">
+            <Button size="sm" onClick={() => handleNewOrder("sale")} disabled={!currentCashRegister} className="gap-1">
               <Plus className="h-4 w-4" /> Nova Venda
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => handleNewOrder("os")} disabled={!currentCashRegister} className="gap-1">
+              <ClipboardList className="h-4 w-4" /> Nova OS
+            </Button>
+            <Select value={listView} onValueChange={(v) => setListView(v as "register" | "open_os")}>
+              <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="register">Vendas deste caixa</SelectItem>
+                <SelectItem value="open_os">OS em aberto</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" onClick={() => setStoresTodayOpen(true)} className="gap-1">
+              <Store className="h-4 w-4" /> Caixas das lojas
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -642,7 +626,7 @@ export default function ServiceOrders() {
               <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</div><div className="text-xs text-muted-foreground">Vendas ({orders.length})</div></CardContent></Card>
               <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-blue-600 dark:text-blue-400">{paidToday}</div><div className="text-xs text-muted-foreground">Vendas Pagas</div></CardContent></Card>
               <Card><CardContent className="p-3 text-center"><div className={`text-lg font-bold ${movementsNet >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {movementsNet.toFixed(2)}</div><div className="text-xs text-muted-foreground">Movimentações</div></CardContent></Card>
-              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {(Number(currentCashRegister.opening_balance) + salesToday + movementsNet).toFixed(2)}</div><div className="text-xs text-muted-foreground">Saldo Esperado</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {expectedCash.toFixed(2)}</div><div className="text-xs text-muted-foreground">Dinheiro esperado na gaveta</div></CardContent></Card>
               <Card><CardContent className="p-3"><div className="text-xs space-y-1">
                 {Object.entries(paymentBreakdown).map(([k, v]) => (
                   <div key={k} className="flex justify-between"><span className="capitalize">{paymentMethods.find(m => m.value === k)?.label || k}</span><span className="font-medium">R$ {Number(v).toFixed(2)}</span></div>
@@ -747,7 +731,7 @@ export default function ServiceOrders() {
               <div className="text-center space-y-4">
                 <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto" />
                 <h3 className="text-lg font-medium">Nenhuma venda neste caixa</h3>
-                <Button onClick={handleNewOrder}><Plus className="h-4 w-4 mr-2" /> Nova Venda</Button>
+                <Button onClick={() => handleNewOrder("sale")}><Plus className="h-4 w-4 mr-2" /> Nova Venda</Button>
               </div>
             </Card>
           ) : (
@@ -771,6 +755,7 @@ export default function ServiceOrders() {
                     checklist: Array.isArray(order.checklist) ? order.checklist : [],
                   });
                   setSelectedContactId(order.contact_id);
+                  setAssignedTo(order.assigned_to || ""); setNotifyCustomer(false);
                   setDiscount(Number(order.discount_value) || 0);
                   setPayments(Array.isArray(order.payment_details) ? order.payment_details : []);
                   db.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
@@ -901,12 +886,35 @@ export default function ServiceOrders() {
                     <div className="space-y-1"><Label className="text-xs">Equipamento</Label><Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} className="h-8" /></div>
                     <div className="space-y-1"><Label className="text-xs">Defeito</Label><Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} className="h-8" /></div>
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1"><Label className="text-xs">Técnico responsável</Label>
+                      <Select value={assignedTo || "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
+                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Ninguém</SelectItem>
+                          {staff.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1"><Label className="text-xs">Previsão de entrega</Label><Input type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} className="h-8" /></div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs"><Switch checked={notifyCustomer} onCheckedChange={setNotifyCustomer} />Avisar o cliente pelo WhatsApp/canal quando o status mudar</label>
+                  {Array.isArray(editingOrder?.metadata?.status_history) && editingOrder.metadata.status_history.length > 0 && (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Histórico</Label>
+                      <div className="text-xs space-y-0.5 border rounded p-2 max-h-28 overflow-auto">
+                        {editingOrder.metadata.status_history.map((h: any, i: number) => (
+                          <div key={i} className="flex justify-between"><span>{statusMap[h.status]?.label || h.status}</span><span className="text-muted-foreground">{format(new Date(h.at), "dd/MM/yyyy HH:mm")}</span></div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-1"><Label className="text-xs">Observações</Label><Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} /></div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1"><Label className="text-xs">Status</Label>
                       <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
                         <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
-                        <SelectContent>{Object.entries(statusMap).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>
+                        <SelectContent>{Object.entries(statusMap).filter(([k]) => k !== "cancelled").map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1"><Label className="text-xs">Prioridade</Label>
@@ -963,11 +971,11 @@ export default function ServiceOrders() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
-                        {(p.method === "credit_card" || p.method === "credit_installments") && (
+                        {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && (
                           <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
                             <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              {[1,2,3,4,5,6,7,8,9,10,11,12].map(n => (
+                              {Array.from({ length: ON_ACCOUNT.includes(p.method) ? 24 : 12 }, (_, i) => i + 1).map(n => (
                                 <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
                               ))}
                             </SelectContent>
@@ -987,7 +995,13 @@ export default function ServiceOrders() {
                           )}
                         </div>
                       )}
-                      {(p.method === "credit_card" || p.method === "credit_installments") && p.installments && p.installments > 1 && (
+                      {ON_ACCOUNT.includes(p.method) && (
+                        <div className="flex items-center gap-2">
+                          <Label className="text-xs whitespace-nowrap">1º vencimento:</Label>
+                          <Input type="date" className="h-7 text-sm" value={p.first_due || ""} onChange={(e) => updatePayment(idx, "first_due", e.target.value)} />
+                        </div>
+                      )}
+                      {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && p.installments && p.installments > 1 && (
                         <div className="text-xs text-muted-foreground">
                           {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
                         </div>
@@ -1041,22 +1055,27 @@ export default function ServiceOrders() {
                   <div className="grid grid-cols-3 gap-1">
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>Recibo</Button>
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Comprovante</Button>
-                    <Button variant="destructive" size="sm" className="text-xs" onClick={async () => {
-                      if (!userPermissions?.can_cancel_sale && !(userPermissions as any)?.is_admin) {
-                        toast({ title: "Sem permissão", variant: "destructive" }); return;
+                    <Button variant="destructive" size="sm" className="text-xs" disabled={editingOrder.status === "cancelled"} onClick={async () => {
+                      if (!userPermissions?.can_cancel_sale) {
+                        toast({ title: "Sem permissão para cancelar vendas", variant: "destructive" }); return;
                       }
-                      if (!confirm("Deseja realmente excluir esta OS/Venda?")) return;
+                      const reason = prompt("Motivo do cancelamento (o estoque volta e as parcelas em aberto são canceladas):");
+                      if (reason === null) return;
                       try {
-                        await db.from("service_order_items").delete().eq("service_order_id", editingOrder.id);
-                        await db.from("service_orders").delete().eq("id", editingOrder.id);
-                        toast({ title: t("common.success"), description: "Excluída com sucesso" });
+                        await pdv({ action: "cancel_sale", id: editingOrder.id, reason });
+                        toast({ title: t("common.success"), description: "Venda cancelada" });
                         setDialogOpen(false);
                         queryClient.invalidateQueries({ queryKey: ["service_orders"] });
+                        queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
+                        queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
                       } catch (err: any) {
                         toast({ title: t("common.error"), description: err.message, variant: "destructive" });
                       }
-                    }}><Trash2 className="h-3 w-3 mr-1" /> Excluir</Button>
+                    }}><Trash2 className="h-3 w-3 mr-1" /> Cancelar</Button>
                   </div>
+                )}
+                {editingOrder && editingOrder.status !== "cancelled" && (
+                  <FiscalPanel order={editingOrder} onChange={(fiscal) => { setEditingOrder({ ...editingOrder, fiscal_data: fiscal }); queryClient.invalidateQueries({ queryKey: ["service_orders"] }); }} />
                 )}
               </div>
             </div>
@@ -1282,7 +1301,7 @@ export default function ServiceOrders() {
                 <div><span className="text-muted-foreground">Saldo Inicial:</span> <span className="font-bold">R$ {Number(currentCashRegister.opening_balance).toFixed(2)}</span></div>
                 <div><span className="text-muted-foreground">Vendas:</span> <span className="font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</span></div>
                 <div><span className="text-muted-foreground">Movimentações:</span> <span className="font-bold">R$ {movementsNet.toFixed(2)}</span></div>
-                <div><span className="text-muted-foreground">Esperado:</span> <span className="font-bold">R$ {(Number(currentCashRegister.opening_balance) + salesToday + movementsNet).toFixed(2)}</span></div>
+                <div><span className="text-muted-foreground">Esperado:</span> <span className="font-bold">R$ {expectedCash.toFixed(2)}</span></div>
               </div>
               <div className="border-t pt-3 space-y-2">
                 <h4 className="font-medium text-sm">Vendas por Forma de Pagamento</h4>
@@ -1302,8 +1321,8 @@ export default function ServiceOrders() {
                 <Label>Saldo Real Conferido (R$)</Label>
                 <Input type="number" value={closingBalanceReal} onChange={(e) => setClosingBalanceReal(Number(e.target.value))} min="0" step="0.01" />
                 {closingBalanceReal > 0 && (
-                  <div className={`text-sm font-bold ${(closingBalanceReal - (Number(currentCashRegister.opening_balance) + salesToday + movementsNet)) === 0 ? "text-green-600" : "text-red-600"}`}>
-                    Diferença: R$ {(closingBalanceReal - (Number(currentCashRegister.opening_balance) + salesToday + movementsNet)).toFixed(2)}
+                  <div className={`text-sm font-bold ${(closingBalanceReal - expectedCash) === 0 ? "text-green-600" : "text-red-600"}`}>
+                    Diferença: R$ {(closingBalanceReal - expectedCash).toFixed(2)}
                   </div>
                 )}
               </div>
@@ -1332,6 +1351,7 @@ export default function ServiceOrders() {
       </Dialog>
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
+      <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
       <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={editingOrder} items={items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} payments={payments} />
     </AppLayout>
   );

@@ -21,6 +21,35 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+type ActionType =
+  | "send_message" | "send_file" | "forward_to_agent" | "forward_to_queue" | "forward_to_bot"
+  | "send_evaluation" | "assistant_gpt" | "assistant_gemini" | "assistant_grok" | "submenu"
+  | "end_conversation" | "collect_field" | "add_tag" | "create_task" | "call_webhook";
+
+export const MENU_ACTION_LABELS: Record<ActionType, string> = {
+  send_message: "Enviar mensagem",
+  send_file: "Enviar arquivo",
+  forward_to_agent: "Encaminhar para atendente",
+  forward_to_queue: "Encaminhar para fila",
+  forward_to_bot: "Encaminhar para o chatbot",
+  send_evaluation: "Enviar avaliação",
+  assistant_gpt: "Assistente GPT",
+  assistant_gemini: "Assistente Gemini",
+  assistant_grok: "Assistente Grok",
+  submenu: "Abrir submenu",
+  end_conversation: "Encerrar conversa",
+  collect_field: "Perguntar e salvar dado",
+  add_tag: "Adicionar etiqueta ao contato",
+  create_task: "Criar tarefa de retorno",
+  call_webhook: "Chamar webhook / integração",
+};
+
+const CONTACT_FIELDS = [
+  { value: "name", label: "Nome" },
+  { value: "email", label: "E-mail" },
+  { value: "phone", label: "Telefone" },
+];
+
 interface Menu {
   id: string;
   name: string;
@@ -37,7 +66,7 @@ interface MenuItem {
   id: string;
   option_key: string;
   option_label: string;
-  action_type: "send_message" | "send_file" | "forward_to_agent" | "forward_to_queue" | "forward_to_bot" | "send_evaluation" | "assistant_gpt" | "assistant_gemini" | "assistant_grok" | "submenu" | "end_conversation";
+  action_type: ActionType;
   target_id: string | null;
   target_data: any;
   position: number;
@@ -56,6 +85,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [queues, setQueues] = useState<any[]>([]);
+  const [agents, setAgents] = useState<{ id: string; full_name: string | null }[]>([]);
   const [channelTenantId, setChannelTenantId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; type: string; id: string }>({
     open: false,
@@ -71,6 +101,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   useEffect(() => {
     if (channelTenantId) {
       loadQueues(channelTenantId);
+      loadAgents(channelTenantId);
     }
   }, [channelTenantId]);
 
@@ -83,7 +114,11 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const getDefaultTargetData = (actionType: MenuItem["action_type"]) => {
     if (actionType === "send_message") return { message: "Mensagem padrão" };
     if (actionType === "send_file") return { media_url: "", media_type: "document", message: "" };
-    if (actionType === "forward_to_agent") return { agent_name: "" };
+    if (actionType === "forward_to_agent") return { message: "" };
+    if (actionType === "collect_field") return { field: "email", label: "seu e-mail", validate: "email", message: "", next_message: "", next_menu_id: null };
+    if (actionType === "add_tag") return { tags: "", message: "" };
+    if (actionType === "create_task") return { title: "Retornar contato de {name}", due_hours: 24, priority: "medium", message: "" };
+    if (actionType === "call_webhook") return { url: "", token: "", message: "" };
     if (["assistant_gpt", "assistant_gemini", "assistant_grok"].includes(actionType)) return { prompt: "" };
     return {};
   };
@@ -120,6 +155,32 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     } catch (error: any) {
       console.error("Error loading queues:", error);
     }
+  };
+
+  const loadAgents = async (tenantId: string) => {
+    try {
+      const { data, error } = await db
+        .from("profiles")
+        .select("id, full_name")
+        .eq("tenant_id", tenantId)
+        .order("full_name");
+      if (error) throw error;
+      setAgents(data || []);
+    } catch (error: any) {
+      console.error("Error loading agents:", error);
+    }
+  };
+
+  /** Atualiza só na tela (enquanto digita); salva ao sair do campo. */
+  const patchLocal = (itemId: string, updates: Partial<MenuItem>) =>
+    setMenuItems((items) => items.map((it) => (it.id === itemId ? { ...it, ...updates } : it)));
+
+  const patchData = (item: MenuItem, key: string, value: unknown) =>
+    patchLocal(item.id, { target_data: { ...(item.target_data || {}), [key]: value } });
+
+  const saveData = (itemId: string) => {
+    const current = menuItems.find((it) => it.id === itemId);
+    if (current) updateMenuItem(itemId, { target_data: current.target_data || {} });
   };
 
   const loadMenus = async () => {
@@ -335,6 +396,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
       case "submenu":
         return <GitBranch className="h-4 w-4" />;
       case "send_evaluation":
+      case "call_webhook":
         return <Webhook className="h-4 w-4" />;
       default:
         return <FileText className="h-4 w-4" />;
@@ -495,7 +557,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         {getActionIcon(item.action_type)}
-                        <Badge>{item.action_type}</Badge>
+                        <Badge>{MENU_ACTION_LABELS[item.action_type] ?? item.action_type}</Badge>
                       </div>
                       <Button
                         variant="ghost"
@@ -513,18 +575,16 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         <Label>Tecla/Opção</Label>
                         <Input
                           value={item.option_key}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, { option_key: e.target.value })
-                          }
+                          onChange={(e) => patchLocal(item.id, { option_key: e.target.value })}
+                          onBlur={(e) => updateMenuItem(item.id, { option_key: e.target.value })}
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Texto da Opção</Label>
                         <Input
                           value={item.option_label}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, { option_label: e.target.value })
-                          }
+                          onChange={(e) => patchLocal(item.id, { option_label: e.target.value })}
+                          onBlur={(e) => updateMenuItem(item.id, { option_label: e.target.value })}
                         />
                       </div>
                     </div>
@@ -552,17 +612,9 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                           <SelectValue />
                         </SelectTrigger>
                          <SelectContent>
-                          <SelectItem value="send_message">Enviar Mensagem</SelectItem>
-                          <SelectItem value="send_file">Enviar Arquivo</SelectItem>
-                          <SelectItem value="forward_to_agent">Encaminhar para Agente</SelectItem>
-                          <SelectItem value="forward_to_queue">Encaminhar para Fila</SelectItem>
-                          <SelectItem value="forward_to_bot">Encaminhar para Bot</SelectItem>
-                          <SelectItem value="send_evaluation">Enviar Avaliação</SelectItem>
-                          <SelectItem value="assistant_gpt">Assistente GPT</SelectItem>
-                          <SelectItem value="assistant_gemini">Assistente Gemini</SelectItem>
-                          <SelectItem value="assistant_grok">Assistente Grok</SelectItem>
-                          <SelectItem value="submenu">Submenu</SelectItem>
-                          <SelectItem value="end_conversation">Encerrar Conversa</SelectItem>
+                          {(Object.keys(MENU_ACTION_LABELS) as ActionType[]).map((key) => (
+                            <SelectItem key={key} value={key}>{MENU_ACTION_LABELS[key]}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -592,15 +644,45 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
 
                     {item.action_type === "forward_to_agent" && (
                       <div className="space-y-2">
-                        <Label>Agente de Destino</Label>
-                        <Input
-                          value={item.target_data?.agent_name || ""}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, {
-                              target_data: { ...item.target_data, agent_name: e.target.value },
-                            })
+                        <Label>Atendente de destino</Label>
+                        <Select
+                          value={item.target_id || ""}
+                          onValueChange={(value) => updateMenuItem(item.id, { target_id: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o atendente" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {agents.map((agent) => (
+                              <SelectItem key={agent.id} value={agent.id}>
+                                {agent.full_name || "Sem nome"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Label>Fila (opcional)</Label>
+                        <Select
+                          value={item.target_data?.queue_id || "none"}
+                          onValueChange={(value) =>
+                            updateMenuItem(item.id, { target_data: { ...item.target_data, queue_id: value === "none" ? null : value } })
                           }
-                          placeholder="Nome do agente (opcional - deixe vazio para qualquer agente disponível)"
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Manter a fila atual</SelectItem>
+                            {queues.map((queue) => (
+                              <SelectItem key={queue.id} value={queue.id}>{queue.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Label>Mensagem ao cliente (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="Ex.: {first_name}, a Ana vai continuar o seu atendimento."
                         />
                       </div>
                     )}
@@ -638,11 +720,8 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         <Label>Prompt do Assistente</Label>
                         <Textarea
                           value={item.target_data?.prompt || ""}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, {
-                              target_data: { ...item.target_data, prompt: e.target.value },
-                            })
-                          }
+                          onChange={(e) => patchData(item, "prompt", e.target.value)}
+                          onBlur={() => saveData(item.id)}
                           placeholder="Digite o prompt para o assistente virtual"
                         />
                       </div>
@@ -653,11 +732,8 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         <Label>Mensagem</Label>
                         <Textarea
                           value={item.target_data?.message || ""}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, {
-                              target_data: { ...item.target_data, message: e.target.value },
-                            })
-                          }
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
                           placeholder="Digite a mensagem a ser enviada"
                         />
                       </div>
@@ -677,15 +753,9 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         <Label>URL do Arquivo/Mídia</Label>
                         <Input
                           value={item.target_data?.media_url || ""}
-                          onChange={(e) =>
-                            updateMenuItem(item.id, {
-                              target_data: {
-                                ...item.target_data,
-                                media_url: e.target.value,
-                              },
-                            })
-                          }
-                          placeholder="https://... ou URL do Supabase Storage"
+                          onChange={(e) => patchData(item, "media_url", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="https://... ou link público do arquivo"
                         />
                         <Label>Tipo de Mídia</Label>
                         <Select
@@ -707,6 +777,230 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                           </SelectContent>
                         </Select>
                       </div>
+                    )}
+
+                    {item.action_type === "send_file" && (
+                      <div className="space-y-2">
+                        <Label>Legenda (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                        />
+                      </div>
+                    )}
+
+                    {item.action_type === "collect_field" && (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label>Salvar em</Label>
+                            <Select
+                              value={CONTACT_FIELDS.some((f) => f.value === item.target_data?.field) ? item.target_data?.field : "custom"}
+                              onValueChange={(value) =>
+                                updateMenuItem(item.id, {
+                                  target_data: { ...item.target_data, field: value === "custom" ? "" : value },
+                                })
+                              }
+                            >
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {CONTACT_FIELDS.map((f) => (
+                                  <SelectItem key={f.value} value={f.value}>{f.label} do contato</SelectItem>
+                                ))}
+                                <SelectItem value="custom">Campo personalizado</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Validação</Label>
+                            <Select
+                              value={item.target_data?.validate || "none"}
+                              onValueChange={(value) =>
+                                updateMenuItem(item.id, {
+                                  target_data: { ...item.target_data, validate: value === "none" ? null : value },
+                                })
+                              }
+                            >
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Qualquer texto</SelectItem>
+                                <SelectItem value="email">E-mail</SelectItem>
+                                <SelectItem value="phone">Telefone</SelectItem>
+                                <SelectItem value="cpf">CPF</SelectItem>
+                                <SelectItem value="cnpj">CNPJ</SelectItem>
+                                <SelectItem value="number">Número</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        {!CONTACT_FIELDS.some((f) => f.value === item.target_data?.field) && (
+                          <>
+                            <Label>Nome do campo personalizado</Label>
+                            <Input
+                              value={item.target_data?.field || ""}
+                              onChange={(e) => patchData(item, "field", e.target.value.replace(/[^a-z0-9_]/gi, "_").toLowerCase())}
+                              onBlur={() => saveData(item.id)}
+                              placeholder="ex.: cidade, numero_pedido"
+                            />
+                          </>
+                        )}
+                        <Label>Como chamar o dado na pergunta</Label>
+                        <Input
+                          value={item.target_data?.label || ""}
+                          onChange={(e) => patchData(item, "label", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: seu e-mail"
+                        />
+                        <Label>Pergunta</Label>
+                        <Textarea
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: {first_name}, qual é o seu e-mail?"
+                        />
+                        <Label>Mensagem depois de salvar (opcional)</Label>
+                        <Input
+                          value={item.target_data?.next_message || ""}
+                          onChange={(e) => patchData(item, "next_message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: Obrigado! Anotamos {email}."
+                        />
+                        <Label>Depois, abrir o menu</Label>
+                        <Select
+                          value={item.target_data?.next_menu_id || "none"}
+                          onValueChange={(value) =>
+                            updateMenuItem(item.id, {
+                              target_data: { ...item.target_data, next_menu_id: value === "none" ? null : value },
+                            })
+                          }
+                        >
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Aguardar atendente</SelectItem>
+                            {menus.map((menu) => (
+                              <SelectItem key={menu.id} value={menu.id}>{menu.name} (Nível {menu.level})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Se a resposta não passar na validação, o cliente é avisado e a pergunta é repetida (até 3 vezes).
+                        </p>
+                      </div>
+                    )}
+
+                    {item.action_type === "add_tag" && (
+                      <div className="space-y-2">
+                        <Label>Etiquetas (separadas por vírgula)</Label>
+                        <Input
+                          value={item.target_data?.tags || ""}
+                          onChange={(e) => patchData(item, "tags", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: interessado, orçamento"
+                        />
+                        <Label>Mensagem ao cliente (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                        />
+                      </div>
+                    )}
+
+                    {item.action_type === "create_task" && (
+                      <div className="space-y-2">
+                        <Label>Título da tarefa</Label>
+                        <Input
+                          value={item.target_data?.title || ""}
+                          onChange={(e) => patchData(item, "title", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: Retornar contato de {name}"
+                        />
+                        <div className="grid grid-cols-3 gap-4">
+                          <div className="space-y-2">
+                            <Label>Prazo (horas)</Label>
+                            <Input
+                              type="number"
+                              min={1}
+                              value={item.target_data?.due_hours ?? 24}
+                              onChange={(e) => patchData(item, "due_hours", Number(e.target.value) || 1)}
+                              onBlur={() => saveData(item.id)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Prioridade</Label>
+                            <Select
+                              value={item.target_data?.priority || "medium"}
+                              onValueChange={(value) => updateMenuItem(item.id, { target_data: { ...item.target_data, priority: value } })}
+                            >
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="low">Baixa</SelectItem>
+                                <SelectItem value="medium">Média</SelectItem>
+                                <SelectItem value="high">Alta</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Responsável</Label>
+                            <Select
+                              value={item.target_data?.assigned_to || "none"}
+                              onValueChange={(value) =>
+                                updateMenuItem(item.id, { target_data: { ...item.target_data, assigned_to: value === "none" ? null : value } })
+                              }
+                            >
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Sem responsável</SelectItem>
+                                {agents.map((agent) => (
+                                  <SelectItem key={agent.id} value={agent.id}>{agent.full_name || "Sem nome"}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <Label>Mensagem ao cliente (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: Recebemos sua solicitação. Vamos retornar em breve."
+                        />
+                      </div>
+                    )}
+
+                    {item.action_type === "call_webhook" && (
+                      <div className="space-y-2">
+                        <Label>URL do webhook</Label>
+                        <Input
+                          value={item.target_data?.url || ""}
+                          onChange={(e) => patchData(item, "url", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="https://sua-integracao.com/webhook"
+                        />
+                        <Label>Token de assinatura (opcional)</Label>
+                        <Input
+                          type="password"
+                          value={item.target_data?.token || ""}
+                          onChange={(e) => patchData(item, "token", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                        />
+                        <Label>Mensagem padrão (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          O sistema envia por POST os dados do contato, do ticket e da opção escolhida. Se a resposta for JSON com o campo "reply", esse texto é enviado ao cliente.
+                        </p>
+                      </div>
+                    )}
+
+                    {["send_message", "collect_field", "create_task", "add_tag", "forward_to_agent"].includes(item.action_type) && (
+                      <p className="text-xs text-muted-foreground">
+                        Variáveis disponíveis: {"{name}"}, {"{first_name}"}, {"{email}"}, {"{phone}"} e {"{nome_do_campo_personalizado}"}.
+                      </p>
                     )}
 
                     <div className="flex items-center space-x-2">

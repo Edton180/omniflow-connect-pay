@@ -20,14 +20,14 @@ use Throwable;
 
 /**
  * Cadastra o webhook no provedor quando o canal é criado ou as credenciais mudam
- * (Telegram, Z-API, Evolution API, página do Facebook/Instagram). O resultado
+ * (Telegram, Z-API, página do Facebook/Instagram). O resultado
  * fica em config.webhook_status para a tela mostrar.
  */
 class RegisterChannelWebhook implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public const AUTO = ['telegram', 'zapi', 'evolution', 'facebook', 'instagram'];
+    public const AUTO = ['telegram', 'zapi', 'facebook', 'instagram'];
 
     /** Campos que, quando mudam, pedem novo cadastro. */
     public const FIELDS = ['bot_token', 'token', 'access_token', 'page_access_token', 'instance_id', 'instance_name', 'server_url', 'api_key', 'client_token', 'page_id'];

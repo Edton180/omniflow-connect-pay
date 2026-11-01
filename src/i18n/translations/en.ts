@@ -318,6 +318,7 @@ export const en = {
     allInvoices: 'All Invoices',
     auditLogs: 'Audit Logs',
     backup: 'Backup/Restore',
+    systemUpdate: "Updates",
     theme: 'Theme',
     shortcuts: 'Shortcuts',
     serviceOrders: 'Service Orders',

@@ -199,7 +199,7 @@ class InboundMessageService
     }
 
     /** Atualiza o status das mensagens enviadas (entregue, lida, falhou). */
-    public function applyStatuses(array $channel, array $statuses): void
+    public function applyStatuses(array $channel, array $statuses, array $errors = []): void
     {
         $rank = ['sending' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
         foreach ($statuses as $externalId => $status) {
@@ -209,7 +209,17 @@ class InboundMessageService
                 if ($status !== 'failed' && ($rank[$row->status] ?? -1) >= ($rank[$status] ?? 0)) {
                     continue;
                 }
-                Store::system()->update('messages', $row->id, ['status' => $status]);
+                Store::system()->update('messages', $row->id, ['status' => $status] + (isset($errors[$externalId]) ? ['error_message' => $errors[$externalId]] : []));
+            }
+        }
+    }
+
+    /** Reação do cliente a uma mensagem: fica na própria mensagem (payload.contact_reaction). */
+    public function applyReactions(array $reactions): void
+    {
+        foreach ($reactions as $externalId => $emoji) {
+            foreach (DB::table('messages')->where('external_message_id', (string) $externalId)->pluck('id') as $id) {
+                Store::system()->mergeJson('messages', $id, 'payload', ['contact_reaction' => $emoji !== '' ? $emoji : null]);
             }
         }
     }

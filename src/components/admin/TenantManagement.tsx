@@ -45,21 +45,12 @@ export const TenantManagement = () => {
 
       if (error) throw error;
       
-      // Buscar contagem de usuários para cada tenant
-      const tenantsWithUserCount = await Promise.all(
-        (data || []).map(async (tenant) => {
-          const { count } = await db
-            .from("profiles")
-            .select("*", { count: "exact", head: true })
-            .eq("tenant_id", tenant.id);
-          
-          return {
-            ...tenant,
-            current_user_count: count || 0
-          };
-        })
-      );
-      
+      // Contagem de usuários de todas as empresas numa consulta só
+      const { data: profs } = await db.from("profiles").select("tenant_id");
+      const perTenant: Record<string, number> = {};
+      (profs || []).forEach((p: { tenant_id: string | null }) => { if (p.tenant_id) perTenant[p.tenant_id] = (perTenant[p.tenant_id] || 0) + 1; });
+      const tenantsWithUserCount = (data || []).map((tenant) => ({ ...tenant, current_user_count: perTenant[tenant.id] || 0 }));
+
       setTenants(tenantsWithUserCount);
     } catch (error: any) {
       toast({

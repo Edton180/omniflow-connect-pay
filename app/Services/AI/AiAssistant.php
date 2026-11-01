@@ -53,7 +53,7 @@ class AiAssistant
     {
         $global = AiProviders::globalConfig();
         $model = ($channel ? ($global['channelModelMapping'][$channel] ?? null) : null) ?: ($settings['default_model'] ?? null) ?: ($global['defaultModel'] ?? null);
-        $provider = ($settings['ai_provider'] ?? null) && $settings['ai_provider'] !== 'lovable' ? $settings['ai_provider'] : null;
+        $provider = ($settings['ai_provider'] ?? null) ?: null;
         $fallback = ($global['fallbackEnabled'] ?? true) === false ? null : ($global['fallbackModel'] ?? null);
 
         return $this->ai->chain($tenantId, $model, $provider, $fallback);

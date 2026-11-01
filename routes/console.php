@@ -14,7 +14,8 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->runInBackground()
-    ->when(fn () => config('queue.default') === 'database' && ! config('queue.worker_daemon'));
+    ->when(fn () => config('queue.default') === 'database' && ! config('queue.worker_daemon'))
+    ->skip(fn () => \App\Services\System\UpdateService::updating());
 
 // Evolution Go: provisiona até concluir e mantém webhooks e conexões em dia
 Schedule::command('evolution-go:provision --quiet-if-done')
@@ -37,7 +38,8 @@ Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapp
 
 // Backup diário do banco (e semanal dos arquivos), mantendo os 7 últimos de cada tipo
 Schedule::command('omniflow:backup')->dailyAt('02:00')->withoutOverlapping(60);
-Schedule::command('omniflow:backup --arquivos')->weeklyOn(0, '03:00')->withoutOverlapping(120);
+Schedule::command('omniflow:backup --completo')->weeklyOn(0, '03:00')->withoutOverlapping(120);
+Schedule::command('audit:prune')->dailyAt('04:00')->withoutOverlapping(30);
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo
 Schedule::command('broadcasts:run')->everyMinute()->withoutOverlapping(10)->runInBackground();

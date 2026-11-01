@@ -140,7 +140,7 @@ export function FiscalConfigTab() {
           <CardDescription>{t("fiscal.nfeProviderDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Alert><Info className="h-4 w-4" /><AlertDescription>Para emissão automática de NF-e/NFC-e no padrão brasileiro (como o Bling), selecione um provedor fiscal e insira sua API Key. Provedores suportados: Nuvem Fiscal, Focus NFe, eNotas.</AlertDescription></Alert>
+          <Alert><Info className="h-4 w-4" /><AlertDescription>A NFC-e é emitida pela <a className="underline" href="https://focusnfe.com.br" target="_blank" rel="noreferrer">Focus NFe</a>. Crie a conta, cadastre a empresa e envie o certificado digital A1 e o CSC no painel deles; depois cole aqui o token da API. Use "Homologação" para testar (sem valor fiscal). Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.</AlertDescription></Alert>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>{t("fiscal.nfeProvider")}</Label>
@@ -148,14 +148,12 @@ export function FiscalConfigTab() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{t("fiscal.nfeProviders.none")}</SelectItem>
-                  <SelectItem value="nuvem_fiscal">{t("fiscal.nfeProviders.nuvemFiscal")}</SelectItem>
                   <SelectItem value="focus_nfe">{t("fiscal.nfeProviders.focusNfe")}</SelectItem>
-                  <SelectItem value="enotas">{t("fiscal.nfeProviders.eNotas")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {form.nfe_provider !== "none" && (
-              <div className="space-y-2"><Label>{t("fiscal.nfeApiKey")}</Label><Input type="password" value={form.nfe_api_key} onChange={(e) => setForm({ ...form, nfe_api_key: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Token da API (Focus NFe)</Label><Input type="password" value={form.nfe_api_key} onChange={(e) => setForm({ ...form, nfe_api_key: e.target.value })} /></div>
             )}
           </div>
         </CardContent>

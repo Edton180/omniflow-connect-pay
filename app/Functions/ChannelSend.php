@@ -10,7 +10,6 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelException;
 use App\Services\Channels\ChannelManager;
-use App\Services\Channels\Drivers\Driver;
 use App\Services\Channels\Drivers\EmailDriver;
 use Illuminate\Http\Request;
 
@@ -18,7 +17,7 @@ use Illuminate\Http\Request;
  * Envio direto por um canal (teste de mensagem, ações da conversa, disparos):
  * send-waba-message, send-telegram-message, send-telegram-media,
  * send-facebook-message, send-instagram-message, send-email-message,
- * send-twilio-message, send-zapi-message, send-evolution-message.
+ * send-twilio-message, send-zapi-message.
  *
  * Corpo: channelId (ou ticketId), destinatário (to | chatId | recipientId |
  * phone), message, mediaUrl, mediaType, type (action, location, poll, buttons,
@@ -36,7 +35,6 @@ class ChannelSend extends ServerFunction
         'send-email-message' => ['email'],
         'send-twilio-message' => ['twilio', 'twilio_sms'],
         'send-zapi-message' => ['zapi'],
-        'send-evolution-message' => ['evolution'],
         'send-channel-message' => null,
     ];
 
@@ -82,8 +80,8 @@ class ChannelSend extends ServerFunction
         if ($driver instanceof EmailDriver) {
             return $driver->sendEmail($channel, $contact, $text, $r->input('subject'), $mediaUrl ? [[$mediaUrl, $r->input('fileName')]] : []);
         }
-        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template'], true) || $r->filled('buttons') || $r->filled('listSections');
-        if ($rich && $driver instanceof Driver) {
+        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template', 'contact'], true) || $r->filled('buttons') || $r->filled('listSections');
+        if ($rich && method_exists($driver, 'sendRich')) {
             return $driver->sendRich($channel, $contact, $r->all());
         }
         if ($type === 'action') {

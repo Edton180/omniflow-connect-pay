@@ -285,6 +285,16 @@ class EvolutionGoClient
         ], self::sendOptions($options)))['data'] ?? [];
     }
 
+    /** POST /send/{tipo}: location, contact, poll, button, list, sticker, link. */
+    public function sendKind(string $token, string $kind, array $payload): array
+    {
+        if (! in_array($kind, ['location', 'contact', 'poll', 'button', 'list', 'sticker', 'link'], true)) {
+            throw new EvolutionGoException('Tipo de envio inválido: '.$kind, 422);
+        }
+
+        return $this->call($token, 'post', '/send/'.$kind, $payload)['data'] ?? [];
+    }
+
     /**
      * POST /send/media por URL pública.
      *
@@ -365,6 +375,24 @@ class EvolutionGoClient
     public function markRead(string $token, string $number, array $messageIds): void
     {
         $this->call($token, 'post', '/message/markread', ['number' => $number, 'id' => array_values($messageIds)]);
+    }
+
+    /** POST /message/react — reação com emoji (vazio remove). */
+    public function react(string $token, string $number, string $messageId, string $emoji, bool $fromMe = false): void
+    {
+        $this->call($token, 'post', '/message/react', ['number' => $number, 'id' => $messageId, 'reaction' => $emoji, 'fromMe' => $fromMe]);
+    }
+
+    /** POST /message/delete — apaga para todos (só mensagens enviadas pela instância). */
+    public function deleteMessage(string $token, string $chat, string $messageId): void
+    {
+        $this->call($token, 'post', '/message/delete', ['chat' => $chat, 'messageId' => $messageId]);
+    }
+
+    /** POST /message/edit — edita o texto de uma mensagem enviada. */
+    public function editMessage(string $token, string $chat, string $messageId, string $text): void
+    {
+        $this->call($token, 'post', '/message/edit', ['chat' => $chat, 'messageId' => $messageId, 'message' => $text]);
     }
 
     /** POST /message/presence — "composing", "recording" ou "paused". */

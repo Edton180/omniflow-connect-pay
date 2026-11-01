@@ -24,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Durante uma atualização a fila só espera (os webhooks continuam sendo recebidos e guardados);
+        // quando termina, volta a processar com o código novo.
+        \Illuminate\Support\Facades\Queue::looping(fn () => ! \App\Services\System\UpdateService::updating());
+
         // Webhooks: limite alto por origem (picos de mensagens são normais)
         RateLimiter::for('api-data', fn (Request $request) => Limit::perMinute(900)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute((int) config('services.webhook_rate_limit', 1200))->by($request->ip()));

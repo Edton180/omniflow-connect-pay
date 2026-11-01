@@ -26,7 +26,7 @@ use Throwable;
  *  - credenciais criptografadas: instance_token, webhook_secret e, para servidor
  *    próprio, api_key.
  */
-class EvolutionGoService implements ChannelDriver
+class EvolutionGoService implements ChannelDriver, \App\Services\Channels\MessageActions
 {
     public const TYPE = 'evolution_go';
 
@@ -279,6 +279,9 @@ class EvolutionGoService implements ChannelDriver
 
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
+        if (! empty($options['reply_to'])) {
+            $options['quoted_id'] = $options['reply_to'];
+        }
         $res = $this->clientFor($channel)->sendText($this->token($channel), $this->recipient($contact), $text, $options);
 
         return self::messageId($res);
@@ -386,8 +389,83 @@ class EvolutionGoService implements ChannelDriver
     }
 
     /** ID da mensagem na resposta de /send/* ({Info: {ID}}). */
+    /**
+     * Mensagens especiais pela Evolution Go: localização, contato, enquete, botões, lista
+     * e "digitando". Formato do corpo igual ao das outras APIs (Driver::sendRich).
+     */
+    public function sendRich(array $channel, array $contact, array $body): ?string
+    {
+        $client = $this->clientFor($channel);
+        $token = $this->token($channel);
+        $to = $this->recipient($contact);
+        $type = $body['type'] ?? 'text';
+        $message = (string) ($body['message'] ?? '');
+        $res = null;
+        if ($type === 'action') {
+            $client->presence($token, $to, ($body['action'] ?? '') === 'recording' ? 'recording' : 'composing', 3000);
+
+            return null;
+        }
+        if ($type === 'location' && isset($body['location']['latitude'])) {
+            $l = $body['location'];
+            $res = $client->sendKind($token, 'location', ['number' => $to, 'latitude' => (float) $l['latitude'], 'longitude' => (float) $l['longitude'], 'name' => (string) ($l['name'] ?? ''), 'address' => (string) ($l['address'] ?? '')]);
+        } elseif ($type === 'contact' && ! empty($body['contact']['phone'])) {
+            $c = $body['contact'];
+            $res = $client->sendKind($token, 'contact', ['number' => $to, 'vcard' => ['fullName' => (string) ($c['name'] ?? $c['phone']), 'phone' => self::digits((string) $c['phone']), 'organization' => (string) ($c['organization'] ?? '')]]);
+        } elseif ($type === 'poll' && ! empty($body['poll']['question'])) {
+            $opts = array_values(array_filter(array_map('strval', (array) ($body['poll']['options'] ?? []))));
+            $res = $client->sendKind($token, 'poll', ['number' => $to, 'question' => (string) $body['poll']['question'], 'options' => array_slice($opts, 0, 12), 'maxAnswer' => (int) ($body['poll']['max_answers'] ?? 1)]);
+        } elseif (! empty($body['buttons'])) {
+            $buttons = array_map(fn ($b, $i) => ! empty($b['url'])
+                ? ['type' => 'url', 'displayText' => (string) ($b['title'] ?? 'Abrir'), 'url' => (string) $b['url']]
+                : (! empty($b['phone']) ? ['type' => 'call', 'displayText' => (string) ($b['title'] ?? 'Ligar'), 'phoneNumber' => (string) $b['phone']]
+                    : ['type' => 'reply', 'displayText' => (string) ($b['title'] ?? $b['text'] ?? ''), 'id' => (string) ($b['id'] ?? $b['payload'] ?? 'btn_'.$i)]),
+                array_values((array) $body['buttons']), array_keys(array_values((array) $body['buttons'])));
+            $res = $client->sendKind($token, 'button', ['number' => $to, 'title' => (string) ($body['title'] ?? ''), 'description' => $message ?: ' ', 'footer' => (string) ($body['footer'] ?? ' '), 'buttons' => $buttons]);
+        } elseif (! empty($body['listSections'])) {
+            $res = $client->sendKind($token, 'list', [
+                'number' => $to, 'description' => $message ?: ' ', 'footerText' => (string) ($body['footer'] ?? ' '),
+                'buttonText' => (string) ($body['listButtonText'] ?? 'Ver opções'), 'title' => (string) ($body['title'] ?? ''),
+                'sections' => array_map(fn ($s) => ['title' => (string) ($s['title'] ?? ''), 'rows' => array_map(fn ($r) => ['rowId' => (string) ($r['id'] ?? ''), 'title' => (string) ($r['title'] ?? ''), 'description' => (string) ($r['description'] ?? '')], (array) ($s['rows'] ?? []))], (array) $body['listSections']),
+            ]);
+        } else {
+            $text = \App\Services\Channels\Drivers\Driver::richAsText($body);
+
+            return $text === null ? null : $this->sendText($channel, $contact, $text);
+        }
+
+        return self::messageId($res ?? []);
+    }
+
     private static function messageId(array $res): ?string
     {
         return $res['Info']['ID'] ?? $res['info']['id'] ?? $res['key']['id'] ?? $res['messageId'] ?? null;
+    }
+
+    // ------------------------------------------------------------- ações na mensagem
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return in_array($action, ['react', 'read', 'delete', 'edit'], true);
+    }
+
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        $this->clientFor($channel)->react($this->token($channel), $this->recipient($contact), $externalId, $emoji, $fromMe);
+    }
+
+    public function markRead(array $channel, array $contact, string $externalId): void
+    {
+        $this->clientFor($channel)->markRead($this->token($channel), $this->recipient($contact), [$externalId]);
+    }
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        $this->clientFor($channel)->deleteMessage($this->token($channel), $this->recipient($contact), $externalId);
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        $this->clientFor($channel)->editMessage($this->token($channel), $this->recipient($contact), $externalId, $text);
     }
 }

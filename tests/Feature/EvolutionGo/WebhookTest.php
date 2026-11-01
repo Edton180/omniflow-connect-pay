@@ -125,6 +125,35 @@ class WebhookTest extends EvolutionGoTestCase
         $this->assertSame('sending', Store::system()->find('messages', $note['id'])['status']);
     }
 
+    public function test_recursos_especiais_e_acoes_pela_evolution_go(): void
+    {
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+        $ticket = Store::system()->first('tickets', []);
+        $db = Store::system();
+        $send = function (array $rich) use ($db, $ticket) {
+            $m = $db->insert('messages', ['ticket_id' => $ticket['id'], 'content' => 'x', 'is_from_contact' => false, 'status' => 'sending', 'payload' => ['rich' => $rich]]);
+
+            return $db->find('messages', $m['id']);
+        };
+        $this->assertSame('sent', $send(['type' => 'location', 'location' => ['latitude' => -23.5, 'longitude' => -46.6, 'name' => 'Loja']])['status']);
+        $this->assertSame('sent', $send(['type' => 'contact', 'contact' => ['name' => 'Suporte', 'phone' => '5511900001111']])['status']);
+        $this->assertSame('sent', $send(['type' => 'poll', 'poll' => ['question' => 'Gostou?', 'options' => ['Sim', 'Não']]])['status']);
+        $this->assertSame('sent', $send(['type' => 'buttons', 'message' => 'Escolha', 'buttons' => [['title' => 'Comprar', 'id' => 'b1'], ['title' => 'Site', 'url' => 'https://loja.test']]])['status']);
+        $this->assertSame('sent', $send(['type' => 'list', 'message' => 'Menu', 'listSections' => [['title' => 'Opções', 'rows' => [['id' => '1', 'title' => 'Pedidos']]]]])['status']);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/location') && $r['latitude'] === -23.5);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/contact') && $r['vcard']['phone'] === '5511900001111');
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/poll') && $r['options'] === ['Sim', 'Não']);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/button') && $r['buttons'][0]['type'] === 'reply' && $r['buttons'][1]['type'] === 'url');
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/list') && $r['sections'][0]['rows'][0]['rowId'] === '1');
+        // depois de responder, marca como lida a mensagem do cliente
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/message/markread'));
+
+        // reação do cliente chega na mensagem
+        $sent = DB::table('messages')->where('is_from_contact', false)->whereNotNull('external_message_id')->first();
+        $this->postJson($this->url, $this->messagePayload(['ID' => 'REACT1'], ['reactionMessage' => ['key' => ['ID' => $sent->external_message_id], 'text' => '❤️']]))->assertOk();
+        $this->assertSame('❤️', json_decode(DB::table('messages')->where('id', $sent->id)->value('payload'), true)['contact_reaction']);
+    }
+
     public function test_midia_em_base64_e_salva_e_mensagem_do_celular_entra_como_enviada(): void
     {
         $png = base64_encode('fake-image-bytes');

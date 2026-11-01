@@ -94,6 +94,20 @@ class WebhookProcessor
         if ($id === '' || ! is_array($msg)) {
             return;
         }
+        if (! empty($msg['reactionMessage']) && empty($info['IsFromMe'])) {
+            $r = $msg['reactionMessage'];
+            app(\App\Services\Channels\InboundMessageService::class)->applyReactions([(string) ($r['key']['ID'] ?? $r['key']['id'] ?? '') => (string) ($r['text'] ?? '')]);
+
+            return;
+        }
+        $proto = $msg['protocolMessage'] ?? null;
+        if (is_array($proto) && empty($info['IsFromMe']) && in_array($proto['type'] ?? null, [0, 'REVOKE'], true) && ($ref = (string) ($proto['key']['ID'] ?? $proto['key']['id'] ?? '')) !== '') {
+            // cliente apagou a mensagem para todos
+            \Illuminate\Support\Facades\DB::table('messages')->where('external_message_id', $ref)->where('is_from_contact', true)->whereNull('deleted_at')
+                ->update(['deleted_at' => now()->utc()->format('Y-m-d H:i:s.u')]);
+
+            return;
+        }
         if (! empty($msg['protocolMessage']) || ! empty($msg['reactionMessage']) || (! empty($msg['senderKeyDistributionMessage']) && count($msg) === 1)) {
             return; // apagadas, reações e chaves de criptografia não viram mensagem
         }

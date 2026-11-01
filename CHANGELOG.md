@@ -2,6 +2,37 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.0.0] - 2026-11-01
+
+### Adicionado
+- PDV pelo servidor com emissão de NFC-e, ordem de serviço, estoque por loja e caixa do dia por loja.
+- Campos personalizados de contato; webhooks de saída e gatilhos para o n8n.
+- Conversa: citar mensagem, reagir, editar e apagar (nos canais que suportam), modelos aprovados do
+  WhatsApp oficial com variáveis, aviso da janela de 24 h do Meta.
+- Recursos ricos em todos os canais: botões, lista, enquete, localização e contato. Nos canais sem
+  suporte nativo o envio vira texto formatado.
+- Backup profissional: completo, só banco ou só arquivos; envio em partes com retomada; conferência
+  por SHA-256 antes de restaurar; backup de segurança automático antes de qualquer restauração.
+- Atualização pelo painel (Administração › Atualização) ou `php artisan omniflow:atualizar --github`:
+  confere o pacote, faz backup e cópia do código, troca os arquivos sem tirar o sistema do ar,
+  pausa só a fila durante a troca e volta tudo sozinho se algo falhar. Webhooks e conexões dos
+  canais continuam funcionando.
+- Auditoria completa: entradas e saídas do sistema, tentativas de login, alterações mostrando antes
+  e depois, filtros, exportação CSV e limpeza automática por prazo.
+- Menu automático do canal: perguntar e salvar dados do cliente (com validação de e-mail, CPF, CNPJ,
+  telefone e número), adicionar etiqueta, criar tarefa de retorno, chamar webhook com resposta
+  dinâmica, encaminhar para um atendente escolhido na lista, "0" ou "menu" para voltar ao início.
+
+### Alterado
+- Painel e login muito mais leves (de 79 para 12 e de 127 para 18 requisições).
+- WhatsApp: removida a Evolution API antiga; fica só a Evolution Go.
+- Construtor de menu salva cada campo ao sair dele, sem gravar a cada letra digitada.
+
+### Corrigido
+- Avaliação pelo menu agora envia a pesquisa de verdade; menu não interrompe mais um atendimento já
+  encaminhado; opção inválida repete o menu e, após 3 tentativas, chama um atendente.
+- Removidos os últimos resquícios do Supabase e do Lovable (configurações antigas de IA migradas).
+
 ## [11.0.0] - 2026-11-01
 
 ### Alterado

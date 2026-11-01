@@ -9,6 +9,7 @@ import { evolutionGo, connectionLabel } from "./evolution-go/evolutionGo";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { db } from "@/lib/db";
+import { useAuth } from "@/hooks/useAuth";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavigate } from "react-router-dom";
 
@@ -207,8 +208,10 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
   const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
-  const autoRegister = ["telegram", "zapi", "evolution", "facebook", "instagram"].includes(channel.type);
-  const hasWebhook = ["telegram", "whatsapp", "waba", "twilio", "twilio_sms", "facebook", "instagram", "zapi", "evolution", "email"].includes(channel.type);
+  const autoRegister = ["telegram", "zapi", "facebook", "instagram"].includes(channel.type);
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole("tenant_admin") || hasRole("super_admin");
+  const hasWebhook = isAdmin && ["telegram", "whatsapp", "waba", "twilio", "twilio_sms", "facebook", "instagram", "zapi", "email"].includes(channel.type);
 
   useEffect(() => {
     if (!hasWebhook) return;

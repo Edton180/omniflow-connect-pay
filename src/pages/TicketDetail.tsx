@@ -34,6 +34,7 @@ import { TicketStatusBadge } from "@/components/tickets/TicketStatusBadge";
 import { AISuggestions } from "@/components/tickets/AISuggestions";
 import { Switch } from "@/components/ui/switch";
 import { ChannelActions } from "@/components/tickets/ChannelActions";
+import { MessageExtras, MessageMenu, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
 
 export default function TicketDetail() {
   const { id } = useParams();
@@ -59,6 +60,8 @@ export default function TicketDetail() {
   const [isSignatureEnabled, setIsSignatureEnabled] = useState(false);
   const [canToggleSignature, setCanToggleSignature] = useState(true);
   const [isPrivateNote, setIsPrivateNote] = useState(false);
+  const [replyTo, setReplyTo] = useState<any>(null);
+  const caps = useMessageCapabilities(id);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -275,6 +278,7 @@ export default function TicketDetail() {
             media_url: mediaUrl,
             media_type: mediaType,
             status: "sending",
+            ...(replyTo && !isPrivateNote ? { payload: { reply_to_message_id: replyTo.id } } : {}),
           },
         ])
         .select()
@@ -299,6 +303,7 @@ export default function TicketDetail() {
       setMediaUrl(null);
       setMediaType(null);
       setIsPrivateNote(false);
+      setReplyTo(null);
       // Aguardar 500ms para garantir que dados foram persistidos
       await new Promise(resolve => setTimeout(resolve, 500));
       // Recarregar mensagens para garantir que mídia apareça
@@ -470,6 +475,10 @@ export default function TicketDetail() {
 
   if (!ticket) return null;
 
+  const isWaba = ["whatsapp", "waba"].includes(ticket.channel);
+  const lastInbound = messages.filter((m) => m.is_from_contact).reduce((max: number, m) => Math.max(max, new Date(m.created_at).getTime()), 0);
+  const wabaWindowOpen = lastInbound > 0 && Date.now() - lastInbound < 24 * 3600 * 1000;
+
   return (
     <div className="min-h-screen bg-background flex flex-col relative z-10">
       <header className="border-b bg-card sticky top-0 z-40">
@@ -512,10 +521,8 @@ export default function TicketDetail() {
               )}
               <ChannelActions
                 channel={ticket.channel}
-                chatId={ticket.contact?.metadata?.telegram_chat_id || ticket.contact?.phone || ""}
-                phoneNumber={ticket.contact?.phone}
                 ticketId={ticket.id}
-                channelId={ticket.channel_id || ""}
+                contactId={ticket.contact_id}
                 onMessageSent={fetchMessages}
               />
               <Button
@@ -581,7 +588,7 @@ export default function TicketDetail() {
                   messages.map((message) => (
                     <div
                       key={message.id}
-                      className={`flex ${message.is_from_contact ? "justify-start" : "justify-end"}`}
+                      className={`group flex items-start gap-1 ${message.is_from_contact ? "justify-start" : "justify-end flex-row-reverse"}`}
                     >
                       <div
                         className={`max-w-[70%] rounded-lg p-3 ${
@@ -598,6 +605,7 @@ export default function TicketDetail() {
                             <span>Nota Privada</span>
                           </div>
                         )}
+                        <MessageExtras message={message} all={messages} position="top" />
                         {message.media_url && !message.deleted_at && (
                           <div className="mb-2">
                             {message.media_type === 'image' && (
@@ -639,7 +647,10 @@ export default function TicketDetail() {
                             )}
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>
+                        {message.deleted_at
+                          ? <p className="text-sm italic opacity-70">Mensagem apagada</p>
+                          : <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>}
+                        <MessageExtras message={message} all={messages} position="bottom" />
                         <p
                           className={`text-xs mt-1 ${
                             message.is_from_contact ? "text-muted-foreground" : "opacity-70"
@@ -651,6 +662,7 @@ export default function TicketDetail() {
                           })}
                         </p>
                       </div>
+                      <MessageMenu message={message} caps={caps} onReply={setReplyTo} onChanged={fetchMessages} />
                     </div>
                   ))
                 )}
@@ -669,6 +681,22 @@ export default function TicketDetail() {
                     {isPrivateNote ? "Nota Privada (visível apenas para agentes)" : "Mensagem Pública"}
                   </Label>
                 </div>
+                {(replyTo || isWaba) && (
+                  <div className="flex items-center gap-2">
+                    {replyTo && (
+                      <div className="flex-1 flex items-center gap-2 rounded-md border-l-4 border-primary bg-muted px-3 py-1 text-sm">
+                        <span className="flex-1 line-clamp-1">Respondendo: {replyTo.content || "[Mídia]"}</span>
+                        <Button type="button" size="icon" variant="ghost" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-3 w-3" /></Button>
+                      </div>
+                    )}
+                    {isWaba && !replyTo && (
+                      <p className={`flex-1 text-xs ${wabaWindowOpen ? "text-muted-foreground" : "text-destructive"}`}>
+                        {wabaWindowOpen ? "Janela de 24 h aberta: pode enviar mensagens livres." : "Janela de 24 h fechada: envie um template aprovado para retomar a conversa."}
+                      </p>
+                    )}
+                    {isWaba && ticket.channel_id && <TemplateSender ticket={ticket} windowOpen={wabaWindowOpen} onSent={fetchMessages} />}
+                  </div>
+                )}
                 <form onSubmit={handleSendMessage} className="flex gap-2">
                   <MediaUpload onMediaSelect={(url, type) => {
                     setMediaUrl(url);

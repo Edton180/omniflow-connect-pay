@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Cada canal envia (texto e mídia) e recebe mensagens nos formatos oficiais das APIs:
- * WhatsApp Cloud API, Telegram Bot API, Twilio, Z-API, Evolution API v2, Messenger e Instagram.
+ * WhatsApp Cloud API, Telegram Bot API, Twilio, Z-API, Messenger e Instagram.
  * As APIs são simuladas com Http::fake.
  */
 class ChannelDriversTest extends TestCase
@@ -60,10 +60,18 @@ class ChannelDriversTest extends TestCase
         return Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Cliente'] + $values);
     }
 
+    /** Cliente escreveu há pouco: abre a janela de atendimento das APIs da Meta. */
+    private function customerWrote(array $contact, int $hoursAgo = 1): void
+    {
+        $ticket = Store::system()->insert('tickets', ['tenant_id' => $this->tenant, 'contact_id' => $contact['id'], 'channel' => 'webchat', 'status' => 'open']);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'content' => 'Oi', 'is_from_contact' => true, 'status' => 'received', 'created_at' => now()->subHours($hoursAgo)]);
+    }
+
     /** Envia texto e imagem pela conversa e confere a chamada à API. */
     private function assertSends(array $channel, array $contact, callable $textCheck, callable $mediaCheck): void
     {
         $out = app(OutboundService::class);
+        $this->customerWrote($contact);
         $msg = $out->send($channel, $contact, 'Olá do OmniFlow')['message'];
         $this->assertSame('sent', $msg['status'], (string) ($msg['error_message'] ?? ''));
         $this->assertNotEmpty($msg['external_message_id']);
@@ -149,20 +157,6 @@ class ChannelDriversTest extends TestCase
 
         $this->webhook($ch, ['type' => 'ReceivedCallback', 'instanceId' => 'INST', 'messageId' => 'ZIN1', 'phone' => '5511955554444', 'fromMe' => false, 'momment' => 1730000000000, 'chatName' => 'Carla', 'senderName' => 'Carla', 'isGroup' => false, 'text' => ['message' => 'Olá Z-API']])->assertOk();
         $this->assertSame('5511955554444', $this->assertInbound('Olá Z-API')['phone']);
-    }
-
-    public function test_evolution_api(): void
-    {
-        $ch = $this->channel('evolution', ['server_url' => 'https://evolution.test', 'api_key' => 'KEY', 'instance_name' => 'loja']);
-        $this->assertSends($ch, $this->contact(['phone' => '5511988887777']),
-            fn (Request $r) => str_ends_with($r->url(), '/message/sendText/loja') && $r['number'] === '5511988887777' && $r['text'] === 'Olá do OmniFlow' && $r->hasHeader('apikey', 'KEY'),
-            fn (Request $r) => str_ends_with($r->url(), '/message/sendMedia/loja') && $r['mediatype'] === 'image');
-
-        $this->webhook($ch, ['event' => 'messages.upsert', 'instance' => 'loja', 'apikey' => 'KEY', 'data' => [
-            'key' => ['remoteJid' => '5511944443333@s.whatsapp.net', 'fromMe' => false, 'id' => 'EVIN1'],
-            'pushName' => 'Diego', 'message' => ['conversation' => 'Olá Evolution'], 'messageType' => 'conversation', 'messageTimestamp' => 1730000000,
-        ]])->assertOk();
-        $this->assertSame('5511944443333', $this->assertInbound('Olá Evolution')['phone']);
     }
 
     public function test_facebook_messenger_e_instagram(): void

@@ -85,8 +85,9 @@ class ProcessChannelWebhook implements ShouldQueue
             $inbound->handle($message);
         }
         if ($result->statuses) {
-            $inbound->applyStatuses($channel, $result->statuses);
+            $inbound->applyStatuses($channel, $result->statuses, $result->errors);
         }
+        $inbound->applyReactions($result->reactions);
     }
 
     public function failed(Throwable $e): void

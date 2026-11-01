@@ -6,6 +6,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Audit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Accounts;
@@ -13,6 +14,7 @@ use App\Support\AuthUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -47,6 +49,7 @@ class AuthController extends Controller
 
         if (RateLimiter::tooManyAttempts($key, 8)) {
             $wait = RateLimiter::availableIn($key);
+            Audit::log('auth.login_blocked', ['email' => $email], 'auth', null, null, null);
 
             return DataController::error("Muitas tentativas. Tente de novo em {$wait} segundos.", 429, 'too_many_requests');
         }
@@ -54,6 +57,7 @@ class AuthController extends Controller
         $user = User::where('email', $email)->first();
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key, 300);
+            Audit::log('auth.login_failed', ['email' => $email], 'auth', $user?->id, $user ? self::tenantOf($user->id) : null, $user?->id);
 
             return DataController::error('E-mail ou senha incorretos.', 400, 'invalid_credentials');
         }
@@ -65,12 +69,16 @@ class AuthController extends Controller
         Auth::login($user, true);
         $request->session()->regenerate();
         $user->forceFill(['last_sign_in_at' => now()])->save();
+        Audit::log('auth.login', ['email' => $email], 'auth', $user->id, self::tenantOf($user->id), $user->id);
 
         return response()->json(['user' => AuthUser::user($user), 'session' => AuthUser::session($user)]);
     }
 
     public function logout(Request $request): JsonResponse
     {
+        if ($id = Auth::id()) {
+            Audit::log('auth.logout', [], 'auth', (string) $id, self::tenantOf((string) $id), (string) $id);
+        }
         $this->endSession($request);
 
         return response()->json(['ok' => true]);
@@ -138,9 +146,18 @@ class AuthController extends Controller
                 $user->name = (string) $meta['full_name'];
             }
         }
+        $changed = array_values(array_filter([isset($data['email']) && $user->isDirty('email') ? 'email' : null, isset($data['password']) ? 'senha' : null, isset($data['data']) ? 'perfil' : null]));
         $user->save();
+        if (array_intersect($changed, ['email', 'senha'])) {
+            Audit::log('auth.account_changed', ['campos' => $changed], 'auth', (string) $user->id, self::tenantOf((string) $user->id), (string) $user->id);
+        }
 
         return response()->json(['user' => AuthUser::user($user)]);
+    }
+
+    private static function tenantOf(string $userId): ?string
+    {
+        return DB::table('profiles')->where('id', $userId)->value('tenant_id');
     }
 
     private function endSession(Request $request): void

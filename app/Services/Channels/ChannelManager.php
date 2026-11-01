@@ -24,7 +24,6 @@ class ChannelManager
     /** Tipo do canal → classe do driver. */
     private const DRIVERS = [
         'evolution_go' => EvolutionGoService::class,
-        'evolution' => Drivers\EvolutionApiDriver::class,
         'whatsapp' => Drivers\WabaDriver::class,
         'waba' => Drivers\WabaDriver::class,
         'zapi' => Drivers\ZApiDriver::class,
@@ -103,21 +102,89 @@ class ChannelManager
             return;
         }
 
+        $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);
+        $rich = is_array($payload['rich'] ?? null) ? $payload['rich'] : null;
+
         try {
             $driver = $this->driver($channel['type']);
-            $externalId = ! empty($message['media_url'])
-                ? $driver->sendMedia($channel, $contact, $message['media_url'], self::mediaKind($message['media_type'] ?? null), self::caption($message), self::filename($message))
-                : $driver->sendText($channel, $contact, (string) $message['content']);
+            $options = $this->windowOptions($channel, $ticket, $contact, $rich);
+            if (! empty($payload['reply_to_message_id'])) {
+                $quoted = $db->find('messages', (string) $payload['reply_to_message_id']);
+                if (! empty($quoted['external_message_id'])) {
+                    $options['reply_to'] = $quoted['external_message_id'];
+                }
+            }
+            $externalId = match (true) {
+                $rich !== null && method_exists($driver, 'sendRich') => $driver->sendRich($channel, $contact, $rich + ['message' => (string) $message['content']]),
+                ! empty($message['media_url']) => $driver->sendMedia($channel, $contact, $message['media_url'], self::mediaKind($message['media_type'] ?? null), self::caption($message), self::filename($message)),
+                default => $driver->sendText($channel, $contact, (string) $message['content'], $options),
+            };
             $db->update('messages', $messageId, [
                 'status' => 'sent',
                 'external_message_id' => $externalId,
                 'external_channel' => $channel['type'],
             ]);
+            $this->markLastInboundRead($driver, $channel, $contact, $ticket);
         } catch (Throwable $e) {
             $db->update('messages', $messageId, ['status' => 'failed', 'error_message' => mb_substr($e->getMessage(), 0, 500)]);
             Log::warning('Falha ao enviar mensagem pelo canal', [
                 'message_id' => $messageId, 'channel_id' => $channel['id'], 'error' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /** Hora da última mensagem do cliente nesta conversa (base das janelas de atendimento da Meta). */
+    public function lastInboundAt(array $ticket): ?\Carbon\CarbonImmutable
+    {
+        $at = \Illuminate\Support\Facades\DB::table('messages')
+            ->where('is_from_contact', true)
+            ->where(fn ($q) => $q->where('ticket_id', $ticket['id'])->orWhere('contact_id', $ticket['contact_id'] ?? '-'))
+            ->max('created_at');
+
+        return $at ? \Carbon\CarbonImmutable::parse($at, 'UTC') : null;
+    }
+
+    /**
+     * Regras de janela das APIs oficiais da Meta:
+     * WhatsApp Cloud: texto livre só até 24 h após a última mensagem do cliente; depois, só template.
+     * Messenger/Instagram: até 24 h livre; de 24 h a 7 dias com a tag HUMAN_AGENT; depois, bloqueado.
+     */
+    public function windowOptions(array $channel, array $ticket, array $contact, ?array $rich): array
+    {
+        $type = $channel['type'];
+        $isTemplate = ($rich['type'] ?? null) === 'template';
+        if (! in_array($type, ['whatsapp', 'waba', 'facebook', 'instagram'], true) || $isTemplate) {
+            return [];
+        }
+        $last = $this->lastInboundAt($ticket);
+        $hours = $last ? $last->diffInMinutes(now(), true) / 60 : INF;
+        if ($hours <= 24) {
+            return [];
+        }
+        if ($type === 'whatsapp' || $type === 'waba') {
+            throw new ChannelException('A janela de 24 horas do WhatsApp oficial fechou (última mensagem do cliente há mais de 24 h). Envie um template aprovado para retomar a conversa.');
+        }
+        if ($hours <= 24 * 7) {
+            return ['tag' => 'HUMAN_AGENT'];
+        }
+        throw new ChannelException('A Meta só permite responder no Messenger/Instagram até 7 dias após a última mensagem do cliente.');
+    }
+
+    /** Marca como lida a última mensagem do cliente (tique azul) quando o canal permite. Nunca bloqueia o envio. */
+    private function markLastInboundRead(ChannelDriver $driver, array $channel, array $contact, array $ticket): void
+    {
+        if (! $driver instanceof MessageActions || ! $driver->canPerform('read', $channel)) {
+            return;
+        }
+        try {
+            $ext = \Illuminate\Support\Facades\DB::table('messages')->where('ticket_id', $ticket['id'])
+                ->where('is_from_contact', true)->whereNotNull('external_message_id')
+                ->orderByDesc('created_at')->value('external_message_id');
+            if ($ext) {
+                $driver->markRead($channel, $contact, (string) $ext);
+            }
+        } catch (Throwable $e) {
+            Log::info('Não foi possível marcar como lida', ['channel_id' => $channel['id'], 'error' => $e->getMessage()]);
         }
     }
 

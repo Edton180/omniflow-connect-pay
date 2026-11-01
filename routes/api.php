@@ -31,7 +31,7 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     // Automações do n8n (cabeçalho x-n8n-api-key)
     Route::post('n8n', N8nController::class);
 
-    // WhatsApp oficial, Evolution API, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
+    // WhatsApp oficial, Z-API, Twilio, Telegram, Facebook, Instagram e e-mail
     Route::match(['get', 'post'], 'canais/{channel}/{secret}', ChannelWebhookController::class)
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
 
@@ -81,6 +81,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+');
     Route::get('realtime', RealtimeController::class);
     Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
+    Route::post('backups/upload', [\App\Http\Controllers\Admin\BackupController::class, 'upload']);
     Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);
     Route::post('storage/{bucket}/remove', [StorageController::class, 'remove']);
     Route::post('storage/{bucket}/list', [StorageController::class, 'list']);

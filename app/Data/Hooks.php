@@ -10,6 +10,7 @@ use App\Jobs\RegisterChannelWebhook;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\EvolutionGo\EvolutionGoService;
+use App\Services\Events\EventBus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -28,7 +29,20 @@ use Throwable;
 class Hooks
 {
     /** Tabelas com histórico em audit_logs. */
-    private const AUDITED = ['channels', 'contacts', 'invoices', 'payments', 'tenants', 'tickets', 'user_roles'];
+    private const AUDITED = [
+        // atendimento
+        'channels', 'channel_menus', 'menu_items', 'contacts', 'contact_fields', 'tickets', 'queues', 'departments',
+        'broadcast_campaigns', 'waba_templates', 'chatbot_settings', 'ai_configs', 'evaluation_settings', 'flows', 'tasks', 'help_articles',
+        // pessoas e acesso
+        'tenants', 'profiles', 'user_roles', 'pdv_permissions',
+        // financeiro, PDV e fiscal
+        'invoices', 'payments', 'payment_gateways', 'accounts_receivable', 'service_orders', 'products', 'stores', 'cash_registers', 'fiscal_config', 'crm_leads',
+        // integrações e sistema
+        'webhook_configs', 'n8n_configs', 'system_settings',
+    ];
+
+    /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
+    private const AUDIT_NOISE = ['updated_at', 'last_message', 'last_message_at', 'unread_count', 'last_activity_at', 'last_seen_at', 'last_sign_in_at', 'last_synced_at', 'last_sent_at', 'last_status', 'last_error'];
 
     /** Tabelas que as telas acompanham em tempo real. */
     private const REALTIME = ['tickets', 'messages', 'user_presence', 'typing_indicators', 'internal_messages', 'channels'];
@@ -151,6 +165,7 @@ class Hooks
                     break;
             }
         });
+        self::safely(fn () => self::emitInsert($table, $row));
         self::audit($table, 'INSERT', null, $row, $viewer);
         self::realtime($table, 'INSERT', $row, null);
     }
@@ -207,6 +222,7 @@ class Hooks
                     break;
             }
         });
+        self::safely(fn () => self::emitUpdate($table, $new, $old));
         self::audit($table, 'UPDATE', $old, $new, $viewer);
         self::realtime($table, 'UPDATE', $new, $old);
     }
@@ -226,6 +242,58 @@ class Hooks
         });
         self::audit($table, 'DELETE', $old, null, $viewer);
         self::realtime($table, 'DELETE', null, $old);
+    }
+
+    // ------------------------------------------------------------------ eventos externos
+
+    private static function emitInsert(string $table, array $row): void
+    {
+        $row = self::decode($table, $row);
+        switch ($table) {
+            case 'tickets':
+                EventBus::emit($row['tenant_id'] ?? null, 'ticket.created', $row);
+                break;
+            case 'contacts':
+                EventBus::emit($row['tenant_id'] ?? null, 'contact.created', $row);
+                break;
+            case 'tasks':
+                EventBus::emit($row['tenant_id'] ?? null, 'task.created', $row);
+                break;
+            case 'evaluations':
+                EventBus::emit($row['tenant_id'] ?? null, 'evaluation.received', $row);
+                break;
+            case 'messages':
+                if (! empty($row['is_from_contact']) && ! empty($row['ticket_id'])) {
+                    $ticket = DB::table('tickets')->where('id', $row['ticket_id'])->first(['tenant_id', 'channel_id']);
+                    if ($ticket) {
+                        EventBus::emit($ticket->tenant_id, 'message.received', $row + ['channel_id' => $ticket->channel_id]);
+                    }
+                }
+                break;
+        }
+    }
+
+    private static function emitUpdate(string $table, array $new, array $old): void
+    {
+        $tenant = $new['tenant_id'] ?? null;
+        if ($table === 'tickets') {
+            $data = self::decode('tickets', $new);
+            if (($new['status'] ?? null) !== ($old['status'] ?? null)) {
+                EventBus::emit($tenant, 'ticket.status_changed', $data + ['old_status' => $old['status'] ?? null]);
+                if (($new['status'] ?? null) === 'closed') {
+                    EventBus::emit($tenant, 'ticket.closed', $data);
+                }
+            }
+            if (! empty($new['assigned_to']) && ($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
+                EventBus::emit($tenant, 'ticket.assigned', $data);
+            }
+            if (($new['queue_id'] ?? null) !== ($old['queue_id'] ?? null) && ! empty($old['queue_id'])) {
+                EventBus::emit($tenant, 'ticket.transferred', $data + ['old_queue_id' => $old['queue_id']]);
+            }
+        }
+        if ($table === 'invoices' && ($new['status'] ?? null) === 'paid' && ($old['status'] ?? null) !== 'paid') {
+            EventBus::emit($tenant, 'invoice.paid', self::decode('invoices', $new));
+        }
     }
 
     // ------------------------------------------------------------------ regras
@@ -387,7 +455,21 @@ class Hooks
         }
         $row = $new ?? $old ?? [];
         $tenantId = $table === 'tenants' ? ($row['id'] ?? null) : ($row['tenant_id'] ?? null);
-        self::writeAudit($viewer, $tenantId, $action, $table, $row['id'] ?? null, $old ? self::decode($table, $old) : null, $new ? self::decode($table, $new) : null);
+        $old = $old ? self::decode($table, $old) : null;
+        $new = $new ? self::decode($table, $new) : null;
+        if ($action === 'UPDATE' && $old && $new) {
+            // guarda só o que mudou; ignora mudanças automáticas (última mensagem, contadores, datas)
+            $changed = array_keys(array_filter($new, fn ($v, $k) => ! in_array($k, self::AUDIT_NOISE, true) && json_encode($v) !== json_encode($old[$k] ?? null), ARRAY_FILTER_USE_BOTH));
+            if (! $changed) {
+                return;
+            }
+            $old = array_intersect_key($old, array_flip($changed));
+            $new = array_intersect_key($new, array_flip($changed));
+            if (count($changed) === 1 && $changed[0] === 'status') {
+                $action = 'STATUS_CHANGE';
+            }
+        }
+        self::writeAudit($viewer, $tenantId, $action, $table, $row['id'] ?? null, $old, $new);
     }
 
     private static function writeAudit(Viewer $viewer, ?string $tenantId, string $action, string $entity, ?string $entityId, ?array $old, ?array $new): void
@@ -414,7 +496,7 @@ class Hooks
     private static function redact(array $data): array
     {
         foreach ($data as $k => $v) {
-            if (preg_match('/(secret|password|token|api_key|credentials|private_key)/i', (string) $k)) {
+            if (preg_match('/(secret|password|token|api_?key|credential|private_key|certificate|csc)/i', (string) $k)) {
                 $data[$k] = $v === null ? null : '***';
             } elseif (is_array($v)) {
                 $data[$k] = self::redact($v);

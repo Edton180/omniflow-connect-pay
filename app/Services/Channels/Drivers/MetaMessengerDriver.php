@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Configuração: page_id, page_access_token (ou access_token), verify_token,
  * app_secret e, no Instagram, instagram_account_id.
  */
-class MetaMessengerDriver extends Driver
+class MetaMessengerDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     protected string $label = 'Meta';
 
@@ -45,22 +45,56 @@ class MetaMessengerDriver extends Driver
         return $this->recipientFrom($contact, $this->isInstagram($channel) ? ['instagram_id', 'instagram_psid'] : ['facebook_psid', 'facebook_id'], false);
     }
 
-    private function send(array $channel, array $contact, array $message): ?string
+    private function send(array $channel, array $contact, array $message, array $options = []): ?string
     {
         $s = $this->creds($channel);
         $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
+        // Fora das 24 h a Meta só aceita a etiqueta HUMAN_AGENT (até 7 dias após a última mensagem do cliente)
+        $type = ! empty($options['tag']) ? ['messaging_type' => 'MESSAGE_TAG', 'tag' => $options['tag']] : ['messaging_type' => 'RESPONSE'];
+        if (! empty($options['reply_to'])) {
+            $message['reply_to'] = ['mid' => (string) $options['reply_to']];
+        }
         $res = $this->call(fn () => $this->http()->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
             'recipient' => ['id' => $this->recipient($channel, $contact)],
-            'messaging_type' => 'RESPONSE',
             'message' => $message,
-        ]));
+        ] + $type));
 
         return $res['message_id'] ?? null;
     }
 
     public function sendText(array $channel, array $contact, string $text, array $options = []): ?string
     {
-        return $this->send($channel, $contact, ['text' => $text]);
+        return $this->send($channel, $contact, ['text' => $text], $options);
+    }
+
+    public function canPerform(string $action, array $channel): bool
+    {
+        return $action === 'read';
+    }
+
+    public function sendReaction(array $channel, array $contact, string $externalId, string $emoji, bool $fromMe = false): void
+    {
+        throw new \App\Services\Channels\ChannelException('Reações não estão disponíveis pela API do '.$this->label.'.');
+    }
+
+    /** Mostra "visto" para o cliente. */
+    public function markRead(array $channel, array $contact, string $externalId): void
+    {
+        $s = $this->creds($channel);
+        $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
+        $this->http(10)->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
+            'recipient' => ['id' => $this->recipient($channel, $contact)], 'sender_action' => 'mark_seen',
+        ]);
+    }
+
+    public function deleteMessage(array $channel, array $contact, string $externalId): void
+    {
+        throw new \App\Services\Channels\ChannelException('A API do '.$this->label.' não permite apagar mensagens enviadas.');
+    }
+
+    public function editMessage(array $channel, array $contact, string $externalId, string $text): void
+    {
+        throw new \App\Services\Channels\ChannelException('A API do '.$this->label.' não permite editar mensagens enviadas.');
     }
 
     public function sendMedia(array $channel, array $contact, string $mediaUrl, string $mediaType, ?string $caption = null, ?string $filename = null): ?string
@@ -82,7 +116,7 @@ class MetaMessengerDriver extends Driver
             $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
             $this->call(fn () => $this->http(10)->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
                 'recipient' => ['id' => $this->recipient($channel, $contact)],
-                'sender_action' => $body['action'] ?? 'typing_on',
+                'sender_action' => in_array($body['action'] ?? '', ['typing_on', 'typing_off', 'mark_seen'], true) ? $body['action'] : 'typing_on',
             ]));
 
             return null;
@@ -91,8 +125,20 @@ class MetaMessengerDriver extends Driver
             return $this->send($channel, $contact, ['attachment' => ['type' => 'template', 'payload' => [
                 'template_type' => 'button',
                 'text' => mb_substr((string) ($body['message'] ?? ' '), 0, 640),
-                'buttons' => array_map(fn ($b) => ['type' => 'postback', 'title' => mb_substr((string) ($b['title'] ?? $b['text'] ?? ''), 0, 20), 'payload' => (string) ($b['payload'] ?? $b['title'] ?? '')], array_slice((array) $body['buttons'], 0, 3)),
+                'buttons' => array_map(fn ($b) => ! empty($b['url'])
+                    ? ['type' => 'web_url', 'title' => mb_substr((string) ($b['title'] ?? 'Abrir'), 0, 20), 'url' => (string) $b['url']]
+                    : ['type' => 'postback', 'title' => mb_substr((string) ($b['title'] ?? $b['text'] ?? ''), 0, 20), 'payload' => (string) ($b['id'] ?? $b['payload'] ?? $b['title'] ?? '')], array_slice((array) $body['buttons'], 0, 3)),
             ]]]);
+        }
+        if (! empty($body['listSections']) && empty($body['buttons'])) {
+            // lista vira respostas rápidas (até 13)
+            $rows = array_merge(...array_map(fn ($sec) => (array) ($sec['rows'] ?? []), (array) $body['listSections']));
+            $body['buttons'] = array_map(fn ($r) => ['title' => $r['title'] ?? '', 'payload' => $r['id'] ?? $r['title'] ?? ''], $rows);
+
+            return $this->send($channel, $contact, [
+                'text' => (string) ($body['message'] ?? '') ?: 'Escolha uma opção:',
+                'quick_replies' => array_map(fn ($b) => ['content_type' => 'text', 'title' => mb_substr((string) $b['title'], 0, 20), 'payload' => (string) $b['payload']], array_slice($body['buttons'], 0, 13)),
+            ]);
         }
         if (! empty($body['buttons'])) {
             // Instagram: respostas rápidas
@@ -157,6 +203,12 @@ class MetaMessengerDriver extends Driver
                         $result->status((string) $mid, 'delivered');
                     }
                     $result->event = 'status';
+
+                    continue;
+                }
+                if (isset($ev['reaction']['mid'])) {
+                    $result->reaction((string) $ev['reaction']['mid'], ($ev['reaction']['action'] ?? 'react') === 'unreact' ? '' : (string) ($ev['reaction']['emoji'] ?? ''));
+                    $result->event = 'reaction';
 
                     continue;
                 }

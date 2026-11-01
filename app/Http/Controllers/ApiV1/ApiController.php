@@ -88,10 +88,10 @@ class ApiController extends Controller
             });
         }
 
-        return $this->page($r, $q->orderBy('name'), ['id', 'name', 'phone', 'email', 'tags', 'created_at']);
+        return $this->page($r, $q->orderBy('name'), ['id', 'name', 'phone', 'email', 'tags', 'custom_fields', 'created_at']);
     }
 
-    /** POST /api/v1/contatos {name, phone?, email?, tags?} (atualiza se o telefone/e-mail já existir) */
+    /** POST /api/v1/contatos {name, phone?, email?, tags?, campos?} (atualiza se o telefone/e-mail já existir) */
     public function saveContact(Request $r): JsonResponse
     {
         $data = $r->validate([
@@ -100,6 +100,7 @@ class ApiController extends Controller
             'email' => ['nullable', 'email', 'max:190'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
+            'campos' => ['nullable', 'array'],
         ]);
         try {
             $contact = $this->outbound->contact($this->tenant($r), $data['phone'] ?? $data['email'], $data['name']);
@@ -113,9 +114,15 @@ class ApiController extends Controller
         if (isset($data['tags'])) {
             $patch['tags'] = array_values(array_unique($data['tags']));
         }
+        if (! empty($data['campos'])) {
+            // Só grava chaves definidas em Contatos › Campos
+            $keys = DB::table('contact_fields')->where('tenant_id', $this->tenant($r))->pluck('key')->all();
+            $current = is_array($contact['custom_fields'] ?? null) ? $contact['custom_fields'] : [];
+            $patch['custom_fields'] = array_replace($current, array_intersect_key($data['campos'], array_flip($keys)));
+        }
         $contact = Store::system()->update('contacts', $contact['id'], $patch);
 
-        return response()->json(['data' => array_intersect_key($contact, array_flip(['id', 'name', 'phone', 'email', 'tags', 'created_at']))], 201);
+        return response()->json(['data' => array_intersect_key($contact, array_flip(['id', 'name', 'phone', 'email', 'tags', 'custom_fields', 'created_at']))], 201);
     }
 
     /** GET /api/v1/tickets?status=open&pagina= */

@@ -26,12 +26,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: bash docs/ferramentas/empacotar.sh omniflow.zip
+      # o painel confere o pacote por este SHA-256 antes de atualizar
+      - run: sha256sum omniflow.zip | cut -d' ' -f1 > omniflow.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: omniflow
-          path: omniflow.zip
+          path: |
+            omniflow.zip
+            omniflow.zip.sha256
           retention-days: 30
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: omniflow.zip
+          files: |
+            omniflow.zip
+            omniflow.zip.sha256
