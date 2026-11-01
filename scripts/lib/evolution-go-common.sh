@@ -311,6 +311,53 @@ write_caddyfile() {
   mv -f "${dir}/Caddyfile.tmp" "${dir}/Caddyfile"
 }
 
+# Endereço público da Evolution Go -----------------------------------------
+# sugerir_dominio_evolution DOMINIO_DO_SISTEMA
+#   atendimento.empresa.com.br -> evolution.empresa.com.br
+#   empresa.com.br / app.com   -> evolution.empresa.com.br / evolution.app.com
+sugerir_dominio_evolution() {
+  local d="$1" resto
+  [[ -n "$d" ]] || return 0
+  resto="${d#*.}"
+  # Sem subdomínio (ou TLD composto tipo .com.br): acrescenta "evolution." na frente
+  if [[ "$resto" != *.* ]] || [[ "$resto" =~ ^(com|net|org|gov|edu|app|art|blog|eco|ind|inf|med|adv|eng|tec|srv)\.[a-z]{2}$ ]]; then
+    printf 'evolution.%s' "$d"
+  else
+    printf 'evolution.%s' "$resto"
+  fi
+}
+
+# nginx_site_evolution DOMINIO  (modo vps) - publica a Evolution Go no domínio pelo Nginx
+nginx_site_evolution() {
+  local evo="$1" ipv6=""
+  if [[ -z "$evo" ]]; then
+    rm -f /etc/nginx/sites-enabled/omniflow-evolution
+    return 0
+  fi
+  [[ -s /proc/net/if_inet6 ]] && ipv6="    listen [::]:80;"
+  cat > /etc/nginx/sites-available/omniflow-evolution <<NGINX
+# Evolution Go (gerado pelo OmniFlow: instalar.sh / Super Admin › Domínios)
+server {
+    listen 80;
+${ipv6}
+    server_name ${evo};
+    client_max_body_size 70M;
+    location / {
+        proxy_pass http://127.0.0.1:$(evo_port);
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120;
+    }
+}
+NGINX
+  ln -sf /etc/nginx/sites-available/omniflow-evolution /etc/nginx/sites-enabled/omniflow-evolution
+}
+
 valid_domain() {
   [[ "$1" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
 }

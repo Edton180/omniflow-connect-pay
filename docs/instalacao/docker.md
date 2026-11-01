@@ -67,6 +67,7 @@ OmniFlow instalado
   Endereço ........... http://localhost:8080
   Login .............. voce@email.com
   Credenciais ........ /home/voce/omniflow-credenciais.txt (só a sua conta lê)
+  Evolution Go ....... http://localhost:4000/manager (chave GLOBAL_API_KEY nas credenciais)
   Parar / ligar ...... cd /home/voce/omniflow && docker compose stop  |  docker compose start
 ```
 
@@ -109,7 +110,9 @@ Evolution Go em **Sistema › Evolution Go** e conecte o WhatsApp em **Canais**.
   passar pela internet, e a chave dela (`GLOBAL_API_KEY`) é a mesma nos dois `.env`.
 - Os dados ficam em **volumes do Docker** (`omniflow_omniflow-mysql`, `omniflow_omniflow-storage` e
   `omniflow_evolution-go-*`): sobrevivem a reinícios, atualizações e ao `docker compose down`.
-- A Evolution Go fica disponível só no próprio computador, em `http://127.0.0.1:4000`.
+- A Evolution Go fica disponível só no próprio computador, em `http://localhost:4000/manager`. O
+  endereço e a chave para entrar (`GLOBAL_API_KEY`) aparecem no fim da instalação e ficam no arquivo de
+  credenciais.
 
 ## Comandos do dia a dia (dentro da pasta do sistema)
 
