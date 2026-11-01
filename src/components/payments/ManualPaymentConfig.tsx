@@ -36,6 +36,14 @@ export function ManualPaymentConfig({ gatewayId, onClose }: ManualPaymentConfigP
       toast.error('Email de notificação é obrigatório');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.notification_email.trim())) {
+      toast.error('Informe um e-mail válido para as notificações');
+      return;
+    }
+    if (config.payment_link && !/^https?:\/\//i.test(config.payment_link.trim())) {
+      toast.error('O link de pagamento precisa começar com https://');
+      return;
+    }
     if (!config.pix_key && !config.payment_link) {
       toast.error('Configure pelo menos uma chave PIX ou link de pagamento');
       return;

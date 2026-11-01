@@ -12,6 +12,7 @@ use App\Data\Schema;
 use App\Data\Viewer;
 use App\Models\User;
 use App\Support\Accounts;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -36,6 +37,8 @@ class CreateTenant extends ServerFunction
             'admin_name' => ['required', 'string', 'max:190'],
             'admin_email' => ['required', 'email', 'max:190'],
             'admin_password' => ['nullable', 'string', 'min:8'],
+            'whatsapp' => ['nullable', 'string', 'max:40'],
+            'expiry_date' => ['nullable', 'date'],
         ]);
         $slug = Str::slug($data['slug'] ?? '') ?: Str::slug($data['name']);
         if (DB::table('tenants')->where('slug', $slug)->exists()) {
@@ -59,6 +62,10 @@ class CreateTenant extends ServerFunction
                 'max_tickets' => $data['max_tickets'] ?? null,
                 'subscription_status' => $data['subscription_status'] ?? 'active',
                 'is_active' => $data['is_active'] ?? true,
+                'whatsapp' => ! empty($data['whatsapp']) ? preg_replace('/\D/', '', $data['whatsapp']) : null,
+                'expiry_date' => ! empty($data['expiry_date'])
+                    ? \Illuminate\Support\Carbon::parse($data['expiry_date'])->utc()->format('Y-m-d H:i:s.u')
+                    : (($data['subscription_status'] ?? 'active') === 'trial' ? now()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u') : null),
             ], fn ($v) => $v !== null);
             $tenant = RestQuery::as($viewer)->run(['table' => 'tenants', 'op' => 'insert', 'values' => $values, 'select' => '*', 'single' => 'single'])['data'];
 

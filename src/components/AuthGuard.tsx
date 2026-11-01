@@ -13,6 +13,7 @@ interface AuthGuardProps {
 // Pages that should bypass all auth checks
 const PUBLIC_PATHS = [
   '/auth',
+  '/reset-password',
   '/signup',
   '/force-logout',
   '/emergency-reset',

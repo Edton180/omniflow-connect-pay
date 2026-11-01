@@ -26,15 +26,13 @@ export default function Settings() {
   const [loading, setLoading] = useState(false);
   const isSuperAdmin = roles.some(r => r.role === 'super_admin');
   const [settings, setSettings] = useState({
-    siteName: 'OmniFlow',
-    siteDescription: 'Plataforma de atendimento multi-tenant',
     maintenanceMode: false,
+    maintenanceMessage: 'Estamos em manutenção. Voltamos em instantes.',
     allowSignups: true,
     requireEmailVerification: false,
-    maxTenantsPerPlan: 100,
-    sessionTimeout: 30,
+    sessionTimeout: 0,
+    trialDays: 7,
     webhookUrl: '',
-    customDomain: '',
     serverIp: '',
     showSystemReset: true,
   });
@@ -59,10 +57,19 @@ export default function Settings() {
       const webhookUrl = data?.webhook_base_url || `${window.location.origin}/api/webhooks`;
       const serverIp = data?.public_ip || '';
 
-      setSettings(prev => ({ 
-        ...prev, 
+      const { data: sys } = await db.functions.invoke('system-settings', { body: { action: 'get' } });
+      const v = sys?.settings || {};
+      setSettings(prev => ({
+        ...prev,
         webhookUrl,
-        serverIp 
+        serverIp,
+        maintenanceMode: !!v.maintenance_mode,
+        maintenanceMessage: v.maintenance_message ?? prev.maintenanceMessage,
+        allowSignups: v.allow_signups !== false,
+        requireEmailVerification: !!v.require_email_verification,
+        sessionTimeout: Number(v.session_timeout ?? 0),
+        trialDays: Number(v.trial_days ?? 7),
+        showSystemReset: v.show_system_reset !== false,
       }));
     } catch (error) {
       console.error('Error loading settings:', error);
@@ -95,13 +102,26 @@ export default function Settings() {
     }
   };
 
+  const saveSystem = async (values: Record<string, unknown>) => {
+    const { data, error } = await db.functions.invoke('system-settings', { body: { action: 'save', settings: values } });
+    if (error || !data?.success) throw new Error(error?.message || 'Erro ao salvar');
+    return data.settings;
+  };
+
   const handleSaveSettings = async () => {
     setLoading(true);
     try {
-      localStorage.setItem('omniflow_settings', JSON.stringify(settings));
+      await saveSystem({
+        maintenance_mode: settings.maintenanceMode,
+        maintenance_message: settings.maintenanceMessage,
+        allow_signups: settings.allowSignups,
+        require_email_verification: settings.requireEmailVerification,
+        session_timeout: settings.sessionTimeout,
+        trial_days: settings.trialDays,
+      });
       toast.success(t('settings.saved'));
-    } catch (error) {
-      toast.error(t('settings.saveError'));
+    } catch (error: any) {
+      toast.error(error?.message || t('settings.saveError'));
     } finally {
       setLoading(false);
     }
@@ -116,14 +136,7 @@ export default function Settings() {
         { key: 'available_languages', value: languageSettings.availableLanguages },
       ];
 
-      for (const update of updates) {
-        const { error } = await db
-          .from('system_settings')
-          .update({ value: update.value })
-          .eq('key', update.key);
-
-        if (error) throw error;
-      }
+      await saveSystem(Object.fromEntries(updates.map((u) => [u.key, u.value])));
 
       toast.success(t('settings.saved'));
     } catch (error) {
@@ -281,22 +294,16 @@ export default function Settings() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Domínio Customizado</CardTitle>
-                    <CardDescription>Configure o domínio do seu SaaS</CardDescription>
+                    <CardTitle>Domínio e marca</CardTitle>
+                    <CardDescription>Endereço do sistema, HTTPS, nome, logo e cores ficam em telas próprias</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="customDomain">Domínio</Label>
-                      <Input
-                        id="customDomain"
-                        value={settings.customDomain}
-                        onChange={(e) => setSettings({ ...settings, customDomain: e.target.value })}
-                        placeholder="seu-dominio.com.br"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Após configurar, aponte seu domínio para o IP do servidor
-                    </p>
+                  <CardContent className="flex flex-col gap-2 sm:flex-row">
+                    <Button variant="outline" className="flex-1" onClick={() => navigate('/admin/dominios')}>
+                      <Globe className="mr-2 h-4 w-4" /> Domínios e SSL
+                    </Button>
+                    <Button variant="outline" className="flex-1" onClick={() => navigate('/branding')}>
+                      <Sparkles className="mr-2 h-4 w-4" /> Marca branca
+                    </Button>
                   </CardContent>
                 </Card>
 
@@ -321,35 +328,6 @@ export default function Settings() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t('settings.generalInfo')}</CardTitle>
-                <CardDescription>{t('settings.generalInfoDesc')}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="siteName">{t('settings.siteName')}</Label>
-                  <Input
-                    id="siteName"
-                    value={settings.siteName}
-                    onChange={(e) =>
-                      setSettings({ ...settings, siteName: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="siteDescription">{t('settings.siteDescription')}</Label>
-                  <Input
-                    id="siteDescription"
-                    value={settings.siteDescription}
-                    onChange={(e) =>
-                      setSettings({ ...settings, siteDescription: e.target.value })
-                    }
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
                 <CardTitle>{t('settings.system')}</CardTitle>
                 <CardDescription>{t('settings.systemDesc')}</CardDescription>
               </CardHeader>
@@ -368,19 +346,27 @@ export default function Settings() {
                     }
                   />
                 </div>
+                {settings.maintenanceMode && (
+                  <div className="space-y-2">
+                    <Label htmlFor="maintenanceMessage">Mensagem exibida durante a manutenção</Label>
+                    <Input
+                      id="maintenanceMessage"
+                      value={settings.maintenanceMessage}
+                      onChange={(e) => setSettings({ ...settings, maintenanceMessage: e.target.value })}
+                    />
+                    <p className="text-xs text-muted-foreground">Só o Super Admin continua usando o sistema. Mensagens dos canais e webhooks continuam chegando.</p>
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <Label htmlFor="maxTenants">{t('settings.maxTenants')}</Label>
+                  <Label htmlFor="trialDays">Dias de teste para empresas novas</Label>
                   <Input
-                    id="maxTenants"
+                    id="trialDays"
                     type="number"
-                    value={settings.maxTenantsPerPlan}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        maxTenantsPerPlan: parseInt(e.target.value) || 100,
-                      })
-                    }
+                    min={1}
+                    value={settings.trialDays}
+                    onChange={(e) => setSettings({ ...settings, trialDays: Math.max(1, parseInt(e.target.value) || 7) })}
                   />
+                  <p className="text-xs text-muted-foreground">Vale para o cadastro pelo site e para empresas criadas em período de teste sem data de vencimento.</p>
                 </div>
               </CardContent>
             </Card>
@@ -404,19 +390,10 @@ export default function Settings() {
                         checked={settings.showSystemReset !== false}
                         onCheckedChange={async (checked) => {
                           try {
-                            const { error } = await db
-                              .from('system_settings')
-                              .upsert({ 
-                                key: 'show_system_reset', 
-                                value: checked 
-                              }, { 
-                                onConflict: 'key' 
-                              });
-                            if (!error) {
-                              setSettings({ ...settings, showSystemReset: checked });
-                              toast.success(checked ? 'Reset visível' : 'Reset oculto');
-                            }
-                          } catch (e) {
+                            await saveSystem({ show_system_reset: checked });
+                            setSettings({ ...settings, showSystemReset: checked });
+                            toast.success(checked ? 'Reset visível' : 'Reset oculto');
+                          } catch {
                             toast.error('Erro ao salvar configuração');
                           }
                         }}
@@ -487,14 +464,16 @@ export default function Settings() {
                   <Input
                     id="sessionTimeout"
                     type="number"
+                    min={0}
                     value={settings.sessionTimeout}
                     onChange={(e) =>
                       setSettings({
                         ...settings,
-                        sessionTimeout: parseInt(e.target.value) || 30,
+                        sessionTimeout: Math.max(0, parseInt(e.target.value) || 0),
                       })
                     }
                   />
+                  <p className="text-xs text-muted-foreground">Minutos sem uso até pedir login de novo. 0 mantém o login lembrado no aparelho. Vale para os próximos logins.</p>
                 </div>
               </CardContent>
             </Card>

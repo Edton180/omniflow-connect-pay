@@ -211,94 +211,33 @@ export const useAuth = () => {
     };
   }, [fetchProfile]);
 
-  const signUp = async (email: string, password: string, fullName: string) => {
-    try {
-      // Use the robust signup-user edge function
-      const { data: functionData, error: functionError } = await db.functions.invoke('signup-user', {
-        body: {
-          email,
-          password,
-          full_name: fullName,
-        },
-      });
+  const signUp = async (email: string, password: string, fullName: string, company?: Record<string, unknown>) => {
+    // O servidor cria o login e, no cadastro completo, a empresa em período de teste
+    const { data: functionData, error: functionError } = await db.functions.invoke('signup-user', {
+      body: { email, password, full_name: fullName, ...(company || {}) },
+    });
 
-      if (functionError) {
-        logger.error('Signup function error:', functionError);
-        return { 
-          data: null, 
-          error: { message: functionError.message || 'Failed to create account' } as any 
-        };
-      }
-
-      if (!functionData?.success) {
-        return { 
-          data: null, 
-          error: { message: functionData?.error || 'Failed to create account' } as any 
-        };
-      }
-
-      // If we got a session back, set it
-      if (functionData.session) {
-        setSession(functionData.session);
-        setUser(functionData.user);
-        
-        // Fetch profile in background
-        if (functionData.user?.id) {
-          setTimeout(() => fetchProfile(functionData.user.id), 100);
-        }
-      }
-
-      // Show special message for super_admin
-      if (functionData.is_super_admin) {
-        logger.info('🎉 First user registered as super_admin');
-      }
-
-      return { 
-        data: { 
-          user: functionData.user, 
-          session: functionData.session 
-        }, 
-        error: null 
+    if (functionError || !functionData?.success) {
+      logger.error('Signup error:', functionError || functionData);
+      return {
+        data: null,
+        error: { message: functionError?.message || functionData?.error?.message || functionData?.error || 'Não foi possível criar a conta', code: (functionError as any)?.code } as any,
       };
-    } catch (error: any) {
-      logger.error('Signup error:', error);
-      
-      // Fallback to regular signup if edge function fails
-      const { data, error: authError } = await db.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-          data: {
-            full_name: fullName,
-          },
-        },
-      });
-
-      // If signup successful, check if first user for super_admin
-      if (data?.user && !authError) {
-        try {
-          const { data: existingSuperAdmin } = await db
-            .from('user_roles')
-            .select('id')
-            .eq('role', 'super_admin')
-            .maybeSingle();
-
-          if (!existingSuperAdmin) {
-            await db.from('user_roles').insert({
-              user_id: data.user.id,
-              tenant_id: null,
-              role: 'super_admin'
-            });
-            logger.info('First user registered as super_admin (fallback)');
-          }
-        } catch (roleError) {
-          logger.error('Error assigning super_admin role:', roleError);
-        }
-      }
-
-      return { data, error: authError };
     }
+
+    if (functionData.verification_required) {
+      return { data: { user: null, session: null, verification_required: true, message: functionData.message }, error: null };
+    }
+
+    if (functionData.session) {
+      setSession(functionData.session);
+      setUser(functionData.user);
+      if (functionData.user?.id) {
+        setTimeout(() => fetchProfile(functionData.user.id), 100);
+      }
+    }
+
+    return { data: { user: functionData.user, session: functionData.session }, error: null };
   };
 
   const signIn = async (email: string, password: string) => {

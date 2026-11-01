@@ -20,6 +20,7 @@ use App\Http\Controllers\Webhooks\EvolutionWebhookController;
 use App\Http\Controllers\Webhooks\N8nController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Webhooks\WebchatController;
+use App\Http\Middleware\MaintenanceMode;
 use Illuminate\Support\Facades\Route;
 
 // ------------------------------------------------------------------ webhooks
@@ -77,15 +78,19 @@ Route::middleware('web')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:30,1');
     Route::post('auth/signup', [AuthController::class, 'signup'])->middleware('throttle:10,1');
     Route::post('auth/logout', [AuthController::class, 'logout']);
-    Route::post('data', DataController::class)->middleware('throttle:api-data');
+    Route::post('auth/forgot', [AuthController::class, 'forgot'])->middleware('throttle:5,1');
+    Route::post('auth/reset', [AuthController::class, 'reset'])->middleware('throttle:10,1');
+    Route::post('auth/resend-verification', [AuthController::class, 'resendVerification'])->middleware('throttle:5,1');
+    Route::get('auth/verify/{id}/{hash}', [AuthController::class, 'verify'])->name('auth.verify');
+    Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class]);
     Route::match(['get', 'post'], 'functions/{name}', FunctionsController::class)
-        ->where('name', '[a-z0-9-]+')->middleware('throttle:api-data');
+        ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class]);
 });
 
 // ------------------------------------------------------------------ telas (login)
 Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
-    Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+');
+    Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+')->middleware(MaintenanceMode::class);
     Route::get('realtime', RealtimeController::class);
     Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
     Route::post('backups/upload', [\App\Http\Controllers\Admin\BackupController::class, 'upload']);

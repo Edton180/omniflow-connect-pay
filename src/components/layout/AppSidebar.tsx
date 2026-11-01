@@ -16,24 +16,10 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useFeatureAccess, ModuleKey } from "@/hooks/useFeatureAccess";
+import { useFeatureAccess, featureForPath } from "@/hooks/useFeatureAccess";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { Badge } from "@/components/ui/badge";
 
-const hrefToFeatureKey: Record<string, ModuleKey> = {
-  "/crm": "crm",
-  "/service-orders": "service_orders",
-  "/products": "products",
-  "/calendar": "calendar",
-  "/internal-chat": "internal_chat",
-  "/broadcast": "broadcast",
-  "/chatbot-settings": "chatbot",
-  "/advanced-analytics": "analytics",
-  "/queues": "queues",
-  "/channels": "channels",
-  "/evaluation-ranking": "evaluations",
-  "/n8n-integration": "n8n",
-};
 
 interface NavItem {
   titleKey: string;
@@ -268,7 +254,7 @@ export function AppSidebar() {
     return navItems.filter((item) => {
       if (!checkAccess(item)) return false;
       if (!isSuperAdmin) {
-        const featureKey = hrefToFeatureKey[item.href];
+        const featureKey = featureForPath(item.href);
         if (featureKey && !hasFeature(featureKey)) return false;
       }
       return true;

@@ -1,0 +1,85 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Support;
+
+use App\Data\Schema;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Configurações do sistema guardadas em system_settings (Configurações do sistema, Super Admin).
+ * Lidas com cache curto: valem para todas as empresas.
+ */
+class Settings
+{
+    /** Chave => [tipo, padrão]. Só estas podem ser gravadas pela tela. */
+    public const KEYS = [
+        'allow_signups' => ['bool', true],
+        'require_email_verification' => ['bool', false],
+        'session_timeout' => ['int', 0],          // minutos sem uso até sair; 0 = padrão (lembrar login)
+        'maintenance_mode' => ['bool', false],
+        'maintenance_message' => ['string', 'Estamos em manutenção. Voltamos em instantes.'],
+        'show_system_reset' => ['bool', true],
+        'trial_days' => ['int', 7],               // dias de teste para empresas novas sem vencimento
+        'default_language' => ['string', 'pt-BR'],
+        'auto_detect_language' => ['bool', false],
+        'available_languages' => ['array', []],
+    ];
+
+    private const CACHE = 'omniflow.system_settings';
+
+    public static function all(): array
+    {
+        try {
+            $rows = Cache::remember(self::CACHE, 60, fn () => DB::table('system_settings')->whereIn('key', array_keys(self::KEYS))->pluck('value', 'key')->all());
+        } catch (Throwable) {
+            $rows = [];
+        }
+        $out = [];
+        foreach (self::KEYS as $key => [$type, $default]) {
+            $out[$key] = array_key_exists($key, $rows) ? self::cast($type, json_decode((string) $rows[$key], true), $default) : $default;
+        }
+
+        return $out;
+    }
+
+    public static function get(string $key): mixed
+    {
+        return self::all()[$key] ?? (self::KEYS[$key][1] ?? null);
+    }
+
+    /** Grava só as chaves conhecidas, convertendo para o tipo certo. */
+    public static function save(array $values): array
+    {
+        foreach ($values as $key => $value) {
+            if (! isset(self::KEYS[$key])) {
+                continue;
+            }
+            [$type, $default] = self::KEYS[$key];
+            $json = json_encode(self::cast($type, $value, $default), JSON_UNESCAPED_UNICODE);
+            $now = now();
+            $updated = DB::table('system_settings')->where('key', $key)->update(['value' => $json, 'updated_at' => $now]);
+            if (! $updated && ! DB::table('system_settings')->where('key', $key)->exists()) {
+                DB::table('system_settings')->insert(['id' => Schema::newId(), 'key' => $key, 'value' => $json, 'created_at' => $now, 'updated_at' => $now]);
+            }
+        }
+        Cache::forget(self::CACHE);
+
+        return self::all();
+    }
+
+    private static function cast(string $type, mixed $v, mixed $default): mixed
+    {
+        return match ($type) {
+            'bool' => is_bool($v) ? $v : (is_null($v) ? $default : filter_var($v, FILTER_VALIDATE_BOOLEAN)),
+            'int' => is_numeric($v) ? max(0, min(43200, (int) $v)) : $default,
+            'array' => is_array($v) ? array_values($v) : $default,
+            default => is_scalar($v) ? mb_substr(trim((string) $v), 0, 500) : $default,
+        };
+    }
+}
