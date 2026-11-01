@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')
     ->everyMinute()
     ->withoutOverlapping(5)
-    ->when(fn () => config('queue.default') === 'database' && ! env('QUEUE_WORKER_DAEMON', false));
+    ->when(fn () => config('queue.default') === 'database' && ! config('queue.worker_daemon'));
 
 // Evolution Go: provisiona até concluir e mantém webhooks e conexões em dia
 Schedule::command('evolution-go:provision --quiet-if-done')
@@ -33,3 +33,7 @@ Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
 
 // Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
 Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Backup diário do banco (e semanal dos arquivos), mantendo os 7 últimos de cada tipo
+Schedule::command('omniflow:backup')->dailyAt('02:00')->withoutOverlapping(60);
+Schedule::command('omniflow:backup --arquivos')->weeklyOn(0, '03:00')->withoutOverlapping(120);

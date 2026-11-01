@@ -28,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Atrás de proxy (Caddy, Nginx, Cloudflare): respeita https e o IP real
         $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
+        // Sem login: telas vão para /auth e a API responde 401
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth');
         $middleware->web(append: [CheckInstallation::class]);
         $middleware->api(append: [CheckInstallation::class]);
     })

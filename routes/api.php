@@ -68,6 +68,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+');
     Route::get('realtime', RealtimeController::class);
+    Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
     Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);
     Route::post('storage/{bucket}/remove', [StorageController::class, 'remove']);
     Route::post('storage/{bucket}/list', [StorageController::class, 'list']);

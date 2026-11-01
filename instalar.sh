@@ -35,6 +35,8 @@
 #   --porta PORTA            Porta HTTP sem domínio (padrão 80)
 #   --evolution-email EMAIL  E-mail da licença da Evolution Go
 #   --sem-evolution-go       (modo vps) Não instala a Evolution Go
+#   --atualizar              Atualiza uma instalação Docker/VPS: backup do banco,
+#                            código novo (git pull) e reaplica tudo, sem perguntas
 #   -y, --sim                Não pergunta nada (usa padrões e gera senhas)
 #   -h, --ajuda              Mostra esta ajuda
 #
@@ -56,8 +58,9 @@ HTTP_PORT=""
 EVO_EMAIL=""
 WITH_EVO=1
 ASSUME_YES=0
+UPDATE=0
 
-usage() { sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 # Computador e cPanel: instalação sem root, terminada pelo instalador do navegador
 case "${1:-}" in
@@ -85,6 +88,7 @@ while [[ $# -gt 0 ]]; do
     --evolution-email)   EVO_EMAIL="${2:-}"; shift 2 ;;
     --evolution-email=*) EVO_EMAIL="${1#*=}"; shift ;;
     --sem-evolution-go)  WITH_EVO=0; shift ;;
+    --atualizar)         UPDATE=1; ASSUME_YES=1; shift ;;
     -y|--sim)            ASSUME_YES=1; shift ;;
     -h|--ajuda|--help)   usage ;;
     *) fail "Opção desconhecida: $1 (use --ajuda)" ;;
@@ -131,6 +135,29 @@ if [[ -n "$PREV_MODE" && "$PREV_MODE" != "$MODE" ]]; then
   fail "Este servidor já está instalado no modo ${PREV_MODE}. Para trocar, faça backup e instale numa pasta nova."
 fi
 ok "Modo: ${MODE}"
+
+if [[ "$UPDATE" == "1" ]]; then
+  [[ -n "$PREV_MODE" ]] || fail "Nada para atualizar: este servidor ainda não tem o OmniFlow instalado (rode sem --atualizar)."
+  title "Atualização"
+  if run_artisan omniflow:backup >/dev/null 2>&1; then
+    ok "Backup do banco feito antes de atualizar (storage/app/private/backups)"
+  else
+    warn "Não deu para fazer o backup antes de atualizar (seguindo mesmo assim)"
+  fi
+  if [[ -d "${ROOT}/.git" ]]; then
+    owner="$(project_owner)"
+    if [[ "$owner" != "root" ]]; then
+      sudo -u "$owner" git -C "$ROOT" pull --ff-only || fail "git pull falhou. Resolva as alterações locais e rode de novo."
+    else
+      git -C "$ROOT" pull --ff-only || fail "git pull falhou. Resolva as alterações locais e rode de novo."
+    fi
+    ok "Código atualizado: $(git -C "$ROOT" log -1 --format='%h %s')"
+    # O próprio instalar.sh pode ter mudado: continua com a versão nova
+    exec bash "${ROOT}/instalar.sh" -y
+  else
+    warn "Sem .git nesta pasta: envie os arquivos da versão nova por cima (sem apagar .env e storage) e rode de novo."
+  fi
+fi
 
 # -----------------------------------------------------------------------------
 # 2. Endereço e administrador

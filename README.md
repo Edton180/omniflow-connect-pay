@@ -23,8 +23,9 @@ empresas no mesmo servidor (multiempresa).
 **Atendimento**
 - Caixa de entrada única com tickets, filas por departamento, transferência entre atendentes e filas,
   etiquetas, notas internas, respostas rápidas e quadro Kanban.
-- Canais: WhatsApp Business API oficial (Cloud API), Evolution API, Z-API, Twilio, Telegram, Instagram Direct,
-  Facebook Messenger, e-mail e chat do site (widget `webchat.js`).
+- Canais: WhatsApp pela **Evolution Go** (instalada junto, com QR Code ou código de pareamento), WhatsApp
+  Business API oficial (Cloud API), Evolution API, Z-API, Twilio, Telegram, Instagram Direct, Facebook
+  Messenger, e-mail (IMAP/SMTP) e chat do site (widget `webchat.js`).
 - Envio e recebimento de texto, imagem, áudio, vídeo e documentos; modelos de mensagem do WhatsApp (WABA e
   Twilio); disparos em massa com agendamento.
 - Avaliação do atendimento (CSAT), ranking de atendentes e mensagens automáticas por horário e evento.
@@ -42,102 +43,90 @@ empresas no mesmo servidor (multiempresa).
 **Vendas e financeiro**
 - CRM com funil de vendas, contatos, agenda de compromissos e ordens de serviço.
 - PDV com abertura e fechamento de caixa, sangria e suprimento, pagamento dividido, leitor de código de barras,
-  estoque por loja e cupom (NFC-e e não fiscal).
+  estoque por loja e comprovante de venda (não fiscal).
 - Faturas, contas a receber, relatórios financeiros e fiscais.
-- Planos e assinaturas das empresas, com cobrança por Asaas, Mercado Pago, Stripe, PayPal, Cakto, Cryptomus ou
-  pagamento manual com comprovante.
+- Planos e assinaturas das empresas, com cobrança por Pix, boleto e cartão via Asaas, Mercado Pago, Stripe,
+  PayPal, PagBank, Efí, Pagar.me, Cakto, Cryptomus ou pagamento manual com comprovante; a assinatura renova
+  sozinha quando o pagamento é confirmado.
 
 **Administração**
 - Perfis de administrador do sistema, administrador da empresa e atendente, com isolamento total dos dados de
   cada empresa.
 - Marca branca: logotipo, cores, favicon, domínio próprio e editor da página inicial.
-- Registro de auditoria, backup e restauração, relatórios exportáveis (PDF, CSV e XLSX).
+- Domínio do sistema e da Evolution Go com HTTPS automático, configurados pela tela do super admin.
+- Registro de auditoria, backup e restauração no servidor, relatórios exportáveis (PDF, CSV e XLSX).
 - Interface em 27 idiomas, com tema claro e escuro.
 
 ## Requisitos
 
-- Node.js 20 LTS (para compilar a interface).
-- Projeto Supabase (PostgreSQL, autenticação, arquivos e Edge Functions), na nuvem ou instalado no servidor.
-- Servidor web para os arquivos compilados (Nginx, Apache ou o contêiner Docker incluído).
-- Domínio com HTTPS, exigido pelos webhooks do WhatsApp, Instagram, Facebook e dos meios de pagamento.
+| Instalação | Requisitos |
+|---|---|
+| **VPS** (recomendado) | Ubuntu 22.04/24.04 ou Debian 12, 2 GB de memória. O instalador põe tudo: PHP 8.5, MySQL, Evolution Go, HTTPS |
+| **cPanel / hospedagem** | PHP 8.3+ com `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `gd`, `zip`, `curl`, `dom`, `xml`; MySQL 8 ou MariaDB 10.6+; cron |
+| **Computador** | Windows (Laragon ou XAMPP), Linux ou macOS com PHP 8.3+ e MySQL/MariaDB |
+
+Domínio com HTTPS é exigido pelos webhooks do WhatsApp oficial, Instagram, Facebook e dos meios de pagamento.
 
 ## Instalação
 
-| Guia | Para quem |
+Guias passo a passo: **[docs/instalacao](docs/instalacao/README.md)** · resumo em [INSTALACAO.txt](INSTALACAO.txt).
+
+| Onde | Como |
 |---|---|
-| [Início rápido](QUICK_START.md) | Visão geral e primeiros passos |
-| [Instalação completa](INSTALLATION.md) | VPS Ubuntu/Debian, Docker ou computador local |
-| [Hospedagem cPanel](MANUAL_INSTALL_CPANEL.md) | Hospedagem compartilhada |
-| [Publicação em produção](DEPLOY.md) | Banco, funções, domínio e HTTPS |
-| [HTTPS](HTTPS_SETUP.md) | Certificado SSL com Certbot |
+| VPS | `sudo bash instalar.sh --dominio atendimento.suaempresa.com.br --email voce@suaempresa.com.br` |
+| cPanel | Envie o `omniflow.zip` (aba Releases), extraia e abra o endereço: o instalador abre sozinho. Com Terminal: `bash instalar.sh --cpanel` |
+| Windows | Extraia o `omniflow.zip` e dê dois cliques em `instalar-windows.bat` |
+| Linux / macOS | `bash instalar.sh --local` |
+| Atualizar | VPS: `sudo bash instalar.sh --atualizar` · hospedagem: envie os arquivos novos e rode `php artisan omniflow:atualizar` |
 
-Resumo:
-
-```bash
-git clone https://github.com/Edton180/omniflow-connect-pay.git
-cd omniflow-connect-pay
-cp .env.example .env      # preencha os dados do Supabase
-npm ci
-npm run build             # gera a pasta dist/
-```
-
-Na VPS, `sudo bash scripts/install.sh` instala Node.js, Nginx e o certificado, compila e publica o sistema.
-
-**Primeiro acesso:** a primeira conta criada vira administrador do sistema. Depois, crie a primeira empresa e
-conecte os canais em **Canais**.
+O pacote `omniflow.zip` (bibliotecas e interface já compiladas) é gerado pelo GitHub Actions a cada versão.
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [Manual do usuário](USER_MANUAL.md) | Uso de cada tela |
-| [Telas do sistema](PAGES_DOCUMENTATION.md) | O que cada página faz |
-| [Integrações](INTEGRATION_GUIDE.md) | Canais, N8N, Typebot e pagamentos |
-| [Webhooks](WEBHOOK_SETUP_GUIDE.md) | Endereços e segredos de cada serviço |
-| [WhatsApp (Evolution API)](EVOLUTION_API_SETUP.md) · [Twilio](TWILIO_WHATSAPP_SETUP.md) · [Instagram](INSTAGRAM_SETUP.md) | Conexão dos canais |
-| [Faturamento](BILLING_SYSTEM.md) | Planos, assinaturas e faturas |
-| [Marca branca](BRANDING_GUIDE.md) | Logotipo, cores e domínio |
-| [Referência da API](API_REFERENCE.md) | Funções e webhooks |
-| [Administrador inicial](SUPER_ADMIN_SETUP.md) | Criação do primeiro administrador |
-| [Segurança](SECURITY_GUIDE.md) · [Checklist de produção](PRODUCTION_CHECKLIST.md) | Boas práticas |
-| [Solução de problemas](TROUBLESHOOTING.md) | Erros comuns |
+| [Guia de instalação](docs/instalacao/README.md) | Antes de começar, VPS, cPanel e computador |
+| [Manual do sistema](docs/manual/README.md) | Cada tela, com imagens |
+| [Evolution Go](docs/evolution-go/README.md) | WhatsApp pela Evolution Go: instalação, licença, canais e manutenção |
+| [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Segurança
 
-- Isolamento dos dados de cada empresa no banco (Row Level Security em todas as tabelas).
-- Webhooks dos meios de pagamento validados por assinatura e processados uma única vez.
-- Chaves de API e segredos guardados no servidor, nunca no código ou no navegador.
-- Registro de auditoria nas tabelas principais.
-- O arquivo `.env` não é publicado no repositório (`.gitignore`); use o `.env.example` como modelo.
+- Dados de cada empresa isolados pela API do servidor, com regras por empresa e por perfil.
+- Chaves de API e credenciais de pagamento criptografadas no banco, nunca enviadas ao navegador.
+- Webhooks com segredo por canal; pagamentos sempre confirmados na API do gateway antes da baixa.
+- Backup automático diário do banco e semanal dos arquivos.
 
-Para relatar uma falha de segurança, veja [SECURITY.md](SECURITY.md).
+Detalhes em [SECURITY.md](SECURITY.md).
 
 ## Desenvolvimento
 
 ```bash
-npm ci
-npm run dev        # http://localhost:8080
-npm run lint
-npm run build
+composer install && npm ci
+cp .env.example .env && php artisan key:generate
+php artisan migrate --seed
+npm run build && php artisan serve      # http://127.0.0.1:8000
+npm run lint && npx tsc --noEmit -p tsconfig.app.json && php artisan test
 ```
+
+O GitHub Actions roda lint, tipos, build, os testes PHP (8.3 e 8.5) e a verificação dos scripts a cada envio.
 
 ## Estrutura do projeto
 
 ```
-src/
-  components/        componentes de tela por módulo (tickets, canais, chatbot, PDV...)
-  components/ui/     componentes base (shadcn/ui)
-  core/              normalização e processamento das mensagens recebidas
-  hooks/             autenticação, permissões, idioma, tema e configurações
-  i18n/              traduções (27 idiomas)
-  integrations/      cliente do banco de dados
-  pages/             telas do sistema
-supabase/
-  functions/         webhooks dos canais e pagamentos, envio de mensagens, IA e rotinas
-  migrations/        estrutura do banco de dados
-public/webchat.js    widget de chat para o site do cliente
-scripts/             instalação, atualização, backup e diagnóstico
+app/                 servidor Laravel: API de dados, canais, IA, pagamentos, Evolution Go, instalador
+database/            migrations e dados padrão (seeders)
+routes/              rotas da API, webhooks e tarefas agendadas
+resources/views/     instalador do navegador
+src/                 interface React (telas, componentes, idiomas)
+public/              ponto de entrada, interface compilada (build/) e widget webchat.js
+infra/evolution-go/  Evolution Go + PostgreSQL (Docker)
+docker/              imagem Docker do OmniFlow
+scripts/             manutenção da Evolution Go, domínios e instaladores
+docs/                guias de instalação, manual, Evolution Go e ferramentas
+instalar.sh          instalador (VPS, --local, --cpanel, --atualizar)
+instalar-windows.bat instalador para Windows
 ```
 
 ## Licença e autoria

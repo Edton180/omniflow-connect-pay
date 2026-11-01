@@ -15,6 +15,9 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    // true quando há um worker permanente (Docker, systemd): o agendador não roda a fila
+    'worker_daemon' => (bool) env('QUEUE_WORKER_DAEMON', false),
+
     /*
     |--------------------------------------------------------------------------
     | Queue Connections
