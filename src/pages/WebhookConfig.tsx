@@ -91,7 +91,8 @@ export default function WebhookConfig() {
     const { data, error } = await db.functions.invoke("outgoing-webhooks", { body: { action: "test", id: h.id } });
     setBusy(null);
     if (error) return toast.error(error.message);
-    data?.ok ? toast.success(`Teste entregue (HTTP ${data.status}).`) : toast.error(`Falhou: ${data?.error || "HTTP " + data?.status}`);
+    if (data?.ok) toast.success(`Teste entregue (HTTP ${data.status}).`);
+    else toast.error(`Falhou: ${data?.error || "HTTP " + data?.status}`);
     load();
   };
 
