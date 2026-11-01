@@ -66,6 +66,7 @@ interface Campaign {
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
+  last_error?: string | null;
   channel: { name: string; type: string } | null;
 }
 
@@ -95,9 +96,38 @@ export default function BroadcastMessages() {
   const [mediaType, setMediaType] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [scheduledAt, setScheduledAt] = useState<string>("");
-  const [sendSpeed, setSendSpeed] = useState<"slow" | "medium" | "fast">("medium");
+  const [sendInterval, setSendInterval] = useState<string>("5");
+  const [activeCampaign, setActiveCampaign] = useState<string | null>(null);
 
-  const speedDelays = { slow: 2000, medium: 1000, fast: 500 };
+  // Acompanha o envio feito pelo servidor
+  useEffect(() => {
+    if (!activeCampaign) return;
+    const tick = async () => {
+      const { data } = await db.functions.invoke("broadcast", { body: { action: "status", id: activeCampaign } });
+      const c = data?.campaign;
+      if (!c) return;
+      setBroadcastStatus({ total: c.total_contacts, sent: c.sent_count, failed: c.failed_count, pending: c.pending_count });
+      if (!["running", "scheduled"].includes(c.status)) {
+        setActiveCampaign(null);
+        loadCampaigns(c.tenant_id);
+        if (c.status === "completed") {
+          toast({ title: "Disparo concluído", description: `${c.sent_count} enviados, ${c.failed_count} falhas.` });
+        }
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCampaign]);
+
+  // Histórico se atualiza sozinho enquanto houver campanha em envio
+  useEffect(() => {
+    if (!tenantId || !campaigns.some((c) => c.status === "running")) return;
+    const timer = setInterval(() => loadCampaigns(tenantId), 10000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, campaigns]);
 
   useEffect(() => {
     if (authLoading || !user?.id) return;
@@ -317,172 +347,60 @@ export default function BroadcastMessages() {
       return;
     }
 
-    const channel = channels.find(c => c.id === selectedChannel);
-
-    // Criar campanha no banco
-    const { data: campaign, error: campaignError } = await db
-      .from("broadcast_campaigns")
-      .insert({
-        tenant_id: tenantId,
-        channel_id: selectedChannel,
-        name: campaignName || `Campanha ${format(new Date(), "dd/MM HH:mm")}`,
-        message: message.trim(),
-        media_url: mediaUrl,
-        media_type: mediaType,
-        status: scheduledAt ? "scheduled" : "running",
-        scheduled_at: scheduledAt || null,
-        total_contacts: selectedContacts.length,
-        created_by: user?.id,
-      })
-      .select()
-      .single();
-
-    if (campaignError) {
-      toast({
-        title: "Erro ao criar campanha",
-        description: campaignError.message,
-        variant: "destructive",
+    // O servidor grava a campanha e envia pela fila: continua mesmo com a página fechada
+    setSending(true);
+    try {
+      const { data, error } = await db.functions.invoke("broadcast", {
+        body: {
+          action: "create",
+          tenant_id: tenantId,
+          channel_id: selectedChannel,
+          name: campaignName || `Campanha ${format(new Date(), "dd/MM HH:mm")}`,
+          message: message.trim(),
+          media_url: mediaUrl,
+          media_type: mediaType,
+          scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+          interval_seconds: Number(sendInterval),
+          contact_ids: selectedContacts.map((c) => c.id),
+        },
       });
-      return;
-    }
+      if (error) throw error;
+      const campaign = data.campaign;
 
-    // Se agendado, não enviar agora
-    if (scheduledAt) {
-      toast({
-        title: "Campanha agendada",
-        description: `Será enviada em ${format(new Date(scheduledAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
-      });
+      if (campaign.status === "scheduled") {
+        toast({
+          title: "Campanha agendada",
+          description: `Será enviada em ${format(new Date(scheduledAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}, mesmo com o sistema fechado.`,
+        });
+      } else {
+        setActiveCampaign(campaign.id);
+        setBroadcastStatus({ total: campaign.total_contacts, sent: 0, failed: 0, pending: campaign.total_contacts });
+        toast({
+          title: "Disparo iniciado",
+          description: "O servidor começa a enviar em até 1 minuto. Pode fechar esta página.",
+        });
+      }
       loadCampaigns(tenantId);
       resetForm();
-      return;
-    }
-
-    // Enviar imediatamente
-    setSending(true);
-    setBroadcastStatus({
-      total: selectedContacts.length,
-      sent: 0,
-      failed: 0,
-      pending: selectedContacts.length,
-    });
-
-    try {
-      let sentCount = 0;
-      let failedCount = 0;
-
-      for (const contact of selectedContacts) {
-        try {
-          let functionName = "";
-          let body: any = { message: message.trim(), channelId: channel?.id };
-
-          const personalizedMessage = message.trim()
-            .replace(/\{\{nome\}\}/g, contact.name || "")
-            .replace(/\{\{telefone\}\}/g, contact.phone || "");
-
-          body.message = personalizedMessage;
-
-          if (mediaUrl) {
-            body.mediaUrl = mediaUrl;
-            body.mediaType = mediaType;
-          }
-
-          if (channel?.type === "telegram") {
-            functionName = mediaUrl ? "send-telegram-media" : "send-telegram-message";
-            const chatId = contact.metadata?.telegram_chat_id;
-            
-            if (!chatId) {
-              throw new Error("Contato sem chat_id do Telegram");
-            }
-            
-            body.chatId = String(chatId);
-          } else if (channel?.type === "whatsapp" || channel?.type === "waba") {
-            functionName = "send-waba-message";
-            body.to = contact.phone;
-          } else if (channel?.type === "email") {
-            if (!contact.email) {
-              throw new Error("Contato sem e-mail");
-            }
-            functionName = "send-email-message";
-            body = {
-              channelId: channel.id,
-              to: contact.email,
-              subject: campaignName || "Mensagem",
-              message: personalizedMessage,
-            };
-            if (mediaUrl) {
-              body.html = `<p>${personalizedMessage}</p><img src="${mediaUrl}" alt="media" />`;
-            }
-          } else if (channel?.type === "facebook") {
-            const fbId = contact.metadata?.facebook_psid || contact.metadata?.facebook_id;
-            if (!fbId) throw new Error("Contato sem ID do Facebook");
-            functionName = "send-facebook-message";
-            body = { channelId: channel.id, recipientId: fbId, message: personalizedMessage, platform: "facebook" };
-          } else if (channel?.type === "instagram") {
-            const igId = contact.metadata?.instagram_id;
-            if (!igId) throw new Error("Contato sem ID do Instagram");
-            functionName = "send-instagram-message";
-            body = { channelId: channel.id, recipientId: igId, message: personalizedMessage, type: "text" };
-          } else if (channel) {
-            // Evolution Go, Evolution API, Z-API, Twilio: envio pelo servidor com o telefone
-            if (!contact.phone) throw new Error("Contato sem telefone");
-            functionName = "send-channel-message";
-            body.channelId = channel.id;
-            body.to = contact.phone;
-          }
-
-          if (functionName) {
-            const { error } = await db.functions.invoke(functionName, { body });
-            if (error) throw error;
-            sentCount++;
-          }
-
-          setBroadcastStatus(prev => prev ? {
-            ...prev,
-            sent: prev.sent + 1,
-            pending: prev.pending - 1,
-          } : null);
-
-          // Rate limiting based on speed
-          await new Promise(resolve => setTimeout(resolve, speedDelays[sendSpeed]));
-
-        } catch (err: any) {
-          console.error(`Error sending to ${contact.name}:`, err);
-          failedCount++;
-          setBroadcastStatus(prev => prev ? {
-            ...prev,
-            failed: prev.failed + 1,
-            pending: prev.pending - 1,
-          } : null);
-        }
-      }
-
-      // Atualizar campanha
-      await db
-        .from("broadcast_campaigns")
-        .update({
-          status: "completed",
-          sent_count: sentCount,
-          failed_count: failedCount,
-          completed_at: new Date().toISOString(),
-        })
-        .eq("id", campaign.id);
-
-      toast({
-        title: "Disparo concluído",
-        description: `${sentCount} enviados, ${failedCount} falhas.`,
-      });
-
-      loadCampaigns(tenantId);
-
     } catch (error: any) {
       toast({
-        title: "Erro no disparo",
+        title: "Erro ao criar campanha",
         description: error.message,
         variant: "destructive",
       });
     } finally {
       setSending(false);
     }
+  };
+
+  const campaignAction = async (id: string, action: "pause" | "resume" | "cancel") => {
+    const { error } = await db.functions.invoke("broadcast", { body: { action, id } });
+    if (error) {
+      toast({ title: "Não foi possível", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: action === "pause" ? "Campanha pausada" : action === "resume" ? "Campanha retomada" : "Campanha cancelada" });
+    loadCampaigns(tenantId);
   };
 
   const resetForm = () => {
@@ -502,6 +420,8 @@ export default function BroadcastMessages() {
       case "running": return <Badge variant="default" className="bg-yellow-500">Enviando</Badge>;
       case "completed": return <Badge variant="default" className="bg-green-500">Concluído</Badge>;
       case "paused": return <Badge variant="secondary">Pausado</Badge>;
+      case "cancelled": return <Badge variant="outline">Cancelado</Badge>;
+      case "failed": return <Badge variant="destructive">Falhou</Badge>;
       default: return <Badge variant="secondary">{status}</Badge>;
     }
   };
@@ -803,26 +723,31 @@ export default function BroadcastMessages() {
 
                     {/* Speed */}
                     <div>
-                      <Label>Velocidade de Envio</Label>
-                      <Select value={sendSpeed} onValueChange={(v) => setSendSpeed(v as any)}>
+                      <Label>Intervalo entre mensagens</Label>
+                      <Select value={sendInterval} onValueChange={setSendInterval}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="slow">Lento (2s)</SelectItem>
-                          <SelectItem value="medium">Médio (1s)</SelectItem>
-                          <SelectItem value="fast">Rápido (0.5s)</SelectItem>
+                          <SelectItem value="3">3 segundos</SelectItem>
+                          <SelectItem value="5">5 segundos (recomendado)</SelectItem>
+                          <SelectItem value="10">10 segundos</SelectItem>
+                          <SelectItem value="20">20 segundos</SelectItem>
+                          <SelectItem value="30">30 segundos</SelectItem>
+                          <SelectItem value="60">1 minuto</SelectItem>
                         </SelectContent>
                       </Select>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Velocidade mais lenta reduz risco de bloqueio
+                        O servidor envia com uma pequena variação no intervalo. Intervalos maiores reduzem o risco de bloqueio do número.
                       </p>
                     </div>
 
                     <div className="text-xs text-muted-foreground bg-muted p-3 rounded-lg">
                       <p className="font-medium mb-1">Variáveis disponíveis:</p>
                       <p>{"{{nome}}"} - Nome do contato</p>
+                      <p>{"{{primeiro_nome}}"} - Primeiro nome</p>
                       <p>{"{{telefone}}"} - Telefone do contato</p>
+                      <p>{"{{email}}"} - E-mail do contato</p>
                     </div>
 
                     <Button
@@ -914,6 +839,9 @@ export default function BroadcastMessages() {
                             <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
                               {campaign.message}
                             </p>
+                            {campaign.last_error && campaign.failed_count > 0 && (
+                              <p className="text-xs text-red-600 mb-2 line-clamp-2">Última falha: {campaign.last_error}</p>
+                            )}
                             <div className="flex items-center gap-4 text-xs text-muted-foreground">
                               <span>📅 {format(new Date(campaign.created_at), "dd/MM/yyyy HH:mm")}</span>
                               {campaign.channel && (
@@ -934,6 +862,23 @@ export default function BroadcastMessages() {
                                 Agendado: {format(new Date(campaign.scheduled_at), "dd/MM HH:mm")}
                               </p>
                             )}
+                            <div className="flex justify-end gap-1 mt-2">
+                              {["running", "scheduled"].includes(campaign.status) && (
+                                <Button size="sm" variant="outline" onClick={() => campaignAction(campaign.id, "pause")}>
+                                  <Pause className="h-3 w-3 mr-1" /> Pausar
+                                </Button>
+                              )}
+                              {campaign.status === "paused" && (
+                                <Button size="sm" variant="outline" onClick={() => campaignAction(campaign.id, "resume")}>
+                                  <Play className="h-3 w-3 mr-1" /> Continuar
+                                </Button>
+                              )}
+                              {["running", "scheduled", "paused"].includes(campaign.status) && (
+                                <Button size="sm" variant="ghost" onClick={() => campaignAction(campaign.id, "cancel")}>
+                                  <X className="h-3 w-3 mr-1" /> Cancelar
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>

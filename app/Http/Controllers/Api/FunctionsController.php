@@ -34,6 +34,7 @@ class FunctionsController extends Controller
         'system-domain' => Functions\SystemDomain::class,
         'app-settings' => Functions\AppSettings::class,
         'system-backup' => Functions\SystemBackup::class,
+        'broadcast' => Functions\Broadcast::class,
 
         // Canais
         'send-channel-message' => Functions\ChannelSend::class,
