@@ -262,17 +262,17 @@ export default function SuperAdminEvolutionGo() {
           <CardHeader>
             <CardTitle className="text-base">Atualizar a Evolution Go</CardTitle>
             <CardDescription>
-              Versão fixada no OmniFlow: {info?.pinned_version || "-"}. A sessão dos números é mantida: não precisa ler o QR Code de novo.
+              Sempre pelo GitHub, sem esperar versão nova: pela Evolution Go definida no seu projeto ou pelo último código oficial. A sessão dos números é mantida: não precisa ler o QR Code de novo. Se a nova não subir, a anterior volta sozinha.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => updateEvolution("omniflow")} disabled={!!busy || evoRunning}>
                 {busy === "update-omniflow" || evoRunning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                Atualizar (versão testada com o OmniFlow)
+                Atualizar pelo meu projeto
               </Button>
               <Button variant="outline" onClick={() => updateEvolution("oficial")} disabled={!!busy || evoRunning}>
-                Atualizar para a última versão oficial
+                Atualizar pelo projeto oficial (último código)
               </Button>
             </div>
             {evoJob && (

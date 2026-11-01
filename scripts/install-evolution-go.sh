@@ -66,7 +66,7 @@ while [[ $# -gt 0 ]]; do
 done
 export EVO_USE_BUILD
 
-[[ "$SOURCE" == "omniflow" || "$SOURCE" == "oficial" ]] || fail "--source deve ser omniflow ou oficial"
+[[ "$SOURCE" == "omniflow" || "$SOURCE" == "oficial" || "$SOURCE" == "oficial-versao" ]] || fail "--source deve ser omniflow, oficial ou oficial-versao"
 
 trap 'fail "A instalação parou na linha $LINENO. Veja a mensagem acima."' ERR
 
@@ -156,22 +156,41 @@ evo_prepare_env
 # -----------------------------------------------------------------------------
 info "Escolhendo a versão"
 IMAGE="$(env_get "$EVO_ENV" EVOLUTION_GO_IMAGE)"; IMAGE="${IMAGE:-evoapicloud/evolution-go}"
+# Como estava antes (para voltar sozinho se a versão nova não subir)
+PREV_VERSION="$(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
+PREV_REF="$(env_get "$EVO_ENV" EVOLUTION_GO_REF)"
+PREV_COMMIT="$(env_get "$EVO_ENV" EVOLUTION_GO_COMMIT)"
+PREV_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/null || true)"
+TARGET_REF=""; TARGET_COMMIT=""
 if [[ -n "$VERSION_OVERRIDE" ]]; then
   TARGET_VERSION="$VERSION_OVERRIDE"
 elif [[ "$SOURCE" == "oficial" ]]; then
+  # Último código do projeto oficial no GitHub (não depende de versão publicada): compila
+  read -r OFICIAL_RAMO TARGET_COMMIT <<<"$(official_head || true)"
+  [[ -n "${TARGET_COMMIT:-}" ]] || fail "Não consegui consultar o código em github.com/${EVO_OFFICIAL_REPO}"
+  TARGET_VERSION="${OFICIAL_RAMO}-${TARGET_COMMIT:0:7}"
+  TARGET_REF="$TARGET_COMMIT"
+  EVO_USE_BUILD=1
+elif [[ "$SOURCE" == "oficial-versao" ]]; then
   TARGET_VERSION="$(latest_official_version)"
   [[ -n "$TARGET_VERSION" ]] || fail "Não consegui consultar a última versão em github.com/${EVO_OFFICIAL_REPO}"
 else
-  TARGET_VERSION="$(pinned_version)"
+  TARGET_VERSION="$(remote_pinned_version)"
 fi
 ok "Versão: ${TARGET_VERSION} (origem: ${VERSION_OVERRIDE:+manual}${VERSION_OVERRIDE:-$SOURCE})"
 
 if [[ "$EVO_USE_BUILD" != "1" ]] && ! image_tag_exists "$IMAGE" "$TARGET_VERSION"; then
   warn "A imagem ${IMAGE}:${TARGET_VERSION} não está no Docker Hub. Vou compilar do código oficial."
   EVO_USE_BUILD=1
-  export EVO_USE_BUILD
+fi
+export EVO_USE_BUILD
+if [[ "$TARGET_VERSION" == "$PREV_VERSION" && -n "$PREV_IMAGE" && "$TARGET_COMMIT" == "$PREV_COMMIT" ]]; then
+  ok "A Evolution Go já está nesta versão: nada a trocar (as conexões continuam)"
 fi
 env_set "$EVO_ENV" EVOLUTION_GO_VERSION "$TARGET_VERSION"
+env_set "$EVO_ENV" EVOLUTION_GO_REF "$TARGET_REF"
+env_set "$EVO_ENV" EVOLUTION_GO_COMMIT "$TARGET_COMMIT"
+env_set "$EVO_ENV" EVOLUTION_GO_SOURCE "${VERSION_OVERRIDE:+manual}${VERSION_OVERRIDE:-$SOURCE}"
 
 # -----------------------------------------------------------------------------
 # 4. Porta e volumes
@@ -200,12 +219,29 @@ ok "Volumes: app (sessões), logs, postgres, backups"
 # 5. Contêineres
 # -----------------------------------------------------------------------------
 compose config -q || fail "docker-compose.yml inválido com o .env atual"
+# A imagem nova é preparada com a atual ainda rodando: o WhatsApp só fica fora no instante da troca
+# (segundos) e as sessões, mensagens e instâncias ficam nos volumes, que não são tocados.
+voltar_versao_anterior() {
+  [[ -n "$PREV_IMAGE" && -n "$PREV_VERSION" ]] || return 1
+  warn "Voltando para a versão anterior (${PREV_VERSION}) para o WhatsApp não ficar parado"
+  env_set "$EVO_ENV" EVOLUTION_GO_VERSION "$PREV_VERSION"
+  env_set "$EVO_ENV" EVOLUTION_GO_REF "$PREV_REF"
+  env_set "$EVO_ENV" EVOLUTION_GO_COMMIT "$PREV_COMMIT"
+  if [[ "$PREV_IMAGE" == omniflow/evolution-go:* ]]; then export EVO_USE_BUILD=1; else export EVO_USE_BUILD=0; fi
+  compose up -d "${EVO_SERVICES[@]}" >/dev/null 2>&1 && wait_for_health 180
+}
 if [[ "$EVO_USE_BUILD" == "1" ]]; then
-  info "Compilando a Evolution Go ${TARGET_VERSION} do código-fonte oficial (alguns minutos)"
-  compose build --pull evolution-go
+  info "Compilando a Evolution Go ${TARGET_VERSION} do código-fonte (alguns minutos; a atual segue no ar)"
+  if ! compose build --pull evolution-go; then
+    voltar_versao_anterior >/dev/null 2>&1 || true
+    fail "A compilação da Evolution Go ${TARGET_VERSION} falhou. Nada foi trocado: a versão anterior continua no ar."
+  fi
 else
-  info "Baixando as imagens"
-  compose pull --quiet "${EVO_SERVICES[@]}"
+  info "Baixando as imagens (a atual segue no ar)"
+  if ! compose pull --quiet "${EVO_SERVICES[@]}"; then
+    voltar_versao_anterior >/dev/null 2>&1 || true
+    fail "Não deu para baixar a imagem ${IMAGE}:${TARGET_VERSION}. Nada foi trocado."
+  fi
 fi
 info "Subindo os contêineres"
 compose up -d "${EVO_SERVICES[@]}"
@@ -218,6 +254,9 @@ info "Esperando a API responder em $(evo_local_url)/server/ok"
 if ! wait_for_health 240; then
   compose ps || true
   compose logs --tail 60 evolution-go || true
+  if voltar_versao_anterior; then
+    fail "A Evolution Go ${TARGET_VERSION} não respondeu em 4 minutos. Voltei para a ${PREV_VERSION}, que está no ar com as mesmas conexões."
+  fi
   fail "A Evolution Go não respondeu em 4 minutos. Veja os logs acima."
 fi
 ok "API online"

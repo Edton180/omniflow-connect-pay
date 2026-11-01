@@ -42,7 +42,7 @@ class SystemUpdate extends ServerFunction
         if (! $status['can_apply']) {
             // Docker e VPS: o agente do servidor (scripts/atualizador.sh) aplica em até 1 minuto
             if ($status['latest'] && ! $status['available'] && ! $request->boolean('force')) {
-                $this->fail('Você já está na versão mais nova.');
+                $this->fail('Você já está com o código mais novo do GitHub.');
             }
             try {
                 $this->agent->request('sistema', 'omniflow', $viewer->id);
@@ -53,7 +53,7 @@ class SystemUpdate extends ServerFunction
             return ['success' => true, 'started' => true, 'agent' => $this->agent->status()];
         }
         if (! $status['available'] && ! $request->boolean('force')) {
-            $this->fail('Você já está na versão mais nova.');
+            $this->fail('Você já está com o código mais novo do GitHub.');
         }
         if (UpdateService::updating()) {
             $this->fail('Já existe uma atualização em andamento.');

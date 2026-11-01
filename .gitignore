@@ -39,3 +39,6 @@ Thumbs.db
 # Gerado pelo agente de domínios
 /infra/caddy/
 /infra/evolution-go/backups/
+
+# Commit instalado (gerado pelo instalador e pelo pacote)
+/COMMIT

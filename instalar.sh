@@ -47,7 +47,8 @@
 #   --sem-evolution-go       (modo vps) Não instala a Evolution Go.                (SEM_EVOLUTION_GO=1)
 #   --destino PASTA          Onde instalar ao baixar o sistema (padrão /opt/omniflow). (DESTINO)
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
-#   --atualizar              Atualiza a instalação existente, sem perguntas.
+#   --atualizar              Atualiza pelo último código do GitHub, sem perguntas (volta
+#                            sozinho para o código anterior se algo falhar).
 #   --diagnostico            Confere site, banco, fila, agendador, Evolution Go e HTTPS.
 #   -y, --sim                Não pergunta nada (usa padrões e gera senhas).
 #   -h, --ajuda              Mostra esta ajuda.
@@ -133,6 +134,7 @@ baixar_codigo() { # baixar_codigo PASTA: baixa (ou atualiza) o código do GitHub
     GIT_TERMINAL_PROMPT=0 git fetch -q --depth 1 "$(url_com_token)" "$RAMO" \
       || { echo "  ✗ Não deu para baixar o sistema do GitHub. Confira o token (precisa de Contents: Read-only) e a internet." >&2; exit 1; }
     git checkout -q -f -B "$RAMO" FETCH_HEAD
+    git rev-parse HEAD > COMMIT # commit instalado: o painel compara com o GitHub para saber se há código novo
   )
   [[ -f "$pasta/artisan" ]] || { echo "  ✗ O download não trouxe o sistema completo ($pasta/artisan não existe)." >&2; exit 1; }
 }
@@ -233,11 +235,23 @@ falhou() {
   local codigo=$? linha="${1:-?}"
   trap - ERR
   printf '\n%s ✗ A instalação parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" "$ETAPA" "$codigo" "$linha" "$C_RESET" >&2
+  # Atualização que falhou: volta para o código que estava funcionando e reaplica, sem perder dados
+  local anterior="${OMNIFLOW_CODIGO_ANTERIOR:-}"
+  if [[ -n "$anterior" ]] && git -C "$ROOT" cat-file -e "${anterior}^{commit}" 2>/dev/null; then
+    printf '   Voltando para o código anterior (%s) para o sistema seguir no ar...\n' "${anterior:0:7}" >&2
+    git -C "$ROOT" checkout -q -f "$anterior" && git -C "$ROOT" rev-parse HEAD > "${ROOT}/COMMIT"
+    exec env GITHUB_TOKEN="${GITHUB_TOKEN:-}" OMNIFLOW_CODIGO_ANTERIOR="" OMNIFLOW_FALHA_ETAPA="$ETAPA" \
+      bash "${ROOT}/instalar.sh" -y
+  fi
   printf '   Corrija o que a mensagem acima indicar e rode o mesmo comando de novo: nada é perdido.\n' >&2
   printf '   Ajuda: docs/instalacao/problemas-comuns.md. Diagnóstico: sudo bash %s/instalar.sh --diagnostico\n' "$ROOT" >&2
   exit "$codigo"
 }
 trap 'falhou $LINENO' ERR
+if [[ -n "${OMNIFLOW_CODIGO_ANTERIOR:-}" ]]; then
+  # Na atualização, um erro explicado (fail) também volta para o código anterior
+  fail() { printf '%s ✗ %s%s\n' "${C_RED}" "$*" "${C_RESET}" >&2; (exit 1) || falhou "$LINENO"; }
+fi
 
 confirmar() { # confirmar "Pergunta" -> sim (padrão) ou não; sem terminal (ou com -y) responde não
   local r=""
@@ -401,6 +415,8 @@ fi
 PREV_MODE="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
 [[ "$PREV_MODE" == "docker" || "$PREV_MODE" == "vps" ]] || PREV_MODE=""
 [[ -n "$GITHUB_TOKEN" ]] || GITHUB_TOKEN="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
+# Ramo que as atualizações acompanham (o mesmo do painel): OMNIFLOW_UPDATE_BRANCH no .env, padrão main
+if [[ "$RAMO" == "main" ]]; then RAMO="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH | grep . || echo main)"; fi
 
 # Cópia dentro de /root ou /home (ex.: zip extraído ali): o servidor web não lê essas pastas.
 # A primeira instalação copia o sistema para $DESTINO e continua de lá.
@@ -421,12 +437,17 @@ if [[ "$UPDATE" == "1" ]]; then
   [[ -n "$PREV_MODE" ]] || fail "Nada para atualizar: este servidor ainda não tem o OmniFlow instalado em $ROOT (rode sem --atualizar)."
   etapa "Backup do banco antes de atualizar"
   if run_artisan omniflow:backup >/dev/null 2>&1; then ok "Backup feito (Backup/Restore no painel)"; else warn "Não deu para fazer o backup antes de atualizar (seguindo mesmo assim)"; fi
-  etapa "Baixando a versão nova"
-  antes="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '-')"
+  etapa "Baixando o último código do GitHub (ramo ${RAMO})"
+  antes="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
   baixar_codigo "$ROOT"
-  ok "Código: ${antes} → $(git -C "$ROOT" log -1 --format='%h %s')"
+  if [[ -n "$antes" && "$antes" == "$(git -C "$ROOT" rev-parse HEAD)" ]]; then
+    ok "Código já é o mais recente do GitHub (${antes:0:7}); reaplicando a configuração"
+  else
+    ok "Código: ${antes:0:7}${antes:+ → }$(git -C "$ROOT" log -1 --format='%h %s')"
+  fi
   trap - ERR
-  exec env GITHUB_TOKEN="$GITHUB_TOKEN" bash "${ROOT}/instalar.sh" -y
+  # Se algo falhar daqui em diante, o instalador volta sozinho para o código anterior (veja falhou)
+  exec env GITHUB_TOKEN="$GITHUB_TOKEN" OMNIFLOW_CODIGO_ANTERIOR="$antes" bash "${ROOT}/instalar.sh" -y
 fi
 
 # -----------------------------------------------------------------------------
@@ -740,7 +761,10 @@ install_docker_mode() {
   fi
   evo_image="$(env_get "$EVO_ENV" EVOLUTION_GO_IMAGE)"; evo_image="${evo_image:-evoapicloud/evolution-go}"
   evo_version="$(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
-  if ! docker image inspect "${evo_image}:${evo_version}" >/dev/null 2>&1 && ! image_tag_exists "$evo_image" "$evo_version"; then
+  local evo_compilada=0
+  if docker image inspect "omniflow/evolution-go:${evo_version}-local" >/dev/null 2>&1; then
+    export EVO_USE_BUILD=1; evo_compilada=1 # já compilada (ex.: atualizada pelo código oficial): reaproveita
+  elif ! docker image inspect "${evo_image}:${evo_version}" >/dev/null 2>&1 && ! image_tag_exists "$evo_image" "$evo_version"; then
     warn "A imagem ${evo_image}:${evo_version} não está no Docker Hub. Vou compilar do código oficial."
     export EVO_USE_BUILD=1
   fi
@@ -756,7 +780,7 @@ install_docker_mode() {
     etapa "Usando a imagem pronta $(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}"
     docker image inspect "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}" >/dev/null 2>&1 || compose pull omniflow
   fi
-  [[ "${EVO_USE_BUILD:-0}" == "1" ]] && compose build --pull evolution-go
+  if [[ "${EVO_USE_BUILD:-0}" == "1" && "$evo_compilada" != "1" ]]; then compose build --pull evolution-go; fi
   etapa "Baixando MySQL, Evolution Go e PostgreSQL"
   compose pull --quiet --ignore-buildable 2>/dev/null || compose pull --quiet mysql postgres
   etapa "Subindo os contêineres"
@@ -1079,4 +1103,9 @@ echo "    $([[ "$SEM_EVOLUTION_GO" != "1" ]] && echo 4 || echo 2). E-mail para r
 echo
 if [[ "$LOCAL" == "1" ]]; then
   { command -v xdg-open >/dev/null && xdg-open "$APP_URL" || open "$APP_URL"; } >/dev/null 2>&1 || true
+fi
+if [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
+  warn "A atualização falhou na etapa \"${OMNIFLOW_FALHA_ETAPA}\" e o sistema voltou para o código anterior, que está no ar."
+  warn "Nenhuma conversa ou dado foi perdido (o backup do banco foi feito antes). Veja o erro acima e tente de novo."
+  exit 1
 fi

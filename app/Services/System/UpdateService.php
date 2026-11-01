@@ -90,9 +90,14 @@ class UpdateService
     {
         $type = $this->installType();
         $latest = null;
+        $changes = null;
         $error = null;
+        $currentCommit = $this->currentCommit();
         try {
-            $latest = $this->latestRelease($refresh);
+            $latest = $this->latestCode($refresh);
+            if ($latest && $currentCommit && $currentCommit !== $latest['sha']) {
+                $changes = $this->changes($currentCommit, $latest['sha'], $refresh);
+            }
         } catch (Throwable $e) {
             $error = $e->getMessage();
         }
@@ -110,15 +115,20 @@ class UpdateService
 
         return [
             'current' => $current,
+            'current_commit' => $currentCommit ? substr($currentCommit, 0, 7) : null,
             'latest' => $latest,
-            'available' => $latest && version_compare(ltrim($latest['version'], 'v'), $current, '>'),
+            'changes' => $changes,
+            'branch' => (string) config('omniflow.update_branch', 'main'),
+            'repo' => (string) config('omniflow.update_repo'),
+            'available' => $this->isNewer($currentCommit, $latest, $changes),
             'install_type' => $type,
             'can_apply' => $type === 'pacote' && class_exists(ZipArchive::class) && is_writable(base_path('app')),
             'how_to' => match ($type) {
                 'docker' => 'sudo bash instalar.sh --atualizar (na pasta do OmniFlow)',
-                'git' => 'sudo bash instalar.sh --atualizar (faz backup, baixa a versão nova e aplica)',
+                'git' => 'sudo bash instalar.sh --atualizar (faz backup, baixa o código novo e aplica)',
                 default => 'Pelo botão "Atualizar agora" ou: php artisan omniflow:atualizar --github',
             },
+            'evolution' => $this->evolutionStatus($refresh),
             'pending_migrations' => $pending,
             'progress' => $this->progress(),
             'history' => $this->history(),
@@ -126,11 +136,205 @@ class UpdateService
         ];
     }
 
-    /** Última versão publicada no GitHub (guardada por 30 minutos). */
-    public function latestRelease(bool $refresh = false): ?array
+    /** Há código novo no GitHub? Sem saber o commit instalado (instalação antiga), oferece atualizar. */
+    private function isNewer(?string $current, ?array $latest, ?array $changes): bool
+    {
+        if (! $latest) {
+            return false;
+        }
+        if (! $current) {
+            return true;
+        }
+        if ($current === $latest['sha']) {
+            return false;
+        }
+        // 'behind' = o instalado está à frente do GitHub (ex.: alteração local): não é atualização
+        return ! $changes || ! in_array($changes['status'] ?? '', ['behind', 'identical'], true);
+    }
+
+    /** Commit instalado: arquivo COMMIT (instalador e pacote), depois o .git da pasta, depois o .env. */
+    public function currentCommit(): ?string
+    {
+        $file = $this->path('COMMIT');
+        if (is_file($file) && preg_match('/^[0-9a-f]{40}/', trim((string) @file_get_contents($file)), $m)) {
+            return $m[0];
+        }
+        $head = $this->path('.git/HEAD');
+        if (is_file($head)) {
+            $h = trim((string) @file_get_contents($head));
+            if (preg_match('/^[0-9a-f]{40}$/', $h)) {
+                return $h;
+            }
+            if (str_starts_with($h, 'ref: ')) {
+                $ref = substr($h, 5);
+                $refFile = $this->path('.git/'.$ref);
+                if (is_file($refFile) && preg_match('/^[0-9a-f]{40}/', trim((string) @file_get_contents($refFile)), $m)) {
+                    return $m[0];
+                }
+                $packed = (string) @file_get_contents($this->path('.git/packed-refs'));
+                if (preg_match('/^([0-9a-f]{40}) '.preg_quote($ref, '/').'$/m', $packed, $m)) {
+                    return $m[1];
+                }
+            }
+        }
+        $env = (string) config('omniflow.commit', '');
+
+        return preg_match('/^[0-9a-f]{40}$/', $env) ? $env : null;
+    }
+
+    private function repo(): ?string
     {
         $repo = (string) config('omniflow.update_repo');
-        if (! preg_match('#^[\w.-]+/[\w.-]+$#', $repo)) {
+
+        return preg_match('#^[\w.-]+/[\w.-]+$#', $repo) ? $repo : null;
+    }
+
+    /**
+     * Último código do ramo no GitHub (não depende de versão publicada). Guardado por 5 minutos.
+     *
+     * @return array{sha:string,short:string,message:string,date:?string,author:?string,url:?string,version:?string}|null
+     */
+    public function latestCode(bool $refresh = false): ?array
+    {
+        $repo = $this->repo();
+        if (! $repo) {
+            return null;
+        }
+        $branch = (string) config('omniflow.update_branch', 'main');
+        $key = "omniflow:latest-code:{$repo}:{$branch}";
+        if ($refresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, 300, function () use ($repo, $branch) {
+            $res = $this->github()->get("https://api.github.com/repos/{$repo}/commits/".rawurlencode($branch));
+            if ($res->status() === 404 || $res->status() === 401) {
+                throw new RuntimeException('O GitHub não mostrou o repositório '.$repo.' (privado? confira o token OMNIFLOW_UPDATE_TOKEN no .env).');
+            }
+            if (! $res->successful()) {
+                throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar o código mais novo.');
+            }
+            $c = $res->json();
+            $sha = (string) ($c['sha'] ?? '');
+            if (! preg_match('/^[0-9a-f]{40}$/', $sha)) {
+                return null;
+            }
+            $version = null;
+            try {
+                $raw = $this->github()->withHeaders(['Accept' => 'application/vnd.github.raw'])
+                    ->get("https://api.github.com/repos/{$repo}/contents/config/app.php", ['ref' => $sha]);
+                if ($raw->successful() && preg_match("/'version'\s*=>\s*'([^']+)'/", (string) $raw->body(), $m)) {
+                    $version = $m[1];
+                }
+            } catch (Throwable) {
+            }
+
+            return [
+                'sha' => $sha,
+                'short' => substr($sha, 0, 7),
+                'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 200),
+                'notes' => mb_substr((string) ($c['commit']['message'] ?? ''), 0, 5000),
+                'date' => $c['commit']['committer']['date'] ?? null,
+                'published_at' => $c['commit']['committer']['date'] ?? null,
+                'author' => $c['commit']['author']['name'] ?? null,
+                'url' => $c['html_url'] ?? null,
+                'version' => $version,
+            ];
+        });
+    }
+
+    /** O que mudou entre o commit instalado e o mais novo (até 30 commits). */
+    public function changes(string $from, string $to, bool $refresh = false): ?array
+    {
+        $repo = $this->repo();
+        if (! $repo) {
+            return null;
+        }
+        $key = "omniflow:changes:{$from}:{$to}";
+        if ($refresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, 300, function () use ($repo, $from, $to) {
+            $res = $this->github()->get("https://api.github.com/repos/{$repo}/compare/{$from}...{$to}");
+            if (! $res->successful()) {
+                return null; // commit instalado não existe mais no GitHub (ex.: histórico reescrito)
+            }
+            $r = $res->json();
+
+            return [
+                'status' => $r['status'] ?? null,
+                'ahead_by' => (int) ($r['ahead_by'] ?? 0),
+                'url' => $r['html_url'] ?? null,
+                'commits' => collect($r['commits'] ?? [])->reverse()->take(30)->map(fn ($c) => [
+                    'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
+                    'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 160),
+                    'date' => $c['commit']['committer']['date'] ?? null,
+                ])->values()->all(),
+            ];
+        });
+    }
+
+    /** Evolution Go: instalada, a fixada no seu repositório e o último código oficial. */
+    public function evolutionStatus(bool $refresh = false): array
+    {
+        $file = (string) config('evolution-go.env_file');
+        $vars = [];
+        foreach (is_file($file) ? (@file($file, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+            if (preg_match('/^(EVOLUTION_GO_(?:VERSION|SOURCE|COMMIT))=(.*)$/', $line, $m)) {
+                $vars[$m[1]] = trim($m[2], " \"'");
+            }
+        }
+        $key = 'omniflow:evolution-sources';
+        if ($refresh) {
+            Cache::forget($key);
+        }
+        $sources = Cache::remember($key, 600, function () {
+            $out = ['repo_version' => null, 'official' => null];
+            try {
+                if ($repo = $this->repo()) {
+                    $r = $this->github()->withHeaders(['Accept' => 'application/vnd.github.raw'])
+                        ->get("https://api.github.com/repos/{$repo}/contents/infra/evolution-go/VERSION", ['ref' => config('omniflow.update_branch', 'main')]);
+                    if ($r->successful()) {
+                        $out['repo_version'] = trim((string) $r->body()) ?: null;
+                    }
+                }
+            } catch (Throwable) {
+            }
+            try {
+                $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
+                    ->get('https://api.github.com/repos/evolution-foundation/evolution-go/commits/HEAD');
+                if ($r->successful()) {
+                    $c = $r->json();
+                    $out['official'] = [
+                        'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
+                        'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 160),
+                        'date' => $c['commit']['committer']['date'] ?? null,
+                        'url' => $c['html_url'] ?? null,
+                    ];
+                }
+            } catch (Throwable) {
+            }
+
+            return $out;
+        });
+        $commit = $vars['EVOLUTION_GO_COMMIT'] ?? '';
+
+        return [
+            'enabled' => (bool) config('evolution-go.enabled'),
+            'installed' => $vars['EVOLUTION_GO_VERSION'] ?? null,
+            'source' => ($vars['EVOLUTION_GO_SOURCE'] ?? '') ?: 'omniflow',
+            'installed_commit' => $commit !== '' ? substr($commit, 0, 7) : null,
+            'repo_version' => $sources['repo_version'] ?? null,
+            'official' => $sources['official'] ?? null,
+        ];
+    }
+
+    /** Última versão publicada no GitHub (usada só se a release do código atual ainda não existir). */
+    public function latestRelease(bool $refresh = false): ?array
+    {
+        $repo = $this->repo();
+        if (! $repo) {
             return null;
         }
         $key = 'omniflow:latest-release';
@@ -138,28 +342,44 @@ class UpdateService
             Cache::forget($key);
         }
 
-        return Cache::remember($key, 1800, function () use ($repo) {
-            $res = $this->github()->get("https://api.github.com/repos/{$repo}/releases/latest");
-            if ($res->status() === 404) {
-                return null; // nenhuma versão publicada ainda (ou repositório privado sem token)
-            }
-            if (! $res->successful()) {
-                throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar a versão mais nova.');
-            }
-            $r = $res->json();
-            $asset = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset'));
-            $sum = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset').'.sha256');
+        return Cache::remember($key, 1800, fn () => $this->release("https://api.github.com/repos/{$repo}/releases/latest"));
+    }
 
-            return [
-                'version' => ltrim((string) ($r['tag_name'] ?? ''), 'v'),
-                'name' => $r['name'] ?? $r['tag_name'] ?? '',
-                'notes' => mb_substr((string) ($r['body'] ?? ''), 0, 20000),
-                'published_at' => $r['published_at'] ?? null,
-                'url' => $r['html_url'] ?? null,
-                'asset' => $asset ? ['api_url' => $asset['url'], 'download_url' => $asset['browser_download_url'], 'size' => $asset['size']] : null,
-                'sha256_asset' => $sum ? ['api_url' => $sum['url'], 'download_url' => $sum['browser_download_url']] : null,
-            ];
-        });
+    /** Release fixa com o pacote do último código (montada a cada push na main). */
+    public function packageRelease(): ?array
+    {
+        $repo = $this->repo();
+        if (! $repo) {
+            return null;
+        }
+
+        return $this->release("https://api.github.com/repos/{$repo}/releases/tags/".rawurlencode((string) config('omniflow.update_package_tag', 'codigo-atual')));
+    }
+
+    private function release(string $url): ?array
+    {
+        $res = $this->github()->get($url);
+        if ($res->status() === 404) {
+            return null;
+        }
+        if (! $res->successful()) {
+            throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar o pacote.');
+        }
+        $r = $res->json();
+        $asset = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset'));
+        $sum = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset').'.sha256');
+        $body = (string) ($r['body'] ?? '');
+
+        return [
+            'version' => ltrim((string) ($r['tag_name'] ?? ''), 'v'),
+            'commit' => preg_match('/^commit:\s*([0-9a-f]{40})/m', $body, $m) ? $m[1] : null,
+            'name' => $r['name'] ?? $r['tag_name'] ?? '',
+            'notes' => mb_substr($body, 0, 20000),
+            'published_at' => $r['published_at'] ?? null,
+            'url' => $r['html_url'] ?? null,
+            'asset' => $asset ? ['api_url' => $asset['url'], 'download_url' => $asset['browser_download_url'], 'size' => $asset['size']] : null,
+            'sha256_asset' => $sum ? ['api_url' => $sum['url'], 'download_url' => $sum['browser_download_url']] : null,
+        ];
     }
 
     private function github()
@@ -172,12 +392,24 @@ class UpdateService
         return $h;
     }
 
-    /** Baixa o pacote da versão mais nova e confere o SHA-256 publicado junto. */
+    /**
+     * Baixa o pacote do último código do GitHub (release "codigo-atual", montada a cada push) e confere
+     * o SHA-256 publicado junto. Sem essa release ainda, usa a última versão publicada.
+     */
     public function download(): array
     {
-        $r = $this->latestRelease(true);
+        $r = $this->packageRelease();
+        if ($r && $r['asset']) {
+            $latest = $this->latestCode(true);
+            if ($latest && $r['commit'] && $r['commit'] !== $latest['sha']) {
+                throw new RuntimeException('O GitHub ainda está montando o pacote do código mais novo ('.$latest['short'].'). Leva uns 5 minutos depois de cada atualização: tente de novo daqui a pouco. Nada foi alterado.');
+            }
+            $r['version'] = $r['commit'] ? substr($r['commit'], 0, 7) : 'codigo-atual';
+        } else {
+            $r = $this->latestRelease(true);
+        }
         if (! $r || ! $r['asset']) {
-            throw new RuntimeException('A versão mais nova não tem o pacote '.config('omniflow.update_asset').' publicado.');
+            throw new RuntimeException('Ainda não há pacote '.config('omniflow.update_asset').' publicado no GitHub (aba Actions › "Pacote para instalação").');
         }
         $file = $this->dir().'/omniflow-'.$r['version'].'.zip';
         $private = (bool) config('omniflow.update_token');

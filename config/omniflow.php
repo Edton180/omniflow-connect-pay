@@ -16,8 +16,14 @@ return [
     // Por quantos dias guardar a auditoria (0 = para sempre)
     'audit_retention_days' => (int) env('OMNIFLOW_AUDIT_RETENTION_DAYS', 365),
 
-    // Atualização pelo painel: repositório das versões no GitHub e token (só se o repositório for privado)
+    // Atualização pelo painel: acompanha o último código do ramo no GitHub (não depende de versão
+    // publicada). Token só se o repositório for privado.
     'update_repo' => env('OMNIFLOW_UPDATE_REPO', 'Edton180/omniflow-connect-pay'),
+    'update_branch' => env('OMNIFLOW_UPDATE_BRANCH', 'main'),
+    // Commit instalado, se a pasta não tiver o arquivo COMMIT nem o .git
+    'commit' => env('OMNIFLOW_COMMIT'),
     'update_token' => env('OMNIFLOW_UPDATE_TOKEN'),
     'update_asset' => env('OMNIFLOW_UPDATE_ASSET', 'omniflow.zip'),
+    // Release fixa com o pacote do último código (montada pelo GitHub Actions a cada push na main)
+    'update_package_tag' => env('OMNIFLOW_UPDATE_PACKAGE_TAG', 'codigo-atual'),
 ];

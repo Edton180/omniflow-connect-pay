@@ -154,6 +154,36 @@ latest_official_version() {
   printf '%s' "$tag"
 }
 
+# Último código do repositório oficial (sem depender de versão publicada): "RAMO SHA".
+official_head() {
+  local out branch sha
+  out="$(GIT_TERMINAL_PROMPT=0 git ls-remote --symref "$EVO_OFFICIAL_GIT" HEAD 2>/dev/null || true)"
+  branch="$(awk '/^ref:/ {sub("refs/heads/", "", $2); print $2; exit}' <<<"$out")"
+  sha="$(awk '$2 == "HEAD" && $1 ~ /^[0-9a-f]{40}$/ {print $1; exit}' <<<"$out")"
+  if [[ -z "$sha" ]]; then # sem git: pela API do GitHub
+    branch="$(curl -fsSL --max-time 15 "https://api.github.com/repos/${EVO_OFFICIAL_REPO}" 2>/dev/null \
+      | grep -m1 '"default_branch"' | sed -E 's/.*"default_branch"[^"]*"([^"]+)".*/\1/' || true)"
+    branch="${branch:-main}"
+    sha="$(curl -fsSL --max-time 15 -H 'Accept: application/vnd.github.sha' \
+      "https://api.github.com/repos/${EVO_OFFICIAL_REPO}/commits/${branch}" 2>/dev/null | grep -Eo '^[0-9a-f]{40}' || true)"
+  fi
+  [[ -n "$sha" ]] || return 1
+  printf '%s %s' "${branch:-main}" "$sha"
+}
+
+# Versão da Evolution Go fixada no SEU repositório do OmniFlow, lida direto do GitHub (assim a
+# Evolution Go acompanha o repositório mesmo sem atualizar o sistema). Sem acesso: a da pasta local.
+remote_pinned_version() {
+  local repo branch token v auth=()
+  repo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_REPO)"; repo="${repo:-Edton180/omniflow-connect-pay}"
+  branch="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH)"; branch="${branch:-main}"
+  token="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
+  [[ -z "$token" ]] || auth=(-H "Authorization: Bearer ${token}")
+  v="$(curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' \
+    "https://api.github.com/repos/${repo}/contents/infra/evolution-go/VERSION?ref=${branch}" 2>/dev/null | tr -d ' \n\r' || true)"
+  if [[ "$v" =~ ^v?[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.-]+)?$ ]]; then printf '%s' "$v"; else pinned_version; fi
+}
+
 # Confere se a imagem/tag existe no registro (Docker Hub).
 image_tag_exists() {
   local image="$1" tag="$2"

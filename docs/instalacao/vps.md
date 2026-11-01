@@ -216,10 +216,14 @@ certificados, atualiza o endereço e recadastra os webhooks dos canais. O result
 sudo bash /opt/omniflow/instalar.sh --atualizar
 ```
 
-Faz o backup do banco, baixa a versão nova do GitHub, reconstrói e reaplica tudo, mantendo senhas,
-chaves, arquivos e dados. A Evolution Go não é reiniciada: **o WhatsApp continua conectado** e as
-mensagens que chegarem durante a atualização entram normalmente. Também dá para atualizar pelo painel:
-**Sistema › Atualização**.
+Faz o backup do banco, baixa o **último código do GitHub** (não precisa esperar versão nova), reconstrói e
+reaplica tudo, mantendo senhas, chaves, conversas, arquivos e dados. A Evolution Go não é reiniciada:
+**o WhatsApp continua conectado** e as mensagens que chegarem durante a atualização entram normalmente.
+Se alguma etapa falhar, o instalador **volta sozinho para o código anterior** e deixa o sistema no ar.
+
+Também dá para atualizar pelo painel: **Sistema › Atualização** mostra o que mudou no GitHub e atualiza o
+sistema todo ou só a Evolution Go (pelo seu projeto ou pelo projeto oficial). Outro ramo: `OMNIFLOW_UPDATE_BRANCH`
+no `.env` (padrão `main`).
 
 ## Comandos úteis
 

@@ -19,6 +19,10 @@ return [
     // Docker, http://evolution-go:4000)
     'url' => rtrim((string) env('EVOLUTION_GO_URL', 'http://127.0.0.1:4000'), '/'),
 
+    // .env da pilha da Evolution Go (versão instalada e origem da atualização). No Docker é montado
+    // em /run/omniflow/evolution-go.env
+    'env_file' => (string) env('EVOLUTION_GO_ENV_FILE', base_path('infra/evolution-go/.env')),
+
     // Domínio público da Evolution Go (HTTPS), configurado em Super Admin › Domínios
     'public_domain' => (string) env('EVOLUTION_GO_DOMAIN', ''),
 

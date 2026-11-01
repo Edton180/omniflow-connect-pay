@@ -255,13 +255,19 @@ Conferidos no código-fonte oficial da versão fixada. A referência completa es
 
 ## Atualização
 
-A versão testada pelo OmniFlow fica em `infra/evolution-go/VERSION`. Você escolhe de onde vem a atualização:
+A atualização acompanha o GitHub, sem esperar versão nova. Você escolhe de onde vem:
+
+| Origem | O que instala |
+|---|---|
+| **Seu projeto** (`--source omniflow`, padrão) | A versão definida em `infra/evolution-go/VERSION` do **seu repositório no GitHub**, lida na hora (não precisa atualizar o sistema antes) |
+| **Projeto oficial** (`--source oficial`) | O **último código** do GitHub da Evolution Foundation, compilado no servidor (alguns minutos, com a versão atual no ar) |
+| Versão oficial publicada (`--source oficial-versao`) | A última versão publicada pela Evolution Foundation (imagem pronta) |
 
 ```bash
-# Versão testada pelo OmniFlow (depois de "git pull" no repositório do OmniFlow)
+# Pelo seu projeto
 sudo bash scripts/evolution-go.sh update
 
-# Última versão publicada pela Evolution Foundation
+# Pelo último código oficial
 sudo bash scripts/evolution-go.sh update --source oficial
 
 # Uma versão específica, ou compilando do código oficial
@@ -272,15 +278,11 @@ sudo bash scripts/evolution-go.sh update --source oficial --build
 bash scripts/evolution-go.sh version
 ```
 
-O `update` faz backup antes, troca a imagem, espera a API responder e ressincroniza os webhooks. As sessões do WhatsApp ficam no volume, então ninguém precisa ler o QR Code de novo.
+O `update` faz backup antes, prepara a imagem nova com a atual ainda no ar, troca em segundos, espera a API responder e ressincroniza os webhooks. As sessões do WhatsApp ficam no volume, então ninguém precisa ler o QR Code de novo. Se a versão nova não compilar, não baixar ou não responder em 4 minutos, **a anterior volta sozinha**.
 
-Para atualizar o OmniFlow inteiro, Evolution Go incluída:
+Para atualizar o OmniFlow inteiro: `sudo bash /opt/omniflow/instalar.sh --atualizar`.
 
-```bash
-cd /opt/omniflow && git pull && sudo bash instalar.sh
-```
-
-Pelo painel: **Super admin → Evolution Go → Atualizar a Evolution Go** (o agente `scripts/atualizador.sh` roda o mesmo `update`).
+Pelo painel: **Sistema › Atualização › Atualizar só a Evolution Go** ou **Super admin › Evolution Go › Atualizar a Evolution Go**, com os botões **pelo meu projeto** e **pelo projeto oficial** (o agente `scripts/atualizador.sh` roda o mesmo `update`).
 
 Para atualizar a documentação oficial versionada aqui: `bash scripts/evolution-go-sync-docs.sh`.
 
