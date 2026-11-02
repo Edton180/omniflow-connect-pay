@@ -671,6 +671,7 @@ if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
     fi
   fi
   env_set "$EVO_ENV" PASSKEY_PUBLIC_URL "${DOMINIO_EVOLUTION:+https://${DOMINIO_EVOLUTION}}"
+  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_PUBLIC_URL "$EVO_URL_PUBLICA"
   ok "Evolution Go no endereço ${EVO_URL_PUBLICA}"
 else
   env_set "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED false

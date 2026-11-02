@@ -27,7 +27,9 @@ type Status = {
   changes: { status: string | null; ahead_by: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   evolution?: {
     enabled: boolean; installed: string | null; source: string; installed_commit: string | null; repo_version: string | null;
-    official: { short: string; message: string; date: string | null; url: string | null } | null;
+    official: { sha?: string; short: string; message: string; date: string | null; url: string | null } | null;
+    repo_update?: boolean; official_update?: boolean;
+    official_changes?: { ahead_by: number; files: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   };
   pending_migrations: string[]; error: string | null;
   progress: { state: "running" | "done" | "error"; percent: number; message: string; at: string } | null;
@@ -192,7 +194,8 @@ export default function SystemUpdate() {
                     <div className="rounded-md border p-3 space-y-2">
                       <p className="text-sm font-medium">Pelo seu projeto</p>
                       <p className="text-xs text-muted-foreground">Usa a Evolution Go definida no seu repositório ({s.repo}): {evo.repo_version || "—"}.</p>
-                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running}>
+                      <Badge variant={evo.repo_update ? "default" : "secondary"}>{evo.repo_update ? `Nova: ${evo.repo_version}` : "Em dia com o seu projeto"}</Badge>
+                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar pelo meu projeto
                       </Button>
                     </div>
@@ -201,7 +204,18 @@ export default function SystemUpdate() {
                       <p className="text-xs text-muted-foreground">
                         Último código do GitHub da Evolution Foundation{evo.official ? `: ${evo.official.short}, ${quando(evo.official.date)} (${evo.official.message})` : ""}. Compila no servidor (alguns minutos) com a versão atual no ar.
                       </p>
-                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running}>
+                      <Badge variant={evo.official_update ? "default" : "secondary"}>
+                        {evo.official_update ? (evo.official_changes ? `${evo.official_changes.ahead_by} mudança(s), ${evo.official_changes.files} arquivo(s)` : "Há código novo") : "Em dia com o oficial"}
+                      </Badge>
+                      {evo.official_changes && evo.official_changes.commits.length > 0 && (
+                        <ul className="max-h-40 overflow-y-auto space-y-1 text-xs">
+                          {evo.official_changes.commits.map((c) => (
+                            <li key={c.short} className="flex gap-2"><code className="font-mono text-muted-foreground">{c.short}</code><span>{c.message}</span></li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="text-xs text-muted-foreground">Só o que mudou é recompilado: as dependências e as partes sem mudança ficam guardadas no servidor.</p>
+                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running || (evo.source === "oficial" && !evo.official_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar pelo oficial
                       </Button>
                     </div>

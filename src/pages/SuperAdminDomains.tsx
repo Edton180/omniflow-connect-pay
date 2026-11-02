@@ -21,7 +21,7 @@ type Info = {
   mode: string;
   agent: boolean;
   server_ip: string | null;
-  current: { system_domain: string; system_url: string; evolution_domain: string; evolution_enabled: boolean; acme_email: string };
+  current: { system_domain: string; system_url: string; evolution_domain: string; evolution_enabled: boolean; acme_email: string; evolution_url?: string | null; evolution_suggested?: string };
   request: { system_domain?: string; evolution_domain?: string; requested_at?: string };
   status: Status;
 };
@@ -50,7 +50,8 @@ export default function SuperAdminDomains() {
     setInfo(data);
     if (fill) {
       setSystem(data.request?.system_domain || data.current.system_domain || "");
-      setEvolution(data.request?.evolution_domain ?? data.current.evolution_domain ?? "");
+      // Sem domínio próprio ainda: já vem preenchido com o subdomínio sugerido (evolution.seudominio)
+      setEvolution(data.request?.evolution_domain || data.current.evolution_domain || data.current.evolution_suggested || "");
       setEmail(data.current.acme_email || "");
     }
   }, [toast]);
@@ -207,11 +208,24 @@ export default function SuperAdminDomains() {
               <DomainCheck domain={system} />
             </div>
 
+            {info.current.evolution_enabled && info.current.evolution_url && (
+              <div className="rounded-lg border p-3 text-sm">
+                <span className="text-muted-foreground">Endereço atual da Evolution Go: </span>
+                <a className="font-medium underline break-all" href={`${info.current.evolution_url}/manager`} target="_blank" rel="noopener noreferrer">
+                  {info.current.evolution_url}/manager
+                </a>
+              </div>
+            )}
+
             {info.agent && info.current.evolution_enabled && (
               <div className="space-y-2">
-                <Label htmlFor="evolution">Domínio da Evolution Go (opcional)</Label>
-                <Input id="evolution" placeholder="evo.suaempresa.com.br" value={evolution} onChange={(e) => setEvolution(e.target.value.trim().toLowerCase())} />
-                <p className="text-xs text-muted-foreground">Dá acesso HTTPS ao Manager da Evolution Go. O OmniFlow continua falando com ela pela rede interna.</p>
+                <Label htmlFor="evolution">Domínio da Evolution Go</Label>
+                <Input id="evolution" placeholder={info.current.evolution_suggested || "evolution.suaempresa.com.br"} value={evolution} onChange={(e) => setEvolution(e.target.value.trim().toLowerCase())} />
+                <p className="text-xs text-muted-foreground">
+                  Preenchido automaticamente a partir do domínio do sistema. Crie o registro A desse endereço apontando para o
+                  mesmo IP do sistema. Se o DNS ainda não existir, o domínio do sistema é aplicado e a Evolution Go entra
+                  quando você salvar de novo. O OmniFlow continua falando com ela pela rede interna.
+                </p>
                 <DomainCheck domain={evolution} />
               </div>
             )}

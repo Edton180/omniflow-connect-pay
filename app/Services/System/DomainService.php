@@ -80,8 +80,53 @@ class DomainService
             'system_url' => $appUrl,
             'evolution_domain' => $evo,
             'evolution_enabled' => (bool) config('evolution-go.enabled'),
+            'evolution_url' => $this->evolutionUrl(),
+            'evolution_suggested' => self::suggestEvolution(parse_url($appUrl, PHP_URL_HOST) ?: ''),
             'acme_email' => (string) config('app.acme_email'),
         ];
+    }
+
+    /** Onde abrir a Evolution Go no navegador agora (domínio com HTTPS, ou o endereço gravado na instalação). */
+    public function evolutionUrl(): ?string
+    {
+        if (! config('evolution-go.enabled')) {
+            return null;
+        }
+        $domain = (string) config('evolution-go.public_domain');
+        if ($domain !== '') {
+            return 'https://'.$domain;
+        }
+        $url = (string) config('evolution-go.public_url');
+        if ($url !== '') {
+            return $url;
+        }
+        // Instalações antigas: mesmo host do sistema, na porta da Evolution Go
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+        $port = parse_url((string) config('evolution-go.url'), PHP_URL_PORT) ?: 4000;
+
+        return 'http://'.$host.':'.$port;
+    }
+
+    /**
+     * Subdomínio sugerido para a Evolution Go a partir do domínio do sistema (mesma regra do instalador):
+     * atendimento.empresa.com.br → evolution.empresa.com.br; empresa.com.br → evolution.empresa.com.br.
+     */
+    public static function suggestEvolution(string $system): string
+    {
+        try {
+            $system = self::normalize($system);
+        } catch (InvalidArgumentException) {
+            return '';
+        }
+        if ($system === '' || filter_var($system, FILTER_VALIDATE_IP) || ! str_contains($system, '.') || $system === 'localhost') {
+            return '';
+        }
+        $rest = substr($system, strpos($system, '.') + 1);
+        if (! str_contains($rest, '.') || preg_match('/^(com|net|org|gov|edu|app|art|blog|eco|ind|inf|med|adv|eng|tec|srv)\.[a-z]{2}$/', $rest)) {
+            return 'evolution.'.$system;
+        }
+
+        return 'evolution.'.$rest;
     }
 
     public function publicIp(): ?string
@@ -169,6 +214,13 @@ class DomainService
         if ($system === '') {
             throw new InvalidArgumentException('Informe o domínio do sistema.');
         }
+        // Evolution Go ligada e sem domínio informado: usa o subdomínio sugerido. Se o DNS dele ainda
+        // não existir, o agente aplica só o do sistema e avisa (não trava a troca do domínio principal).
+        $auto = false;
+        if ($evolution === '' && config('evolution-go.enabled') && $this->usesAgent()) {
+            $evolution = self::suggestEvolution($system);
+            $auto = $evolution !== '';
+        }
         if ($evolution !== '' && $evolution === $system) {
             throw new InvalidArgumentException('Use um subdomínio diferente para a Evolution Go (ex.: evo.suaempresa.com.br).');
         }
@@ -187,6 +239,7 @@ class DomainService
             'id' => (string) \Illuminate\Support\Str::uuid(),
             'system_domain' => $system,
             'evolution_domain' => $evolution,
+            'evolution_auto' => $auto,
             'acme_email' => $email,
             'requested_by' => $userId,
             'requested_at' => now()->toIso8601String(),
