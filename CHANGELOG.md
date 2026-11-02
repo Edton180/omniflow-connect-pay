@@ -19,6 +19,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Dashboard de Webhooks** e **Relatórios Financeiros** abriam sem o menu lateral e sem botão de voltar.
 
 ### Adicionado
+- **Configurações › E-mail (SMTP)** no Super Admin: servidor de e-mail do "Esqueceu a senha?", dos avisos
+  de cobrança e dos convites, com provedores prontos (Gmail, Outlook, Hostinger, Zoho, SendGrid, Amazon
+  SES, Brevo, cPanel), senha criptografada e botão **Enviar teste**. Vale na hora e tem prioridade sobre o
+  `.env`. Sem e-mail configurado, o "Esqueceu a senha?" avisa o motivo em vez de fingir que enviou.
 - **Nome do canal** em Atendimentos, ticket, Kanban, Tickets e Todos os Tickets: com vários WhatsApps, cada
   conversa mostra o nome do número por onde o cliente chegou (ex.: "Vendas"), no lugar de "Evolution_go".
 - Um atendimento aberto por contato **e por canal**: o cliente que escreve para o número de vendas e para o

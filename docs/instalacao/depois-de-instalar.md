@@ -32,9 +32,22 @@ site) são configurados na mesma tela; veja o [manual](../manual/README.md).
 
 ## 3. E-mail para recuperação de senha e avisos
 
-O sistema manda e-mails de recuperação de senha, confirmação de cadastro e avisos de cobrança. Use o
-SMTP do seu provedor de e-mail (Gmail/Google Workspace, Outlook, Zoho, Hostinger, SendGrid, Brevo...).
-Abra o arquivo `.env` na pasta do sistema e preencha:
+O sistema manda e-mails de recuperação de senha, confirmação de cadastro e avisos de cobrança. Sem isso
+o **Esqueceu a senha?** avisa que o envio de e-mails não foi configurado.
+
+**Pelo painel (recomendado):** entre como Super Admin e abra **Configurações › E-mail (SMTP)**
+(`/settings?tab=mail`).
+
+1. Em **Provedor**, escolha o seu (Gmail, Outlook, Hostinger, Zoho, SendGrid, Amazon SES, Brevo ou
+   cPanel). O servidor, a porta e a criptografia são preenchidos.
+2. Preencha usuário, senha (ou senha de app/chave SMTP), e-mail e nome do remetente e clique em **Salvar**.
+   A senha fica criptografada no banco.
+3. Em **Testar envio**, digite seu e-mail e clique em **Enviar teste**. Se der erro, a tela diz o motivo
+   (senha errada, porta bloqueada pelo provedor da VPS, criptografia errada).
+
+Vale na hora, sem reiniciar nada, e tem prioridade sobre o `.env`.
+
+**Pelo arquivo `.env` (alternativa):** abra o arquivo `.env` na pasta do sistema e preencha:
 
 ```ini
 MAIL_MAILER=smtp

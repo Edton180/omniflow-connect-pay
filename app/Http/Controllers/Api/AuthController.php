@@ -102,6 +102,9 @@ class AuthController extends Controller
         $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
         $email = mb_strtolower(trim($data['email']));
         $user = User::where('email', $email)->first();
+        if (! \App\Support\MailSettings::configured()) {
+            return DataController::error('O envio de e-mails ainda não foi configurado. Peça ao administrador do sistema para configurar em Configurações › E-mail (SMTP).', 503, 'mail_not_configured');
+        }
         if ($user && $user->is_active) {
             try {
                 \Illuminate\Support\Facades\Password::broker()->sendResetLink(['email' => $email]);

@@ -458,6 +458,9 @@ Itens do super admin.
 - **Geral:** modo manutenção, dias de teste das empresas novas, dias antes do vencimento para gerar a
   fatura de renovação e tolerância após o vencimento.
 - **Autenticação:** cadastro pelo site, confirmação de e-mail e tempo de sessão.
+- **E-mail (SMTP):** servidor de e-mail usado no "Esqueceu a senha?", nos avisos de cobrança e nos
+  convites. Escolha o provedor (Gmail, Outlook, Hostinger, Zoho, SendGrid, Amazon SES, Brevo, cPanel),
+  preencha usuário e senha, salve e use **Enviar teste**. A senha fica criptografada.
 - Tudo é gravado no servidor e vale para todas as empresas.
 
 ### Marca branca, página inicial e temas
