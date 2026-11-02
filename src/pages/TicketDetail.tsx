@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { channelDisplayName, channelTypeLabel } from "@/lib/channels";
+import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { useParams, useNavigate } from "react-router-dom";
 import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
@@ -128,6 +130,7 @@ export default function TicketDetail() {
           *,
           contact:contacts(name, phone, email, avatar_url, tags, metadata),
           queue:queues(name, color),
+          source_channel:channels(id, name, type),
           assigned:profiles(full_name, avatar_url)
         `)
         .eq("id", id)
@@ -497,9 +500,10 @@ export default function TicketDetail() {
                   <p className="text-xs text-muted-foreground">{ticket.contact?.name}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="capitalize">
-                    {ticket.channel === 'waba' ? 'WhatsApp' : ticket.channel}
-                  </Badge>
+                  <TicketChannelBadge
+                    channel={ticket.source_channel?.type || ticket.channel}
+                    name={ticket.source_channel?.name}
+                  />
                   {ticket.queue && (
                     <Badge 
                       style={{ 
@@ -782,7 +786,10 @@ export default function TicketDetail() {
                 </Avatar>
                 <div>
                   <p className="font-medium">{ticket.contact?.name}</p>
-                  <p className="text-xs text-muted-foreground">{ticket.channel}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {channelDisplayName(ticket.source_channel, ticket.channel)}
+                    {ticket.source_channel?.name ? ` · ${channelTypeLabel(ticket.source_channel.type || ticket.channel)}` : ""}
+                  </p>
                 </div>
               </div>
               {ticket.contact?.phone && (

@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.5.2] - 2026-11-02
+
+### Corrigido
+- **Disparo em massa**: o seletor **Canal de Envio** listava só canais de tipos antigos e ficava vazio com a
+  Evolution Go. Agora mostra todos os canais que enviam disparos (Evolution Go, WhatsApp oficial, Z-API,
+  Twilio, Telegram, Facebook, Instagram, WebChat e e-mail), com o nome e o tipo; os desconectados aparecem
+  desativados com o aviso para conectar.
+- **Figurinhas**: antes do envio a imagem vira WebP 512x512 (até 500 KB), o formato que o WhatsApp aceita em
+  todas as APIs. GIF e imagens grandes falhavam na Evolution Go. Arquivos do servidor são reconhecidos mesmo
+  quando o painel é acessado por outro endereço (IP, www).
+- **Ações nas mensagens**: o botão de ações das mensagens enviadas herdava a cor branca do balão e ficava
+  invisível. Agora aparece em todas as mensagens (e fica sempre visível no celular), com Responder, Copiar,
+  Reagir, Editar (até 15 min), Apagar para todos (até 2 dias, só mensagens enviadas, como no WhatsApp) e
+  Apagar para mim. O motivo da falha e as reações também aparecem na tela **Atendimentos**.
+- **Dashboard de Webhooks** e **Relatórios Financeiros** abriam sem o menu lateral e sem botão de voltar.
+
+### Adicionado
+- **Nome do canal** em Atendimentos, ticket, Kanban, Tickets e Todos os Tickets: com vários WhatsApps, cada
+  conversa mostra o nome do número por onde o cliente chegou (ex.: "Vendas"), no lugar de "Evolution_go".
+- Um atendimento aberto por contato **e por canal**: o cliente que escreve para o número de vendas e para o
+  de suporte fica em conversas separadas, e a resposta sai pelo mesmo número.
+- **Foto de perfil** dos contatos buscada pela API do canal na primeira mensagem e revista a cada 7 dias
+  (Evolution Go, Z-API, Telegram, Facebook e Instagram), com cópia guardada no servidor. A API oficial do
+  WhatsApp (Cloud API) e a Twilio não oferecem foto de perfil.
+
 ## [12.5.1] - 2026-11-01
 
 ### Alterado

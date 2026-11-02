@@ -7,6 +7,7 @@
 namespace App\Services\Channels;
 
 use App\Data\Schema;
+use App\Jobs\RefreshContactAvatar;
 use App\Data\Store;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -51,11 +52,12 @@ class InboundMessageService
 
         [$ticket, $contact, $isNew] = DB::transaction(function () use ($in, $channel, $db) {
             $contact = $this->upsertContact($in);
-            $ticket = $db->first('tickets', [
-                'tenant_id' => $channel['tenant_id'],
-                'contact_id' => $contact['id'],
-                'status' => self::OPEN_STATUSES,
-            ], ['created_at' => 'desc']);
+            // Um atendimento aberto por contato e por canal: com vários WhatsApps, a conversa que chega
+            // pelo número "Vendas" não se mistura com a do número "Suporte", e a resposta sai pelo mesmo
+            // número. Atendimentos antigos sem canal gravado continuam sendo aproveitados.
+            $open = ['tenant_id' => $channel['tenant_id'], 'contact_id' => $contact['id'], 'status' => self::OPEN_STATUSES];
+            $ticket = $db->first('tickets', $open + ['channel_id' => $channel['id']], ['created_at' => 'desc'])
+                ?? $db->first('tickets', $open + ['channel_id' => null], ['created_at' => 'desc']);
 
             $isNew = false;
             if ($ticket) {
@@ -94,6 +96,12 @@ class InboundMessageService
         ]);
 
         if (! $in->fromMe) {
+            // Foto de perfil pela API do canal (sem atrasar a resposta)
+            try {
+                RefreshContactAvatar::maybeQueue($channel, $contact);
+            } catch (Throwable $e) {
+                Log::info('Não foi possível agendar a foto de perfil', ['error' => $e->getMessage()]);
+            }
             $this->autoReplies($channel, $ticket, $contact, $in, $isNew);
         }
 

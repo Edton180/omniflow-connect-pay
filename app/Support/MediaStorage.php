@@ -70,11 +70,8 @@ class MediaStorage
             return null;
         }
         $path = parse_url($url, PHP_URL_PATH) ?: '';
-        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
-        $host = parse_url($url, PHP_URL_HOST);
-        if ($host && $appHost && strcasecmp($host, $appHost) !== 0) {
-            return null;
-        }
+        // O endereço pode vir com outro host que também aponta para este servidor (IP, domínio
+        // antigo, www): vale o caminho /files/{bucket}/..., desde que o arquivo exista aqui.
         if (! preg_match('#^/files/([a-z0-9-]+)/(.+)$#', $path, $m) || ! in_array($m[1], self::BUCKETS, true)) {
             return null;
         }

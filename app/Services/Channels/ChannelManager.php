@@ -9,6 +9,7 @@ namespace App\Services\Channels;
 use App\Data\Store;
 use App\Jobs\SendChannelMessage;
 use App\Services\EvolutionGo\EvolutionGoService;
+use App\Support\StickerMaker;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -114,9 +115,15 @@ class ChannelManager
                     $options['reply_to'] = $quoted['external_message_id'];
                 }
             }
+            $kind = self::mediaKind($message['media_type'] ?? null);
+            $mediaUrl = (string) ($message['media_url'] ?? '');
+            if ($mediaUrl !== '' && $kind === 'sticker') {
+                // Figurinha: WebP 512x512, o formato que o WhatsApp aceita em todas as APIs
+                $mediaUrl = StickerMaker::prepare($mediaUrl);
+            }
             $externalId = match (true) {
                 $rich !== null && method_exists($driver, 'sendRich') => $driver->sendRich($channel, $contact, $rich + ['message' => (string) $message['content']]),
-                ! empty($message['media_url']) => $driver->sendMedia($channel, $contact, $message['media_url'], self::mediaKind($message['media_type'] ?? null), self::caption($message), self::filename($message)),
+                $mediaUrl !== '' => $driver->sendMedia($channel, $contact, $mediaUrl, $kind, $kind === 'sticker' ? null : self::caption($message), self::filename($message)),
                 default => $driver->sendText($channel, $contact, (string) $message['content'], $options),
             };
             $db->update('messages', $messageId, [

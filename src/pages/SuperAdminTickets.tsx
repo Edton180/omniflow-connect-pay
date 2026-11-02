@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +67,8 @@ export default function SuperAdminTickets() {
           *,
           contact:contacts(name, phone),
           tenant:tenants(name),
-          queue:queues(name, color)
+          queue:queues(name, color),
+          source_channel:channels(id, name, type)
         `, { count: 'exact' })
         .order("updated_at", { ascending: false })
         .range((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE - 1);
@@ -256,6 +258,13 @@ export default function SuperAdminTickets() {
                           <Badge variant="outline" className="text-xs">
                             {ticket.tenant?.name}
                           </Badge>
+                          {(ticket.channel || ticket.source_channel) && (
+                            <TicketChannelBadge
+                              channel={ticket.source_channel?.type || ticket.channel}
+                              name={ticket.source_channel?.name}
+                              size="sm"
+                            />
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground truncate">
                           {ticket.last_message || 'Sem mensagens'}

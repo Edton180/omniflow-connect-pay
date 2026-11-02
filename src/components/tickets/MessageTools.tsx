@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileText, Loader2, MoreVertical, Pencil, Reply, Trash2 } from "lucide-react";
+import { Copy, FileText, Loader2, MoreVertical, Pencil, Reply, Trash2 } from "lucide-react";
 
 export type Capabilities = { local: boolean; react: boolean; delete: boolean; edit: boolean; read: boolean; channel_type: string | null };
 
@@ -55,9 +55,15 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
   const [busy, setBusy] = useState(false);
   if (message.deleted_at || message.is_private) return null;
   const mine = !message.is_from_contact;
-  const canReact = !!caps?.react && (caps.local || !!message.external_message_id);
-  const canEdit = mine && !!caps?.edit && !message.media_url && (caps.local || !!message.external_message_id);
-  const canDelete = mine && !!caps?.delete && (caps.local || !!message.external_message_id);
+  const onChannel = !!caps?.local || !!message.external_message_id;
+  const age = Date.now() - new Date(message.created_at).getTime();
+  // Limites do próprio WhatsApp: editar até 15 min; apagar para todos até cerca de 2 dias
+  const editWindow = !!caps?.local || age < 15 * 60 * 1000;
+  const deleteWindow = !!caps?.local || age < 48 * 60 * 60 * 1000;
+  const canReact = !!caps?.react && onChannel;
+  const canEdit = mine && !!caps?.edit && !message.media_url && onChannel && editWindow;
+  const canDelete = mine && !!caps?.delete && onChannel && deleteWindow;
+  const pending = mine && !caps?.local && !message.external_message_id && message.status !== "failed";
 
   const run = async (body: Record<string, unknown>, ok: string) => {
     setBusy(true);
@@ -70,12 +76,23 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label="Ações da mensagem">
+          <Button
+            variant="ghost"
+            size="icon"
+            // Cor própria: o botão fica fora do balão e não pode herdar o texto branco do balão enviado
+            className="h-7 w-7 rounded-full bg-background/90 text-foreground shadow-sm border opacity-70 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 data-[state=open]:opacity-100"
+            aria-label="Ações da mensagem"
+          >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <MoreVertical className="h-3 w-3" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align={mine ? "end" : "start"}>
           <DropdownMenuItem onClick={() => onReply(message)}><Reply className="h-4 w-4 mr-2" />Responder</DropdownMenuItem>
+          {!!message.content && !message.media_url && (
+            <DropdownMenuItem onClick={() => navigator.clipboard?.writeText(message.content).then(() => toast.success("Texto copiado."))}>
+              <Copy className="h-4 w-4 mr-2" />Copiar
+            </DropdownMenuItem>
+          )}
           {canReact && (
             <>
               <DropdownMenuSeparator />
@@ -85,6 +102,9 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
                 ))}
               </div>
             </>
+          )}
+          {pending && (
+            <p className="px-2 py-1 text-xs text-muted-foreground max-w-56">Aguardando o canal confirmar o envio para liberar reagir, editar e apagar para todos.</p>
           )}
           <DropdownMenuSeparator />
           {canEdit && <DropdownMenuItem onClick={() => { setText(message.content || ""); setEditing(true); }}><Pencil className="h-4 w-4 mr-2" />Editar</DropdownMenuItem>}

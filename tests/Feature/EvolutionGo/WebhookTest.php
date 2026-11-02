@@ -213,4 +213,35 @@ class WebhookTest extends EvolutionGoTestCase
         $this->postJson('/api/webhooks/evolution-go', $this->messagePayload())->assertOk();
         $this->assertSame(1, DB::table('messages')->where('is_from_contact', true)->count());
     }
+
+    public function test_foto_de_perfil_e_buscada_e_guardada_no_servidor(): void
+    {
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+
+        $contact = Store::system()->first('contacts', ['phone' => '5511988887777']);
+        $this->assertStringStartsWith('https://omniflow.test/files/avatars/contatos/', (string) $contact['avatar_url']);
+        $this->assertNotEmpty($contact['metadata']['avatar_checked_at'] ?? null);
+        Storage::disk('public')->assertExists(substr(parse_url($contact['avatar_url'], PHP_URL_PATH), strlen('/files/')));
+
+        // Nova mensagem logo depois: não consulta a foto de novo
+        $before = collect($this->calls)->where(0, '/user/avatar')->count();
+        $this->postJson($this->url, $this->messagePayload(['ID' => '3EB0OUTRA']))->assertOk();
+        $this->assertSame($before, collect($this->calls)->where(0, '/user/avatar')->count());
+    }
+
+    public function test_cada_numero_conectado_tem_seu_atendimento(): void
+    {
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+        $db = Store::system();
+        $outro = $db->insert('channels', ['tenant_id' => $this->channel['tenant_id'], 'name' => 'Suporte', 'type' => 'zapi', 'status' => 'active', 'config' => ['instance_id' => 'I', 'token' => 'T']]);
+
+        app(\App\Services\Channels\InboundMessageService::class)->handle(new \App\Services\Channels\InboundMessage(
+            channel: $db->find('channels', $outro['id']), externalId: 'ZIN1', from: '5511988887777', text: 'Oi pelo suporte', contactName: 'Maria Cliente', phone: '5511988887777',
+        ));
+
+        $tickets = DB::table('tickets')->orderBy('created_at')->get();
+        $this->assertCount(2, $tickets, 'o mesmo cliente em outro número abre outro atendimento');
+        $this->assertSame([$this->channel['id'], $outro['id']], $tickets->pluck('channel_id')->all());
+        $this->assertSame(1, DB::table('contacts')->count(), 'o contato continua um só');
+    }
 }
