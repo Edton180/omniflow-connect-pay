@@ -10,6 +10,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 git archive --format=tar HEAD | tar -x -C "$TMP"
+git rev-parse HEAD > "$TMP/COMMIT" # o painel compara com o GitHub para saber se há código novo
 (
   cd "$TMP"
   composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --quiet

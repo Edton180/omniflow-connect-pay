@@ -14,4 +14,5 @@ services:
       dockerfile: Dockerfile
       args:
         EVOLUTION_GO_REPO: ${EVOLUTION_GO_REPO:-https://github.com/evolution-foundation/evolution-go.git}
-        EVOLUTION_GO_REF: ${EVOLUTION_GO_VERSION:-0.7.2}
+        # Commit exato (atualização pelo último código oficial) ou a versão
+        EVOLUTION_GO_REF: ${EVOLUTION_GO_REF:-${EVOLUTION_GO_VERSION:-0.7.2}}

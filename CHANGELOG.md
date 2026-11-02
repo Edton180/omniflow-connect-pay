@@ -2,6 +2,23 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.5.1] - 2026-11-01
+
+### Alterado
+- Atualização pelo último código do GitHub, sem depender de versão publicada. **Sistema › Atualização**
+  compara o commit instalado com o do ramo (`OMNIFLOW_UPDATE_BRANCH`, padrão `main`), lista o que mudou e
+  atualiza com um clique. Cada push na `main` monta o `omniflow.zip` na release fixa `codigo-atual`, usada
+  pelo cPanel e pela hospedagem.
+- Evolution Go: atualiza pelo **seu projeto** (versão de `infra/evolution-go/VERSION` lida do seu
+  repositório no GitHub) ou pelo **projeto oficial** (último código, compilado no servidor). Também na
+  tela **Sistema › Atualização**.
+
+### Segurança dos dados
+- `instalar.sh --atualizar`: se qualquer etapa falhar, volta sozinho para o código anterior e reaplica,
+  com o sistema no ar e sem perder conversas ou dados (backup do banco antes).
+- Evolution Go: a imagem nova é preparada com a atual no ar; se não compilar, não baixar ou não responder,
+  a versão anterior volta sozinha, com as mesmas sessões.
+
 ## [12.5.0] - 2026-11-01
 
 ### Adicionado

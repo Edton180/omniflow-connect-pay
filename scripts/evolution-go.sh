@@ -9,10 +9,11 @@
 #   start | stop | restart Liga, desliga ou reinicia a pilha
 #   logs [N]               Últimas N linhas (padrão 200) e segue o log
 #   update [opções]        Atualiza a API. Opções:
-#                            --source omniflow  versão fixada no repositório do
-#                                               OmniFlow (infra/evolution-go/VERSION)
-#                            --source oficial   última release oficial da
-#                                               Evolution Foundation
+#                            --source omniflow  versão fixada no SEU repositório
+#                                               do OmniFlow no GitHub (infra/evolution-go/VERSION)
+#                            --source oficial   último código do projeto oficial
+#                                               no GitHub (compila; sem esperar versão)
+#                            --source oficial-versao  última versão publicada (imagem pronta)
 #                            --version X.Y.Z    versão específica
 #                            --build            compila do código-fonte oficial
 #   backup                 Copia banco e sessões para <volumes>/backups
@@ -139,8 +140,9 @@ case "${1:-}" in
   reconnect) [[ -n "${2:-}" ]] || fail "Informe o nome da instância"; run_artisan evolution-go:reconnect "$2" ;;
   provision) run_artisan evolution-go:provision ;;
   version)
-    echo "Instalada .......... $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION)"
-    echo "Fixada no OmniFlow . $(pinned_version)"
+    echo "Instalada .......... $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION) (origem: $(env_get "$EVO_ENV" EVOLUTION_GO_SOURCE | grep . || echo omniflow))"
+    echo "No seu repositório . $(remote_pinned_version)"
+    echo "Código oficial ..... $(official_head | awk '{print $1 "-" substr($2,1,7)}' || echo 'indisponível')"
     echo "Última oficial ..... $(latest_official_version || echo 'indisponível')"
     ;;
   *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;

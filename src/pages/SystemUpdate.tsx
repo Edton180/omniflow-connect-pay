@@ -1,9 +1,9 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Super admin › Atualização: versão instalada e a mais nova publicada no GitHub,
- * novidades, atualização com um clique (backup e reversão automáticos) e histórico.
- * Os canais continuam recebendo mensagens durante a atualização.
+ * Super admin › Atualização: compara o código instalado com o último código do GitHub (não depende de
+ * versão publicada), mostra o que mudou e atualiza com um clique o sistema todo ou só a Evolution Go
+ * (pelo seu projeto ou pelo projeto oficial), com backup e volta automática. Os canais seguem no ar.
  */
 import { useCallback, useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -18,11 +18,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { CheckCircle2, CloudDownload, ExternalLink, History, Loader2, RefreshCw, ShieldCheck, Terminal, XCircle } from "lucide-react";
+import { CheckCircle2, CloudDownload, ExternalLink, GitCommit, History, Loader2, RefreshCw, ShieldCheck, Smartphone, Terminal, XCircle } from "lucide-react";
 
 type Status = {
-  current: string; available: boolean; install_type: "docker" | "git" | "pacote"; can_apply: boolean; how_to: string;
-  latest: { version: string; name: string; notes: string; published_at: string | null; url: string | null; asset: { size: number } | null } | null;
+  current: string; current_commit: string | null; available: boolean; install_type: "docker" | "git" | "pacote"; can_apply: boolean; how_to: string;
+  branch: string; repo: string;
+  latest: { sha: string; short: string; message: string; notes: string; date: string | null; published_at: string | null; author: string | null; url: string | null; version: string | null } | null;
+  changes: { status: string | null; ahead_by: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
+  evolution?: {
+    enabled: boolean; installed: string | null; source: string; installed_commit: string | null; repo_version: string | null;
+    official: { short: string; message: string; date: string | null; url: string | null } | null;
+  };
   pending_migrations: string[]; error: string | null;
   progress: { state: "running" | "done" | "error"; percent: number; message: string; at: string } | null;
   history: { at: string; from: string; to: string | null; status: "ok" | "erro"; error: string | null; backup: string | null }[];
@@ -36,6 +42,8 @@ export type AgentStatus = {
 };
 
 const TYPE: Record<string, string> = { docker: "Docker", git: "VPS (git)", pacote: "Pacote (cPanel, hospedagem, Windows)" };
+const EVO_SOURCE: Record<string, string> = { omniflow: "pelo seu projeto", oficial: "último código oficial", "oficial-versao": "versão oficial publicada", manual: "versão escolhida à mão" };
+const quando = (d: string | null | undefined) => (d ? new Date(d).toLocaleString("pt-BR") : "");
 
 export default function SystemUpdate() {
   const [s, setS] = useState<Status | null>(null);
@@ -52,7 +60,9 @@ export default function SystemUpdate() {
 
   // acompanha o andamento enquanto a atualização roda
   const job = s?.agent?.job?.target === "sistema" ? s.agent.job : null;
-  const running = s?.progress?.state === "running" || job?.state === "pending" || job?.state === "running";
+  const evoJob = s?.agent?.job?.target === "evolution" ? s.agent.job : null;
+  const evoRunning = evoJob?.state === "pending" || evoJob?.state === "running";
+  const running = s?.progress?.state === "running" || job?.state === "pending" || job?.state === "running" || evoRunning;
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => load(), 2500);
@@ -69,7 +79,17 @@ export default function SystemUpdate() {
     load();
   };
 
+  const updateEvolution = async (source: "omniflow" | "oficial") => {
+    setBusy(true);
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source } });
+    setBusy(false);
+    if (error || data?.success === false) return toast.error(error?.message || data?.error);
+    toast.success("Atualização da Evolution Go pedida. Os números continuam conectados.");
+    load();
+  };
+
   const p = s?.progress;
+  const evo = s?.evolution;
 
   return (
     <AppLayout>
@@ -77,17 +97,19 @@ export default function SystemUpdate() {
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
             <h1 className="text-3xl font-bold">Atualização do sistema</h1>
-            <p className="text-muted-foreground">Versões novas publicadas no GitHub, aplicadas com backup e sem derrubar os canais.</p>
+            <p className="text-muted-foreground">Sempre pelo último código do GitHub, sem esperar versão nova. Com backup, volta automática e sem derrubar os canais.</p>
           </div>
-          <Button variant="outline" onClick={() => load("check")}><RefreshCw className="h-4 w-4 mr-2" />Procurar versão nova</Button>
+          <Button variant="outline" onClick={() => load("check")}><RefreshCw className="h-4 w-4 mr-2" />Procurar atualização</Button>
         </div>
 
         {!s ? <Loader2 className="h-6 w-6 animate-spin" /> : (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-              <Card><CardHeader className="pb-2"><CardDescription>Instalada</CardDescription></CardHeader><CardContent className="text-2xl font-bold">{s.current}</CardContent></Card>
-              <Card><CardHeader className="pb-2"><CardDescription>Mais nova publicada</CardDescription></CardHeader>
-                <CardContent className="text-2xl font-bold flex items-center gap-2">{s.latest?.version || "—"}{s.available && <Badge>Nova</Badge>}</CardContent></Card>
+              <Card><CardHeader className="pb-2"><CardDescription>Instalado</CardDescription></CardHeader>
+                <CardContent><p className="text-2xl font-bold">{s.current}</p><p className="text-xs text-muted-foreground font-mono">{s.current_commit ? `código ${s.current_commit}` : "código não identificado"}</p></CardContent></Card>
+              <Card><CardHeader className="pb-2"><CardDescription>Último código no GitHub ({s.branch})</CardDescription></CardHeader>
+                <CardContent><p className="text-2xl font-bold flex items-center gap-2">{s.latest?.version || "—"}{s.available && <Badge>Novo</Badge>}</p>
+                  <p className="text-xs text-muted-foreground font-mono">{s.latest ? `código ${s.latest.short}` : ""}</p></CardContent></Card>
               <Card><CardHeader className="pb-2"><CardDescription>Tipo de instalação</CardDescription></CardHeader><CardContent className="text-sm font-medium">{TYPE[s.install_type]}</CardContent></Card>
             </div>
 
@@ -127,11 +149,18 @@ export default function SystemUpdate() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{s.available ? `Versão ${s.latest?.version} disponível` : s.latest ? "Você está na versão mais nova" : "Atualizar pela versão mais recente do repositório"}</CardTitle>
-                {s.latest?.published_at && <CardDescription>Publicada em {new Date(s.latest.published_at).toLocaleString("pt-BR")}</CardDescription>}
+                <CardTitle>{s.available ? (s.changes?.ahead_by ? `${s.changes.ahead_by} atualização(ões) nova(s) no GitHub` : "Há código novo no GitHub") : s.latest ? "Você está com o código mais novo" : "Atualizar pelo código mais recente do repositório"}</CardTitle>
+                {s.latest && <CardDescription>Última alteração em {quando(s.latest.date)}{s.latest.author ? ` por ${s.latest.author}` : ""}: {s.latest.message}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4">
-                {s.latest?.notes && <pre className="whitespace-pre-wrap text-sm bg-muted rounded-md p-3 max-h-80 overflow-auto font-sans">{s.latest.notes}</pre>}
+                {s.available && s.changes && s.changes.commits.length > 0 && (
+                  <div className="rounded-md bg-muted p-3 max-h-80 overflow-auto space-y-1">
+                    {s.changes.commits.map((c) => (
+                      <p key={c.short} className="text-sm flex gap-2"><GitCommit className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" /><span className="font-mono text-xs mt-0.5 text-muted-foreground">{c.short}</span><span>{c.message}</span></p>
+                    ))}
+                    {s.changes.ahead_by > s.changes.commits.length && <p className="text-xs text-muted-foreground">e mais {s.changes.ahead_by - s.changes.commits.length}.</p>}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => setAsk(true)} disabled={(s.latest ? !s.available : !!s.can_apply) || busy || running}>
                     {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar agora
@@ -139,15 +168,55 @@ export default function SystemUpdate() {
                   {!s.can_apply && (
                     <div className="flex items-start gap-2 rounded-md border p-3 text-sm"><Terminal className="h-4 w-4 mt-0.5" /><div>Ou no servidor: <code className="font-mono">{s.how_to}</code></div></div>
                   )}
-                  {s.latest?.url && <Button variant="outline" asChild><a href={s.latest.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4 mr-2" />Ver no GitHub</a></Button>}
+                  {(s.changes?.url || s.latest?.url) && <Button variant="outline" asChild><a href={(s.changes?.url || s.latest?.url) as string} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4 mr-2" />Ver no GitHub</a></Button>}
                 </div>
                 <div className="rounded-md bg-muted/50 p-3 text-sm space-y-1">
                   <p className="font-medium flex items-center gap-1"><ShieldCheck className="h-4 w-4" />Como a atualização protege seus dados</p>
-                  <p>Confere o pacote (SHA-256) e o espaço livre, faz backup do banco e guarda cópia dos arquivos que serão trocados. O .env, os arquivos enviados e as conexões dos canais não são tocados. Se qualquer etapa falhar, tudo volta sozinho ao estado anterior.</p>
+                  <p>Faz backup do banco e guarda o código atual antes de trocar. O .env, as conversas, os arquivos enviados e as conexões dos canais (sessões do WhatsApp incluídas) não são tocados. Se qualquer etapa falhar, o sistema volta sozinho para o código que estava funcionando.</p>
                 </div>
                 {s.pending_migrations.length > 0 && <p className="text-sm text-amber-600">Há {s.pending_migrations.length} atualização(ões) de banco pendente(s) nesta instalação: rode <code>php artisan omniflow:atualizar</code>.</p>}
               </CardContent>
             </Card>
+
+            {evo?.enabled && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Smartphone className="h-5 w-5" />Atualizar só a Evolution Go</CardTitle>
+                  <CardDescription>
+                    Instalada: {evo.installed || "—"}{evo.installed_commit ? ` (código ${evo.installed_commit})` : ""}, {EVO_SOURCE[evo.source] || evo.source}.
+                    As sessões dos números ficam guardadas: não precisa ler o QR Code de novo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-md border p-3 space-y-2">
+                      <p className="text-sm font-medium">Pelo seu projeto</p>
+                      <p className="text-xs text-muted-foreground">Usa a Evolution Go definida no seu repositório ({s.repo}): {evo.repo_version || "—"}.</p>
+                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running}>
+                        {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar pelo meu projeto
+                      </Button>
+                    </div>
+                    <div className="rounded-md border p-3 space-y-2">
+                      <p className="text-sm font-medium">Pelo projeto oficial</p>
+                      <p className="text-xs text-muted-foreground">
+                        Último código do GitHub da Evolution Foundation{evo.official ? `: ${evo.official.short}, ${quando(evo.official.date)} (${evo.official.message})` : ""}. Compila no servidor (alguns minutos) com a versão atual no ar.
+                      </p>
+                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running}>
+                        {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar pelo oficial
+                      </Button>
+                    </div>
+                  </div>
+                  {evoJob && (
+                    <Alert variant={evoJob.state === "error" ? "destructive" : "default"}>
+                      {evoJob.state === "done" ? <CheckCircle2 className="h-4 w-4" /> : evoJob.state === "error" ? <XCircle className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+                      <AlertTitle>{evoJob.state === "done" ? "Evolution Go atualizada" : evoJob.state === "error" ? "A atualização da Evolution Go falhou" : "Atualizando a Evolution Go…"}</AlertTitle>
+                      <AlertDescription>{evoJob.message}</AlertDescription>
+                    </Alert>
+                  )}
+                  <p className="text-xs text-muted-foreground">Se a versão nova não subir, a anterior volta sozinha. No servidor: <code className="font-mono">sudo bash scripts/evolution-go.sh update --source omniflow|oficial</code></p>
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2"><History className="h-5 w-5" />Histórico</CardTitle></CardHeader>
@@ -169,8 +238,8 @@ export default function SystemUpdate() {
       <AlertDialog open={ask} onOpenChange={setAsk}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{s?.latest?.version ? `Atualizar para a versão ${s.latest.version}?` : "Atualizar o sistema?"}</AlertDialogTitle>
-            <AlertDialogDescription>O sistema continua no ar e os canais seguem recebendo. Leva de 1 a 5 minutos. Um backup é feito antes e, se algo falhar, a versão atual volta sozinha.</AlertDialogDescription>
+            <AlertDialogTitle>{s?.latest ? `Atualizar para o código ${s.latest.short}${s.latest.version ? ` (versão ${s.latest.version})` : ""}?` : "Atualizar o sistema?"}</AlertDialogTitle>
+            <AlertDialogDescription>Os canais seguem conectados e nenhuma conversa é perdida. Leva de 1 a 5 minutos. Um backup é feito antes e, se algo falhar, o código atual volta sozinho.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={apply}>Atualizar</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>

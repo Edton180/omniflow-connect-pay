@@ -65,9 +65,20 @@ instalada do zero nos modos Docker e direto, e o teste entra no sistema com o ad
 
 ## 4. Atualizar e mudar de servidor
 
+**A atualização acompanha o GitHub, não as versões.** Toda alteração enviada para a `main` do seu
+repositório já pode ser instalada: a tela **Sistema › Atualização** compara o código instalado com o
+último do GitHub, mostra o que mudou e atualiza com um clique. Ali você também atualiza **só a Evolution
+Go**, escolhendo de onde: pelo **seu projeto** (a versão definida em `infra/evolution-go/VERSION` do seu
+repositório) ou pelo **projeto oficial** (o último código do GitHub da Evolution Foundation, compilado no
+servidor).
+
+Em toda atualização: backup do banco antes, conversas, arquivos, `.env` e sessões do WhatsApp mantidos, e
+os canais seguem conectados. Se algo falhar, o sistema volta sozinho para o código que estava
+funcionando (e a Evolution Go para a versão anterior).
+
 | Onde | Como atualizar |
 |---|---|
-| VPS | `sudo bash /opt/omniflow/instalar.sh --atualizar` (backup, versão nova e reaplica tudo; o WhatsApp continua conectado) |
+| VPS | Painel › **Atualização**, ou `sudo bash /opt/omniflow/instalar.sh --atualizar` (backup, último código e reaplica tudo; o WhatsApp continua conectado) |
 | Computador com Docker | `bash instalar.sh --atualizar` na pasta do sistema |
 | Windows | Baixe a versão nova por cima (sem apagar o `.env` e a pasta `storage`) e rode o `instalar-windows.bat` de novo |
 | cPanel e computador sem Docker | Painel › **Atualização** › Atualizar agora, ou envie o zip novo por cima e rode `php artisan omniflow:atualizar` |
@@ -79,8 +90,13 @@ servidor antigo; veja `bash scripts/evolution-go.sh backup` para levá-las junto
 
 ## 5. Publicar uma versão nova (para o dono do repositório)
 
-O cPanel, o `--local` e a tela **Sistema › Atualização** baixam o `omniflow.zip` da última release do
-GitHub. Para publicar uma versão:
+Para atualizar os servidores **não precisa publicar versão**: cada push na `main` monta sozinho o
+`omniflow.zip` do último código na release fixa **`codigo-atual`** (aba **Releases**, marcada como
+pré-release). É dele que o cPanel e a hospedagem baixam pelo botão **Atualizar agora** (uns 5 minutos
+depois do push; antes disso a tela avisa que o pacote está sendo montado). VPS e Docker baixam o código
+direto do GitHub.
+
+Publicar uma versão numerada continua opcional, para marcar um marco:
 
 1. Suba o número em `config/app.php` e `package.json` e escreva a seção dela no `CHANGELOG.md`.
 2. Depois do merge na `main`: aba **Actions** › **Pacote para instalação** › **Run workflow** › em
