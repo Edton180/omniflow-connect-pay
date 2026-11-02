@@ -25,6 +25,9 @@ abstract class EvolutionGoTestCase extends TestCase
 
     protected const KEY = 'global-key-123';
 
+    /** PNG 1x1 (foto de perfil simulada). */
+    protected const PNG = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d\x00\x00\x00\x00IEND\xaeB`\x82";
+
     /** Requisições recebidas pela API simulada. */
     protected array $instances = [];
 
@@ -61,6 +64,9 @@ abstract class EvolutionGoTestCase extends TestCase
             $path = parse_url($request->url(), PHP_URL_PATH);
             $key = $request->header('apikey')[0] ?? null;
 
+            if (parse_url($request->url(), PHP_URL_HOST) === 'pps.whatsapp.net') {
+                return Http::response(self::PNG, 200, ['Content-Type' => 'image/png']);
+            }
             if ($path === '/server/ok') {
                 return Http::response(['status' => 'ok']);
             }
@@ -107,6 +113,7 @@ abstract class EvolutionGoTestCase extends TestCase
                 '/user/check' => Http::response(['message' => 'success', 'data' => ['Users' => [['Query' => '5511999990000', 'IsInWhatsapp' => true, 'JID' => '5511999990000@s.whatsapp.net']]]]),
                 '/label/list' => Http::response(['message' => 'success', 'data' => [['LabelID' => '3', 'Name' => 'VIP', 'Color' => 2]]]),
                 '/group/myall' => Http::response(['message' => 'success', 'data' => [['JID' => '120363000@g.us', 'GroupName' => ['Name' => 'Equipe'], 'Participants' => [['JID' => 'a'], ['JID' => 'b']]]]]),
+                '/user/avatar' => Http::response(['message' => 'success', 'data' => ['url' => 'https://pps.whatsapp.net/v/foto.jpg', 'id' => '1']]),
                 '/user/block', '/user/unblock', '/chat/archive', '/chat/pin', '/label/chat', '/unlabel/chat', '/group/participant', '/user/profileName', '/user/profileStatus' => Http::response(['message' => 'success']),
                 '/instance/connect' => Http::response(['message' => 'success', 'data' => ['jid' => '', 'webhookUrl' => $request->data()['webhookUrl'], 'eventString' => implode(',', $request->data()['subscribe'])]]),
                 '/instance/status' => Http::response(['message' => 'success', 'data' => ['Connected' => $loggedIn, 'LoggedIn' => $loggedIn, 'Name' => $loggedIn ? 'Loja' : '']]),

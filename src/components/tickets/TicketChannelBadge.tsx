@@ -1,12 +1,17 @@
 import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Send, Phone, Mail, Globe } from "lucide-react";
+import { MessageCircle, Send, Mail, Globe, MessageSquare } from "lucide-react";
+import { channelTypeLabel } from "@/lib/channels";
 
 interface TicketChannelBadgeProps {
+  /** Tipo do canal (evolution_go, waba, telegram...). */
   channel: string;
+  /** Nome que a empresa deu ao canal; aparece no lugar do tipo quando existe. */
+  name?: string | null;
   size?: "sm" | "md" | "lg";
+  className?: string;
 }
 
-export function TicketChannelBadge({ channel, size = "md" }: TicketChannelBadgeProps) {
+export function TicketChannelBadge({ channel, name, size = "md", className = "" }: TicketChannelBadgeProps) {
   const getChannelConfig = () => {
     switch (channel?.toLowerCase()) {
       case "telegram":
@@ -17,8 +22,12 @@ export function TicketChannelBadge({ channel, size = "md" }: TicketChannelBadgeP
         };
       case "whatsapp":
       case "waba":
+      case "evolution_go":
+      case "evolution":
+      case "zapi":
+      case "twilio":
         return {
-          label: "WhatsApp",
+          label: channelTypeLabel(channel),
           icon: MessageCircle,
           className: "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20",
         };
@@ -46,9 +55,15 @@ export function TicketChannelBadge({ channel, size = "md" }: TicketChannelBadgeP
           icon: Globe,
           className: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20",
         };
+      case "twilio_sms":
+        return {
+          label: "SMS",
+          icon: MessageSquare,
+          className: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
+        };
       default:
         return {
-          label: channel || "Desconhecido",
+          label: channelTypeLabel(channel),
           icon: MessageCircle,
           className: "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20",
         };
@@ -60,10 +75,16 @@ export function TicketChannelBadge({ channel, size = "md" }: TicketChannelBadgeP
   const iconSize = size === "sm" ? "h-3 w-3" : size === "lg" ? "h-5 w-5" : "h-4 w-4";
   const textSize = size === "sm" ? "text-xs" : size === "lg" ? "text-base" : "text-sm";
 
+  const label = name?.trim() || config.label;
+
   return (
-    <Badge variant="outline" className={`${config.className} ${textSize} gap-1.5`}>
-      <Icon className={iconSize} />
-      {config.label}
+    <Badge
+      variant="outline"
+      className={`${config.className} ${textSize} gap-1.5 max-w-full ${className}`}
+      title={name?.trim() ? `${config.label}: ${name.trim()}` : config.label}
+    >
+      <Icon className={`${iconSize} shrink-0`} />
+      <span className="truncate">{label}</span>
     </Badge>
   );
 }

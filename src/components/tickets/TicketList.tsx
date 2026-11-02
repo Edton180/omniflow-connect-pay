@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getReadableForeground } from "@/lib/color-utils";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ export const TicketList = () => {
           *,
           contact:contacts(name, phone, email),
           queue:queues(name, color),
+          source_channel:channels(id, name, type),
           assigned:profiles(full_name)
         `)
         .order("created_at", { ascending: false });
@@ -328,8 +330,11 @@ export const TicketList = () => {
                       {ticket.contact?.name}
                     </CardTitle>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <MessageSquare className="h-3 w-3" />
-                      {ticket.channel}
+                      <TicketChannelBadge
+                        channel={ticket.source_channel?.type || ticket.channel}
+                        name={ticket.source_channel?.name}
+                        size="sm"
+                      />
                       {ticket.contact?.phone && (
                         <>
                           <span>•</span>

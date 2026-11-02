@@ -12,6 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaymentSecretsTab } from '@/components/settings/PaymentSecretsTab';
+import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useLanguage } from '@/hooks/useLanguage';
 import { languages } from '@/i18n/languages';
@@ -198,14 +199,15 @@ export default function Settings() {
           </p>
         </div>
 
-        <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+        <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") || "general"} className="space-y-6">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="general">{t('settings.general')}</TabsTrigger>
             <TabsTrigger value="auth">{t('settings.authentication')}</TabsTrigger>
             <TabsTrigger value="language">
               <Globe className="h-4 w-4 mr-2" />
               {t('settings.language')}
             </TabsTrigger>
+            {isSuperAdmin && <TabsTrigger value="mail">E-mail (SMTP)</TabsTrigger>}
             {isSuperAdmin && <TabsTrigger value="integrations">{t('settings.integrations')}</TabsTrigger>}
           </TabsList>
 
@@ -664,6 +666,12 @@ export default function Settings() {
               </>
             )}
           </TabsContent>
+
+          {isSuperAdmin && (
+            <TabsContent value="mail">
+              <MailSettingsTab />
+            </TabsContent>
+          )}
 
           {isSuperAdmin && (
             <TabsContent value="integrations">

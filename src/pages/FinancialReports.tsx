@@ -1,3 +1,6 @@
+import { AppLayout } from "@/components/layout/AppLayout";
+import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,6 +16,7 @@ import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 export default function FinancialReports() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState("6");
   const [revenueData, setRevenueData] = useState<any[]>([]);
@@ -138,13 +142,19 @@ export default function FinancialReports() {
   const COLORS = ["#8B5CF6", "#3B82F6", "#10B981", "#F59E0B", "#EF4444"];
 
   return (
+    <AppLayout>
     <div className="container mx-auto p-6 space-y-6">
       <div className="page-head flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/dashboard"))} aria-label="Voltar">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
           <h1 className="text-3xl font-bold">Relatórios Financeiros</h1>
           <p className="text-muted-foreground">
             Análise completa de receita e performance
           </p>
+          </div>
         </div>
         <div className="flex gap-2">
           <Select value={period} onValueChange={setPeriod}>
@@ -328,5 +338,6 @@ export default function FinancialReports() {
         </Card>
       </div>
     </div>
+    </AppLayout>
   );
 }

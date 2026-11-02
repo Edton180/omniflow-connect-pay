@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { useNavigate, useLocation } from "react-router-dom";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
@@ -133,7 +134,7 @@ export default function TicketsImproved() {
             // Fetch the full ticket with relations
             const { data: fullTicket } = await db
               .from("tickets")
-              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color)")
+              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color), source_channel:channels(id, name, type)")
               .eq("id", newData.id)
               .single();
             if (fullTicket) {
@@ -275,7 +276,8 @@ export default function TicketsImproved() {
         .select(`
           *,
           contact:contacts(name, phone, avatar_url, metadata, tags),
-          queue:queues(id, name, color)
+          queue:queues(id, name, color),
+          source_channel:channels(id, name, type)
         `)
         .eq("tenant_id", effectiveTenantId)
         .order("updated_at", { ascending: false });
@@ -777,10 +779,12 @@ export default function TicketsImproved() {
                     </p>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       {getStatusBadge(ticket.status)}
-                      {ticket.channel && (
-                        <Badge variant="outline" className="text-xs capitalize">
-                          {ticket.channel === 'waba' ? 'WhatsApp' : ticket.channel}
-                        </Badge>
+                      {(ticket.channel || ticket.source_channel) && (
+                        <TicketChannelBadge
+                          channel={ticket.source_channel?.type || ticket.channel}
+                          name={ticket.source_channel?.name}
+                          size="sm"
+                        />
                       )}
                       {ticket.queue && (
                         <Badge 
@@ -853,11 +857,12 @@ export default function TicketsImproved() {
                       )}
                     </div>
                     <div className="flex items-center gap-2 mt-1.5">
-                      {selectedTicket.channel && (
-                        <Badge variant="secondary" className="text-xs capitalize">
-                          <MessageCircle className="h-3 w-3 mr-1" />
-                          {selectedTicket.channel === 'waba' ? 'WhatsApp' : selectedTicket.channel}
-                        </Badge>
+                      {(selectedTicket.channel || selectedTicket.source_channel) && (
+                        <TicketChannelBadge
+                          channel={selectedTicket.source_channel?.type || selectedTicket.channel}
+                          name={selectedTicket.source_channel?.name}
+                          size="sm"
+                        />
                       )}
                       {selectedTicket.queue && (
                         <Badge 
@@ -938,10 +943,11 @@ export default function TicketsImproved() {
                           </video>
                         )}
                         {message.media_type === 'sticker' && (
-                          <img 
-                            src={message.media_url} 
-                            alt="Sticker" 
-                            className="rounded-lg max-w-full h-auto"
+                          <img
+                            src={message.media_url}
+                            alt="Figurinha"
+                            loading="lazy"
+                            className="h-32 w-32 object-contain"
                           />
                         )}
                         {message.media_type === 'document' && (
@@ -960,7 +966,7 @@ export default function TicketsImproved() {
                     <p className="text-sm whitespace-pre-wrap wrap-break-word">
                       {message.deleted_at ? (
                         <span className="italic opacity-60">{messagePayload(message).deleted_scope === "me" ? "Você apagou esta mensagem (só no sistema)" : "Mensagem apagada"}</span>
-                      ) : (
+                      ) : message.media_type === 'sticker' && message.content === '[Figurinha]' ? null : (
                         message.content
                       )}
                     </p>
@@ -994,7 +1000,8 @@ export default function TicketsImproved() {
                         </div>
                       )}
                     </div>
-                    <div className={`absolute top-1 ${message.is_from_contact ? "-right-7" : "-left-7"}`}>
+                    <MessageExtras message={message} all={messages} position="bottom" />
+                    <div className={`absolute top-1 ${message.is_from_contact ? "-right-9" : "-left-9"}`}>
                       <MessageMenu message={message} caps={caps} onReply={setReplyTo} onChanged={() => loadMessages(selectedTicket.id)} />
                     </div>
                   </div>

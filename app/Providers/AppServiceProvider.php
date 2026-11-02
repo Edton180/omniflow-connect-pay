@@ -36,6 +36,11 @@ class AppServiceProvider extends ServiceProvider
         // quando termina, volta a processar com o código novo.
         \Illuminate\Support\Facades\Queue::looping(fn () => ! \App\Services\System\UpdateService::updating());
 
+        // E-mail de saída configurado pelo Super Admin (Configurações › E-mail) vale no lugar do .env
+        if (Installation::isComplete()) {
+            \App\Support\MailSettings::apply();
+        }
+
         // E-mail de redefinição de senha: leva para a tela /reset-password da interface
         \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($user, string $token) {
             $url = rtrim((string) config('app.url'), '/').'/reset-password?token='.urlencode($token).'&email='.urlencode($user->email);

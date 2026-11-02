@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { channelTypeLabel } from "@/lib/channels";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +40,9 @@ interface Contact {
   metadata?: any;
   selected: boolean;
 }
+
+/** Tipos de canal que enviam disparos pelo servidor (mesma lista do ChannelManager). */
+const BROADCAST_CHANNEL_TYPES = ["evolution_go", "whatsapp", "waba", "zapi", "twilio", "twilio_sms", "telegram", "facebook", "instagram", "webchat", "email"];
 
 interface Channel {
   id: string;
@@ -203,11 +207,19 @@ export default function BroadcastMessages() {
       .from("channels")
       .select("id, name, type, status")
       .eq("tenant_id", tid)
-      .eq("status", "active")
-      .in("type", ["telegram", "whatsapp", "waba", "facebook", "instagram", "webchat", "email", "twilio_sms"]);
+      .in("type", BROADCAST_CHANNEL_TYPES)
+      .order("name");
 
     if (error) throw error;
-    setChannels(data || []);
+    // Conectados primeiro; os desconectados aparecem desativados para o usuário entender o motivo
+    const list = (data || []) as Channel[];
+    list.sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+    setChannels(list);
+    setSelectedChannel((current) => {
+      if (current && list.some((c) => c.id === current && c.status === "active")) return current;
+      const active = list.filter((c) => c.status === "active");
+      return active.length === 1 ? active[0].id : "";
+    });
   };
 
   const loadCampaigns = async (tid: string | null) => {
@@ -618,18 +630,28 @@ export default function BroadcastMessages() {
 
                     <div>
                       <Label>Canal de Envio</Label>
-                      <Select value={selectedChannel} onValueChange={setSelectedChannel}>
+                      <Select value={selectedChannel || undefined} onValueChange={setSelectedChannel} disabled={channels.length === 0}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Selecione o canal" />
+                          <SelectValue placeholder={channels.length === 0 ? "Nenhum canal cadastrado" : "Selecione o canal"} />
                         </SelectTrigger>
                         <SelectContent>
                           {channels.map(channel => (
-                            <SelectItem key={channel.id} value={channel.id}>
-                              {channel.name} ({channel.type})
+                            <SelectItem key={channel.id} value={channel.id} disabled={channel.status !== "active"}>
+                              {channel.name} · {channelTypeLabel(channel.type)}
+                              {channel.status !== "active" ? " (desconectado)" : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                      {channels.length === 0 ? (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Cadastre e conecte um canal em Canais para fazer disparos.
+                        </p>
+                      ) : !channels.some((c) => c.status === "active") ? (
+                        <p className="text-xs text-destructive mt-1">
+                          Nenhum canal conectado agora. Conecte o WhatsApp em Canais e volte aqui.
+                        </p>
+                      ) : null}
                     </div>
 
                     <div>

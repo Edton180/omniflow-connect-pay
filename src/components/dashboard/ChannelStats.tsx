@@ -1,3 +1,4 @@
+import { channelTypeLabel } from "@/lib/channels";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -114,9 +115,9 @@ export const ChannelStats = () => {
                   </div>
                   <div>
                     <p className="font-semibold text-base">{channel.name}</p>
-                    <p className="text-xs text-foreground/60 capitalize flex items-center gap-1">
+                    <p className="text-xs text-foreground/60 flex items-center gap-1">
                       <span className={`w-2 h-2 rounded-full ${channel.status === 'active' ? 'bg-green-500' : 'bg-muted'}`}></span>
-                      {channel.type}
+                      {channelTypeLabel(channel.type)}
                     </p>
                   </div>
                 </div>

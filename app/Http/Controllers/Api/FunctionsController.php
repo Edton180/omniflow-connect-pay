@@ -34,6 +34,7 @@ class FunctionsController extends Controller
         'system-domain' => Functions\SystemDomain::class,
         'app-settings' => Functions\AppSettings::class,
         'system-settings' => Functions\SystemSettings::class,
+        'mail-settings' => Functions\MailSettingsFunction::class,
         'public-plans' => Functions\PublicPlans::class,
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,

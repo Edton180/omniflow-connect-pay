@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { useNavigate } from "react-router-dom";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
@@ -68,6 +69,7 @@ export default function TicketKanban() {
           *,
           contact:contacts(*),
           queue:queues(id, name, color),
+          source_channel:channels(id, name, type),
           assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)
         `)
         .eq("tenant_id", tenantId)
@@ -245,10 +247,13 @@ export default function TicketKanban() {
                                   <h4 className="font-semibold text-sm truncate">
                                     {ticket.contact?.name}
                                   </h4>
-                                  {ticket.channel && (
-                                    <Badge variant="outline" className="text-xs shrink-0">
-                                      {ticket.channel}
-                                    </Badge>
+                                  {(ticket.channel || ticket.source_channel) && (
+                                    <TicketChannelBadge
+                                      channel={ticket.source_channel?.type || ticket.channel}
+                                      name={ticket.source_channel?.name}
+                                      size="sm"
+                                      className="shrink-0 max-w-[45%]"
+                                    />
                                   )}
                                 </div>
                                 
