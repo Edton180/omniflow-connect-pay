@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.10.1] - 2026-11-07
+
+### Alterado
+- **API WhatsApp BOB 2.0, independente.** A BOB passou a ter motor próprio (sobre a biblioteca whatsmeow),
+  painel web próprio e nenhuma licença para ativar. O menu **Sistema › API WhatsApp BOB** troca o cartão de
+  licença pelo botão **Abrir painel da BOB** e deixa de mostrar o aviso de origem. A atualização mantém os números
+  conectados, porque a BOB 2.0 lê as mesmas tabelas da 1.x.
+- `scripts/whatsapp-bob.sh status` mostra versão e endereço do painel; `EVOLUTION_OPERATOR_EMAIL` saiu da pilha da BOB.
+
+### Corrigido
+- O banco da BOB passa a se chamar `bob-postgres` na rede `omniflow`. Antes ele tinha o mesmo nome do banco da
+  Evolution Go (`postgres`) e às vezes a BOB tentava entrar no banco errado. O script remove só o contêiner antigo;
+  os dados ficam na mesma pasta.
+
 ## [12.10.0] - 2026-11-07
 
 ### Adicionado
