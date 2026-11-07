@@ -12,6 +12,8 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Drivers\EmailDriver;
+use App\Services\Channels\Drivers\WabaDriver;
+use App\Services\Channels\MetaCosts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,7 +31,7 @@ class BroadcastService
 
     public const INTERVALS = [3, 5, 10, 20, 30, 60];
 
-    public function __construct(private readonly ChannelManager $channels) {}
+    public function __construct(private readonly ChannelManager $channels, private readonly MetaCosts $costs) {}
 
     /**
      * Cria a campanha e a fila de destinatários.
@@ -52,8 +54,11 @@ class BroadcastService
         }
         $message = trim((string) ($data['message'] ?? ''));
         $media = $data['media_url'] ?? null;
-        if ($message === '' && ! $media) {
-            throw new InvalidArgumentException('Escreva a mensagem ou anexe um arquivo.');
+        $template = MetaCosts::isWaba($channel) ? $this->template($channel, $data) : null;
+        if ($message === '' && ! $media && ! $template) {
+            throw new InvalidArgumentException(MetaCosts::isWaba($channel)
+                ? 'Escreva a mensagem (vai para quem falou com você nas últimas 24 h) ou escolha um modelo aprovado.'
+                : 'Escreva a mensagem ou anexe um arquivo.');
         }
 
         $ids = array_values(array_unique(array_filter(array_map('strval', (array) ($data['contact_ids'] ?? [])))));
@@ -79,7 +84,7 @@ class BroadcastService
         $now = now();
 
         $id = (string) Str::uuid();
-        DB::transaction(function () use ($id, $tenant, $channel, $data, $message, $media, $valid, $scheduled, $when, $interval, $viewer, $now) {
+        DB::transaction(function () use ($id, $tenant, $channel, $data, $message, $media, $template, $valid, $scheduled, $when, $interval, $viewer, $now) {
             DB::table('broadcast_campaigns')->insert([
                 'id' => $id,
                 'tenant_id' => $tenant,
@@ -88,6 +93,8 @@ class BroadcastService
                 'message' => $message,
                 'media_url' => $media,
                 'media_type' => $media ? ($data['media_type'] ?? 'document') : null,
+                'template_name' => $template['name'] ?? null,
+                'template_params' => $template ? json_encode($template) : null,
                 'status' => $scheduled ? 'scheduled' : 'running',
                 'interval_seconds' => $interval,
                 'scheduled_at' => $scheduled ? $when : null,
@@ -111,6 +118,53 @@ class BroadcastService
         });
 
         return $this->campaign($id);
+    }
+
+    /**
+     * Modelo aprovado escolhido para o disparo no WhatsApp oficial (usado para quem está fora da
+     * janela de 24 h, ou para todos quando não há mensagem livre).
+     *
+     * @return array{name: string, language: string, category: string, body: list<string>, header_format: ?string}|null
+     */
+    private function template(array $channel, array $data): ?array
+    {
+        $name = trim((string) ($data['template_name'] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+        $q = DB::table('waba_templates')->where('channel_id', $channel['id'])->where('template_name', $name);
+        if (! empty($data['template_language'])) {
+            $q->where('language', (string) $data['template_language']);
+        }
+        $row = $q->first();
+        if (! $row) {
+            throw new InvalidArgumentException('Modelo não encontrado neste número. Sincronize os modelos em Templates WhatsApp.');
+        }
+        if (strtoupper((string) $row->status) !== 'APPROVED') {
+            throw new InvalidArgumentException("O modelo {$name} ainda não foi aprovado pela Meta.");
+        }
+        $header = null;
+        foreach ((array) json_decode((string) ($row->components ?? '[]'), true) as $c) {
+            if (strtoupper((string) ($c['type'] ?? '')) === 'HEADER' && in_array(strtoupper((string) ($c['format'] ?? '')), ['IMAGE', 'VIDEO', 'DOCUMENT'], true)) {
+                $header = strtolower((string) $c['format']);
+            }
+        }
+        if ($header && empty($data['media_url'])) {
+            throw new InvalidArgumentException('Este modelo tem imagem, vídeo ou documento no cabeçalho: anexe o arquivo.');
+        }
+        // {{1}}, {{2}}... na ordem; aceita lista ou mapa {"{{1}}": "{{nome}}"}
+        $params = (array) ($data['template_params'] ?? []);
+        if (! array_is_list($params)) {
+            uksort($params, fn ($a, $b) => (int) preg_replace('/\D/', '', (string) $a) <=> (int) preg_replace('/\D/', '', (string) $b));
+        }
+
+        return [
+            'name' => $row->template_name,
+            'language' => $row->language ?: 'pt_BR',
+            'category' => strtolower((string) ($row->category ?: 'marketing')),
+            'body' => array_values(array_map(fn ($v) => (string) $v, $params)),
+            'header_format' => $header,
+        ];
     }
 
     public function campaign(string $id): array
@@ -219,12 +273,26 @@ class BroadcastService
                 if (! $contact) {
                     throw new InvalidArgumentException('Contato excluído.');
                 }
-                $external = $this->send($driver, $channel, $contact, $campaign);
+                [$external, $mode] = $this->send($driver, $channel, $contact, $campaign);
                 DB::table('broadcast_recipients')->where('id', $recipient->id)->update([
-                    'status' => 'sent', 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
+                    'status' => 'sent', 'send_mode' => $mode, 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
                 ]);
                 DB::table('broadcast_campaigns')->where('id', $id)->increment('sent_count', 1, ['updated_at' => now()]);
                 $sent++;
+            } catch (BudgetReached $e) {
+                // Limite de gastos do mês: devolve o contato para a fila e pausa a campanha
+                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
+                DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
+                if ($log) {
+                    $log($e->getMessage());
+                }
+
+                return $sent;
+            } catch (OutsideWindow $e) {
+                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'skipped', 'error_message' => $e->getMessage()]);
+                DB::table('broadcast_campaigns')->where('id', $id)->increment('failed_count', 1, ['last_error' => $e->getMessage(), 'updated_at' => now()]);
+
+                continue; // nada saiu: não espera o intervalo
             } catch (Throwable $e) {
                 $error = mb_substr($e->getMessage(), 0, 500);
                 DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'failed', 'error_message' => $error]);
@@ -245,19 +313,67 @@ class BroadcastService
         return $sent;
     }
 
-    private function send(object $driver, array $channel, array $contact, array $campaign): ?string
+    /** @return array{0: ?string, 1: string} id da mensagem no canal e como foi (text, media, template) */
+    private function send(object $driver, array $channel, array $contact, array $campaign): array
     {
         $text = self::personalize((string) ($campaign['message'] ?? ''), $contact);
         $media = $campaign['media_url'] ?? null;
 
         if ($driver instanceof EmailDriver) {
-            return $driver->sendEmail($channel, $contact, $text, (string) $campaign['name'], $media ? [[$media, null]] : []);
+            return [$driver->sendEmail($channel, $contact, $text, (string) $campaign['name'], $media ? [[$media, null]] : []), 'text'];
+        }
+        if ($driver instanceof WabaDriver) {
+            return $this->sendWaba($driver, $channel, $contact, $campaign, $text, $media);
         }
         if ($media) {
-            return $driver->sendMedia($channel, $contact, $media, ChannelManager::mediaKind($campaign['media_type'] ?? null), $text !== '' ? $text : null, null);
+            return [$driver->sendMedia($channel, $contact, $media, ChannelManager::mediaKind($campaign['media_type'] ?? null), $text !== '' ? $text : null, null), 'media'];
         }
 
-        return $driver->sendText($channel, $contact, $text);
+        return [$driver->sendText($channel, $contact, $text), 'text'];
+    }
+
+    /**
+     * WhatsApp oficial: quem escreveu nas últimas 24 h recebe a mensagem livre (atendimento,
+     * grátis até a franquia do mês); os demais recebem o modelo aprovado. Sem modelo, quem está
+     * fora da janela é pulado (a Meta recusaria a mensagem).
+     */
+    private function sendWaba(WabaDriver $driver, array $channel, array $contact, array $campaign, string $text, ?string $media): array
+    {
+        $template = $campaign['template_params'] ? (array) json_decode((string) $campaign['template_params'], true) : null;
+        $hasFree = $text !== '' || ($media && ! ($template['header_format'] ?? null));
+
+        if ($hasFree && MetaCosts::inWindow((string) $contact['id'])) {
+            if ($media && ! ($template['header_format'] ?? null)) {
+                return [$driver->sendMedia($channel, $contact, $media, ChannelManager::mediaKind($campaign['media_type'] ?? null), $text !== '' ? $text : null, null), 'media'];
+            }
+
+            return [$driver->sendText($channel, $contact, $text), 'text'];
+        }
+        if (! $template || empty($template['name'])) {
+            throw new OutsideWindow('Fora da janela de 24 h (o contato não escreveu nas últimas 24 horas). Escolha um modelo aprovado para alcançar esses contatos.');
+        }
+        if ($this->costs->blocked($channel)) {
+            throw new BudgetReached('Limite de gastos do mês com a Meta atingido: campanha pausada. Aumente o limite em Custos do WhatsApp ou retome no próximo mês.');
+        }
+
+        $components = [];
+        if (! empty($template['header_format']) && $media) {
+            $format = (string) $template['header_format'];
+            $components[] = ['type' => 'header', 'parameters' => [['type' => $format, $format => ['link' => $media]]]];
+        }
+        if (! empty($template['body'])) {
+            $components[] = ['type' => 'body', 'parameters' => array_map(
+                fn ($v) => ['type' => 'text', 'text' => self::personalize((string) $v, $contact) ?: '-'],
+                (array) $template['body']
+            )];
+        }
+        $meta = is_array($contact['metadata'] ?? null) ? $contact['metadata'] : [];
+        $to = (string) ($meta['wa_id'] ?? $contact['phone'] ?? '');
+        if ($to === '') {
+            throw new InvalidArgumentException('Contato sem telefone.');
+        }
+
+        return [$driver->sendTemplate($channel, $to, (string) $template['name'], (string) ($template['language'] ?? 'pt_BR'), $components), 'template'];
     }
 
     /** {{nome}}, {{primeiro_nome}}, {{telefone}} e {{email}}. */

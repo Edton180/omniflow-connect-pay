@@ -286,6 +286,7 @@ export const es = {
     internalChat: 'Chat Interno',
     broadcast: 'Envío Masivo',
     scheduledMessages: 'Mensajes programados',
+    whatsappCosts: 'Costos de WhatsApp',
     apiTokens: 'API y tokens',
     templates: 'Plantillas WhatsApp',
     evaluations: 'Evaluaciones',

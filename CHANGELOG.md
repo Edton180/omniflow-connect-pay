@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.9.0] - 2026-11-07
+## [12.10.0] - 2026-11-07
 
 ### Adicionado
 - **Nova tela de venda do PDV**, no fluxo de frente de caixa: à esquerda a busca por descrição, SKU ou código de
@@ -20,6 +20,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   histórico e fechar caixa.
 - **Fechamento de caixa conferido por forma de pagamento** (gaveta, cartões, Pix...) com a diferença de cada uma
   e **relatório impresso** do caixa; no histórico, imprimir o relatório e **reabrir caixa** (administrador).
+
+## [12.9.0] - 2026-11-07
+
+### Adicionado
+- **Custos do WhatsApp oficial** (menu Ferramentas › Custos do WhatsApp): mensagens cobradas por número,
+  categoria e mês, uso das 1.000 respostas grátis do mês, gasto estimado pela tabela de preços (editável) e
+  custo real buscado na Meta (`pricing_analytics`, a cada 3 horas ou no botão). Cada mensagem conta uma vez.
+- **Avisos por e-mail** aos administradores em 80% e 100% da franquia de respostas grátis e do limite de gastos,
+  com opção de pausar os disparos com modelo quando o limite for atingido.
+- **Disparos conferem a janela de 24 h** no WhatsApp oficial: quem escreveu nas últimas 24 h recebe a mensagem
+  livre e os demais recebem o modelo aprovado escolhido (variáveis por contato). Sem modelo, quem está fora da
+  janela é pulado com o motivo. Prévia de quantos vão por texto, por modelo e do custo antes de enviar.
+- Documentação: `docs/canais/custos-whatsapp-oficial.md`.
 
 ## [12.8.1] - 2026-11-07
 
