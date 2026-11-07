@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { Copy, FileText, Loader2, MoreVertical, Pencil, Reply, Trash2 } from "lucide-react";
+import { Copy, FileText, FileX, Loader2, MoreVertical, Pencil, Reply, Trash2 } from "lucide-react";
 
 export type Capabilities = { local: boolean; react: boolean; delete: boolean; edit: boolean; read: boolean; channel_type: string | null };
 
@@ -137,11 +137,23 @@ export function MessageExtras({ message, all, position }: { message: any; all: a
   const p = messagePayload(message);
   if (position === "top") {
     const quoted = p.reply_to_message_id ? all.find((m) => m.id === p.reply_to_message_id) : null;
-    if (!quoted) return null;
+    // Arquivo apagado pela política de retenção (Super Admin › Saúde do sistema): a mensagem fica
+    const expired = p.media_expired && !message.media_url && !message.deleted_at;
+    if (!quoted && !expired) return null;
     return (
-      <div className="mb-2 border-l-2 border-current/40 pl-2 text-xs opacity-80 line-clamp-2">
-        {quoted.deleted_at ? "Mensagem apagada" : quoted.content || "[Mídia]"}
-      </div>
+      <>
+        {quoted && (
+          <div className="mb-2 border-l-2 border-current/40 pl-2 text-xs opacity-80 line-clamp-2">
+            {quoted.deleted_at ? "Mensagem apagada" : quoted.content || "[Mídia]"}
+          </div>
+        )}
+        {expired && (
+          <div className="mb-2 flex items-center gap-1.5 rounded border border-dashed border-current/40 px-2 py-1.5 text-xs opacity-80">
+            <FileX className="h-3.5 w-3.5 shrink-0" />
+            <span>Mídia expirada pela política de retenção</span>
+          </div>
+        )}
+      </>
     );
   }
   return (

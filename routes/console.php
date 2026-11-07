@@ -63,6 +63,10 @@ Schedule::command('omniflow:backup')->dailyAt('02:00')->withoutOverlapping(60);
 Schedule::command('omniflow:backup --completo')->weeklyOn(0, '03:00')->withoutOverlapping(120);
 Schedule::command('audit:prune')->dailyAt('04:00')->withoutOverlapping(30);
 
+// Governança de dados: prazos de retenção (0 = guardar para sempre) e guardião do disco e do hardware
+Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping(120)->runInBackground();
+Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo
 Schedule::command('broadcasts:run')->everyMinute()->withoutOverlapping(10)->runInBackground();
 

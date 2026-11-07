@@ -202,6 +202,7 @@ export const th = {
     globalAI: 'การกำหนดค่า AI ทั่วโลก',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'การชำระเงิน',
     proofs: 'หลักฐาน',

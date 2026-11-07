@@ -202,6 +202,7 @@ export const cs = {
     globalAI: 'Globální AI konfig',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Platby',
     proofs: 'Důkazy',

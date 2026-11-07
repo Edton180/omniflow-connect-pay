@@ -202,6 +202,7 @@ export const id = {
     globalAI: 'Konfigurasi AI global',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Pembayaran',
     proofs: 'Bukti',

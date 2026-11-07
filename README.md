@@ -146,6 +146,7 @@ pelo GitHub Actions a cada versão publicada.
 | [Problemas comuns](docs/instalacao/problemas-comuns.md) | Cada mensagem dos instaladores e como resolver |
 | [Manual do sistema](docs/manual/README.md) | Cada tela, com imagens |
 | [Evolution Go](docs/evolution-go/README.md) | WhatsApp pela Evolution Go: instalação, licença, canais e manutenção |
+| [Saúde do sistema e retenção](docs/sistema/saude-e-retencao.md) | Guardião do disco, prazos de retenção dos dados e afinação do servidor para o hardware |
 | [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, com motor e painel próprios): instalar, atualizar e conectar |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |

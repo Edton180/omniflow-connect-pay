@@ -196,6 +196,7 @@ export const ar = {
     globalAI: 'إعدادات AI العامة',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'المدفوعات',
     proofs: 'الإثباتات',

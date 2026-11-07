@@ -322,6 +322,7 @@ export const ptBR = {
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'Saúde do sistema',
     domains: 'Domínios e SSL',
     payments: 'Pagamentos',
     proofs: 'Comprovantes',

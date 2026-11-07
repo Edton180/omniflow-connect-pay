@@ -202,6 +202,7 @@ export const el = {
     globalAI: 'Καθολική διαμόρφωση AI',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Πληρωμές',
     proofs: 'Αποδείξεις',
