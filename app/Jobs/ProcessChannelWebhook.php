@@ -88,7 +88,7 @@ class ProcessChannelWebhook implements ShouldQueue
             $inbound->applyStatuses($channel, $result->statuses, $result->errors);
         }
         if ($result->pricing) {
-            $inbound->applyPricing($result->pricing);
+            $inbound->applyPricing($result->pricing, $channel);
         }
         $inbound->applyReactions($result->reactions);
     }

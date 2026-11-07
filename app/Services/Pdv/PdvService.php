@@ -27,7 +27,10 @@ class PdvService
     /** Formas que ficam em Contas a Receber (o cliente paga depois). */
     public const ON_ACCOUNT = ['carne', 'boleto', 'internal_credit'];
 
-    public const METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'debit_card', 'cash', 'carne', 'boleto', 'transfer', 'credit_installments', 'internal_credit'];
+    public const METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'debit_card', 'cash', 'carne', 'boleto', 'transfer', 'credit_installments', 'internal_credit', 'store_credit'];
+
+    /** Como devolver o dinheiro numa devolução: crédito do cliente na loja ou dinheiro do caixa. */
+    public const REFUNDS = ['store_credit', 'cash'];
 
     private const PERMISSIONS = ['can_create_sale', 'can_cancel_sale', 'can_give_discount', 'can_view_reports', 'can_change_payment', 'can_change_price'];
 
@@ -85,14 +88,49 @@ class PdvService
         return (array) DB::table('cash_movements')->find($id);
     }
 
-    public function closeRegister(Viewer $viewer, string $registerId, float $counted, ?string $notes): array
+    /**
+     * Fecha o caixa. $byMethod traz o valor conferido de cada forma de pagamento (dinheiro, cartões, Pix...);
+     * o dinheiro conferido é o que vale para a diferença da gaveta.
+     */
+    public function closeRegister(Viewer $viewer, string $registerId, float $counted, ?string $notes, array $byMethod = []): array
     {
         $reg = $this->openRegisterRow($registerId);
         $s = $this->summary($registerId);
+        $countedByMethod = [];
+        foreach ($byMethod as $m => $v) {
+            if (in_array($m, self::METHODS, true) && is_numeric($v)) {
+                $countedByMethod[$m] = round(max(0, (float) $v), 2);
+            }
+        }
+        if (isset($countedByMethod['cash'])) {
+            $counted = $countedByMethod['cash'];
+        }
         DB::table('cash_registers')->where('id', $reg->id)->update([
             'status' => 'closed', 'closed_by' => $viewer->id, 'closed_at' => $this->now(),
             'closing_balance' => round($counted, 2), 'expected_balance' => $s['expected_cash'],
             'difference' => round($counted - $s['expected_cash'], 2), 'notes' => $notes ?: null,
+            'counted_by_method' => $countedByMethod ? json_encode($countedByMethod) : null,
+        ]);
+
+        return $this->summary($registerId);
+    }
+
+    /** Reabre um caixa fechado para corrigir lançamentos (só administrador e se a loja não tiver outro caixa aberto). */
+    public function reopenRegister(Viewer $viewer, string $registerId): array
+    {
+        $reg = DB::table('cash_registers')->where('id', $registerId)->first();
+        if (! $reg || $reg->status !== 'closed') {
+            throw new InvalidArgumentException('Caixa não encontrado ou já está aberto.');
+        }
+        if (! $viewer->isAdminOf($reg->tenant_id)) {
+            throw new InvalidArgumentException('Só o administrador da empresa pode reabrir um caixa.');
+        }
+        if (DB::table('cash_registers')->where('store_id', $reg->store_id)->where('status', 'open')->exists()) {
+            throw new InvalidArgumentException('Feche o caixa aberto desta loja antes de reabrir outro.');
+        }
+        DB::table('cash_registers')->where('id', $reg->id)->update([
+            'status' => 'open', 'closed_by' => null, 'closed_at' => null, 'closing_balance' => null,
+            'expected_balance' => null, 'difference' => null, 'counted_by_method' => null,
         ]);
 
         return $this->summary($registerId);
@@ -148,6 +186,9 @@ class PdvService
         $mov = DB::table('cash_movements')->where('cash_register_id', $registerId)->get();
         $supplements = round((float) $mov->where('type', 'supplement')->sum('amount'), 2);
         $withdrawals = round((float) $mov->where('type', 'withdrawal')->sum('amount'), 2);
+        // Devoluções pagas em dinheiro saem da gaveta como lançamento "refund"
+        $refunds = round((float) $mov->where('type', 'refund')->sum('amount'), 2);
+        $returns = DB::table('sale_returns')->where('cash_register_id', $registerId)->get();
         $cash = $byMethod['cash'] ?? 0;
 
         return [
@@ -158,8 +199,13 @@ class PdvService
             'by_seller' => array_values($bySeller),
             'supplements' => $supplements,
             'withdrawals' => $withdrawals,
+            'refunds_cash' => $refunds,
+            'returns_count' => $returns->count(),
+            'returns_total' => round((float) $returns->sum('total'), 2),
+            'movements' => $mov->sortBy('created_at')->values()->map(fn ($m) => (array) $m)->all(),
+            'counted_by_method' => $this->decode($reg->counted_by_method ?? null),
             // Só o dinheiro vivo fica na gaveta: cartão, Pix e crediário não entram no esperado.
-            'expected_cash' => round((float) $reg->opening_balance + $cash + $supplements - $withdrawals, 2),
+            'expected_cash' => round((float) $reg->opening_balance + $cash + $supplements - $withdrawals - $refunds, 2),
         ];
     }
 
@@ -184,6 +230,9 @@ class PdvService
         if ($existing && $existing->status === 'cancelled') {
             throw new InvalidArgumentException('Esta venda foi cancelada e não pode ser alterada.');
         }
+        if ($existing && DB::table('sale_returns')->where('service_order_id', $existing->id)->exists()) {
+            throw new InvalidArgumentException('Esta venda já tem devolução e não pode ser alterada.');
+        }
         if (! $existing && ! $perms['can_create_sale']) {
             throw new InvalidArgumentException('Você não tem permissão para criar vendas.');
         }
@@ -193,10 +242,16 @@ class PdvService
         }
 
         $items = $this->items($tenantId, (array) ($d['items'] ?? []), $perms['can_change_price']);
-        $subtotal = round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'], $items)), 2);
+        $subtotal = round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['discount'], $items)), 2);
         $discount = round(max(0, (float) ($d['discount'] ?? 0)), 2);
         if ($discount > 0 && ! $perms['can_give_discount'] && (! $existing || $discount != (float) $existing->discount_value)) {
             throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
+        }
+        if (! $perms['can_give_discount'] && array_filter($items, fn ($i) => $i['discount'] > 0)) {
+            $before = $existing ? (float) DB::table('service_order_items')->where('service_order_id', $existing->id)->sum('discount') : 0;
+            if (abs($before - array_sum(array_column($items, 'discount'))) > 0.001) {
+                throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
+            }
         }
         if ($discount > $subtotal) {
             throw new InvalidArgumentException('O desconto é maior que o total da venda.');
@@ -248,6 +303,16 @@ class PdvService
         if ($onAccount > 0 && empty($d['contact_id'])) {
             throw new InvalidArgumentException('Para vender no carnê, boleto ou crédito da loja, escolha o cliente.');
         }
+        $creditUsed = round(array_sum(array_map(fn ($p) => $p['method'] === 'store_credit' ? $p['amount'] : 0, $payments)), 2);
+        if ($creditUsed > 0) {
+            if (empty($d['contact_id'])) {
+                throw new InvalidArgumentException('Para usar o crédito de devolução, escolha o cliente.');
+            }
+            $available = $this->creditBalance($tenantId, (string) $d['contact_id'], $existing->id ?? null);
+            if ($creditUsed > $available + 0.001) {
+                throw new InvalidArgumentException('O cliente tem só R$ '.number_format($available, 2, ',', '.').' de crédito na loja.');
+            }
+        }
 
         $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status) {
             $now = $this->now();
@@ -298,13 +363,24 @@ class PdvService
                 DB::table('service_order_items')->insert([
                     'id' => Schema::newId(), 'service_order_id' => $id, 'product_id' => $i['product_id'],
                     'description' => $i['description'], 'quantity' => $i['quantity'], 'unit_price' => $i['unit_price'],
-                    'total' => round($i['quantity'] * $i['unit_price'], 2), 'created_at' => $now, 'updated_at' => $now,
+                    'discount' => $i['discount'], 'total' => round($i['quantity'] * $i['unit_price'] - $i['discount'], 2),
+                    'created_at' => $now, 'updated_at' => $now,
                 ]);
                 if ($i['product_id'] && $i['track_stock']) {
                     $this->moveStock($tenantId, $i['product_id'], -$i['quantity'], 'sale', $viewer, $id, $d['store_id'] ?? null);
                 }
             }
             $this->receivables($tenantId, $id, $d['contact_id'] ?? null, $payments);
+            // Crédito da loja usado na venda: refeito a cada gravação
+            DB::table('customer_credits')->where('service_order_id', $id)->whereNull('sale_return_id')->delete();
+            foreach ($payments as $p) {
+                if ($p['method'] === 'store_credit' && ! empty($d['contact_id'])) {
+                    DB::table('customer_credits')->insert([
+                        'id' => Schema::newId(), 'tenant_id' => $tenantId, 'contact_id' => $d['contact_id'], 'amount' => -$p['amount'],
+                        'service_order_id' => $id, 'description' => 'Usado na venda', 'created_by' => $viewer->id, 'created_at' => $now,
+                    ]);
+                }
+            }
 
             return $id;
         });
@@ -372,8 +448,13 @@ class PdvService
         if (DB::table('accounts_receivable')->where('service_order_id', $id)->where('status', 'paid')->exists()) {
             throw new InvalidArgumentException('Há parcelas já pagas desta venda. Estorne-as em Contas a Receber antes de cancelar.');
         }
+        if (DB::table('sale_returns')->where('service_order_id', $id)->exists()) {
+            throw new InvalidArgumentException('Esta venda já tem devolução. Para desfazer o restante, faça outra devolução.');
+        }
         DB::transaction(function () use ($order, $viewer, $reason) {
             $this->restock($order, $viewer, 'Venda cancelada');
+            // O crédito da loja usado nesta venda volta para o cliente
+            DB::table('customer_credits')->where('service_order_id', $order->id)->whereNull('sale_return_id')->delete();
             DB::table('accounts_receivable')->where('service_order_id', $order->id)->where('status', '!=', 'paid')->update(['status' => 'cancelled', 'updated_at' => $this->now()]);
             DB::table('service_orders')->where('id', $order->id)->update([
                 'status' => 'cancelled', 'cancelled_at' => $this->now(), 'cancel_reason' => $reason ?: null, 'updated_at' => $this->now(),
@@ -381,6 +462,146 @@ class PdvService
         });
 
         return $this->sale($id);
+    }
+
+    /**
+     * Devolução (ou troca) de itens de uma venda concluída, total ou parcial.
+     * O estoque volta e o valor é devolvido como crédito do cliente na loja ou em dinheiro do caixa aberto.
+     * Para uma troca, gere o crédito e use-o na venda nova (forma de pagamento "Crédito de devolução").
+     *
+     * @param  list<array{item_id: string, quantity: float}>  $lines
+     */
+    public function returnSale(Viewer $viewer, string $orderId, array $lines, string $refund, ?string $reason, ?string $registerId): array
+    {
+        $order = DB::table('service_orders')->where('id', $orderId)->first();
+        if (! $order) {
+            throw new InvalidArgumentException('Venda não encontrada.');
+        }
+        $this->need($viewer, $order->tenant_id, 'can_cancel_sale', 'Você não tem permissão para fazer devoluções.');
+        if (! in_array($order->status, ['completed', 'delivered'], true)) {
+            throw new InvalidArgumentException('Só vendas concluídas podem ter devolução.');
+        }
+        if (! in_array($refund, self::REFUNDS, true)) {
+            throw new InvalidArgumentException('Escolha como devolver o valor: crédito na loja ou dinheiro.');
+        }
+        if ($refund === 'store_credit' && ! $order->contact_id) {
+            throw new InvalidArgumentException('Para gerar crédito na loja, a venda precisa ter um cliente. Use a devolução em dinheiro.');
+        }
+        if ($refund === 'cash' && ! $registerId) {
+            throw new InvalidArgumentException('Abra o caixa para devolver em dinheiro.');
+        }
+        if ($registerId && $this->openRegisterRow($registerId)->tenant_id !== $order->tenant_id) {
+            throw new InvalidArgumentException('Caixa não encontrado.');
+        }
+
+        // Soma as linhas repetidas do mesmo item antes de validar o saldo
+        $wanted = [];
+        foreach ($lines as $l) {
+            $itemId = (string) ($l['item_id'] ?? '');
+            $qty = round((float) ($l['quantity'] ?? 0), 3);
+            if ($itemId !== '' && $qty > 0) {
+                $wanted[$itemId] = round(($wanted[$itemId] ?? 0) + $qty, 3);
+            }
+        }
+        $id = Schema::newId();
+
+        // Tudo dentro da transação, com a venda travada: duas devoluções ao mesmo tempo não passam do que foi vendido
+        $total = DB::transaction(function () use ($id, $order, $wanted, $refund, $reason, $registerId, $viewer) {
+            DB::table('service_orders')->where('id', $order->id)->lockForUpdate()->first();
+            $items = DB::table('service_order_items')->where('service_order_id', $order->id)->get()->keyBy('id');
+            $returned = [];
+            foreach (DB::table('sale_returns')->where('service_order_id', $order->id)->pluck('items') as $json) {
+                foreach ($this->decode($json) as $r) {
+                    $returned[$r['item_id']] = ($returned[$r['item_id']] ?? 0) + (float) $r['quantity'];
+                }
+            }
+            // Valor de cada item já com o desconto do item e a parte proporcional do desconto da venda
+            $itemsTotal = (float) $items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price - (float) ($i->discount ?? 0));
+            $factor = $itemsTotal > 0 ? (float) $order->total_value / $itemsTotal : 0;
+            $out = [];
+            $total = 0.0;
+            foreach ($wanted as $itemId => $qty) {
+                $item = $items[$itemId] ?? null;
+                if (! $item) {
+                    continue;
+                }
+                $left = round((float) $item->quantity - ($returned[$item->id] ?? 0), 3);
+                if ($qty > $left + 0.0001) {
+                    throw new InvalidArgumentException('"'.$item->description.'": só restam '.rtrim(rtrim(number_format(max(0, $left), 3, ',', ''), '0'), ',').' para devolver.');
+                }
+                $returned[$item->id] = ($returned[$item->id] ?? 0) + $qty;
+                $unit = ((float) $item->quantity * (float) $item->unit_price - (float) ($item->discount ?? 0)) / max(0.001, (float) $item->quantity);
+                $value = round($qty * $unit * $factor, 2);
+                $total += $value;
+                $out[] = ['item_id' => $item->id, 'product_id' => $item->product_id, 'description' => $item->description, 'quantity' => $qty, 'value' => $value];
+            }
+            if (! $out) {
+                throw new InvalidArgumentException('Escolha os itens e as quantidades a devolver.');
+            }
+            $total = round($total, 2);
+
+            $now = $this->now();
+            DB::table('sale_returns')->insert([
+                'id' => $id, 'tenant_id' => $order->tenant_id, 'service_order_id' => $order->id,
+                'cash_register_id' => $registerId, 'contact_id' => $order->contact_id,
+                'items' => json_encode($out, JSON_UNESCAPED_UNICODE), 'total' => $total, 'refund_method' => $refund,
+                'reason' => $reason ?: null, 'created_by' => $viewer->id, 'created_at' => $now,
+            ]);
+            foreach ($out as $r) {
+                $tracked = $r['product_id'] && DB::table('products')->where('id', $r['product_id'])->value('product_type') !== 'service'
+                    && DB::table('stock_movements')->where('service_order_id', $order->id)->where('product_id', $r['product_id'])->exists();
+                if ($tracked) {
+                    $this->moveStock($order->tenant_id, $r['product_id'], $r['quantity'], 'return', $viewer, $order->id, $order->store_id, 'Devolução da venda Nº '.$order->order_number);
+                }
+            }
+            if ($refund === 'store_credit') {
+                DB::table('customer_credits')->insert([
+                    'id' => Schema::newId(), 'tenant_id' => $order->tenant_id, 'contact_id' => $order->contact_id, 'amount' => $total,
+                    'service_order_id' => $order->id, 'sale_return_id' => $id, 'description' => 'Devolução da venda Nº '.$order->order_number,
+                    'created_by' => $viewer->id, 'created_at' => $now,
+                ]);
+            } else {
+                DB::table('cash_movements')->insert([
+                    'id' => Schema::newId(), 'cash_register_id' => $registerId, 'type' => 'refund', 'amount' => $total,
+                    'reason' => 'Devolução da venda Nº '.$order->order_number, 'created_by' => $viewer->id, 'created_at' => $now,
+                ]);
+            }
+
+            return $total;
+        });
+        $out = $this->decode(DB::table('sale_returns')->where('id', $id)->value('items'));
+
+        $fiscal = $this->decode($order->fiscal_data);
+        $sale = $this->sale($order->id);
+        EventBus::emit($order->tenant_id, 'sale.returned', ['return_id' => $id, 'total' => $total, 'refund_method' => $refund, 'sale' => $sale]);
+
+        return [
+            'return' => ['items' => $out] + (array) DB::table('sale_returns')->find($id),
+            'sale' => $sale,
+            'credit_balance' => $order->contact_id ? $this->creditBalance($order->tenant_id, $order->contact_id) : 0,
+            // NFC-e autorizada: a devolução precisa de nota de devolução (NF-e) emitida pelo contador/emissor.
+            'needs_return_invoice' => ($fiscal['status'] ?? null) === 'autorizado',
+        ];
+    }
+
+    /** Saldo de crédito do cliente na loja (devoluções menos o que já usou). */
+    public function creditBalance(string $tenantId, string $contactId, ?string $ignoreOrderId = null): float
+    {
+        $q = DB::table('customer_credits')->where('tenant_id', $tenantId)->where('contact_id', $contactId);
+        if ($ignoreOrderId) {
+            $q->where(fn ($w) => $w->where('service_order_id', '!=', $ignoreOrderId)->orWhereNull('service_order_id')->orWhereNotNull('sale_return_id'));
+        }
+
+        return round((float) $q->sum('amount'), 2);
+    }
+
+    /** Última venda concluída do caixa, para reimprimir o comprovante. */
+    public function lastSale(string $registerId): ?array
+    {
+        $id = DB::table('service_orders')->where('cash_register_id', $registerId)->where('status', '!=', 'cancelled')
+            ->orderByDesc('created_at')->orderByDesc('order_number')->value('id');
+
+        return $id ? $this->sale($id) : null;
     }
 
     /** Entrada, saída ou ajuste de estoque feito pela tela de Produtos. */
@@ -475,6 +696,9 @@ class PdvService
         $o['fiscal_data'] = $this->decode($o['fiscal_data'] ?? null);
         $o['items'] = DB::table('service_order_items')->where('service_order_id', $id)->get()->map(fn ($r) => (array) $r)->all();
         $o['receivables'] = DB::table('accounts_receivable')->where('service_order_id', $id)->orderBy('installment_number')->get()->map(fn ($r) => (array) $r)->all();
+        $o['returns'] = DB::table('sale_returns')->where('service_order_id', $id)->orderBy('created_at')->get()
+            ->map(fn ($r) => ['items' => $this->decode($r->items)] + (array) $r)->all();
+        $o['returned_total'] = round((float) array_sum(array_column($o['returns'], 'total')), 2);
 
         return $o;
     }
@@ -503,6 +727,10 @@ class PdvService
             if ($price < 0) {
                 throw new InvalidArgumentException('Preço inválido.');
             }
+            $itemDiscount = round(max(0, (float) ($i['discount'] ?? 0)), 2);
+            if ($itemDiscount > round($qty * $price, 2)) {
+                throw new InvalidArgumentException('O desconto do item é maior que o valor dele.');
+            }
             $desc = trim((string) ($i['description'] ?? '')) ?: ($product->name ?? '');
             if ($desc === '') {
                 throw new InvalidArgumentException('Informe a descrição de cada item.');
@@ -512,6 +740,7 @@ class PdvService
                 'description' => mb_substr($desc, 0, 500),
                 'quantity' => $qty,
                 'unit_price' => $price,
+                'discount' => $itemDiscount,
                 'track_stock' => $product && ($product->product_type ?? 'product') !== 'service',
             ];
         }

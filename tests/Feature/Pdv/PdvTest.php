@@ -261,4 +261,113 @@ class PdvTest extends TestCase
         $today = $this->pdv->storesToday($this->tenant);
         $this->assertCount(2, $today);
     }
+
+    public function test_desconto_por_item_entra_no_total_e_na_nfce(): void
+    {
+        $sale = $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store, 'discount' => 2,
+            'items' => [['product_id' => $this->product, 'quantity' => 2, 'unit_price' => 15, 'discount' => 3]],
+            'payments' => [['method' => 'pix_manual', 'amount' => 25]],
+        ]);
+        $this->assertSame(25.0, (float) $sale['total_value']); // 30 - 3 do item - 2 da venda
+        $this->assertSame(3.0, (float) $sale['items'][0]['discount']);
+        $this->assertSame(27.0, (float) $sale['items'][0]['total']);
+
+        $order = DB::table('service_orders')->find($sale['id']);
+        $c = (object) ['ambiente' => 'homologacao', 'cnpj' => '12345678000190', 'inscricao_estadual' => '1', 'razao_social' => 'X', 'nome_fantasia' => 'X', 'endereco' => '{}', 'csc_id' => '1', 'csc_token' => 'x', 'serie_nfce' => 1, 'numero_nfce' => 1];
+        $payload = app(FiscalService::class)->payload($order, $c, null);
+        $this->assertSame(5.0, (float) $payload['items'][0]['valor_desconto']);
+
+        $semDesconto = $this->operator(['can_create_sale' => true, 'can_give_discount' => false, 'can_change_price' => true, 'can_change_payment' => true, 'can_cancel_sale' => false, 'can_view_reports' => false]);
+        $this->expectException(InvalidArgumentException::class);
+        $this->pdv->saveSale($semDesconto, ['tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $this->product, 'quantity' => 1, 'unit_price' => 15, 'discount' => 1]],
+            'payments' => [['method' => 'cash', 'amount' => 14]]]);
+    }
+
+    public function test_devolucao_parcial_gera_credito_e_troca_usa_o_credito(): void
+    {
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Ana', 'phone' => '5511900002222']);
+        $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 50);
+        $sale = $this->sale([['method' => 'credit_card', 'amount' => 40]], 3, 5, extra: ['contact_id' => $contact['id'], 'cash_register_id' => $reg['id']]);
+        $this->assertEquals(7, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $itemId = $sale['items'][0]['id'];
+
+        // devolve 1 de 3: valor proporcional ao desconto da venda (40/45 de 15)
+        $r = $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 1]], 'store_credit', 'Tamanho errado', $reg['id']);
+        $this->assertSame(13.33, (float) $r['return']['total']);
+        $this->assertSame(13.33, $r['credit_balance']);
+        $this->assertEquals(8, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
+        $this->assertSame(13.33, $r['sale']['returned_total']);
+        $this->assertFalse($r['needs_return_invoice']);
+
+        try {
+            $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 3]], 'store_credit', null, null);
+            $this->fail('não pode devolver mais do que sobrou');
+        } catch (InvalidArgumentException) {
+        }
+        try {
+            $this->pdv->cancelSale($this->admin, $sale['id'], 'x');
+            $this->fail('venda com devolução não pode ser cancelada');
+        } catch (InvalidArgumentException) {
+        }
+
+        // troca: nova venda paga com o crédito + dinheiro
+        $nova = $this->sale([['method' => 'store_credit', 'amount' => 13.33], ['method' => 'cash', 'amount' => 1.67]], 1, extra: ['contact_id' => $contact['id'], 'cash_register_id' => $reg['id']]);
+        $this->assertSame('paid', $nova['payment_status']);
+        $this->assertSame(0.0, $this->pdv->creditBalance($this->tenant, $contact['id']));
+        try {
+            $this->sale([['method' => 'store_credit', 'amount' => 15]], 1, extra: ['contact_id' => $contact['id']]);
+            $this->fail('sem saldo de crédito');
+        } catch (InvalidArgumentException) {
+        }
+        // cancelar a venda que usou o crédito devolve o crédito
+        $this->pdv->cancelSale($this->admin, $nova['id'], 'desistiu');
+        $this->assertSame(13.33, $this->pdv->creditBalance($this->tenant, $contact['id']));
+
+        // devolução em dinheiro sai da gaveta
+        $r2 = $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 1]], 'cash', null, $reg['id']);
+        $s = $this->pdv->summary($reg['id']);
+        $this->assertSame(13.33, $s['refunds_cash']);
+        $this->assertSame(2, $s['returns_count']);
+        $this->assertSame(round(50 - 13.33, 2), $s['expected_cash']);
+        $this->assertSame($sale['id'], $this->pdv->lastSale($reg['id'])['id']); // a venda cancelada não conta
+        $this->assertCount(2, $r2['sale']['returns']);
+    }
+
+    public function test_devolucao_soma_linhas_repetidas_do_mesmo_item(): void
+    {
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Bia', 'phone' => '5511900003333']);
+        $sale = $this->sale([['method' => 'credit_card', 'amount' => 30]], 2, extra: ['contact_id' => $contact['id']]);
+        $itemId = $sale['items'][0]['id'];
+        try {
+            $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 2], ['item_id' => $itemId, 'quantity' => 2]], 'store_credit', null, null);
+            $this->fail('linhas repetidas não podem passar do vendido');
+        } catch (InvalidArgumentException) {
+        }
+        $this->assertSame(0, DB::table('sale_returns')->where('service_order_id', $sale['id'])->count());
+
+        $r = $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 1], ['item_id' => $itemId, 'quantity' => 1]], 'store_credit', null, null);
+        $this->assertCount(1, $r['return']['items']);
+        $this->assertEquals(2, $r['return']['items'][0]['quantity']);
+        $this->assertSame(30.0, (float) $r['return']['total']);
+    }
+
+    public function test_fechamento_por_forma_de_pagamento_e_reabertura(): void
+    {
+        $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 20);
+        $this->sale([['method' => 'cash', 'amount' => 30]], 2, extra: ['cash_register_id' => $reg['id']]);
+        $this->sale([['method' => 'debit_card', 'amount' => 15]], 1, extra: ['cash_register_id' => $reg['id']]);
+        $s = $this->pdv->closeRegister($this->admin, $reg['id'], 0, null, ['cash' => 48, 'debit_card' => 15, 'nada' => 1]);
+        $this->assertEquals(['cash' => 48, 'debit_card' => 15], $s['counted_by_method']);
+        $this->assertEquals(-2, DB::table('cash_registers')->where('id', $reg['id'])->value('difference'));
+
+        $op = $this->operator(['can_create_sale' => true, 'can_give_discount' => true, 'can_change_price' => true, 'can_change_payment' => true, 'can_cancel_sale' => true, 'can_view_reports' => true]);
+        try {
+            $this->pdv->reopenRegister($op, $reg['id']);
+            $this->fail('operador não reabre caixa');
+        } catch (InvalidArgumentException) {
+        }
+        $this->assertSame('open', $this->pdv->reopenRegister($this->admin, $reg['id'])['register']['status']);
+    }
 }

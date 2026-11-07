@@ -15,7 +15,8 @@ use InvalidArgumentException;
 
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
- * save_sale, cancel_sale, adjust_stock, transfer_stock, save_store, delete_store, nfce_issue, nfce_refresh, nfce_cancel.
+ * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance,
+ * adjust_stock, transfer_stock, save_store, delete_store, nfce_issue, nfce_refresh, nfce_cancel.
  */
 class Pdv extends ServerFunction
 {
@@ -30,7 +31,12 @@ class Pdv extends ServerFunction
                 'permissions' => ['permissions' => $this->pdv->permissions($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'open_register' => ['register' => $this->pdv->openRegister($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['store_id'] ?? ''), (float) ($in['opening_balance'] ?? 0))],
                 'movement' => ['movement' => $this->pdv->movement($viewer, $this->register($viewer, $in), (string) ($in['type'] ?? ''), (float) ($in['amount'] ?? 0), (string) ($in['reason'] ?? ''))],
-                'close_register' => ['summary' => $this->pdv->closeRegister($viewer, $this->register($viewer, $in), (float) ($in['closing_balance'] ?? 0), $in['notes'] ?? null)],
+                'close_register' => ['summary' => $this->pdv->closeRegister($viewer, $this->register($viewer, $in), (float) ($in['closing_balance'] ?? 0), $in['notes'] ?? null, (array) ($in['counted_by_method'] ?? []))],
+                'reopen_register' => ['summary' => $this->pdv->reopenRegister($viewer, $this->register($viewer, $in))],
+                'last_sale' => ['sale' => $this->pdv->lastSale($this->register($viewer, $in))],
+                'get_sale' => ['sale' => $this->pdv->sale($this->order($viewer, $in))],
+                'return_sale' => $this->pdv->returnSale($viewer, $this->order($viewer, $in), (array) ($in['items'] ?? []), (string) ($in['refund'] ?? ''), $in['reason'] ?? null, $in['register_id'] ?? null),
+                'credit_balance' => ['balance' => $this->pdv->creditBalance($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'summary' => ['summary' => $this->pdv->summary($this->register($viewer, $in))],
                 'stores_today' => ['stores' => $this->pdv->storesToday($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'save_sale' => ['sale' => $this->pdv->saveSale($viewer, ['tenant_id' => $this->tenant($viewer, $in['tenant_id'] ?? null)] + $in)],
@@ -67,6 +73,16 @@ class Pdv extends ServerFunction
         }
 
         return (string) $in['register_id'];
+    }
+
+    private function contact(Viewer $viewer, array $in): string
+    {
+        $tenant = DB::table('contacts')->where('id', (string) ($in['contact_id'] ?? ''))->value('tenant_id');
+        if (! $tenant || ! $viewer->canAccessTenant($tenant)) {
+            $this->fail('Cliente não encontrado.', 404);
+        }
+
+        return (string) $in['contact_id'];
     }
 
     private function order(Viewer $viewer, array $in): string

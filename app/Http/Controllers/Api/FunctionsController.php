@@ -38,6 +38,7 @@ class FunctionsController extends Controller
         'public-plans' => Functions\PublicPlans::class,
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,
+        'waba-costs' => Functions\WabaCosts::class,
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,

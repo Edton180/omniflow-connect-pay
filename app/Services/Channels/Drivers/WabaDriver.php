@@ -286,6 +286,34 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         return $this->call(fn () => $this->http()->withToken($token)->delete(self::GRAPH."/{$id}/message_templates?name=".rawurlencode($name)));
     }
 
+    /**
+     * Custo real informado pela Meta (pricing_analytics, substitui conversation_analytics desde
+     * 01/11/2026): volume e valor por categoria, por dia, no período [início, fim) em Unix.
+     *
+     * @return list<array{category: string, phone: ?string, volume: int, cost: float, start: int}>
+     */
+    public function pricingAnalytics(array $channel, int $start, int $end): array
+    {
+        [$id, $token] = $this->waba($channel);
+        $field = 'pricing_analytics.start('.$start.').end('.$end.').granularity(DAILY).dimensions(["PRICING_CATEGORY","PHONE"])';
+        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}", ['fields' => $field]));
+
+        $rows = [];
+        foreach ((array) ($res['pricing_analytics']['data'] ?? []) as $block) {
+            foreach ((array) ($block['data_points'] ?? []) as $p) {
+                $rows[] = [
+                    'category' => strtolower((string) ($p['pricing_category'] ?? 'unknown')),
+                    'phone' => isset($p['phone_number']) ? (string) $p['phone_number'] : (isset($p['phone']) ? (string) $p['phone'] : null),
+                    'volume' => (int) ($p['volume'] ?? 0),
+                    'cost' => (float) ($p['cost'] ?? 0),
+                    'start' => (int) ($p['start'] ?? 0),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
     // ------------------------------------------------------------- webhook
 
     public function verifyWebhook(Request $request, array $channel): ?Response

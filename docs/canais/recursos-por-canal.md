@@ -67,7 +67,8 @@ administradores da empresa e são registradas na **Auditoria** (`channel.*`).
 - **WhatsApp Flows.** Envio de um Flow publicado no Gerenciador do WhatsApp com `sendRich`
   (`type: flow`, `flow.id`, `flow.cta`, `flow.screen`). A resposta do cliente chega como texto no atendimento
   (um campo por linha).
-- O relatório de custo por número e a criação de Flows dentro do OmniFlow ficam para a próxima etapa.
+- **Custos por número:** tela própria, veja [custos-whatsapp-oficial.md](custos-whatsapp-oficial.md).
+  A criação de Flows dentro do OmniFlow fica para a próxima etapa.
 
 ## O que as APIs oferecem e fica de fora
 

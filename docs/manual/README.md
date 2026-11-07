@@ -186,6 +186,45 @@ total de cada coluna.
 venda com leitor de código de barras, pagamento dividido e comprovante (não fiscal), além das ordens de
 serviço.
 
+**Tela de venda.** À esquerda fica a busca (descrição, SKU ou código de barras; o leitor também funciona) e o
+**item em foco**, onde você confere preço, quantidade e desconto (em R$ ou %) antes de clicar em **Adicionar
+(Enter)**. Marque a estrela para o produto ir aos **Favoritos**, que entram na venda com um clique. À direita
+ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédito de devolução do cliente.
+
+| Tela de venda | Finalizar venda |
+|---|---|
+| ![Tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png) | ![Finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png) |
+
+**Finalizar (F2)** abre o resumo com as formas de pagamento. Em **Ao fechar a venda** marque **Imprimir
+comprovante** e **Gerar NFC-e**; a **forma de pagamento padrão** entra sozinha. **Fechar venda (F2)** grava.
+
+**Ao finalizar a venda (F2)** abre a tela **Venda finalizada**, com o total e o troco. Dali você imprime o
+**comprovante não fiscal** (bobina de 80 mm), o **recibo com assinatura** ou, com a emissão fiscal ativa em
+**Configurações › Fiscal**, emite a **NFC-e** e imprime o **DANFE**. **Nova venda** já abre a próxima venda.
+Com **Imprimir comprovante** marcado ao fechar a venda, o comprovante abre sozinho a cada venda.
+
+| Venda finalizada | Comprovante impresso |
+|---|---|
+| ![Venda finalizada](../screenshots/barra-lateral/pdv-venda-finalizada.png) | ![Comprovante](../screenshots/barra-lateral/pdv-comprovante.png) |
+
+**Devolução e troca** (menu **Ações** ou botão **Devolução** dentro da venda): busque a venda pelo número,
+escolha os itens e as quantidades e como devolver o valor: **crédito na loja** (para a troca; use a forma
+**Crédito de devolução** na venda nova) ou **dinheiro do caixa**. O estoque volta sozinho. Se a venda tinha
+NFC-e, emita a nota de devolução no seu emissor.
+
+**Ações do caixa:** sangria, suprimento, reimprimir a última venda, devolução e troca, imprimir parcial,
+histórico e fechar caixa. No **fechamento**, informe o valor conferido de cada forma (gaveta, cartões, Pix);
+o sistema mostra a diferença e imprime o relatório. No **Histórico**, imprima o relatório de qualquer caixa e,
+como administrador, **reabra** um caixa para corrigir lançamentos.
+
+| Ações do caixa | Devolução e troca |
+|---|---|
+| ![Ações do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png) | ![Devolução e troca](../screenshots/barra-lateral/pdv-devolucao-troca.png) |
+
+| Fechamento por forma de pagamento | Relatório do caixa |
+|---|---|
+| ![Fechamento](../screenshots/barra-lateral/pdv-fechamento-caixa.png) | ![Relatório](../screenshots/barra-lateral/pdv-relatorio-caixa.png) |
+
 ### Contas a receber
 
 ![Contas a receber](../screenshots/barra-lateral/contas-a-receber.png)
