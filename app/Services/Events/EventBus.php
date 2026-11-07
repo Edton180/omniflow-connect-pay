@@ -30,6 +30,7 @@ class EventBus
         'ticket.transferred' => 'queue_transfer',
         'task.created' => null,
         'sale.completed' => null,
+        'sale.returned' => null,
     ];
 
     /** Agenda o envio só quando a empresa tem algum destino ativo. */

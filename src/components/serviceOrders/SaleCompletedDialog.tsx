@@ -6,16 +6,10 @@
  */
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, FileText, Plus, Printer, Receipt } from "lucide-react";
 import { ReceiptPrinter } from "./ReceiptPrinter";
 import { FiscalPanel } from "./FiscalPanel";
-
-const AUTO_KEY = "omniflow_pdv_auto_receipt";
-
-const readAuto = () => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } };
-const writeAuto = (v: boolean) => { try { localStorage.setItem(AUTO_KEY, v ? "1" : "0"); } catch { /* sem armazenamento local */ } };
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -27,19 +21,24 @@ interface Props {
   onClose: () => void;
   onNewSale: () => void;
   onFiscalChange?: () => void;
+  /** Abre o comprovante não fiscal sozinho (marcado em "Ao fechar a venda"). */
+  autoPrint?: boolean;
+  /** Emite a NFC-e sozinha logo que a tela abre. */
+  autoNfce?: boolean;
 }
 
-export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClose, onNewSale, onFiscalChange }: Props) {
+export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClose, onNewSale, onFiscalChange, autoPrint, autoNfce }: Props) {
   const [order, setOrder] = useState<any>(null);
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom" | null>(null);
-  const [auto, setAuto] = useState(readAuto);
 
   useEffect(() => {
     if (!sale) { setOrder(null); setReceiptType(null); return; }
     setOrder({ ...sale, contacts: contact?.name ? { name: contact.name } : sale.contacts });
-    // Impressão automática do comprovante, quando o operador deixou marcado.
-    if (readAuto()) setReceiptType("cupom");
-  }, [sale, contact]);
+    // Impressão automática do comprovante, quando o operador deixou marcado ao fechar a venda.
+    // Com a NFC-e automática também marcada, o comprovante abre depois que a emissão termina.
+    const willAutoIssue = autoNfce && [true, 1, "1", "true"].includes(fiscalConfig?.is_active) && ["completed", "delivered"].includes(sale.status);
+    if (autoPrint && !willAutoIssue) setReceiptType("cupom");
+  }, [sale, contact, autoPrint, autoNfce, fiscalConfig?.is_active]);
 
   if (!sale || !order) return null;
 
@@ -47,8 +46,8 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
     ...i, quantity: Number(i.quantity) || 0, unit_price: Number(i.unit_price) || 0,
   }));
   const payments = (Array.isArray(order.payment_details) ? order.payment_details : []).map((p: any) => ({ ...p, amount: Number(p.amount) || 0 }));
-  const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unit_price, 0);
-  const total = Math.max(0, subtotal - (Number(order.discount_value) || 0));
+  const subtotal = items.reduce((s: number, i: any) => s + Math.max(0, i.quantity * i.unit_price - (Number(i.discount) || 0)), 0);
+  const total = order.total_value != null && order.total_value !== "" ? Number(order.total_value) || 0 : Math.max(0, subtotal - (Number(order.discount_value) || 0));
   const paid = payments.reduce((s: number, p: any) => s + p.amount, 0);
   const savedChange = payments.reduce((s: number, p: any) => s + (Number(p.change) || 0), 0);
   const change = savedChange > 0 ? savedChange : payments.some((p: any) => p.method === "cash") ? Math.max(0, paid - total) : 0;
@@ -91,6 +90,8 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
           {!isOpenOs && (fiscalActive ? (
             <FiscalPanel
               large
+              autoIssue={!!autoNfce}
+              onAutoIssueDone={() => { if (autoPrint) setReceiptType("cupom"); }}
               order={order}
               defaultDocument={contact?.cpf_cnpj || ""}
               onChange={(fiscal) => { setOrder((o: any) => ({ ...o, fiscal_data: fiscal })); onFiscalChange?.(); }}
@@ -101,11 +102,6 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
               Cupom fiscal (NFC-e) desativado. Para emitir, ative a emissão fiscal em Configurações › Fiscal.
             </p>
           ))}
-
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Checkbox checked={auto} onCheckedChange={(v) => { setAuto(!!v); writeAuto(!!v); }} />
-            Abrir o comprovante não fiscal automaticamente ao finalizar
-          </label>
 
           <div className="grid grid-cols-2 gap-2">
             <Button variant="ghost" onClick={onClose}>Fechar</Button>

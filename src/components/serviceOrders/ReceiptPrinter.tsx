@@ -75,7 +75,9 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
     setTimeout(() => { win.print(); win.close(); }, 300);
   };
 
-  const total = items.reduce((s: number, i: any) => s + (i.quantity * i.unit_price), 0);
+  // Valor do item já sem o desconto dado no próprio item
+  const net = (i: any) => Math.max(0, Number(i.quantity) * Number(i.unit_price) - (Number(i.discount) || 0));
+  const total = items.reduce((s: number, i: any) => s + net(i), 0);
   const discountValue = Number(order?.discount_value) || 0;
   const finalTotal = Math.max(0, total - discountValue);
   const orderPayments = payments.length > 0 ? payments : (Array.isArray(order?.payment_details) ? order.payment_details : []);
@@ -135,7 +137,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
                       <td style={{ maxWidth: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</td>
                       <td className="right">{item.quantity}</td>
                       <td className="right">{Number(item.unit_price).toFixed(2)}</td>
-                      <td className="right">{(item.quantity * item.unit_price).toFixed(2)}</td>
+                      <td className="right">{net(item).toFixed(2)}{Number(item.discount) > 0 && <><br /><span className="tiny">desc. -{Number(item.discount).toFixed(2)}</span></>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -214,7 +216,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
                       <td style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</td>
                       <td className="right">{item.quantity}</td>
                       <td className="right">{Number(item.unit_price).toFixed(2)}</td>
-                      <td className="right">{(item.quantity * item.unit_price).toFixed(2)}</td>
+                      <td className="right">{net(item).toFixed(2)}{Number(item.discount) > 0 && <><br /><span className="tiny">desc. -{Number(item.discount).toFixed(2)}</span></>}</td>
                     </tr>
                   ))}
                 </tbody>
