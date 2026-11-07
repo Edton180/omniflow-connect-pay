@@ -202,6 +202,7 @@ export const vi = {
     globalAI: 'Cấu hình AI toàn cầu',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Thanh toán',
     proofs: 'Bằng chứng',

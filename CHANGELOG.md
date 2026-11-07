@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.7.0] - 2026-11-07
+
+### Adicionado
+- **Saúde do sistema** (Sistema › Saúde do sistema): disco, inodes, memória, CPU, banco (maiores tabelas),
+  fila e espaço das mídias, logs e backups. O painel inicial do super admin ganhou um atalho que fica
+  vermelho quando há problema.
+- **Retenção dos dados** por prazo (0 = guardar para sempre, o padrão): mídias das conversas (a mensagem fica,
+  com o aviso "Mídia expirada pela política de retenção"), mensagens de atendimentos fechados, registros de
+  webhooks e falhas da fila. Prazos por plano e por empresa. Roda todo dia às 03:30 (`data:prune`) em lotes,
+  sem travar o sistema.
+- **Guardião** a cada 5 minutos (`system:guardian`): alerta e limpeza de emergência de logs quando o disco
+  enche, sem nunca apagar conversas, contatos, canais ou sessões.
+- **Afinação para o hardware**: PHP-FPM, banco e workers da fila ajustados à memória e aos núcleos
+  (`scripts/otimizar-hardware.sh`, pelo agente do servidor), também sozinha depois de um upgrade da VPS.
+- Índices para a limpeza não varrer tabelas inteiras. Guia em `docs/sistema/saude-e-retencao.md`.
+
 ## [12.6.0] - 2026-11-07
 
 ### Adicionado

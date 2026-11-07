@@ -202,6 +202,7 @@ export const sv = {
     globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Betalningar',
     proofs: 'Bevis',

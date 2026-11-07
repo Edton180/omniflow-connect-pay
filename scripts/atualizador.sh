@@ -6,6 +6,7 @@
 #   sistema    sudo bash instalar.sh --atualizar   (backup, código novo, migrações, reinício)
 #   evolution  sudo bash scripts/evolution-go.sh update [--source oficial]
 #   whatsapp_bob  sudo bash scripts/whatsapp-bob.sh atualizar
+#   hardware   sudo bash scripts/otimizar-hardware.sh --pendente   (afinação pedida em Saúde do sistema)
 # e informa o resultado ao painel.
 #
 # Roda pelo cron do root a cada minuto (instalado pelo instalar.sh):
@@ -41,6 +42,11 @@ fi
 
 exec 9>"${LOCKDIR}/omniflow-atualizador.lock"
 flock -n 9 || exit 0
+
+# Afinação do hardware pedida pelo painel (Saúde do sistema) ou pelo guardião após upgrade da VPS
+if [[ "$(id -u)" == "0" ]]; then
+  bash "${ROOT}/scripts/otimizar-hardware.sh" --pendente >>"${LOGDIR}/omniflow-hardware.log" 2>&1 || true
+fi
 
 REQ="$(run_artisan omniflow:atualizacao --pendente 2>/dev/null | grep '^{' | tail -n 1 || true)"
 [[ -n "$REQ" ]] || exit 0

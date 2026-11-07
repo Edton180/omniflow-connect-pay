@@ -202,6 +202,7 @@ export const nl = {
     globalAI: 'Globale AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Betalingen',
     proofs: 'Bewijsstukken',

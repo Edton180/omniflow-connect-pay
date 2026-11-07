@@ -31,6 +31,16 @@ class Settings
         'default_language' => ['string', 'pt-BR'],
         'auto_detect_language' => ['bool', false],
         'available_languages' => ['array', []],
+        // Governança de dados (Super Admin › Saúde do sistema). 0 = guardar para sempre.
+        'retention_media_days' => ['int', 0],          // mídias das conversas (o texto da mensagem fica)
+        'retention_messages_days' => ['int', 0],       // mensagens de atendimentos fechados
+        'retention_webhook_logs_days' => ['int', 30],
+        'retention_failed_jobs_days' => ['int', 15],
+        'retention_overrides' => ['array_assoc', []],  // {"plans": {id: {...}}, "tenants": {id: {...}}}
+        // Guardião: alerta e modo de emergência pelo uso do disco (porcentagem)
+        'guardian_alert_percent' => ['int', 80],
+        'guardian_emergency_percent' => ['int', 90],
+        'hardware_auto_tune' => ['bool', true],
     ];
 
     private const CACHE = 'omniflow.system_settings';
@@ -81,6 +91,7 @@ class Settings
             'bool' => is_bool($v) ? $v : (is_null($v) ? $default : filter_var($v, FILTER_VALIDATE_BOOLEAN)),
             'int' => is_numeric($v) ? max(0, min(43200, (int) $v)) : $default,
             'array' => is_array($v) ? array_values($v) : $default,
+            'array_assoc' => is_array($v) ? $v : $default,
             default => is_scalar($v) ? mb_substr(trim((string) $v), 0, 500) : $default,
         };
     }

@@ -262,6 +262,7 @@ export const ja = {
     globalAI: 'グローバルAI設定',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: '支払い',
     proofs: '証明',

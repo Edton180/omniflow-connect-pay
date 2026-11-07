@@ -38,6 +38,7 @@ export const SuperAdminDashboard = () => {
     edgeFunctions: 'checking' as 'ok' | 'error' | 'checking',
     storage: 'checking' as 'ok' | 'error' | 'checking',
   });
+  const [guardian, setGuardian] = useState<{ level: string; message: string } | null>(null);
   const [revenueTrend, setRevenueTrend] = useState<any[]>([]);
   const [ticketsTrend, setTicketsTrend] = useState<any[]>([]);
   const [channelDist, setChannelDist] = useState<any[]>([]);
@@ -77,6 +78,7 @@ export const SuperAdminDashboard = () => {
     const { data, error } = await db.functions.invoke('system-health');
     const pick = (key: string) => (error || !data?.[key] ? 'error' : data[key] === 'ok' ? 'ok' : 'error') as 'ok' | 'error';
     setHealthStatus(prev => ({ ...prev, database: pick('database'), edgeFunctions: pick('queue'), storage: pick('storage') }));
+    setGuardian(data?.guardian ?? null);
   };
 
 
@@ -132,6 +134,10 @@ export const SuperAdminDashboard = () => {
               <span>{h.label}</span>
             </div>
           ))}
+          <button type="button" onClick={() => navigate('/admin/saude')} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs ${guardian && guardian.level !== 'ok' ? 'border-destructive text-destructive' : 'bg-card'}`} title={guardian?.message || 'Saúde do sistema'}>
+            <HardDrive className="h-3 w-3" />
+            <span>{guardian && guardian.level !== 'ok' ? guardian.message : 'Saúde do sistema'}</span>
+          </button>
         </div>
 
         {/* Main KPIs */}

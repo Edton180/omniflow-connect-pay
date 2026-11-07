@@ -202,6 +202,7 @@ export const tr = {
     globalAI: 'Global AI Ayarları',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Ödemeler',
     proofs: 'Kanıtlar',

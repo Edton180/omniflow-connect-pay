@@ -196,6 +196,7 @@ export const ko = {
     globalAI: '글로벌 AI 설정',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: '결제',
     proofs: '증빙',

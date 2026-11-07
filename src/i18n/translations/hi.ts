@@ -202,6 +202,7 @@ export const hi = {
     globalAI: 'वैश्विक AI कॉन्फ़िग',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'भुगतान',
     proofs: 'प्रमाण',

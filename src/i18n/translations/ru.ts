@@ -196,6 +196,7 @@ export const ru = {
     globalAI: 'Глобальная конфиг ИИ',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'System health',
     domains: 'Domains & SSL',
     payments: 'Платежи',
     proofs: 'Подтверждения',

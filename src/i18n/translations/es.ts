@@ -306,6 +306,7 @@ export const es = {
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
+    systemHealth: 'Salud del sistema',
     domains: 'Dominios y SSL',
     payments: 'Pagos',
     proofs: 'Comprobantes',
