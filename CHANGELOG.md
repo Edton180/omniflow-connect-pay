@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.6.0] - 2026-11-07
+## [12.7.0] - 2026-11-07
 
 ### Alterado
 - **Atendimentos, Tickets e Kanban numa só tela**: o Kanban de atendimento e a lista de tickets foram unidos
@@ -26,6 +26,33 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O Kanban abria o ticket num endereço inexistente (`/ticket/...`) e caía na página não encontrada.
 - Ao reabrir um ticket fechado, o horário de fechamento antigo é limpo.
 - O ticket aberto a partir de Contatos ficava preso: a cada atualização da lista o chat voltava para ele.
+
+## [12.6.0] - 2026-11-07
+
+### Adicionado
+- **API WhatsApp BOB integrada ao OmniFlow**, como a Evolution Go: canal próprio (**WhatsApp (API WhatsApp
+  BOB)**), menu **Sistema › API WhatsApp BOB** com saúde, licença, canais e aviso de que ela é baseada na
+  Evolution Go, e QR Code/código de pareamento iguais aos da Evolution Go. Os dois motores funcionam lado a
+  lado; cada canal recebe os webhooks pelo seu endereço.
+- **Instalação e atualização da BOB** com `sudo bash scripts/whatsapp-bob.sh instalar|atualizar`: compila
+  direto do repositório da BOB, com backup antes, só o que mudou recompilado e volta automática se a versão
+  nova não subir. O botão **Atualizar** (no menu da BOB e em **Atualização**) só libera quando há commit novo
+  e mostra os commits que vão entrar. As sessões dos números são mantidas.
+- Guia em `docs/whatsapp-bob/README.md`.
+
+## [12.5.3] - 2026-11-02
+
+### Alterado
+- **Endereço da Evolution Go automático em todos os modos de instalação.** O instalador grava
+  `EVOLUTION_GO_PUBLIC_URL`: `https://evolution.seudominio` com domínio, `http://IP:4000` na VPS sem domínio
+  e `http://localhost:4000` no computador (Linux e Windows). **Domínios e SSL** mostra o endereço atual com
+  link para o Manager e já vem com o subdomínio sugerido (`evolution.seudominio`) preenchido. Ao salvar o
+  domínio do sistema sem informar o da Evolution Go, o sugerido é usado; se o DNS dele ainda não existir, o
+  domínio do sistema é aplicado do mesmo jeito e o aviso explica o que falta.
+- **Atualização incremental da Evolution Go**, como a do sistema: o painel compara o código instalado com o
+  do seu projeto e com o do projeto oficial, lista os commits e arquivos que mudaram e só libera o botão
+  quando há novidade. A compilação guarda módulos e pacotes em cache no servidor: só o que mudou é baixado
+  e recompilado. A versão atual continua no ar durante a troca e volta sozinha se a nova falhar.
 
 ## [12.5.2] - 2026-11-02
 

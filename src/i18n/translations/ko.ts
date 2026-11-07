@@ -195,6 +195,7 @@ export const ko = {
     allCRM: '모든 CRM 리드',
     globalAI: '글로벌 AI 설정',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: '결제',
     proofs: '증빙',

@@ -264,6 +264,7 @@ $casa = $env:USERPROFILE
 if (-not $casa) { $casa = $HOME }
 $cred = Join-Path $casa 'omniflow-credenciais.txt'
 $evoUrl = "http://localhost:$(if (Env-Ler $EvoEnv 'EVOLUTION_GO_PORT') { Env-Ler $EvoEnv 'EVOLUTION_GO_PORT' } else { '4000' })"
+Env-Gravar $OmniEnv 'EVOLUTION_GO_PUBLIC_URL' $evoUrl
 if ($criado) {
     $txt = @(
         "OmniFlow - instalado em $(Get-Date -Format 'dd/MM/yyyy HH:mm') (Docker Desktop)",

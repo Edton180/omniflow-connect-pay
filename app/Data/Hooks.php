@@ -242,8 +242,8 @@ class Hooks
             if ($table === 'tickets' && ! empty($old['assigned_to'])) {
                 self::adjustTicketCount($old['assigned_to'], -1);
             }
-            if ($table === 'channels' && ($old['type'] ?? null) === 'evolution_go') {
-                app(EvolutionGoService::class)->onChannelDeleted(self::decode('channels', $old));
+            if ($table === 'channels' && in_array($old['type'] ?? null, ['evolution_go', 'whatsapp_bob'], true)) {
+                EvolutionGoService::forChannel($old)->onChannelDeleted(self::decode('channels', $old));
             }
         });
         self::audit($table, 'DELETE', $old, null, $viewer);

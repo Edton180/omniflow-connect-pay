@@ -27,7 +27,14 @@ type Status = {
   changes: { status: string | null; ahead_by: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   evolution?: {
     enabled: boolean; installed: string | null; source: string; installed_commit: string | null; repo_version: string | null;
-    official: { short: string; message: string; date: string | null; url: string | null } | null;
+    official: { sha?: string; short: string; message: string; date: string | null; url: string | null } | null;
+    repo_update?: boolean; official_update?: boolean;
+    official_changes?: { ahead_by: number; files: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
+  };
+  whatsapp_bob?: {
+    enabled: boolean; online: boolean; repo: string; branch: string; version: string | null; installed_commit: string | null;
+    latest: { short: string; message: string; date: string | null; url: string | null } | null; update: boolean;
+    changes: { ahead_by: number; files: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   };
   pending_migrations: string[]; error: string | null;
   progress: { state: "running" | "done" | "error"; percent: number; message: string; at: string } | null;
@@ -38,7 +45,7 @@ type Status = {
 export type AgentStatus = {
   agent_online: boolean;
   agent_install: string;
-  job: { state: "pending" | "running" | "done" | "error"; target: "sistema" | "evolution" | null; message: string; updated_at: string } | null;
+  job: { state: "pending" | "running" | "done" | "error"; target: "sistema" | "evolution" | "whatsapp_bob" | null; message: string; updated_at: string } | null;
 };
 
 const TYPE: Record<string, string> = { docker: "Docker", git: "VPS (git)", pacote: "Pacote (cPanel, hospedagem, Windows)" };
@@ -62,7 +69,9 @@ export default function SystemUpdate() {
   const job = s?.agent?.job?.target === "sistema" ? s.agent.job : null;
   const evoJob = s?.agent?.job?.target === "evolution" ? s.agent.job : null;
   const evoRunning = evoJob?.state === "pending" || evoJob?.state === "running";
-  const running = s?.progress?.state === "running" || job?.state === "pending" || job?.state === "running" || evoRunning;
+  const bobJob = s?.agent?.job?.target === "whatsapp_bob" ? s.agent.job : null;
+  const bobRunning = bobJob?.state === "pending" || bobJob?.state === "running";
+  const running = s?.progress?.state === "running" || job?.state === "pending" || job?.state === "running" || evoRunning || bobRunning;
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => load(), 2500);
@@ -88,7 +97,17 @@ export default function SystemUpdate() {
     load();
   };
 
+  const updateBob = async () => {
+    setBusy(true);
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob" } });
+    setBusy(false);
+    if (error || data?.success === false) return toast.error(error?.message || data?.error);
+    toast.success("Atualização da API WhatsApp BOB pedida. Os números continuam conectados.");
+    load();
+  };
+
   const p = s?.progress;
+  const bob = s?.whatsapp_bob;
   const evo = s?.evolution;
 
   return (
@@ -192,7 +211,8 @@ export default function SystemUpdate() {
                     <div className="rounded-md border p-3 space-y-2">
                       <p className="text-sm font-medium">Pelo seu projeto</p>
                       <p className="text-xs text-muted-foreground">Usa a Evolution Go definida no seu repositório ({s.repo}): {evo.repo_version || "—"}.</p>
-                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running}>
+                      <Badge variant={evo.repo_update ? "default" : "secondary"}>{evo.repo_update ? `Nova: ${evo.repo_version}` : "Em dia com o seu projeto"}</Badge>
+                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar pelo meu projeto
                       </Button>
                     </div>
@@ -201,7 +221,18 @@ export default function SystemUpdate() {
                       <p className="text-xs text-muted-foreground">
                         Último código do GitHub da Evolution Foundation{evo.official ? `: ${evo.official.short}, ${quando(evo.official.date)} (${evo.official.message})` : ""}. Compila no servidor (alguns minutos) com a versão atual no ar.
                       </p>
-                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running}>
+                      <Badge variant={evo.official_update ? "default" : "secondary"}>
+                        {evo.official_update ? (evo.official_changes ? `${evo.official_changes.ahead_by} mudança(s), ${evo.official_changes.files} arquivo(s)` : "Há código novo") : "Em dia com o oficial"}
+                      </Badge>
+                      {evo.official_changes && evo.official_changes.commits.length > 0 && (
+                        <ul className="max-h-40 overflow-y-auto space-y-1 text-xs">
+                          {evo.official_changes.commits.map((c) => (
+                            <li key={c.short} className="flex gap-2"><code className="font-mono text-muted-foreground">{c.short}</code><span>{c.message}</span></li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="text-xs text-muted-foreground">Só o que mudou é recompilado: as dependências e as partes sem mudança ficam guardadas no servidor.</p>
+                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running || (evo.source === "oficial" && !evo.official_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar pelo oficial
                       </Button>
                     </div>
@@ -214,6 +245,43 @@ export default function SystemUpdate() {
                     </Alert>
                   )}
                   <p className="text-xs text-muted-foreground">Se a versão nova não subir, a anterior volta sozinha. No servidor: <code className="font-mono">sudo bash scripts/evolution-go.sh update --source omniflow|oficial</code></p>
+                </CardContent>
+              </Card>
+            )}
+
+            {bob?.enabled && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Smartphone className="h-5 w-5" />Atualizar só a API WhatsApp BOB</CardTitle>
+                  <CardDescription>
+                    Instalada: {bob.version || "—"}{bob.installed_commit ? ` (código ${bob.installed_commit})` : ""}. Puxa o último código do repositório {bob.repo} ({bob.branch}).
+                    As sessões dos números ficam guardadas.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Badge variant={bob.update ? "default" : "secondary"}>
+                    {bob.update ? (bob.changes ? `${bob.changes.ahead_by} mudança(s), ${bob.changes.files} arquivo(s)` : "Há código novo") : "Em dia com o repositório da BOB"}
+                  </Badge>
+                  {bob.changes && bob.changes.commits.length > 0 && (
+                    <ul className="max-h-40 overflow-y-auto space-y-1 text-xs">
+                      {bob.changes.commits.map((c) => (
+                        <li key={c.short} className="flex gap-2"><code className="font-mono text-muted-foreground">{c.short}</code><span>{c.message}</span></li>
+                      ))}
+                    </ul>
+                  )}
+                  <div>
+                    <Button size="sm" onClick={updateBob} disabled={busy || running || !bob.update}>
+                      {bobRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar a API WhatsApp BOB
+                    </Button>
+                  </div>
+                  {bobJob && (
+                    <Alert variant={bobJob.state === "error" ? "destructive" : "default"}>
+                      {bobJob.state === "done" ? <CheckCircle2 className="h-4 w-4" /> : bobJob.state === "error" ? <XCircle className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+                      <AlertTitle>{bobJob.state === "done" ? "API WhatsApp BOB atualizada" : bobJob.state === "error" ? "A atualização da BOB falhou" : "Atualizando a API WhatsApp BOB…"}</AlertTitle>
+                      <AlertDescription>{bobJob.message}</AlertDescription>
+                    </Alert>
+                  )}
+                  <p className="text-xs text-muted-foreground">Se a versão nova não subir, a anterior volta sozinha. No servidor: <code className="font-mono">sudo bash scripts/whatsapp-bob.sh atualizar</code></p>
                 </CardContent>
               </Card>
             )}

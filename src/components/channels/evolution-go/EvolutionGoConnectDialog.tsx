@@ -15,11 +15,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, KeyRound, Loader2, LogOut, PlugZap, QrCode, RefreshCw, Send, Smartphone, Trash2, Unplug, Webhook } from "lucide-react";
-import { connectionLabel, evolutionGo, type EvolutionGoChannel } from "./evolutionGo";
+import { connectionLabel, engineFor, type EvolutionGoChannel } from "./evolutionGo";
 
 type Props = {
   channelId: string | null;
   channelName?: string;
+  /** evolution_go (padrão) ou whatsapp_bob: mesma tela, servidor diferente */
+  channelType?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChanged?: () => void;
@@ -32,8 +34,10 @@ const toneClass: Record<string, string> = {
   error: "bg-destructive text-destructive-foreground",
 };
 
-export const EvolutionGoConnectDialog = ({ channelId, channelName, open, onOpenChange, onChanged }: Props) => {
+export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, open, onOpenChange, onChanged }: Props) => {
   const { toast } = useToast();
+  const evolutionGo = engineFor(channelType);
+  const engineName = channelType === "whatsapp_bob" ? "API WhatsApp BOB" : "Evolution Go";
   const [channel, setChannel] = useState<EvolutionGoChannel | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [passkey, setPasskey] = useState<{ stage: string; open_url: string; code: string } | null>(null);
@@ -54,7 +58,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, open, onOpenC
     (e: unknown) => {
       const message = e instanceof Error ? e.message : String(e);
       setError(message);
-      toast({ title: "Evolution Go", description: message, variant: "destructive" });
+      toast({ title: engineName, description: message, variant: "destructive" });
     },
     [toast],
   );
@@ -179,7 +183,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, open, onOpenC
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Smartphone className="h-5 w-5 text-emerald-600" />
-            {channelName || channel?.name || "WhatsApp"} · Evolution Go
+            {channelName || channel?.name || "WhatsApp"} · {engineName}
           </DialogTitle>
           <DialogDescription>Conecte o número de WhatsApp da empresa a este canal.</DialogDescription>
         </DialogHeader>
@@ -321,7 +325,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, open, onOpenC
             className="col-span-2 text-destructive"
             disabled={!!busy || !channel?.config?.instance_id}
             onClick={() => {
-              if (confirm("Apagar a instância na Evolution Go? O canal continua, mas será preciso conectar de novo.")) {
+              if (confirm(`Apagar a instância na ${engineName}? O canal continua, mas será preciso conectar de novo.`)) {
                 act("delete", () => evolutionGo.deleteInstance(channelId!), "Instância apagada");
               }
             }}

@@ -5,6 +5,7 @@
 # Aplica as atualizações pedidas no painel (Super Admin › Atualização e › Evolution Go):
 #   sistema    sudo bash instalar.sh --atualizar   (backup, código novo, migrações, reinício)
 #   evolution  sudo bash scripts/evolution-go.sh update [--source oficial]
+#   whatsapp_bob  sudo bash scripts/whatsapp-bob.sh atualizar
 # e informa o resultado ao painel.
 #
 # Roda pelo cron do root a cada minuto (instalado pelo instalar.sh):
@@ -60,6 +61,14 @@ case "$TARGET" in
       report "done" "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION) ($([[ "$SOURCE" == "oficial" ]] && echo 'último código oficial' || echo 'pelo seu projeto')). Os números continuam conectados."
     else
       report error "A atualização da Evolution Go falhou e a versão anterior continua no ar. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+      exit 1
+    fi
+    ;;
+  whatsapp_bob)
+    if bash "${ROOT}/scripts/whatsapp-bob.sh" atualizar >"$LOG" 2>&1; then
+      report "done" "API WhatsApp BOB: $(grep -E 'atualizada|nada-novo' "$LOG" | tail -n 1 | sed 's/^[^A-Za-z]*//')"
+    else
+      report error "A atualização da API WhatsApp BOB falhou e a versão anterior continua no ar. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
       exit 1
     fi
     ;;

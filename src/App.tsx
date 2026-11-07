@@ -75,6 +75,7 @@ import HelpCenterAdmin from "./pages/HelpCenterAdmin";
 import PublicHelpCenter from "./pages/PublicHelpCenter";
 import { TaskReminders } from "@/hooks/useTaskReminders";
 import SuperAdminEvolutionGo from "./pages/SuperAdminEvolutionGo";
+import SuperAdminWhatsappBob from "./pages/SuperAdminWhatsappBob";
 import SuperAdminDomains from "./pages/SuperAdminDomains";
 import ServiceOrders from "./pages/ServiceOrders";
 import SalesFunnel from "./pages/SalesFunnel";
@@ -176,6 +177,7 @@ const App = () => (
             <Route path="/admin/backup" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminBackup /></AuthGuard>} />
             <Route path="/admin/atualizacao" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SystemUpdate /></AuthGuard>} />
             <Route path="/admin/evolution-go" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminEvolutionGo /></AuthGuard>} />
+            <Route path="/admin/whatsapp-bob" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminWhatsappBob /></AuthGuard>} />
             <Route path="/admin/dominios" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminDomains /></AuthGuard>} />
             <Route path="/tenant/settings" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><TenantSettings /></AuthGuard>} />
             <Route path="/tenant/invoices" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><Invoices /></AuthGuard>} />

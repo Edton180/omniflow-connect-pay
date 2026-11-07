@@ -29,6 +29,9 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     Route::post('evolution-go', [EvolutionWebhookController::class, 'global']);
     Route::post('evolution-go/{channel}/{secret}', [EvolutionWebhookController::class, 'channel'])
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
+    Route::post('whatsapp-bob', [\App\Http\Controllers\Webhooks\WhatsappBobWebhookController::class, 'global']);
+    Route::post('whatsapp-bob/{channel}/{secret}', [\App\Http\Controllers\Webhooks\WhatsappBobWebhookController::class, 'channel'])
+        ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
 
     // Automações do n8n (cabeçalho x-n8n-api-key)
     Route::post('n8n', N8nController::class);
@@ -117,7 +120,27 @@ Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
         Route::post('test', 'test');
     });
 
+    Route::prefix('channels/{channel}/whatsapp-bob')->controller(\App\Http\Controllers\Channels\WhatsappBobController::class)->group(function () {
+        Route::put('/', 'configure');
+        Route::post('connect', 'connect');
+        Route::get('qr', 'qr');
+        Route::post('pair', 'pair');
+        Route::get('status', 'status');
+        Route::post('reconnect', 'reconnect');
+        Route::post('disconnect', 'disconnect');
+        Route::post('logout', 'logout');
+        Route::delete('instance', 'destroyInstance');
+        Route::post('webhook', 'syncWebhook');
+        Route::post('test', 'test');
+    });
+
     Route::prefix('evolution-go')->controller(EvolutionGoServerController::class)->group(function () {
+        Route::get('server', 'show');
+        Route::post('provision', 'provision');
+        Route::post('license/register', 'registerLicense');
+    });
+
+    Route::prefix('whatsapp-bob')->controller(\App\Http\Controllers\Admin\WhatsappBobServerController::class)->group(function () {
         Route::get('server', 'show');
         Route::post('provision', 'provision');
         Route::post('license/register', 'registerLicense');

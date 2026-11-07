@@ -201,6 +201,7 @@ export const he = {
     allCRM: 'כל CRM Leads',
     globalAI: 'הגדרות AI גלובליות',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'תשלומים',
     proofs: 'הוכחות',

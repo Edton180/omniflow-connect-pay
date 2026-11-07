@@ -201,6 +201,7 @@ export const sv = {
     allCRM: 'Alla CRM Leads',
     globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Betalningar',
     proofs: 'Bevis',

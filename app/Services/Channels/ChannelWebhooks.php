@@ -29,8 +29,8 @@ class ChannelWebhooks
 
     public static function url(array $channel): string
     {
-        if (($channel['type'] ?? null) === EvolutionGoService::TYPE) {
-            return app(EvolutionGoService::class)->webhookUrl($channel);
+        if (in_array($channel['type'] ?? null, [EvolutionGoService::TYPE, \App\Services\WhatsappBob\WhatsappBobService::TYPE], true)) {
+            return EvolutionGoService::forChannel($channel)->webhookUrl($channel);
         }
         $secret = self::secret($channel);
 

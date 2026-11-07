@@ -129,6 +129,7 @@ class UpdateService
                 default => 'Pelo botão "Atualizar agora" ou: php artisan omniflow:atualizar --github',
             },
             'evolution' => $this->evolutionStatus($refresh),
+            'whatsapp_bob' => $this->bobStatus($refresh),
             'pending_migrations' => $pending,
             'progress' => $this->progress(),
             'history' => $this->history(),
@@ -307,6 +308,7 @@ class UpdateService
                 if ($r->successful()) {
                     $c = $r->json();
                     $out['official'] = [
+                        'sha' => (string) ($c['sha'] ?? ''),
                         'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
                         'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 160),
                         'date' => $c['commit']['committer']['date'] ?? null,
@@ -319,15 +321,121 @@ class UpdateService
             return $out;
         });
         $commit = $vars['EVOLUTION_GO_COMMIT'] ?? '';
+        $installed = $vars['EVOLUTION_GO_VERSION'] ?? null;
+        $official = $sources['official'] ?? null;
+        $officialSha = (string) ($official['sha'] ?? '');
+        $sameOfficial = $commit !== '' && $officialSha !== '' && (str_starts_with($officialSha, $commit) || str_starts_with($commit, $officialSha));
 
         return [
             'enabled' => (bool) config('evolution-go.enabled'),
-            'installed' => $vars['EVOLUTION_GO_VERSION'] ?? null,
+            'installed' => $installed,
             'source' => ($vars['EVOLUTION_GO_SOURCE'] ?? '') ?: 'omniflow',
             'installed_commit' => $commit !== '' ? substr($commit, 0, 7) : null,
             'repo_version' => $sources['repo_version'] ?? null,
-            'official' => $sources['official'] ?? null,
+            'official' => $official,
+            // Só o que mudou: o painel mostra e o atualizador pula quando não há nada novo
+            'repo_update' => ($sources['repo_version'] ?? null) !== null && $sources['repo_version'] !== $installed,
+            'official_update' => $officialSha !== '' && ! $sameOfficial,
+            'official_changes' => $commit !== '' && $officialSha !== '' && ! $sameOfficial ? $this->evolutionChanges($commit, $officialSha) : null,
         ];
+    }
+
+    /**
+     * API WhatsApp BOB: commit instalado (a própria API informa em GET /; o .env da pilha é a reserva)
+     * e o último commit do repositório oficial da BOB. Só oferece atualizar quando há commit novo.
+     */
+    public function bobStatus(bool $refresh = false): array
+    {
+        $enabled = (bool) config('whatsapp-bob.enabled');
+        $repo = (string) config('whatsapp-bob.repo');
+        $branch = (string) config('whatsapp-bob.branch', 'main');
+        $installed = ['commit' => '', 'version' => null, 'upstream_commit' => null, 'online' => false];
+        if ($enabled) {
+            try {
+                $r = Http::timeout(5)->acceptJson()->get(rtrim((string) config('whatsapp-bob.url'), '/').'/');
+                if ($r->successful()) {
+                    $installed = ['commit' => (string) $r->json('commit', ''), 'version' => $r->json('version'), 'upstream_commit' => $r->json('upstream_commit'), 'online' => true];
+                }
+            } catch (Throwable) {
+            }
+        }
+        if ($installed['commit'] === '') {
+            $file = (string) config('whatsapp-bob.env_file');
+            foreach (is_file($file) ? (@file($file, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+                if (preg_match('/^WHATSAPP_BOB_COMMIT=(.*)$/', $line, $m)) {
+                    $installed['commit'] = trim($m[1], " \"'");
+                }
+            }
+        }
+        $key = 'omniflow:bob-head';
+        if ($refresh) {
+            Cache::forget($key);
+        }
+        $latest = preg_match('#^[\w.-]+/[\w.-]+$#', $repo) ? Cache::remember($key, 600, function () use ($repo, $branch) {
+            try {
+                $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
+                    ->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
+                if ($r->successful()) {
+                    $c = $r->json();
+
+                    return [
+                        'sha' => (string) ($c['sha'] ?? ''),
+                        'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
+                        'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 160),
+                        'date' => $c['commit']['committer']['date'] ?? null,
+                        'url' => $c['html_url'] ?? null,
+                    ];
+                }
+            } catch (Throwable) {
+            }
+
+            return null;
+        }) : null;
+        $commit = $installed['commit'];
+        $sha = (string) ($latest['sha'] ?? '');
+        $same = $commit !== '' && $sha !== '' && (str_starts_with($sha, $commit) || str_starts_with($commit, $sha));
+
+        return [
+            'enabled' => $enabled,
+            'online' => $installed['online'],
+            'repo' => $repo,
+            'branch' => $branch,
+            'version' => $installed['version'],
+            'installed_commit' => $commit !== '' ? substr($commit, 0, 7) : null,
+            'upstream_commit' => $installed['upstream_commit'] ? substr((string) $installed['upstream_commit'], 0, 7) : null,
+            'latest' => $latest,
+            'update' => $sha !== '' && ! $same,
+            'changes' => $commit !== '' && $sha !== '' && ! $same ? $this->evolutionChanges($commit, $sha, $repo) : null,
+        ];
+    }
+
+    /** Commits do projeto oficial entre o código instalado e o mais novo (o que muda ao atualizar). */
+    private function evolutionChanges(string $from, string $to, string $repo = 'evolution-foundation/evolution-go'): ?array
+    {
+        return Cache::remember('omniflow:compare:'.md5($repo).':'.substr($from, 0, 12).':'.substr($to, 0, 12), 600, function () use ($from, $to, $repo) {
+            try {
+                $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
+                    ->get("https://api.github.com/repos/{$repo}/compare/{$from}...{$to}");
+                if (! $r->successful()) {
+                    return null;
+                }
+                $j = $r->json();
+                $commits = array_reverse(array_slice((array) ($j['commits'] ?? []), -30));
+
+                return [
+                    'ahead_by' => (int) ($j['ahead_by'] ?? count($commits)),
+                    'files' => count((array) ($j['files'] ?? [])),
+                    'url' => $j['html_url'] ?? null,
+                    'commits' => array_map(fn ($c) => [
+                        'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
+                        'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 140),
+                        'date' => $c['commit']['committer']['date'] ?? null,
+                    ], $commits),
+                ];
+            } catch (Throwable) {
+                return null;
+            }
+        });
     }
 
     /** Última versão publicada no GitHub (usada só se a release do código atual ainda não existir). */

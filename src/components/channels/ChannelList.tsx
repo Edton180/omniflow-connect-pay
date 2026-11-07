@@ -26,7 +26,7 @@ import {
 import { ChannelDocsDialog } from "./ChannelDocsDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EvolutionGoConnectDialog } from "./evolution-go/EvolutionGoConnectDialog";
-import { evolutionGo } from "./evolution-go/evolutionGo";
+import { engineFor, isQrEngine } from "./evolution-go/evolutionGo";
 
 export const ChannelList = () => {
   const { toast } = useToast();
@@ -37,7 +37,7 @@ export const ChannelList = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [docsDialogOpen, setDocsDialogOpen] = useState(false);
   const [selectedDocsChannel, setSelectedDocsChannel] = useState("");
-  const [evolutionGoChannel, setEvolutionGoChannel] = useState<{ id: string; name: string } | null>(null);
+  const [evolutionGoChannel, setEvolutionGoChannel] = useState<{ id: string; name: string; type: string } | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     type: "",
@@ -128,6 +128,12 @@ export const ChannelList = () => {
       description: "WhatsApp nativo do OmniFlow via Evolution Go (QR Code ou código)",
     },
     {
+      type: "whatsapp_bob",
+      name: "API WhatsApp BOB",
+      icon: "smartphone",
+      description: "WhatsApp pela API WhatsApp BOB, livre e baseada na Evolution Go (QR Code ou código)",
+    },
+    {
       type: "twilio",
       name: "Twilio WhatsApp",
       icon: "phone",
@@ -208,7 +214,7 @@ export const ChannelList = () => {
         return;
       }
 
-      const isEvolutionGo = formData.type === "evolution_go";
+      const isEvolutionGo = isQrEngine(formData.type);
       const { api_key: evolutionGoKey, ...evolutionGoConfig } = formData.config || {};
       const config = isEvolutionGo
         ? {
@@ -237,7 +243,7 @@ export const ChannelList = () => {
       if (isEvolutionGo && created) {
         // Servidor próprio: valida e guarda a chave criptografada no backend
         if (config.server === "custom") {
-          await evolutionGo.configure(created.id, {
+          await engineFor(formData.type).configure(created.id, {
             server: "custom",
             server_url: config.server_url || "",
             api_key: evolutionGoKey || "",
@@ -246,7 +252,7 @@ export const ChannelList = () => {
         }
         setDialogOpen(false);
         loadChannels();
-        setEvolutionGoChannel({ id: created.id, name: created.name });
+        setEvolutionGoChannel({ id: created.id, name: created.name, type: formData.type });
         return;
       }
 
@@ -324,7 +330,7 @@ export const ChannelList = () => {
                     description: availableChannelTypes.find((t) => t.type === channel.type)?.description || "",
                   }}
                   onDelete={() => handleDelete(channel.id)}
-                  onConnect={channel.type === "evolution_go" ? () => setEvolutionGoChannel({ id: channel.id, name: channel.name }) : undefined}
+                  onConnect={isQrEngine(channel.type) ? () => setEvolutionGoChannel({ id: channel.id, name: channel.name, type: channel.type }) : undefined}
                 />
               ))}
           </div>
@@ -381,6 +387,7 @@ export const ChannelList = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="evolution_go">WhatsApp (Evolution Go) - QR Code</SelectItem>
+                  <SelectItem value="whatsapp_bob">WhatsApp (API WhatsApp BOB) - QR Code</SelectItem>
                   <SelectItem value="telegram">Telegram Bot</SelectItem>
                   <SelectItem value="whatsapp">WhatsApp Business API (WABA)</SelectItem>
                   <SelectItem value="twilio">Twilio WhatsApp</SelectItem>
@@ -515,13 +522,15 @@ export const ChannelList = () => {
               </>
             )}
 
-            {formData.type === "evolution_go" && (
+            {isQrEngine(formData.type) && (
               <>
                 <Alert className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200">
                   <Info className="h-4 w-4 text-emerald-600" />
                   <AlertDescription className="text-xs">
-                    A Evolution Go roda junto com o OmniFlow neste servidor. Depois de salvar, é só ler o QR Code
-                    (ou digitar o código no celular). Instância e webhook são criados sozinhos.
+                    {formData.type === "whatsapp_bob"
+                      ? "A API WhatsApp BOB (livre, baseada na Evolution Go) roda junto com o OmniFlow neste servidor quando instalada pelo super admin. "
+                      : "A Evolution Go roda junto com o OmniFlow neste servidor. "}
+                    Depois de salvar, é só ler o QR Code (ou digitar o código no celular). Instância e webhook são criados sozinhos.
                   </AlertDescription>
                 </Alert>
                 <div>
@@ -535,7 +544,7 @@ export const ChannelList = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="local">Servidor do OmniFlow (recomendado)</SelectItem>
-                      <SelectItem value="custom">Meu servidor Evolution Go</SelectItem>
+                      <SelectItem value="custom">{formData.type === "whatsapp_bob" ? "Meu servidor da API WhatsApp BOB" : "Meu servidor Evolution Go"}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1058,6 +1067,7 @@ export const ChannelList = () => {
       <EvolutionGoConnectDialog
         channelId={evolutionGoChannel?.id ?? null}
         channelName={evolutionGoChannel?.name}
+        channelType={evolutionGoChannel?.type}
         open={!!evolutionGoChannel}
         onOpenChange={(o) => !o && setEvolutionGoChannel(null)}
         onChanged={loadChannels}

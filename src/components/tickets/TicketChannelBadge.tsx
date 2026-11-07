@@ -23,6 +23,7 @@ export function TicketChannelBadge({ channel, name, size = "md", className = "" 
       case "whatsapp":
       case "waba":
       case "evolution_go":
+      case "whatsapp_bob":
       case "evolution":
       case "zapi":
       case "twilio":

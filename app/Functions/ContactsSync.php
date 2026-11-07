@@ -26,7 +26,7 @@ use Throwable;
  */
 class ContactsSync extends ServerFunction
 {
-    public const TYPES = ['evolution_go', 'zapi'];
+    public const TYPES = ['evolution_go', 'whatsapp_bob', 'zapi'];
 
     public function __construct(private readonly ChannelManager $channels) {}
 
@@ -89,7 +89,7 @@ class ContactsSync extends ServerFunction
     /** @return array<int, array{phone:string, name:?string}> */
     private function evolution(array $channel): array
     {
-        $svc = app(EvolutionGoService::class);
+        $svc = EvolutionGoService::forChannel($channel);
         $rows = $svc->clientFor($channel)->contacts($svc->token($channel));
         $out = [];
         foreach ($rows as $r) {

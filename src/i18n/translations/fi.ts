@@ -201,6 +201,7 @@ export const fi = {
     allCRM: 'Kaikki CRM Liidit',
     globalAI: 'Globaali AI Config',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Maksut',
     proofs: 'Todisteet',

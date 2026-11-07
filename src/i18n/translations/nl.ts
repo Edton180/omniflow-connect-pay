@@ -201,6 +201,7 @@ export const nl = {
     allCRM: 'Alle CRM Leads',
     globalAI: 'Globale AI Config',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Betalingen',
     proofs: 'Bewijsstukken',

@@ -42,7 +42,7 @@ interface Contact {
 }
 
 /** Tipos de canal que enviam disparos pelo servidor (mesma lista do ChannelManager). */
-const BROADCAST_CHANNEL_TYPES = ["evolution_go", "whatsapp", "waba", "zapi", "twilio", "twilio_sms", "telegram", "facebook", "instagram", "webchat", "email"];
+const BROADCAST_CHANNEL_TYPES = ["evolution_go", "whatsapp_bob", "whatsapp", "waba", "zapi", "twilio", "twilio_sms", "telegram", "facebook", "instagram", "webchat", "email"];
 
 interface Channel {
   id: string;
