@@ -48,8 +48,20 @@ A atualização faz backup do banco e das sessões, recompila só o que mudou e 
 versão nova não responder em `/server/ok`, a anterior volta sozinha. Sessões e banco ficam em pastas do
 servidor, então os números continuam conectados.
 
-Ao atualizar uma BOB 1.x para a 2.0, as instâncias e as sessões são lidas das mesmas tabelas: os números
+Ao atualizar uma BOB 1.x para a 2.x, as instâncias e as sessões são lidas das mesmas tabelas: os números
 continuam conectados ([detalhes](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/atualizacao.md)).
+
+## O que a BOB 2.1 traz
+
+- **Grupos**: quem pode enviar e editar, aprovação de entrada, pedidos pendentes, ver convite sem entrar,
+  mensagens temporárias e apagar foto.
+- **Comunidades** e **canais** (newsletters): criar, ligar grupos, seguir, silenciar e ler mensagens.
+- **Envio**: vídeo redondo (`type: ptv`) e áudio como arquivo comum (`type: audio-file`).
+- **Rotas no padrão v2** (`/message/sendText/{instância}`, `/group/fetchAllGroups/{instância}`...), para ligar
+  n8n, CRMs e chatbots feitos nesse formato direto na BOB ([lista completa](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/padrao-v2.md)).
+
+O OmniFlow continua usando as rotas nativas da BOB, que não mudaram. A lista completa de rotas fica em
+`http://SEU-SERVIDOR:4100/swagger/index.html`.
 
 ## Comandos
 

@@ -123,6 +123,8 @@ jobs:
           curl -fsS http://127.0.0.1:4100/server/ok | grep -q ok
           # A BOB não tem licença: /license/status responde "active" só por compatibilidade
           curl -fsS http://127.0.0.1:4100/license/status | grep -q '"active"'
+          # A versão vem do arquivo VERSION da BOB (não "main")
+          curl -fsS -H 'Accept: application/json' http://127.0.0.1:4100/ | grep -Eq '"version":"[0-9]+\.[0-9]+'
           # Painel próprio da BOB
           curl -fsS http://127.0.0.1:4100/painel/ | grep -qi 'BOB'
           # O OmniFlow (no contêiner) alcança a BOB pela rede interna e cria o canal padrão (sem pedir licença)

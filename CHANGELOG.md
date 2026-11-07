@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.11.1] - 2026-11-07
+
+### Corrigido
+- **API WhatsApp BOB**: a versão aparecia como `main` no Super Admin e no `whatsapp-bob.sh status`, porque a
+  compilação forçava esse texto. Agora vem do arquivo `VERSION` do repositório da BOB (hoje 2.1.0).
+
+### Documentação
+- `docs/whatsapp-bob/README.md` explica o que a BOB 2.1 traz (grupos, comunidades, canais, vídeo redondo,
+  rotas no padrão v2). Todas as rotas que o OmniFlow usa continuam iguais na 2.1.0 (conferidas uma a uma).
+
 ## [12.11.0] - 2026-11-07
 
 ### Adicionado

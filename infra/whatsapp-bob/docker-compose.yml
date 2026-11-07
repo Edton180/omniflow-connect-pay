@@ -24,7 +24,7 @@ services:
     build:
       context: ${WHATSAPP_BOB_GIT:-https://github.com/Edton180/API-Whatsapp-BOB-.git}#${WHATSAPP_BOB_REF:-main}
       args:
-        VERSION: ${WHATSAPP_BOB_VERSION:-main}
+        VERSION: ${WHATSAPP_BOB_VERSION:-} # vazio: a BOB usa o arquivo VERSION do próprio repositório
         COMMIT: ${WHATSAPP_BOB_COMMIT:-}
     container_name: ${WHATSAPP_BOB_CONTAINER:-omniflow-whatsapp-bob}
     restart: unless-stopped
