@@ -5,6 +5,7 @@
 /** Nome amigável de cada tipo de canal (nunca mostrar o valor técnico, como "evolution_go"). */
 const TYPE_LABELS: Record<string, string> = {
   evolution_go: "WhatsApp",
+  whatsapp_bob: "WhatsApp",
   evolution: "WhatsApp",
   whatsapp: "WhatsApp Oficial",
   waba: "WhatsApp Oficial",

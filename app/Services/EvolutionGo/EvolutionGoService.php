@@ -32,6 +32,23 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
 
     public const TYPE = 'evolution_go';
 
+    /** Arquivo de config, caminho do webhook, nome e prefixo do .env (a API WhatsApp BOB troca estes valores). */
+    public const CONFIG = 'evolution-go';
+
+    public const WEBHOOK_PATH = 'evolution-go';
+
+    public const LABEL = 'Evolution Go';
+
+    public const ENV = 'EVOLUTION_GO';
+
+    /** Serviço certo para o tipo do canal (evolution_go ou whatsapp_bob). */
+    public static function forChannel(array $channel): self
+    {
+        return (($channel['type'] ?? null) === \App\Services\WhatsappBob\WhatsappBobService::TYPE)
+            ? app(\App\Services\WhatsappBob\WhatsappBobService::class)
+            : app(self::class);
+    }
+
     // ------------------------------------------------------------- cliente
 
     /** Cliente do servidor do canal: o local (do .env) ou um servidor próprio. */
@@ -41,29 +58,30 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         if (($config['server'] ?? 'local') === 'custom') {
             $creds = ChannelCredentials::get($channel);
             if (empty($config['server_url']) || empty($creds['api_key'])) {
-                throw new ChannelException('Informe a URL e a chave global do seu servidor Evolution Go.');
+                throw new ChannelException('Informe a URL e a chave global do seu servidor '.static::LABEL.'.');
             }
 
             return EvolutionGoClient::custom($config['server_url'], $creds['api_key']);
         }
-        if (! config('evolution-go.enabled') || config('evolution-go.api_key') === '') {
-            throw new ChannelException('A Evolution Go deste servidor não está configurada (EVOLUTION_GO_ENABLED, EVOLUTION_GO_URL e EVOLUTION_GO_API_KEY no .env).');
+        if (! config(static::CONFIG.'.enabled') || config(static::CONFIG.'.api_key') === '') {
+            $env = static::ENV;
+            throw new ChannelException('A '.static::LABEL." deste servidor não está configurada ({$env}_ENABLED, {$env}_URL e {$env}_API_KEY no .env).");
         }
 
-        return EvolutionGoClient::fromConfig();
+        return EvolutionGoClient::fromConfig(static::CONFIG);
     }
 
     /** URL que a Evolution Go chama a cada evento deste canal. */
     public function webhookUrl(array $channel): string
     {
         $creds = ChannelCredentials::get($channel);
-        $base = config('evolution-go.webhook_base_url') ?: rtrim((string) config('app.url'), '/');
+        $base = config(static::CONFIG.'.webhook_base_url') ?: rtrim((string) config('app.url'), '/');
         if (($channel['config']['server'] ?? 'local') === 'custom') {
             // Servidor externo chama o endereço público do OmniFlow
             $base = rtrim((string) config('app.url'), '/');
         }
 
-        return $base.'/api/webhooks/evolution-go/'.$channel['id'].'/'.($creds['webhook_secret'] ?? '');
+        return $base.'/api/webhooks/'.static::WEBHOOK_PATH.'/'.$channel['id'].'/'.($creds['webhook_secret'] ?? '');
     }
 
     // ------------------------------------------------------------- instância
@@ -98,7 +116,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         if (! $instance) {
             $name = $config['instance_name'] ?? null ?: $this->defaultInstanceName($channel);
             // Cada canal tem a sua instância: um nome já usado por outro canal ganha sufixo
-            $taken = \Illuminate\Support\Facades\DB::table('channels')->where('type', 'evolution_go')->where('id', '!=', $channel['id'])
+            $taken = \Illuminate\Support\Facades\DB::table('channels')->where('type', static::TYPE)->where('id', '!=', $channel['id'])
                 ->where('config->instance_name', $name)->exists();
             if ($taken) {
                 $name = $name.'-'.Str::lower(Str::random(4));
@@ -111,7 +129,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
                     $name = $name.'-'.Str::lower(Str::random(4));
                 }
                 $token = Str::random(48);
-                $instance = $client->createInstance($name, $token, (array) config('evolution-go.instance_settings', []));
+                $instance = $client->createInstance($name, $token, (array) config(static::CONFIG.'.instance_settings', []));
                 $instance['token'] = $instance['token'] ?? $token;
             }
             $channel = ChannelCredentials::put($channel, ['instance_token' => $instance['token']]);
@@ -134,12 +152,12 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         $channel = $this->ensureInstance($channel);
         $client = $this->clientFor($channel);
         $token = $this->token($channel);
-        $client->connect($token, $this->webhookUrl($channel), (array) config('evolution-go.events'));
+        $client->connect($token, $this->webhookUrl($channel), (array) config(static::CONFIG.'.events'));
         $status = $client->status($token);
 
         return $this->applyStatus($this->mergeConfig($channel, [
             'webhook_configured_at' => now()->toIso8601String(),
-            'webhook_base' => config('evolution-go.webhook_base_url') ?: rtrim((string) config('app.url'), '/'),
+            'webhook_base' => config(static::CONFIG.'.webhook_base_url') ?: rtrim((string) config('app.url'), '/'),
         ]), $status);
     }
 
@@ -195,7 +213,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
             throw new ChannelException('Informe o número com DDI e DDD, ex.: 5511999998888.');
         }
         $channel = $this->connect($channel);
-        $code = $this->clientFor($channel)->pairingCode($this->token($channel), $phone, (array) config('evolution-go.events'));
+        $code = $this->clientFor($channel)->pairingCode($this->token($channel), $phone, (array) config(static::CONFIG.'.events'));
         $channel = $this->mergeConfig($channel, ['connection_state' => 'pairing', 'pairing_phone' => $phone]);
 
         return ['code' => $code, 'channel' => $channel];
@@ -304,7 +322,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
             // POST /send/sticker só aceita URL (a Evolution Go converte para WebP): arquivo deste
             // servidor vai pelo endereço interno que a Evolution Go alcança (o mesmo dos webhooks)
             $local = MediaStorage::localPath($mediaUrl);
-            $url = $local ? rtrim((string) (config('evolution-go.webhook_base_url') ?: config('app.url')), '/').'/files/'.implode('/', array_map('rawurlencode', explode('/', $local))) : $mediaUrl;
+            $url = $local ? rtrim((string) (config(static::CONFIG.'.webhook_base_url') ?: config('app.url')), '/').'/files/'.implode('/', array_map('rawurlencode', explode('/', $local))) : $mediaUrl;
 
             return self::messageId($client->sendKind($token, 'sticker', ['number' => $to, 'sticker' => $url]));
         }

@@ -261,6 +261,7 @@ export const de = {
     allCRM: 'Alle CRM-Leads',
     globalAI: 'Globale KI-Konfig',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Zahlungen',
     proofs: 'Nachweise',

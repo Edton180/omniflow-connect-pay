@@ -154,7 +154,7 @@ class ApiController extends Controller
         $db = Store::system();
         $channel = $id
             ? $db->first('channels', ['id' => $id, 'tenant_id' => $tenant])
-            : $db->first('channels', ['tenant_id' => $tenant, 'status' => 'active', 'type' => $email ? ['email'] : ['evolution_go', 'evolution', 'whatsapp', 'waba', 'zapi', 'twilio']], ['is_default' => 'desc', 'created_at' => 'asc']);
+            : $db->first('channels', ['tenant_id' => $tenant, 'status' => 'active', 'type' => $email ? ['email'] : ['evolution_go', 'whatsapp_bob', 'evolution', 'whatsapp', 'waba', 'zapi', 'twilio']], ['is_default' => 'desc', 'created_at' => 'asc']);
         if (! $channel) {
             abort(response()->json(['error' => $id ? 'Canal não encontrado.' : 'Nenhum canal ativo para este envio. Informe channel_id.'], 422));
         }

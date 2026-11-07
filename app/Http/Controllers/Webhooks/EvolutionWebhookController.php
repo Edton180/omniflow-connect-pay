@@ -28,12 +28,18 @@ use Illuminate\Support\Facades\DB;
  */
 class EvolutionWebhookController extends Controller
 {
+    /** Tipo do canal e nome no log (a API WhatsApp BOB usa whatsapp_bob). */
+    protected function type(): string
+    {
+        return EvolutionGoService::TYPE;
+    }
+
     public function channel(Request $request, string $channelId, string $secret): JsonResponse
     {
         if (! preg_match('/^[0-9a-f-]{36}$/i', $channelId)) {
             return response()->json(['error' => 'not found'], 404);
         }
-        $channel = Store::system()->first('channels', ['id' => $channelId, 'type' => EvolutionGoService::TYPE]);
+        $channel = Store::system()->first('channels', ['id' => $channelId, 'type' => $this->type()]);
         if (! $channel) {
             return response()->json(['error' => 'not found'], 404);
         }
@@ -51,7 +57,7 @@ class EvolutionWebhookController extends Controller
         if ($instanceId === '') {
             return response()->json(['ok' => true, 'ignored' => 'sem instanceId']);
         }
-        $channel = Store::system()->first('channels', ['type' => EvolutionGoService::TYPE, 'config->>instance_id' => $instanceId]);
+        $channel = Store::system()->first('channels', ['type' => $this->type(), 'config->>instance_id' => $instanceId]);
         if (! $channel) {
             return response()->json(['ok' => true, 'ignored' => 'instância sem canal no OmniFlow']);
         }
@@ -75,7 +81,7 @@ class EvolutionWebhookController extends Controller
         $logId = Schema::newId();
         DB::table('webhook_logs')->insert([
             'id' => $logId,
-            'gateway' => 'evolution_go',
+            'gateway' => $this->type(),
             'event_type' => mb_substr((string) $payload['event'], 0, 100),
             'event_id' => mb_substr((string) ($payload['data']['Info']['ID'] ?? $payload['instanceId'] ?? ''), 0, 190),
             'payload' => json_encode(self::slim($payload), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

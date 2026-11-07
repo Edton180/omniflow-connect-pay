@@ -24,10 +24,19 @@ class SystemUpdate extends ServerFunction
     {
         $this->requireSuperAdmin($viewer);
         $action = (string) $request->input('action', 'status');
-        if ($action === 'evolution') {
-            // Evolution Go: sempre pelo agente do servidor (é um contêiner do Docker)
+        if ($action === 'evolution' || $action === 'whatsapp_bob') {
+            // Evolution Go e API WhatsApp BOB: sempre pelo agente do servidor (são contêineres do Docker)
+            if ($action === 'whatsapp_bob') {
+                $bob = $this->updates->bobStatus(true);
+                if (! $bob['enabled']) {
+                    $this->fail('A API WhatsApp BOB não está instalada. Rode no servidor: sudo bash scripts/whatsapp-bob.sh instalar');
+                }
+                if (! $bob['update'] && ! $request->boolean('force')) {
+                    $this->fail('A API WhatsApp BOB já está com o código mais novo do repositório.');
+                }
+            }
             try {
-                $this->agent->request('evolution', (string) $request->input('source', 'omniflow'), $viewer->id);
+                $this->agent->request($action, (string) $request->input('source', 'omniflow'), $viewer->id);
             } catch (\InvalidArgumentException $e) {
                 $this->fail($e->getMessage());
             }

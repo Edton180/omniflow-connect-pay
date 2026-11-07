@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# =============================================================================
+# OmniFlow - API WhatsApp BOB (https://github.com/Edton180/API-Whatsapp-BOB-)
+# Baseada na Evolution Go (Evolution Foundation, Apache 2.0 + condições).
+#
+#   sudo bash scripts/whatsapp-bob.sh <comando>
+#
+# Comandos:
+#   instalar        Cria infra/whatsapp-bob/.env, compila do repositório da BOB, sobe e liga ao OmniFlow
+#   atualizar       Puxa o código mais novo do repositório da BOB (só se houver commit novo). Faz backup
+#                   antes e, se a versão nova não subir, volta sozinho para a anterior. Sessões, números
+#                   conectados e banco ficam nas pastas do servidor e não são apagados.
+#   status          Contêineres, saúde da API, licença e commit instalado
+#   start | stop | restart | logs [N]
+#   backup          Copia banco e sessões para <dados>/backups
+#   versao          Commit instalado e o mais novo do repositório
+#   desligar        Para a BOB e desliga o canal no OmniFlow (não apaga dados)
+# =============================================================================
+set -Eeuo pipefail
+
+# shellcheck source=lib/evolution-go-common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/evolution-go-common.sh"
+
+BOB_DIR="${OMNIFLOW_ROOT}/infra/whatsapp-bob"
+BOB_ENV="${BOB_DIR}/.env"
+BOB_ENV_EXAMPLE="${BOB_DIR}/.env.example"
+BOB_SERVICES=(whatsapp-bob postgres)
+
+bob_compose() { docker compose --project-directory "$BOB_DIR" --env-file "$BOB_ENV" -f "${BOB_DIR}/docker-compose.yml" "$@"; }
+bob_port()      { local p; p="$(env_get "$BOB_ENV" WHATSAPP_BOB_PORT)"; printf '%s' "${p:-4100}"; }
+bob_container() { local c; c="$(env_get "$BOB_ENV" WHATSAPP_BOB_CONTAINER)"; printf '%s' "${c:-omniflow-whatsapp-bob}"; }
+bob_data_dir()  { local d; d="$(env_get "$BOB_ENV" WHATSAPP_BOB_DATA_DIR)"; printf '%s' "${d:-/var/lib/omniflow/whatsapp-bob}"; }
+bob_url()       { printf 'http://127.0.0.1:%s' "$(bob_port)"; }
+bob_git()       { local g; g="$(env_get "$BOB_ENV" WHATSAPP_BOB_GIT)"; printf '%s' "${g:-https://github.com/Edton180/API-Whatsapp-BOB-.git}"; }
+bob_branch()    { local b; b="$(env_get "$BOB_ENV" WHATSAPP_BOB_BRANCH)"; printf '%s' "${b:-main}"; }
+
+# Commit mais novo do ramo do repositório da BOB (sem baixar o código)
+bob_head() { git ls-remote "$(bob_git)" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
+
+bob_health() {
+  local timeout="${1:-300}" start; start="$(date +%s)"
+  while (( $(date +%s) - start < timeout )); do
+    curl -fsS --max-time 5 "$(bob_url)/server/ok" 2>/dev/null | grep -q '"ok"' && return 0
+    sleep 3
+  done
+  return 1
+}
+
+need_docker() {
+  local e; e="$(docker_estado)"
+  [[ "$e" == "ok" ]] || fail "$(docker_explicar "$e")"
+}
+
+prepare_env() {
+  if [[ ! -f "$BOB_ENV" || ! -s "$BOB_ENV" ]]; then
+    cp "$BOB_ENV_EXAMPLE" "$BOB_ENV"
+    ok "infra/whatsapp-bob/.env criado"
+  else
+    local line key
+    while IFS= read -r line; do
+      [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
+      key="${BASH_REMATCH[1]}"
+      grep -qE "^${key}=" "$BOB_ENV" || printf '%s\n' "$line" >> "$BOB_ENV"
+    done < "$BOB_ENV_EXAMPLE"
+  fi
+  chmod 600 "$BOB_ENV"
+  [[ -n "$(env_get "$BOB_ENV" GLOBAL_API_KEY)" ]] || env_set "$BOB_ENV" GLOBAL_API_KEY "$(random_secret 32)"
+  [[ -n "$(env_get "$BOB_ENV" POSTGRES_PASSWORD)" ]] || env_set "$BOB_ENV" POSTGRES_PASSWORD "$(random_secret 24)"
+  # Mesmo e-mail de licença da Evolution Go, se já houver
+  if [[ -z "$(env_get "$BOB_ENV" EVOLUTION_OPERATOR_EMAIL)" && -n "$(env_get "$EVO_ENV" EVOLUTION_OPERATOR_EMAIL)" ]]; then
+    env_set "$BOB_ENV" EVOLUTION_OPERATOR_EMAIL "$(env_get "$EVO_ENV" EVOLUTION_OPERATOR_EMAIL)"
+  fi
+  if [[ "$(uname -s)" != "Linux" || "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" == "1" ]]; then
+    # Computador (Docker Desktop): volumes do Docker em vez de pastas
+    env_set "$BOB_ENV" WHATSAPP_BOB_VOLUME_SESSOES whatsapp-bob-sessoes
+    env_set "$BOB_ENV" WHATSAPP_BOB_VOLUME_LOGS whatsapp-bob-logs
+    env_set "$BOB_ENV" WHATSAPP_BOB_VOLUME_POSTGRES whatsapp-bob-postgres
+  else
+    local d; d="$(bob_data_dir)"
+    mkdir -p "$d/app" "$d/logs" "$d/postgres" "$d/backups"
+  fi
+  docker network inspect "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_NETWORK | grep . || echo omniflow)" >/dev/null 2>&1 \
+    || docker network create "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_NETWORK | grep . || echo omniflow)" >/dev/null
+}
+
+# Compila e sobe o commit informado; grava no .env o que está instalado
+build_and_up() {
+  local sha="$1"
+  env_set "$BOB_ENV" WHATSAPP_BOB_REF "$sha"
+  env_set "$BOB_ENV" WHATSAPP_BOB_COMMIT "$sha"
+  env_set "$BOB_ENV" WHATSAPP_BOB_TAG "${sha:0:12}"
+  info "Compilando a API WhatsApp BOB (${sha:0:7}); só o que mudou é recompilado"
+  DOCKER_BUILDKIT=1 bob_compose build whatsapp-bob
+  bob_compose up -d "${BOB_SERVICES[@]}"
+}
+
+link_omniflow() {
+  [[ -f "$OMNIFLOW_ENV" ]] || return 0
+  env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENABLED true
+  env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_API_KEY "$(env_get "$BOB_ENV" GLOBAL_API_KEY)"
+  env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENV_FILE "$BOB_ENV"
+  if [[ "$(install_mode)" == "docker" ]]; then
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "http://whatsapp-bob:4000"
+  else
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "$(bob_url)"
+  fi
+  env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_PUBLIC_URL "$(bob_url)"
+  if [[ "$(install_mode)" == "docker" ]]; then
+    # Recria só os contêineres do OmniFlow para lerem o .env novo (conversas e filas continuam)
+    compose up -d omniflow worker scheduler >/dev/null 2>&1 || warn "Reinicie o OmniFlow: docker compose up -d"
+  else
+    run_artisan config:clear >/dev/null 2>&1 || true
+    run_artisan config:cache >/dev/null 2>&1 || true
+  fi
+  ok "OmniFlow ligado à API WhatsApp BOB"
+}
+
+cmd_instalar() {
+  need_docker
+  prepare_env
+  local sha; sha="$(bob_head)"
+  [[ -n "$sha" ]] || fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor."
+  build_and_up "$sha"
+  bob_health 300 || fail "A API WhatsApp BOB não respondeu em $(bob_url)/server/ok. Veja: bash scripts/whatsapp-bob.sh logs"
+  ok "API WhatsApp BOB no ar em $(bob_url) (commit ${sha:0:7})"
+  link_omniflow
+  echo
+  echo "Próximo passo: Super Admin › API WhatsApp BOB › Ativar licença (licença gratuita da Evolution Go)."
+  echo "Depois crie um canal \"WhatsApp (API WhatsApp BOB)\" em Canais e leia o QR Code."
+}
+
+cmd_backup() {
+  need_docker
+  local d stamp tmp target pg_user
+  d="$(bob_data_dir)"; stamp="$(date +%Y%m%d-%H%M%S)"; tmp="$(mktemp -d)"
+  mkdir -p "$d/backups" 2>/dev/null || d="$BOB_DIR"
+  mkdir -p "$d/backups"
+  target="$d/backups/whatsapp-bob-${stamp}.tar.gz"
+  pg_user="$(env_get "$BOB_ENV" POSTGRES_USER)"; pg_user="${pg_user:-bob}"
+  info "Exportando o banco e as sessões"
+  bob_compose exec -T postgres pg_dumpall -U "$pg_user" --clean --if-exists > "$tmp/postgres.sql"
+  docker cp "$(bob_container):/app/dbdata" "$tmp/app" >/dev/null 2>&1 || mkdir -p "$tmp/app"
+  cp "$BOB_ENV" "$tmp/whatsapp-bob.env"
+  tar -C "$tmp" -czf "$target" postgres.sql app whatsapp-bob.env
+  chmod 600 "$target"
+  find "$tmp" -mindepth 1 -delete; rmdir "$tmp"
+  ls -1t "$d/backups"/whatsapp-bob-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+  ok "Backup salvo em ${target}"
+}
+
+cmd_atualizar() {
+  need_docker
+  [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"
+  prepare_env
+  local atual novo tag_atual
+  atual="$(env_get "$BOB_ENV" WHATSAPP_BOB_COMMIT)"
+  novo="$(bob_head)"
+  [[ -n "$novo" ]] || fail "Não consegui ler o repositório $(bob_git)."
+  if [[ "$novo" == "$atual" ]]; then
+    ok "nada-novo: a API WhatsApp BOB já está no commit mais novo (${novo:0:7})"
+    return 0
+  fi
+  cmd_backup
+  tag_atual="$(env_get "$BOB_ENV" WHATSAPP_BOB_TAG)"
+  if build_and_up "$novo" && bob_health 300; then
+    ok "API WhatsApp BOB atualizada: ${atual:0:7} -> ${novo:0:7}. Os números continuam conectados."
+    run_artisan whatsapp-bob:reconnect >/dev/null 2>&1 || true
+    return 0
+  fi
+  warn "A versão nova não subiu; voltando para ${atual:0:7}"
+  env_set "$BOB_ENV" WHATSAPP_BOB_REF "${atual:-main}"
+  env_set "$BOB_ENV" WHATSAPP_BOB_COMMIT "$atual"
+  env_set "$BOB_ENV" WHATSAPP_BOB_TAG "${tag_atual:-main}"
+  bob_compose up -d "${BOB_SERVICES[@]}" || true
+  bob_health 180 || true
+  fail "Atualização desfeita: a versão anterior continua no ar."
+}
+
+cmd_status() {
+  need_docker
+  title "Contêineres"; bob_compose ps
+  title "API"
+  if curl -fsS --max-time 5 "$(bob_url)/server/ok" >/dev/null 2>&1; then ok "Online em $(bob_url)"; else warn "Sem resposta em $(bob_url)/server/ok"; fi
+  local lic; lic="$(curl -fsS --max-time 5 "$(bob_url)/license/status" 2>/dev/null || true)"
+  [[ "$lic" == *'"status":"active"'* ]] && ok "Licença ativa" || warn "Licença não ativada (Super Admin › API WhatsApp BOB)"
+  ok "Commit instalado: $(env_get "$BOB_ENV" WHATSAPP_BOB_COMMIT | cut -c1-7)"
+}
+
+case "${1:-}" in
+  instalar|install) cmd_instalar ;;
+  atualizar|update) cmd_atualizar ;;
+  status)  cmd_status ;;
+  start)   need_docker; bob_compose up -d "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
+  stop)    need_docker; bob_compose stop "${BOB_SERVICES[@]}"; ok "Parada" ;;
+  restart) need_docker; bob_compose restart "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
+  logs)    need_docker; bob_compose logs --tail "${2:-200}" -f whatsapp-bob ;;
+  backup)  cmd_backup ;;
+  versao|version)
+    echo "Instalado ..... $(env_get "$BOB_ENV" WHATSAPP_BOB_COMMIT | cut -c1-7)"
+    echo "Repositório ... $(bob_head | cut -c1-7) ($(bob_git) @ $(bob_branch))" ;;
+  desligar)
+    need_docker; bob_compose stop "${BOB_SERVICES[@]}" || true
+    [[ -f "$OMNIFLOW_ENV" ]] && env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENABLED false
+    run_artisan config:clear >/dev/null 2>&1 || true
+    ok "API WhatsApp BOB desligada (dados mantidos em $(bob_data_dir))" ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

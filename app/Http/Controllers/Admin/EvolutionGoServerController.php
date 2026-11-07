@@ -23,11 +23,50 @@ use Illuminate\Http\Request;
  */
 class EvolutionGoServerController extends Controller
 {
+    /** Serviço e provisionador do motor (a API WhatsApp BOB troca estes dois). */
+    protected function service(): EvolutionGoService
+    {
+        return app(EvolutionGoService::class);
+    }
+
+    protected function provisioner(): EvolutionGoProvisioner
+    {
+        return app(EvolutionGoProvisioner::class);
+    }
+
+    /** Tela do super admin e rota de retorno da licença. */
+    protected function adminPath(): string
+    {
+        return '/admin/evolution-go';
+    }
+
+    protected function callbackRoute(): string
+    {
+        return 'evolution-go.license.callback';
+    }
+
+    /** Versão fixada no OmniFlow (arquivo em infra/). */
+    protected function pinnedVersion(): ?string
+    {
+        return trim((string) @file_get_contents(base_path('infra/evolution-go/VERSION'))) ?: null;
+    }
+
+    /** Dados extras da tela (a BOB acrescenta repositório e aviso de origem). */
+    protected function extra(): array
+    {
+        return [];
+    }
+
+    private function cfg(string $key, mixed $default = null): mixed
+    {
+        return config($this->service()::CONFIG.'.'.$key, $default);
+    }
+
     public function show(): JsonResponse
     {
         $this->authorizeSuperAdmin();
-        $client = EvolutionGoClient::fromConfig();
-        $enabled = (bool) config('evolution-go.enabled');
+        $client = EvolutionGoClient::fromConfig($this->service()::CONFIG);
+        $enabled = (bool) $this->cfg('enabled');
         $online = $enabled && $client->isOnline();
         $license = null;
         if ($online) {
@@ -37,18 +76,18 @@ class EvolutionGoServerController extends Controller
                 $license = ['status' => 'unknown', 'error' => $e->friendly()];
             }
         }
-        $channels = Store::system()->all('channels', ['type' => EvolutionGoService::TYPE], ['created_at' => 'asc'], null, 'id,name,tenant_id,status,config');
+        $channels = Store::system()->all('channels', ['type' => $this->service()::TYPE], ['created_at' => 'asc'], null, 'id,name,tenant_id,status,config');
 
         return response()->json([
             'enabled' => $enabled,
-            'url' => config('evolution-go.url'),
-            'has_api_key' => config('evolution-go.api_key') !== '',
-            'webhook_base_url' => config('evolution-go.webhook_base_url') ?: config('app.url'),
+            'url' => $this->cfg('url'),
+            'has_api_key' => $this->cfg('api_key') !== '',
+            'webhook_base_url' => $this->cfg('webhook_base_url') ?: config('app.url'),
             'online' => $online,
             'license' => $license ? ['status' => $license['status'] ?? 'unknown', 'instance_id' => $license['instance_id'] ?? null] : null,
-            'pinned_version' => trim((string) @file_get_contents(base_path('infra/evolution-go/VERSION'))) ?: null,
-            'provisioning' => EvolutionGoProvisioner::lastResult(),
-            'auto_provision' => (bool) config('evolution-go.provision.auto'),
+            'pinned_version' => $this->pinnedVersion(),
+            'provisioning' => $this->provisioner()::lastResult(),
+            'auto_provision' => (bool) $this->cfg('provision.auto'),
             'channels' => array_map(fn ($c) => [
                 'id' => $c['id'],
                 'name' => $c['name'],
@@ -58,14 +97,14 @@ class EvolutionGoServerController extends Controller
                 'phone' => $c['config']['phone'] ?? null,
                 'connection_state' => $c['config']['connection_state'] ?? null,
             ], $channels),
-        ]);
+        ] + $this->extra());
     }
 
-    public function provision(EvolutionGoProvisioner $provisioner): JsonResponse
+    public function provision(): JsonResponse
     {
         $this->authorizeSuperAdmin();
 
-        return response()->json($provisioner->run());
+        return response()->json($this->provisioner()->run());
     }
 
     /** Inicia o cadastro da licença: devolve o link do portal da Evolution Foundation. */
@@ -73,7 +112,7 @@ class EvolutionGoServerController extends Controller
     {
         $this->authorizeSuperAdmin();
         try {
-            $res = EvolutionGoClient::fromConfig()->registerLicense(route('evolution-go.license.callback'));
+            $res = EvolutionGoClient::fromConfig($this->service()::CONFIG)->registerLicense(route($this->callbackRoute()));
         } catch (EvolutionGoException $e) {
             return response()->json(['error' => $e->friendly()], 422);
         }
@@ -85,25 +124,25 @@ class EvolutionGoServerController extends Controller
     }
 
     /** Volta do portal de licenças com ?code=...: ativa e provisiona. */
-    public function licenseCallback(Request $request, EvolutionGoProvisioner $provisioner): RedirectResponse
+    public function licenseCallback(Request $request): RedirectResponse
     {
         $this->authorizeSuperAdmin();
         $code = (string) $request->query('code', '');
         if ($code === '') {
-            return redirect('/admin/evolution-go?license=missing_code');
+            return redirect($this->adminPath().'?license=missing_code');
         }
         try {
-            EvolutionGoClient::fromConfig()->activateLicense($code);
+            EvolutionGoClient::fromConfig($this->service()::CONFIG)->activateLicense($code);
         } catch (EvolutionGoException $e) {
-            return redirect('/admin/evolution-go?license=error&message='.rawurlencode($e->friendly()));
+            return redirect($this->adminPath().'?license=error&message='.rawurlencode($e->friendly()));
         }
-        $provisioner->run();
+        $this->provisioner()->run();
 
-        return redirect('/admin/evolution-go?license=active');
+        return redirect($this->adminPath().'?license=active');
     }
 
     private function authorizeSuperAdmin(): void
     {
-        abort_unless(Viewer::current()->isSuperAdmin, 403, 'Apenas o super admin gerencia o servidor da Evolution Go.');
+        abort_unless(Viewer::current()->isSuperAdmin, 403, 'Apenas o super admin gerencia o servidor da '.$this->service()::LABEL.'.');
     }
 }

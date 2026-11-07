@@ -22,16 +22,16 @@ type Kind = "location" | "contact" | "poll" | "buttons" | "list" | "pix";
 
 /** Canais com o recurso nativo; nos demais vai como texto. */
 const NATIVE: Record<Kind, string[]> = {
-  location: ["whatsapp", "waba", "evolution_go", "zapi", "telegram"],
-  contact: ["whatsapp", "waba", "evolution_go", "zapi", "telegram"],
-  poll: ["telegram", "evolution_go", "zapi"],
-  pix: ["evolution_go", "zapi"],
-  buttons: ["whatsapp", "waba", "evolution_go", "zapi", "telegram", "facebook", "instagram"],
-  list: ["whatsapp", "waba", "evolution_go", "zapi", "telegram", "facebook", "instagram"],
+  location: ["whatsapp", "waba", "evolution_go", "whatsapp_bob", "zapi", "telegram"],
+  contact: ["whatsapp", "waba", "evolution_go", "whatsapp_bob", "zapi", "telegram"],
+  poll: ["telegram", "evolution_go", "whatsapp_bob", "zapi"],
+  pix: ["evolution_go", "whatsapp_bob", "zapi"],
+  buttons: ["whatsapp", "waba", "evolution_go", "whatsapp_bob", "zapi", "telegram", "facebook", "instagram"],
+  list: ["whatsapp", "waba", "evolution_go", "whatsapp_bob", "zapi", "telegram", "facebook", "instagram"],
 };
 const LIMITS: Record<string, { buttons: number; title: number }> = {
   whatsapp: { buttons: 3, title: 20 }, waba: { buttons: 3, title: 20 }, facebook: { buttons: 3, title: 20 },
-  instagram: { buttons: 13, title: 20 }, evolution_go: { buttons: 3, title: 25 }, zapi: { buttons: 3, title: 25 }, telegram: { buttons: 10, title: 64 },
+  instagram: { buttons: 13, title: 20 }, evolution_go: { buttons: 3, title: 25 }, whatsapp_bob: { buttons: 3, title: 25 }, zapi: { buttons: 3, title: 25 }, telegram: { buttons: 10, title: 64 },
 };
 
 type Btn = { kind: "reply" | "url" | "call"; title: string; value: string };

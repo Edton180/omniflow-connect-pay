@@ -17,9 +17,15 @@ class EvolutionGoReconnect extends Command
 
     protected $description = 'Reconecta instâncias travadas da Evolution Go e, se pedido, reaplica os webhooks';
 
-    public function handle(EvolutionGoService $service): int
+    protected function service(): EvolutionGoService
     {
-        $where = ['type' => EvolutionGoService::TYPE];
+        return app(EvolutionGoService::class);
+    }
+
+    public function handle(): int
+    {
+        $service = $this->service();
+        $where = ['type' => $service::TYPE];
         if ($name = $this->argument('instance')) {
             $where['config->>instance_name'] = $name;
         }

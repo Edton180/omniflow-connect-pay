@@ -2,6 +2,19 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.6.0] - 2026-11-07
+
+### Adicionado
+- **API WhatsApp BOB integrada ao OmniFlow**, como a Evolution Go: canal próprio (**WhatsApp (API WhatsApp
+  BOB)**), menu **Sistema › API WhatsApp BOB** com saúde, licença, canais e aviso de que ela é baseada na
+  Evolution Go, e QR Code/código de pareamento iguais aos da Evolution Go. Os dois motores funcionam lado a
+  lado; cada canal recebe os webhooks pelo seu endereço.
+- **Instalação e atualização da BOB** com `sudo bash scripts/whatsapp-bob.sh instalar|atualizar`: compila
+  direto do repositório da BOB, com backup antes, só o que mudou recompilado e volta automática se a versão
+  nova não subir. O botão **Atualizar** (no menu da BOB e em **Atualização**) só libera quando há commit novo
+  e mostra os commits que vão entrar. As sessões dos números são mantidas.
+- Guia em `docs/whatsapp-bob/README.md`.
+
 ## [12.5.3] - 2026-11-02
 
 ### Alterado

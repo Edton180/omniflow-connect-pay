@@ -30,13 +30,14 @@ class EvolutionGoClient
         private readonly int $connectTimeout = 5,
     ) {}
 
-    public static function fromConfig(): self
+    /** @param  string  $profile  arquivo de config: evolution-go ou whatsapp-bob (mesma API) */
+    public static function fromConfig(string $profile = 'evolution-go'): self
     {
         return new self(
-            (string) config('evolution-go.url'),
-            (string) config('evolution-go.api_key'),
-            (int) config('evolution-go.timeout', 30),
-            (int) config('evolution-go.connect_timeout', 5),
+            (string) config($profile.'.url'),
+            (string) config($profile.'.api_key'),
+            (int) config($profile.'.timeout', 30),
+            (int) config($profile.'.connect_timeout', 5),
         );
     }
 

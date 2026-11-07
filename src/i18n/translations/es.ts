@@ -305,6 +305,7 @@ export const es = {
     allCRM: 'Todos los Leads CRM',
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Dominios y SSL',
     payments: 'Pagos',
     proofs: 'Comprobantes',
