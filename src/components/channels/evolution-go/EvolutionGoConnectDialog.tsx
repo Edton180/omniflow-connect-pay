@@ -87,6 +87,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, 
       setChannel(res.channel);
       setQr(res.connected ? null : res.qrcode);
       setPasskey(res.passkey);
+      if (!res.connected && !res.qrcode && !res.passkey && res.hint) setError(res.hint);
       if (res.connected) onChanged?.();
     } catch (e) {
       fail(e);

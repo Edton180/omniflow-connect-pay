@@ -57,6 +57,9 @@ abstract class EvolutionGoTestCase extends TestCase
     /** Rotas da instância chamadas (caminho e corpo). */
     protected array $calls = [];
 
+    /** Simula a sessão presa no servidor: sem QR até chamar /instance/reconnect. */
+    protected bool $qrStuck = false;
+
     protected function fakeApi(bool $licensed = true, bool $loggedIn = false): void
     {
         $this->instances = [];
@@ -107,6 +110,12 @@ abstract class EvolutionGoTestCase extends TestCase
                 return Http::response(['error' => 'not authorized'], 401);
             }
             $this->calls[] = [$path, $request->data()];
+            if ($path === '/instance/reconnect') {
+                $this->qrStuck = false;
+            }
+            if ($path === '/instance/qr' && $this->qrStuck) {
+                return Http::response(['error' => 'no QR code available. Please wait a moment and try again'], 400);
+            }
 
             return match ($path) {
                 '/user/contacts' => Http::response(['message' => 'success', 'data' => [['Jid' => '5511911112222@s.whatsapp.net', 'FullName' => 'Ana Agenda'], ['Jid' => '5511933334444@s.whatsapp.net', 'PushName' => 'Bruno'], ['Jid' => '120363@g.us', 'FullName' => 'Grupo']]]),

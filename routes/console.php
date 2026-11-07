@@ -26,6 +26,11 @@ Schedule::command('evolution-go:reconnect')
     ->everyTenMinutes()
     ->withoutOverlapping()
     ->when(fn () => config('evolution-go.enabled'));
+// Sanitização diária: reinicia (sem novo QR) instâncias "zumbis", conectadas sem eventos
+Schedule::command('evolution-go:reconnect --sanitizar')
+    ->dailyAt('04:30')
+    ->withoutOverlapping(30)
+    ->when(fn () => config('evolution-go.enabled'));
 
 // API WhatsApp BOB: mesmas rotinas, só quando instalada
 Schedule::command('whatsapp-bob:provision --quiet-if-done')
@@ -35,6 +40,10 @@ Schedule::command('whatsapp-bob:provision --quiet-if-done')
 Schedule::command('whatsapp-bob:reconnect')
     ->everyTenMinutes()
     ->withoutOverlapping()
+    ->when(fn () => config('whatsapp-bob.enabled'));
+Schedule::command('whatsapp-bob:reconnect --sanitizar')
+    ->dailyAt('04:40')
+    ->withoutOverlapping(30)
     ->when(fn () => config('whatsapp-bob.enabled'));
 
 // Tempo real: limpa eventos antigos

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.7.1] - 2026-11-07
+## [12.8.1] - 2026-11-07
 
 ### Adicionado
 - **PDV: tela de comprovantes ao finalizar a venda.** Logo depois de **Finalizar (F2)** abre a tela **Venda
@@ -13,6 +13,30 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Corrigido
 - O comprovante agora mostra o valor recebido e o troco em dinheiro, as formas Pix, Carnê e Boleto pelo
   nome, e a pré-visualização na tela fica igual à impressão da bobina de 80 mm.
+## [12.8.0] - 2026-11-07
+
+### Corrigido
+- **QR Code da Evolution Go e da API WhatsApp BOB.** Quando a sessão ficava presa no servidor (QR expirado
+  ou falha ao abrir a conexão com o WhatsApp), o servidor nunca mais gerava QR Code até reiniciar o contêiner.
+  Agora o OmniFlow percebe que não veio QR, pede ao servidor para recriar a sessão (`/instance/reconnect`) e
+  busca o QR de novo. Se mesmo assim não vier, a tela explica o motivo em vez de ficar em branco.
+- Na API WhatsApp BOB (1.1.1) a causa foi corrigida no motor: o login passa a usar a versão atual do
+  WhatsApp Web, e o cliente que falha na conexão é liberado para uma nova tentativa.
+
+### Adicionado
+- **Instâncias "zumbis"** (aparecem conectadas, mas param de receber mensagens): a rotina de 10 em 10
+  minutos confere o status real no servidor, e uma **sanitização diária** (04:30 Evolution Go, 04:40 BOB)
+  reinicia, sem pedir QR, os números conectados que estão sem nenhum evento há mais de 6 horas
+  (`EVOLUTION_GO_ZOMBIE_HOURS` / `WHATSAPP_BOB_ZOMBIE_HOURS`). Manual: `php artisan evolution-go:reconnect --sanitizar`.
+- **WhatsApp oficial (Cloud API), mudanças da Meta em 2026:**
+  - Graph API atualizada de v21.0 para v24.0.
+  - Cobrança por mensagem: desde 01/10/2026 as respostas dentro da janela de 24 h também são cobradas depois
+    de 1.000 por número no mês. A categoria e se a mensagem foi cobrada (`pricing`) ficam salvas em cada
+    mensagem enviada (`payload.meta_pricing`), base para o relatório de custos.
+  - Usernames do WhatsApp: o identificador do cliente sem telefone (BSUID) fica salvo no contato.
+  - **WhatsApp Flows** (formulário dentro da conversa): envio com `type: flow` (ID do Flow publicado na Meta,
+    texto do botão e tela inicial) e a resposta do cliente chega como texto legível no atendimento.
+- Logo oficial da API WhatsApp BOB no menu da BOB e no cartão dos canais BOB.
 
 ## [12.7.0] - 2026-11-07
 
