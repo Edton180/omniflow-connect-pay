@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, LogOut, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, LogOut, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -30,6 +30,10 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TicketBoard, type BoardMode } from "@/components/tickets/TicketBoard";
+import { NewTicketDialog } from "@/components/tickets/NewTicketDialog";
+
+const BOARD_MODE_KEY = "omniflow:atendimentos:quadro";
 
 export default function TicketsImproved() {
   const navigate = useNavigate();
@@ -63,6 +67,41 @@ export default function TicketsImproved() {
   const [tenant, setTenant] = useState<any>(null);
   const [isSignatureEnabled, setIsSignatureEnabled] = useState(false);
   const [canToggleSignature, setCanToggleSignature] = useState(true);
+  const [loadingTickets, setLoadingTickets] = useState(true);
+  const stateReloadDone = useRef<Set<string>>(new Set());
+  const [newTicketOpen, setNewTicketOpen] = useState(false);
+
+  // Quadro de tickets (lista e kanban) dentro de Atendimentos: ?visao=quadro&modo=lista|kanban
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: "chat" | "board" = searchParams.get("visao") === "quadro" ? "board" : "chat";
+  const storedMode = (() => {
+    try { return localStorage.getItem(BOARD_MODE_KEY); } catch { return null; }
+  })();
+  const boardMode: BoardMode = (searchParams.get("modo") || storedMode) === "lista" ? "lista" : "kanban";
+
+  const setView = (next: "chat" | "board", mode: BoardMode = boardMode) => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("new");
+    if (next === "board") {
+      params.set("visao", "quadro");
+      params.set("modo", mode);
+      try { localStorage.setItem(BOARD_MODE_KEY, mode); } catch { /* navegador sem armazenamento */ }
+    } else {
+      params.delete("visao");
+      params.delete("modo");
+    }
+    setSearchParams(params, { replace: true, state: null });
+  };
+
+  // "Novo ticket" vindo do Dashboard ou da paleta de comandos (?new=true)
+  useEffect(() => {
+    if (searchParams.get("new") === "true") {
+      setNewTicketOpen(true);
+      const params = new URLSearchParams(searchParams);
+      params.delete("new");
+      setSearchParams(params, { replace: true });
+    }
+  }, [searchParams]);
 
   // Enable push notifications
   useNotifications();
@@ -75,6 +114,11 @@ export default function TicketsImproved() {
     }
   }, [user?.id, tenantId]);
 
+  // Sem empresa selecionada não há o que carregar: tira o "carregando" do quadro
+  useEffect(() => {
+    if (!tenantLoading && !tenantId) setLoadingTickets(false);
+  }, [tenantLoading, tenantId]);
+
   // Carregar configuração do tenant quando profile estiver disponível
   useEffect(() => {
     if (profile?.tenant_id) {
@@ -84,14 +128,24 @@ export default function TicketsImproved() {
 
   // Handle ticket selection from navigation state
   useEffect(() => {
-    if (location.state?.ticketId && tickets.length > 0) {
-      const ticket = tickets.find(t => t.id === location.state.ticketId);
-      if (ticket) {
-        setSelectedTicket(ticket);
-        setMobileView("chat");
-      }
+    const wanted = location.state?.ticketId;
+    if (!wanted || loadingTickets) return;
+    const ticket = tickets.find(t => t.id === wanted);
+    if (ticket) {
+      setSelectedTicket(ticket);
+      setMobileView("chat");
+      // Abre no chat e limpa o pedido, para não voltar a selecionar este ticket a cada atualização
+      const params = new URLSearchParams(location.search);
+      params.delete("visao");
+      params.delete("modo");
+      const qs = params.toString();
+      navigate({ pathname: location.pathname, search: qs ? `?${qs}` : "" }, { replace: true, state: null });
+    } else if (!stateReloadDone.current.has(wanted)) {
+      // Ticket recém-criado que ainda não está na lista: recarrega uma vez
+      stateReloadDone.current.add(wanted);
+      loadTickets();
     }
-  }, [location.state, tickets]);
+  }, [location.state, tickets, loadingTickets]);
 
   useEffect(() => {
     console.log("Filtros mudaram - tickets:", tickets.length, "filter:", statusFilter, "queueFilter:", queueFilter, "search:", searchTerm);
@@ -134,7 +188,7 @@ export default function TicketsImproved() {
             // Fetch the full ticket with relations
             const { data: fullTicket } = await db
               .from("tickets")
-              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color), source_channel:channels(id, name, type)")
+              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color), source_channel:channels(id, name, type), assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)")
               .eq("id", newData.id)
               .single();
             if (fullTicket) {
@@ -245,6 +299,7 @@ export default function TicketsImproved() {
   }, [selectedTicket?.id]);
 
   const loadTickets = async () => {
+    setLoadingTickets(true);
     try {
       if (!user?.id) {
         console.log("Usuário não autenticado");
@@ -277,7 +332,8 @@ export default function TicketsImproved() {
           *,
           contact:contacts(name, phone, avatar_url, metadata, tags),
           queue:queues(id, name, color),
-          source_channel:channels(id, name, type)
+          source_channel:channels(id, name, type),
+          assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)
         `)
         .eq("tenant_id", effectiveTenantId)
         .order("updated_at", { ascending: false });
@@ -300,6 +356,8 @@ export default function TicketsImproved() {
         description: error.message,
         variant: "destructive",
       });
+    } finally {
+      setLoadingTickets(false);
     }
   };
 
@@ -595,27 +653,21 @@ export default function TicketsImproved() {
     }
   };
 
-  const handleStatusChange = async () => {
-    if (!selectedTicket || !newStatus) return;
+  /** Muda o status de um ticket (chat, lista ou kanban) e reflete na hora em todas as visões. */
+  const changeTicketStatus = async (ticket: any, status: string) => {
+    if (!ticket || !status) return;
+    const updates: any = {
+      status,
+      updated_at: new Date().toISOString(),
+    };
+    // Ao fechar registra o horário; ao reabrir limpa
+    updates.closed_at = status === "closed" ? new Date().toISOString() : null;
 
     try {
-      console.log("🔄 Mudando status do ticket para:", newStatus);
-      console.log("🎫 Ticket selecionado:", selectedTicket);
-      
-      const updates: any = { 
-        status: newStatus,
-        updated_at: new Date().toISOString()
-      };
-      
-      // Add closed_at timestamp when closing ticket
-      if (newStatus === "closed") {
-        updates.closed_at = new Date().toISOString();
-      }
-
       const { error } = await db
         .from("tickets")
         .update(updates)
-        .eq("id", selectedTicket.id);
+        .eq("id", ticket.id);
 
       if (error) throw error;
 
@@ -626,10 +678,8 @@ export default function TicketsImproved() {
         description: "O status do ticket foi atualizado com sucesso.",
       });
 
-      // Optimistic update - immediately reflect in UI
-      const updatedStatus = updates.status;
-      setSelectedTicket((prev: any) => prev ? { ...prev, status: updatedStatus, ...updates } : null);
-      setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, status: updatedStatus, ...updates } : t));
+      setSelectedTicket((prev: any) => prev?.id === ticket.id ? { ...prev, ...updates } : prev);
+      setTickets(prev => prev.map(t => t.id === ticket.id ? { ...t, ...updates } : t));
     } catch (error: any) {
       toast({
         title: "Erro ao atualizar status",
@@ -638,6 +688,49 @@ export default function TicketsImproved() {
       });
     }
   };
+
+  const handleStatusChange = async () => {
+    if (!selectedTicket || !newStatus) return;
+    await changeTicketStatus(selectedTicket, newStatus);
+    setStatusDialogOpen(false);
+  };
+
+  // Ações do quadro de tickets (lista e kanban)
+  const openTicketInChat = (ticket: any) => {
+    setSelectedTicket(ticket);
+    setMobileView("chat");
+    setView("chat");
+  };
+
+  const forwardFromBoard = (ticket: any) => {
+    setSelectedTicket(ticket);
+    setForwardDialogOpen(true);
+  };
+
+  const deleteTicket = async (ticket: any) => {
+    try {
+      await db.from("messages").delete().eq("ticket_id", ticket.id);
+      const { error } = await db.from("tickets").delete().eq("id", ticket.id);
+      if (error) throw error;
+      setTickets(prev => prev.filter(t => t.id !== ticket.id));
+      setSelectedTicket((prev: any) => prev?.id === ticket.id ? null : prev);
+      toast({ title: "Ticket excluído", description: "O ticket e as mensagens dele foram removidos." });
+    } catch (error: any) {
+      toast({ title: "Erro ao excluir ticket", description: error.message, variant: "destructive" });
+    }
+  };
+
+  // No quadro valem a busca e a fila; o status vira coluna (kanban) ou aba (lista)
+  const boardTickets = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return tickets.filter(t =>
+      (queueFilter === "all" || t.queue_id === queueFilter) &&
+      (!term ||
+        t.contact?.name?.toLowerCase().includes(term) ||
+        t.contact?.phone?.toLowerCase().includes(term) ||
+        t.last_message?.toLowerCase().includes(term))
+    );
+  }, [tickets, searchTerm, queueFilter]);
 
   useEffect(() => {
     if (forwardDialogOpen) {
@@ -665,6 +758,17 @@ export default function TicketsImproved() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {/* Botão discreto: alterna entre o chat e o quadro de tickets (lista e kanban) */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`h-9 w-9 hover:text-foreground ${view === "board" ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+            onClick={() => setView(view === "board" ? "chat" : "board")}
+            title={view === "board" ? "Voltar para o chat" : "Quadro de tickets (lista e kanban)"}
+            aria-label={view === "board" ? "Voltar para o chat" : "Abrir quadro de tickets"}
+          >
+            {view === "board" ? <MessageCircle className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+          </Button>
           <ThemeToggle />
           <Button variant="outline" size="icon" onClick={handleSignOut}>
             <LogOut className="h-4 w-4" />
@@ -672,6 +776,47 @@ export default function TicketsImproved() {
         </div>
       </header>
 
+      {view === "board" ? (
+        <div className="flex flex-1 overflow-hidden">
+          <TicketBoard
+            tickets={boardTickets}
+            loading={loadingTickets}
+            mode={boardMode}
+            onModeChange={(m) => setView("board", m)}
+            onOpen={openTicketInChat}
+            onStatusChange={changeTicketStatus}
+            onForward={forwardFromBoard}
+            onDetails={(t) => navigate(`/tickets/${t.id}`)}
+            onDelete={deleteTicket}
+            onNewTicket={() => setNewTicketOpen(true)}
+            onRefresh={loadTickets}
+            filters={
+              <>
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar nome, telefone ou mensagem..."
+                    className="pl-9 h-9"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <Select value={queueFilter} onValueChange={setQueueFilter}>
+                  <SelectTrigger className="w-40 h-9 shrink-0">
+                    <SelectValue placeholder="Fila" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas as filas</SelectItem>
+                    {queues.map((queue) => (
+                      <SelectItem key={queue.id} value={queue.id}>{queue.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            }
+          />
+        </div>
+      ) : (
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - Lista de Tickets */}
         <div className={`${mobileView === "chat" ? "hidden md:flex" : "flex"} w-full md:w-80 lg:w-96 shrink-0 border-r flex-col bg-card`}>
@@ -1108,6 +1253,17 @@ export default function TicketsImproved() {
           </div>
         )}
       </div>
+      )}
+
+      <NewTicketDialog
+        open={newTicketOpen}
+        onOpenChange={setNewTicketOpen}
+        onCreated={(ticket) => {
+          // Abre a conversa do ticket criado aqui mesmo, no chat
+          stateReloadDone.current.delete(ticket.id);
+          navigate("/view-tickets", { replace: true, state: { ticketId: ticket.id } });
+        }}
+      />
 
       {/* Dialog de Encaminhar */}
       <Dialog open={forwardDialogOpen} onOpenChange={setForwardDialogOpen}>

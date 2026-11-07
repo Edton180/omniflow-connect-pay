@@ -54,14 +54,13 @@ seletor do topo das telas.
 
 ![Atendimentos](../screenshots/barra-lateral/atendimentos.png)
 
-**Para que serve:** a caixa de entrada com as conversas de todos os canais. Escolha a visualização:
+**Para que serve:** a caixa de entrada com as conversas de todos os canais, com o chat e o quadro de
+tickets (lista e kanban) na mesma tela.
 
-| Lista | Chat |
+| Chat | Quadro de tickets |
 |---|---|
-| ![Lista de tickets](../screenshots/04-tickets-lista.png) | ![Chat](../screenshots/05-tickets-chat.png) |
+| ![Chat](../screenshots/05-tickets-chat.png) | ![Kanban](../screenshots/07-kanban.png) |
 
-- **Lista:** filtros por status e busca por nome, telefone ou mensagem; **Novo ticket** abre uma
-  conversa com um contato.
 - **Chat:** conversas à esquerda (filtro por fila e status) e a conversa aberta à direita. Envie texto,
   emoji, arquivos e áudio gravado; marque **nota interna** para escrever só para a equipe; mude o
   **status**, **encaminhe** para outro atendente ou fila e adicione **tags** ao contato.
@@ -75,9 +74,18 @@ seletor do topo das telas.
 - **Responder, reagir, editar e apagar:** no menu **⋮** de cada mensagem. **Apagar para mim** tira a
   mensagem só do OmniFlow (o cliente continua vendo); **Apagar para todos** apaga também no WhatsApp,
   Telegram ou Messenger, quando a API do canal permite.
-- **Kanban:** os tickets em colunas por status; arraste para mudar.
+- **Quadro de tickets:** o botão discreto **▦** no topo da tela (ao lado do tema) troca o chat pelo
+  quadro; o mesmo botão volta para o chat. A chave **Lista / Kanban** escolhe a visão, e o sistema lembra
+  a última usada. Busca e filtro de fila valem para as duas.
+  - **Kanban:** colunas por status (Abertos, Pendentes, Fechados e Em atendimento, quando houver);
+    arraste o cartão para mudar o status.
+  - **Lista:** abas por status com contagem e colunas de contato, última mensagem, status, canal, fila,
+    responsável e atualização.
+  - Clique no ticket para abrir a conversa no chat. O menu **⋮** de cada ticket traz **Abrir conversa**,
+    **Encaminhar**, **Detalhes do ticket**, **Mover para** outro status (no celular, no lugar de arrastar)
+    e **Excluir**. **Novo ticket** cria a conversa e abre direto no chat.
 
-![Kanban](../screenshots/07-kanban.png)
+![Lista de tickets](../screenshots/04-tickets-lista.png)
 
 **Quem vê:** todos. O atendente vê os tickets das filas em que está.
 

@@ -249,7 +249,7 @@ export const ContactList = () => {
         .maybeSingle();
 
       if (existingTicket) {
-        navigate("/tickets-improved", { state: { ticketId: existingTicket.id } });
+        navigate("/view-tickets", { state: { ticketId: existingTicket.id } });
       } else {
         toast({
           title: "Nenhuma conversa",
@@ -300,7 +300,7 @@ export const ContactList = () => {
         description: "Nova conversa criada com sucesso",
       });
 
-      navigate("/tickets-improved", { state: { ticketId: newTicket.id } });
+      navigate("/view-tickets", { state: { ticketId: newTicket.id } });
     } catch (error: any) {
       toast({
         title: "Erro ao iniciar conversa",

@@ -14,9 +14,11 @@ import { Loader2 } from "lucide-react";
 interface NewTicketDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Chamado com o ticket criado; sem ele, abre a conversa na tela Atendimentos. */
+  onCreated?: (ticket: any) => void;
 }
 
-export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) => {
+export const NewTicketDialog = ({ open, onOpenChange, onCreated }: NewTicketDialogProps) => {
   const { toast } = useToast();
   const { profile, user } = useAuth();
   const navigate = useNavigate();
@@ -110,7 +112,8 @@ export const NewTicketDialog = ({ open, onOpenChange }: NewTicketDialogProps) =>
       });
 
       onOpenChange(false);
-      navigate(`/tickets/${ticket.id}`);
+      if (onCreated) onCreated(ticket);
+      else navigate("/view-tickets", { state: { ticketId: ticket.id } });
     } catch (error: any) {
       toast({
         title: "Erro ao criar ticket",

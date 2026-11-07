@@ -155,7 +155,7 @@ export default function TicketDetail() {
         description: error.message,
         variant: "destructive",
       });
-      navigate("/tickets");
+      navigate("/view-tickets");
     } finally {
       setLoading(false);
     }
@@ -341,7 +341,7 @@ export default function TicketDetail() {
         description: "O ticket e suas mensagens foram removidos com sucesso.",
       });
 
-      navigate("/tickets");
+      navigate("/view-tickets");
     } catch (error: any) {
       toast({
         title: "Erro ao deletar ticket",
@@ -491,7 +491,7 @@ export default function TicketDetail() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Button variant="ghost" size="icon" onClick={() => navigate("/tickets")}>
+              <Button variant="ghost" size="icon" onClick={() => navigate("/view-tickets", { state: { ticketId: id } })}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="flex items-center gap-2">
