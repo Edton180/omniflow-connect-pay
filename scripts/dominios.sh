@@ -60,11 +60,24 @@ check_dns() {
   fi
 }
 check_dns "$SYS"
-[[ -z "$EVO" ]] || check_dns "$EVO"
+EVO_AVISO=""
+if [[ -n "$EVO" && "$(printf '%s' "$REQ" | grep -o '"evolution_auto":true' || true)" ]]; then
+  # Domínio da Evolution Go sugerido automaticamente: sem o registro A ainda, aplica só o do sistema
+  evo_ips="$(getent ahostsv4 "$EVO" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+  if [[ -z "$evo_ips" || ( -n "$my_ip" && " $evo_ips " != *" $my_ip "* ) ]]; then
+    EVO_AVISO=" A Evolution Go fica em ${EVO} assim que o registro A desse endereço apontar para ${my_ip:-este servidor}: depois clique em Salvar de novo."
+    EVO=""
+  fi
+elif [[ -n "$EVO" ]]; then
+  check_dns "$EVO"
+fi
 
 env_set "$OMNIFLOW_ENV" APP_URL "https://${SYS}"
 env_set "$OMNIFLOW_ENV" OMNIFLOW_DOMAIN "$SYS"
 env_set "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN "$EVO"
+if [[ -n "$EVO" ]]; then
+  env_set "$OMNIFLOW_ENV" EVOLUTION_GO_PUBLIC_URL "https://${EVO}"
+fi
 env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE true
 [[ -n "$EMAIL" ]] && env_set "$OMNIFLOW_ENV" ACME_EMAIL "$EMAIL"
 if [[ -f "$EVO_ENV" ]]; then
@@ -122,5 +135,5 @@ if ! wait_https "$SYS"; then
 fi
 run_artisan channels:register-webhooks >/dev/null 2>&1 || true
 run_artisan evolution-go:provision >/dev/null 2>&1 || true
-report applied "Domínios aplicados com HTTPS: https://${SYS}${EVO:+ e https://${EVO}}."
+report applied "Domínios aplicados com HTTPS: https://${SYS}${EVO:+ e https://${EVO}}.${EVO_AVISO}"
 ok "Aplicado"

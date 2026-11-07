@@ -307,6 +307,7 @@ class UpdateService
                 if ($r->successful()) {
                     $c = $r->json();
                     $out['official'] = [
+                        'sha' => (string) ($c['sha'] ?? ''),
                         'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
                         'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 160),
                         'date' => $c['commit']['committer']['date'] ?? null,
@@ -319,15 +320,52 @@ class UpdateService
             return $out;
         });
         $commit = $vars['EVOLUTION_GO_COMMIT'] ?? '';
+        $installed = $vars['EVOLUTION_GO_VERSION'] ?? null;
+        $official = $sources['official'] ?? null;
+        $officialSha = (string) ($official['sha'] ?? '');
+        $sameOfficial = $commit !== '' && $officialSha !== '' && (str_starts_with($officialSha, $commit) || str_starts_with($commit, $officialSha));
 
         return [
             'enabled' => (bool) config('evolution-go.enabled'),
-            'installed' => $vars['EVOLUTION_GO_VERSION'] ?? null,
+            'installed' => $installed,
             'source' => ($vars['EVOLUTION_GO_SOURCE'] ?? '') ?: 'omniflow',
             'installed_commit' => $commit !== '' ? substr($commit, 0, 7) : null,
             'repo_version' => $sources['repo_version'] ?? null,
-            'official' => $sources['official'] ?? null,
+            'official' => $official,
+            // Só o que mudou: o painel mostra e o atualizador pula quando não há nada novo
+            'repo_update' => ($sources['repo_version'] ?? null) !== null && $sources['repo_version'] !== $installed,
+            'official_update' => $officialSha !== '' && ! $sameOfficial,
+            'official_changes' => $commit !== '' && $officialSha !== '' && ! $sameOfficial ? $this->evolutionChanges($commit, $officialSha) : null,
         ];
+    }
+
+    /** Commits do projeto oficial entre o código instalado e o mais novo (o que muda ao atualizar). */
+    private function evolutionChanges(string $from, string $to): ?array
+    {
+        return Cache::remember('omniflow:evolution-compare:'.substr($from, 0, 12).':'.substr($to, 0, 12), 600, function () use ($from, $to) {
+            try {
+                $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
+                    ->get("https://api.github.com/repos/evolution-foundation/evolution-go/compare/{$from}...{$to}");
+                if (! $r->successful()) {
+                    return null;
+                }
+                $j = $r->json();
+                $commits = array_reverse(array_slice((array) ($j['commits'] ?? []), -30));
+
+                return [
+                    'ahead_by' => (int) ($j['ahead_by'] ?? count($commits)),
+                    'files' => count((array) ($j['files'] ?? [])),
+                    'url' => $j['html_url'] ?? null,
+                    'commits' => array_map(fn ($c) => [
+                        'short' => substr((string) ($c['sha'] ?? ''), 0, 7),
+                        'message' => Str::limit(strtok((string) ($c['commit']['message'] ?? ''), "\n") ?: '', 140),
+                        'date' => $c['commit']['committer']['date'] ?? null,
+                    ], $commits),
+                ];
+            } catch (Throwable) {
+                return null;
+            }
+        });
     }
 
     /** Última versão publicada no GitHub (usada só se a release do código atual ainda não existir). */

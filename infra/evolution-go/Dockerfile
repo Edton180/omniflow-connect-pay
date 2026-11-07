@@ -28,10 +28,14 @@ FROM golang:${GO_VERSION}-alpine AS build
 RUN apk add --no-cache git build-base libjpeg-turbo-dev libwebp-dev
 WORKDIR /build
 COPY --from=source /src/go.mod /src/go.sum ./
-RUN go mod download
+# Atualização incremental: os módulos e a compilação ficam em cache no servidor. Numa atualização só
+# baixa as dependências novas e só recompila os pacotes que mudaram desde o último build.
+RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod go mod download
 COPY --from=source /src/ ./
 ARG EVOLUTION_GO_REF=0.7.2
-RUN CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=${EVOLUTION_GO_REF}" -o server ./cmd/evolution-go
+RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod \
+    --mount=type=cache,id=evolution-go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=${EVOLUTION_GO_REF}" -o server ./cmd/evolution-go
 
 FROM alpine:3.20 AS final
 # ffmpeg converte áudio para o formato de nota de voz; poppler gera miniatura de PDF

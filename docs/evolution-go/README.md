@@ -107,8 +107,11 @@ O instalador já deixa a Evolution Go com endereço próprio para você abrir o 
 | Computador (Docker, Windows) | `http://localhost:4000/manager` |
 
 Crie o registro A do subdomínio apontando para a VPS. O endereço e a chave aparecem no fim da instalação
-e ficam no arquivo de credenciais (`/root/omniflow-credenciais.txt` na VPS). Para trocar depois:
-**Sistema › Domínios e SSL**.
+e ficam no arquivo de credenciais (`/root/omniflow-credenciais.txt` na VPS). O endereço também fica no
+`.env` do sistema (`EVOLUTION_GO_PUBLIC_URL`) e aparece em **Sistema › Domínios e SSL**, com link para o
+Manager. Nessa tela o domínio da Evolution Go já vem preenchido com o sugerido; se você salvar o domínio do
+sistema antes de criar o registro A da Evolution Go, o sistema é aplicado e a Evolution Go entra quando
+você salvar de novo.
 
 ### OmniFlow direto no servidor (modo direto da VPS)
 
@@ -281,6 +284,11 @@ bash scripts/evolution-go.sh version
 O `update` faz backup antes, prepara a imagem nova com a atual ainda no ar, troca em segundos, espera a API responder e ressincroniza os webhooks. As sessões do WhatsApp ficam no volume, então ninguém precisa ler o QR Code de novo. Se a versão nova não compilar, não baixar ou não responder em 4 minutos, **a anterior volta sozinha**.
 
 Para atualizar o OmniFlow inteiro: `sudo bash /opt/omniflow/instalar.sh --atualizar`.
+
+**Atualização incremental:** o painel compara o código instalado com o do seu projeto e com o do
+projeto oficial e lista os commits e arquivos que mudaram; sem novidade, o botão fica desligado. Na
+compilação, os módulos Go e os pacotes já compilados ficam em cache no servidor (BuildKit), então só o que
+mudou é baixado e recompilado.
 
 Pelo painel: **Sistema › Atualização › Atualizar só a Evolution Go** ou **Super admin › Evolution Go › Atualizar a Evolution Go**, com os botões **pelo meu projeto** e **pelo projeto oficial** (o agente `scripts/atualizador.sh` roda o mesmo `update`).
 

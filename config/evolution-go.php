@@ -26,6 +26,10 @@ return [
     // Domínio público da Evolution Go (HTTPS), configurado em Super Admin › Domínios
     'public_domain' => (string) env('EVOLUTION_GO_DOMAIN', ''),
 
+    // Endereço para abrir a Evolution Go no navegador quando não há domínio próprio (gravado pelo
+    // instalador em todos os modos: http://localhost:4000 no computador, http://IP:4000 na VPS)
+    'public_url' => rtrim((string) env('EVOLUTION_GO_PUBLIC_URL', ''), '/'),
+
     // GLOBAL_API_KEY da Evolution Go (cria e apaga instâncias)
     'api_key' => (string) env('EVOLUTION_GO_API_KEY', ''),
 
