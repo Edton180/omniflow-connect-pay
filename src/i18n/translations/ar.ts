@@ -195,6 +195,7 @@ export const ar = {
     allCRM: 'جميع عملاء CRM',
     globalAI: 'إعدادات AI العامة',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'المدفوعات',
     proofs: 'الإثباتات',

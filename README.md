@@ -26,7 +26,8 @@ empresas no mesmo servidor (multiempresa).
 **Atendimento**
 - Caixa de entrada única com tickets, filas por departamento, transferência entre atendentes e filas,
   etiquetas, notas internas, respostas rápidas e quadro Kanban.
-- Canais: WhatsApp pela **Evolution Go** (instalada junto, com QR Code ou código de pareamento), WhatsApp
+- Canais: WhatsApp pela **Evolution Go** (instalada junto, com QR Code ou código de pareamento) e pela
+  **API WhatsApp BOB** (livre, baseada na Evolution Go), WhatsApp
   Business API oficial (Cloud API), Z-API, Twilio, Telegram, Instagram Direct, Facebook
   Messenger, e-mail (IMAP/SMTP) e chat do site (widget `webchat.js`).
 - Envio e recebimento de texto, imagem, áudio, vídeo e documentos; modelos de mensagem do WhatsApp (WABA e
@@ -145,6 +146,7 @@ pelo GitHub Actions a cada versão publicada.
 | [Problemas comuns](docs/instalacao/problemas-comuns.md) | Cada mensagem dos instaladores e como resolver |
 | [Manual do sistema](docs/manual/README.md) | Cada tela, com imagens |
 | [Evolution Go](docs/evolution-go/README.md) | WhatsApp pela Evolution Go: instalação, licença, canais e manutenção |
+| [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, baseada na Evolution Go): instalar, atualizar e conectar |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |
 
@@ -179,6 +181,7 @@ resources/views/     instalador do navegador
 src/                 interface React (telas, componentes, idiomas)
 public/              ponto de entrada, interface compilada (build/) e widget webchat.js
 infra/evolution-go/  Evolution Go + PostgreSQL (Docker)
+infra/whatsapp-bob/  API WhatsApp BOB + PostgreSQL (Docker, compilada do repositório da BOB)
 docker/              imagem Docker do OmniFlow
 scripts/             manutenção da Evolution Go, domínios e instaladores (scripts/windows)
 docs/                guias de instalação, manual, Evolution Go e ferramentas

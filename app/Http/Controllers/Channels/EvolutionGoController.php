@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  */
 class EvolutionGoController extends Controller
 {
-    public function __construct(private readonly EvolutionGoService $service) {}
+    public function __construct(protected readonly EvolutionGoService $service) {}
 
     /** Servidor (local ou próprio), nome da instância e credenciais do servidor próprio. */
     public function configure(Request $request, string $channel): JsonResponse
@@ -141,7 +141,7 @@ class EvolutionGoController extends Controller
     {
         abort_unless(Str::isUuid($channelId), 404);
         $channel = Store::system()->find('channels', $channelId);
-        abort_if(! $channel || $channel['type'] !== EvolutionGoService::TYPE, 404, 'Canal não encontrado.');
+        abort_if(! $channel || $channel['type'] !== $this->service::TYPE, 404, 'Canal não encontrado.');
         $viewer = Viewer::current();
         abort_unless($viewer->isSuperAdmin || $viewer->isAdminOf($channel['tenant_id']), 403, 'Apenas administradores da empresa gerenciam canais.');
 

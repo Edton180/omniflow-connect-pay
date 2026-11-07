@@ -197,6 +197,7 @@ export const ptPT = {
     allCRM: 'Todos Leads CRM',
     globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domínios e SSL',
     payments: 'Pagamentos',
     proofs: 'Comprovativos',

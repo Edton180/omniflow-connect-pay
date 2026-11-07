@@ -15,10 +15,16 @@ class EvolutionGoProvision extends Command
 
     protected $description = 'Confere a Evolution Go e cria o canal/instância padrão com webhook (idempotente)';
 
-    public function handle(EvolutionGoProvisioner $provisioner): int
+    protected function provisioner(): EvolutionGoProvisioner
     {
+        return app(EvolutionGoProvisioner::class);
+    }
+
+    public function handle(): int
+    {
+        $provisioner = $this->provisioner();
         if ($this->option('quiet-if-done')) {
-            $last = EvolutionGoProvisioner::lastResult();
+            $last = $provisioner::lastResult();
             if (in_array($last['status'] ?? null, ['provisioned', 'connected', 'disabled'], true)) {
                 return self::SUCCESS;
             }

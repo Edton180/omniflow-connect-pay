@@ -338,7 +338,7 @@ class PdvService
         }
         $contact = Store::system()->find('contacts', $order['contact_id']);
         $channelId = DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
-            ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
+            ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'whatsapp_bob', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
         $channel = $channelId ? Store::system()->find('channels', $channelId) : null;
         if (! $contact || ! $channel) {
             return false;

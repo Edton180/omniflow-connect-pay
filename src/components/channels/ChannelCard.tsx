@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MessageCircle, Globe, Settings, CheckCircle, XCircle, Mail, Send, Trash2, Copy, Plus, Loader2, RefreshCw, QrCode } from "lucide-react";
 import { Facebook, Instagram } from "@/components/icons/brands";
-import { evolutionGo, connectionLabel } from "./evolution-go/evolutionGo";
+import { engineFor, isQrEngine, connectionLabel } from "./evolution-go/evolutionGo";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { db } from "@/lib/db";
@@ -34,6 +34,7 @@ const getIcon = (type: string) => {
     waba: MessageCircle,
     evolution: MessageCircle,
     evolution_go: MessageCircle,
+    whatsapp_bob: MessageCircle,
     twilio: MessageCircle,
     email: Mail,
     telegram: Send,
@@ -50,6 +51,7 @@ const getColor = (type: string) => {
     waba: "bg-green-500",
     evolution: "bg-emerald-500",
     evolution_go: "bg-emerald-600",
+    whatsapp_bob: "bg-teal-600",
     twilio: "bg-red-500",
     email: "bg-red-500",
     telegram: "bg-blue-400",
@@ -100,10 +102,10 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
   // Função para testar conexão do canal
   const testConnection = async () => {
     setTesting(true);
-    if (channel.type === "evolution_go") {
-      // Status real consultado na Evolution Go pelo backend
+    if (isQrEngine(channel.type)) {
+      // Status real consultado na Evolution Go / API WhatsApp BOB pelo backend
       try {
-        const { channel: updated } = await evolutionGo.status(channel.id);
+        const { channel: updated } = await engineFor(channel.type).status(channel.id);
         const ok = updated.config.connection_state === "open";
         setConnectionStatus(ok ? "connected" : "failed");
         toast({
@@ -113,7 +115,7 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
         });
       } catch (error: any) {
         setConnectionStatus("failed");
-        toast({ title: "Erro ao consultar a Evolution Go", description: error.message, variant: "destructive" });
+        toast({ title: channel.type === "whatsapp_bob" ? "Erro ao consultar a API WhatsApp BOB" : "Erro ao consultar a Evolution Go", description: error.message, variant: "destructive" });
       } finally {
         setTesting(false);
       }

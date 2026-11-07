@@ -22,7 +22,7 @@ class EvolutionGoProvisioner
 {
     public const SETTING_KEY = 'evolution_go';
 
-    public function __construct(private readonly EvolutionGoService $service) {}
+    public function __construct(protected readonly EvolutionGoService $service) {}
 
     /**
      * @return array{status: string, message: string, channel_id?: string, connection_state?: string}
@@ -39,28 +39,29 @@ class EvolutionGoProvisioner
     /** Estado salvo da última execução (para o painel). */
     public static function lastResult(): ?array
     {
-        $value = DB::table('system_settings')->where('key', self::SETTING_KEY)->value('value');
+        $value = DB::table('system_settings')->where('key', static::SETTING_KEY)->value('value');
 
         return $value ? json_decode((string) $value, true) : null;
     }
 
     private function attempt(): array
     {
-        if (! config('evolution-go.enabled')) {
-            return ['status' => 'disabled', 'message' => 'Evolution Go desligada (EVOLUTION_GO_ENABLED=false).'];
+        $svc = $this->service;
+        if (! config($svc::CONFIG.'.enabled')) {
+            return ['status' => 'disabled', 'message' => $svc::LABEL.' desligada ('.$svc::ENV.'_ENABLED=false).'];
         }
-        if (config('evolution-go.api_key') === '') {
-            return ['status' => 'error', 'message' => 'EVOLUTION_GO_API_KEY vazio no .env.'];
+        if (config($svc::CONFIG.'.api_key') === '') {
+            return ['status' => 'error', 'message' => $svc::ENV.'_API_KEY vazio no .env.'];
         }
-        $client = EvolutionGoClient::fromConfig();
+        $client = EvolutionGoClient::fromConfig($svc::CONFIG);
         if (! $client->isOnline()) {
-            return ['status' => 'offline', 'message' => 'A Evolution Go não respondeu em '.config('evolution-go.url').'/server/ok.'];
+            return ['status' => 'offline', 'message' => 'A '.$svc::LABEL.' não respondeu em '.config($svc::CONFIG.'.url').'/server/ok.'];
         }
         if (! $client->licenseIsActive()) {
-            return ['status' => 'license_required', 'message' => 'Evolution Go no ar, aguardando ativação da licença.'];
+            return ['status' => 'license_required', 'message' => $svc::LABEL.' no ar, aguardando ativação da licença da Evolution Go.'];
         }
 
-        $tenantId = config('evolution-go.provision.tenant_id')
+        $tenantId = config($this->service::CONFIG.'.provision.tenant_id')
             ?: DB::table('tenants')->orderBy('created_at')->value('id');
         if (! $tenantId) {
             return ['status' => 'no_tenant', 'message' => 'Nenhuma empresa cadastrada ainda. O canal padrão será criado assim que a primeira empresa existir.'];
@@ -94,17 +95,17 @@ class EvolutionGoProvisioner
     private function defaultChannel(string $tenantId): array
     {
         $db = Store::system();
-        $instance = (string) config('evolution-go.provision.instance');
-        $channel = $db->first('channels', ['type' => EvolutionGoService::TYPE, 'config->>provisioned' => 'true'])
-            ?? $db->first('channels', ['type' => EvolutionGoService::TYPE, 'config->>instance_name' => $instance]);
+        $instance = (string) config($this->service::CONFIG.'.provision.instance');
+        $channel = $db->first('channels', ['type' => $this->service::TYPE, 'config->>provisioned' => 'true'])
+            ?? $db->first('channels', ['type' => $this->service::TYPE, 'config->>instance_name' => $instance]);
         if ($channel) {
             return $channel;
         }
 
         return $db->insert('channels', [
             'tenant_id' => $tenantId,
-            'name' => (string) config('evolution-go.provision.channel_name'),
-            'type' => EvolutionGoService::TYPE,
+            'name' => (string) config($this->service::CONFIG.'.provision.channel_name'),
+            'type' => $this->service::TYPE,
             'status' => 'pending',
             'is_default' => ! $db->exists('channels', ['tenant_id' => $tenantId, 'is_default' => true]),
             'config' => [
@@ -119,8 +120,8 @@ class EvolutionGoProvisioner
     private function resyncWebhooks(string $skipId): int
     {
         $count = 0;
-        $base = config('evolution-go.webhook_base_url') ?: rtrim((string) config('app.url'), '/');
-        foreach (Store::system()->all('channels', ['type' => EvolutionGoService::TYPE]) as $channel) {
+        $base = config($this->service::CONFIG.'.webhook_base_url') ?: rtrim((string) config('app.url'), '/');
+        foreach (Store::system()->all('channels', ['type' => $this->service::TYPE]) as $channel) {
             if ($channel['id'] === $skipId || ($channel['config']['server'] ?? 'local') !== 'local' || empty($channel['config']['instance_id'])) {
                 continue;
             }
@@ -143,15 +144,15 @@ class EvolutionGoProvisioner
     {
         $value = json_encode($result + ['ran_at' => now()->toIso8601String()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $now = now()->utc()->format('Y-m-d H:i:s.u');
-        $exists = DB::table('system_settings')->where('key', self::SETTING_KEY)->exists();
+        $exists = DB::table('system_settings')->where('key', static::SETTING_KEY)->exists();
         if ($exists) {
-            DB::table('system_settings')->where('key', self::SETTING_KEY)->update(['value' => $value, 'updated_at' => $now]);
+            DB::table('system_settings')->where('key', static::SETTING_KEY)->update(['value' => $value, 'updated_at' => $now]);
         } else {
             DB::table('system_settings')->insert([
                 'id' => \App\Data\Schema::newId(),
-                'key' => self::SETTING_KEY,
+                'key' => static::SETTING_KEY,
                 'value' => $value,
-                'description' => 'Estado do provisionamento automático da Evolution Go',
+                'description' => 'Estado do provisionamento automático da '.$this->service::LABEL,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

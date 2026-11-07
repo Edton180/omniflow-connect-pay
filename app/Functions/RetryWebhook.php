@@ -38,8 +38,8 @@ class RetryWebhook extends ServerFunction
             'last_retry_at' => now()->utc()->format('Y-m-d H:i:s.u'),
         ]);
 
-        if ($log->gateway === 'evolution_go') {
-            $channelId = Store::system()->first('channels', ['type' => 'evolution_go', 'config->>instance_id' => (string) ($payload['instanceId'] ?? '')])['id'] ?? null;
+        if (in_array($log->gateway, ['evolution_go', 'whatsapp_bob'], true)) {
+            $channelId = Store::system()->first('channels', ['type' => $log->gateway, 'config->>instance_id' => (string) ($payload['instanceId'] ?? '')])['id'] ?? null;
             if (! $channelId) {
                 $this->fail('Canal da Evolution Go não encontrado para este evento.');
             }

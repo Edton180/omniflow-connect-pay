@@ -16,10 +16,11 @@ use InvalidArgumentException;
  *
  *   sistema    instalar.sh --atualizar (backup, código novo, migrações, reinício)
  *   evolution  scripts/evolution-go.sh update (versão fixada no OmniFlow ou última oficial)
+ *   whatsapp_bob  scripts/whatsapp-bob.sh atualizar (último código do repositório da BOB)
  */
 class UpdateAgent
 {
-    public const TARGETS = ['sistema', 'evolution'];
+    public const TARGETS = ['sistema', 'evolution', 'whatsapp_bob'];
 
     private function dir(): string
     {
@@ -89,7 +90,11 @@ class UpdateAgent
         if (! $req || ($status['request_id'] ?? null) !== $req['id'] || ($status['state'] ?? '') !== 'pending') {
             return null;
         }
-        $this->report('running', $req['target'] === 'evolution' ? 'Atualizando a Evolution Go...' : 'Atualizando o sistema (backup, código novo e reinício)...');
+        $this->report('running', match ($req['target']) {
+            'evolution' => 'Atualizando a Evolution Go...',
+            'whatsapp_bob' => 'Atualizando a API WhatsApp BOB (backup, código novo e reinício só dela)...',
+            default => 'Atualizando o sistema (backup, código novo e reinício)...',
+        });
 
         return $req;
     }

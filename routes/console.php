@@ -27,6 +27,16 @@ Schedule::command('evolution-go:reconnect')
     ->withoutOverlapping()
     ->when(fn () => config('evolution-go.enabled'));
 
+// API WhatsApp BOB: mesmas rotinas, só quando instalada
+Schedule::command('whatsapp-bob:provision --quiet-if-done')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => config('whatsapp-bob.enabled') && config('whatsapp-bob.provision.auto'));
+Schedule::command('whatsapp-bob:reconnect')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => config('whatsapp-bob.enabled'));
+
 // Tempo real: limpa eventos antigos
 Schedule::command('realtime:prune')->everyTenMinutes();
 

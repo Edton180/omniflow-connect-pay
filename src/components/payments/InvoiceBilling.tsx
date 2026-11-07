@@ -91,7 +91,7 @@ export function InvoiceBilling() {
         .from("channels")
         .select("id, type, config")
         .eq("tenant_id", invoice.tenant_id)
-        .in("type", ["evolution_go", "whatsapp", "waba", "evolution", "zapi", "twilio"])
+        .in("type", ["evolution_go", "whatsapp_bob", "whatsapp", "waba", "evolution", "zapi", "twilio"])
         .eq("status", "active")
         .limit(1);
 

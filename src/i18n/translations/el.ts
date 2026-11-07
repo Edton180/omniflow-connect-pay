@@ -201,6 +201,7 @@ export const el = {
     allCRM: 'Όλα τα CRM Leads',
     globalAI: 'Καθολική διαμόρφωση AI',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Πληρωμές',
     proofs: 'Αποδείξεις',

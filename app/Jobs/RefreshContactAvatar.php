@@ -72,7 +72,7 @@ class RefreshContactAvatar implements ShouldQueue
 
     public static function channelHasPhotos(array $channel): bool
     {
-        return in_array($channel['type'] ?? '', ['evolution_go', 'zapi', 'telegram', 'facebook', 'instagram'], true);
+        return in_array($channel['type'] ?? '', ['evolution_go', 'whatsapp_bob', 'zapi', 'telegram', 'facebook', 'instagram'], true);
     }
 
     public function handle(ChannelManager $channels): void

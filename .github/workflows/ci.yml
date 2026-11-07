@@ -88,6 +88,9 @@ jobs:
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci/; s/^DB_ROOT_PASSWORD=.*/DB_ROOT_PASSWORD=ci/; s/^APP_KEY=.*/APP_KEY=base64:Y2k=/' .env
           docker compose config -q
           docker compose -f infra/evolution-go/docker-compose.yml --env-file infra/evolution-go/.env config -q
+          cp infra/whatsapp-bob/.env.example infra/whatsapp-bob/.env
+          sed -i 's/^GLOBAL_API_KEY=.*/GLOBAL_API_KEY=ci/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci/' infra/whatsapp-bob/.env
+          docker compose -f infra/whatsapp-bob/docker-compose.yml --env-file infra/whatsapp-bob/.env config -q
       - name: Instalador do Windows (sintaxe do PowerShell)
         shell: pwsh
         run: |
@@ -114,10 +117,23 @@ jobs:
         run: |
           sudo bash /opt/omniflow/instalar.sh -y
           bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: API WhatsApp BOB (compila do repositório da BOB, sobe e liga ao OmniFlow)
+        run: |
+          sudo bash /opt/omniflow/scripts/whatsapp-bob.sh instalar
+          curl -fsS http://127.0.0.1:4100/ | grep -q 'API WhatsApp BOB'
+          curl -fsS http://127.0.0.1:4100/donate/pix | grep -q 'br.gov.bcb.pix'
+          # O OmniFlow (no contêiner) alcança a BOB pela rede interna: sem licença ainda, o status esperado é license_required
+          sudo docker exec -u www-data omniflow-app php artisan whatsapp-bob:provision | tee /tmp/bob.txt
+          grep -q 'license_required' /tmp/bob.txt
+          # Atualizar sem commit novo não recompila nem derruba nada
+          sudo bash /opt/omniflow/scripts/whatsapp-bob.sh atualizar | grep -q 'nada-novo'
+          bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
       - name: Registros (se falhar)
         if: failure()
         working-directory: /opt/omniflow
-        run: sudo docker compose --env-file .env --env-file infra/evolution-go/.env logs --tail 150 || true
+        run: |
+          sudo docker compose --env-file .env --env-file infra/evolution-go/.env logs --tail 150 || true
+          sudo docker logs --tail 80 omniflow-whatsapp-bob || true
 
   instalacao-vps:
     name: Instalação direta no servidor (Nginx + PHP 8.5 + Evolution Go)

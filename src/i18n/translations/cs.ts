@@ -201,6 +201,7 @@ export const cs = {
     allCRM: 'Všechny CRM leady',
     globalAI: 'Globální AI konfig',
     evolutionGo: 'Evolution Go',
+    whatsappBob: 'API WhatsApp BOB',
     domains: 'Domains & SSL',
     payments: 'Platby',
     proofs: 'Důkazy',
