@@ -2,6 +2,25 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.9.0] - 2026-11-07
+
+### Adicionado
+- **Nova tela de venda do PDV**, no fluxo de frente de caixa: à esquerda a busca por descrição, SKU ou código de
+  barras, o **item em foco** (imagem, preço, quantidade e desconto antes de lançar) e os **Favoritos** em blocos
+  ou lista; à direita a lista dos itens com quantidade, unitário, desconto e subtotal, e o **total** em destaque.
+  Abas **Produto**, **Cliente** (com o crédito de devolução do cliente) e **Detalhes** (dados da OS).
+- **Finalizar (F2)** abre o resumo com as formas de pagamento e **Ao fechar a venda**: imprimir comprovante e
+  gerar NFC-e de uma vez. **Forma de pagamento padrão** do caixa entra sozinha.
+- **Desconto por item**, em reais ou percentual, também no desconto da venda. Vai para o comprovante e para a
+  NFC-e (rateado com o desconto da venda).
+- **Devolução e troca**, total ou parcial: o estoque volta e o valor vira **crédito do cliente na loja** (usado
+  na troca pela forma **Crédito de devolução**) ou sai em dinheiro do caixa. Comprovante de devolução impresso e
+  aviso quando a venda tinha NFC-e. Evento `sale.returned` para webhooks e n8n.
+- Menu **Ações** do caixa: sangria, suprimento, **reimprimir última venda**, devolução e troca, parcial do caixa,
+  histórico e fechar caixa.
+- **Fechamento de caixa conferido por forma de pagamento** (gaveta, cartões, Pix...) com a diferença de cada uma
+  e **relatório impresso** do caixa; no histórico, imprimir o relatório e **reabrir caixa** (administrador).
+
 ## [12.8.1] - 2026-11-07
 
 ### Adicionado

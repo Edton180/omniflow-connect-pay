@@ -3,7 +3,7 @@
  *
  * Cupom fiscal (NFC-e) da venda: emitir, consultar, abrir o DANFE e cancelar.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +32,7 @@ const LABEL: Record<string, [string, string]> = {
   denegado: ["Denegada", "bg-red-700"],
 };
 
-export function FiscalPanel({ order, onChange, defaultDocument = "", large = false }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean }) {
+export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean }) {
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
   const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,6 +48,16 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
     else if (f.status === "cancelado") toast.success("NFC-e cancelada.");
     else toast.error(f.mensagem || "A SEFAZ não autorizou a nota.");
   };
+
+  // "Gerar NFC-e" marcado ao fechar a venda: emite uma vez, sozinho, quando a tela abre.
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (autoIssue && !autoDone.current && !fiscal.status && order?.id) {
+      autoDone.current = true;
+      run("nfce_issue", { document: doc });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoIssue, order?.id]);
 
   const [label, color] = LABEL[fiscal.status || ""] || [fiscal.status, "bg-muted-foreground"];
 

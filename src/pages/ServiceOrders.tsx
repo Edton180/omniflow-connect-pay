@@ -14,24 +14,39 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
+import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
+import { ReturnSaleDialog } from "@/components/serviceOrders/ReturnSaleDialog";
+import { printCashReport } from "@/components/serviceOrders/cashReport";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 interface ServiceOrderItem {
+  id?: string;
   description: string;
   quantity: number;
   unit_price: number;
+  discount?: number;
   product_id?: string;
 }
+
+const itemTotal = (i: ServiceOrderItem) => Math.max(0, Number(i.quantity || 0) * Number(i.unit_price || 0) - Number(i.discount || 0));
+
+/** Preferências do caixa guardadas no navegador (forma padrão, o que fazer ao fechar a venda). */
+const pref = {
+  get: (k: string, d = "") => { try { return localStorage.getItem(`omniflow_pdv_${k}`) ?? d; } catch { return d; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(`omniflow_pdv_${k}`, v); } catch { /* sem armazenamento */ } },
+};
 
 interface PaymentSplit {
   method: string;
@@ -64,6 +79,23 @@ export default function ServiceOrders() {
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [completedSale, setCompletedSale] = useState<any>(null);
+  const [saleTab, setSaleTab] = useState("product");
+  const [focusProduct, setFocusProduct] = useState<any>(null);
+  const [focusQty, setFocusQty] = useState(1);
+  const [focusPrice, setFocusPrice] = useState(0);
+  const [focusDiscount, setFocusDiscount] = useState(0);
+  const [favoritesView, setFavoritesViewState] = useState<"blocks" | "list">(() => (pref.get("favorites_view", "blocks") === "list" ? "list" : "blocks"));
+  const setFavoritesView = (v: "blocks" | "list") => { setFavoritesViewState(v); pref.set("favorites_view", v); };
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
+  const [countedByMethod, setCountedByMethod] = useState<Record<string, number>>({});
+  const [afterPrint, setAfterPrintState] = useState(() => pref.get("after_print", "1") === "1");
+  const setAfterPrint = (v: boolean) => { setAfterPrintState(v); pref.set("after_print", v ? "1" : "0"); };
+  const [afterNfce, setAfterNfceState] = useState(() => pref.get("after_nfce", "0") === "1");
+  const setAfterNfce = (v: boolean) => { setAfterNfceState(v); pref.set("after_nfce", v ? "1" : "0"); };
+  const [defaultPayment, setDefaultPaymentState] = useState(() => pref.get("default_payment"));
+  const setDefaultPayment = (v: string) => { setDefaultPaymentState(v); pref.set("default_payment", v); };
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom">("receipt");
   const [showMobileCatalog, setShowMobileCatalog] = useState(false);
 
@@ -113,6 +145,7 @@ export default function ServiceOrders() {
     { value: "transfer", label: t("serviceOrders.transfer") || "Transferência", icon: "🏦" },
     { value: "credit_installments", label: t("serviceOrders.creditInstallments") || "Crédito Parcelado", icon: "💳" },
     { value: "internal_credit", label: t("serviceOrders.internalCredit") || "Crédito Interno", icon: "🏷️" },
+    { value: "store_credit", label: "Crédito de devolução", icon: "🎟️" },
   ];
 
   const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string }> = {
@@ -300,12 +333,18 @@ export default function ServiceOrders() {
   const closeCashMutation = useMutation({
     mutationFn: async () => {
       if (!currentCashRegister || !user) throw new Error("No open register");
-      await pdv({ action: "close_register", register_id: currentCashRegister.id, closing_balance: closingBalanceReal });
+      const r = await pdv<{ summary: any }>({
+        action: "close_register", register_id: currentCashRegister.id,
+        closing_balance: countedByMethod.cash ?? closingBalanceReal, counted_by_method: countedByMethod,
+      });
+      return r.summary;
     },
-    onSuccess: () => {
+    onSuccess: (summary: any) => {
       toast({ title: t("common.success"), description: "Caixa fechado!" });
+      printCashReport(summary, { company: tenant?.name, store: currentStore?.name });
       setCloseCashDialog(false);
       setClosingBalanceReal(0);
+      setCountedByMethod({});
       refetchCash();
       queryClient.invalidateQueries({ queryKey: ["service_orders"] });
     },
@@ -355,7 +394,8 @@ export default function ServiceOrders() {
   // ========== BARCODE ==========
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!dialogOpen) return;
+      if (!dialogOpen || paymentOpen) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key.length === 1) {
         setBarcodeInput(prev => prev + e.key);
         clearTimeout(barcodeTimeout.current);
@@ -370,7 +410,7 @@ export default function ServiceOrders() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [barcodeInput, dialogOpen, products]);
+  }, [barcodeInput, dialogOpen, paymentOpen, products]);
 
   const handleBarcodeScan = (code: string) => {
     const product = products.find((p: any) => p.sku === code || p.barcode === code || p.gtin === code);
@@ -380,10 +420,10 @@ export default function ServiceOrders() {
 
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key !== "F2" && (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) return;
       if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); document.getElementById("product-search")?.focus(); }
       if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); }
-      if (e.key === "F2") { e.preventDefault(); saveMutation.mutate(); }
+      if (e.key === "F2") { e.preventDefault(); f2Ref.current(); }
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
@@ -413,6 +453,7 @@ export default function ServiceOrders() {
       equipment: "", defect_reported: "", checklist: [],
     });
     setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0);
+    setFocusProduct(null); setSaleTab("product"); setProductSearch("");
   };
 
   const addItem = (product?: any) => {
@@ -450,7 +491,7 @@ export default function ServiceOrders() {
 
   const removePayment = (index: number) => setPayments(payments.filter((_, i) => i !== index));
 
-  const subtotal = items.reduce((sum, i) => sum + (i.quantity * i.unit_price), 0);
+  const subtotal = items.reduce((sum, i) => sum + itemTotal(i), 0);
   const total = Math.max(0, subtotal - discount);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const remaining = Math.max(0, total - totalPaid);
@@ -459,6 +500,80 @@ export default function ServiceOrders() {
   // Cash change calculation
   const cashPayment = payments.find(p => p.method === "cash");
   const cashChange = cashPayment && cashReceived > 0 ? cashReceived - cashPayment.amount : 0;
+
+  // ========== PDV: item em foco, favoritos, cliente e finalização ==========
+  const selectProduct = (product: any) => {
+    setFocusProduct(product); setFocusQty(1); setFocusPrice(Number(product.unit_price) || 0); setFocusDiscount(0);
+    setProductSearch("");
+    setTimeout(() => document.getElementById("product-search")?.focus(), 0);
+  };
+  const addFocused = () => {
+    if (!focusProduct || focusQty <= 0) return;
+    setItems((prev) => [...prev, {
+      description: focusProduct.name, quantity: focusQty, unit_price: focusPrice,
+      discount: Math.min(focusDiscount, focusQty * focusPrice), product_id: focusProduct.id,
+    }]);
+    setFocusProduct(null); setFocusDiscount(0); setFocusQty(1);
+    document.getElementById("product-search")?.focus();
+  };
+  const favoriteProducts = products.filter((p: any) => [true, 1, "1"].includes(p.pdv_favorite));
+  const favoriteIds = favoriteProducts.map((p: any) => p.id);
+  const toggleFavorite = async (id: string) => {
+    const on = !favoriteIds.includes(id);
+    const { error } = await db.from("products").update({ pdv_favorite: on }).eq("id", id);
+    if (error) { toast({ title: t("common.error"), description: error.message, variant: "destructive" }); return; }
+    queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
+  };
+  const selectedContact: any = contacts.find((c: any) => c.id === selectedContactId) || null;
+  const selectedContactDoc = (() => {
+    const m = selectedContact?.metadata;
+    const meta = typeof m === "string" ? (() => { try { return JSON.parse(m); } catch { return {}; } })() : (m || {});
+    return (meta?.cpf_cnpj as string) || "";
+  })();
+  const { data: creditBalance = 0 } = useQuery({
+    queryKey: ["pdv_credit", tenantId, selectedContactId],
+    queryFn: async () => Number((await pdv<{ balance: number }>({ action: "credit_balance", tenant_id: tenantId, contact_id: selectedContactId })).balance) || 0,
+    enabled: !!tenantId && !!selectedContactId,
+  });
+  const fiscalActive = [true, 1, "1", "true"].includes(fiscalConfig?.is_active);
+  const openPayment = () => {
+    if (!formData.title) return;
+    // Forma padrão: entra sozinha cobrindo o total quando ainda não há pagamento
+    if (!editingOrder && payments.length === 0 && total > 0 && ["completed", "delivered"].includes(formData.status)) {
+      const auto: PaymentSplit[] = [];
+      // Troca: o crédito de devolução do cliente entra primeiro
+      const credit = Math.min(creditBalance, total);
+      if (selectedContactId && credit > 0) auto.push({ method: "store_credit", amount: Math.round(credit * 100) / 100 });
+      const rest = Math.round((total - credit) * 100) / 100;
+      if (rest > 0 && defaultPayment) auto.push({ method: defaultPayment, amount: rest, installments: defaultPayment === "credit_card" ? 1 : undefined });
+      if (auto.length) setPayments(auto);
+    }
+    setPaymentOpen(true);
+  };
+  const contactInfo = (contactId?: string | null) => {
+    const c: any = contacts.find((x: any) => x.id === contactId);
+    if (!c) return null;
+    const meta = typeof c.metadata === "string" ? (() => { try { return JSON.parse(c.metadata); } catch { return {}; } })() : (c.metadata || {});
+    return { name: c.name, cpf_cnpj: meta?.cpf_cnpj || "" };
+  };
+  const reprintLast = async () => {
+    if (!currentCashRegister) return;
+    try {
+      const r = await pdv<{ sale: any }>({ action: "last_sale", register_id: currentCashRegister.id });
+      if (!r.sale) { toast({ title: "Nenhuma venda neste caixa ainda." }); return; }
+      setCompletedSale({ sale: r.sale, contact: contactInfo(r.sale.contact_id), autoPrint: true });
+    } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+  };
+  const startExchange = (contactId: string) => {
+    handleNewOrder("sale");
+    setTimeout(() => { setSelectedContactId(contactId); setSaleTab("product"); }, 0);
+    toast({ title: "Troca", description: "Lance os produtos novos. Na finalização, use a forma Crédito de devolução." });
+  };
+  const f2Ref = useRef<() => void>(() => {});
+  f2Ref.current = () => {
+    if (paymentOpen) saveMutation.mutate();
+    else if (dialogOpen) openPayment();
+  };
 
   // ========== SAVE MUTATION ==========
   const saveMutation = useMutation({
@@ -476,7 +591,8 @@ export default function ServiceOrders() {
         status: formData.status === "cancelled" ? "completed" : formData.status, priority: formData.priority,
         due_date: formData.due_date, notes: formData.notes, equipment: formData.equipment,
         defect_reported: formData.defect_reported, checklist: formData.checklist,
-        contact_id: selectedContactId, discount, items,
+        contact_id: selectedContactId, discount,
+        items: items.map((i) => ({ product_id: i.product_id, description: i.description, quantity: i.quantity, unit_price: i.unit_price, discount: i.discount || 0 })),
         payments: payments.map((p) => p.method === "cash" && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
         store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
         assigned_to: assignedTo || null, notify_customer: notifyCustomer,
@@ -489,9 +605,14 @@ export default function ServiceOrders() {
       if (!editingOrder && sale?.id) {
         const c: any = contacts.find((x: any) => x.id === sale.contact_id);
         const meta = typeof c?.metadata === "string" ? (() => { try { return JSON.parse(c.metadata); } catch { return {}; } })() : (c?.metadata || {});
-        setCompletedSale({ sale, contact: c ? { name: c.name, cpf_cnpj: meta?.cpf_cnpj || "" } : null });
+        setCompletedSale({
+          sale, contact: c ? { name: c.name, cpf_cnpj: meta?.cpf_cnpj || "" } : null,
+          autoPrint: afterPrint, autoNfce: afterNfce && fiscalActive && ["completed", "delivered"].includes(sale.status),
+        });
       }
+      setPaymentOpen(false);
       setDialogOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["pdv_credit"] });
       queryClient.invalidateQueries({ queryKey: ["service_orders"] });
       queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
       queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
@@ -499,9 +620,10 @@ export default function ServiceOrders() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
-  const filteredProducts = products.filter((p: any) =>
-    !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase()) || p.sku?.toLowerCase().includes(productSearch.toLowerCase())
-  );
+  const filteredProducts = products.filter((p: any) => {
+    const q = productSearch.trim().toLowerCase();
+    return !q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, p.gtin, p.internal_code].some((v) => v && String(v).toLowerCase().includes(q));
+  });
 
   // Cash dashboard calculations
   const paidToday = orders.filter((o: any) => o.payment_status === "paid" && o.status !== "cancelled").length;
@@ -567,21 +689,25 @@ export default function ServiceOrders() {
                 <span className="text-xs text-muted-foreground">
                   desde {format(new Date(currentCashRegister.opened_at), "HH:mm")}
                 </span>
-                <Button size="sm" variant="outline" onClick={() => { setMovementType("withdrawal"); setMovementDialog(true); }}>
-                  <ArrowDown className="h-3 w-3 mr-1" /> Sangria
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => { setMovementType("supplement"); setMovementDialog(true); }}>
-                  <ArrowUp className="h-3 w-3 mr-1" /> Suprimento
-                </Button>
                 <Button size="sm" variant="outline" onClick={() => setShowCashDashboard(!showCashDashboard)}>
                   <PieChart className="h-3 w-3 mr-1" /> Resumo
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setClosedRegistersDialog(true)}>
-                  <History className="h-3 w-3 mr-1" /> Histórico
-                </Button>
-                <Button size="sm" variant="destructive" onClick={() => setCloseCashDialog(true)}>
-                  <Lock className="h-3 w-3 mr-1" /> Fechar Caixa
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" aria-label="Ações do caixa"><MoreVertical className="h-4 w-4 mr-1" /> Ações</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-60">
+                    <DropdownMenuLabel>Ações do caixa</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => { setMovementType("withdrawal"); setMovementDialog(true); }}><ArrowDown className="h-4 w-4 mr-2" /> Sangria</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setMovementType("supplement"); setMovementDialog(true); }}><ArrowUp className="h-4 w-4 mr-2" /> Suprimento</DropdownMenuItem>
+                    <DropdownMenuItem onClick={reprintLast}><Printer className="h-4 w-4 mr-2" /> Reimprimir última venda</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setReturnOrderId(null); setReturnOpen(true); }}><RotateCcw className="h-4 w-4 mr-2" /> Devolução e troca</DropdownMenuItem>
+                    <DropdownMenuItem onClick={async () => { const r = await pdv<{ summary: any }>({ action: "summary", register_id: currentCashRegister.id }); printCashReport(r.summary, { company: tenant?.name, store: currentStore?.name }); }}><PieChart className="h-4 w-4 mr-2" /> Imprimir parcial do caixa</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setClosedRegistersDialog(true)}><History className="h-4 w-4 mr-2" /> Histórico de caixas</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setCloseCashDialog(true)}><Lock className="h-4 w-4 mr-2" /> Fechar caixa</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </>
             ) : (
               <>
@@ -767,7 +893,7 @@ export default function ServiceOrders() {
                   setDiscount(Number(order.discount_value) || 0);
                   setPayments(Array.isArray(order.payment_details) ? order.payment_details : []);
                   db.from("service_order_items").select("*").eq("service_order_id", order.id).then(({ data }) => {
-                    setItems(data?.map((i: any) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price, product_id: i.product_id })) || []);
+                    setItems(data?.map((i: any) => ({ id: i.id, description: i.description, quantity: Number(i.quantity), unit_price: Number(i.unit_price), discount: Number(i.discount) || 0, product_id: i.product_id })) || []);
                     setDialogOpen(true);
                   });
                 }}>
@@ -804,92 +930,175 @@ export default function ServiceOrders() {
 
       {/* ========== MAIN PDV DIALOG ========== */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-[95vw] w-full h-[95vh] md:h-[90vh] p-0 gap-0 overflow-hidden">
-          <div className="flex flex-col md:flex-row h-full">
-            {/* Mobile catalog toggle */}
-            <div className="md:hidden p-2 border-b">
-              <Button variant="outline" size="sm" className="w-full" onClick={() => setShowMobileCatalog(!showMobileCatalog)}>
-                <Box className="h-4 w-4 mr-2" /> {showMobileCatalog ? "Ocultar Catálogo" : "Mostrar Catálogo"}
-              </Button>
-            </div>
-
-            {/* Left: Catalog */}
-            <div className={`${showMobileCatalog ? "flex" : "hidden"} md:flex w-full md:w-[25%] border-r flex-col bg-muted/10`}>
-              <div className="p-3 border-b space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold flex items-center gap-2 text-sm"><Box className="h-4 w-4" /> Catálogo</h3>
-                  <Badge variant="outline" className="text-xs">Alt+P</Badge>
-                </div>
-                <div className="relative">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input id="product-search" placeholder="Buscar produto..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="pl-8 h-9" />
-                </div>
+        <DialogContent className="max-w-[98vw] w-full h-[96vh] p-0 gap-0 overflow-hidden flex flex-col">
+          {/* Barra superior da venda */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary px-4 py-2 pr-12 text-primary-foreground">
+            <div className="flex items-center gap-3 min-w-0">
+              <ShoppingCart className="h-5 w-5 shrink-0" />
+              <div className="min-w-0">
+                <h2 className="font-bold leading-tight truncate">{formData.title}</h2>
+                <p className="text-xs opacity-90 truncate">
+                  {statusMap[formData.status]?.label} · {currentStore?.name || "Loja"} · {format(new Date(), "dd/MM/yyyy HH:mm")}
+                </p>
               </div>
-              <ScrollArea className="flex-1 p-2">
-                <div className="space-y-1">
-                  {filteredProducts.map((product: any) => (
-                    <div key={product.id} className="p-2 bg-card border rounded-lg hover:border-primary cursor-pointer transition-all flex items-center gap-2" onClick={() => addItem(product)}>
-                      <div className="w-8 h-8 rounded bg-muted flex items-center justify-center shrink-0">
-                        {product.image_url ? <img src={product.image_url} alt="" className="w-8 h-8 rounded object-cover" /> : <Box className="h-4 w-4 text-muted-foreground" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">{product.name}</div>
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>{product.sku}</span>
-                          <span className="text-primary font-bold">R$ {Number(product.unit_price).toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
             </div>
+            <div className="flex items-center gap-2 text-xs">
+              {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
+              <Badge variant="secondary">F2 finalizar · Alt+P buscar</Badge>
+            </div>
+          </div>
 
-            {/* Center: Items + Details */}
-            <div className="flex-1 flex flex-col border-r">
-              <div className="p-3 border-b flex justify-between items-center bg-card gap-2">
-                <div>
-                  <h2 className="font-bold">{formData.title}</h2>
-                  <div className="text-xs text-muted-foreground flex gap-2 items-center">
-                    <Badge variant={statusMap[formData.status]?.variant || "secondary"} className={`text-xs ${statusMap[formData.status]?.className || ""}`}>{statusMap[formData.status]?.label}</Badge>
-                    <span>{format(new Date(), "dd/MM/yyyy HH:mm")}</span>
+          <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
+            {/* ===== Esquerda: produto, cliente e detalhes ===== */}
+            <div className="flex w-full flex-col border-b lg:w-[44%] lg:border-b-0 lg:border-r bg-muted/20 min-h-0">
+              <Tabs value={saleTab} onValueChange={setSaleTab} className="flex flex-1 flex-col min-h-0">
+                <TabsList className="m-3 mb-0 grid grid-cols-3">
+                  <TabsTrigger value="product"><Box className="h-4 w-4 mr-1" /> Produto</TabsTrigger>
+                  <TabsTrigger value="customer"><User className="h-4 w-4 mr-1" /> Cliente</TabsTrigger>
+                  <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-1" /> Detalhes</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="product" className="flex flex-1 flex-col gap-3 p-3 m-0 min-h-0">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="product-search"
+                      autoFocus
+                      placeholder="Pesquise por descrição, código (SKU) ou código de barras"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const exact = products.find((p: any) => [p.sku, p.barcode, p.gtin].includes(productSearch.trim()));
+                          const pick = exact || (productSearch.trim() ? filteredProducts[0] : focusProduct);
+                          if (pick && pick === focusProduct) { addFocused(); return; }
+                          if (pick) { if (exact) { addItem(exact); setProductSearch(""); } else selectProduct(pick); }
+                        }
+                      }}
+                      className="h-11 pl-10 text-base bg-background"
+                    />
+                    {productSearch.trim() && (
+                      <div className="absolute z-20 mt-1 w-full rounded-md border bg-popover shadow-lg max-h-72 overflow-auto">
+                        {filteredProducts.slice(0, 30).map((product: any) => (
+                          <button key={product.id} type="button" onClick={() => selectProduct(product)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent">
+                            <div className="h-9 w-9 shrink-0 rounded bg-muted flex items-center justify-center overflow-hidden">
+                              {product.image_url ? <img src={product.image_url} alt="" className="h-9 w-9 object-cover" /> : <Box className="h-4 w-4 text-muted-foreground" />}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{product.name}</p>
+                              <p className="text-xs text-muted-foreground">{product.sku || product.barcode || "sem código"}{product.product_type !== "service" && product.stock_quantity != null ? ` · estoque ${Number(product.stock_quantity)}` : ""}</p>
+                            </div>
+                            <span className="text-sm font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
+                          </button>
+                        ))}
+                        {filteredProducts.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Select value={selectedContactId || ""} onValueChange={setSelectedContactId}>
-                    <SelectTrigger className="w-[160px] h-8"><SelectValue placeholder="Cliente" /></SelectTrigger>
-                    <SelectContent>{contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => setNewContactDialog(true)} title="Novo Cliente">
-                    <UserPlus className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
 
-              <Tabs defaultValue="items" className="flex-1 flex flex-col">
-                <div className="px-3 pt-2">
-                  <TabsList>
-                    <TabsTrigger value="items"><ShoppingCart className="h-4 w-4 mr-1" /> Itens</TabsTrigger>
-                    <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-1" /> Detalhes</TabsTrigger>
-                  </TabsList>
-                </div>
-                <TabsContent value="items" className="flex-1 flex flex-col p-0 m-0">
-                  <ScrollArea className="flex-1 p-3">
-                    <div className="space-y-2">
-                      {items.map((item, idx) => (
-                        <div key={idx} className="flex items-center gap-2 p-2 border rounded-md bg-card">
-                          <Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} className="flex-1 h-8" />
-                          <div className="w-16"><Input type="number" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} min="1" className="h-8" /></div>
-                          <div className="w-24"><Input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} min="0" step="0.01" className="h-8" /></div>
-                          <div className="w-24 font-bold text-right text-sm">R$ {(item.quantity * item.unit_price).toFixed(2)}</div>
-                          <Button size="icon" variant="ghost" className="text-destructive h-8 w-8" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4" /></Button>
+                  {/* Item em foco: confere e ajusta antes de lançar */}
+                  <div className="rounded-lg border bg-card p-3">
+                    {focusProduct ? (
+                      <div className="flex gap-3">
+                        <div className="h-24 w-24 shrink-0 rounded-md bg-muted flex items-center justify-center overflow-hidden">
+                          {focusProduct.image_url ? <img src={focusProduct.image_url} alt="" className="h-24 w-24 object-cover" /> : <Box className="h-8 w-8 text-muted-foreground" />}
                         </div>
-                      ))}
-                      <Button variant="outline" className="w-full border-dashed" onClick={() => addItem()}><Plus className="h-4 w-4 mr-2" /> Adicionar Item</Button>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold leading-tight">{focusProduct.name}</p>
+                              <p className="text-xs text-muted-foreground">{focusProduct.sku || focusProduct.barcode || "sem código"}</p>
+                            </div>
+                            <button type="button" title={favoriteIds.includes(focusProduct.id) ? "Tirar dos favoritos" : "Destacar nos favoritos"} onClick={() => toggleFavorite(focusProduct.id)}>
+                              <Star className={`h-5 w-5 ${favoriteIds.includes(focusProduct.id) ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div><Label className="text-[11px]">Preço</Label><Input type="number" className="h-8" value={focusPrice} onChange={(e) => setFocusPrice(Number(e.target.value))} disabled={!userPermissions?.can_change_price} /></div>
+                            <div><Label className="text-[11px]">Quantidade</Label><Input type="number" className="h-8" min="0.001" step="1" value={focusQty} onChange={(e) => setFocusQty(Number(e.target.value))} /></div>
+                            <div><Label className="text-[11px]">Desconto</Label><DiscountInput value={focusDiscount} base={focusQty * focusPrice} onChange={setFocusDiscount} disabled={!userPermissions?.can_give_discount} /></div>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm">Subtotal <b>R$ {Math.max(0, focusQty * focusPrice - focusDiscount).toFixed(2)}</b></span>
+                            <Button size="sm" onClick={addFocused}><Plus className="h-4 w-4 mr-1" /> Adicionar (Enter)</Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
+                        <ScanBarcode className="h-8 w-8" />
+                        <p>Pesquise ou passe o leitor no código de barras. O produto aparece aqui para conferir quantidade, preço e desconto.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Favoritos */}
+                  <div className="flex flex-1 flex-col rounded-lg border bg-card min-h-0">
+                    <div className="flex items-center justify-between rounded-t-lg bg-primary/90 px-3 py-1.5 text-primary-foreground">
+                      <span className="text-sm font-semibold flex items-center gap-1"><Star className="h-4 w-4" /> Favoritos</span>
+                      <div className="flex gap-1">
+                        <button type="button" className={`rounded px-2 py-0.5 text-xs ${favoritesView === "blocks" ? "bg-white/25" : ""}`} onClick={() => setFavoritesView("blocks")}>Blocos</button>
+                        <button type="button" className={`rounded px-2 py-0.5 text-xs ${favoritesView === "list" ? "bg-white/25" : ""}`} onClick={() => setFavoritesView("list")}>Lista</button>
+                      </div>
                     </div>
-                  </ScrollArea>
+                    <ScrollArea className="flex-1 p-2">
+                      {favoriteProducts.length === 0 ? (
+                        <p className="p-3 text-xs text-muted-foreground">Marque a estrela de um produto para ele aparecer aqui e entrar na venda com um clique.</p>
+                      ) : favoritesView === "blocks" ? (
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                          {favoriteProducts.map((product: any) => (
+                            <button key={product.id} type="button" onClick={() => addItem(product)} className="rounded-lg border bg-background p-2 text-left hover:border-primary hover:shadow-sm">
+                              <div className="mb-1 flex h-14 items-center justify-center overflow-hidden rounded bg-muted">
+                                {product.image_url ? <img src={product.image_url} alt="" className="h-14 w-full object-cover" /> : <Box className="h-5 w-5 text-muted-foreground" />}
+                              </div>
+                              <p className="truncate text-xs font-medium">{product.name}</p>
+                              <p className="text-xs font-semibold text-primary">R$ {Number(product.unit_price).toFixed(2)}</p>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="divide-y">
+                          {favoriteProducts.map((product: any) => (
+                            <button key={product.id} type="button" onClick={() => addItem(product)} className="flex w-full items-center justify-between px-2 py-1.5 text-left text-sm hover:bg-accent">
+                              <span className="truncate">{product.name}</span><span className="font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </ScrollArea>
+                  </div>
                 </TabsContent>
-                <TabsContent value="details" className="flex-1 p-3 space-y-3 overflow-auto">
+
+                <TabsContent value="customer" className="flex-1 space-y-3 p-3 m-0 overflow-auto">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Cliente</Label>
+                    <div className="flex gap-2">
+                      <Select value={selectedContactId || "none"} onValueChange={(v) => setSelectedContactId(v === "none" ? null : v)}>
+                        <SelectTrigger className="h-10"><SelectValue placeholder="Consumidor não identificado" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Consumidor não identificado</SelectItem>
+                          {contacts.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      <Button variant="outline" className="h-10 shrink-0" onClick={() => setNewContactDialog(true)}><UserPlus className="h-4 w-4 mr-1" /> Novo</Button>
+                    </div>
+                  </div>
+                  {selectedContact ? (
+                    <div className="rounded-lg border bg-card p-3 text-sm space-y-1">
+                      <p className="font-semibold">{selectedContact.name}</p>
+                      {selectedContact.phone && <p className="text-muted-foreground">Telefone: {selectedContact.phone}</p>}
+                      {selectedContactDoc && <p className="text-muted-foreground">CPF/CNPJ: {selectedContactDoc}</p>}
+                      <p className={creditBalance > 0 ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}>
+                        Crédito de devolução na loja: R$ {creditBalance.toFixed(2)}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Sem cliente, a venda sai como consumidor não identificado. Para carnê, boleto, crédito da loja ou crédito de devolução, escolha o cliente.</p>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="details" className="flex-1 p-3 space-y-3 overflow-auto m-0">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1"><Label className="text-xs">Equipamento</Label><Input value={formData.equipment} onChange={(e) => setFormData({ ...formData, equipment: e.target.value })} className="h-8" /></div>
                     <div className="space-y-1"><Label className="text-xs">Defeito</Label><Input value={formData.defect_reported} onChange={(e) => setFormData({ ...formData, defect_reported: e.target.value })} className="h-8" /></div>
@@ -939,128 +1148,74 @@ export default function ServiceOrders() {
               </Tabs>
             </div>
 
-            {/* Right: Payment */}
-            <div className="w-full md:w-[28%] flex flex-col bg-muted/10">
-              <div className="p-3 border-b bg-card">
-                <h3 className="font-semibold flex items-center gap-2 text-sm"><DollarSign className="h-4 w-4" /> Pagamento</h3>
+            {/* ===== Direita: itens da venda e total ===== */}
+            <div className="flex flex-1 flex-col min-h-0">
+              <div className="flex items-center justify-between border-b bg-card px-3 py-2">
+                <h3 className="font-semibold text-sm flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> Itens da venda ({items.length})</h3>
+                <Button size="sm" variant="ghost" onClick={() => addItem()}><Plus className="h-4 w-4 mr-1" /> Item avulso</Button>
               </div>
-              <div className="flex-1 p-3 space-y-3 overflow-y-auto">
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-sm"><span>Subtotal</span><span>R$ {subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center gap-2">
-                    <span className="text-sm">Desconto</span>
-                    <Input type="number" className="w-24 h-7 text-right text-sm" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} disabled={!userPermissions?.can_give_discount} />
+              <ScrollArea className="flex-1">
+                {items.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-muted-foreground">
+                    <ShoppingCart className="h-10 w-10" />
+                    <p className="text-sm">Nenhum item na venda. Pesquise um produto à esquerda ou use o leitor de código de barras.</p>
                   </div>
-                  <div className="flex justify-between text-lg font-bold pt-2 border-t"><span>Total</span><span className="text-primary">R$ {total.toFixed(2)}</span></div>
-                </div>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-muted/60 text-xs text-muted-foreground">
+                      <tr>
+                        <th className="px-2 py-1.5 text-left w-8">#</th>
+                        <th className="px-2 py-1.5 text-left">Produto</th>
+                        <th className="px-2 py-1.5 text-right w-20">Qtd</th>
+                        <th className="px-2 py-1.5 text-right w-24">Unitário</th>
+                        <th className="px-2 py-1.5 text-right w-28">Desconto</th>
+                        <th className="px-2 py-1.5 text-right w-24">Subtotal</th>
+                        <th className="w-10" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item, idx) => (
+                        <tr key={idx} className="border-b align-middle hover:bg-muted/30">
+                          <td className="px-2 py-1 text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</td>
+                          <td className="px-2 py-1"><Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} className="h-8 border-transparent bg-transparent px-1 hover:border-input" /></td>
+                          <td className="px-2 py-1"><Input type="number" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} min="0.001" className="h-8 text-right" /></td>
+                          <td className="px-2 py-1"><Input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} min="0" step="0.01" className="h-8 text-right" disabled={!!item.product_id && !userPermissions?.can_change_price} /></td>
+                          <td className="px-2 py-1"><DiscountInput value={item.discount || 0} base={item.quantity * item.unit_price} onChange={(v) => updateItem(idx, "discount", v)} disabled={!userPermissions?.can_give_discount} /></td>
+                          <td className="px-2 py-1 text-right font-semibold">R$ {itemTotal(item).toFixed(2)}</td>
+                          <td className="px-1 py-1"><Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => removeItem(idx)} aria-label="Remover item"><Trash2 className="h-4 w-4" /></Button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </ScrollArea>
 
-                <div className={`space-y-2 pt-3 border-t ${items.length > 0 && payments.length === 0 && total > 0 ? "ring-2 ring-destructive/50 rounded-lg p-2 animate-pulse" : ""}`}>
-                  <Label className="text-xs font-semibold flex items-center gap-1">
-                    Formas de Pagamento
-                    {items.length > 0 && payments.length === 0 && total > 0 && (
-                      <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
-                    )}
-                  </Label>
-                  {payments.map((p, idx) => {
-                    const methodInfo = paymentMethods.find(m => m.value === p.method);
-                    const iconMap: Record<string, string> = {
-                      pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
-                      cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
-                      credit_installments: "🔄", internal_credit: "🏷️",
-                    };
-                    return (
-                    <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                          <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
-                          <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
-                        </div>
-                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
-                        {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && (
-                          <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
-                            <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: ON_ACCOUNT.includes(p.method) ? 24 : 12 }, (_, i) => i + 1).map(n => (
-                                <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </div>
-                      {p.method === "cash" && (
-                        <div className="space-y-1 pt-1">
-                          <div className="flex items-center gap-2">
-                            <Label className="text-xs whitespace-nowrap">Recebido:</Label>
-                            <Input type="number" className="h-7 text-sm" value={cashReceived} onChange={(e) => setCashReceived(Number(e.target.value))} min="0" step="0.01" />
-                          </div>
-                          {cashReceived > 0 && (
-                            <div className={`text-xs font-bold ${cashReceived >= p.amount ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                              Troco: R$ {Math.max(0, cashReceived - p.amount).toFixed(2)}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {ON_ACCOUNT.includes(p.method) && (
-                        <div className="flex items-center gap-2">
-                          <Label className="text-xs whitespace-nowrap">1º vencimento:</Label>
-                          <Input type="date" className="h-7 text-sm" value={p.first_due || ""} onChange={(e) => updatePayment(idx, "first_due", e.target.value)} />
-                        </div>
-                      )}
-                      {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && p.installments && p.installments > 1 && (
-                        <div className="text-xs text-muted-foreground">
-                          {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
-                        </div>
-                      )}
-                    </div>
-                    );
-                  })}
-                  {remaining > 0 && (
-                    <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-primary">Restante</span>
-                        <span className="text-sm font-bold text-primary">R$ {remaining.toFixed(2)}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {paymentMethods.map(m => {
-                          const iconMap: Record<string, string> = {
-                            pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
-                            cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
-                            credit_installments: "🔄", internal_credit: "🏷️",
-                          };
-                          const isSelected = payments.some(p => p.method === m.value);
-                          return (
-                            <button
-                              key={m.value}
-                              className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
-                              onClick={() => addPayment(m.value)}
-                            >
-                              <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
-                              <span className="font-medium truncate">{m.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {items.length > 0 && payments.length === 0 && total > 0 && (
-                    <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-xs text-destructive font-medium text-center">
-                      <AlertCircle className="h-3 w-3 inline mr-1" />
-                      Selecione pelo menos uma forma de pagamento
-                    </div>
-                  )}
+              <div className="border-t bg-card p-3 space-y-2">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 items-center">
+                  <span className="text-muted-foreground">Itens: <b className="text-foreground">{items.reduce((s, i) => s + Number(i.quantity || 0), 0)}</b></span>
+                  <span className="text-muted-foreground">Subtotal: <b className="text-foreground">R$ {subtotal.toFixed(2)}</b></span>
+                  <div className="col-span-2 flex items-center gap-2 sm:justify-end">
+                    <span className="text-muted-foreground">Desconto na venda</span>
+                    <DiscountInput className="w-32" value={discount} base={subtotal} onChange={setDiscount} disabled={!userPermissions?.can_give_discount} />
+                  </div>
                 </div>
-              </div>
-
-              <div className="p-3 border-t bg-card space-y-2">
-                <Button className="w-full h-10" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !formData.title}>
-                  {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {editingOrder ? "Atualizar" : "Finalizar"} (F2)
-                </Button>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Total</p>
+                    <p className="text-3xl font-bold text-primary">R$ {total.toFixed(2)}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" className="h-12" disabled={items.length === 0} onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>
+                      <Printer className="h-4 w-4 mr-1" /> Imprimir
+                    </Button>
+                    <Button className="h-12 px-8 text-base" onClick={openPayment} disabled={!formData.title || (items.length === 0 && !editingOrder)}>
+                      {editingOrder ? "Atualizar" : "Finalizar"} (F2)
+                    </Button>
+                  </div>
+                </div>
                 {editingOrder && (
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-4 gap-1">
+                    <Button variant="outline" size="sm" className="text-xs" disabled={!["completed", "delivered"].includes(editingOrder.status)} onClick={() => { setReturnOrderId(editingOrder.id); setReturnOpen(true); }}><RotateCcw className="h-3 w-3 mr-1" /> Devolução</Button>
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("receipt"); setReceiptOpen(true); }}>Recibo</Button>
                     <Button variant="outline" size="sm" className="text-xs" onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>Comprovante</Button>
                     <Button variant="destructive" size="sm" className="text-xs" disabled={editingOrder.status === "cancelled"} onClick={async () => {
@@ -1087,6 +1242,156 @@ export default function ServiceOrders() {
                 )}
               </div>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== FINALIZAR: PAGAMENTO E DOCUMENTOS ========== */}
+      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
+        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5" /> {editingOrder ? "Atualizar venda" : "Finalizar venda"}</DialogTitle>
+            <DialogDescription>Confira o resumo, escolha as formas de pagamento e o que emitir.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
+              <p className="font-semibold">Resumo</p>
+              <div className="max-h-40 space-y-1 overflow-auto text-xs">
+                {items.map((i, k) => (
+                  <div key={k} className="flex justify-between gap-2"><span className="truncate">{i.quantity} × {i.description}</span><span>R$ {itemTotal(i).toFixed(2)}</span></div>
+                ))}
+              </div>
+              <div className="border-t pt-2 space-y-1">
+                <div className="flex justify-between"><span>Subtotal</span><span>R$ {subtotal.toFixed(2)}</span></div>
+                {discount > 0 && <div className="flex justify-between"><span>Desconto</span><span>- R$ {discount.toFixed(2)}</span></div>}
+                <div className="flex justify-between text-lg font-bold"><span>Total</span><span className="text-primary">R$ {total.toFixed(2)}</span></div>
+                <div className="flex justify-between text-xs text-muted-foreground"><span>Cliente</span><span>{selectedContact?.name || "Não identificado"}</span></div>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div className={`space-y-2 pt-3 border-t ${items.length > 0 && payments.length === 0 && total > 0 ? "ring-2 ring-destructive/50 rounded-lg p-2 animate-pulse" : ""}`}>
+                <Label className="text-xs font-semibold flex items-center gap-1">
+                  Formas de Pagamento
+                  {items.length > 0 && payments.length === 0 && total > 0 && (
+                    <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
+                  )}
+                </Label>
+                {payments.map((p, idx) => {
+                  const methodInfo = paymentMethods.find(m => m.value === p.method);
+                  const iconMap: Record<string, string> = {
+                    pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                    cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                    credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
+                  };
+                  return (
+                  <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
+                        <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
+                      </div>
+                      <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
+                      {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && (
+                        <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
+                          <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: ON_ACCOUNT.includes(p.method) ? 24 : 12 }, (_, i) => i + 1).map(n => (
+                              <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                    {p.method === "cash" && (
+                      <div className="space-y-1 pt-1">
+                        <div className="flex items-center gap-2">
+                          <Label className="text-xs whitespace-nowrap">Recebido:</Label>
+                          <Input type="number" className="h-7 text-sm" value={cashReceived} onChange={(e) => setCashReceived(Number(e.target.value))} min="0" step="0.01" />
+                        </div>
+                        {cashReceived > 0 && (
+                          <div className={`text-xs font-bold ${cashReceived >= p.amount ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                            Troco: R$ {Math.max(0, cashReceived - p.amount).toFixed(2)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {ON_ACCOUNT.includes(p.method) && (
+                      <div className="flex items-center gap-2">
+                        <Label className="text-xs whitespace-nowrap">1º vencimento:</Label>
+                        <Input type="date" className="h-7 text-sm" value={p.first_due || ""} onChange={(e) => updatePayment(idx, "first_due", e.target.value)} />
+                      </div>
+                    )}
+                    {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && p.installments && p.installments > 1 && (
+                      <div className="text-xs text-muted-foreground">
+                        {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
+                      </div>
+                    )}
+                  </div>
+                  );
+                })}
+                {remaining > 0 && (
+                  <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-primary">Restante</span>
+                      <span className="text-sm font-bold text-primary">R$ {remaining.toFixed(2)}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {paymentMethods.filter(m => m.value !== "store_credit" || creditBalance > 0).map(m => {
+                        const iconMap: Record<string, string> = {
+                          pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                          cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                          credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
+                        };
+                        const isSelected = payments.some(p => p.method === m.value);
+                        return (
+                          <button
+                            key={m.value}
+                            className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
+                            onClick={() => addPayment(m.value)}
+                          >
+                            <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
+                            <span className="font-medium truncate">{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {items.length > 0 && payments.length === 0 && total > 0 && (
+                  <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-xs text-destructive font-medium text-center">
+                    <AlertCircle className="h-3 w-3 inline mr-1" />
+                    Selecione pelo menos uma forma de pagamento
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-xs font-semibold">Ao fechar a venda</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2"><Checkbox checked={afterPrint} onCheckedChange={(v) => setAfterPrint(!!v)} /> Imprimir comprovante</label>
+              {fiscalActive && <label className="flex items-center gap-2"><Checkbox checked={afterNfce} onCheckedChange={(v) => setAfterNfce(!!v)} /> Gerar NFC-e</label>}
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Forma de pagamento padrão:</span>
+              <Select value={defaultPayment || "none"} onValueChange={(v) => setDefaultPayment(v === "none" ? "" : v)}>
+                <SelectTrigger className="h-7 w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhuma</SelectItem>
+                  {paymentMethods.filter((m) => !ON_ACCOUNT.includes(m.value) && m.value !== "store_credit").map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => setPaymentOpen(false)}>Voltar (Esc)</Button>
+            <Button className="h-11 text-base" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+              {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {editingOrder ? "Salvar alterações" : "Fechar venda"} (F2)
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -1270,6 +1575,25 @@ export default function ServiceOrders() {
                               </div>
                             )}
                           </div>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Imprimir relatório do caixa" onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              const r = await pdv<{ summary: any }>({ action: "summary", register_id: reg.id });
+                              printCashReport(r.summary, { company: tenant?.name, store: currentStore?.name, openedBy: reg.opened_by_profile?.full_name, closedBy: reg.closed_by_profile?.full_name });
+                            } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+                          }}><Printer className="h-4 w-4" /></Button>
+                          {reg.status === "closed" && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8" title="Reabrir caixa para corrigir lançamentos" onClick={async (e) => {
+                              e.stopPropagation();
+                              if (!confirm("Reabrir este caixa? Ele volta a receber vendas até ser fechado de novo.")) return;
+                              try {
+                                await pdv({ action: "reopen_register", register_id: reg.id });
+                                toast({ title: "Caixa reaberto" });
+                                refetchCash();
+                                queryClient.invalidateQueries({ queryKey: ["all_cash_registers"] });
+                              } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+                            }}><Unlock className="h-4 w-4" /></Button>
+                          )}
                           <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 text-destructive" onClick={(e) => {
                             e.stopPropagation();
                             if (!confirm("Excluir este caixa?")) return;
@@ -1301,7 +1625,7 @@ export default function ServiceOrders() {
 
       {/* ========== CLOSE CASH DIALOG ========== */}
       <Dialog open={closeCashDialog} onOpenChange={setCloseCashDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Fechar Caixa</DialogTitle><DialogDescription>Conferência do caixa — {currentStore?.name}</DialogDescription></DialogHeader>
           {currentCashRegister && (
             <div className="space-y-4">
@@ -1326,16 +1650,30 @@ export default function ServiceOrders() {
                 </div>
               )}
               <div className="space-y-2 border-t pt-3">
-                <Label>Saldo Real Conferido (R$)</Label>
-                <Input type="number" value={closingBalanceReal} onChange={(e) => setClosingBalanceReal(Number(e.target.value))} min="0" step="0.01" />
-                {closingBalanceReal > 0 && (
-                  <div className={`text-sm font-bold ${(closingBalanceReal - expectedCash) === 0 ? "text-green-600" : "text-red-600"}`}>
-                    Diferença: R$ {(closingBalanceReal - expectedCash).toFixed(2)}
-                  </div>
-                )}
+                <h4 className="font-medium text-sm">Conferência por forma de pagamento</h4>
+                <p className="text-xs text-muted-foreground">Informe o que você contou na gaveta e o que fechou na maquininha e no extrato de cada forma.</p>
+                <table className="w-full text-sm">
+                  <thead className="text-xs text-muted-foreground"><tr><th className="text-left">Forma</th><th className="text-right">Esperado</th><th className="text-right w-28">Conferido</th><th className="text-right w-20">Diferença</th></tr></thead>
+                  <tbody>
+                    {Array.from(new Set(["cash", ...Object.keys(paymentBreakdown)])).filter((m) => !ON_ACCOUNT.includes(m) && m !== "store_credit").map((m) => {
+                      const exp = m === "cash" ? expectedCash : Number(paymentBreakdown[m]) || 0;
+                      const got = countedByMethod[m];
+                      const diff = got === undefined ? null : got - exp;
+                      return (
+                        <tr key={m} className="border-t">
+                          <td className="py-1">{m === "cash" ? "Dinheiro na gaveta" : paymentMethods.find(x => x.value === m)?.label || m}</td>
+                          <td className="text-right whitespace-nowrap">R$ {exp.toFixed(2)}</td>
+                          <td className="py-1"><Input type="number" min="0" step="0.01" className="h-8 text-right" value={got ?? ""} placeholder={exp.toFixed(2)} onChange={(e) => setCountedByMethod({ ...countedByMethod, [m]: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} /></td>
+                          <td className={`text-right text-xs font-semibold ${diff === null ? "" : Math.abs(diff) < 0.005 ? "text-green-600" : "text-red-600"}`}>{diff === null ? "—" : diff.toFixed(2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {Object.keys(paymentBreakdown).some((m) => ON_ACCOUNT.includes(m) || m === "store_credit") && <p className="text-xs text-muted-foreground">Carnê, boleto, crédito da loja e crédito de devolução não são dinheiro recebido e não entram na conferência.</p>}
               </div>
-              <Button className="w-full" variant="destructive" onClick={() => closeCashMutation.mutate()} disabled={closeCashMutation.isPending}>
-                {closeCashMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar Fechamento
+              <Button className="w-full" variant="destructive" onClick={() => closeCashMutation.mutate()} disabled={closeCashMutation.isPending || countedByMethod.cash === undefined}>
+                {closeCashMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar fechamento e imprimir relatório
               </Button>
             </div>
           )}
@@ -1360,9 +1698,27 @@ export default function ServiceOrders() {
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
+      <ReturnSaleDialog
+        open={returnOpen}
+        onOpenChange={setReturnOpen}
+        tenantId={tenantId}
+        registerId={currentCashRegister?.id || null}
+        tenant={tenant}
+        initialOrderId={returnOrderId}
+        onExchange={startExchange}
+        onDone={() => {
+          queryClient.invalidateQueries({ queryKey: ["service_orders"] });
+          queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
+          queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
+          queryClient.invalidateQueries({ queryKey: ["pdv_credit"] });
+          if (returnOrderId) setDialogOpen(false);
+        }}
+      />
       <SaleCompletedDialog
         sale={completedSale?.sale ?? null}
         contact={completedSale?.contact}
+        autoPrint={completedSale?.autoPrint}
+        autoNfce={completedSale?.autoNfce}
         tenant={tenant}
         fiscalConfig={fiscalConfig}
         onClose={() => setCompletedSale(null)}

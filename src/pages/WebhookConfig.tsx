@@ -31,6 +31,7 @@ export const WEBHOOK_EVENTS: [string, string][] = [
   ["evaluation.received", "Avaliação recebida"],
   ["task.created", "Nova tarefa"],
   ["sale.completed", "Venda finalizada no PDV"],
+  ["sale.returned", "Devolução ou troca no PDV"],
   ["invoice.paid", "Fatura paga"],
 ];
 
