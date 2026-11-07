@@ -120,8 +120,9 @@ jobs:
       - name: API WhatsApp BOB (compila do repositório da BOB, sobe e liga ao OmniFlow)
         run: |
           sudo bash /opt/omniflow/scripts/whatsapp-bob.sh instalar
-          curl -fsS http://127.0.0.1:4100/ | grep -q 'API WhatsApp BOB'
-          curl -fsS http://127.0.0.1:4100/donate/pix | grep -q 'br.gov.bcb.pix'
+          curl -fsS http://127.0.0.1:4100/server/ok | grep -q ok
+          # Sem a licença gratuita da Evolution Go ativada, o motor responde 503 nas demais rotas (regra mantida)
+          curl -fsS http://127.0.0.1:4100/license/status | grep -q '"status"'
           # O OmniFlow (no contêiner) alcança a BOB pela rede interna: sem licença ainda, o status esperado é license_required
           sudo docker exec -u www-data omniflow-app php artisan whatsapp-bob:provision | tee /tmp/bob.txt
           grep -q 'license_required' /tmp/bob.txt
