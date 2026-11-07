@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.7.0] - 2026-11-07
+
+### Alterado
+- **Atendimentos, Tickets e Kanban numa só tela**: o Kanban de atendimento e a lista de tickets foram unidos
+  e ficam dentro de **Atendimentos**. O botão discreto **▦** no topo (ao lado do tema) abre o **quadro de
+  tickets**, com a chave **Lista / Kanban**; o mesmo botão volta para o chat. A tela de escolha "Ver
+  Atendimentos" deixou de existir: o menu abre direto a caixa de entrada.
+- **Quadro de tickets**: usa os mesmos tickets, a mesma busca (nome, telefone ou mensagem) e o mesmo filtro de
+  fila do chat, atualiza em tempo real e lembra a última visão escolhida.
+  - **Kanban:** colunas Abertos, Pendentes e Fechados (e "Em atendimento" quando houver), arraste e solte para
+    mudar o status, canal, fila, responsável e "Mostrar mais" nas colunas grandes.
+  - **Lista:** abas por status com contagem, contato, última mensagem, status, canal, fila, responsável e
+    última atualização.
+  - Em cada ticket: **Abrir conversa** (vai para o chat com o ticket aberto), **Encaminhar**, **Detalhes do
+    ticket**, **Mover para** outro status (também no celular, onde não dá para arrastar) e **Excluir** com
+    confirmação. **Novo ticket** abre a conversa criada direto no chat.
+- Endereços antigos continuam funcionando: `/tickets` abre o quadro em lista, `/ticket-kanban` em kanban e
+  `/tickets-improved` o chat. "Novo Ticket" do Painel e da paleta de comandos (Ctrl+K) abre o formulário
+  dentro de Atendimentos.
+
+### Corrigido
+- O Kanban abria o ticket num endereço inexistente (`/ticket/...`) e caía na página não encontrada.
+- Ao reabrir um ticket fechado, o horário de fechamento antigo é limpo.
+- O ticket aberto a partir de Contatos ficava preso: a cada atualização da lista o chat voltava para ele.
+
 ## [12.6.0] - 2026-11-07
 
 ### Adicionado

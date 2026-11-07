@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthGuard } from "./components/AuthGuard";
 import { AppLayout } from "./components/layout/AppLayout";
 import { CommandPalette } from "./components/CommandPalette";
@@ -19,7 +19,6 @@ import { MaintenanceNotice } from "./components/MaintenanceNotice";
 import { PaymentRequiredListener } from "./components/PaymentRequiredListener";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-import Tickets from "./pages/Tickets";
 import TicketsImproved from "./pages/TicketsImproved";
 import TicketDetail from "./pages/TicketDetail";
 import Contacts from "./pages/Contacts";
@@ -43,14 +42,12 @@ import Revenue from "./pages/Revenue";
 import CRM from "./pages/CRM";
 import InternalChat from "./pages/InternalChat";
 import SuperAdminTickets from "./pages/SuperAdminTickets";
-import ViewTickets from "./pages/ViewTickets";
 import SuperAdminInvoices from "./pages/SuperAdminInvoices";
 import SuperAdminChannels from "./pages/SuperAdminChannels";
 import SuperAdminCRM from "./pages/SuperAdminCRM";
 import LandingPageEditor from "./pages/LandingPageEditor";
 import EvaluationRanking from "./pages/EvaluationRanking";
 import EvaluationDashboard from "./pages/EvaluationDashboard";
-import TicketKanban from "./pages/TicketKanban";
 import PaymentRequired from "./pages/PaymentRequired";
 import ManualPaymentProof from "./pages/ManualPaymentProof";
 import ManualPaymentProofs from "./pages/ManualPaymentProofs";
@@ -97,6 +94,24 @@ function Safe({ children }: { children: React.ReactNode }) {
   return <ErrorBoundary>{children}</ErrorBoundary>;
 }
 
+/**
+ * As telas antigas "Tickets" (lista) e "Kanban de atendimento" foram unidas em Atendimentos.
+ * Leva para /view-tickets mantendo a busca e o ticket pedido (state.ticketId).
+ */
+function AtendimentosRedirect({ visao }: { visao?: "lista" | "kanban" }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (visao) {
+    params.set("visao", "quadro");
+    params.set("modo", visao);
+  } else if (location.pathname === "/tickets" && !params.has("new")) {
+    params.set("visao", "quadro");
+    params.set("modo", "lista");
+  }
+  const qs = params.toString();
+  return <Navigate to={{ pathname: "/view-tickets", search: qs ? `?${qs}` : "" }} state={location.state} replace />;
+}
+
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -130,10 +145,12 @@ const App = () => (
             <Route path="/manual-payment-proof" element={<AuthGuard requireAuth><ManualPaymentProof /></AuthGuard>} />
             <Route path="/admin/payment-proofs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ManualPaymentProofs /></AuthGuard>} />
             <Route path="/dashboard" element={<AuthGuard requireAuth><Dashboard /></AuthGuard>} />
-            <Route path="/view-tickets" element={<AuthGuard requireAuth><ViewTickets /></AuthGuard>} />
-            <Route path="/tickets" element={<AuthGuard requireAuth><Tickets /></AuthGuard>} />
-            <Route path="/tickets-improved" element={<AuthGuard requireAuth><TicketsImproved /></AuthGuard>} />
-            <Route path="/ticket-kanban" element={<AuthGuard requireAuth><TicketKanban /></AuthGuard>} />
+            {/* Atendimentos: chat + quadro de tickets (lista e kanban) numa só tela */}
+            <Route path="/view-tickets" element={<AuthGuard requireAuth><TicketsImproved /></AuthGuard>} />
+            {/* Endereços antigos continuam funcionando (favoritos, links e atalhos) */}
+            <Route path="/tickets" element={<AtendimentosRedirect />} />
+            <Route path="/tickets-improved" element={<AtendimentosRedirect />} />
+            <Route path="/ticket-kanban" element={<AtendimentosRedirect visao="kanban" />} />
             <Route path="/tickets/:id" element={<AuthGuard requireAuth><TicketDetail /></AuthGuard>} />
             <Route path="/contacts" element={<AuthGuard requireAuth><Contacts /></AuthGuard>} />
             <Route path="/queues" element={<AuthGuard requireAuth><Queues /></AuthGuard>} />

@@ -238,7 +238,7 @@ export function AppSidebar() {
     if (location.pathname === href) return true;
     const nested: Record<string, string[]> = {
       '/channels': ['/channels/'],
-      '/view-tickets': ['/tickets/', '/ticket-kanban'],
+      '/view-tickets': ['/tickets/'],
       '/crm': ['/sales-funnel'],
     };
     return (nested[href] || []).some((p) => location.pathname.startsWith(p));
