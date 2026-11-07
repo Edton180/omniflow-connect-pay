@@ -1,6 +1,6 @@
 # =============================================================================
 # OmniFlow - API WhatsApp BOB (https://github.com/Edton180/API-Whatsapp-BOB-)
-# Baseada na Evolution Go (Evolution Foundation, Apache 2.0 + condições).
+# Motor próprio sobre a biblioteca whatsmeow, painel web em /painel/ (sem licença para ativar).
 #
 # Compilada direto do repositório oficial da BOB (sem imagem de terceiros), com cache de
 # compilação: numa atualização só o que mudou é recompilado. Sessões e banco ficam em pastas
@@ -39,7 +39,6 @@ services:
       OS_NAME: ${OS_NAME:-OmniFlow}
       TZ: ${TZ:-America/Sao_Paulo}
       GLOBAL_API_KEY: ${GLOBAL_API_KEY:?Defina GLOBAL_API_KEY no .env (o instalador gera)}
-      EVOLUTION_OPERATOR_EMAIL: ${EVOLUTION_OPERATOR_EMAIL:-}
       POSTGRES_AUTH_DB: postgresql://${POSTGRES_USER:-bob}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@postgres:5432/${EVOGO_AUTH_DB:-bob_auth}?sslmode=disable
       POSTGRES_USERS_DB: postgresql://${POSTGRES_USER:-bob}:${POSTGRES_PASSWORD}@postgres:5432/${EVOGO_USERS_DB:-bob_users}?sslmode=disable
       DATABASE_SAVE_MESSAGES: ${DATABASE_SAVE_MESSAGES:-false}
@@ -52,7 +51,6 @@ services:
       EVENT_IGNORE_STATUS: ${EVENT_IGNORE_STATUS:-true}
       QRCODE_MAX_COUNT: ${QRCODE_MAX_COUNT:-5}
       CHECK_USER_EXISTS: ${CHECK_USER_EXISTS:-true}
-      PASSKEY_PUBLIC_URL: ${PASSKEY_PUBLIC_URL:-}
     volumes:
       - ${WHATSAPP_BOB_VOLUME_SESSOES:-${WHATSAPP_BOB_DATA_DIR:-/var/lib/omniflow/whatsapp-bob}/app}:/app/dbdata
       - ${WHATSAPP_BOB_VOLUME_LOGS:-${WHATSAPP_BOB_DATA_DIR:-/var/lib/omniflow/whatsapp-bob}/logs}:/app/logs

@@ -93,7 +93,7 @@ class WhatsappBobTest extends EvolutionGoTestCase
         $this->assertSame('Resposta pela BOB', $sent[1]['text']);
     }
 
-    public function test_painel_do_super_admin_mostra_status_e_aviso_de_origem(): void
+    public function test_painel_do_super_admin_mostra_status_e_que_a_bob_e_independente(): void
     {
         $this->fakeApi(loggedIn: true);
         $this->actingAs(User::find(SuperAdmin::create('root@teste.dev', 'segredo123', 'Root')));
@@ -101,8 +101,9 @@ class WhatsappBobTest extends EvolutionGoTestCase
         $res = $this->getJson('/api/whatsapp-bob/server')->assertOk();
         $res->assertJsonPath('enabled', true);
         $res->assertJsonPath('online', true);
-        $this->assertStringContainsString('baseada na Evolution Go', $res->json('notice'));
-        $this->assertSame('https://github.com/evolution-foundation/evolution-go', $res->json('links.evolution_go'));
+        $this->assertStringContainsString('motor próprio', $res->json('notice'));
+        $this->assertStringNotContainsString('Evolution', $res->json('notice'));
+        $this->assertNull($res->json('links.evolution_go'));
     }
 
     public function test_desligada_mostra_erro_claro_ao_conectar(): void

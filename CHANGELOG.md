@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.8.1] - 2026-11-07
+
+### Alterado
+- **API WhatsApp BOB 2.0, independente.** A BOB passou a ter motor próprio (sobre a biblioteca whatsmeow),
+  painel web próprio e nenhuma licença para ativar. O menu **Sistema › API WhatsApp BOB** troca o cartão de
+  licença pelo botão **Abrir painel da BOB** e deixa de mostrar o aviso de origem. A atualização mantém os números
+  conectados, porque a BOB 2.0 lê as mesmas tabelas da 1.x.
+- `scripts/whatsapp-bob.sh status` mostra versão e endereço do painel; `EVOLUTION_OPERATOR_EMAIL` saiu da pilha da BOB.
+
 ## [12.8.0] - 2026-11-07
 
 ### Corrigido

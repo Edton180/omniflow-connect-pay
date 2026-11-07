@@ -1,11 +1,10 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Super admin › API WhatsApp BOB: saúde, licença (da Evolution Go, exigida pelo motor), commit
- * instalado, atualização pelo repositório da BOB e canais conectados.
+ * Super admin › API WhatsApp BOB: saúde, painel próprio da BOB, commit instalado, atualização pelo
+ * repositório da BOB e canais conectados. A BOB tem motor próprio e não exige licença.
  */
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, CircleAlert, ExternalLink, GitCommit, Info, Loader2, RefreshCw, Rocket, Server, ShieldCheck, Terminal } from "lucide-react";
+import { CircleAlert, ExternalLink, GitCommit, Info, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
 import { connectionLabel, whatsappBob, type WhatsappBobServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
 import type { AgentStatus } from "@/pages/SystemUpdate";
@@ -21,7 +20,7 @@ import type { AgentStatus } from "@/pages/SystemUpdate";
 const provisioningText: Record<string, string> = {
   connected: "Canal padrão conectado",
   provisioned: "Canal padrão criado, aguardando QR Code",
-  license_required: "Aguardando ativação da licença",
+  license_required: "Serviço iniciando",
   offline: "Serviço fora do ar",
   no_tenant: "Aguardando a primeira empresa",
   disabled: "Não instalada",
@@ -30,7 +29,6 @@ const provisioningText: Record<string, string> = {
 
 export default function SuperAdminWhatsappBob() {
   const { toast } = useToast();
-  const [params, setParams] = useSearchParams();
   const [info, setInfo] = useState<WhatsappBobServerInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -59,16 +57,6 @@ export default function SuperAdminWhatsappBob() {
     loadAgent();
   }, [load, loadAgent]);
 
-  useEffect(() => {
-    const license = params.get("license");
-    if (!license) return;
-    if (license === "active") toast({ title: "Licença ativada", description: "A API WhatsApp BOB está pronta para uso." });
-    else toast({ title: "Licença não ativada", description: params.get("message") || "Tente novamente.", variant: "destructive" });
-    params.delete("license");
-    params.delete("message");
-    setParams(params, { replace: true });
-  }, [params, setParams, toast]);
-
   const job = agent?.job?.target === "whatsapp_bob" ? agent.job : null;
   const running = job?.state === "pending" || job?.state === "running";
   useEffect(() => {
@@ -93,23 +81,6 @@ export default function SuperAdminWhatsappBob() {
     }
   };
 
-  const activateLicense = async () => {
-    setBusy("license");
-    try {
-      const res = await whatsappBob.registerLicense();
-      if (res.status === "active") {
-        toast({ title: "Licença já está ativa" });
-        await load();
-      } else if (res.register_url) {
-        window.location.href = res.register_url;
-      }
-    } catch (e) {
-      toast({ title: "Não foi possível iniciar a ativação", description: (e as Error).message, variant: "destructive" });
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const update = async () => {
     setBusy("update");
     const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob" } });
@@ -122,7 +93,6 @@ export default function SuperAdminWhatsappBob() {
     if (data?.agent) setAgent(data.agent);
   };
 
-  const licenseActive = info?.license?.status === "active";
   const upd = info?.update;
 
   return (
@@ -142,7 +112,7 @@ export default function SuperAdminWhatsappBob() {
             {info?.public_url && (
               <Button variant="outline" asChild disabled={!info?.online}>
                 <a href={`${info.public_url}/swagger/index.html`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-2 h-4 w-4" /> Documentação da API (Swagger)
+                  <ExternalLink className="mr-2 h-4 w-4" /> Documentação da API
                 </a>
               </Button>
             )}
@@ -152,15 +122,12 @@ export default function SuperAdminWhatsappBob() {
           </div>
         </div>
 
-        {/* Condição 1.b da licença da Evolution Go: aviso visível aos administradores */}
         <Alert>
           <Info className="h-4 w-4" />
-          <AlertTitle>Baseada na Evolution Go</AlertTitle>
+          <AlertTitle>API livre, com motor e painel próprios</AlertTitle>
           <AlertDescription className="text-sm">
-            {info?.notice || "A API WhatsApp BOB é baseada na Evolution Go (Evolution Foundation, Apache 2.0 com condições)."}{" "}
+            {info?.notice || "A API WhatsApp BOB é livre (Apache 2.0), com motor próprio sobre a biblioteca whatsmeow e painel web próprio."}{" "}
             <a className="underline" href={info?.links?.bob || "https://github.com/Edton180/API-Whatsapp-BOB-"} target="_blank" rel="noreferrer">Repositório da BOB</a>
-            {" · "}
-            <a className="underline" href={info?.links?.evolution_go || "https://github.com/evolution-foundation/evolution-go"} target="_blank" rel="noreferrer">Evolution Go</a>
             {" · "}
             <a className="underline" href={info?.links?.license || "https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/LICENSE"} target="_blank" rel="noreferrer">Licença</a>
           </AlertDescription>
@@ -197,22 +164,21 @@ export default function SuperAdminWhatsappBob() {
               <div>API: <span className="font-mono">{info?.url || "-"}</span></div>
               <div>Webhooks para: <span className="font-mono">{info?.webhook_base_url || "-"}</span></div>
               <div>Versão: {upd?.version || "-"} · commit <span className="font-mono">{upd?.installed_commit || "-"}</span></div>
-              <div>Evolution Go contida: <span className="font-mono">{upd?.upstream_commit || "-"}</span></div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Licença do motor</CardDescription>
-              <CardTitle className="text-lg">
-                {loading ? "…" : licenseActive ? <Badge className="bg-emerald-500">Ativa</Badge> : <Badge variant="secondary">Não ativada</Badge>}
-              </CardTitle>
+              <CardDescription className="flex items-center gap-2"><LayoutDashboard className="h-4 w-4" /> Painel da BOB</CardDescription>
+              <CardTitle className="text-lg">{info?.online ? "Disponível" : "Fora do ar"}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-muted-foreground">
-              <p>O motor da Evolution Go pede uma licença gratuita da Evolution Foundation. A BOB mantém essa regra.</p>
-              {!licenseActive && info?.online && (
-                <Button size="sm" onClick={activateLicense} disabled={!!busy}>
-                  {busy === "license" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BadgeCheck className="mr-2 h-4 w-4" />} Ativar licença
+              <p>Instâncias, QR Code, webhooks, integrações e eventos ao vivo. Entre com a chave global da BOB (GLOBAL_API_KEY do arquivo infra/whatsapp-bob/.env).</p>
+              {info?.panel_url && (
+                <Button size="sm" asChild disabled={!info?.online}>
+                  <a href={info.panel_url} target="_blank" rel="noopener noreferrer">
+                    <LayoutDashboard className="mr-2 h-4 w-4" /> Abrir painel da BOB
+                  </a>
                 </Button>
               )}
             </CardContent>
@@ -317,7 +283,7 @@ export default function SuperAdminWhatsappBob() {
           <CardContent className="grid gap-2 text-xs md:grid-cols-2">
             {[
               ["Instalar", "sudo bash scripts/whatsapp-bob.sh instalar"],
-              ["Status e licença", "bash scripts/whatsapp-bob.sh status"],
+              ["Status", "bash scripts/whatsapp-bob.sh status"],
               ["Atualizar", "sudo bash scripts/whatsapp-bob.sh atualizar"],
               ["Logs em tempo real", "bash scripts/whatsapp-bob.sh logs"],
               ["Backup", "sudo bash scripts/whatsapp-bob.sh backup"],
