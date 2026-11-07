@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { CircleAlert, ExternalLink, GitCommit, Info, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
+import { BadgeCheck, CircleAlert, ExternalLink, GitCommit, Info, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
 import { connectionLabel, whatsappBob, type WhatsappBobServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
 import type { AgentStatus } from "@/pages/SystemUpdate";
