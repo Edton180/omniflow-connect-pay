@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
 import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsDialog";
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
+import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
 import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -62,6 +63,7 @@ export default function ServiceOrders() {
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<any>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [completedSale, setCompletedSale] = useState<any>(null);
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom">("receipt");
   const [showMobileCatalog, setShowMobileCatalog] = useState(false);
 
@@ -210,7 +212,7 @@ export default function ServiceOrders() {
     queryKey: ["contacts_pdv", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data } = await db.from("contacts").select("id, name, phone").eq("tenant_id", tenantId).order("name").limit(200);
+      const { data } = await db.from("contacts").select("id, name, phone, metadata").eq("tenant_id", tenantId).order("name").limit(200);
       return data || [];
     },
     enabled: !!tenantId,
@@ -482,7 +484,13 @@ export default function ServiceOrders() {
       return r.sale;
     },
     onSuccess: (sale: any) => {
-      toast({ title: t("common.success"), description: `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
+      toast({ title: t("common.success"), description: ["completed", "delivered"].includes(sale?.status) ? `Venda Nº ${sale?.order_number ?? ""} registrada.` : `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
+      // Venda nova: abre a tela de impressão dos comprovantes (fiscal e não fiscal).
+      if (!editingOrder && sale?.id) {
+        const c: any = contacts.find((x: any) => x.id === sale.contact_id);
+        const meta = typeof c?.metadata === "string" ? (() => { try { return JSON.parse(c.metadata); } catch { return {}; } })() : (c?.metadata || {});
+        setCompletedSale({ sale, contact: c ? { name: c.name, cpf_cnpj: meta?.cpf_cnpj || "" } : null });
+      }
       setDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["service_orders"] });
       queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
@@ -1352,6 +1360,15 @@ export default function ServiceOrders() {
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
+      <SaleCompletedDialog
+        sale={completedSale?.sale ?? null}
+        contact={completedSale?.contact}
+        tenant={tenant}
+        fiscalConfig={fiscalConfig}
+        onClose={() => setCompletedSale(null)}
+        onNewSale={() => { setCompletedSale(null); handleNewOrder("sale"); }}
+        onFiscalChange={() => queryClient.invalidateQueries({ queryKey: ["service_orders"] })}
+      />
       <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={editingOrder} items={items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} payments={payments} />
     </AppLayout>
   );
