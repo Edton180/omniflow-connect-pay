@@ -32,7 +32,7 @@ const LABEL: Record<string, [string, string]> = {
   denegado: ["Denegada", "bg-red-700"],
 };
 
-export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean }) {
+export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false, onAutoIssueDone }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean; onAutoIssueDone?: () => void }) {
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
   const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
   useEffect(() => {
     if (autoIssue && !autoDone.current && !fiscal.status && order?.id) {
       autoDone.current = true;
-      run("nfce_issue", { document: doc });
+      run("nfce_issue", { document: doc }).finally(() => onAutoIssueDone?.());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoIssue, order?.id]);

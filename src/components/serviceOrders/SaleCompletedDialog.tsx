@@ -35,8 +35,10 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
     if (!sale) { setOrder(null); setReceiptType(null); return; }
     setOrder({ ...sale, contacts: contact?.name ? { name: contact.name } : sale.contacts });
     // Impressão automática do comprovante, quando o operador deixou marcado ao fechar a venda.
-    if (autoPrint && !autoNfce) setReceiptType("cupom");
-  }, [sale, contact, autoPrint, autoNfce]);
+    // Com a NFC-e automática também marcada, o comprovante abre depois que a emissão termina.
+    const willAutoIssue = autoNfce && [true, 1, "1", "true"].includes(fiscalConfig?.is_active) && ["completed", "delivered"].includes(sale.status);
+    if (autoPrint && !willAutoIssue) setReceiptType("cupom");
+  }, [sale, contact, autoPrint, autoNfce, fiscalConfig?.is_active]);
 
   if (!sale || !order) return null;
 
@@ -44,8 +46,8 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
     ...i, quantity: Number(i.quantity) || 0, unit_price: Number(i.unit_price) || 0,
   }));
   const payments = (Array.isArray(order.payment_details) ? order.payment_details : []).map((p: any) => ({ ...p, amount: Number(p.amount) || 0 }));
-  const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unit_price, 0);
-  const total = Math.max(0, subtotal - (Number(order.discount_value) || 0));
+  const subtotal = items.reduce((s: number, i: any) => s + Math.max(0, i.quantity * i.unit_price - (Number(i.discount) || 0)), 0);
+  const total = order.total_value != null && order.total_value !== "" ? Number(order.total_value) || 0 : Math.max(0, subtotal - (Number(order.discount_value) || 0));
   const paid = payments.reduce((s: number, p: any) => s + p.amount, 0);
   const savedChange = payments.reduce((s: number, p: any) => s + (Number(p.change) || 0), 0);
   const change = savedChange > 0 ? savedChange : payments.some((p: any) => p.method === "cash") ? Math.max(0, paid - total) : 0;
@@ -89,6 +91,7 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
             <FiscalPanel
               large
               autoIssue={!!autoNfce}
+              onAutoIssueDone={() => { if (autoPrint) setReceiptType("cupom"); }}
               order={order}
               defaultDocument={contact?.cpf_cnpj || ""}
               onChange={(fiscal) => { setOrder((o: any) => ({ ...o, fiscal_data: fiscal })); onFiscalChange?.(); }}

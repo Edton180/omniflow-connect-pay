@@ -335,6 +335,24 @@ class PdvTest extends TestCase
         $this->assertCount(2, $r2['sale']['returns']);
     }
 
+    public function test_devolucao_soma_linhas_repetidas_do_mesmo_item(): void
+    {
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Bia', 'phone' => '5511900003333']);
+        $sale = $this->sale([['method' => 'credit_card', 'amount' => 30]], 2, extra: ['contact_id' => $contact['id']]);
+        $itemId = $sale['items'][0]['id'];
+        try {
+            $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 2], ['item_id' => $itemId, 'quantity' => 2]], 'store_credit', null, null);
+            $this->fail('linhas repetidas não podem passar do vendido');
+        } catch (InvalidArgumentException) {
+        }
+        $this->assertSame(0, DB::table('sale_returns')->where('service_order_id', $sale['id'])->count());
+
+        $r = $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $itemId, 'quantity' => 1], ['item_id' => $itemId, 'quantity' => 1]], 'store_credit', null, null);
+        $this->assertCount(1, $r['return']['items']);
+        $this->assertEquals(2, $r['return']['items'][0]['quantity']);
+        $this->assertSame(30.0, (float) $r['return']['total']);
+    }
+
     public function test_fechamento_por_forma_de_pagamento_e_reabertura(): void
     {
         $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 20);

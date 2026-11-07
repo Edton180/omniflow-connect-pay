@@ -494,40 +494,52 @@ class PdvService
             throw new InvalidArgumentException('Caixa não encontrado.');
         }
 
-        $items = DB::table('service_order_items')->where('service_order_id', $order->id)->get()->keyBy('id');
-        $returned = [];
-        foreach (DB::table('sale_returns')->where('service_order_id', $order->id)->pluck('items') as $json) {
-            foreach ($this->decode($json) as $r) {
-                $returned[$r['item_id']] = ($returned[$r['item_id']] ?? 0) + (float) $r['quantity'];
-            }
-        }
-        // Valor de cada item já com o desconto do item e a parte proporcional do desconto da venda
-        $itemsTotal = (float) $items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price - (float) ($i->discount ?? 0));
-        $factor = $itemsTotal > 0 ? (float) $order->total_value / $itemsTotal : 0;
-        $out = [];
-        $total = 0.0;
+        // Soma as linhas repetidas do mesmo item antes de validar o saldo
+        $wanted = [];
         foreach ($lines as $l) {
-            $item = $items[$l['item_id'] ?? ''] ?? null;
+            $itemId = (string) ($l['item_id'] ?? '');
             $qty = round((float) ($l['quantity'] ?? 0), 3);
-            if (! $item || $qty <= 0) {
-                continue;
+            if ($itemId !== '' && $qty > 0) {
+                $wanted[$itemId] = round(($wanted[$itemId] ?? 0) + $qty, 3);
             }
-            $left = round((float) $item->quantity - ($returned[$item->id] ?? 0), 3);
-            if ($qty > $left + 0.0001) {
-                throw new InvalidArgumentException('"'.$item->description.'": só restam '.rtrim(rtrim(number_format($left, 3, ',', ''), '0'), ',').' para devolver.');
-            }
-            $unit = ((float) $item->quantity * (float) $item->unit_price - (float) ($item->discount ?? 0)) / max(0.001, (float) $item->quantity);
-            $value = round($qty * $unit * $factor, 2);
-            $total += $value;
-            $out[] = ['item_id' => $item->id, 'product_id' => $item->product_id, 'description' => $item->description, 'quantity' => $qty, 'value' => $value];
         }
-        if (! $out) {
-            throw new InvalidArgumentException('Escolha os itens e as quantidades a devolver.');
-        }
-        $total = round($total, 2);
         $id = Schema::newId();
 
-        DB::transaction(function () use ($id, $order, $out, $total, $refund, $reason, $registerId, $viewer) {
+        // Tudo dentro da transação, com a venda travada: duas devoluções ao mesmo tempo não passam do que foi vendido
+        $total = DB::transaction(function () use ($id, $order, $wanted, $refund, $reason, $registerId, $viewer) {
+            DB::table('service_orders')->where('id', $order->id)->lockForUpdate()->first();
+            $items = DB::table('service_order_items')->where('service_order_id', $order->id)->get()->keyBy('id');
+            $returned = [];
+            foreach (DB::table('sale_returns')->where('service_order_id', $order->id)->pluck('items') as $json) {
+                foreach ($this->decode($json) as $r) {
+                    $returned[$r['item_id']] = ($returned[$r['item_id']] ?? 0) + (float) $r['quantity'];
+                }
+            }
+            // Valor de cada item já com o desconto do item e a parte proporcional do desconto da venda
+            $itemsTotal = (float) $items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price - (float) ($i->discount ?? 0));
+            $factor = $itemsTotal > 0 ? (float) $order->total_value / $itemsTotal : 0;
+            $out = [];
+            $total = 0.0;
+            foreach ($wanted as $itemId => $qty) {
+                $item = $items[$itemId] ?? null;
+                if (! $item) {
+                    continue;
+                }
+                $left = round((float) $item->quantity - ($returned[$item->id] ?? 0), 3);
+                if ($qty > $left + 0.0001) {
+                    throw new InvalidArgumentException('"'.$item->description.'": só restam '.rtrim(rtrim(number_format(max(0, $left), 3, ',', ''), '0'), ',').' para devolver.');
+                }
+                $returned[$item->id] = ($returned[$item->id] ?? 0) + $qty;
+                $unit = ((float) $item->quantity * (float) $item->unit_price - (float) ($item->discount ?? 0)) / max(0.001, (float) $item->quantity);
+                $value = round($qty * $unit * $factor, 2);
+                $total += $value;
+                $out[] = ['item_id' => $item->id, 'product_id' => $item->product_id, 'description' => $item->description, 'quantity' => $qty, 'value' => $value];
+            }
+            if (! $out) {
+                throw new InvalidArgumentException('Escolha os itens e as quantidades a devolver.');
+            }
+            $total = round($total, 2);
+
             $now = $this->now();
             DB::table('sale_returns')->insert([
                 'id' => $id, 'tenant_id' => $order->tenant_id, 'service_order_id' => $order->id,
@@ -554,14 +566,17 @@ class PdvService
                     'reason' => 'Devolução da venda Nº '.$order->order_number, 'created_by' => $viewer->id, 'created_at' => $now,
                 ]);
             }
+
+            return $total;
         });
+        $out = $this->decode(DB::table('sale_returns')->where('id', $id)->value('items'));
 
         $fiscal = $this->decode($order->fiscal_data);
         $sale = $this->sale($order->id);
         EventBus::emit($order->tenant_id, 'sale.returned', ['return_id' => $id, 'total' => $total, 'refund_method' => $refund, 'sale' => $sale]);
 
         return [
-            'return' => (array) DB::table('sale_returns')->find($id) + ['items' => $out],
+            'return' => ['items' => $out] + (array) DB::table('sale_returns')->find($id),
             'sale' => $sale,
             'credit_balance' => $order->contact_id ? $this->creditBalance($order->tenant_id, $order->contact_id) : 0,
             // NFC-e autorizada: a devolução precisa de nota de devolução (NF-e) emitida pelo contador/emissor.

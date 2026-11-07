@@ -104,20 +104,21 @@ export function ReturnSaleDialog({ open, onOpenChange, tenantId, registerId, ten
     const r = result?.return; if (!r) return;
     const win = window.open("", "", "width=420,height=700");
     if (!win) { toast.error("Libere pop-ups para imprimir."); return; }
-    const rows = (r.items || []).map((i: any) => `<tr><td>${i.description}</td><td style="text-align:right">${i.quantity}</td><td style="text-align:right">${Number(i.value).toFixed(2)}</td></tr>`).join("");
+    const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const rows = (r.items || []).map((i: any) => `<tr><td>${esc(i.description)}</td><td style="text-align:right">${esc(i.quantity)}</td><td style="text-align:right">${Number(i.value).toFixed(2)}</td></tr>`).join("");
     win.document.write(`<html><head><title>Comprovante de devolução</title><style>
       @page{margin:0;size:80mm auto}*{box-sizing:border-box;margin:0;padding:0}
       body{font-family:'Courier New',monospace;font-size:11px;width:302px;padding:8px;color:#000}
       .c{text-align:center}.d{border-top:1px dashed #000;margin:6px 0}table{width:100%;border-collapse:collapse}td,th{font-size:10px;padding:1px 2px}th{text-align:left;border-bottom:1px solid #000}
       .t{font-size:14px;font-weight:bold}
     </style></head><body>
-      <p class="c t">${tenant?.name || ""}</p><div class="d"></div>
+      <p class="c t">${esc(tenant?.name)}</p><div class="d"></div>
       <p class="c"><b>COMPROVANTE DE DEVOLUÇÃO</b><br/>DOCUMENTO SEM VALOR FISCAL</p><div class="d"></div>
-      <p>Venda Nº ${sale?.order_number}<br/>Data: ${format(new Date(), "dd/MM/yyyy HH:mm")}</p><div class="d"></div>
+      <p>Venda Nº ${esc(sale?.order_number)}<br/>Data: ${format(new Date(), "dd/MM/yyyy HH:mm")}</p><div class="d"></div>
       <table><thead><tr><th>Item</th><th style="text-align:right">Qtd</th><th style="text-align:right">Valor</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="d"></div><p class="t c">TOTAL DEVOLVIDO R$ ${Number(r.total).toFixed(2)}</p>
       <p class="c">${r.refund_method === "store_credit" ? `Crédito na loja. Saldo do cliente: R$ ${Number(result.credit_balance).toFixed(2)}` : "Devolvido em dinheiro"}</p>
-      ${r.reason ? `<div class="d"></div><p>Motivo: ${String(r.reason).replace(/</g, "&lt;")}</p>` : ""}
+      ${r.reason ? `<div class="d"></div><p>Motivo: ${esc(r.reason)}</p>` : ""}
       <div class="d"></div><p class="c" style="margin-top:24px">______________________________<br/>Assinatura do cliente</p>
     </body></html>`);
     win.document.close();
