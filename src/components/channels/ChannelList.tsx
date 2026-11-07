@@ -155,7 +155,7 @@ export const ChannelList = () => {
       type: "facebook",
       name: "Facebook Messenger",
       icon: "facebook",
-      description: "Mensagens via Facebook Graph API v21.0",
+      description: "Mensagens via Facebook Graph API v24.0",
     },
     {
       type: "instagram",

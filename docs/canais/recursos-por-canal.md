@@ -56,6 +56,19 @@ developer.z-api.io, Meta Cloud API/Messenger Platform, Telegram Bot API e Twilio
 Funções que alteram a conta (perfil, grupos, comandos, automações) só ficam liberadas para
 administradores da empresa e são registradas na **Auditoria** (`channel.*`).
 
+## WhatsApp oficial: mudanças da Meta em 2026
+
+- **Graph API v24.0** em todas as chamadas (antes v21.0).
+- **Cobrança por mensagem.** Desde 01/10/2026 as respostas dentro da janela de 24 h também são cobradas depois
+  das 1.000 primeiras de cada número no mês; receber continua de graça. O status de cada mensagem enviada traz
+  a categoria e se foi cobrada, e o OmniFlow guarda isso em `payload.meta_pricing` da mensagem.
+- **Usernames.** Quem fala com a empresa só pelo username chega com um identificador próprio (BSUID), salvo no
+  contato em `metadata.bsuid`.
+- **WhatsApp Flows.** Envio de um Flow publicado no Gerenciador do WhatsApp com `sendRich`
+  (`type: flow`, `flow.id`, `flow.cta`, `flow.screen`). A resposta do cliente chega como texto no atendimento
+  (um campo por linha).
+- O relatório de custo por número e a criação de Flows dentro do OmniFlow ficam para a próxima etapa.
+
 ## O que as APIs oferecem e fica de fora
 
 - **Status (stories), canais (newsletter), comunidades, catálogo/produtos e listas de transmissão:**
