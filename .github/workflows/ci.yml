@@ -121,11 +121,13 @@ jobs:
         run: |
           sudo bash /opt/omniflow/scripts/whatsapp-bob.sh instalar
           curl -fsS http://127.0.0.1:4100/server/ok | grep -q ok
-          # Sem a licença gratuita da Evolution Go ativada, o motor responde 503 nas demais rotas (regra mantida)
-          curl -fsS http://127.0.0.1:4100/license/status | grep -q '"status"'
-          # O OmniFlow (no contêiner) alcança a BOB pela rede interna: sem licença ainda, o status esperado é license_required
+          # A BOB não tem licença: /license/status responde "active" só por compatibilidade
+          curl -fsS http://127.0.0.1:4100/license/status | grep -q '"active"'
+          # Painel próprio da BOB
+          curl -fsS http://127.0.0.1:4100/painel/ | grep -qi 'BOB'
+          # O OmniFlow (no contêiner) alcança a BOB pela rede interna e cria o canal padrão (sem pedir licença)
           sudo docker exec -u www-data omniflow-app php artisan whatsapp-bob:provision | tee /tmp/bob.txt
-          grep -q 'license_required' /tmp/bob.txt
+          grep -Eq '^\[(no_tenant|provisioned|connected)\]' /tmp/bob.txt
           # Atualizar sem commit novo não recompila nem derruba nada
           sudo bash /opt/omniflow/scripts/whatsapp-bob.sh atualizar | grep -q 'nada-novo'
           bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'

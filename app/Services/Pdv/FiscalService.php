@@ -122,15 +122,19 @@ class FiscalService
         if ($items->isEmpty()) {
             throw new InvalidArgumentException('A venda não tem itens.');
         }
-        $gross = (float) $items->sum(fn ($i) => round((float) $i->quantity * (float) $i->unit_price, 2));
+        // Base do rateio: valor de cada item já sem o desconto dado no próprio item
+        $gross = (float) $items->sum(fn ($i) => round((float) $i->quantity * (float) $i->unit_price - (float) ($i->discount ?? 0), 2));
         $discount = (float) $order->discount_value;
         $left = round($discount, 2);
         $out = [];
         foreach ($items->values() as $n => $i) {
             $value = round((float) $i->quantity * (float) $i->unit_price, 2);
+            $itemDiscount = round((float) ($i->discount ?? 0), 2);
+            $net = round($value - $itemDiscount, 2);
             // Rateia o desconto da venda entre os itens (o último leva o arredondamento)
-            $share = $n === $items->count() - 1 ? $left : ($gross > 0 ? round($discount * $value / $gross, 2) : 0);
+            $share = $n === $items->count() - 1 ? $left : ($gross > 0 ? round($discount * $net / $gross, 2) : 0);
             $left = round($left - $share, 2);
+            $share = round($share + $itemDiscount, 2);
             $ncm = preg_replace('/\D/', '', (string) $i->ncm);
             if (strlen($ncm) !== 8) {
                 throw new InvalidArgumentException('O item "'.$i->description.'" está sem NCM (8 dígitos). Preencha no cadastro do produto.');

@@ -101,7 +101,7 @@ const Dashboard = () => {
               <RefreshCw className={`h-4 w-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
               Atualizar
             </Button>
-            <Button size="sm" onClick={() => navigate('/tickets')}>
+            <Button size="sm" onClick={() => navigate('/view-tickets?new=true')}>
               <Plus className="h-4 w-4 mr-1.5" />
               Novo Ticket
             </Button>
@@ -113,7 +113,7 @@ const Dashboard = () => {
 
         {/* Secondary KPIs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/tickets')}>
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/view-tickets')}>
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -127,7 +127,7 @@ const Dashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/tickets')}>
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/view-tickets')}>
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -270,7 +270,7 @@ const Dashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1.5" onClick={() => navigate('/tickets')}>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1.5" onClick={() => navigate('/view-tickets')}>
                 <Ticket className="h-5 w-5 text-primary" />
                 <span className="text-xs">Atendimentos</span>
               </Button>

@@ -3,7 +3,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * API WhatsApp BOB (https://github.com/Edton180/API-Whatsapp-BOB-), baseada na Evolution Go
+ * API WhatsApp BOB (https://github.com/Edton180/API-Whatsapp-BOB-), API livre com motor próprio
  * (Evolution Foundation, Apache 2.0 + condições). Mesma API da Evolution Go, em outro serviço e
  * outra porta, com canal e menu próprios. Todos os valores vêm do .env, preenchido pelo instalador.
  */
@@ -31,6 +31,9 @@ return [
 
     'timeout' => (int) env('WHATSAPP_BOB_TIMEOUT', 30),
     'connect_timeout' => (int) env('WHATSAPP_BOB_CONNECT_TIMEOUT', 5),
+
+    // Horas sem eventos para a sanitização diária considerar a instância "zumbi"
+    'zombie_hours' => (int) env('WHATSAPP_BOB_ZOMBIE_HOURS', 6),
 
     'events' => $csv((string) env('WHATSAPP_BOB_EVENTS', 'MESSAGE,SEND_MESSAGE,READ_RECEIPT,CONNECTION,QRCODE')),
 

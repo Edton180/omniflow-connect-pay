@@ -37,7 +37,7 @@ export default function Channels() {
                 Configurações
               </Button>
             </Link>
-            <Link to="/tickets-improved">
+            <Link to="/view-tickets">
               <Button variant="outline" size="sm">
                 Ver Atendimentos
               </Button>

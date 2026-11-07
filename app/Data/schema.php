@@ -1786,6 +1786,7 @@ return [
             'cest' => 'string',
             'origin' => 'string',
             'margin' => 'float',
+            'pdv_favorite' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -1895,6 +1896,7 @@ return [
             'status' => 'string',
             'notes' => 'string',
             'created_at' => 'datetime',
+            'counted_by_method' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -2044,6 +2046,7 @@ return [
             'updated_at' => 'datetime',
             'product_id' => 'uuid',
             'image_url' => 'string',
+            'discount' => 'float',
         ],
         'uuid_pk' => true,
         'fks' => [

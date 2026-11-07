@@ -131,7 +131,7 @@ export const ChannelList = () => {
       type: "whatsapp_bob",
       name: "API WhatsApp BOB",
       icon: "smartphone",
-      description: "WhatsApp pela API WhatsApp BOB, livre e baseada na Evolution Go (QR Code ou código)",
+      description: "WhatsApp pela API WhatsApp BOB, API livre com motor e painel próprios (QR Code ou código)",
     },
     {
       type: "twilio",
@@ -155,7 +155,7 @@ export const ChannelList = () => {
       type: "facebook",
       name: "Facebook Messenger",
       icon: "facebook",
-      description: "Mensagens via Facebook Graph API v21.0",
+      description: "Mensagens via Facebook Graph API v24.0",
     },
     {
       type: "instagram",
@@ -528,7 +528,7 @@ export const ChannelList = () => {
                   <Info className="h-4 w-4 text-emerald-600" />
                   <AlertDescription className="text-xs">
                     {formData.type === "whatsapp_bob"
-                      ? "A API WhatsApp BOB (livre, baseada na Evolution Go) roda junto com o OmniFlow neste servidor quando instalada pelo super admin. "
+                      ? "A API WhatsApp BOB (livre, com motor e painel próprios) roda junto com o OmniFlow neste servidor quando instalada pelo super admin. "
                       : "A Evolution Go roda junto com o OmniFlow neste servidor. "}
                     Depois de salvar, é só ler o QR Code (ou digitar o código no celular). Instância e webhook são criados sozinhos.
                   </AlertDescription>

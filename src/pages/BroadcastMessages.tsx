@@ -14,6 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
@@ -102,6 +103,10 @@ export default function BroadcastMessages() {
   const [scheduledAt, setScheduledAt] = useState<string>("");
   const [sendInterval, setSendInterval] = useState<string>("5");
   const [activeCampaign, setActiveCampaign] = useState<string | null>(null);
+  // WhatsApp oficial: modelo aprovado para quem está fora da janela de 24 h
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [template, setTemplate] = useState<{ name: string; language: string; category: string; params: Record<string, string> } | null>(null);
+  const [estimate, setEstimate] = useState<{ total: number; via_text: number; via_template: number; skipped: number; free_service_left: number; estimated_cost: number; currency: string; blocked: boolean } | null>(null);
 
   // Acompanha o envio feito pelo servidor
   useEffect(() => {
@@ -275,6 +280,36 @@ export default function BroadcastMessages() {
   });
 
   const selectedCount = contacts.filter(c => c.selected).length;
+  const selectedChannelType = channels.find((c) => c.id === selectedChannel)?.type;
+  const isOfficialWhatsapp = selectedChannelType === "waba" || selectedChannelType === "whatsapp";
+  const selectedIdsKey = contacts.filter((c) => c.selected).map((c) => c.id).join(",");
+
+  // Troca de canal: o modelo é de um número só
+  useEffect(() => {
+    setTemplate(null);
+    setEstimate(null);
+  }, [selectedChannel]);
+
+  // Prévia: quantos estão na janela de 24 h, quantos recebem modelo e quanto deve custar
+  useEffect(() => {
+    if (!isOfficialWhatsapp || !selectedIdsKey) {
+      setEstimate(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const { data } = await db.functions.invoke("waba-costs", {
+        body: {
+          action: "estimate",
+          channel_id: selectedChannel,
+          contact_ids: selectedIdsKey.split(","),
+          template_category: template?.category ?? null,
+          has_text: !!message.trim() || !!mediaUrl,
+        },
+      });
+      setEstimate(data?.estimate ?? null);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [isOfficialWhatsapp, selectedChannel, selectedIdsKey, template, message, mediaUrl]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -350,7 +385,7 @@ export default function BroadcastMessages() {
       return;
     }
 
-    if (!message.trim() && !mediaUrl) {
+    if (!message.trim() && !mediaUrl && !(isOfficialWhatsapp && template)) {
       toast({
         title: "Digite uma mensagem",
         description: "A mensagem não pode estar vazia.",
@@ -371,6 +406,9 @@ export default function BroadcastMessages() {
           message: message.trim(),
           media_url: mediaUrl,
           media_type: mediaType,
+          template_name: isOfficialWhatsapp ? template?.name ?? null : null,
+          template_language: isOfficialWhatsapp ? template?.language ?? null : null,
+          template_params: isOfficialWhatsapp && template ? template.params : null,
           scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
           interval_seconds: Number(sendInterval),
           contact_ids: selectedContacts.map((c) => c.id),
@@ -420,6 +458,7 @@ export default function BroadcastMessages() {
     setCampaignName("");
     setMediaUrl(null);
     setMediaType(null);
+    setTemplate(null);
     setScheduledAt("");
     setContacts(prev => prev.map(c => ({ ...c, selected: false })));
     setSelectAll(false);
@@ -618,6 +657,23 @@ export default function BroadcastMessages() {
                       Compor Mensagem
                     </CardTitle>
                   </CardHeader>
+                  <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+                    <DialogContent className="max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle>Modelo aprovado</DialogTitle>
+                      </DialogHeader>
+                      {selectedChannel && (
+                        <TemplateSelector
+                          channelId={selectedChannel}
+                          onCancel={() => setTemplateOpen(false)}
+                          onSelect={(t, vars) => {
+                            setTemplate({ name: t.template_name, language: t.language, category: t.category, params: vars });
+                            setTemplateOpen(false);
+                          }}
+                        />
+                      )}
+                    </DialogContent>
+                  </Dialog>
                   <CardContent className="space-y-4">
                     <div>
                       <Label>Nome da Campanha</Label>
@@ -667,6 +723,40 @@ export default function BroadcastMessages() {
                         {message.length} caracteres
                       </p>
                     </div>
+
+                    {isOfficialWhatsapp && (
+                      <div className="space-y-2 rounded-lg border p-3">
+                        <Label className="flex items-center gap-2">
+                          <FileText className="h-4 w-4" />
+                          Modelo aprovado (WhatsApp oficial)
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          A mensagem acima vai só para quem escreveu nas últimas 24 h. Para os demais a Meta exige um modelo aprovado.
+                          Sem modelo, esses contatos são pulados.
+                        </p>
+                        {template ? (
+                          <div className="flex items-center justify-between gap-2 text-sm">
+                            <span className="truncate">
+                              {template.name} <Badge variant="outline" className="ml-1 text-xs">{template.category.toLowerCase()}</Badge>
+                            </span>
+                            <Button variant="ghost" size="icon" onClick={() => setTemplate(null)} aria-label="Remover modelo">
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
+                            Escolher modelo
+                          </Button>
+                        )}
+                        {estimate && (
+                          <div className="text-xs bg-muted rounded p-2 space-y-1">
+                            <p>{estimate.via_text} na janela de 24 h (mensagem livre) · {estimate.via_template} por modelo{estimate.skipped ? ` · ${estimate.skipped} serão pulados` : ""}</p>
+                            <p>Custo estimado na Meta: {estimate.estimated_cost.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} {estimate.currency} · {estimate.free_service_left} respostas grátis restantes no mês</p>
+                            {estimate.blocked && <p className="text-destructive">Limite de gastos do mês atingido: os envios por modelo ficam pausados.</p>}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Media Upload */}
                     <div>
@@ -774,7 +864,7 @@ export default function BroadcastMessages() {
 
                     <Button
                       onClick={handleSendBroadcast}
-                      disabled={sending || selectedCount === 0 || !selectedChannel || (!message.trim() && !mediaUrl)}
+                      disabled={sending || selectedCount === 0 || !selectedChannel || (!message.trim() && !mediaUrl && !(isOfficialWhatsapp && template))}
                       className="w-full"
                     >
                       {sending ? (

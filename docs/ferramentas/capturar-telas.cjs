@@ -116,20 +116,21 @@ async function system(browser) {
         await open(page, item.href, `barra-lateral/${slug(item.label)}.png`);
     }
 
-    // Listas de atendimento e uma conversa aberta, com histórico
-    await open(page, '/tickets', '04-tickets-lista.png');
-    await open(page, '/tickets-improved', '05-tickets-chat.png');
-    await page.goto(BASE + '/tickets');
+    // Atendimentos: quadro de tickets (lista e kanban), chat e uma conversa aberta pelo quadro
+    await open(page, '/view-tickets?visao=quadro&modo=lista', '04-tickets-lista.png');
+    await open(page, '/view-tickets', '05-tickets-chat.png');
+    await page.goto(BASE + '/view-tickets?visao=quadro&modo=lista');
     await settle(page);
-    const row = page.locator('text=/^#[0-9a-f]{8}$/').first();
-    if (await row.count()) {
+    const row = page.locator('tbody tr').first();
+    const hasTicket = (await row.count()) > 0;
+    if (hasTicket) {
         await row.click().catch(() => {});
-        await page.waitForURL(/\/tickets\/[0-9a-f-]{36}/, { timeout: 8000 }).catch(() => {});
+        await page.waitForURL((u) => !u.search.includes('visao=quadro'), { timeout: 8000 }).catch(() => {});
     }
-    if (/\/tickets\/[0-9a-f-]{36}/.test(page.url())) await shot(page, '06-conversa.png');
+    if (hasTicket && !page.url().includes('visao=quadro')) await shot(page, '06-conversa.png');
     else skipped.push('06-conversa.png (nenhum ticket na lista)');
 
-    await open(page, '/ticket-kanban', '07-kanban.png');
+    await open(page, '/view-tickets?visao=quadro&modo=kanban', '07-kanban.png');
     // Telas da empresa (administrador da empresa)
     for (const [url, file] of [['/tenant/settings', 'configuracoes-da-empresa'], ['/departments', 'departamentos'], ['/tenant/invoices', 'faturas-da-empresa'], ['/whatsapp-templates', 'modelos-de-mensagem']]) {
         await open(page, url, `empresa/${file}.png`);

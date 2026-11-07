@@ -23,6 +23,9 @@ final class WebhookResult
     /** @var array<string, string> ID da mensagem no canal => emoji da reação do cliente ('' = removeu) */
     public array $reactions = [];
 
+    /** @var array<string, array> ID da mensagem no canal => cobrança informada pela Meta (category, billable, pricing_model, type) */
+    public array $pricing = [];
+
     /** Resposta específica que o provedor espera (ex.: TwiML da Twilio). */
     public ?Response $response = null;
 
@@ -40,6 +43,15 @@ final class WebhookResult
     {
         if ($externalId !== '') {
             $this->reactions[$externalId] = $emoji;
+        }
+
+        return $this;
+    }
+
+    public function pricing(string $externalId, array $pricing): self
+    {
+        if ($externalId !== '' && $pricing) {
+            $this->pricing[$externalId] = array_intersect_key($pricing, array_flip(['billable', 'category', 'pricing_model', 'type']));
         }
 
         return $this;

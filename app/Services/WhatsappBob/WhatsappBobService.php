@@ -9,7 +9,7 @@ namespace App\Services\WhatsappBob;
 use App\Services\EvolutionGo\EvolutionGoService;
 
 /**
- * Canal "whatsapp_bob": API WhatsApp BOB, baseada na Evolution Go. A API é a mesma da Evolution Go,
+ * Canal "whatsapp_bob": API WhatsApp BOB (motor próprio sobre a whatsmeow). As rotas têm o mesmo formato das da Evolution Go,
  * então todo o ciclo (QR Code, pareamento, envio, figurinhas, webhooks) é reaproveitado, só com outro
  * servidor (config/whatsapp-bob.php) e outro endereço de webhook.
  */

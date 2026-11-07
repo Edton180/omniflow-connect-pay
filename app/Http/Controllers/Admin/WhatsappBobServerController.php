@@ -13,8 +13,8 @@ use App\Services\WhatsappBob\WhatsappBobProvisioner;
 use App\Services\WhatsappBob\WhatsappBobService;
 
 /**
- * Super Admin › API WhatsApp BOB: saúde, licença (da Evolution Go, exigida pelo motor),
- * provisionamento, commit instalado e se há código novo no repositório da BOB.
+ * Super Admin › API WhatsApp BOB: saúde, painel próprio da BOB, provisionamento, commit instalado
+ * e se há código novo no repositório da BOB. A BOB não exige licença.
  */
 class WhatsappBobServerController extends EvolutionGoServerController
 {
@@ -49,11 +49,10 @@ class WhatsappBobServerController extends EvolutionGoServerController
             'public_url' => config('whatsapp-bob.public_url') ?: null,
             'update' => app(UpdateService::class)->bobStatus(),
             'install_command' => 'sudo bash '.base_path('scripts/whatsapp-bob.sh').' instalar',
-            // Condição 1.b da licença da Evolution Go: aviso visível aos administradores
-            'notice' => 'A API WhatsApp BOB é baseada na Evolution Go (Evolution Foundation, Apache 2.0 com condições). Não é afiliada à Evolution Foundation.',
+            'panel_url' => config('whatsapp-bob.public_url') ? rtrim((string) config('whatsapp-bob.public_url'), '/').'/painel/' : null,
+            'notice' => 'A API WhatsApp BOB é livre (Apache 2.0), com motor próprio sobre a biblioteca whatsmeow e painel web próprio. Não precisa de licença.',
             'links' => [
                 'bob' => 'https://github.com/'.config('whatsapp-bob.repo'),
-                'evolution_go' => 'https://github.com/evolution-foundation/evolution-go',
                 'license' => 'https://github.com/'.config('whatsapp-bob.repo').'/blob/main/LICENSE',
             ],
         ];

@@ -301,6 +301,7 @@ export const ptBR = {
     internalChat: 'Chat Interno',
     broadcast: 'Disparo em Massa',
     scheduledMessages: 'Mensagens agendadas',
+    whatsappCosts: 'Custos do WhatsApp',
     apiTokens: 'API e tokens',
     templates: 'Templates WhatsApp',
     evaluations: 'Avaliações',

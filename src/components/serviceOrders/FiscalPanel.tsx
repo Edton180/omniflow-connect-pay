@@ -3,13 +3,20 @@
  *
  * Cupom fiscal (NFC-e) da venda: emitir, consultar, abrir o DANFE e cancelar.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileText, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { FileText, Loader2, Printer, RefreshCw, XCircle } from "lucide-react";
+
+/** Abre o DANFE da NFC-e (página da Focus NFe) e chama a impressão quando ele carregar. */
+export function printDanfe(url: string) {
+  const win = window.open(url, "_blank", "width=420,height=800");
+  if (!win) { toast.error("O navegador bloqueou a janela de impressão. Libere pop-ups para este site."); return; }
+  try { win.addEventListener("load", () => setTimeout(() => win.print(), 300)); } catch { /* outra origem: o usuário imprime pela própria página */ }
+}
 
 type Fiscal = {
   status?: string; mensagem?: string; chave?: string; numero?: string; serie?: string; danfe_url?: string;
@@ -25,9 +32,9 @@ const LABEL: Record<string, [string, string]> = {
   denegado: ["Denegada", "bg-red-700"],
 };
 
-export function FiscalPanel({ order, onChange }: { order: any; onChange: (f: Fiscal) => void }) {
+export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false, onAutoIssueDone }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean; onAutoIssueDone?: () => void }) {
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
-  const [doc, setDoc] = useState("");
+  const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (action: string, extra: Record<string, unknown> = {}) => {
@@ -42,6 +49,16 @@ export function FiscalPanel({ order, onChange }: { order: any; onChange: (f: Fis
     else toast.error(f.mensagem || "A SEFAZ não autorizou a nota.");
   };
 
+  // "Gerar NFC-e" marcado ao fechar a venda: emite uma vez, sozinho, quando a tela abre.
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (autoIssue && !autoDone.current && !fiscal.status && order?.id) {
+      autoDone.current = true;
+      run("nfce_issue", { document: doc }).finally(() => onAutoIssueDone?.());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoIssue, order?.id]);
+
   const [label, color] = LABEL[fiscal.status || ""] || [fiscal.status, "bg-muted-foreground"];
 
   return (
@@ -54,7 +71,7 @@ export function FiscalPanel({ order, onChange }: { order: any; onChange: (f: Fis
         <>
           <p className="text-muted-foreground break-all">Nº {fiscal.numero} série {fiscal.serie}{fiscal.ambiente === "homologacao" ? " (homologação, sem valor fiscal)" : ""}<br />Chave {fiscal.chave}</p>
           <div className="grid grid-cols-2 gap-1">
-            {fiscal.danfe_url && <Button size="sm" variant="outline" className="text-xs" onClick={() => window.open(fiscal.danfe_url, "_blank")}>Abrir DANFE</Button>}
+            {fiscal.danfe_url && <Button size="sm" variant={large ? "default" : "outline"} className="text-xs" onClick={() => printDanfe(fiscal.danfe_url!)}><Printer className="h-3 w-3 mr-1" />Imprimir DANFE</Button>}
             <Button size="sm" variant="outline" className="text-xs text-destructive" disabled={!!busy} onClick={() => {
               const reason = prompt("Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita até 30 minutos após a emissão:");
               if (reason) run("nfce_cancel", { reason });

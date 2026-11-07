@@ -28,7 +28,7 @@ export type EvolutionGoChannel = {
   has_api_key?: boolean;
 };
 
-/** Mesma API para a Evolution Go e para a API WhatsApp BOB (baseada nela); muda só o prefixo. */
+/** As rotas da Evolution Go e da API WhatsApp BOB têm o mesmo formato; muda só o prefixo. */
 export type EngineKind = "evolution-go" | "whatsapp-bob";
 
 const makeEngine = (kind: EngineKind) => {
@@ -39,7 +39,7 @@ const makeEngine = (kind: EngineKind) => {
       api<{ channel: EvolutionGoChannel }>(base(id), { method: "PUT", body }),
     connect: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/connect`, { method: "POST" }),
     qr: (id: string) =>
-      api<{ connected: boolean; qrcode: string | null; code: string | null; passkey: { stage: string; open_url: string; code: string } | null; channel: EvolutionGoChannel }>(
+      api<{ connected: boolean; hint?: string | null; qrcode: string | null; code: string | null; passkey: { stage: string; open_url: string; code: string } | null; channel: EvolutionGoChannel }>(
         `${base(id)}/qr`,
       ),
     pair: (id: string, phone: string) => api<{ code: string; channel: EvolutionGoChannel }>(`${base(id)}/pair`, { method: "POST", body: { phone } }),
@@ -84,7 +84,8 @@ export type WhatsappBobServerInfo = EvolutionGoServerInfo & {
   public_url: string | null;
   install_command: string;
   notice: string;
-  links: { bob: string; evolution_go: string; license: string };
+  panel_url: string | null;
+  links: { bob: string; license: string };
   update: {
     enabled: boolean;
     online: boolean;

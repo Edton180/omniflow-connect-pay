@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.7.0] - 2026-11-07
+## [12.11.0] - 2026-11-07
 
 ### Adicionado
 - **Saúde do sistema** (Sistema › Saúde do sistema): disco, inodes, memória, CPU, banco (maiores tabelas),
@@ -17,6 +17,113 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Afinação para o hardware**: PHP-FPM, banco e workers da fila ajustados à memória e aos núcleos
   (`scripts/otimizar-hardware.sh`, pelo agente do servidor), também sozinha depois de um upgrade da VPS.
 - Índices para a limpeza não varrer tabelas inteiras. Guia em `docs/sistema/saude-e-retencao.md`.
+
+## [12.10.1] - 2026-11-07
+
+### Alterado
+- **API WhatsApp BOB 2.0, independente.** A BOB passou a ter motor próprio (sobre a biblioteca whatsmeow),
+  painel web próprio e nenhuma licença para ativar. O menu **Sistema › API WhatsApp BOB** troca o cartão de
+  licença pelo botão **Abrir painel da BOB** e deixa de mostrar o aviso de origem. A atualização mantém os números
+  conectados, porque a BOB 2.0 lê as mesmas tabelas da 1.x.
+- `scripts/whatsapp-bob.sh status` mostra versão e endereço do painel; `EVOLUTION_OPERATOR_EMAIL` saiu da pilha da BOB.
+
+### Corrigido
+- O banco da BOB passa a se chamar `bob-postgres` na rede `omniflow`. Antes ele tinha o mesmo nome do banco da
+  Evolution Go (`postgres`) e às vezes a BOB tentava entrar no banco errado. O script remove só o contêiner antigo;
+  os dados ficam na mesma pasta.
+
+## [12.10.0] - 2026-11-07
+
+### Adicionado
+- **Nova tela de venda do PDV**, no fluxo de frente de caixa: à esquerda a busca por descrição, SKU ou código de
+  barras, o **item em foco** (imagem, preço, quantidade e desconto antes de lançar) e os **Favoritos** em blocos
+  ou lista; à direita a lista dos itens com quantidade, unitário, desconto e subtotal, e o **total** em destaque.
+  Abas **Produto**, **Cliente** (com o crédito de devolução do cliente) e **Detalhes** (dados da OS).
+- **Finalizar (F2)** abre o resumo com as formas de pagamento e **Ao fechar a venda**: imprimir comprovante e
+  gerar NFC-e de uma vez. **Forma de pagamento padrão** do caixa entra sozinha.
+- **Desconto por item**, em reais ou percentual, também no desconto da venda. Vai para o comprovante e para a
+  NFC-e (rateado com o desconto da venda).
+- **Devolução e troca**, total ou parcial: o estoque volta e o valor vira **crédito do cliente na loja** (usado
+  na troca pela forma **Crédito de devolução**) ou sai em dinheiro do caixa. Comprovante de devolução impresso e
+  aviso quando a venda tinha NFC-e. Evento `sale.returned` para webhooks e n8n.
+- Menu **Ações** do caixa: sangria, suprimento, **reimprimir última venda**, devolução e troca, parcial do caixa,
+  histórico e fechar caixa.
+- **Fechamento de caixa conferido por forma de pagamento** (gaveta, cartões, Pix...) com a diferença de cada uma
+  e **relatório impresso** do caixa; no histórico, imprimir o relatório e **reabrir caixa** (administrador).
+
+## [12.9.0] - 2026-11-07
+
+### Adicionado
+- **Custos do WhatsApp oficial** (menu Ferramentas › Custos do WhatsApp): mensagens cobradas por número,
+  categoria e mês, uso das 1.000 respostas grátis do mês, gasto estimado pela tabela de preços (editável) e
+  custo real buscado na Meta (`pricing_analytics`, a cada 3 horas ou no botão). Cada mensagem conta uma vez.
+- **Avisos por e-mail** aos administradores em 80% e 100% da franquia de respostas grátis e do limite de gastos,
+  com opção de pausar os disparos com modelo quando o limite for atingido.
+- **Disparos conferem a janela de 24 h** no WhatsApp oficial: quem escreveu nas últimas 24 h recebe a mensagem
+  livre e os demais recebem o modelo aprovado escolhido (variáveis por contato). Sem modelo, quem está fora da
+  janela é pulado com o motivo. Prévia de quantos vão por texto, por modelo e do custo antes de enviar.
+- Documentação: `docs/canais/custos-whatsapp-oficial.md`.
+
+## [12.8.1] - 2026-11-07
+
+### Adicionado
+- **PDV: tela de comprovantes ao finalizar a venda.** Logo depois de **Finalizar (F2)** abre a tela **Venda
+  finalizada** com o total e o troco e as opções **Comprovante não fiscal**, **Recibo com assinatura** e, com a
+  emissão fiscal ativa, **Emitir NFC-e** (já com o CPF/CNPJ do cliente) e **Imprimir DANFE** depois de
+  autorizada. Tem **Nova venda** para seguir no caixa e a opção de abrir o comprovante automaticamente.
+
+### Corrigido
+- O comprovante agora mostra o valor recebido e o troco em dinheiro, as formas Pix, Carnê e Boleto pelo
+  nome, e a pré-visualização na tela fica igual à impressão da bobina de 80 mm.
+## [12.8.0] - 2026-11-07
+
+### Corrigido
+- **QR Code da Evolution Go e da API WhatsApp BOB.** Quando a sessão ficava presa no servidor (QR expirado
+  ou falha ao abrir a conexão com o WhatsApp), o servidor nunca mais gerava QR Code até reiniciar o contêiner.
+  Agora o OmniFlow percebe que não veio QR, pede ao servidor para recriar a sessão (`/instance/reconnect`) e
+  busca o QR de novo. Se mesmo assim não vier, a tela explica o motivo em vez de ficar em branco.
+- Na API WhatsApp BOB (1.1.1) a causa foi corrigida no motor: o login passa a usar a versão atual do
+  WhatsApp Web, e o cliente que falha na conexão é liberado para uma nova tentativa.
+
+### Adicionado
+- **Instâncias "zumbis"** (aparecem conectadas, mas param de receber mensagens): a rotina de 10 em 10
+  minutos confere o status real no servidor, e uma **sanitização diária** (04:30 Evolution Go, 04:40 BOB)
+  reinicia, sem pedir QR, os números conectados que estão sem nenhum evento há mais de 6 horas
+  (`EVOLUTION_GO_ZOMBIE_HOURS` / `WHATSAPP_BOB_ZOMBIE_HOURS`). Manual: `php artisan evolution-go:reconnect --sanitizar`.
+- **WhatsApp oficial (Cloud API), mudanças da Meta em 2026:**
+  - Graph API atualizada de v21.0 para v24.0.
+  - Cobrança por mensagem: desde 01/10/2026 as respostas dentro da janela de 24 h também são cobradas depois
+    de 1.000 por número no mês. A categoria e se a mensagem foi cobrada (`pricing`) ficam salvas em cada
+    mensagem enviada (`payload.meta_pricing`), base para o relatório de custos.
+  - Usernames do WhatsApp: o identificador do cliente sem telefone (BSUID) fica salvo no contato.
+  - **WhatsApp Flows** (formulário dentro da conversa): envio com `type: flow` (ID do Flow publicado na Meta,
+    texto do botão e tela inicial) e a resposta do cliente chega como texto legível no atendimento.
+- Logo oficial da API WhatsApp BOB no menu da BOB e no cartão dos canais BOB.
+
+## [12.7.0] - 2026-11-07
+
+### Alterado
+- **Atendimentos, Tickets e Kanban numa só tela**: o Kanban de atendimento e a lista de tickets foram unidos
+  e ficam dentro de **Atendimentos**. O botão discreto **▦** no topo (ao lado do tema) abre o **quadro de
+  tickets**, com a chave **Lista / Kanban**; o mesmo botão volta para o chat. A tela de escolha "Ver
+  Atendimentos" deixou de existir: o menu abre direto a caixa de entrada.
+- **Quadro de tickets**: usa os mesmos tickets, a mesma busca (nome, telefone ou mensagem) e o mesmo filtro de
+  fila do chat, atualiza em tempo real e lembra a última visão escolhida.
+  - **Kanban:** colunas Abertos, Pendentes e Fechados (e "Em atendimento" quando houver), arraste e solte para
+    mudar o status, canal, fila, responsável e "Mostrar mais" nas colunas grandes.
+  - **Lista:** abas por status com contagem, contato, última mensagem, status, canal, fila, responsável e
+    última atualização.
+  - Em cada ticket: **Abrir conversa** (vai para o chat com o ticket aberto), **Encaminhar**, **Detalhes do
+    ticket**, **Mover para** outro status (também no celular, onde não dá para arrastar) e **Excluir** com
+    confirmação. **Novo ticket** abre a conversa criada direto no chat.
+- Endereços antigos continuam funcionando: `/tickets` abre o quadro em lista, `/ticket-kanban` em kanban e
+  `/tickets-improved` o chat. "Novo Ticket" do Painel e da paleta de comandos (Ctrl+K) abre o formulário
+  dentro de Atendimentos.
+
+### Corrigido
+- O Kanban abria o ticket num endereço inexistente (`/ticket/...`) e caía na página não encontrada.
+- Ao reabrir um ticket fechado, o horário de fechamento antigo é limpo.
+- O ticket aberto a partir de Contatos ficava preso: a cada atualização da lista o chat voltava para ele.
 
 ## [12.6.0] - 2026-11-07
 

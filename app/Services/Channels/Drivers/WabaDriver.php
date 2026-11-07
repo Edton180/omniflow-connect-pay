@@ -23,7 +23,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     use WabaAdmin;
 
-    public const GRAPH = 'https://graph.facebook.com/v21.0';
+    public const GRAPH = 'https://graph.facebook.com/v24.0';
 
     protected string $label = 'WhatsApp oficial';
 
@@ -166,6 +166,32 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 'phones' => [['phone' => '+'.$digits, 'wa_id' => $digits, 'type' => 'CELL']],
             ]]]);
         }
+        // WhatsApp Flows: formulário dentro do WhatsApp (agendamento, cadastro, pedido).
+        // O Flow é criado e publicado no Gerenciador do WhatsApp; aqui vai o ID dele.
+        if ($type === 'flow' && ! empty($body['flow']['id'])) {
+            $f = $body['flow'];
+            $params = [
+                'flow_message_version' => '3',
+                'flow_id' => (string) $f['id'],
+                'flow_cta' => mb_substr((string) ($f['cta'] ?? 'Abrir'), 0, 30),
+                'flow_token' => (string) ($f['token'] ?? 'omniflow-'.($contact['id'] ?? 'contato')),
+            ];
+            if (! empty($f['screen'])) {
+                $params['flow_action'] = 'navigate';
+                $params['flow_action_payload'] = array_filter(['screen' => (string) $f['screen'], 'data' => $f['data'] ?? null]);
+            }
+            if (($f['mode'] ?? '') === 'draft') {
+                $params['mode'] = 'draft'; // testar um Flow ainda não publicado
+            }
+
+            return $this->send($channel, $to, ['type' => 'interactive', 'interactive' => array_filter([
+                'type' => 'flow',
+                'header' => ! empty($f['header']) ? ['type' => 'text', 'text' => mb_substr((string) $f['header'], 0, 60)] : null,
+                'body' => ['text' => $message ?: ' '],
+                'footer' => ! empty($f['footer']) ? ['text' => mb_substr((string) $f['footer'], 0, 60)] : null,
+                'action' => ['name' => 'flow', 'parameters' => $params],
+            ])]);
+        }
         // Botão de link (CTA URL): um botão que abre um endereço
         $urlButton = collect((array) ($body['buttons'] ?? []))->first(fn ($b) => ! empty($b['url']));
         if ($urlButton) {
@@ -260,6 +286,34 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         return $this->call(fn () => $this->http()->withToken($token)->delete(self::GRAPH."/{$id}/message_templates?name=".rawurlencode($name)));
     }
 
+    /**
+     * Custo real informado pela Meta (pricing_analytics, substitui conversation_analytics desde
+     * 01/11/2026): volume e valor por categoria, por dia, no período [início, fim) em Unix.
+     *
+     * @return list<array{category: string, phone: ?string, volume: int, cost: float, start: int}>
+     */
+    public function pricingAnalytics(array $channel, int $start, int $end): array
+    {
+        [$id, $token] = $this->waba($channel);
+        $field = 'pricing_analytics.start('.$start.').end('.$end.').granularity(DAILY).dimensions(["PRICING_CATEGORY","PHONE"])';
+        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}", ['fields' => $field]));
+
+        $rows = [];
+        foreach ((array) ($res['pricing_analytics']['data'] ?? []) as $block) {
+            foreach ((array) ($block['data_points'] ?? []) as $p) {
+                $rows[] = [
+                    'category' => strtolower((string) ($p['pricing_category'] ?? 'unknown')),
+                    'phone' => isset($p['phone_number']) ? (string) $p['phone_number'] : (isset($p['phone']) ? (string) $p['phone'] : null),
+                    'volume' => (int) ($p['volume'] ?? 0),
+                    'cost' => (float) ($p['cost'] ?? 0),
+                    'start' => (int) ($p['start'] ?? 0),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
     // ------------------------------------------------------------- webhook
 
     public function verifyWebhook(Request $request, array $channel): ?Response
@@ -285,6 +339,9 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 $names = [];
                 foreach ((array) ($value['contacts'] ?? []) as $c) {
                     $names[$c['wa_id'] ?? ''] = $c['profile']['name'] ?? null;
+                    if (! empty($c['user_id'])) {
+                        $names[$c['user_id']] = $c['profile']['name'] ?? null; // username (BSUID), sem telefone
+                    }
                 }
                 foreach ((array) ($value['messages'] ?? []) as $m) {
                     if (($m['type'] ?? '') === 'reaction') {
@@ -292,11 +349,12 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 
                         continue;
                     }
-                    $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? null));
+                    $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? $names[$m['from_user_id'] ?? ''] ?? null));
                 }
                 foreach ((array) ($value['statuses'] ?? []) as $st) {
                     $err = $st['errors'][0] ?? null;
                     $result->status((string) ($st['id'] ?? ''), (string) ($st['status'] ?? ''), $err ? self::errorText($err) : null);
+                    $result->pricing((string) ($st['id'] ?? ''), (array) ($st['pricing'] ?? []));
                     $result->event = 'status';
                 }
                 if (($change['field'] ?? '') === 'message_template_status_update') {
@@ -343,6 +401,16 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             case 'interactive':
                 $i = $m['interactive'] ?? [];
                 $text = (string) ($i['button_reply']['title'] ?? $i['list_reply']['title'] ?? '');
+                if (($i['type'] ?? '') === 'nfm_reply') {
+                    // Resposta de um WhatsApp Flow (formulário): campos preenchidos pelo cliente
+                    $answers = json_decode((string) ($i['nfm_reply']['response_json'] ?? ''), true) ?: [];
+                    unset($answers['flow_token']);
+                    $lines = [];
+                    foreach ($answers as $k => $v) {
+                        $lines[] = str_replace('_', ' ', (string) $k).': '.(is_array($v) ? implode(', ', array_map('strval', $v)) : (string) $v);
+                    }
+                    $text = trim(($i['nfm_reply']['body'] ?? 'Formulário enviado')."\n".implode("\n", $lines));
+                }
                 break;
             case 'reaction':
                 $text = (string) ($m['reaction']['emoji'] ?? '');
@@ -357,7 +425,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             contactName: $name,
             mediaUrl: $mediaUrl,
             mediaType: $mediaType,
-            contactMetadata: ['wa_id' => $m['from'] ?? null],
+            contactMetadata: array_filter(['wa_id' => $m['from'] ?? null, 'bsuid' => $m['from_user_id'] ?? null]),
         );
     }
 

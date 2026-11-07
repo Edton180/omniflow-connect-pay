@@ -249,9 +249,13 @@ export const ChannelCard = ({ channel, onDelete, onConnect }: ChannelCardProps) 
       <CardHeader>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className={`h-12 w-12 rounded-lg ${colorClass} flex items-center justify-center text-white`}>
-              <Icon className="h-6 w-6" />
-            </div>
+            {channel.type === "whatsapp_bob" ? (
+              <img src="/images/api-whatsapp-bob-icon.png" alt="API WhatsApp BOB" className="h-12 w-12 rounded-lg object-cover" />
+            ) : (
+              <div className={`h-12 w-12 rounded-lg ${colorClass} flex items-center justify-center text-white`}>
+                <Icon className="h-6 w-6" />
+              </div>
+            )}
             <div>
               <CardTitle className="text-lg">{channel.name}</CardTitle>
               <CardDescription className="text-xs mt-1">

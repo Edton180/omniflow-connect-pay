@@ -323,7 +323,21 @@ echo "30 3 * * * root bash /opt/omniflow/scripts/evolution-go.sh backup >/dev/nu
 2. Se não resolver: `sudo bash scripts/evolution-go.sh reconnect NOME_DA_INSTANCIA`.
 3. Ainda travada: **Sair do WhatsApp** e conecte de novo pelo QR Code.
 
-A rotina automática tenta reconectar a cada 10 minutos os canais que estavam conectados e caíram.
+A rotina automática roda a cada 10 minutos: confere no servidor o status real de cada número (inclusive dos
+que aparecem como conectados) e reconecta os que caíram.
+
+**O QR Code não aparece.**
+
+1. Clique em **Gerar QR Code**. Se o servidor não entregar o QR, o OmniFlow recria a sessão sozinho
+   (`/instance/reconnect`) e tenta de novo; não precisa reiniciar o contêiner.
+2. Se a tela disser que o WhatsApp recusou a versão do motor (erro 405, cliente desatualizado), atualize a
+   Evolution Go em **Sistema › Atualização**. A API WhatsApp BOB já busca sozinha a versão atual do WhatsApp Web.
+3. Ainda sem QR: use a aba **Código de pareamento** com o número do celular.
+
+**Número aparece "Conectado", mas parou de receber mensagens (instância "zumbi").** Acontece com qualquer API
+não oficial depois de muito tempo ligada. A **sanitização diária** (04:30) reinicia a conexão, sem pedir QR, dos
+números conectados que estão sem nenhum evento há mais de 6 horas (`EVOLUTION_GO_ZOMBIE_HOURS`). Para rodar na
+hora: `php artisan evolution-go:reconnect --sanitizar` (BOB: `whatsapp-bob:reconnect --sanitizar`).
 
 **Mensagens não chegam no OmniFlow.**
 
