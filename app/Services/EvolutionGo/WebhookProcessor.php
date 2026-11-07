@@ -37,6 +37,14 @@ class WebhookProcessor
         $event = (string) ($payload['event'] ?? '');
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
 
+        // Último evento recebido: a sanitização diária usa isto para achar instâncias
+        // "zumbis" (aparecem conectadas, mas pararam de mandar eventos). Gravado no
+        // máximo a cada 10 minutos para não pesar no banco.
+        $last = $channel['config']['last_event_at'] ?? null;
+        if (! $last || now()->diffInMinutes(\Illuminate\Support\Carbon::parse($last), true) >= 10) {
+            $channel = $this->service->mergeConfig($channel, ['last_event_at' => now()->toIso8601String()]);
+        }
+
         switch ($event) {
             case 'Message':
                 $this->message($channel, $data);

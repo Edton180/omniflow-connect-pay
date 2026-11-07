@@ -222,6 +222,20 @@ class InboundMessageService
         }
     }
 
+    /**
+     * Cobrança da Meta por mensagem (desde 01/10/2026 as respostas dentro da janela
+     * de 24 h também são cobradas após 1.000 por número no mês). Fica em
+     * payload.meta_pricing para o relatório de custos.
+     */
+    public function applyPricing(array $pricing): void
+    {
+        foreach ($pricing as $externalId => $info) {
+            foreach (DB::table('messages')->where('external_message_id', (string) $externalId)->pluck('id') as $id) {
+                Store::system()->mergeJson('messages', $id, 'payload', ['meta_pricing' => $info]);
+            }
+        }
+    }
+
     /** Reação do cliente a uma mensagem: fica na própria mensagem (payload.contact_reaction). */
     public function applyReactions(array $reactions): void
     {

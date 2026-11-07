@@ -168,16 +168,77 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
      */
     public function qrCode(array $channel): array
     {
+        @set_time_limit(90); // espera o QR e, se preciso, recria a sessão no servidor
         $channel = $this->connect($channel);
         if (($channel['config']['connection_state'] ?? null) === 'open') {
             return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $channel];
         }
         $client = $this->clientFor($channel);
-        $qr = ['qrcode' => null, 'code' => null, 'passkeyStage' => null, 'passkeyOpenUrl' => null, 'passkeyCode' => null];
-        // O primeiro QR leva alguns instantes depois do connect
-        for ($i = 0; $i < 6; $i++) {
+        $token = $this->token($channel);
+        $qr = $this->pollQr($client, $token, 3);
+
+        // Sem QR e sem conexão: a sessão ficou presa no servidor (QR expirado ou
+        // falha ao abrir o WebSocket). /instance/reconnect recria o cliente do zero
+        // e o WhatsApp volta a mandar QR Codes, sem reiniciar o contêiner.
+        if (empty($qr['qrcode']) && empty($qr['passkeyStage'])) {
+            $status = ['connected' => false, 'loggedIn' => false];
             try {
-                $qr = $client->qrCode($this->token($channel));
+                $status = $client->status($token);
+            } catch (EvolutionGoException $e) {
+                if ($e->isUnreachable() || $e->isLicenseRequired()) {
+                    throw $e;
+                }
+            }
+            if ($status['loggedIn'] && $status['connected']) {
+                $channel = $this->applyStatus($channel, $status);
+
+                return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $channel];
+            }
+            if (! $status['loggedIn']) {
+                try {
+                    $client->reconnect($token);
+                } catch (EvolutionGoException $e) {
+                    if ($e->isUnreachable() || $e->isLicenseRequired()) {
+                        throw $e;
+                    }
+                }
+                $qr = $this->pollQr($client, $token, 6);
+            }
+        }
+
+        if (! empty($qr['qrcode'])) {
+            $channel = $this->mergeConfig($channel, [
+                'qr_code' => $qr['qrcode'],
+                'qr_updated_at' => now()->toIso8601String(),
+                'connection_state' => 'qr',
+            ]);
+        }
+
+        $hint = null;
+        if (empty($qr['qrcode']) && empty($qr['passkeyStage'])) {
+            $reason = (string) ($channel['config']['disconnect_reason'] ?? '');
+            $hint = str_contains($reason, '405') || stripos($reason, 'outdated') !== false
+                ? 'O WhatsApp recusou a versão do motor (cliente desatualizado). Atualize a '.static::LABEL.' em Administração e tente de novo.'
+                : 'O servidor ainda não entregou o QR Code. Aguarde alguns segundos e clique em Gerar QR Code de novo. Se continuar, use Reconectar ou o código de pareamento.';
+        }
+
+        return [
+            'connected' => false,
+            'hint' => $hint,
+            'qrcode' => $qr['qrcode'],
+            'code' => $qr['code'],
+            'passkey' => $qr['passkeyStage'] ? ['stage' => $qr['passkeyStage'], 'open_url' => $qr['passkeyOpenUrl'], 'code' => $qr['passkeyCode']] : null,
+            'channel' => $channel,
+        ];
+    }
+
+    /** Pede o QR algumas vezes: o primeiro leva alguns instantes depois do connect. */
+    private function pollQr(EvolutionGoClient $client, string $token, int $tries): array
+    {
+        $qr = ['qrcode' => null, 'code' => null, 'passkeyStage' => null, 'passkeyOpenUrl' => null, 'passkeyCode' => null];
+        for ($i = 0; $i < $tries; $i++) {
+            try {
+                $qr = $client->qrCode($token);
             } catch (EvolutionGoException $e) {
                 if ($e->isUnreachable() || $e->isLicenseRequired()) {
                     throw $e;
@@ -188,21 +249,8 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
             }
             usleep(700_000);
         }
-        if (! empty($qr['qrcode'])) {
-            $channel = $this->mergeConfig($channel, [
-                'qr_code' => $qr['qrcode'],
-                'qr_updated_at' => now()->toIso8601String(),
-                'connection_state' => 'qr',
-            ]);
-        }
 
-        return [
-            'connected' => false,
-            'qrcode' => $qr['qrcode'],
-            'code' => $qr['code'],
-            'passkey' => $qr['passkeyStage'] ? ['stage' => $qr['passkeyStage'], 'open_url' => $qr['passkeyOpenUrl'], 'code' => $qr['passkeyCode']] : null,
-            'channel' => $channel,
-        ];
+        return $qr;
     }
 
     /** Código de pareamento (alternativa ao QR): digitado no celular em Aparelhos conectados. */

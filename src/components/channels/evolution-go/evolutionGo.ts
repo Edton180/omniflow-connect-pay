@@ -39,7 +39,7 @@ const makeEngine = (kind: EngineKind) => {
       api<{ channel: EvolutionGoChannel }>(base(id), { method: "PUT", body }),
     connect: (id: string) => api<{ channel: EvolutionGoChannel }>(`${base(id)}/connect`, { method: "POST" }),
     qr: (id: string) =>
-      api<{ connected: boolean; qrcode: string | null; code: string | null; passkey: { stage: string; open_url: string; code: string } | null; channel: EvolutionGoChannel }>(
+      api<{ connected: boolean; hint?: string | null; qrcode: string | null; code: string | null; passkey: { stage: string; open_url: string; code: string } | null; channel: EvolutionGoChannel }>(
         `${base(id)}/qr`,
       ),
     pair: (id: string, phone: string) => api<{ code: string; channel: EvolutionGoChannel }>(`${base(id)}/pair`, { method: "POST", body: { phone } }),

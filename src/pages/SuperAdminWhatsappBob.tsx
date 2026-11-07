@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, CircleAlert, ExternalLink, GitCommit, Info, Loader2, RefreshCw, Rocket, Server, ShieldCheck, Smartphone, Terminal } from "lucide-react";
+import { BadgeCheck, CircleAlert, ExternalLink, GitCommit, Info, Loader2, RefreshCw, Rocket, Server, ShieldCheck, Terminal } from "lucide-react";
 import { connectionLabel, whatsappBob, type WhatsappBobServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
 import type { AgentStatus } from "@/pages/SystemUpdate";
@@ -131,7 +131,7 @@ export default function SuperAdminWhatsappBob() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold">
-              <Smartphone className="h-6 w-6 text-teal-600" /> API WhatsApp BOB
+              <img src="/images/api-whatsapp-bob.png" alt="Logo da API WhatsApp BOB" className="h-12 w-auto rounded-md" /> API WhatsApp BOB
             </h1>
             <p className="text-sm text-muted-foreground">API de WhatsApp livre, escrita em Go, criada por Edton Braz.</p>
           </div>

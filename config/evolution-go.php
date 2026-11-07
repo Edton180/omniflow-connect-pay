@@ -42,6 +42,9 @@ return [
     'timeout' => (int) env('EVOLUTION_GO_TIMEOUT', 30),
     'connect_timeout' => (int) env('EVOLUTION_GO_CONNECT_TIMEOUT', 5),
 
+    // Horas sem eventos para a sanitização diária considerar a instância "zumbi"
+    'zombie_hours' => (int) env('EVOLUTION_GO_ZOMBIE_HOURS', 6),
+
     // Eventos assinados no webhook de cada instância
     'events' => $csv((string) env('EVOLUTION_GO_EVENTS', 'MESSAGE,SEND_MESSAGE,READ_RECEIPT,CONNECTION,QRCODE')),
 
