@@ -15,6 +15,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   janela é pulado com o motivo. Prévia de quantos vão por texto, por modelo e do custo antes de enviar.
 - Documentação: `docs/canais/custos-whatsapp-oficial.md`.
 
+## [12.8.1] - 2026-11-07
+
+### Adicionado
+- **PDV: tela de comprovantes ao finalizar a venda.** Logo depois de **Finalizar (F2)** abre a tela **Venda
+  finalizada** com o total e o troco e as opções **Comprovante não fiscal**, **Recibo com assinatura** e, com a
+  emissão fiscal ativa, **Emitir NFC-e** (já com o CPF/CNPJ do cliente) e **Imprimir DANFE** depois de
+  autorizada. Tem **Nova venda** para seguir no caixa e a opção de abrir o comprovante automaticamente.
+
+### Corrigido
+- O comprovante agora mostra o valor recebido e o troco em dinheiro, as formas Pix, Carnê e Boleto pelo
+  nome, e a pré-visualização na tela fica igual à impressão da bobina de 80 mm.
 ## [12.8.0] - 2026-11-07
 
 ### Corrigido

@@ -9,7 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileText, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { FileText, Loader2, Printer, RefreshCw, XCircle } from "lucide-react";
+
+/** Abre o DANFE da NFC-e (página da Focus NFe) e chama a impressão quando ele carregar. */
+export function printDanfe(url: string) {
+  const win = window.open(url, "_blank", "width=420,height=800");
+  if (!win) { toast.error("O navegador bloqueou a janela de impressão. Libere pop-ups para este site."); return; }
+  try { win.addEventListener("load", () => setTimeout(() => win.print(), 300)); } catch { /* outra origem: o usuário imprime pela própria página */ }
+}
 
 type Fiscal = {
   status?: string; mensagem?: string; chave?: string; numero?: string; serie?: string; danfe_url?: string;
@@ -25,9 +32,9 @@ const LABEL: Record<string, [string, string]> = {
   denegado: ["Denegada", "bg-red-700"],
 };
 
-export function FiscalPanel({ order, onChange }: { order: any; onChange: (f: Fiscal) => void }) {
+export function FiscalPanel({ order, onChange, defaultDocument = "", large = false }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean }) {
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
-  const [doc, setDoc] = useState("");
+  const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (action: string, extra: Record<string, unknown> = {}) => {
@@ -54,7 +61,7 @@ export function FiscalPanel({ order, onChange }: { order: any; onChange: (f: Fis
         <>
           <p className="text-muted-foreground break-all">Nº {fiscal.numero} série {fiscal.serie}{fiscal.ambiente === "homologacao" ? " (homologação, sem valor fiscal)" : ""}<br />Chave {fiscal.chave}</p>
           <div className="grid grid-cols-2 gap-1">
-            {fiscal.danfe_url && <Button size="sm" variant="outline" className="text-xs" onClick={() => window.open(fiscal.danfe_url, "_blank")}>Abrir DANFE</Button>}
+            {fiscal.danfe_url && <Button size="sm" variant={large ? "default" : "outline"} className="text-xs" onClick={() => printDanfe(fiscal.danfe_url!)}><Printer className="h-3 w-3 mr-1" />Imprimir DANFE</Button>}
             <Button size="sm" variant="outline" className="text-xs text-destructive" disabled={!!busy} onClick={() => {
               const reason = prompt("Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita até 30 minutos após a emissão:");
               if (reason) run("nfce_cancel", { reason });

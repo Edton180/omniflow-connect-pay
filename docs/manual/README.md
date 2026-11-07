@@ -186,6 +186,15 @@ total de cada coluna.
 venda com leitor de código de barras, pagamento dividido e comprovante (não fiscal), além das ordens de
 serviço.
 
+**Ao finalizar a venda (F2)** abre a tela **Venda finalizada**, com o total e o troco. Dali você imprime o
+**comprovante não fiscal** (bobina de 80 mm), o **recibo com assinatura** ou, com a emissão fiscal ativa em
+**Configurações › Fiscal**, emite a **NFC-e** e imprime o **DANFE**. **Nova venda** já abre a próxima venda.
+Marque **Abrir o comprovante não fiscal automaticamente** para o comprovante abrir sozinho a cada venda.
+
+| Venda finalizada | Comprovante impresso |
+|---|---|
+| ![Venda finalizada](../screenshots/barra-lateral/pdv-venda-finalizada.png) | ![Comprovante](../screenshots/barra-lateral/pdv-comprovante.png) |
+
 ### Contas a receber
 
 ![Contas a receber](../screenshots/barra-lateral/contas-a-receber.png)
