@@ -225,11 +225,15 @@ class InboundMessageService
     /**
      * Cobrança da Meta por mensagem (desde 01/10/2026 as respostas dentro da janela
      * de 24 h também são cobradas após 1.000 por número no mês). Fica em
-     * payload.meta_pricing para o relatório de custos.
+     * payload.meta_pricing e em waba_message_costs (tela Custos do WhatsApp).
      */
-    public function applyPricing(array $pricing): void
+    public function applyPricing(array $pricing, ?array $channel = null): void
     {
         foreach ($pricing as $externalId => $info) {
+            // Conta a mensagem uma vez no painel de custos (inclui as enviadas por disparo)
+            if ($channel !== null) {
+                app(MetaCosts::class)->record($channel, (string) $externalId, (array) $info);
+            }
             foreach (DB::table('messages')->where('external_message_id', (string) $externalId)->pluck('id') as $id) {
                 Store::system()->mergeJson('messages', $id, 'payload', ['meta_pricing' => $info]);
             }
