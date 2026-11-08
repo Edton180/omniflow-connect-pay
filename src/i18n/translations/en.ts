@@ -287,6 +287,7 @@ export const en = {
     broadcast: 'Broadcast',
     scheduledMessages: 'Scheduled messages',
     whatsappCosts: 'WhatsApp costs',
+    whatsappFlows: 'WhatsApp Flows',
     apiTokens: 'API & tokens',
     templates: 'WhatsApp Templates',
     evaluations: 'Evaluations',

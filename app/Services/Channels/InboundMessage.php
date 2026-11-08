@@ -31,5 +31,7 @@ final class InboundMessage
         public readonly ?string $identityKey = null,
         public readonly ?string $email = null,
         public readonly ?string $phone = null,
+        /** Dados extras gravados em messages.payload (ex.: resposta de WhatsApp Flow) */
+        public readonly array $payload = [],
     ) {}
 }

@@ -179,6 +179,7 @@ export const ptPT = {
     broadcast: 'Disparo em Massa',
     scheduledMessages: 'Mensagens agendadas',
     whatsappCosts: 'Custos do WhatsApp',
+    whatsappFlows: 'WhatsApp Flows',
     apiTokens: 'API e tokens',
     templates: 'Templates WhatsApp',
     evaluations: 'Avaliações',

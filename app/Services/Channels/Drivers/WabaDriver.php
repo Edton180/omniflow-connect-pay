@@ -279,6 +279,71 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         return $this->call(fn () => $this->http()->withToken($token)->post(self::GRAPH."/{$id}/message_templates", $template));
     }
 
+    // ---------- WhatsApp Flows (API de Flows da Meta) ----------
+
+    /** Flows da conta do WhatsApp Business. */
+    public function listFlows(array $channel): array
+    {
+        [$id, $token] = $this->waba($channel);
+
+        return $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}/flows", ['limit' => 100]))['data'] ?? [];
+    }
+
+    /** Cria o Flow (rascunho) já com o JSON. Devolve id e validation_errors. */
+    public function createFlow(array $channel, string $name, array $categories, array $flowJson): array
+    {
+        [$id, $token] = $this->waba($channel);
+
+        return $this->call(fn () => $this->http(60)->withToken($token)->asForm()->post(self::GRAPH."/{$id}/flows", [
+            'name' => $name,
+            'categories' => json_encode(array_values($categories)),
+            'flow_json' => json_encode($flowJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ]));
+    }
+
+    /** Troca nome e categorias de um Flow em rascunho. */
+    public function updateFlowMetadata(array $channel, string $flowId, string $name, array $categories): array
+    {
+        [, $token] = $this->waba($channel);
+
+        return $this->call(fn () => $this->http()->withToken($token)->asForm()->post(self::GRAPH.'/'.$flowId, [
+            'name' => $name, 'categories' => json_encode(array_values($categories)),
+        ]));
+    }
+
+    /** Envia o JSON novo do Flow (só em rascunho). Devolve validation_errors. */
+    public function updateFlowJson(array $channel, string $flowId, array $flowJson): array
+    {
+        [, $token] = $this->waba($channel);
+        $json = json_encode($flowJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->call(fn () => $this->http(60)->withToken($token)
+            ->attach('file', $json, 'flow.json', ['Content-Type' => 'application/json'])
+            ->post(self::GRAPH.'/'.$flowId.'/assets', ['name' => 'flow.json', 'asset_type' => 'FLOW_JSON']));
+    }
+
+    /** Situação, erros de validação e link de prévia. */
+    public function getFlow(array $channel, string $flowId): array
+    {
+        [, $token] = $this->waba($channel);
+
+        return $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH.'/'.$flowId, [
+            'fields' => 'id,name,status,categories,validation_errors,json_version,preview.invalidate(false)',
+        ]));
+    }
+
+    /** publish | deprecate | delete */
+    public function flowAction(array $channel, string $flowId, string $action): array
+    {
+        [, $token] = $this->waba($channel);
+
+        return $this->call(fn () => match ($action) {
+            'publish' => $this->http()->withToken($token)->post(self::GRAPH.'/'.$flowId.'/publish'),
+            'deprecate' => $this->http()->withToken($token)->post(self::GRAPH.'/'.$flowId.'/deprecate'),
+            'delete' => $this->http()->withToken($token)->delete(self::GRAPH.'/'.$flowId),
+        });
+    }
+
     public function deleteTemplate(array $channel, string $name): array
     {
         [$id, $token] = $this->waba($channel);
@@ -373,6 +438,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         $text = '';
         $mediaUrl = null;
         $mediaType = null;
+        $payload = [];
         switch ($type) {
             case 'text':
                 $text = (string) ($m['text']['body'] ?? '');
@@ -404,7 +470,9 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 if (($i['type'] ?? '') === 'nfm_reply') {
                     // Resposta de um WhatsApp Flow (formulário): campos preenchidos pelo cliente
                     $answers = json_decode((string) ($i['nfm_reply']['response_json'] ?? ''), true) ?: [];
+                    $flowToken = (string) ($answers['flow_token'] ?? '');
                     unset($answers['flow_token']);
+                    $payload = ['flow_response' => ['token' => $flowToken, 'answers' => $answers]];
                     $lines = [];
                     foreach ($answers as $k => $v) {
                         $lines[] = str_replace('_', ' ', (string) $k).': '.(is_array($v) ? implode(', ', array_map('strval', $v)) : (string) $v);
@@ -426,6 +494,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             mediaUrl: $mediaUrl,
             mediaType: $mediaType,
             contactMetadata: array_filter(['wa_id' => $m['from'] ?? null, 'bsuid' => $m['from_user_id'] ?? null]),
+            payload: $payload,
         );
     }
 

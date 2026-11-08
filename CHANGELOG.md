@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.12.0] - 2026-11-08
+
+### Adicionado
+- **WhatsApp Flows** (Ferramentas › WhatsApp Flows), só no WhatsApp oficial: construtor de telas e campos
+  (texto, número, e-mail, telefone, parágrafo, lista, escolha única, várias escolhas, data e aceite) com
+  prévia no celular. O sistema gera o Flow JSON, cria e atualiza o Flow na Meta, mostra os avisos de
+  validação e a prévia oficial, publica, desativa, duplica, apaga rascunhos e importa os Flows já criados
+  no Gerenciador do WhatsApp.
+- Envio do Flow no atendimento (botão **Flow**, ao lado de Template, com a janela de 24 h aberta) e no
+  chatbot (ação **Enviar WhatsApp Flow**).
+- As respostas dos clientes ficam guardadas por Flow, com tabela na tela e exportação em CSV, além de
+  aparecerem na conversa como texto. Guia em `docs/canais/whatsapp-flows.md`.
+
+### Corrigido
+- `channel-send` com tipo `flow` caía no envio de texto simples; agora sai como mensagem interativa.
+
 ## [12.11.1] - 2026-11-07
 
 ### Corrigido

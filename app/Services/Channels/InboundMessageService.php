@@ -93,7 +93,16 @@ class InboundMessageService
             'status' => $in->fromMe ? 'sent' : 'received',
             'external_message_id' => $in->externalId,
             'external_channel' => $channel['type'],
-        ]);
+        ] + ($in->payload ? ['payload' => $in->payload] : []));
+
+        if (! empty($in->payload['flow_response'])) {
+            // Resposta de WhatsApp Flow: fica também na lista de respostas do Flow (exportável)
+            try {
+                WabaFlows::recordResponse($channel, $contact, $ticket, $message, (string) $in->payload['flow_response']['token'], (array) $in->payload['flow_response']['answers']);
+            } catch (\Throwable $e) {
+                Log::warning('Resposta de Flow não registrada', ['error' => $e->getMessage()]);
+            }
+        }
 
         if (! $in->fromMe) {
             // Foto de perfil pela API do canal (sem atrasar a resposta)

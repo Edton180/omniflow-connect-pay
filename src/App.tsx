@@ -57,6 +57,7 @@ import FinancialReports from "./pages/FinancialReports";
 import WebhookConfig from "./pages/WebhookConfig";
 import WhatsAppTemplates from "./pages/WhatsAppTemplates";
 import WhatsAppCosts from "./pages/WhatsAppCosts";
+import WhatsAppFlows from "./pages/WhatsAppFlows";
 import N8NIntegration from "./pages/N8NIntegration";
 import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
@@ -192,6 +193,7 @@ const App = () => (
             <Route path="/api-tokens" element={<AuthGuard requireAuth><ApiTokens /></AuthGuard>} />
             <Route path="/whatsapp-templates" element={<AuthGuard requireAuth><WhatsAppTemplates /></AuthGuard>} />
             <Route path="/whatsapp-costs" element={<AuthGuard requireAuth><WhatsAppCosts /></AuthGuard>} />
+            <Route path="/whatsapp-flows" element={<AuthGuard requireAuth><WhatsAppFlows /></AuthGuard>} />
             <Route path="/n8n-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><N8NIntegration /></AuthGuard>} />
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />
             <Route path="/agent-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AgentReports /></AuthGuard>} />

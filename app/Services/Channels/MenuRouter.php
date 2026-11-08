@@ -23,6 +23,7 @@ class MenuRouter
         'message' => 'send_message',
         'file' => 'send_file',
         'webhook' => 'call_webhook',
+        'flow' => 'send_flow',
     ];
 
     private Store $db;
@@ -184,6 +185,28 @@ class MenuRouter
                     'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
                     'content' => self::text($data['message'] ?? '') ?: '📎',
                     'media_url' => $url, 'media_type' => in_array($data['media_type'] ?? '', ['image', 'video', 'audio', 'document'], true) ? $data['media_type'] : 'document',
+                ]);
+
+                return true;
+
+            case 'send_flow':
+                // WhatsApp Flow (formulário no WhatsApp oficial), criado em Ferramentas › WhatsApp Flows
+                $flow = WabaFlows::find(self::text($data['flow_id'] ?? ''));
+                if (! $flow || $flow['channel_id'] !== $channel['id']) {
+                    $reply(self::text($data['message'] ?? '') ?: '⚠️ Formulário indisponível no momento.');
+
+                    return true;
+                }
+                try {
+                    $rich = WabaFlows::richPayload($flow, self::fill(self::text($data['message'] ?? ''), $contact) ?: null);
+                } catch (ChannelException) {
+                    $reply('⚠️ Formulário indisponível no momento.');
+
+                    return true;
+                }
+                $this->db->insert('messages', [
+                    'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
+                    'content' => $rich['message'], 'payload' => ['rich' => $rich, 'flow_name' => $flow['name']],
                 ]);
 
                 return true;
