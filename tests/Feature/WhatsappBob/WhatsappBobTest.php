@@ -10,11 +10,14 @@ use App\Data\Store;
 use App\Models\User;
 use App\Services\Channels\ChannelCredentials;
 use App\Services\Channels\ChannelManager;
+use App\Services\EvolutionGo\EvolutionGoClient;
+use App\Services\EvolutionGo\EvolutionGoException;
 use App\Services\EvolutionGo\EvolutionGoProvisioner;
 use App\Services\WhatsappBob\WhatsappBobProvisioner;
 use App\Services\WhatsappBob\WhatsappBobService;
 use App\Support\SuperAdmin;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\EvolutionGo\EvolutionGoTestCase;
 
 /**
@@ -113,5 +116,20 @@ class WhatsappBobTest extends EvolutionGoTestCase
         $this->tenant();
         $this->expectExceptionMessage('WHATSAPP_BOB_ENABLED');
         app(WhatsappBobService::class)->clientFor(['type' => 'whatsapp_bob', 'config' => []]);
+    }
+
+    public function test_erros_da_bob_citam_a_bob_e_nao_a_evolution_go(): void
+    {
+        Http::fake(['*' => Http::response(['error' => 'cliente desatualizado'], 500)]);
+        try {
+            EvolutionGoClient::fromConfig('whatsapp-bob')->listInstances();
+            $this->fail('A BOB deveria ter devolvido erro');
+        } catch (EvolutionGoException $e) {
+            $this->assertSame('API WhatsApp BOB: cliente desatualizado', $e->friendly());
+        }
+
+        $offline = new EvolutionGoException('connection refused', 0, profile: 'whatsapp-bob');
+        $this->assertStringContainsString('scripts/whatsapp-bob.sh status', $offline->friendly());
+        $this->assertStringContainsString('Evolution Go', (new EvolutionGoException('x', 0))->friendly());
     }
 }

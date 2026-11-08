@@ -2,6 +2,26 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.11.2] - 2026-11-08
+
+### Alterado
+- **API WhatsApp BOB 2.3.0**: o `infra/whatsapp-bob/docker-compose.yml` passa as variáveis novas da BOB. O
+  histórico da BOB fica por 30 dias (`WHATSAPP_BOB_STORE_MESSAGES_DAYS`) e instâncias que parecem conectadas
+  mas não recebem nada há 6 horas são reconectadas (`WHATSAPP_BOB_RECONNECT_IDLE_HOURS`). Saem as variáveis
+  que a BOB não lê mais (`DATABASE_SAVE_MESSAGES`, `LOGTYPE`, `LOG_DIRECTORY`).
+- Na BOB 2.3.0, quando o WhatsApp recusa a versão (erro 405) ela busca a versão atual do WhatsApp Web e
+  reconecta sozinha, e um QR que falhou é descartado antes de gerar outro. As 30 rotas que o OmniFlow usa
+  continuam iguais (conferidas uma a uma).
+
+### Corrigido
+- Erros vindos da API WhatsApp BOB apareciam com o nome "Evolution Go" (no aviso da tela de conexão e nas
+  mensagens do servidor). Agora citam a BOB e o comando certo (`scripts/whatsapp-bob.sh status`).
+
+### Documentação
+- `docs/whatsapp-bob/README.md` explica o que a BOB 2.2 e 2.3 trazem (histórico, webhook no padrão v2,
+  conexão mais estável).
+- Prints novos: Sistema › API WhatsApp BOB e a conexão de um número pela BOB.
+
 ## [12.11.1] - 2026-11-07
 
 ### Corrigido

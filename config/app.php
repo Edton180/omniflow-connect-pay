@@ -68,7 +68,7 @@ return [
     'timezone' => 'UTC',
 
     // Versão do OmniFlow e fuso usado no horário de atendimento dos canais
-    'version' => '12.11.1',
+    'version' => '12.11.2',
 
     // docker, vps ou hospedagem (definido pelo instalador)
     // Testes: simula o sistema ainda não instalado (instalador do navegador)

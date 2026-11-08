@@ -5,6 +5,10 @@ Edton Braz, escrita em Go, com motor próprio sobre a biblioteca [whatsmeow](htt
 e painel web próprio (Apache 2.0, sem licença para ativar). No OmniFlow ela é um canal próprio, com menu
 próprio, e roda ao lado da Evolution Go sem mexer nos números que já estão conectados.
 
+| Sistema › API WhatsApp BOB | Canais › Conectar |
+| --- | --- |
+| ![API WhatsApp BOB no super admin](../screenshots/barra-lateral/whatsapp-bob.png) | ![Conectar um número pela BOB](../screenshots/barra-lateral/whatsapp-bob-conectar.png) |
+
 ## Instalar
 
 No servidor (VPS ou instalação Docker), na pasta do OmniFlow:
@@ -51,7 +55,7 @@ servidor, então os números continuam conectados.
 Ao atualizar uma BOB 1.x para a 2.x, as instâncias e as sessões são lidas das mesmas tabelas: os números
 continuam conectados ([detalhes](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/atualizacao.md)).
 
-## O que a BOB 2.1 traz
+## O que a BOB traz (versão 2.3)
 
 - **Grupos**: quem pode enviar e editar, aprovação de entrada, pedidos pendentes, ver convite sem entrar,
   mensagens temporárias e apagar foto.
@@ -59,9 +63,19 @@ continuam conectados ([detalhes](https://github.com/Edton180/API-Whatsapp-BOB-/b
 - **Envio**: vídeo redondo (`type: ptv`) e áudio como arquivo comum (`type: audio-file`).
 - **Rotas no padrão v2** (`/message/sendText/{instância}`, `/group/fetchAllGroups/{instância}`...), para ligar
   n8n, CRMs e chatbots feitos nesse formato direto na BOB ([lista completa](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/padrao-v2.md)).
+- **Histórico** (2.2): mensagens, conversas, status de entrega e votos de enquete decifrados, consultáveis em
+  `/chat/messages`, `/chat/findMessages/{instância}` e afins. O OmniFlow guarda as conversas no próprio banco;
+  na BOB o histórico fica por 30 dias (`WHATSAPP_BOB_STORE_MESSAGES_DAYS` no `infra/whatsapp-bob/.env`).
+- **Webhook no padrão v2** (2.3): um endereço por evento (`URL/messages-upsert`, `URL/connection-update`...) e
+  mídia em base64 ligada ou desligada por instância. O OmniFlow usa o webhook único de sempre, então nada
+  muda para ele.
+- **Conexão mais estável** (2.3): quando o WhatsApp recusa a versão (erro 405), a BOB busca a versão atual do
+  WhatsApp Web e reconecta sozinha, e a versão é conferida a cada 6 horas. Instâncias que parecem conectadas
+  mas não recebem nada há 6 horas são reconectadas (`WHATSAPP_BOB_RECONNECT_IDLE_HOURS`, 0 desliga). Um QR
+  que falhou é descartado antes de gerar outro, então o botão **Conectar** sempre mostra um QR novo.
 
-O OmniFlow continua usando as rotas nativas da BOB, que não mudaram. A lista completa de rotas fica em
-`http://SEU-SERVIDOR:4100/swagger/index.html`.
+O OmniFlow continua usando as rotas nativas da BOB, que não mudaram (as 30 que ele chama foram conferidas na
+2.3.0). A lista completa de rotas fica em `http://SEU-SERVIDOR:4100/swagger/index.html`.
 
 ## Comandos
 

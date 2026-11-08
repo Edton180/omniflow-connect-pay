@@ -93,6 +93,7 @@ Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manua
 |---|---|
 | ![Empresas](docs/screenshots/barra-lateral/todas-empresas.png) | ![Pagamentos](docs/screenshots/barra-lateral/pagamentos.png) |
 | ![Evolution Go](docs/screenshots/barra-lateral/evolution-go.png) | ![Domínios e SSL](docs/screenshots/barra-lateral/dominios-e-ssl.png) |
+| ![API WhatsApp BOB](docs/screenshots/barra-lateral/whatsapp-bob.png) | ![Conectar pela API WhatsApp BOB](docs/screenshots/barra-lateral/whatsapp-bob-conectar.png) |
 | ![Marca branca](docs/screenshots/barra-lateral/marca-branca.png) | ![Backup](docs/screenshots/barra-lateral/backup-restore.png) |
 | ![Login](docs/screenshots/01-login.png) | ![Página inicial](docs/screenshots/02-pagina-inicial.png) |
 
