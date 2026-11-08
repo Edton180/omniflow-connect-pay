@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { AvatarUpload } from '@/components/common/AvatarUpload';
 export default function Profile() {
   const { user, profile, refetchProfile } = useAuth();
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [phone, setPhone] = useState(profile?.phone || '');
@@ -109,9 +111,9 @@ export default function Profile() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate('/dashboard')}>
+          <Button variant="ghost" onClick={voltar}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar ao Dashboard
+            Voltar
           </Button>
         </div>
       </header>
