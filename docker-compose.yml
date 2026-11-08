@@ -48,7 +48,15 @@ x-omniflow: &omniflow-base
     EVOLUTION_GO_ENV_FILE: /run/omniflow/evolution-go.env
   volumes:
     - omniflow-storage:/var/www/html/storage
-    - ./infra/evolution-go/.env:/run/omniflow/evolution-go.env:ro
+    # Sintaxe longa com create_host_path: false: se o arquivo não existir (pasta do sistema apagada ou
+    # movida), o Docker recusa subir com uma mensagem clara em vez de criar uma PASTA chamada .env, que
+    # depois impede os contêineres de iniciar ("not a directory: Are you trying to mount a directory onto a file").
+    - type: bind
+      source: ./infra/evolution-go/.env
+      target: /run/omniflow/evolution-go.env
+      read_only: true
+      bind:
+        create_host_path: false
   networks:
     - omniflow
   logging: *default-logging
@@ -60,6 +68,7 @@ services:
       context: .
       args:
         OMNIFLOW_VERSION: ${OMNIFLOW_TAG:-local}
+        OMNIFLOW_COMMIT: ${OMNIFLOW_COMMIT:-}
     container_name: omniflow-app
     command: ["app"]
     ports:

@@ -6,7 +6,11 @@
 #
 # Comandos:
 #   status                 Contêineres, saúde da API, licença e versão
-#   start | stop | restart Liga, desliga ou reinicia a pilha
+#   estado                 Uma linha: instalada, iniciada, saudável, licença pendente, indisponível
+#                          ou falha de conexão com o PostgreSQL
+#   start | stop | restart Liga, desliga ou reinicia a pilha (start sincroniza a senha do PostgreSQL)
+#   sincronizar-senha      Deixa a senha do PostgreSQL igual à do .env (volume de uma instalação
+#                          anterior), sem apagar dados
 #   logs [N]               Últimas N linhas (padrão 200) e segue o log
 #   update [opções]        Atualiza a API. Opções:
 #                            --source omniflow  versão fixada no SEU repositório
@@ -27,6 +31,7 @@ set -Eeuo pipefail
 # shellcheck source=lib/evolution-go-common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/evolution-go-common.sh"
 
+[[ ! -d "$EVO_ENV" ]] || fail "infra/evolution-go/.env é uma PASTA (criada pelo Docker). Rode o instalador de novo: ele guarda a pasta e recria o arquivo, sem apagar dados."
 [[ -f "$EVO_ENV" ]] || fail "infra/evolution-go/.env não existe. Instale antes: sudo bash scripts/install-evolution-go.sh"
 
 # Se a imagem atual é um build local, os comandos de compose usam o override.
@@ -130,7 +135,9 @@ cmd_restore() {
 
 case "${1:-}" in
   status)    cmd_status ;;
-  start)     need_root; compose up -d "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Online" || warn "Ainda iniciando (veja os logs)" ;;
+  start)     need_root; compose up -d postgres; evo_pg_sincronizar || true; compose up -d "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Online" || warn "Ainda iniciando: $(evo_estado_texto "$(evo_estado)")" ;;
+  estado)    echo "Evolution Go: $(evo_estado_texto "$(evo_estado)")" ;;
+  sincronizar-senha) need_root; compose up -d postgres; evo_pg_sincronizar ;;
   stop)      need_root; compose stop "${EVO_SERVICES[@]}"; ok "Parada" ;;
   restart)   need_root; compose restart "${EVO_SERVICES[@]}"; wait_for_health 180 && ok "Reiniciada e online" || warn "Ainda iniciando (veja os logs)" ;;
   logs)      need_root; compose logs --tail "${2:-200}" -f evolution-go ;;
