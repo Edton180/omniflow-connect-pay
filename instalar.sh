@@ -301,6 +301,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 ETAPA="início"
+ETAPA_ANTERIOR="$(etapa_interrompida || true)" # instalação anterior que não terminou (lida antes de marcar esta)
 etapa() { ETAPA="$*"; info "$*"; marcar_em_andamento "$*"; relatorio_etapa ETAPA "$*"; }
 ATUALIZANDO="${OMNIFLOW_ATUALIZANDO:-0}"
 
@@ -321,6 +322,8 @@ restaurar_pacote() { # restaurar_pacote ARQUIVO.tar.gz
 
 falhou() {
   local codigo=$? linha="${1:-?}"
+  # Dentro de um $(...) o erro só encerra o subshell: quem decide e explica é o instalador principal
+  if (( BASH_SUBSHELL > 0 )); then exit "$codigo"; fi
   trap - ERR
   [[ "$codigo" != "0" ]] || codigo=1
   printf '\n%s ✗ A %s parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" \
@@ -591,13 +594,13 @@ FIRST_INSTALL=1
 if [[ -n "$PREV_MODE" ]] && run_artisan omniflow:admin --check >/dev/null 2>&1; then FIRST_INSTALL=0; fi
 
 # O que está acontecendo nesta pasta: primeira instalação, reinstalação, instalação interrompida...
-SITUACAO="$(situacao_instalacao "$([[ "$FIRST_INSTALL" == "0" ]] && echo 1 || echo 0)")"
+SITUACAO="$(situacao_instalacao "$([[ "$FIRST_INSTALL" == "0" ]] && echo 1 || echo 0)" "$ETAPA_ANTERIOR")"
 PASTA_CONTEINERES="$(pasta_dos_conteineres)"
 case "$SITUACAO" in
   primeira)     ok "Primeira instalação nesta pasta" ;;
   reinstalacao) ok "Instalação existente: $([[ "$ATUALIZANDO" == "1" ]] && echo 'aplicando a atualização' || echo 'reaplicando a configuração') (senhas, chaves e dados mantidos)" ;;
   interrompida)
-    warn "A instalação anterior não terminou$( [[ -n "$(etapa_interrompida)" ]] && echo " (parou em \"$(etapa_interrompida)\")" ). Continuando de onde parou, com as mesmas senhas." ;;
+    warn "A instalação anterior não terminou${ETAPA_ANTERIOR:+ (parou em \"${ETAPA_ANTERIOR}\")}. Continuando de onde parou, com as mesmas senhas." ;;
   volumes-sem-config)
     warn "Há volumes do Docker de uma instalação anterior do OmniFlow, mas esta pasta não tem a configuração dela."
     warn "  Os volumes NÃO serão apagados. As senhas novas serão sincronizadas com os bancos que já existem." ;;
@@ -784,7 +787,7 @@ else
   # guarda só as 20 cópias mais recentes de cada arquivo
   for prefixo_copia in .env- infra_evolution-go_.env-; do
     # shellcheck disable=SC2012
-    ls -1t "$(pasta_backups)/${prefixo_copia}"* 2>/dev/null | tail -n +21 | while IFS= read -r velho; do rm -f "$velho"; done
+    { ls -1t "$(pasta_backups)/${prefixo_copia}"* 2>/dev/null || true; } | tail -n +21 | while IFS= read -r velho; do rm -f "$velho"; done
   done
   added=0
   while IFS= read -r line; do

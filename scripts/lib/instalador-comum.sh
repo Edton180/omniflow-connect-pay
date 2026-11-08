@@ -107,7 +107,7 @@ gravar_relatorio() {
 # -----------------------------------------------------------------------------
 MARCADOR_INSTALACAO="${OMNIFLOW_ROOT}/storage/app/instalacao-em-andamento"
 marcar_em_andamento() { mkdir -p "$(dirname "$MARCADOR_INSTALACAO")" 2>/dev/null && printf '%s\n%s\n' "$(date '+%F %T')" "$1" >"$MARCADOR_INSTALACAO" 2>/dev/null || true; }
-etapa_interrompida() { [[ -f "$MARCADOR_INSTALACAO" ]] && sed -n 2p "$MARCADOR_INSTALACAO"; }
+etapa_interrompida() { [[ -f "$MARCADOR_INSTALACAO" ]] && sed -n 2p "$MARCADOR_INSTALACAO"; return 0; }
 limpar_marcador() { rm -f "$MARCADOR_INSTALACAO" 2>/dev/null || true; }
 
 # -----------------------------------------------------------------------------
@@ -232,7 +232,7 @@ conferir_montagens() {
 # env_do_conteiner CONTEINER VARIAVEL -> valor gravado no contêiner (vazio se não existir)
 env_do_conteiner() {
   command -v docker >/dev/null 2>&1 || return 0
-  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null \
+  { docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null || true; } \
     | sed -n "s/^$2=//p" | head -n 1
 }
 
@@ -325,10 +325,10 @@ localizar_instalacoes() {
 # Situação da pasta antes de instalar
 # -----------------------------------------------------------------------------
 # situacao_instalacao -> primeira | reinstalacao | interrompida | conteineres-de-outra-pasta | volumes-sem-config
-situacao_instalacao() {
-  local modo admin_ok="$1" pasta_c
+situacao_instalacao() { # situacao_instalacao ADMIN_OK(1|0) [ETAPA_INTERROMPIDA]
+  local modo admin_ok="$1" interrompida="${2:-}" pasta_c
   modo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE 2>/dev/null || true)"
-  if [[ -n "$(etapa_interrompida)" ]]; then echo interrompida; return; fi
+  if [[ -n "$interrompida" ]]; then echo interrompida; return; fi
   pasta_c="$(pasta_dos_conteineres)"
   if [[ -n "$pasta_c" && "$pasta_c" != "$OMNIFLOW_ROOT" ]]; then echo conteineres-de-outra-pasta; return; fi
   if [[ -n "$modo" && "$admin_ok" == "1" ]]; then echo reinstalacao; return; fi
