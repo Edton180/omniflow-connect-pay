@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.11.2] - 2026-11-08
+## [12.13.1] - 2026-11-08
 
 ### Alterado
 - **API WhatsApp BOB 2.3.0**: o `infra/whatsapp-bob/docker-compose.yml` passa as variáveis novas da BOB. O
@@ -21,6 +21,31 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - `docs/whatsapp-bob/README.md` explica o que a BOB 2.2 e 2.3 trazem (histórico, webhook no padrão v2,
   conexão mais estável).
 - Prints novos: Sistema › API WhatsApp BOB e a conexão de um número pela BOB.
+
+## [12.13.0] - 2026-11-08
+
+### Adicionado
+- **WhatsApp Flows em disparos e fora da janela de 24 h**: modelo de mensagem com botão de Flow, criado direto
+  de um Flow publicado (ícone de megafone) ou em Templates WhatsApp (novo tipo de botão "Flow"). Em Disparos
+  esses modelos aparecem com a etiqueta "abre Flow".
+- O envio de qualquer modelo com botão de Flow (disparos, atendimento, API) completa o botão com o
+  `flow_token`, e as respostas ficam ligadas ao Flow certo.
+
+## [12.12.0] - 2026-11-08
+
+### Adicionado
+- **WhatsApp Flows** (Ferramentas › WhatsApp Flows), só no WhatsApp oficial: construtor de telas e campos
+  (texto, número, e-mail, telefone, parágrafo, lista, escolha única, várias escolhas, data e aceite) com
+  prévia no celular. O sistema gera o Flow JSON, cria e atualiza o Flow na Meta, mostra os avisos de
+  validação e a prévia oficial, publica, desativa, duplica, apaga rascunhos e importa os Flows já criados
+  no Gerenciador do WhatsApp.
+- Envio do Flow no atendimento (botão **Flow**, ao lado de Template, com a janela de 24 h aberta) e no
+  chatbot (ação **Enviar WhatsApp Flow**).
+- As respostas dos clientes ficam guardadas por Flow, com tabela na tela e exportação em CSV, além de
+  aparecerem na conversa como texto. Guia em `docs/canais/whatsapp-flows.md`.
+
+### Corrigido
+- `channel-send` com tipo `flow` caía no envio de texto simples; agora sai como mensagem interativa.
 
 ## [12.11.1] - 2026-11-07
 

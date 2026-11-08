@@ -40,6 +40,7 @@ import { ChannelActions } from "@/components/tickets/ChannelActions";
 import { ContactChannelMenu } from "@/components/tickets/ContactChannelMenu";
 import { TicketTasks } from "@/components/tasks/TicketTasks";
 import { MessageExtras, MessageMenu, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
+import { FlowSender } from "@/components/flows/FlowSender";
 
 export default function TicketDetail() {
   const { id } = useParams();
@@ -703,6 +704,7 @@ export default function TicketDetail() {
                       </p>
                     )}
                     {isWaba && ticket.channel_id && <TemplateSender ticket={ticket} windowOpen={wabaWindowOpen} onSent={fetchMessages} />}
+                    {isWaba && ticket.channel_id && <FlowSender ticket={ticket} windowOpen={wabaWindowOpen} onSent={fetchMessages} />}
                   </div>
                 )}
                 <form onSubmit={handleSendMessage} className="flex gap-2">

@@ -287,6 +287,7 @@ export const es = {
     broadcast: 'Envío Masivo',
     scheduledMessages: 'Mensajes programados',
     whatsappCosts: 'Costos de WhatsApp',
+    whatsappFlows: 'WhatsApp Flows',
     apiTokens: 'API y tokens',
     templates: 'Plantillas WhatsApp',
     evaluations: 'Evaluaciones',

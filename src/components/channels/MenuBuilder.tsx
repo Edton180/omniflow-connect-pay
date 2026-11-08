@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
+import { useWabaFlows } from "@/components/flows/FlowSender";
 import { Plus, Trash2, MessageSquare, GitBranch, Bot, Webhook, FileText } from "lucide-react";
 import {
   AlertDialog,
@@ -24,7 +25,7 @@ import {
 type ActionType =
   | "send_message" | "send_file" | "forward_to_agent" | "forward_to_queue" | "forward_to_bot"
   | "send_evaluation" | "assistant_gpt" | "assistant_gemini" | "assistant_grok" | "submenu"
-  | "end_conversation" | "collect_field" | "add_tag" | "create_task" | "call_webhook";
+  | "end_conversation" | "collect_field" | "add_tag" | "create_task" | "call_webhook" | "send_flow";
 
 export const MENU_ACTION_LABELS: Record<ActionType, string> = {
   send_message: "Enviar mensagem",
@@ -42,6 +43,7 @@ export const MENU_ACTION_LABELS: Record<ActionType, string> = {
   add_tag: "Adicionar etiqueta ao contato",
   create_task: "Criar tarefa de retorno",
   call_webhook: "Chamar webhook / integração",
+  send_flow: "Enviar WhatsApp Flow (formulário)",
 };
 
 const CONTACT_FIELDS = [
@@ -87,6 +89,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const [queues, setQueues] = useState<any[]>([]);
   const [agents, setAgents] = useState<{ id: string; full_name: string | null }[]>([]);
   const [channelTenantId, setChannelTenantId] = useState<string | null>(null);
+  const flows = useWabaFlows(channelTenantId, channelId, menuItems.some((it) => it.action_type === "send_flow"));
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; type: string; id: string }>({
     open: false,
     type: "",
@@ -119,6 +122,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     if (actionType === "add_tag") return { tags: "", message: "" };
     if (actionType === "create_task") return { title: "Retornar contato de {name}", due_hours: 24, priority: "medium", message: "" };
     if (actionType === "call_webhook") return { url: "", token: "", message: "" };
+    if (actionType === "send_flow") return { flow_id: "", message: "" };
     if (["assistant_gpt", "assistant_gemini", "assistant_grok"].includes(actionType)) return { prompt: "" };
     return {};
   };
@@ -993,6 +997,33 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         />
                         <p className="text-xs text-muted-foreground">
                           O sistema envia por POST os dados do contato, do ticket e da opção escolhida. Se a resposta for JSON com o campo "reply", esse texto é enviado ao cliente.
+                        </p>
+                      </div>
+                    )}
+
+                    {item.action_type === "send_flow" && (
+                      <div className="space-y-2">
+                        <Label>WhatsApp Flow</Label>
+                        <Select
+                          value={item.target_data?.flow_id || ""}
+                          onValueChange={(v) => updateMenuItem(item.id, { target_data: { ...(item.target_data || {}), flow_id: v } })}
+                        >
+                          <SelectTrigger><SelectValue placeholder={flows === null ? "Carregando..." : "Escolha o Flow"} /></SelectTrigger>
+                          <SelectContent>
+                            {(flows ?? []).map((f) => (
+                              <SelectItem key={f.id} value={f.id}>{f.name}{f.status === "DRAFT" ? " (rascunho)" : ""}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Label>Mensagem que acompanha o botão (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: {first_name}, preencha seu agendamento."
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Só no WhatsApp oficial (API da Meta). Os Flows são criados em Ferramentas › WhatsApp Flows. A resposta do cliente chega na conversa e fica guardada no Flow.
                         </p>
                       </div>
                     )}
