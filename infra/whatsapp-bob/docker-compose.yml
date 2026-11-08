@@ -41,10 +41,13 @@ services:
       GLOBAL_API_KEY: ${GLOBAL_API_KEY:?Defina GLOBAL_API_KEY no .env (o instalador gera)}
       POSTGRES_AUTH_DB: postgresql://${POSTGRES_USER:-bob}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@bob-postgres:5432/${EVOGO_AUTH_DB:-bob_auth}?sslmode=disable
       POSTGRES_USERS_DB: postgresql://${POSTGRES_USER:-bob}:${POSTGRES_PASSWORD}@bob-postgres:5432/${EVOGO_USERS_DB:-bob_users}?sslmode=disable
-      DATABASE_SAVE_MESSAGES: ${DATABASE_SAVE_MESSAGES:-false}
+      # Histórico da BOB (enquetes, edições, status de entrega). O OmniFlow guarda as conversas no próprio
+      # banco; aqui só fica o necessário, com prazo para não encher o disco.
+      STORE_MESSAGES: ${WHATSAPP_BOB_STORE_MESSAGES:-true}
+      STORE_MESSAGES_DAYS: ${WHATSAPP_BOB_STORE_MESSAGES_DAYS:-30}
+      # Reconecta instâncias que parecem conectadas mas não recebem nada há tantas horas (0 desliga)
+      RECONNECT_IDLE_HOURS: ${WHATSAPP_BOB_RECONNECT_IDLE_HOURS:-6}
       WADEBUG: ${DEBUG_ENABLED:-WARN}
-      LOGTYPE: ${LOG_TYPE:-json}
-      LOG_DIRECTORY: /app/logs
       CONNECT_ON_STARTUP: ${CONNECT_ON_STARTUP:-true}
       WEBHOOK_FILES: ${WEBHOOK_FILES:-true}
       EVENT_IGNORE_GROUP: ${EVENT_IGNORE_GROUP:-true}

@@ -61,7 +61,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
                 throw new ChannelException('Informe a URL e a chave global do seu servidor '.static::LABEL.'.');
             }
 
-            return EvolutionGoClient::custom($config['server_url'], $creds['api_key']);
+            return EvolutionGoClient::custom($config['server_url'], $creds['api_key'], static::CONFIG);
         }
         if (! config(static::CONFIG.'.enabled') || config(static::CONFIG.'.api_key') === '') {
             $env = static::ENV;

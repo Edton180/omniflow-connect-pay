@@ -60,7 +60,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, 
       setError(message);
       toast({ title: engineName, description: message, variant: "destructive" });
     },
-    [toast],
+    [toast, engineName],
   );
 
   const refreshStatus = useCallback(async () => {
@@ -76,7 +76,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, 
       // status falhando em silêncio durante a espera do QR não deve poluir a tela
       if (!channel) fail(e);
     }
-  }, [channelId, channel, fail]);
+  }, [channelId, channel, fail, evolutionGo]);
 
   const loadQr = useCallback(async () => {
     if (!channelId) return;
@@ -94,7 +94,7 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, 
     } finally {
       setBusy((b) => (b === "qr" ? null : b));
     }
-  }, [channelId, fail, onChanged]);
+  }, [channelId, fail, onChanged, evolutionGo]);
 
   // Ao abrir: lê o status; se não estiver conectado, já mostra o QR Code
   useEffect(() => {

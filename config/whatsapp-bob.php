@@ -4,7 +4,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * API WhatsApp BOB (https://github.com/Edton180/API-Whatsapp-BOB-), API livre com motor próprio
- * (Evolution Foundation, Apache 2.0 + condições). Mesma API da Evolution Go, em outro serviço e
+ * (Apache 2.0, sem licença para ativar). Rotas no mesmo formato das da Evolution Go, em outro serviço e
  * outra porta, com canal e menu próprios. Todos os valores vêm do .env, preenchido pelo instalador.
  */
 

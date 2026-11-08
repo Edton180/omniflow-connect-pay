@@ -28,6 +28,7 @@ class EvolutionGoClient
         private readonly string $globalKey,
         private readonly int $timeout = 30,
         private readonly int $connectTimeout = 5,
+        private readonly string $profile = 'evolution-go',
     ) {}
 
     /** @param  string  $profile  arquivo de config: evolution-go ou whatsapp-bob (mesma API) */
@@ -38,13 +39,14 @@ class EvolutionGoClient
             (string) config($profile.'.api_key'),
             (int) config($profile.'.timeout', 30),
             (int) config($profile.'.connect_timeout', 5),
+            $profile,
         );
     }
 
     /** Cliente para um servidor próprio do canal (URL e chave informadas na tela). */
-    public static function custom(string $url, string $globalKey): self
+    public static function custom(string $url, string $globalKey, string $profile = 'evolution-go'): self
     {
-        return new self(rtrim($url, '/'), $globalKey, (int) config('evolution-go.timeout', 30), (int) config('evolution-go.connect_timeout', 5));
+        return new self(rtrim($url, '/'), $globalKey, (int) config('evolution-go.timeout', 30), (int) config('evolution-go.connect_timeout', 5), $profile);
     }
 
     public function baseUrl(): string
@@ -330,7 +332,7 @@ class EvolutionGoClient
                 ->attach('file', $contents, $filename)
                 ->post('/send/media', $fields);
         } catch (ConnectionException $e) {
-            throw new EvolutionGoException($e->getMessage(), 0);
+            throw new EvolutionGoException($e->getMessage(), 0, profile: $this->profile);
         }
 
         return $this->decode($res)['data'] ?? [];
@@ -456,7 +458,7 @@ class EvolutionGoClient
     private function call(?string $key, string $method, string $path, array $payload = []): array
     {
         if ($key === '') {
-            throw new EvolutionGoException('Chave da API não configurada', 401);
+            throw new EvolutionGoException('Chave da API não configurada', 401, profile: $this->profile);
         }
         try {
             $req = $this->http($key);
@@ -467,7 +469,7 @@ class EvolutionGoClient
                 default => $req->asJson()->post($path, $payload ?: (object) []),
             };
         } catch (ConnectionException $e) {
-            throw new EvolutionGoException($e->getMessage(), 0);
+            throw new EvolutionGoException($e->getMessage(), 0, profile: $this->profile);
         }
 
         return $this->decode($res);
@@ -485,7 +487,7 @@ class EvolutionGoClient
                 $message = $body['error'].': '.$body['message'];
             }
 
-            throw new EvolutionGoException($message, $res->status(), $body['code'] ?? null, $body);
+            throw new EvolutionGoException($message, $res->status(), $body['code'] ?? null, $body, $this->profile);
         }
 
         return $body;

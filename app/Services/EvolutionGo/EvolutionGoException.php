@@ -16,6 +16,7 @@ class EvolutionGoException extends RuntimeException
         public readonly int $status = 0,
         public readonly ?string $apiCode = null,
         public readonly array $body = [],
+        public readonly string $profile = 'evolution-go',
     ) {
         parent::__construct($message, $status);
     }
@@ -40,6 +41,14 @@ class EvolutionGoException extends RuntimeException
     /** Mensagem em português para mostrar nas telas. */
     public function friendly(): string
     {
+        if ($this->profile === 'whatsapp-bob') {
+            return match (true) {
+                $this->isUnreachable() => 'Não foi possível conectar à API WhatsApp BOB. Confira se o serviço está rodando (bash scripts/whatsapp-bob.sh status).',
+                $this->isUnauthorized() => 'Chave da API WhatsApp BOB recusada. Confira WHATSAPP_BOB_API_KEY ou o token da instância.',
+                default => 'API WhatsApp BOB: '.$this->getMessage(),
+            };
+        }
+
         return match (true) {
             $this->isUnreachable() => 'Não foi possível conectar à Evolution Go. Confira se o serviço está rodando (bash scripts/evolution-go.sh status).',
             $this->isLicenseRequired() => 'A Evolution Go está no ar, mas a licença ainda não foi ativada. Ative em Configurações › Evolution Go.',
