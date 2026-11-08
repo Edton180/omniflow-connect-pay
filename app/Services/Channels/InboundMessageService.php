@@ -29,6 +29,7 @@ class InboundMessageService
         private readonly MenuRouter $menu,
         private readonly EvaluationService $evaluations,
         private readonly \App\Services\AI\AiAssistant $assistant,
+        private readonly \App\Services\AI\AiAgents $agents,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -128,7 +129,8 @@ class InboundMessageService
             }
             $handled = $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
             if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
-                $handled = $this->chatbot($channel, $ticket, $in->text, $reply);
+                $handled = $this->aiAgent($channel, $ticket, $contact, $in->text, $reply)
+                    ?? $this->chatbot($channel, $ticket, $in->text, $reply);
             }
             if (! $handled && $isNew) {
                 $greeting = $channel['chatbot_config']['greeting_message'] ?? null;
@@ -139,6 +141,24 @@ class InboundMessageService
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Agente de IA (Chatbot › Agentes de IA) do canal ou escolhido no menu. Devolve null quando não
+     * há agente para esta conversa (aí vale o robô de intenções antigo).
+     */
+    private function aiAgent(array $channel, array $ticket, array $contact, string $text, callable $reply): ?bool
+    {
+        $state = DB::table('conversation_metadata')->where('ticket_id', $ticket['id'])->orderByDesc('created_at')->value('conversation_state');
+        if (in_array($state, ['waiting_agent', 'routed_to_queue', 'evaluation', 'closed', 'collecting'], true)) {
+            return false;
+        }
+        $agent = \App\Services\AI\AiAgents::pick($channel, $ticket);
+        if (! $agent) {
+            return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', false)->exists() ? false : null;
+        }
+
+        return $this->agents->handle($agent, $channel, $ticket, $contact, $text, $reply);
     }
 
     /** Robô de IA (Chatbot › Configurações): responde ou passa para um atendente. */

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SharedAIKeys } from "@/components/ai/SharedAIKeys";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { useGlobalAIConfig, availableModels, toneOptions, channelList, modelTiers, getAllModels, externalProviderModels } from "@/hooks/useGlobalAIConfig";
@@ -159,12 +160,13 @@ export default function SuperAdminAIConfig() {
         </div>
 
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-3 md:grid-cols-6 h-auto">
             <TabsTrigger value="general">Geral</TabsTrigger>
             <TabsTrigger value="models">Modelos</TabsTrigger>
             <TabsTrigger value="channels">Canais × IA</TabsTrigger>
             <TabsTrigger value="personality">Personalidade</TabsTrigger>
             <TabsTrigger value="limits">Limites</TabsTrigger>
+            <TabsTrigger value="shared">Chaves do sistema</TabsTrigger>
           </TabsList>
 
           {/* General Tab */}
@@ -187,7 +189,7 @@ export default function SuperAdminAIConfig() {
                   <div>
                     <h3 className="font-semibold">{availableModels.length} modelos de 8 provedores</h3>
                     <p className="text-sm text-muted-foreground">
-                      Cada empresa cadastra a chave de API do provedor em Chatbot › Provedores de IA. Sem intermediários e sem limite de uso imposto pelo sistema.
+                      Cada empresa pode cadastrar a própria chave em Chatbot › Provedores de IA. Quem não tiver usa as chaves do sistema (aba Chaves do sistema), com o limite mensal que você definir.
                     </p>
                   </div>
                 </div>
@@ -473,6 +475,9 @@ export default function SuperAdminAIConfig() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+          <TabsContent value="shared" className="space-y-6">
+            <SharedAIKeys />
           </TabsContent>
         </Tabs>
 

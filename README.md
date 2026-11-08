@@ -149,6 +149,7 @@ pelo GitHub Actions a cada versão publicada.
 | [Evolution Go](docs/evolution-go/README.md) | WhatsApp pela Evolution Go: instalação, licença, canais e manutenção |
 | [Saúde do sistema e retenção](docs/sistema/saude-e-retencao.md) | Guardião do disco, prazos de retenção dos dados e afinação do servidor para o hardware |
 | [WhatsApp Flows](docs/canais/whatsapp-flows.md) | Formulários dentro do WhatsApp oficial: construtor de telas, publicação na Meta, envio no atendimento e no chatbot, respostas em CSV |
+| [Agentes de IA e IA global](docs/ia/agentes-e-ia-global.md) | Agentes de IA no chatbot dos canais, passagem para atendente, chaves de IA do sistema com limite mensal por empresa |
 | [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, com motor e painel próprios): instalar, atualizar e conectar |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |
