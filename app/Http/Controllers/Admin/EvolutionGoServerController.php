@@ -141,7 +141,7 @@ class EvolutionGoServerController extends Controller
         return redirect($this->adminPath().'?license=active');
     }
 
-    private function authorizeSuperAdmin(): void
+    protected function authorizeSuperAdmin(): void
     {
         abort_unless(Viewer::current()->isSuperAdmin, 403, 'Apenas o super admin gerencia o servidor da '.$this->service()::LABEL.'.');
     }

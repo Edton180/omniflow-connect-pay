@@ -109,6 +109,26 @@ class WhatsappBobTest extends EvolutionGoTestCase
         $this->assertNull($res->json('links.evolution_go'));
     }
 
+    public function test_chave_da_bob_so_aparece_para_o_super_admin_quando_pedida(): void
+    {
+        $this->fakeApi(loggedIn: true);
+        $this->actingAs(User::find(SuperAdmin::create('root@teste.dev', 'segredo123', 'Root')));
+
+        $this->assertStringNotContainsString(self::KEY, $this->getJson('/api/whatsapp-bob/server')->assertOk()->getContent());
+        $this->getJson('/api/whatsapp-bob/api-key')->assertOk()->assertJsonPath('api_key', self::KEY);
+    }
+
+    public function test_chave_da_bob_e_negada_para_quem_nao_e_super_admin(): void
+    {
+        $this->fakeApi(loggedIn: true);
+        $tenant = $this->tenant();
+        $user = User::create(['name' => 'Admin', 'email' => 'admin@empresa.dev', 'password' => bcrypt('segredo123')]);
+        DB::table('profiles')->insert(['id' => $user->id, 'full_name' => 'Admin', 'tenant_id' => $tenant, 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($user);
+
+        $this->getJson('/api/whatsapp-bob/api-key')->assertForbidden();
+    }
+
     public function test_desligada_mostra_erro_claro_ao_conectar(): void
     {
         config(['whatsapp-bob.enabled' => false]);

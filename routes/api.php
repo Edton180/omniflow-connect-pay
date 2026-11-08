@@ -158,6 +158,7 @@ Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
 
     Route::prefix('whatsapp-bob')->controller(\App\Http\Controllers\Admin\WhatsappBobServerController::class)->group(function () {
         Route::get('server', 'show');
+        Route::get('api-key', 'apiKey');
         Route::post('provision', 'provision');
         Route::post('license/register', 'registerLicense');
     });

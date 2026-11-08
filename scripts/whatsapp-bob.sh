@@ -10,7 +10,9 @@
 #   atualizar       Puxa o código mais novo do repositório da BOB (só se houver commit novo). Faz backup
 #                   antes e, se a versão nova não subir, volta sozinho para a anterior. Sessões, números
 #                   conectados e banco ficam nas pastas do servidor e não são apagados.
-#   status          Contêineres, saúde da API, licença e commit instalado
+#   status          Contêineres, saúde da API, commit instalado e a chave de acesso
+#   chave           Mostra a chave de acesso (GLOBAL_API_KEY) para entrar no painel da BOB
+#   ligar           Liga de novo a BOB ao OmniFlow (grava a chave no .env e reinicia o OmniFlow)
 #   start | stop | restart | logs [N]
 #   backup          Copia banco e sessões para <dados>/backups
 #   versao          Commit instalado e o mais novo do repositório
@@ -106,23 +108,60 @@ remove_old_postgres() {
     --filter "label=com.docker.compose.service=postgres" | xargs -r docker rm -f >/dev/null 2>&1 || true
 }
 
+# OmniFlow em Docker? Vale o .env ou o contêiner omniflow-app rodando (instalações antigas sem o modo no .env)
+omniflow_in_docker() {
+  [[ "$(install_mode)" == "docker" ]] && return 0
+  if docker container inspect omniflow-app >/dev/null 2>&1; then
+    env_set "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE docker
+    return 0
+  fi
+  return 1
+}
+
+show_key() {
+  local key; key="$(env_get "$BOB_ENV" GLOBAL_API_KEY)"
+  if [[ -z "$key" ]]; then
+    warn "A BOB ainda não tem chave. Rode: sudo bash scripts/whatsapp-bob.sh instalar"
+    return 1
+  fi
+  echo
+  echo "  ${C_BOLD}Chave de acesso da API WhatsApp BOB (GLOBAL_API_KEY)${C_RESET}"
+  echo "  ${key}"
+  echo "  Painel da BOB: $(bob_url)/painel/  (cole a chave acima para entrar)"
+  echo "  Ela também aparece no OmniFlow em Super Admin › API WhatsApp BOB."
+  echo
+}
+
 link_omniflow() {
-  [[ -f "$OMNIFLOW_ENV" ]] || return 0
+  [[ -f "$OMNIFLOW_ENV" ]] || { warn "Não achei ${OMNIFLOW_ENV}: ligue a BOB ao OmniFlow depois de instalá-lo."; return 0; }
   env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENABLED true
   env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_API_KEY "$(env_get "$BOB_ENV" GLOBAL_API_KEY)"
-  env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENV_FILE "$BOB_ENV"
-  if [[ "$(install_mode)" == "docker" ]]; then
-    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "http://whatsapp-bob:4000"
-  else
-    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "$(bob_url)"
-  fi
   env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_PUBLIC_URL "$(bob_url)"
-  if [[ "$(install_mode)" == "docker" ]]; then
-    # Recria só os contêineres do OmniFlow para lerem o .env novo (conversas e filas continuam)
-    compose up -d omniflow worker scheduler >/dev/null 2>&1 || warn "Reinicie o OmniFlow: docker compose up -d"
+  if omniflow_in_docker; then
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENV_FILE "/run/omniflow/whatsapp-bob/.env"
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "http://whatsapp-bob:4000"
+    # Recria os contêineres do OmniFlow para lerem o .env novo (conversas e filas continuam).
+    # Sem isso o sistema continua com a configuração antiga e mostra a BOB "Fora do ar".
+    info "Reiniciando o OmniFlow para ler a chave da BOB"
+    compose up -d --no-deps --force-recreate omniflow worker scheduler \
+      || fail "Não consegui reiniciar o OmniFlow. Rode na pasta ${OMNIFLOW_ROOT}: docker compose up -d --force-recreate omniflow worker scheduler"
+    local start state; start="$(date +%s)"
+    while (( $(date +%s) - start < 300 )); do
+      state="$(docker inspect --format '{{.State.Health.Status}}' omniflow-app 2>/dev/null || echo starting)"
+      [[ "$state" == "healthy" ]] && break
+      sleep 3
+    done
+    if docker exec omniflow-app curl -fsS --max-time 5 http://whatsapp-bob:4000/server/ok >/dev/null 2>&1; then
+      ok "O OmniFlow alcança a BOB pela rede interna (http://whatsapp-bob:4000)"
+    else
+      warn "O OmniFlow ainda não alcança http://whatsapp-bob:4000. Confira: docker network inspect omniflow"
+    fi
   else
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENV_FILE "$BOB_ENV"
+    env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_URL "$(bob_url)"
     run_artisan config:clear >/dev/null 2>&1 || true
-    run_artisan config:cache >/dev/null 2>&1 || true
+    run_artisan config:cache >/dev/null 2>&1 || warn "Rode no OmniFlow: php artisan config:cache"
+    systemctl restart omniflow-worker >/dev/null 2>&1 || true
   fi
   ok "OmniFlow ligado à API WhatsApp BOB"
 }
@@ -136,7 +175,7 @@ cmd_instalar() {
   bob_health 300 || fail "A API WhatsApp BOB não respondeu em $(bob_url)/server/ok. Veja: bash scripts/whatsapp-bob.sh logs"
   ok "API WhatsApp BOB no ar em $(bob_url) (commit ${sha:0:7})"
   link_omniflow
-  echo
+  show_key || true
   echo "Próximo passo: Super Admin › API WhatsApp BOB › Abrir painel, ou conecte o número em Canais."
   echo "Depois crie um canal \"WhatsApp (API WhatsApp BOB)\" em Canais e leia o QR Code."
 }
@@ -196,14 +235,16 @@ cmd_status() {
   if curl -fsS --max-time 5 "$(bob_url)/server/ok" >/dev/null 2>&1; then ok "Online em $(bob_url)"; else warn "Sem resposta em $(bob_url)/server/ok"; fi
   local info; info="$(curl -fsS --max-time 5 "$(bob_url)/" 2>/dev/null || true)"
   [[ "$info" =~ \"version\":\"([^\"]+)\" ]] && ok "Versão ${BASH_REMATCH[1]}"
-  ok "Painel: $(bob_url)/painel/ (entre com a GLOBAL_API_KEY de ${BOB_ENV})"
   ok "Commit instalado: $(env_get "$BOB_ENV" WHATSAPP_BOB_COMMIT | cut -c1-7)"
+  show_key || true
 }
 
 case "${1:-}" in
   instalar|install) cmd_instalar ;;
   atualizar|update) cmd_atualizar ;;
   status)  cmd_status ;;
+  chave|key) show_key ;;
+  ligar|link) need_docker; [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"; link_omniflow; show_key || true ;;
   start)   need_docker; bob_compose up -d "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
   stop)    need_docker; bob_compose stop "${BOB_SERVICES[@]}"; ok "Parada" ;;
   restart) need_docker; bob_compose restart "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
@@ -217,5 +258,5 @@ case "${1:-}" in
     [[ -f "$OMNIFLOW_ENV" ]] && env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENABLED false
     run_artisan config:clear >/dev/null 2>&1 || true
     ok "API WhatsApp BOB desligada (dados mantidos em $(bob_data_dir))" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
