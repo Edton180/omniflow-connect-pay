@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { FormInput, Loader2 } from "lucide-react";
 
-type FlowItem = { id: string; name: string; status: string; body: string | null };
+export type FlowItem = { id: string; name: string; status: string; body: string | null; meta_flow_id?: string | null; cta?: string | null; definition?: { screens?: { id?: string }[] } | null };
 
 export function useWabaFlows(tenantId?: string | null, channelId?: string | null, enabled = true) {
   const [list, setList] = useState<FlowItem[] | null>(null);

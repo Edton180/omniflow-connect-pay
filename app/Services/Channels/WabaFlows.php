@@ -370,6 +370,86 @@ class WabaFlows
     }
 
     /** Guarda a resposta do cliente (chamado pelo recebimento da mensagem). */
+    /**
+     * Modelo com botão de Flow (o caminho para alcançar quem está fora da janela de 24 h): a Meta
+     * exige o parâmetro do botão no envio. Completa o componente com um flow_token que liga a
+     * resposta ao Flow guardado aqui. Quem chama pode mandar o próprio parâmetro; aí nada muda.
+     */
+    public static function withFlowButton(array $channel, string $name, string $language, array $components): array
+    {
+        $row = DB::table('waba_templates')->where('channel_id', $channel['id'] ?? '')->where('template_name', $name)
+            ->orderByRaw('language = ? desc', [$language])->first(['components']);
+        if (! $row) {
+            return $components;
+        }
+        foreach ((array) json_decode((string) $row->components, true) as $c) {
+            if (strtoupper((string) ($c['type'] ?? '')) !== 'BUTTONS') {
+                continue;
+            }
+            foreach (array_values((array) ($c['buttons'] ?? [])) as $i => $b) {
+                if (strtoupper((string) ($b['type'] ?? '')) !== 'FLOW') {
+                    continue;
+                }
+                $given = collect($components)->contains(fn ($x) => strtolower((string) ($x['type'] ?? '')) === 'button'
+                    && strtolower((string) ($x['sub_type'] ?? '')) === 'flow' && (string) ($x['index'] ?? '') === (string) $i);
+                if ($given) {
+                    continue;
+                }
+                $local = ! empty($b['flow_id']) ? DB::table('waba_flows')->where('channel_id', $channel['id'])
+                    ->where('meta_flow_id', (string) $b['flow_id'])->value('id') : null;
+                $components[] = ['type' => 'button', 'sub_type' => 'flow', 'index' => (string) $i, 'parameters' => [[
+                    'type' => 'action',
+                    'action' => ['flow_token' => $local ? self::token($local) : 'of_ext_'.Str::lower(Str::random(10))],
+                ]]];
+            }
+        }
+
+        return $components;
+    }
+
+    /**
+     * Cria na Meta um modelo de mensagem com o botão que abre este Flow (para disparos e para
+     * retomar conversas fora da janela de 24 h). O modelo fica PENDING até a Meta aprovar.
+     */
+    public function createTemplate(array $channel, string $id, array $data): array
+    {
+        $flow = self::find($id);
+        if (! $flow || $flow['channel_id'] !== $channel['id']) {
+            throw new ChannelException('Flow não encontrado.');
+        }
+        if ($flow['status'] !== 'PUBLISHED' || ! $flow['meta_flow_id']) {
+            throw new ChannelException('Publique o Flow antes de criar o modelo: a Meta só aprova modelo com Flow publicado.');
+        }
+        $name = trim((string) ($data['template_name'] ?? '')) ?: self::fieldName($flow['name']);
+        $name = mb_substr(trim(preg_replace('/_+/', '_', preg_replace('/[^a-z0-9_]/', '_', Str::lower(Str::ascii($name)))), '_'), 0, 512) ?: 'flow_'.Str::lower(Str::random(6));
+        $body = trim((string) ($data['body'] ?? '')) ?: ($flow['body'] ?: 'Toque no botão abaixo para preencher.');
+        $category = strtoupper((string) ($data['category'] ?? 'MARKETING')) === 'UTILITY' ? 'UTILITY' : 'MARKETING';
+        $language = (string) ($data['language'] ?? 'pt_BR') ?: 'pt_BR';
+        $screen = $flow['definition']['screens'][0]['id'] ?? null;
+        $button = array_filter([
+            'type' => 'FLOW',
+            'text' => mb_substr(trim((string) ($data['button'] ?? '')) ?: ($flow['cta'] ?: 'Abrir'), 0, 25),
+            'flow_id' => $flow['meta_flow_id'],
+            'flow_action' => 'navigate',
+            'navigate_screen' => $screen,
+        ]);
+        $components = [['type' => 'BODY', 'text' => $body], ['type' => 'BUTTONS', 'buttons' => [$button]]];
+        $res = $this->waba->createTemplate($channel, ['name' => $name, 'category' => $category, 'language' => $language, 'components' => $components]);
+
+        $now = now()->utc()->format('Y-m-d H:i:s.u');
+        $key = ['channel_id' => $channel['id'], 'template_name' => $name, 'language' => $language];
+        $values = [
+            'tenant_id' => $channel['tenant_id'], 'template_id' => (string) ($res['id'] ?? $name), 'category' => $res['category'] ?? $category,
+            'status' => $res['status'] ?? 'PENDING', 'components' => json_encode($components, JSON_UNESCAPED_UNICODE),
+            'last_synced_at' => $now, 'updated_at' => $now,
+        ];
+        DB::table('waba_templates')->where($key)->exists()
+            ? DB::table('waba_templates')->where($key)->update($values)
+            : DB::table('waba_templates')->insert($key + $values + ['id' => Schema::newId(), 'created_at' => $now]);
+
+        return ['name' => $name, 'language' => $language, 'category' => $values['category'], 'status' => $values['status']];
+    }
+
     public static function recordResponse(array $channel, array $contact, array $ticket, array $message, string $token, array $answers): void
     {
         $flowId = preg_match('/^of_([0-9a-f-]{36})_/', $token, $m) ? $m[1] : null;
