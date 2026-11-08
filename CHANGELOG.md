@@ -2,6 +2,28 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.15.1] - 2026-11-08
+
+### Corrigido
+- **QR Code e código de pareamento (BOB e Evolution Go)**: a tela consulta o QR a cada poucos segundos, e cada
+  consulta chamava `connect` de novo e, sem QR na hora, `reconnect`. Quando o celular lia o QR o servidor ainda
+  estava pareando, e esse reconnect derrubava o pareamento ("não foi possível conectar o dispositivo"). Agora o
+  OmniFlow só conecta se a sessão estiver fechada e só recria a sessão presa com o socket fechado, no máximo uma
+  vez por minuto. Requer a BOB 2.4.1, que também deixou de derrubar a conexão no pareamento.
+- Código de pareamento: espera o WebSocket abrir antes de pedir o código (o WhatsApp respondia "websocket
+  disconnected before info query returned response").
+- **BOB "Fora do ar" / "ainda não instalada" depois de `whatsapp-bob.sh instalar` no Docker**: o OmniFlow ficava com
+  a configuração antiga (endereço `127.0.0.1:4100`, sem chave). O Docker já aponta para `http://whatsapp-bob:4000`
+  e o instalador recria os contêineres do OmniFlow mostrando os erros, e confere se a BOB responde pela rede interna.
+
+### Adicionado
+- **A API WhatsApp BOB é instalada junto com o OmniFlow** pelo `instalar.sh` (Docker e VPS). `--sem-bob` pula.
+  Em `--atualizar` a BOB já instalada é religada ao sistema.
+- **Chave de acesso da BOB (GLOBAL_API_KEY)**: gerada na instalação e mostrada no fim dela, no arquivo de
+  credenciais, em `whatsapp-bob.sh status` e no novo `whatsapp-bob.sh chave`. No painel, Super Admin › API WhatsApp
+  BOB mostra a chave (só para o super admin, com botões de mostrar e copiar).
+- `whatsapp-bob.sh ligar`: liga de novo a BOB já instalada ao OmniFlow.
+
 ## [12.15.0] - 2026-11-08
 
 ### Adicionado

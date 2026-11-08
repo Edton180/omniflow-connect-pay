@@ -60,6 +60,9 @@ abstract class EvolutionGoTestCase extends TestCase
     /** Simula a sessão presa no servidor: sem QR até chamar /instance/reconnect. */
     protected bool $qrStuck = false;
 
+    /** Simula o celular pareando: socket aberto, ainda sem login e sem QR. */
+    protected bool $pairing = false;
+
     protected function fakeApi(bool $licensed = true, bool $loggedIn = false): void
     {
         $this->instances = [];
@@ -113,7 +116,10 @@ abstract class EvolutionGoTestCase extends TestCase
             if ($path === '/instance/reconnect') {
                 $this->qrStuck = false;
             }
-            if ($path === '/instance/qr' && $this->qrStuck) {
+            if ($path === '/instance/status' && $this->pairing) {
+                return Http::response(['message' => 'success', 'data' => ['Connected' => true, 'LoggedIn' => false, 'Name' => '']]);
+            }
+            if ($path === '/instance/qr' && ($this->qrStuck || $this->pairing)) {
                 return Http::response(['error' => 'no QR code available. Please wait a moment and try again'], 400);
             }
 

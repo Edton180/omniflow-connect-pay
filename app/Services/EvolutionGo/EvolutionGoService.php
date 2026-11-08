@@ -169,32 +169,39 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
     public function qrCode(array $channel): array
     {
         @set_time_limit(90); // espera o QR e, se preciso, recria a sessão no servidor
-        $channel = $this->connect($channel);
-        if (($channel['config']['connection_state'] ?? null) === 'open') {
-            return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $channel];
-        }
+        $channel = $this->ensureInstance($channel);
         $client = $this->clientFor($channel);
         $token = $this->token($channel);
-        $qr = $this->pollQr($client, $token, 3);
 
-        // Sem QR e sem conexão: a sessão ficou presa no servidor (QR expirado ou
-        // falha ao abrir o WebSocket). /instance/reconnect recria o cliente do zero
-        // e o WhatsApp volta a mandar QR Codes, sem reiniciar o contêiner.
-        if (empty($qr['qrcode']) && empty($qr['passkeyStage'])) {
-            $status = ['connected' => false, 'loggedIn' => false];
-            try {
-                $status = $client->status($token);
-            } catch (EvolutionGoException $e) {
-                if ($e->isUnreachable() || $e->isLicenseRequired()) {
-                    throw $e;
-                }
-            }
-            if ($status['loggedIn'] && $status['connected']) {
-                $channel = $this->applyStatus($channel, $status);
-
+        // A tela consulta o QR a cada poucos segundos. Se a sessão já está aberta no servidor
+        // (mostrando QR ou com o celular pareando), não chama connect de novo: um segundo
+        // connect ou um reconnect nessa hora derruba o pareamento e o celular mostra
+        // "não foi possível conectar o dispositivo".
+        $status = $this->safeStatus($client, $token);
+        if ($status['loggedIn'] && $status['connected']) {
+            return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $this->applyStatus($channel, $status)];
+        }
+        if (! $status['connected']) {
+            $channel = $this->connect($channel);
+            if (($channel['config']['connection_state'] ?? null) === 'open') {
                 return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $channel];
             }
-            if (! $status['loggedIn']) {
+        }
+        $qr = $this->pollQr($client, $token, $status['connected'] ? 2 : 4);
+
+        // Sem QR e sem conexão: a sessão ficou presa no servidor (QR expirado ou falha ao abrir
+        // o WebSocket). /instance/reconnect recria o cliente do zero, sem reiniciar o contêiner.
+        // Só quando o socket está fechado (com ele aberto o celular pode estar pareando) e no
+        // máximo uma vez por minuto.
+        if (empty($qr['qrcode']) && empty($qr['passkeyStage'])) {
+            $status = $this->safeStatus($client, $token);
+            if ($status['loggedIn'] && $status['connected']) {
+                return ['connected' => true, 'qrcode' => null, 'code' => null, 'passkey' => null, 'channel' => $this->applyStatus($channel, $status)];
+            }
+            $last = (string) ($channel['config']['qr_reconnect_at'] ?? '');
+            $recent = $last !== '' && now()->diffInSeconds(\Illuminate\Support\Carbon::parse($last), true) < 60;
+            if (! $status['loggedIn'] && ! $status['connected'] && ! $recent) {
+                $channel = $this->mergeConfig($channel, ['qr_reconnect_at' => now()->toIso8601String()]);
                 try {
                     $client->reconnect($token);
                 } catch (EvolutionGoException $e) {
@@ -233,6 +240,20 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
     }
 
     /** Pede o QR algumas vezes: o primeiro leva alguns instantes depois do connect. */
+    /** @return array{connected: bool, loggedIn: bool, name: ?string} */
+    private function safeStatus(EvolutionGoClient $client, string $token): array
+    {
+        try {
+            return $client->status($token);
+        } catch (EvolutionGoException $e) {
+            if ($e->isUnreachable() || $e->isLicenseRequired()) {
+                throw $e;
+            }
+        }
+
+        return ['connected' => false, 'loggedIn' => false, 'name' => null];
+    }
+
     private function pollQr(EvolutionGoClient $client, string $token, int $tries): array
     {
         $qr = ['qrcode' => null, 'code' => null, 'passkeyStage' => null, 'passkeyOpenUrl' => null, 'passkeyCode' => null];
@@ -261,7 +282,14 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
             throw new ChannelException('Informe o número com DDI e DDD, ex.: 5511999998888.');
         }
         $channel = $this->connect($channel);
-        $code = $this->clientFor($channel)->pairingCode($this->token($channel), $phone, (array) config(static::CONFIG.'.events'));
+        $client = $this->clientFor($channel);
+        $token = $this->token($channel);
+        // O código só pode ser pedido com o WebSocket aberto: logo depois do connect ele ainda
+        // está abrindo e o WhatsApp responde "websocket disconnected before info query returned".
+        for ($i = 0; $i < 12 && ! $this->safeStatus($client, $token)['connected']; $i++) {
+            usleep(750_000);
+        }
+        $code = $client->pairingCode($token, $phone, (array) config(static::CONFIG.'.events'));
         $channel = $this->mergeConfig($channel, ['connection_state' => 'pairing', 'pairing_phone' => $phone]);
 
         return ['code' => $code, 'channel' => $channel];

@@ -11,6 +11,7 @@ use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\System\UpdateService;
 use App\Services\WhatsappBob\WhatsappBobProvisioner;
 use App\Services\WhatsappBob\WhatsappBobService;
+use Illuminate\Http\JsonResponse;
 
 /**
  * Super Admin › API WhatsApp BOB: saúde, painel próprio da BOB, provisionamento, commit instalado
@@ -56,5 +57,20 @@ class WhatsappBobServerController extends EvolutionGoServerController
                 'license' => 'https://github.com/'.config('whatsapp-bob.repo').'/blob/main/LICENSE',
             ],
         ];
+    }
+
+    /**
+     * Chave global da BOB (GLOBAL_API_KEY), para entrar no painel próprio da BOB. Só o super admin
+     * vê, e só quando pede (não vai junto do status da tela).
+     */
+    public function apiKey(): JsonResponse
+    {
+        $this->authorizeSuperAdmin();
+        $key = (string) config('whatsapp-bob.api_key');
+
+        return response()->json([
+            'api_key' => $key !== '' ? $key : null,
+            'command' => 'sudo bash '.base_path('scripts/whatsapp-bob.sh').' chave',
+        ]);
     }
 }

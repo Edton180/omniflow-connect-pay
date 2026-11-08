@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, CircleAlert, ExternalLink, GitCommit, Info, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
+import { BadgeCheck, CircleAlert, Copy, Eye, EyeOff, ExternalLink, GitCommit, Info, KeyRound, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
 import { connectionLabel, whatsappBob, type WhatsappBobServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
 import type { AgentStatus } from "@/pages/SystemUpdate";
@@ -34,6 +34,34 @@ export default function SuperAdminWhatsappBob() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [apiKey, setApiKey] = useState<{ api_key: string | null; command: string } | null>(null);
+  const [showKey, setShowKey] = useState(false);
+
+  // A chave só é buscada quando o super admin pede para ver ou copiar
+  const fetchKey = async () => {
+    if (apiKey) return apiKey;
+    const res = await whatsappBob.apiKey();
+    setApiKey(res);
+    return res;
+  };
+  const revealKey = async () => {
+    try {
+      await fetchKey();
+      setShowKey((v) => !v);
+    } catch (e) {
+      toast({ title: "Não consegui ler a chave", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+  const copyKey = async () => {
+    try {
+      const res = await fetchKey();
+      if (!res.api_key) return;
+      await navigator.clipboard.writeText(res.api_key);
+      toast({ title: "Chave copiada", description: "Cole no campo de chave do painel da BOB." });
+    } catch (e) {
+      toast({ title: "Não consegui copiar", description: (e as Error).message, variant: "destructive" });
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -173,7 +201,25 @@ export default function SuperAdminWhatsappBob() {
               <CardTitle className="text-lg">{info?.online ? "Disponível" : "Fora do ar"}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-muted-foreground">
-              <p>Instâncias, QR Code, webhooks, integrações e eventos ao vivo. Entre com a chave global da BOB (GLOBAL_API_KEY do arquivo infra/whatsapp-bob/.env).</p>
+              <p>Instâncias, QR Code, webhooks, integrações e eventos ao vivo. Entre com a chave de acesso abaixo.</p>
+              {info?.has_api_key ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1 text-foreground"><KeyRound className="h-3.5 w-3.5" /> Chave de acesso (GLOBAL_API_KEY)</div>
+                  <div className="flex items-center gap-1">
+                    <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 font-mono" data-testid="bob-api-key">
+                      {showKey && apiKey?.api_key ? apiKey.api_key : "••••••••••••••••"}
+                    </code>
+                    <Button size="icon" variant="outline" className="h-7 w-7" onClick={revealKey} aria-label={showKey ? "Esconder chave" : "Mostrar chave"} title={showKey ? "Esconder chave" : "Mostrar chave"}>
+                      {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </Button>
+                    <Button size="icon" variant="outline" className="h-7 w-7" onClick={copyKey} aria-label="Copiar chave" title="Copiar chave">
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ) : info?.enabled === false ? null : (
+                <p>A chave aparece aqui depois da instalação. No servidor: <code className="break-all font-mono">sudo bash scripts/whatsapp-bob.sh chave</code></p>
+              )}
               {info?.panel_url && (
                 <Button size="sm" asChild disabled={!info?.online}>
                   <a href={info.panel_url} target="_blank" rel="noopener noreferrer">
