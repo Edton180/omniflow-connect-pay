@@ -9,6 +9,7 @@ namespace App\Services\Channels\Drivers;
 use App\Services\Channels\ChannelException;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\WebhookResult;
+use App\Services\Channels\WabaFlows;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -123,6 +124,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     /** Envia um modelo aprovado (obrigatório fora da janela de 24 h). */
     public function sendTemplate(array $channel, string $to, string $name, string $language = 'pt_BR', array $components = []): ?string
     {
+        $components = WabaFlows::withFlowButton($channel, $name, $language, $components);
         $template = ['name' => $name, 'language' => ['code' => $language]];
         if ($components) {
             $template['components'] = $components;

@@ -43,8 +43,24 @@ normalmente (as respostas chegam com os nomes de campo que o Flow usa).
 - **No chatbot (menu do canal):** ação **Enviar WhatsApp Flow (formulário)**, com o Flow e uma mensagem
   opcional (aceita `{name}`, `{first_name}`, `{email}`, `{phone}`).
 
-A Meta só aceita Flow (mensagem interativa) com a **janela de 24 horas aberta**, ou seja, até 24 h depois da
-última mensagem do cliente. Com a janela fechada, mande antes um template aprovado.
+A Meta só aceita Flow como mensagem interativa com a **janela de 24 horas aberta**, ou seja, até 24 h depois
+da última mensagem do cliente.
+
+## Disparos e contatos fora da janela de 24 h
+
+Para alcançar quem não escreveu nas últimas 24 horas (e para campanhas em massa), o Flow vai dentro de um
+**modelo de mensagem com botão de Flow**, aprovado pela Meta:
+
+1. Publique o Flow.
+2. Na lista de Flows, clique no ícone de megafone (**Criar modelo para disparos**). Escolha o nome, a
+   categoria (Marketing ou Utilidade), o texto e o texto do botão. O modelo vai para aprovação da Meta.
+   Também dá para criar em **Templates WhatsApp › Novo template › Botões › Flow**.
+3. Depois de aprovado, use o modelo em **Disparos** (aparece com a etiqueta "abre Flow") ou no botão
+   **Template** do atendimento.
+
+O sistema completa o botão sozinho no envio, com o código que liga a resposta ao Flow certo, então as respostas
+de um disparo também caem na tabela e no CSV do Flow. O modelo é cobrado pela Meta conforme a categoria
+(veja [custos-whatsapp-oficial.md](custos-whatsapp-oficial.md)).
 
 ## Respostas
 
@@ -55,7 +71,7 @@ tudo (separado por `;`, abre direto no Excel).
 ## Detalhes técnicos
 
 - Função `waba-flows` (`POST /api/functions/waba-flows`): `channels`, `list`, `get`, `preview`, `save`, `sync`,
-  `publish`, `deprecate`, `delete`, `duplicate`, `import`, `responses`, `export`, `send`.
+  `publish`, `deprecate`, `delete`, `duplicate`, `import`, `responses`, `export`, `send`, `template`.
 - Tabelas `waba_flows` e `waba_flow_responses`.
 - Graph API v24.0: `POST /{waba}/flows`, `POST /{flow}/assets`, `POST /{flow}/publish`,
   `POST /{flow}/deprecate`, `DELETE /{flow}`, `GET /{flow}`.

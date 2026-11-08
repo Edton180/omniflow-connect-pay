@@ -65,6 +65,7 @@ class WabaFlowsTest extends TestCase
             'graph.facebook.com/v24.0/WABA1/flows' => Http::response(['id' => 'FLOW1', 'success' => true, 'validation_errors' => []]),
             'graph.facebook.com/v24.0/FLOW1?*' => Http::response(['id' => 'FLOW1', 'name' => 'Agendamento', 'status' => 'DRAFT', 'validation_errors' => [], 'preview' => ['preview_url' => 'https://business.facebook.com/wa/manage/flows/FLOW1/preview']]),
             'graph.facebook.com/*/messages' => Http::response(['messages' => [['id' => 'wamid.FLOWOUT']]]),
+            'graph.facebook.com/v24.0/WABA1/message_templates' => Http::response(['id' => 'TPL1', 'status' => 'PENDING', 'category' => 'UTILITY']),
             '*' => Http::response(['success' => true]),
         ]);
     }
@@ -176,5 +177,49 @@ class WabaFlowsTest extends TestCase
         $agent->tenantIds = [$this->tenant];
         $this->expectException(FunctionException::class);
         app(WabaFlowsFunction::class)->handle(HttpRequest::create('/', 'POST', ['action' => 'publish', 'id' => $flow['id']]), $agent);
+    }
+
+    public function test_modelo_com_botao_de_flow_para_fora_da_janela(): void
+    {
+        $flow = $this->fn(['action' => 'save', 'channel_id' => $this->channel['id'], 'name' => 'Agendamento', 'categories' => ['APPOINTMENT_BOOKING'], 'definition' => $this->definition, 'cta' => 'Agendar'])['flow'];
+
+        try {
+            $this->fn(['action' => 'template', 'id' => $flow['id']]);
+            $this->fail('Rascunho não pode virar modelo');
+        } catch (FunctionException $e) {
+            $this->assertStringContainsString('Publique', $e->getMessage());
+        }
+
+        DB::table('waba_flows')->where('id', $flow['id'])->update(['status' => 'PUBLISHED']);
+        $tpl = $this->fn(['action' => 'template', 'id' => $flow['id'], 'template_name' => 'Agende já!', 'category' => 'utility', 'body' => 'Olá! Agende seu horário.'])['template'];
+        $this->assertSame('agende_ja', $tpl['name']);
+        $this->assertSame('UTILITY', $tpl['category']);
+        Http::assertSent(function (Request $r) {
+            if (! str_ends_with($r->url(), '/WABA1/message_templates')) {
+                return false;
+            }
+            $button = $r['components'][1]['buttons'][0] ?? [];
+
+            return $button['type'] === 'FLOW' && $button['flow_id'] === 'FLOW1' && $button['navigate_screen'] === 'TELA_A' && $button['text'] === 'Agendar';
+        });
+        $this->assertTrue(DB::table('waba_templates')->where('channel_id', $this->channel['id'])->where('template_name', 'agende_ja')->exists());
+
+        // O envio do modelo (disparo, atendimento) completa o botão com o flow_token do Flow
+        app(WabaDriver::class)->sendTemplate($this->channel, '5511999990000', 'agende_ja', 'pt_BR');
+        $token = null;
+        Http::assertSent(function (Request $r) use (&$token) {
+            if (! str_ends_with($r->url(), '/messages') || ($r['type'] ?? null) !== 'template') {
+                return false;
+            }
+            $c = collect($r['template']['components'] ?? [])->firstWhere('sub_type', 'flow');
+            $token = $c['parameters'][0]['action']['flow_token'] ?? null;
+
+            return $c && $c['index'] === '0';
+        });
+        $this->assertStringStartsWith('of_'.$flow['id'].'_', (string) $token);
+
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Ana', 'phone' => '5511999990000']);
+        WabaFlows::recordResponse($this->channel, $contact, [], [], $token, ['nome_completo' => 'Ana']);
+        $this->assertSame(1, DB::table('waba_flow_responses')->where('flow_id', $flow['id'])->count());
     }
 }

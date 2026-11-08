@@ -26,6 +26,7 @@ interface WABATemplate {
     text?: string;
     format?: string;
     example?: { body_text?: string[][] };
+    buttons?: Array<{ type: string; text?: string }>;
   }>;
 }
 
@@ -209,6 +210,9 @@ export function TemplateSelector({ channelId, onSelect, onCancel }: TemplateSele
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {(Array.isArray(template.components) ? template.components : []).some((c) => (c.buttons || []).some((b) => String(b.type).toUpperCase() === "FLOW")) && (
+                      <Badge variant="secondary" className="text-xs">abre Flow</Badge>
+                    )}
                     <Badge variant="outline" className="text-xs">
                       {categoryLabels[template.category] || template.category}
                     </Badge>

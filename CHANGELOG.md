@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.13.0] - 2026-11-08
+
+### Adicionado
+- **WhatsApp Flows em disparos e fora da janela de 24 h**: modelo de mensagem com botão de Flow, criado direto
+  de um Flow publicado (ícone de megafone) ou em Templates WhatsApp (novo tipo de botão "Flow"). Em Disparos
+  esses modelos aparecem com a etiqueta "abre Flow".
+- O envio de qualquer modelo com botão de Flow (disparos, atendimento, API) completa o botão com o
+  `flow_token`, e as respostas ficam ligadas ao Flow certo.
+
 ## [12.12.0] - 2026-11-08
 
 ### Adicionado

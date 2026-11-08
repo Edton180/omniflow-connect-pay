@@ -25,10 +25,11 @@ use Illuminate\Http\Request;
  *  responses  id                                 respostas dos clientes
  *  export     id                                 respostas em CSV
  *  send       id, ticket_id, message?            envia o Flow na conversa
+ *  template   id, template_name?, category?, body?, button?   cria o modelo com botão do Flow (disparos)
  */
 class WabaFlowsFunction extends ServerFunction
 {
-    private const ADMIN = ['save', 'publish', 'deprecate', 'delete', 'duplicate', 'import'];
+    private const ADMIN = ['save', 'publish', 'deprecate', 'delete', 'duplicate', 'import', 'template'];
 
     public function __construct(private readonly WabaFlows $flows) {}
 
@@ -70,6 +71,7 @@ class WabaFlowsFunction extends ServerFunction
                 'sync' => ['success' => true, 'flow' => $this->flows->sync($channel, $flow['id'])],
                 'publish', 'deprecate', 'delete' => ['success' => true, 'flow' => $this->flows->action($channel, $flow['id'], $action)],
                 'duplicate' => ['success' => true, 'flow' => $this->flows->duplicate($channel, $flow['id'])],
+                'template' => ['success' => true, 'template' => $this->flows->createTemplate($channel, $flow['id'] ?? '', $request->only(['template_name', 'category', 'language', 'body', 'button']))],
                 'import' => ['success' => true, 'imported' => $this->flows->import($channel)],
                 'responses' => ['success' => true, 'responses' => WabaFlows::responses($flow['id'])],
                 'export' => ['success' => true, 'filename' => 'respostas-'.WabaFlows::fieldName($flow['name']).'.csv', 'csv' => WabaFlows::csv($flow)],

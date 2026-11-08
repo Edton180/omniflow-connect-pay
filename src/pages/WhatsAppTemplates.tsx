@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useWabaFlows } from "@/components/flows/FlowSender";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Plus, RefreshCw, Trash2, FileText, CheckCircle, XCircle, Clock, 
   AlertCircle, Copy, ExternalLink, Info, Send, Image, Video, 
-  FileIcon, MessageSquare, Phone, Link, Eye, Loader2
+  FileIcon, MessageSquare, Phone, Link, Eye, Loader2,
+  FormInput,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
@@ -50,10 +52,11 @@ interface WABATemplate {
 }
 
 interface TemplateButton {
-  type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER";
+  type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "FLOW";
   text: string;
   url?: string;
   phoneNumber?: string;
+  flowId?: string;
 }
 
 const statusConfig: Record<string, { label: string; icon: React.ReactNode; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -87,6 +90,7 @@ export default function WhatsAppTemplates() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedChannel, setSelectedChannel] = useState<string>("");
+  const publishedFlows = (useWabaFlows(tenantId, selectedChannel, !!selectedChannel) ?? []).filter((f) => f.status === "PUBLISHED" && f.meta_flow_id);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<WABATemplate | null>(null);
   
@@ -226,6 +230,10 @@ export default function WhatsAppTemplates() {
               return { type: "QUICK_REPLY", text: b.text };
             } else if (b.type === "URL") {
               return { type: "URL", text: b.text, url: b.url };
+            } else if (b.type === "FLOW") {
+              const flow = publishedFlows.find((f) => f.id === b.flowId);
+              if (!flow) throw new Error("Escolha o WhatsApp Flow do botão.");
+              return { type: "FLOW", text: b.text, flow_id: flow.meta_flow_id, flow_action: "navigate", navigate_screen: flow.definition?.screens?.[0]?.id || undefined };
             } else {
               return { type: "PHONE_NUMBER", text: b.text, phone_number: b.phoneNumber };
             }
@@ -681,6 +689,7 @@ export default function WhatsAppTemplates() {
                                   {button.type === "QUICK_REPLY" && "Resposta Rápida"}
                                   {button.type === "URL" && "Link URL"}
                                   {button.type === "PHONE_NUMBER" && "Telefone"}
+                                  {button.type === "FLOW" && "WhatsApp Flow"}
                                 </Badge>
                                 <Button 
                                   variant="ghost" 
@@ -716,6 +725,19 @@ export default function WhatsAppTemplates() {
                                 </div>
                               )}
 
+                              {button.type === "FLOW" && (
+                                <div>
+                                  <Label className="text-xs">Formulário que o botão abre</Label>
+                                  <Select value={button.flowId || ""} onValueChange={(v) => updateButton(index, { flowId: v })}>
+                                    <SelectTrigger><SelectValue placeholder={publishedFlows.length ? "Escolha o Flow" : "Nenhum Flow publicado neste número"} /></SelectTrigger>
+                                    <SelectContent>
+                                      {publishedFlows.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
+                                    </SelectContent>
+                                  </Select>
+                                  <p className="text-xs text-muted-foreground mt-1">Só Flows publicados. Crie e publique em Ferramentas › WhatsApp Flows.</p>
+                                </div>
+                              )}
+
                               {button.type === "PHONE_NUMBER" && (
                                 <div>
                                   <Label className="text-xs">Número de Telefone</Label>
@@ -731,7 +753,7 @@ export default function WhatsAppTemplates() {
                         ))}
 
                         {buttons.length < 3 && (
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 flex-wrap">
                             <Button variant="outline" onClick={() => addButton("QUICK_REPLY")} className="flex-1">
                               <MessageSquare className="h-4 w-4 mr-2" />
                               Resposta Rápida
@@ -743,6 +765,10 @@ export default function WhatsAppTemplates() {
                             <Button variant="outline" onClick={() => addButton("PHONE_NUMBER")} className="flex-1">
                               <Phone className="h-4 w-4 mr-2" />
                               Telefone
+                            </Button>
+                            <Button variant="outline" onClick={() => addButton("FLOW")} className="flex-1" disabled={buttons.some((b) => b.type === "FLOW")}>
+                              <FormInput className="h-4 w-4 mr-2" />
+                              Flow
                             </Button>
                           </div>
                         )}

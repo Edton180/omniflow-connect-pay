@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Copy, Download, Eye, FileInput, Info, Loader2, Pencil, Plus, RefreshCw, Rocket, Archive, Trash2, Workflow, MessageSquareText } from "lucide-react";
+import { Copy, Download, Eye, FileInput, Info, Loader2, Pencil, Plus, RefreshCw, Rocket, Archive, Trash2, Workflow, MessageSquareText, Megaphone } from "lucide-react";
 import { CategoryPicker, emptyDefinition, FlowBuilder, type FlowDefinition } from "@/components/flows/FlowBuilder";
 
 export interface WabaFlow {
@@ -81,6 +81,9 @@ export default function WhatsAppFlows() {
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [viewing, setViewing] = useState<WabaFlow | null>(null);
+  const [tplFor, setTplFor] = useState<WabaFlow | null>(null);
+  const [tpl, setTpl] = useState({ template_name: "", category: "MARKETING", body: "", button: "" });
+  const [tplSaving, setTplSaving] = useState(false);
 
   const { data: channels = [], isLoading: loadingChannels } = useQuery({
     queryKey: ["waba-flow-channels", tenantId],
@@ -170,6 +173,30 @@ export default function WhatsAppFlows() {
     }
   };
 
+  const openTemplate = (flow: WabaFlow) => {
+    setTpl({
+      template_name: flow.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+      category: "MARKETING",
+      body: flow.body ?? "Toque no botão abaixo para preencher.",
+      button: flow.cta ?? "Abrir",
+    });
+    setTplFor(flow);
+  };
+
+  const createTemplate = async () => {
+    if (!tplFor) return;
+    setTplSaving(true);
+    try {
+      const { template } = await call<{ template: { name: string; status: string } }>({ action: "template", id: tplFor.id, ...tpl });
+      toast.success(`Modelo ${template.name} enviado para aprovação da Meta`, { description: "Depois de aprovado, use-o em Disparos para alcançar quem está fora da janela de 24 h." });
+      setTplFor(null);
+    } catch (e) {
+      toast.error("Não foi possível criar o modelo", { description: (e as Error).message });
+    } finally {
+      setTplSaving(false);
+    }
+  };
+
   const remove = (flow: WabaFlow) => {
     if (window.confirm(`Apagar o Flow "${flow.name}"? As respostas guardadas também serão apagadas.`)) run(flow, "delete", "Flow apagado");
   };
@@ -204,6 +231,7 @@ export default function WhatsAppFlows() {
             <p>Monte as telas e os campos aqui. O sistema gera o Flow, envia para a Meta e mostra os avisos de validação.</p>
             <p>Um Flow em rascunho já pode ser enviado para teste. Para os clientes, publique. Um Flow publicado não pode ser editado: use Duplicar.</p>
             <p>O envio acontece no atendimento (botão Flow) ou no chatbot (ação "Enviar WhatsApp Flow"), dentro da janela de 24 horas. As respostas chegam na conversa e ficam guardadas aqui.</p>
+            <p>Para disparos e para quem está fora da janela, crie um modelo com o botão do Flow (ícone de megafone num Flow publicado). Depois que a Meta aprovar, escolha esse modelo em Disparos ou no botão Template do atendimento.</p>
           </AlertDescription>
         </Alert>
 
@@ -292,6 +320,11 @@ export default function WhatsAppFlows() {
                                 <Button size="icon" variant="ghost" title="Baixar respostas (CSV)" onClick={() => exportCsv(f)}>
                                   <Download className="h-4 w-4" />
                                 </Button>
+                                {f.status === "PUBLISHED" && f.meta_flow_id && (
+                                  <Button size="icon" variant="ghost" title="Criar modelo para disparos (fora da janela de 24 h)" onClick={() => openTemplate(f)}>
+                                    <Megaphone className="h-4 w-4" />
+                                  </Button>
+                                )}
                                 {f.status === "PUBLISHED" && (
                                   <Button size="icon" variant="ghost" title="Desativar" onClick={() => deprecate(f)} disabled={isBusy(f, "deprecate")}>
                                     <Archive className="h-4 w-4" />
@@ -392,6 +425,45 @@ export default function WhatsAppFlows() {
           )}
           <DialogFooter>
             {viewing && <Button variant="outline" onClick={() => exportCsv(viewing)}><Download className="h-4 w-4 mr-2" /> Baixar CSV</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!tplFor} onOpenChange={(o) => !o && setTplFor(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Modelo com botão do Flow</DialogTitle>
+            <DialogDescription>
+              Um modelo aprovado pela Meta pode ser enviado a qualquer momento, inclusive fora da janela de 24 h e em disparos. O botão abre o Flow "{tplFor?.name}". A Meta cobra o modelo pela categoria.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Nome do modelo</Label>
+              <Input value={tpl.template_name} onChange={(e) => setTpl({ ...tpl, template_name: e.target.value })} />
+              <p className="text-xs text-muted-foreground">Só letras minúsculas, números e _. Ajustado sozinho se precisar.</p>
+            </div>
+            <div className="space-y-1">
+              <Label>Categoria</Label>
+              <Select value={tpl.category} onValueChange={(category) => setTpl({ ...tpl, category })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MARKETING">Marketing (promoção, pesquisa, captação)</SelectItem>
+                  <SelectItem value="UTILITY">Utilidade (agendamento, cadastro de um pedido)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Texto da mensagem</Label>
+              <Textarea rows={3} value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label>Texto do botão</Label>
+              <Input value={tpl.button} maxLength={25} onChange={(e) => setTpl({ ...tpl, button: e.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTplFor(null)}>Cancelar</Button>
+            <Button onClick={createTemplate} disabled={tplSaving}>{tplSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Enviar para aprovação</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
