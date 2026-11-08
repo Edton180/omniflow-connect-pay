@@ -22,6 +22,7 @@ export type EvolutionGoChannel = {
     qr_updated_at?: string;
     disconnect_reason?: string | null;
     webhook_configured_at?: string;
+    calls_enabled?: boolean;
     last_status_at?: string;
   };
   has_instance_token?: boolean;

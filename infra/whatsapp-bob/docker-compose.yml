@@ -33,6 +33,8 @@ services:
         condition: service_healthy
     ports:
       - "${WHATSAPP_BOB_BIND:-127.0.0.1}:${WHATSAPP_BOB_PORT:-4100}:4000"
+      # Chamadas de voz e vídeo: o navegador do atendente fala com a BOB por esta porta UDP (mesmo número dos dois lados)
+      - "${WHATSAPP_BOB_WEBRTC_PORT:-40000}:${WHATSAPP_BOB_WEBRTC_PORT:-40000}/udp"
     environment:
       SERVER_PORT: "4000"
       CLIENT_NAME: ${CLIENT_NAME:-omniflow-bob}
@@ -54,6 +56,12 @@ services:
       EVENT_IGNORE_STATUS: ${EVENT_IGNORE_STATUS:-true}
       QRCODE_MAX_COUNT: ${QRCODE_MAX_COUNT:-5}
       CHECK_USER_EXISTS: ${CHECK_USER_EXISTS:-true}
+      # Chamadas (WebRTC). O áudio e o vídeo passam pela BOB e não são gravados.
+      WEBRTC_UDP_MUX_PORT: ${WHATSAPP_BOB_WEBRTC_PORT:-40000}
+      WEBRTC_PUBLIC_IP: ${WHATSAPP_BOB_PUBLIC_IP:-}
+      WEBRTC_ICE_SERVERS: ${WHATSAPP_BOB_ICE_SERVERS:-stun:stun.l.google.com:19302}
+      WEBRTC_TURN_SECRET: ${WHATSAPP_BOB_TURN_SECRET:-}
+      WEBRTC_TURN_TTL: ${WHATSAPP_BOB_TURN_TTL:-600}
     volumes:
       - ${WHATSAPP_BOB_VOLUME_SESSOES:-${WHATSAPP_BOB_DATA_DIR:-/var/lib/omniflow/whatsapp-bob}/app}:/app/dbdata
       - ${WHATSAPP_BOB_VOLUME_LOGS:-${WHATSAPP_BOB_DATA_DIR:-/var/lib/omniflow/whatsapp-bob}/logs}:/app/logs

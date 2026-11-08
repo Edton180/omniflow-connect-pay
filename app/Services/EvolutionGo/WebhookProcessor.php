@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Log;
  *     "instanceToken": "...", "data": { ... } }
  *
  * Eventos tratados: Message, Receipt, Connected, PairSuccess, QRCode, QRTimeout,
- * LoggedOut, Disconnected, ConnectFailure, TemporaryBan, PushName, Picture.
+ * LoggedOut, Disconnected, ConnectFailure, TemporaryBan, PushName, Picture e, na API WhatsApp BOB,
+ * CallRinging, CallConnected, CallMedia e CallEnded (chamadas pelo navegador, CallService).
  */
 class WebhookProcessor
 {
@@ -85,6 +86,15 @@ class WebhookProcessor
                     'disconnect_reason' => trim(($data['reason'] ?? $data['Reason'] ?? '').' '.(isset($data['expire']) ? '(até '.$data['expire'].')' : '')),
                     'disconnected_at' => now()->toIso8601String(),
                 ], 'error');
+                break;
+            case 'CallRinging':
+            case 'CallConnected':
+            case 'CallMedia':
+            case 'CallEnded':
+                // Chamadas de voz e vídeo pelo navegador (API WhatsApp BOB 2.4+)
+                if (($channel['type'] ?? '') === \App\Services\WhatsappBob\WhatsappBobService::TYPE) {
+                    app(\App\Services\Calls\CallService::class)->onEvent($channel, $event, $data);
+                }
                 break;
             default:
                 // PushName, Picture, Presence, HistorySync etc. não alteram o atendimento

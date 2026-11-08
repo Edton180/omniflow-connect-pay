@@ -120,6 +120,22 @@ Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
         Route::post('test', 'test');
     });
 
+    // Chamadas de voz e vídeo pelo navegador (API WhatsApp BOB)
+    Route::prefix('calls')->controller(\App\Http\Controllers\Calls\CallController::class)->group(function () {
+        Route::get('channels', 'channels');
+        Route::get('ice-servers', 'iceServers');
+        Route::post('start', 'start');
+        Route::post('{call}/answer', 'answer');
+        Route::post('{call}/reject', 'reject');
+        Route::post('{call}/hangup', 'hangup');
+        Route::post('{call}/mute', 'mute');
+        Route::post('{call}/camera', 'camera');
+        Route::post('{call}/transfer', 'transfer');
+        Route::post('{call}/take', 'take');
+    });
+    Route::get('channels/{channel}/whatsapp-bob/calls', [\App\Http\Controllers\Calls\CallController::class, 'channelSettings']);
+    Route::put('channels/{channel}/whatsapp-bob/calls', [\App\Http\Controllers\Calls\CallController::class, 'channelSettingsSave']);
+
     Route::prefix('channels/{channel}/whatsapp-bob')->controller(\App\Http\Controllers\Channels\WhatsappBobController::class)->group(function () {
         Route::put('/', 'configure');
         Route::post('connect', 'connect');

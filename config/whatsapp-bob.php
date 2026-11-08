@@ -35,7 +35,7 @@ return [
     // Horas sem eventos para a sanitização diária considerar a instância "zumbi"
     'zombie_hours' => (int) env('WHATSAPP_BOB_ZOMBIE_HOURS', 6),
 
-    'events' => $csv((string) env('WHATSAPP_BOB_EVENTS', 'MESSAGE,SEND_MESSAGE,READ_RECEIPT,CONNECTION,QRCODE')),
+    'events' => $csv((string) env('WHATSAPP_BOB_EVENTS', 'MESSAGE,SEND_MESSAGE,READ_RECEIPT,CONNECTION,QRCODE,CALL')),
 
     // Repositório oficial: o botão Atualizar puxa o código mais novo daqui
     'repo' => (string) env('WHATSAPP_BOB_REPO', 'Edton180/API-Whatsapp-BOB-'),

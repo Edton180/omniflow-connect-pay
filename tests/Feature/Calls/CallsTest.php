@@ -1,0 +1,269 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace Tests\Feature\Calls;
+
+use App\Data\Schema;
+use App\Data\Store;
+use App\Models\User;
+use App\Services\Channels\ChannelCredentials;
+use App\Services\WhatsappBob\WhatsappBobProvisioner;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\EvolutionGo\EvolutionGoTestCase;
+
+/**
+ * Chamadas de voz e vídeo pelo navegador: a BOB é simulada (rotas /call/*) e os eventos chegam
+ * pelo webhook do canal, como na produção.
+ */
+class CallsTest extends EvolutionGoTestCase
+{
+    private string $tenantId;
+
+    private string $admin;
+
+    private string $ana;
+
+    private string $bruno;
+
+    private array $channel;
+
+    /** Pedidos às rotas /call/* da BOB simulada. */
+    private array $bobCalls = [];
+
+    private int $seq = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['evolution-go.enabled' => false, 'whatsapp-bob.enabled' => true, 'whatsapp-bob.url' => self::URL,
+            'whatsapp-bob.api_key' => self::KEY, 'whatsapp-bob.webhook_base_url' => '']);
+
+        // Rotas de chamadas da BOB (antes da API simulada da instância)
+        Http::fake(function ($request) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if (! str_starts_with($path, '/call/') && ! preg_match('#^/instance/[^/]+/webhook$#', $path)) {
+                return null;
+            }
+            $body = $request->data();
+            $this->bobCalls[] = [$path, $body];
+            if (($body['sdp'] ?? '') === 'quebrada') {
+                return Http::response(['error' => 'oferta SDP inválida', 'message' => 'oferta SDP inválida'], 400);
+            }
+
+            return match ($path) {
+                '/call/settings' => Http::response(['message' => 'success', 'data' => ['enabled' => (bool) ($body['enabled'] ?? true), 'active' => true, 'reconnected' => true]]),
+                '/call/ice-servers' => Http::response(['message' => 'success', 'data' => ['iceServers' => [['urls' => ['stun:stun.exemplo:3478']], ['urls' => ['turn:turn.exemplo:3478'], 'username' => '1:x', 'credential' => 'temp']]]]),
+                '/call/answer', '/call/transfer' => Http::response(['message' => 'success', 'data' => ['type' => 'answer', 'sdp' => "v=0\r\nresposta-bob", 'call' => ['callId' => $body['callId'], 'status' => 'connected']]]),
+                '/call/start' => Http::response(['message' => 'success', 'data' => ['type' => 'answer', 'sdp' => "v=0\r\nresposta-bob",
+                    'call' => ['callId' => 'OUT'.(++$this->seq), 'number' => $body['number'], 'fromMe' => true, 'isVideo' => $body['video'], 'status' => 'ringing', 'startedAt' => time()]]]),
+                default => Http::response(['message' => 'success', 'data' => ['ok' => true]]),
+            };
+        });
+        $this->fakeApi(loggedIn: true);
+
+        $this->tenantId = $this->tenant();
+        DB::table('tenants')->where('id', $this->tenantId)->update(['is_active' => true, 'subscription_status' => 'active', 'expiry_date' => now()->utc()->addDays(30)->format('Y-m-d H:i:s.u')]);
+        $this->admin = $this->user('adm@teste.dev', 'tenant_admin', 'Admin');
+        $this->ana = $this->user('ana@teste.dev', 'agent', 'Ana');
+        $this->bruno = $this->user('bruno@teste.dev', 'agent', 'Bruno');
+        app(WhatsappBobProvisioner::class)->run();
+        $this->channel = Store::system()->first('channels', ['type' => 'whatsapp_bob']);
+    }
+
+    private function user(string $email, string $role, string $name, ?string $tenant = null): string
+    {
+        $id = Schema::newId();
+        DB::table('users')->insert(['id' => $id, 'name' => $name, 'email' => $email, 'password' => Hash::make('senha12345'), 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('profiles')->insert(['id' => $id, 'tenant_id' => $tenant ?? $this->tenantId, 'full_name' => $name]);
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $id, 'tenant_id' => $tenant ?? $this->tenantId, 'role' => $role]);
+
+        return $id;
+    }
+
+    private function as(string $id): self
+    {
+        return $this->actingAs(User::find($id));
+    }
+
+    private function event(string $event, array $data): void
+    {
+        $creds = ChannelCredentials::get($this->channel);
+        $this->postJson('/api/webhooks/whatsapp-bob/'.$this->channel['id'].'/'.$creds['webhook_secret'], [
+            'event' => $event, 'instanceId' => $this->channel['config']['instance_id'], 'instanceToken' => $creds['instance_token'], 'data' => $data,
+        ])->assertOk();
+    }
+
+    private function enable(): void
+    {
+        $this->as($this->admin)->putJson('/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls', ['enabled' => true])->assertOk();
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+    }
+
+    private function ringing(string $id = 'CALL1', string $number = '5511988887777', bool $video = false): array
+    {
+        $this->event('CallRinging', ['callId' => $id, 'number' => $number, 'remoteJid' => $number.'@s.whatsapp.net', 'fromMe' => false, 'isVideo' => $video, 'status' => 'ringing', 'startedAt' => time()]);
+
+        return Store::system()->first('calls', ['external_call_id' => $id]);
+    }
+
+    public function test_so_administrador_liga_as_chamadas_e_o_webhook_passa_a_receber_call(): void
+    {
+        $this->as($this->ana)->putJson('/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls', ['enabled' => true])->assertForbidden();
+        $res = $this->as($this->admin)->putJson('/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls', ['enabled' => true])->assertOk();
+        $this->assertTrue($res->json('channel.config.calls_enabled'));
+        $this->assertArrayNotHasKey('credentials_encrypted', $res->json('channel'));
+
+        $hook = collect($this->bobCalls)->first(fn ($c) => str_ends_with($c[0], '/webhook'));
+        $this->assertContains('CALL', $hook[1]['subscribe']);
+        $this->assertStringContainsString('/api/webhooks/whatsapp-bob/'.$this->channel['id'].'/', $hook[1]['webhook']);
+        $this->assertSame(['enabled' => true], collect($this->bobCalls)->firstWhere(0, '/call/settings')[1]);
+
+        $this->as($this->ana)->getJson('/api/calls/channels')->assertOk()->assertJsonPath('channels.0.calls_enabled', true);
+        $ice = $this->as($this->ana)->getJson('/api/calls/ice-servers?channel_id='.$this->channel['id'])->assertOk();
+        $this->assertSame('temp', $ice->json('iceServers.1.credential'));
+    }
+
+    public function test_chamada_tocando_vira_registro_com_contato_e_tempo_real(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $this->assertSame('ringing', $call['status']);
+        $this->assertSame('inbound', $call['direction']);
+        $this->assertSame($this->tenantId, $call['tenant_id']);
+        $this->assertNotNull($call['contact_id']);
+        $this->assertSame('5511988887777', Store::system()->find('contacts', $call['contact_id'])['phone']);
+        $this->assertTrue(DB::table('realtime_events')->where('table_name', 'calls')->where('tenant_id', $this->tenantId)->exists());
+
+        // Evento repetido não duplica
+        $this->ringing();
+        $this->assertSame(1, DB::table('calls')->count());
+    }
+
+    public function test_primeiro_atendente_leva_e_o_segundo_recebe_409(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $res = $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0 oferta-ana'])->assertOk();
+        $this->assertSame("v=0\r\nresposta-bob", $res->json('sdp'));
+        $this->assertSame($this->ana, $res->json('call.user_id'));
+        $this->assertSame('connected', $res->json('call.status'));
+        $answer = collect($this->bobCalls)->firstWhere(0, '/call/answer');
+        $this->assertSame(['callId' => 'CALL1', 'sdp' => 'v=0 oferta-ana', 'agent' => 'Ana'], $answer[1]);
+
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0 oferta-bruno'])->assertStatus(409);
+        $this->assertCount(1, collect($this->bobCalls)->where(0, '/call/answer'));
+
+        // Só quem atendeu mexe no microfone; o outro atendente não
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/mute", ['muted' => true])->assertForbidden();
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/mute", ['muted' => true])->assertOk()->assertJsonPath('call.muted', true);
+    }
+
+    public function test_falha_ao_atender_libera_a_chamada_para_outro(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'quebrada'])->assertStatus(422);
+        $this->assertNull(DB::table('calls')->where('id', $call['id'])->value('user_id'));
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0 ok'])->assertOk();
+    }
+
+    public function test_chamada_encerrada_entra_na_conversa_com_duracao(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+        // Atendimento aberto do contato
+        $ticket = Store::system()->insert('tickets', ['tenant_id' => $this->tenantId, 'contact_id' => $call['contact_id'], 'channel_id' => $this->channel['id'],
+            'channel' => 'whatsapp_bob', 'status' => 'open', 'priority' => 'medium']);
+        $this->event('CallEnded', ['callId' => 'CALL1', 'status' => 'ended', 'reason' => 'hangup', 'durationSec' => 192, 'fromMe' => false]);
+
+        $call = Store::system()->find('calls', $call['id']);
+        $this->assertSame('ended', $call['status']);
+        $this->assertSame(192, $call['duration_seconds']);
+        $msg = DB::table('messages')->where('external_message_id', 'call:CALL1')->first();
+        $this->assertSame($ticket['id'], $msg->ticket_id);
+        $this->assertSame('📞 Chamada de voz recebida · 03:12 · Ana', $msg->content);
+        $this->assertSame($ticket['id'], $call['ticket_id']);
+
+        // Evento repetido não duplica a mensagem
+        $this->event('CallEnded', ['callId' => 'CALL1', 'status' => 'ended']);
+        $this->assertSame(1, DB::table('messages')->where('external_message_id', 'call:CALL1')->count());
+    }
+
+    public function test_chamada_perdida_abre_atendimento_para_retornar(): void
+    {
+        $this->enable();
+        $this->ringing('PERDIDA', '5521977776666', true);
+        $this->event('CallEnded', ['callId' => 'PERDIDA', 'status' => 'missed', 'reason' => 'timeout']);
+        $call = Store::system()->first('calls', ['external_call_id' => 'PERDIDA']);
+        $this->assertSame('missed', $call['status']);
+        $ticket = Store::system()->find('tickets', $call['ticket_id']);
+        $this->assertSame('open', $ticket['status']);
+        $this->assertSame('📹 Chamada de vídeo perdida', $ticket['last_message']);
+    }
+
+    public function test_recusada_automaticamente_fica_no_historico_sem_abrir_atendimento(): void
+    {
+        $this->enable();
+        $this->event('CallEnded', ['callId' => 'AUTO', 'number' => '5531966665555', 'fromMe' => false, 'status' => 'rejected', 'reason' => 'rejected']);
+        $call = Store::system()->first('calls', ['external_call_id' => 'AUTO']);
+        $this->assertSame('rejected', $call['status']);
+        $this->assertSame(0, DB::table('tickets')->count());
+    }
+
+    public function test_ligar_para_um_numero_exige_chamadas_ligadas(): void
+    {
+        $body = ['channel_id' => $this->channel['id'], 'phone' => '+55 (11) 98888-7777', 'video' => false, 'sdp' => 'v=0'];
+        $this->as($this->ana)->postJson('/api/calls/start', $body)->assertStatus(422);
+        $this->enable();
+        $res = $this->as($this->ana)->postJson('/api/calls/start', $body)->assertOk();
+        $this->assertSame('outbound', $res->json('call.direction'));
+        $this->assertSame($this->ana, $res->json('call.user_id'));
+        $this->assertSame('5511988887777', collect($this->bobCalls)->firstWhere(0, '/call/start')[1]['number']);
+        // O evento CallRinging da própria ligação não cria outra linha
+        $this->event('CallRinging', ['callId' => $res->json('call.external_call_id'), 'number' => '5511988887777', 'fromMe' => true, 'status' => 'ringing']);
+        $this->assertSame(1, DB::table('calls')->count());
+        $this->event('CallConnected', ['callId' => $res->json('call.external_call_id'), 'status' => 'connected', 'answeredAt' => time()]);
+        $this->assertSame('connected', DB::table('calls')->value('status'));
+    }
+
+    public function test_transferencia_para_outro_atendente(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/take", ['sdp' => 'v=0'])->assertForbidden();
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/transfer", ['user_id' => $this->bruno])->assertOk()->assertJsonPath('call.transfer_to', $this->bruno);
+        $res = $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/take", ['sdp' => 'v=0 bruno'])->assertOk();
+        $this->assertSame($this->bruno, $res->json('call.user_id'));
+        $this->assertNull($res->json('call.transfer_to'));
+        $this->assertSame('Bruno', collect($this->bobCalls)->firstWhere(0, '/call/transfer')[1]['agent']);
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/hangup")->assertForbidden();
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/hangup")->assertOk();
+    }
+
+    public function test_outra_empresa_nao_ve_nem_atende(): void
+    {
+        $this->enable();
+        $call = $this->ringing();
+        $outra = $this->tenant();
+        DB::table('tenants')->where('id', $outra)->update(['is_active' => true, 'subscription_status' => 'active', 'expiry_date' => now()->utc()->addDays(30)->format('Y-m-d H:i:s.u')]);
+        $estranho = $this->user('x@outra.dev', 'tenant_admin', 'Estranho', $outra);
+        $this->as($estranho)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertNotFound();
+        $this->as($estranho)->getJson('/api/calls/ice-servers?channel_id='.$this->channel['id'])->assertNotFound();
+        $rows = $this->as($estranho)->postJson('/api/data', ['table' => 'calls', 'op' => 'select', 'select' => 'id'])->assertOk();
+        $this->assertSame([], $rows->json('data'));
+        $mine = $this->as($this->ana)->postJson('/api/data', ['table' => 'calls', 'op' => 'select', 'select' => 'id,status'])->assertOk();
+        $this->assertCount(1, $mine->json('data'));
+
+        // Histórico da tela Chamadas: nome de quem atendeu vem junto
+        DB::table('calls')->where('id', $call['id'])->update(['user_id' => $this->ana]);
+        $hist = $this->as($this->ana)->postJson('/api/data', ['table' => 'calls', 'op' => 'select', 'select' => '*, user:profiles!calls_user_id_fkey(full_name)'])->assertOk();
+        $this->assertSame('Ana', $hist->json('data.0.user.full_name'));
+    }
+}

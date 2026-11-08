@@ -16,6 +16,7 @@ import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, Trash2, ArrowRight, UserCheck, FileText, Lock, Bot } from "lucide-react";
 import { AITakeoverButton } from "@/components/tickets/AITakeoverButton";
+import { CallButtons } from "@/components/calls/CallButtons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -527,6 +528,7 @@ export default function TicketDetail() {
                   userId={user.id}
                 />
               )}
+              <CallButtons channelId={ticket.channel_id} phone={ticket.contact?.phone} />
               <ChannelActions
                 channel={ticket.channel}
                 ticketId={ticket.id}

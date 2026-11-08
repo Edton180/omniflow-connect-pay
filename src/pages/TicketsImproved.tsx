@@ -22,6 +22,7 @@ import { QuickReplies } from "@/components/tickets/QuickReplies";
 import { TagsManager } from "@/components/contacts/TagsManager";
 import { useNotifications } from "@/hooks/useNotifications";
 import { TicketNotifications } from "@/components/tickets/TicketNotifications";
+import { CallButtons } from "@/components/calls/CallButtons";
 import { TicketPriorityIndicator } from "@/components/tickets/TicketPriorityIndicator";
 import { TicketTimer } from "@/components/tickets/TicketTimer";
 import { formatDistanceToNow } from "date-fns";
@@ -1033,6 +1034,7 @@ export default function TicketsImproved() {
                 </div>
                 <div className="flex items-center gap-2">
                   {getStatusBadge(selectedTicket.status)}
+                  <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} />
                   <Button
                     variant="outline"
                     size="sm"

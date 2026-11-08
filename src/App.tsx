@@ -74,9 +74,12 @@ import SuperAdminAIConfig from "./pages/SuperAdminAIConfig";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
 import SystemUpdate from "./pages/SystemUpdate";
 import Tasks from "./pages/Tasks";
+import Calls from "./pages/Calls";
 import HelpCenterAdmin from "./pages/HelpCenterAdmin";
 import PublicHelpCenter from "./pages/PublicHelpCenter";
 import { TaskReminders } from "@/hooks/useTaskReminders";
+import { CallsProvider } from "@/components/calls/CallsProvider";
+import { Softphone } from "@/components/calls/Softphone";
 import SuperAdminEvolutionGo from "./pages/SuperAdminEvolutionGo";
 import SuperAdminSystemHealth from "./pages/SuperAdminSystemHealth";
 import SuperAdminWhatsappBob from "./pages/SuperAdminWhatsappBob";
@@ -131,6 +134,8 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <CallsProvider>
+          <Softphone />
           <CommandPalette />
           <TaskReminders />
           <MaintenanceNotice />
@@ -208,6 +213,7 @@ const App = () => (
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
             <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
+            <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
@@ -223,6 +229,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           </ErrorBoundary>
+          </CallsProvider>
         </BrowserRouter>
       </TooltipProvider>
     </LanguageProvider>
