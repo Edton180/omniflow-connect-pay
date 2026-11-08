@@ -39,6 +39,7 @@ class FunctionsController extends Controller
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,
         'waba-costs' => Functions\WabaCosts::class,
+        'waba-flows' => Functions\WabaFlowsFunction::class,
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,

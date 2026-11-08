@@ -68,6 +68,7 @@ administradores da empresa e são registradas na **Auditoria** (`channel.*`).
   (`type: flow`, `flow.id`, `flow.cta`, `flow.screen`). A resposta do cliente chega como texto no atendimento
   (um campo por linha).
 - **Custos por número:** tela própria, veja [custos-whatsapp-oficial.md](custos-whatsapp-oficial.md).
+- **WhatsApp Flows (formulários):** veja [whatsapp-flows.md](whatsapp-flows.md).
   A criação de Flows dentro do OmniFlow fica para a próxima etapa.
 
 ## O que as APIs oferecem e fica de fora

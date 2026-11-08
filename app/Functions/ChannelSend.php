@@ -80,7 +80,7 @@ class ChannelSend extends ServerFunction
         if ($driver instanceof EmailDriver) {
             return $driver->sendEmail($channel, $contact, $text, $r->input('subject'), $mediaUrl ? [[$mediaUrl, $r->input('fileName')]] : []);
         }
-        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template', 'contact', 'pix'], true) || $r->filled('buttons') || $r->filled('listSections');
+        $rich = in_array($type, ['action', 'location', 'poll', 'interactive', 'template', 'contact', 'pix', 'flow'], true) || $r->filled('buttons') || $r->filled('listSections');
         if ($rich && method_exists($driver, 'sendRich')) {
             return $driver->sendRich($channel, $contact, $r->all());
         }
