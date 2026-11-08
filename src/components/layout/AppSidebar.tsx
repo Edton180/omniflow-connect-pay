@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home },
   { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare, section: "atendimento" },
+  { titleKey: "navigation.calls", href: "/calls", icon: PhoneCall, section: "atendimento" },
   { titleKey: "navigation.contacts", href: "/contacts", icon: Users, section: "atendimento" },
   { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento", roles: ["super_admin", "tenant_admin", "supervisor"] },
   { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento", roles: ["super_admin", "tenant_admin"] },

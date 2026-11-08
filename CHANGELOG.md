@@ -2,6 +2,26 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.15.0] - 2026-11-08
+
+### Adicionado
+- **Chamadas de voz e vídeo do WhatsApp pelo navegador** (canais da API WhatsApp BOB 2.4): a chamada recebida
+  toca para todos os atendentes da empresa, em qualquer tela, e o primeiro que atender leva (os outros recebem
+  "outro atendente já atendeu"). Durante a chamada: tempo, microfone, câmera, transferir para outro atendente
+  sem derrubar o contato, abrir o atendimento e desligar. A janela pode ser minimizada.
+- Botões de ligar (voz e vídeo) no topo do atendimento e a página **Chamadas**, com discador e histórico
+  (perdidas, encerradas, recusadas), em `/calls`.
+- Cada chamada vira uma linha na conversa do contato; uma chamada perdida sem atendimento aberto cria um.
+- Chave **Chamadas de voz e vídeo** na conexão do canal da BOB (administradores). Ligar inscreve o webhook do
+  canal nos eventos de chamada e reconecta o número na BOB com a mesma sessão.
+- Tabela `calls` (separada por empresa) com o registro das chamadas. O áudio e o vídeo **não são gravados**.
+- Textos das chamadas nos 26 idiomas do sistema.
+
+### Infraestrutura
+- `infra/whatsapp-bob`: porta UDP das chamadas (`WHATSAPP_BOB_WEBRTC_PORT`, 40000), IP público
+  (`WHATSAPP_BOB_PUBLIC_IP`, preenchido pelo instalador) e STUN/TURN opcionais. A senha TURN entregue ao
+  navegador é temporária; o segredo fica no servidor.
+
 ## [12.14.1] - 2026-11-08
 
 ### Alterado

@@ -33,6 +33,9 @@ empresas no mesmo servidor (multiempresa).
 - Envio e recebimento de texto, imagem, áudio, vídeo e documentos; modelos de mensagem do WhatsApp (WABA e
   Twilio); disparos em massa enviados pelo servidor, com agendamento, intervalo entre mensagens,
   pausa e cancelamento; mensagens agendadas para um contato.
+- **Chamadas de voz e vídeo do WhatsApp pelo navegador** (canais da API WhatsApp BOB): toca para todos os
+  atendentes, o primeiro que atender leva, com microfone, câmera, transferência entre atendentes e histórico.
+  O áudio e o vídeo não são gravados.
 - Avaliação do atendimento (CSAT), ranking de atendentes e mensagens automáticas por horário e evento.
 - Chat interno entre a equipe e central de suporte com o administrador do sistema.
 
@@ -94,6 +97,8 @@ Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manua
 | ![Empresas](docs/screenshots/barra-lateral/todas-empresas.png) | ![Pagamentos](docs/screenshots/barra-lateral/pagamentos.png) |
 | ![Evolution Go](docs/screenshots/barra-lateral/evolution-go.png) | ![Domínios e SSL](docs/screenshots/barra-lateral/dominios-e-ssl.png) |
 | ![API WhatsApp BOB](docs/screenshots/barra-lateral/whatsapp-bob.png) | ![Conectar pela API WhatsApp BOB](docs/screenshots/barra-lateral/whatsapp-bob-conectar.png) |
+| ![Chamada de vídeo tocando para os atendentes](docs/screenshots/barra-lateral/chamada-tocando.png) | ![Chamada em andamento no navegador](docs/screenshots/barra-lateral/chamada-em-andamento.png) |
+| ![Histórico de chamadas](docs/screenshots/barra-lateral/chamadas.png) | ![Ligar as chamadas no canal da BOB](docs/screenshots/barra-lateral/whatsapp-bob-chamadas.png) |
 | ![Marca branca](docs/screenshots/barra-lateral/marca-branca.png) | ![Backup](docs/screenshots/barra-lateral/backup-restore.png) |
 | ![Login](docs/screenshots/01-login.png) | ![Página inicial](docs/screenshots/02-pagina-inicial.png) |
 

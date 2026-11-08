@@ -77,6 +77,53 @@ continuam conectados ([detalhes](https://github.com/Edton180/API-Whatsapp-BOB-/b
 O OmniFlow continua usando as rotas nativas da BOB, que não mudaram (as 30 que ele chama foram conferidas na
 2.3.0). A lista completa de rotas fica em `http://SEU-SERVIDOR:4100/swagger/index.html`.
 
+## Chamadas de voz e vídeo (BOB 2.4)
+
+Os atendentes atendem e fazem ligações de voz e vídeo do WhatsApp pelo navegador, sem celular na mão.
+
+- **Ligar**: Canais › API WhatsApp BOB › **Conectar** › **Chamadas de voz e vídeo** (só administradores). A BOB
+  reconecta o número com a mesma sessão, sem ler o QR Code de novo, e o webhook do canal passa a receber os
+  eventos de chamada.
+- **Tocar para todos**: a chamada recebida toca no navegador de todos os atendentes da empresa (aviso na tela e
+  toque). O primeiro que clicar em **Atender** leva; os outros veem a chamada sumir.
+- **Durante a chamada**: tempo, microfone, câmera (numa chamada de voz, pede ao contato para passar a vídeo),
+  **Transferir** para outro atendente (ele aceita no navegador dele, sem derrubar o contato) e **Desligar**.
+  A janela fica aberta em qualquer tela do sistema e pode ser minimizada.
+- **Ligar para o contato**: botões de voz e vídeo no topo do atendimento, ou a página **Chamadas** (discador e
+  histórico com perdidas, atendidas e recusadas).
+- **Na conversa**: cada chamada vira uma linha no atendimento ("📞 Chamada de voz recebida · 03:12 · Ana").
+  Uma chamada perdida sem atendimento aberto cria um, para a equipe retornar.
+
+| | |
+|---|---|
+| ![Chamada tocando para os atendentes](../screenshots/barra-lateral/chamada-tocando.png) | ![Chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png) |
+| ![A chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png) | ![Histórico de chamadas](../screenshots/barra-lateral/chamadas.png) |
+| ![Ligar as chamadas no canal](../screenshots/barra-lateral/whatsapp-bob-chamadas.png) | |
+
+Nos prints, os eventos de chamada entraram pelo webhook real do canal e a BOB 2.4.0 estava rodando; como este
+ambiente não alcança o WhatsApp, o vídeo é a câmera de teste do navegador e o lado do contato foi um segundo
+navegador local.
+
+O áudio e o vídeo passam pela BOB em tempo real e **não são gravados**. O OmniFlow guarda só o registro (número,
+voz ou vídeo, quem atendeu, horários e duração) na tabela `calls`, separado por empresa.
+
+### Rede
+
+O navegador fala com a BOB por UDP. No `infra/whatsapp-bob/.env`:
+
+| Variável | Padrão | Para que serve |
+|---|---|---|
+| `WHATSAPP_BOB_WEBRTC_PORT` | `40000` | Porta UDP das chamadas. Libere no firewall (`sudo ufw allow 40000/udp`) |
+| `WHATSAPP_BOB_PUBLIC_IP` | o instalador preenche | IP público do servidor, entregue ao navegador |
+| `WHATSAPP_BOB_ICE_SERVERS` | `stun:stun.l.google.com:19302` | STUN e TURN, separados por vírgula |
+| `WHATSAPP_BOB_TURN_SECRET` | vazio | Segredo do coturn (`use-auth-secret`), para atendentes em redes que bloqueiam UDP |
+| `WHATSAPP_BOB_TURN_TTL` | `600` | Validade, em segundos, da senha TURN temporária |
+
+O segredo do TURN e a chave da BOB nunca chegam ao navegador: o OmniFlow pede à BOB uma senha TURN temporária
+para cada atendente. Os navegadores só liberam microfone e câmera em **HTTPS**.
+
+Detalhes do lado da BOB: [docs/chamadas.md](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/chamadas.md).
+
 ## Comandos
 
 | Ação | Comando |

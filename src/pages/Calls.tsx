@@ -1,0 +1,150 @@
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ *
+ * Chamadas: discador do softphone, chamadas em andamento e histórico de voz e vídeo do
+ * WhatsApp (canais da API WhatsApp BOB). Só o registro fica salvo; áudio e vídeo não são gravados.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { PhoneCall, Phone, Video, PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, MessageSquare } from "lucide-react";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuth } from "@/hooks/useAuth";
+import { useLanguage } from "@/hooks/useLanguage";
+import { db } from "@/lib/db";
+import { formatDuration } from "@/lib/callsRtc";
+import { callTime, useCalls, type CallRow } from "@/components/calls/CallsProvider";
+
+const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+  ringing: "secondary", connected: "default", ended: "outline", missed: "destructive", rejected: "secondary", failed: "destructive",
+};
+
+export default function Calls() {
+  const { effectiveTenantId } = useAuth();
+  const { t, language } = useLanguage();
+  const calls = useCalls();
+  const tr = (key: string) => t(`calls.${key}`);
+  const [channelId, setChannelId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [status, setStatus] = useState("all");
+  const [rows, setRows] = useState<(CallRow & { duration_seconds?: number; user?: { full_name: string | null } | null })[]>([]);
+  const [loading, setLoading] = useState(true);
+  const callChannels = (calls?.channels || []).filter((c) => c.calls_enabled);
+
+  useEffect(() => {
+    if (!channelId && callChannels[0]) setChannelId(callChannels[0].id);
+  }, [channelId, callChannels]);
+
+  const load = useCallback(async () => {
+    if (!effectiveTenantId) return;
+    setLoading(true);
+    let q = db.from("calls").select("*, user:profiles!calls_user_id_fkey(full_name)").eq("tenant_id", effectiveTenantId);
+    if (status !== "all") q = q.eq("status", status);
+    const { data } = await q.order("started_at", { ascending: false }).limit(100);
+    setRows((data as typeof rows) || []);
+    setLoading(false);
+  }, [effectiveTenantId, status]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Atualiza o histórico quando uma chamada da empresa muda (tocando, atendida, encerrada)
+  useEffect(() => {
+    if (!effectiveTenantId) return;
+    const channel = db.channel(`calls-history-${effectiveTenantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "calls", filter: `tenant_id=eq.${effectiveTenantId}` }, () => load())
+      .subscribe();
+    return () => {
+      db.removeChannel(channel);
+    };
+  }, [effectiveTenantId, load]);
+
+  const fmt = (v: string | null) => (v ? new Date(callTime(v)).toLocaleString(language.code) : "");
+  const digits = phone.replace(/\D/g, "");
+  const canDial = !!calls && !!channelId && digits.length >= 8 && !calls.active && !calls.busy;
+
+  return (
+    <AppLayout>
+      <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold"><PhoneCall className="h-6 w-6" />{tr("pageTitle")}</h1>
+          <p className="text-sm text-muted-foreground">{tr("pageDesc")}</p>
+        </div>
+
+        <Card>
+          <CardHeader><CardTitle className="text-base">{tr("dial")}</CardTitle></CardHeader>
+          <CardContent>
+            {callChannels.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{tr("noChannels")}</p>
+            ) : (
+              <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (canDial) calls!.start(channelId, digits, false); }}>
+                <div className="min-w-[180px] flex-1 space-y-1">
+                  <Label>{tr("channel")}</Label>
+                  <Select value={channelId} onValueChange={setChannelId}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{callChannels.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-[180px] flex-1 space-y-1">
+                  <Label htmlFor="call-phone">{tr("number")}</Label>
+                  <Input id="call-phone" inputMode="tel" placeholder="5511999998888" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                <Button type="submit" disabled={!canDial}><Phone className="mr-1 h-4 w-4" />{tr("voiceCall")}</Button>
+                <Button type="button" variant="outline" disabled={!canDial} onClick={() => calls!.start(channelId, digits, true)}><Video className="mr-1 h-4 w-4" />{tr("videoCall")}</Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+            <CardTitle className="text-base">{tr("history")}</CardTitle>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="w-48" aria-label={tr("filter")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {["all", "missed", "ended", "rejected", "connected", "ringing"].map((s) => <SelectItem key={s} value={s}>{tr(`status.${s}`)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+            ) : rows.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">{tr("empty")}</p>
+            ) : (
+              <ul className="divide-y" data-testid="calls-history">
+                {rows.map((c) => {
+                  const Icon = c.status === "missed" ? PhoneMissed : c.direction === "outbound" ? PhoneOutgoing : PhoneIncoming;
+                  return (
+                    <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
+                      <Icon className={`h-5 w-5 ${c.status === "missed" ? "text-destructive" : "text-muted-foreground"}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{c.contact_name || `+${c.phone}`} {c.is_video ? <Video className="ml-1 inline h-3.5 w-3.5 text-muted-foreground" /> : null}</p>
+                        <p className="text-xs text-muted-foreground">
+                          +{c.phone} · {fmt(c.started_at)}{c.user?.full_name ? ` · ${c.user.full_name}` : ""}
+                        </p>
+                      </div>
+                      {!!c.duration_seconds && <span className="text-sm tabular-nums text-muted-foreground">{formatDuration(c.duration_seconds)}</span>}
+                      <Badge variant={STATUS_VARIANT[c.status] || "outline"}>{tr(`status.${c.status}`)}</Badge>
+                      {c.ticket_id && (
+                        <Button asChild size="icon" variant="ghost" aria-label={tr("openTicket")} title={tr("openTicket")}>
+                          <Link to={`/tickets/${c.ticket_id}`}><MessageSquare className="h-4 w-4" /></Link>
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </AppLayout>
+  );
+}

@@ -45,6 +45,7 @@ export const PATH_FEATURE: Record<string, ModuleKey> = {
   "/webhook-config": "n8n",
   "/contacts": "contacts",
   "/view-tickets": "tickets",
+  "/calls": "tickets",
   "/tickets": "tickets",
   "/tickets-improved": "tickets",
   "/ticket-kanban": "tickets",

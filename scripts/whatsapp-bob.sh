@@ -66,6 +66,14 @@ prepare_env() {
   chmod 600 "$BOB_ENV"
   [[ -n "$(env_get "$BOB_ENV" GLOBAL_API_KEY)" ]] || env_set "$BOB_ENV" GLOBAL_API_KEY "$(random_secret 32)"
   [[ -n "$(env_get "$BOB_ENV" POSTGRES_PASSWORD)" ]] || env_set "$BOB_ENV" POSTGRES_PASSWORD "$(random_secret 24)"
+  # IP público para as chamadas de voz e vídeo (WebRTC); no computador local fica vazio
+  if [[ -z "$(env_get "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP)" && "$(uname -s)" == "Linux" && "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" != "1" ]]; then
+    local ip; ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null | grep -E '^[0-9.]+$' || true)"
+    if [[ -n "$ip" ]]; then
+      env_set "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP "$ip"
+      ok "IP público para as chamadas: $ip (libere a porta $(env_get "$BOB_ENV" WHATSAPP_BOB_WEBRTC_PORT | grep . || echo 40000)/udp no firewall)"
+    fi
+  fi
   if [[ "$(uname -s)" != "Linux" || "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" == "1" ]]; then
     # Computador (Docker Desktop): volumes do Docker em vez de pastas
     env_set "$BOB_ENV" WHATSAPP_BOB_VOLUME_SESSOES whatsapp-bob-sessoes

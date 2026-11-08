@@ -45,7 +45,7 @@ class Hooks
     private const AUDIT_NOISE = ['updated_at', 'last_message', 'last_message_at', 'unread_count', 'last_activity_at', 'last_seen_at', 'last_sign_in_at', 'last_synced_at', 'last_sent_at', 'last_status', 'last_error'];
 
     /** Tabelas que as telas acompanham em tempo real. */
-    private const REALTIME = ['tickets', 'messages', 'user_presence', 'typing_indicators', 'internal_messages', 'channels'];
+    private const REALTIME = ['tickets', 'messages', 'user_presence', 'typing_indicators', 'internal_messages', 'channels', 'calls'];
 
     /** Desliga os efeitos colaterais (usado em importações e testes). */
     private static bool $muted = false;

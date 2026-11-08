@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, KeyRound, Loader2, LogOut, PlugZap, QrCode, RefreshCw, Send, Smartphone, Trash2, Unplug, Webhook } from "lucide-react";
 import { connectionLabel, engineFor, type EvolutionGoChannel } from "./evolutionGo";
+import { ChannelCallsSwitch } from "@/components/calls/ChannelCallsSwitch";
 
 type Props = {
   channelId: string | null;
@@ -222,6 +223,9 @@ export const EvolutionGoConnectDialog = ({ channelId, channelName, channelType, 
             <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
               <CheckCircle2 className="h-5 w-5" /> Número conectado. As mensagens já chegam em Atendimentos.
             </div>
+            {channelType === "whatsapp_bob" && channelId && (
+              <ChannelCallsSwitch key={String(!!channel?.config?.calls_enabled)} channelId={channelId} enabled={!!channel?.config?.calls_enabled} onChanged={onChanged} />
+            )}
             <div className="space-y-2">
               <Label>Testar envio</Label>
               <div className="flex gap-2">
