@@ -303,6 +303,7 @@ export const ptBR = {
     scheduledMessages: 'Mensagens agendadas',
     whatsappCosts: 'Custos do WhatsApp',
     whatsappFlows: 'WhatsApp Flows',
+    aiAgents: 'Agentes de IA',
     apiTokens: 'API e tokens',
     templates: 'Templates WhatsApp',
     evaluations: 'Avaliações',

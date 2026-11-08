@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.14.0] - 2026-11-08
+
+### Adicionado
+- **Agentes de IA** (Chatbot › Agentes de IA): conversam com o cliente em qualquer canal usando o histórico do
+  atendimento e a base de conhecimento, com instruções, modelo, canais, fila de passagem e limite de respostas
+  por agente. Chat de teste na própria tela. Passam para um atendente quando o cliente pede, quando não sabem
+  responder, no limite de respostas ou se a IA falhar.
+- Menu do canal: a opção "Encaminhar para o chatbot" escolhe qual agente de IA atende.
+- **Chaves de IA do sistema** (Super admin › IA global › Chaves do sistema): empresas sem chave própria usam as
+  chaves do sistema, com limite mensal de respostas (padrão e por empresa) e tabela de uso.
+- Uso da IA registrado por empresa. Guia em `docs/ia/agentes-e-ia-global.md`.
+
+### Corrigido
+- O robô de IA não responde mais atendimentos que o menu já mandou para um atendente ou fila.
+- O campo "Prompt do assistente" das opções do menu não era usado; foi trocado pela escolha do agente.
+
 ## [12.13.0] - 2026-11-08
 
 ### Adicionado

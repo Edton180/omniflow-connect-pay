@@ -58,6 +58,7 @@ import WebhookConfig from "./pages/WebhookConfig";
 import WhatsAppTemplates from "./pages/WhatsAppTemplates";
 import WhatsAppCosts from "./pages/WhatsAppCosts";
 import WhatsAppFlows from "./pages/WhatsAppFlows";
+import AiAgents from "./pages/AiAgents";
 import N8NIntegration from "./pages/N8NIntegration";
 import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
@@ -200,6 +201,7 @@ const App = () => (
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
+            <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
             <Route path="/export-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ExportReports /></AuthGuard>} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />

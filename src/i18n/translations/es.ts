@@ -288,6 +288,7 @@ export const es = {
     scheduledMessages: 'Mensajes programados',
     whatsappCosts: 'Costos de WhatsApp',
     whatsappFlows: 'WhatsApp Flows',
+    aiAgents: 'Agentes de IA',
     apiTokens: 'API y tokens',
     templates: 'Plantillas WhatsApp',
     evaluations: 'Evaluaciones',
