@@ -89,6 +89,11 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
   const [queues, setQueues] = useState<any[]>([]);
   const [agents, setAgents] = useState<{ id: string; full_name: string | null }[]>([]);
   const [channelTenantId, setChannelTenantId] = useState<string | null>(null);
+  const [aiAgents, setAiAgents] = useState<{ id: string; name: string; is_active: boolean }[]>([]);
+  useEffect(() => {
+    if (!channelTenantId) return;
+    db.functions.invoke("ai-agents", { body: { action: "list", tenant_id: channelTenantId } }).then(({ data }) => setAiAgents(data?.agents ?? []));
+  }, [channelTenantId]);
   const flows = useWabaFlows(channelTenantId, channelId, menuItems.some((it) => it.action_type === "send_flow"));
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; type: string; id: string }>({
     open: false,
@@ -123,7 +128,7 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
     if (actionType === "create_task") return { title: "Retornar contato de {name}", due_hours: 24, priority: "medium", message: "" };
     if (actionType === "call_webhook") return { url: "", token: "", message: "" };
     if (actionType === "send_flow") return { flow_id: "", message: "" };
-    if (["assistant_gpt", "assistant_gemini", "assistant_grok"].includes(actionType)) return { prompt: "" };
+    if (["forward_to_bot", "assistant_gpt", "assistant_gemini", "assistant_grok"].includes(actionType)) return { agent_id: null, message: "" };
     return {};
   };
 
@@ -719,18 +724,6 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                       </div>
                     )}
 
-                    {(item.action_type === "assistant_gpt" || item.action_type === "assistant_gemini" || item.action_type === "assistant_grok") && (
-                      <div className="space-y-2">
-                        <Label>Prompt do Assistente</Label>
-                        <Textarea
-                          value={item.target_data?.prompt || ""}
-                          onChange={(e) => patchData(item, "prompt", e.target.value)}
-                          onBlur={() => saveData(item.id)}
-                          placeholder="Digite o prompt para o assistente virtual"
-                        />
-                      </div>
-                    )}
-
                     {item.action_type === "send_message" && (
                       <div className="space-y-2">
                         <Label>Mensagem</Label>
@@ -997,6 +990,34 @@ export function MenuBuilder({ channelId }: { channelId: string }) {
                         />
                         <p className="text-xs text-muted-foreground">
                           O sistema envia por POST os dados do contato, do ticket e da opção escolhida. Se a resposta for JSON com o campo "reply", esse texto é enviado ao cliente.
+                        </p>
+                      </div>
+                    )}
+
+                    {["forward_to_bot", "assistant_gpt", "assistant_gemini", "assistant_grok"].includes(item.action_type) && (
+                      <div className="space-y-2">
+                        <Label>Agente de IA</Label>
+                        <Select
+                          value={item.target_data?.agent_id || "auto"}
+                          onValueChange={(v) => updateMenuItem(item.id, { target_data: { ...(item.target_data || {}), agent_id: v === "auto" ? null : v } })}
+                        >
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="auto">Agente do canal</SelectItem>
+                            {aiAgents.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>{a.name}{a.is_active ? "" : " (desativado)"}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Label>Mensagem ao encaminhar (opcional)</Label>
+                        <Input
+                          value={item.target_data?.message || ""}
+                          onChange={(e) => patchData(item, "message", e.target.value)}
+                          onBlur={() => saveData(item.id)}
+                          placeholder="ex.: Pode perguntar, estou aqui para ajudar."
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Depois desta opção, o agente de IA responde o cliente. Crie os agentes em Chatbot › Agentes de IA.
                         </p>
                       </div>
                     )}

@@ -75,6 +75,8 @@ class FunctionsController extends Controller
         'ai-suggestions' => Functions\AiFunctions::class,
         'ai-chatbot' => Functions\AiFunctions::class,
         'ai-stats' => Functions\AiFunctions::class,
+        'ai-agents' => Functions\AiAgentsFunction::class,
+        'ai-shared' => Functions\AiAgentsFunction::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
 
         // Pagamentos

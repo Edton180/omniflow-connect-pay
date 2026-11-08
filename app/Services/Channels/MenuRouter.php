@@ -287,7 +287,8 @@ class MenuRouter
                     'assistant_gemini' => '✨ Assistente acionado. Pode perguntar.',
                     'assistant_grok' => '🚀 Assistente acionado. Pode perguntar.',
                 ][$action];
-                $this->saveMeta($ticket['id'], ['routed_to' => $action, 'conversation_state' => $action]);
+                // Agente de IA escolhido na opção (Chatbot › Agentes de IA); sem escolha, vale o agente do canal
+                $this->saveMeta($ticket['id'], ['routed_to' => $action, 'routed_target_id' => self::text($data['agent_id'] ?? '') ?: null, 'conversation_state' => $action]);
                 $reply(self::text($data['message'] ?? '') ?: $fallback);
 
                 return true;

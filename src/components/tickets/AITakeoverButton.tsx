@@ -92,6 +92,7 @@ export function AITakeoverButton({ ticketId, tenantId, userId, onTakeoverChange 
           .from("ticket_ai_sessions")
           .update({
             is_ai_active: true,
+            ai_replies: 0,
             returned_to_ai_at: new Date().toISOString()
           })
           .eq("id", aiSession.id);

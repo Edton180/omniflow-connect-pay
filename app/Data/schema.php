@@ -1179,6 +1179,8 @@ return [
             'taken_over_at' => 'datetime',
             'returned_to_ai_at' => 'datetime',
             'reason' => 'string',
+            'agent_id' => 'uuid',
+            'ai_replies' => 'int',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],
