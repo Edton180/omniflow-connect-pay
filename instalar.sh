@@ -50,7 +50,14 @@
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
 #   --atualizar              Atualiza pelo último código do GitHub, sem perguntas (volta
 #                            sozinho para o código anterior se algo falhar).
-#   --diagnostico            Confere site, banco, fila, agendador, Evolution Go e HTTPS.
+#   --diagnostico            Confere tudo e marca cada item APROVADO, ALERTA, FALHA ou REQUER
+#                            INTERVENÇÃO, com a causa provável e a correção segura.
+#     --relatorio [ARQUIVO]  (com --diagnostico) grava um relatório para compartilhar, sem senhas.
+#   --desinstalar            Menu de desinstalação (1 contêineres · 2 imagens · 3 arquivos ·
+#                            4 dados · 5 completa). Sem perguntas: --nivel N -y. --simular só mostra.
+#                            Apagar dados exige digitar APAGAR DADOS (ou --confirmar-apagar-dados).
+#   --tempo-limite SEG       Espera máxima pela aplicação ficar pronta (padrão 600). (OMNIFLOW_TEMPO_LIMITE)
+#   --tentativas N           Novas tentativas ao subir cada serviço (padrão 2).    (OMNIFLOW_TENTATIVAS)
 #   -y, --sim                Não pergunta nada (usa padrões e gera senhas).
 #   -h, --ajuda              Mostra esta ajuda.
 #
@@ -65,7 +72,7 @@ DESTINO="${DESTINO:-/opt/omniflow}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
 ARGS_ORIGINAIS=("$@")
 
-ajuda() { sed -n '2,53p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0; }
+ajuda() { sed -n '2,65p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0; }
 
 # -----------------------------------------------------------------------------
 # Leitura do teclado: funciona também com "curl ... | sudo bash" (lê de /dev/tty)
