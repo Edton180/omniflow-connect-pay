@@ -21,7 +21,7 @@ class EnsureAccountActive
     {
         $user = $request->user();
         // As rotas de login tratam a conta desativada por conta própria
-        if ($user && ! $user->is_active && ! $request->is('api/auth/*')) {
+        if ($user && $user->is_active === false && ! $request->is('api/auth/*')) {
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
