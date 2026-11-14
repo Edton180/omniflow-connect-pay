@@ -98,7 +98,7 @@ imagens_omniflow() {
   [[ "$TEM_DOCKER" == "1" ]] || return 0
   docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^omniflow/(app|evolution-go|whatsapp-bob):' || true
   # a imagem pública da Evolution Go sai só se nenhum contêiner (de qualquer projeto) a usa
-  docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^evoapicloud/evolution-go:' | while IFS= read -r img; do
+  docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^evoapicloud/evolution-go:' || true; } | while IFS= read -r img; do
     [[ -n "$(docker ps -aq --filter "ancestor=${img}" 2>/dev/null)" ]] || echo "$img"
   done
 }
