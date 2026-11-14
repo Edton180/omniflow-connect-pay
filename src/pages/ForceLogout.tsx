@@ -8,21 +8,17 @@ const ForceLogout = () => {
 
   useEffect(() => {
     const logout = async () => {
-      console.log('🔴 Force logout initiated...');
       
       try {
         // Encerra a sessão no servidor
         await db.auth.signOut();
-        console.log('✅ Sessão encerrada');
       } catch (error) {
-        console.log('⚠️ Erro ao encerrar a sessão (normal se já não havia sessão):', error);
       }
       
       try {
         // Limpar todo o armazenamento local
         localStorage.clear();
         sessionStorage.clear();
-        console.log('✅ Storage cleared');
         
         // Limpar cookies
         document.cookie.split(";").forEach((c) => {
@@ -30,13 +26,11 @@ const ForceLogout = () => {
             .replace(/^ +/, "")
             .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
         });
-        console.log('✅ Cookies cleared');
         
         // Limpar cache do service worker se existir
         if ('caches' in window) {
           const cacheNames = await caches.keys();
           await Promise.all(cacheNames.map(cacheName => caches.delete(cacheName)));
-          console.log('✅ Cache cleared');
         }
         
       } catch (error) {
@@ -44,7 +38,6 @@ const ForceLogout = () => {
       }
       
       setStatus('done');
-      console.log('✅ Logout complete, ready to redirect');
     };
     
     logout();

@@ -43,7 +43,6 @@ export function useNotifications() {
             filter: `tenant_id=eq.${tenantId}`,
           },
           (payload) => {
-            console.log("New ticket notification:", payload);
 
             // Show toast notification
             toast({
@@ -65,7 +64,7 @@ export function useNotifications() {
 
             // Play notification sound
             const audio = new Audio("/notification.mp3");
-            audio.play().catch((e) => console.log("Audio play failed:", e));
+            audio.play().catch(() => undefined);
           }
         )
         .subscribe();
@@ -84,7 +83,6 @@ export function useNotifications() {
           (payload) => {
             // Only notify if assigned_to actually changed to current user
             if (payload.old.assigned_to !== payload.new.assigned_to) {
-              console.log("Ticket assigned:", payload);
 
               toast({
                 title: "Ticket Atribuído!",

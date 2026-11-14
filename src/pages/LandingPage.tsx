@@ -273,7 +273,6 @@ const Index = () => {
 
       // If no data found, use default settings
       if (!data) {
-        console.log('No landing page settings found, using defaults');
         setSettings(defaultSettings);
         return;
       }

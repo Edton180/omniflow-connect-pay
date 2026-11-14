@@ -34,7 +34,6 @@ export const TenantUsersList = ({ tenantId, tenantName }: TenantUsersListProps) 
   const fetchTenantUsers = async () => {
     setLoading(true);
     try {
-      console.log('🔍 Buscando usuários do tenant:', tenantId);
       
       // Buscar usuários via RPC function
       const { data: usersData, error: usersError } = await db
@@ -70,7 +69,6 @@ export const TenantUsersList = ({ tenantId, tenantName }: TenantUsersListProps) 
         })
       );
 
-      console.log('✅ Usuários do tenant carregados:', usersWithRoles.length);
       setUsers(usersWithRoles);
     } catch (error: any) {
       console.error('❌ Erro ao buscar usuários do tenant:', error);
