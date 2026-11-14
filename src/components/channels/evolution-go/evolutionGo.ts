@@ -56,6 +56,7 @@ const makeEngine = (kind: EngineKind) => {
     // painel do super admin
     server: <T = EvolutionGoServerInfo>() => api<T>(`/${kind}/server`),
     provision: () => api<{ status: string; message: string }>(`/${kind}/provision`, { method: "POST" }),
+    apiKey: () => api<{ api_key: string | null; command: string }>(`/${kind}/api-key`),
     registerLicense: () => api<{ status: string; register_url: string | null }>(`/${kind}/license/register`, { method: "POST" }),
   };
 };

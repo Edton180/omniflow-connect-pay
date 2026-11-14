@@ -11,7 +11,8 @@ próprio, e roda ao lado da Evolution Go sem mexer nos números que já estão c
 
 ## Instalar
 
-No servidor (VPS ou instalação Docker), na pasta do OmniFlow:
+Desde a 12.15.1 o `instalar.sh` já instala a BOB junto com o OmniFlow (use `--sem-bob` para pular). Para instalar
+depois, no servidor (VPS ou instalação Docker), na pasta do OmniFlow:
 
 ```bash
 sudo bash scripts/whatsapp-bob.sh instalar
@@ -22,7 +23,13 @@ O script:
 1. cria `infra/whatsapp-bob/.env` com chave e senha aleatórias;
 2. compila a BOB direto do repositório oficial dela (último commit do ramo `main`), com cache de compilação;
 3. sobe a API na porta `4100` (só no `127.0.0.1`) e o PostgreSQL dela, com dados em `/var/lib/omniflow/whatsapp-bob`;
-4. grava no `.env` do OmniFlow `WHATSAPP_BOB_ENABLED`, `WHATSAPP_BOB_URL` e `WHATSAPP_BOB_API_KEY`.
+4. grava no `.env` do OmniFlow `WHATSAPP_BOB_ENABLED`, `WHATSAPP_BOB_URL` e `WHATSAPP_BOB_API_KEY` e, no Docker,
+   recria os contêineres do OmniFlow para lerem a configuração nova;
+5. mostra a **chave de acesso** (`GLOBAL_API_KEY`) para entrar no painel da BOB.
+
+A chave aparece de novo a qualquer momento com `sudo bash scripts/whatsapp-bob.sh chave`, e no OmniFlow em
+**Super Admin › API WhatsApp BOB** (só o super admin vê, com botões de mostrar e copiar). Se o painel mostrar a
+BOB "Fora do ar" depois de instalar, rode `sudo bash scripts/whatsapp-bob.sh ligar`.
 
 Depois, crie o canal em **Canais › Novo canal › WhatsApp (API WhatsApp BOB)** e leia o QR Code ou use o código
 de pareamento. Não há licença para ativar.
@@ -31,7 +38,7 @@ de pareamento. Não há licença para ativar.
 
 A BOB tem painel próprio em `http://SEU-SERVIDOR:4100/painel/` (ou no endereço público em
 `WHATSAPP_BOB_PUBLIC_URL`). Em **Sistema › API WhatsApp BOB**, o botão **Abrir painel da BOB** leva até ele.
-Entre com a `GLOBAL_API_KEY` de `infra/whatsapp-bob/.env`. Lá ficam as instâncias, o QR Code, os webhooks, as
+Entre com a chave de acesso (`GLOBAL_API_KEY`), mostrada nessa tela e no fim da instalação. Lá ficam as instâncias, o QR Code, os webhooks, as
 integrações (Chatwoot, Typebot, N8N), o registro de cada número e os eventos ao vivo.
 
 Hospedagem compartilhada (cPanel) não roda Docker. Nela, escolha **Meu servidor da API WhatsApp BOB** ao criar o
@@ -119,7 +126,7 @@ O navegador fala com a BOB por UDP. No `infra/whatsapp-bob/.env`:
 | `WHATSAPP_BOB_TURN_SECRET` | vazio | Segredo do coturn (`use-auth-secret`), para atendentes em redes que bloqueiam UDP |
 | `WHATSAPP_BOB_TURN_TTL` | `600` | Validade, em segundos, da senha TURN temporária |
 
-O segredo do TURN e a chave da BOB nunca chegam ao navegador: o OmniFlow pede à BOB uma senha TURN temporária
+O segredo do TURN e a chave da BOB nunca chegam ao navegador dos atendentes: o OmniFlow pede à BOB uma senha TURN temporária
 para cada atendente. Os navegadores só liberam microfone e câmera em **HTTPS**.
 
 Detalhes do lado da BOB: [docs/chamadas.md](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/chamadas.md).
@@ -128,7 +135,9 @@ Detalhes do lado da BOB: [docs/chamadas.md](https://github.com/Edton180/API-What
 
 | Ação | Comando |
 | --- | --- |
-| Status, versão e painel | `bash scripts/whatsapp-bob.sh status` |
+| Status, versão, painel e chave | `bash scripts/whatsapp-bob.sh status` |
+| Chave de acesso do painel | `sudo bash scripts/whatsapp-bob.sh chave` |
+| Ligar de novo ao OmniFlow | `sudo bash scripts/whatsapp-bob.sh ligar` |
 | Logs | `bash scripts/whatsapp-bob.sh logs` |
 | Backup | `sudo bash scripts/whatsapp-bob.sh backup` |
 | Versão instalada e do repositório | `bash scripts/whatsapp-bob.sh versao` |

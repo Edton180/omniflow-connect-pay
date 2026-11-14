@@ -46,6 +46,10 @@ x-omniflow: &omniflow-base
     EVOLUTION_GO_URL: http://evolution-go:4000
     EVOLUTION_GO_WEBHOOK_BASE_URL: http://omniflow
     EVOLUTION_GO_ENV_FILE: /run/omniflow/evolution-go.env
+    # API WhatsApp BOB (scripts/whatsapp-bob.sh instalar): mesma rede interna "omniflow"
+    WHATSAPP_BOB_URL: http://whatsapp-bob:4000
+    WHATSAPP_BOB_WEBHOOK_BASE_URL: http://omniflow
+    WHATSAPP_BOB_ENV_FILE: /run/omniflow/whatsapp-bob/.env
   volumes:
     - omniflow-storage:/var/www/html/storage
     # Sintaxe longa com create_host_path: false: se o arquivo não existir (pasta do sistema apagada ou
@@ -57,6 +61,8 @@ x-omniflow: &omniflow-base
       read_only: true
       bind:
         create_host_path: false
+    # Pasta (e não o arquivo): o .env da BOB só existe depois de instalá-la
+    - ./infra/whatsapp-bob:/run/omniflow/whatsapp-bob:ro
   networks:
     - omniflow
   logging: *default-logging

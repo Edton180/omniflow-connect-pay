@@ -45,6 +45,7 @@
 #   --dominio-evolution DOM  Endereço da Evolution Go no navegador. Padrão:        (DOMINIO_EVOLUTION)
 #                            evolution. + o domínio; "nao" = sem endereço próprio.
 #   --sem-evolution-go       (modo vps) Não instala a Evolution Go.                (SEM_EVOLUTION_GO=1)
+#   --sem-bob                Não instala a API WhatsApp BOB.                       (SEM_BOB=1)
 #   --destino PASTA          Onde instalar ao baixar o sistema (padrão /opt/omniflow). (DESTINO)
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
 #   --atualizar              Atualiza pelo último código do GitHub, sem perguntas (volta
@@ -273,7 +274,7 @@ esac
 MODO="${MODO:-}"; DOMINIO="${DOMINIO:-}"; EMPRESA="${EMPRESA:-}"; ADMIN_NOME="${ADMIN_NOME:-}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"; ADMIN_SENHA="${ADMIN_SENHA:-}"; EMAIL_SSL="${EMAIL_SSL:-}"; PORTA="${PORTA:-}"
 EVOLUTION_EMAIL="${EVOLUTION_EMAIL:-}"; SEM_EVOLUTION_GO="${SEM_EVOLUTION_GO:-0}"; GITHUB_TOKEN="${GITHUB_TOKEN:-}"
-DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"
+DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"; SEM_BOB="${SEM_BOB:-0}"
 UPDATE=0; LOCAL="${LOCAL:-0}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -290,6 +291,7 @@ while [[ $# -gt 0 ]]; do
     --token)             GITHUB_TOKEN="${2:-}"; shift 2 ;;    --token=*)           GITHUB_TOKEN="${1#*=}"; shift ;;
     --destino)           shift 2 ;;                           --destino=*)         shift ;;
     --sem-evolution-go)  SEM_EVOLUTION_GO=1; shift ;;
+    --sem-bob)           SEM_BOB=1; shift ;;
     --docker)            LOCAL=1; shift ;;
     --atualizar)         UPDATE=1; ASSUME_YES=1; shift ;;
     --tempo-limite)      OMNIFLOW_TEMPO_LIMITE="${2:-600}"; shift 2 ;; --tempo-limite=*) OMNIFLOW_TEMPO_LIMITE="${1#*=}"; shift ;;
@@ -1243,6 +1245,22 @@ UNIT
 
 if [[ "$MODO" == "docker" ]]; then install_docker_mode; else install_vps_mode; fi
 
+# API WhatsApp BOB: instalada junto, ao lado da Evolution Go (a chave sai no fim e fica no painel)
+BOB_OK=0
+if [[ "$SEM_BOB" != "1" ]]; then
+  if ! command -v docker >/dev/null 2>&1; then
+    warn "Sem Docker neste servidor: a API WhatsApp BOB não foi instalada (depois: sudo bash ${ROOT}/scripts/whatsapp-bob.sh instalar)"
+  elif [[ -s "${ROOT}/infra/whatsapp-bob/.env" ]] && [[ -n "$(env_get "${ROOT}/infra/whatsapp-bob/.env" WHATSAPP_BOB_COMMIT)" ]]; then
+    etapa "Ligando a API WhatsApp BOB já instalada ao OmniFlow"
+    if bash "${ROOT}/scripts/whatsapp-bob.sh" start && bash "${ROOT}/scripts/whatsapp-bob.sh" ligar; then BOB_OK=1
+    else warn "A BOB não respondeu. Veja: bash ${ROOT}/scripts/whatsapp-bob.sh status"; fi
+  else
+    etapa "Instalando a API WhatsApp BOB (compila na primeira vez: alguns minutos)"
+    if bash "${ROOT}/scripts/whatsapp-bob.sh" instalar; then BOB_OK=1
+    else warn "A API WhatsApp BOB não foi instalada agora. Rode depois: sudo bash ${ROOT}/scripts/whatsapp-bob.sh instalar"; fi
+  fi
+fi
+
 if [[ "$LOCAL" != "1" ]]; then
   etapa "Agente de domínios e SSL (Sistema › Domínios e SSL)"
   bash "${ROOT}/scripts/dominios.sh" --instalar-cron
@@ -1278,6 +1296,10 @@ if [[ "$ADMIN_CREATED" == "1" || ! -f "$CRED" ]]; then
     if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
       echo "Evolution Go:         ${EVO_URL_PUBLICA:-}/manager"
       echo "Chave da Evolution:   $(env_get "$EVO_ENV" GLOBAL_API_KEY)  (GLOBAL_API_KEY, entra no Manager)"
+    fi
+    if [[ "$BOB_OK" == "1" ]]; then
+      echo "API WhatsApp BOB:     http://127.0.0.1:$(env_get "${ROOT}/infra/whatsapp-bob/.env" WHATSAPP_BOB_PORT | grep . || echo 4100)/painel/"
+      echo "Chave da BOB:         $(env_get "${ROOT}/infra/whatsapp-bob/.env" GLOBAL_API_KEY)  (GLOBAL_API_KEY, entra no painel da BOB)"
     fi
   } > "$CRED"
 fi
@@ -1319,6 +1341,11 @@ cat <<EOF
 EOF
 if [[ "$SEM_EVOLUTION_GO" != "1" && -n "${EVO_URL_PUBLICA:-}" ]]; then
   echo "  Evolution Go ....... ${EVO_URL_PUBLICA}/manager (chave GLOBAL_API_KEY nas credenciais)"
+fi
+if [[ "$BOB_OK" == "1" ]]; then
+  echo "  API WhatsApp BOB ... http://127.0.0.1:$(env_get "${ROOT}/infra/whatsapp-bob/.env" WHATSAPP_BOB_PORT | grep . || echo 4100)/painel/"
+  echo "  Chave da BOB ....... $(env_get "${ROOT}/infra/whatsapp-bob/.env" GLOBAL_API_KEY)"
+  echo "                       (também em Super Admin › API WhatsApp BOB; de novo: bash scripts/whatsapp-bob.sh chave)"
 fi
 if [[ "$LOCAL" == "1" ]]; then
   echo "  Parar / ligar ...... cd ${ROOT} && docker compose stop  |  docker compose start"
