@@ -24,11 +24,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   identificador da instância para injetar mensagens).
 - Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+### Removido
+- **IA global do super admin** (Sistema › IA global): a tela, a configuração global de modelos e personalidade e as
+  chaves de IA do sistema compartilhadas entre empresas saíram. Cada empresa usa a própria chave em Chatbot ›
+  Provedores de IA, com o modelo padrão de Chatbot › Configurações ou o modelo de cada agente. Empresas que usavam
+  a chave do sistema precisam cadastrar a própria chave.
 
 ### Alterado
 - **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
   carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
   empresa configura em Marca Branca continua tendo prioridade.
+
 ## [12.16.0] - 2026-11-15
 
 ### Corrigido

@@ -322,7 +322,6 @@ export const ptBR = {
     allChannels: 'Todos Canais',
     allTickets: 'Todos Tickets',
     allCRM: 'Todos Leads CRM',
-    globalAI: 'Config. IA Global',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'Saúde do sistema',

@@ -200,7 +200,6 @@ export const pl = {
     allChannels: 'Wszystkie Kanały',
     allTickets: 'Wszystkie Zgłoszenia',
     allCRM: 'Wszystkie CRM Leads',
-    globalAI: 'Globalna konfiguracja AI',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

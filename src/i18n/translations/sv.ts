@@ -200,7 +200,6 @@ export const sv = {
     allChannels: 'Alla Kanaler',
     allTickets: 'Alla Ärenden',
     allCRM: 'Alla CRM Leads',
-    globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

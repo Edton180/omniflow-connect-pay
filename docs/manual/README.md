@@ -28,7 +28,7 @@ seletor do topo das telas.
   [Exportar relatórios](#exportar-relatórios) · [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
 - **Administração do sistema:** [Empresas, usuários e visões gerais](#empresas-usuários-e-visões-gerais) ·
   [Pagamentos e faturas](#pagamentos-e-faturas) · [Marca branca, página inicial e temas](#marca-branca-página-inicial-e-temas) ·
-  [IA global](#ia-global) · [Evolution Go](#evolution-go) · [Domínios e SSL](#domínios-e-ssl) ·
+  [Evolution Go](#evolution-go) · [Domínios e SSL](#domínios-e-ssl) ·
   [Auditoria](#auditoria) · [Backup](#backup)
 - [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
   [Capturas de tela](#capturas-de-tela)
@@ -516,12 +516,6 @@ Itens do super admin.
 |---|---|
 | ![Marca branca](../screenshots/barra-lateral/marca-branca.png) | ![Página inicial](../screenshots/barra-lateral/landing-page.png) |
 | ![Temas](../screenshots/barra-lateral/temas-globais.png) | ![Página inicial pública](../screenshots/02-pagina-inicial.png) |
-
-### IA global
-
-![IA global](../screenshots/barra-lateral/config-ia-global.png)
-
-**Para que serve:** provedores e modelos de IA oferecidos às empresas e o uso de cada uma.
 
 ### Evolution Go
 

@@ -307,7 +307,6 @@ export const en = {
     allChannels: 'All Channels',
     allTickets: 'All Tickets',
     allCRM: 'All CRM Leads',
-    globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

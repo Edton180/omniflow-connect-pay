@@ -260,7 +260,6 @@ export const de = {
     allChannels: 'Alle Kanäle',
     allTickets: 'Alle Tickets',
     allCRM: 'Alle CRM-Leads',
-    globalAI: 'Globale KI-Konfig',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'Systemzustand',

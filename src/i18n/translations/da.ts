@@ -200,7 +200,6 @@ export const da = {
     allChannels: 'Alle Kanaler',
     allTickets: 'Alle Sager',
     allCRM: 'Alle CRM Leads',
-    globalAI: 'Global AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

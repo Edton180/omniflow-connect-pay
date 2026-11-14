@@ -175,11 +175,10 @@ class AiAgents
      */
     public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null): array
     {
-        $global = AiProviders::globalConfig();
         $settings = $this->assistant->settings($tenantId);
         $kb = ! empty($agent['use_knowledge']) ? $this->assistant->knowledge($tenantId, 40) : '';
         $first = trim(explode(' ', trim((string) ($contact['name'] ?? '')))[0] ?? '');
-        $system = trim(($global['globalPersonality'] ?? '')."\n".($agent['instructions'] ?: ($settings['personality_prompt'] ?? '')))."\n\n"
+        $system = trim((string) ($agent['instructions'] ?: ($settings['personality_prompt'] ?? '')))."\n\n"
             ."Você é {$agent['name']}, assistente virtual de atendimento desta empresa, falando com o cliente pelo chat"
             .($channelType ? " ({$channelType})" : '').". Responda em português do Brasil, curto, claro e educado, como numa conversa de WhatsApp.\n"
             .($first !== '' ? "O nome do cliente é {$first}.\n" : '')
@@ -187,11 +186,10 @@ class AiAgents
             .$kb
             ."\n\nResponda SEMPRE só com JSON: {\"reply\": \"texto para o cliente\", \"handoff\": false}. Use \"handoff\": true para passar para um atendente (o reply pode avisar o cliente).";
         $conversation = collect($history)->map(fn ($m) => ($m['role'] === 'cliente' ? 'Cliente' : 'Você').': '.$m['text'])->implode("\n");
-        $model = $agent['model'] ?: (($channelType ? ($global['channelModelMapping'][$channelType] ?? null) : null) ?: ($settings['default_model'] ?? null) ?: ($global['defaultModel'] ?? null));
-        $fallback = ($global['fallbackEnabled'] ?? true) === false ? null : ($global['fallbackModel'] ?? null);
-        $chain = $this->ai->chain($tenantId, $model, ($settings['ai_provider'] ?? null) ?: null, $fallback);
+        $model = $agent['model'] ?: (($settings['default_model'] ?? null) ?: null);
+        $chain = $this->ai->chain($tenantId, $model, ($settings['ai_provider'] ?? null) ?: null);
         $res = $this->ai->withFallback($chain, $system, "Conversa até agora:\n{$conversation}\n\nResponda à última mensagem do cliente.",
-            (int) ($global['maxTokens'] ?? 600), (float) ($agent['temperature'] ?? 0.4));
+            600, (float) ($agent['temperature'] ?? 0.4));
 
         $text = trim($res['text']);
         $parsed = preg_match('/\{.*\}/s', $text, $m) ? json_decode($m[0], true) : null;

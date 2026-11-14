@@ -7,14 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Save, Edit, Copy, Bot, Sparkles, ExternalLink, Info, Zap, Globe, Check } from 'lucide-react';
+import { ArrowLeft, Save, Edit, Copy, Sparkles, Zap, Globe, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaymentSecretsTab } from '@/components/settings/PaymentSecretsTab';
 import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useLanguage } from '@/hooks/useLanguage';
 import { languages } from '@/i18n/languages';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -216,39 +215,6 @@ export default function Settings() {
           <TabsContent value="general" className="space-y-6">
             {isSuperAdmin && (
               <>
-                {/* Card explicativo sobre IA */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Bot className="h-5 w-5 text-primary" />
-                      Inteligência Artificial
-                    </CardTitle>
-                    <CardDescription>
-                      Chatbot e sugestões de resposta com OpenAI, Google Gemini, Anthropic Claude, xAI, DeepSeek, Mistral, Cohere ou Groq
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <Alert>
-                      <Info className="h-4 w-4" />
-                      <AlertDescription className="text-sm">
-                        <strong>Como funciona:</strong> cada empresa cadastra a chave de API do provedor que preferir em
-                        Chatbot › Provedores de IA. O sistema chama o provedor diretamente, sem intermediários e sem
-                        limite de uso próprio. Se um provedor falhar, o próximo com chave ativa assume a resposta.
-                      </AlertDescription>
-                    </Alert>
-
-                    <Button 
-                      variant="outline" 
-                      className="w-full"
-                      onClick={() => navigate('/admin/ai-config')}
-                    >
-                      <Bot className="mr-2 h-4 w-4" />
-                      Configurar IA Global
-                      <ExternalLink className="ml-auto h-4 w-4" />
-                    </Button>
-                  </CardContent>
-                </Card>
-
                 <Card>
                   <CardHeader>
                     <CardTitle>Webhook URL</CardTitle>

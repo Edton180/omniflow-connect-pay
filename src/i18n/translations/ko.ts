@@ -194,7 +194,6 @@ export const ko = {
     allChannels: '모든 채널',
     allTickets: '모든 티켓',
     allCRM: '모든 CRM 리드',
-    globalAI: '글로벌 AI 설정',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

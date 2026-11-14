@@ -200,7 +200,6 @@ export const nl = {
     allChannels: 'Alle Kanalen',
     allTickets: 'Alle Tickets',
     allCRM: 'Alle CRM Leads',
-    globalAI: 'Globale AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

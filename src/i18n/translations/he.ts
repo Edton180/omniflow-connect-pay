@@ -200,7 +200,6 @@ export const he = {
     allChannels: 'כל הערוצים',
     allTickets: 'כל הפניות',
     allCRM: 'כל CRM Leads',
-    globalAI: 'הגדרות AI גלובליות',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

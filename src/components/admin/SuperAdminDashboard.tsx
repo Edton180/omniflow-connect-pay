@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Building2, Users, Ticket, MessageSquare, CreditCard, TrendingUp,
   DollarSign, FileText, BarChart3, Key, Globe, Palette, Layers, Bot,
-  Activity, Zap, CheckCircle, XCircle, RefreshCw, Send, Cpu,
+  Activity, Zap, CheckCircle, XCircle, RefreshCw, Send,
   Database, HardDrive, Star, Archive, Webhook, Radio,
   Blocks, Clock, Package, ClipboardList
 } from "lucide-react";
@@ -316,7 +316,6 @@ export const SuperAdminDashboard = () => {
             <Card>
               <CardContent className="grid gap-2 sm:grid-cols-2 pt-4">
                 {[
-                  { label: "Configuração IA Global", icon: Cpu, nav: '/admin/ai-config', badge: "AI" },
                   { label: "Secrets de Pagamento", icon: Key, nav: '/admin/settings' },
                   { label: "Configurar Chatbot IA", icon: Bot, nav: '/chatbot-settings' },
                   { label: "Logs de Auditoria", icon: Activity, nav: '/audit-logs' },
@@ -324,7 +323,6 @@ export const SuperAdminDashboard = () => {
                 ].map(a => (
                   <Button key={a.label} className="h-10 text-sm justify-start" variant="outline" onClick={() => navigate(a.nav)}>
                     <a.icon className="mr-2 h-4 w-4" /> {a.label}
-                    {a.badge && <Badge className="ml-auto text-[10px] bg-purple-500 text-white">{a.badge}</Badge>}
                   </Button>
                 ))}
               </CardContent>

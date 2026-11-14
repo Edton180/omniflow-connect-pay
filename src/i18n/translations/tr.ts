@@ -200,7 +200,6 @@ export const tr = {
     allChannels: 'Tüm Kanallar',
     allTickets: 'Tüm Biletler',
     allCRM: 'Tüm CRM Potansiyelleri',
-    globalAI: 'Global AI Ayarları',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',
