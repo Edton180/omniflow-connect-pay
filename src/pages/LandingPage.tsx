@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { useCallback, useRef } from "react";
 
+import omniflowLogo from "@/assets/omniflow-logo.png";
 function WebchatScriptInjector({ script }: { script: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -321,11 +322,9 @@ const Index = () => {
           <div className="max-w-6xl mx-auto">
             <div className="grid gap-6 sm:gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
               <div className="space-y-4 sm:space-y-6 md:space-y-8 text-center lg:text-left">
-                {settings.logo_url && (
-                  <div className="flex justify-center lg:justify-start">
-                    <img src={settings.logo_url} alt="Logo" className="h-10 sm:h-12 md:h-14 w-auto" />
-                  </div>
-                )}
+                <div className="flex justify-center lg:justify-start">
+                  <img src={settings.logo_url || omniflowLogo} alt="Logo" className="h-10 sm:h-12 md:h-14 w-auto" />
+                </div>
 
                 <Badge variant="outline" className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
                   <Zap className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
@@ -804,13 +803,11 @@ const Index = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 md:gap-12 max-w-6xl mx-auto">
             {/* Logo e Descrição */}
             <div className="sm:col-span-2 space-y-3 sm:space-y-4">
-              {settings.logo_url && (
-                <img 
-                  src={settings.logo_url} 
-                  alt="Logo" 
-                  className="h-8 sm:h-10 w-auto mb-3 sm:mb-4"
-                />
-              )}
+              <img
+                src={settings.logo_url || omniflowLogo}
+                alt="Logo"
+                className="h-8 sm:h-10 w-auto mb-3 sm:mb-4"
+              />
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                 {settings.footer_company_description}
               </p>

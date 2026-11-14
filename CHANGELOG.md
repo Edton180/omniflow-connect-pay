@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não lançado]
+
+### Alterado
+- **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
+  carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
+  empresa configura em Marca Branca continua tendo prioridade.
+
 ## [12.15.1] - 2026-11-08
 
 ### Corrigido

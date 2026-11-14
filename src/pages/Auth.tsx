@@ -11,10 +11,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { Zap } from "lucide-react";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { z } from "zod";
 
+import omniflowLogo from "@/assets/omniflow-logo.png";
 const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -184,9 +184,7 @@ const Auth = () => {
       <div className="w-full max-w-md space-y-4">
         <div className="text-center">
           <div className="inline-flex items-center gap-2 mb-4">
-            <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center shadow-glow">
-              <Zap className="w-6 h-6 text-white" />
-            </div>
+            <img src={omniflowLogo} alt="OmniFlow" className="w-12 h-12 object-contain" />
             <span className="text-2xl font-bold">OmniFlow</span>
           </div>
         </div>
