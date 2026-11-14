@@ -32,13 +32,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Instalação · OmniFlow</title>
+    <link rel="icon" href="/favicon.ico">
     <style>
         :root { --p:#2563eb; --pd:#1d4ed8; --bg:#f1f5f9; --card:#fff; --tx:#0f172a; --mu:#64748b; --bd:#e2e8f0; --ok:#047857; --okb:#ecfdf5; --er:#be123c; --erb:#fff1f2; }
         * { box-sizing: border-box; }
         body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--tx); }
         .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
         .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; margin-bottom:20px; }
-        .brand i { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#2563eb,#7c3aed); display:inline-block; }
+        .brand img { width:34px; height:34px; display:block; }
         .card { background: var(--card); border:1px solid var(--bd); border-radius:14px; padding:28px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
         h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 14px; color:var(--pd); }
         p.sub { margin:0; color:var(--mu); font-size:14px; }
@@ -73,7 +74,7 @@
 </head>
 <body>
 <div class="wrap">
-    <div class="brand"><i></i> OmniFlow</div>
+    <div class="brand"><img src="/logo.png" alt="" width="34" height="34"> OmniFlow</div>
     <div class="card">
         <h1>Instalação do sistema</h1>
         <p class="sub">Quatro passos rápidos. Tenha em mãos os dados de um banco MySQL ou MariaDB já criado e vazio.</p>

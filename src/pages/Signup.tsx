@@ -7,13 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { Zap } from "lucide-react";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { validateCNPJCPF, validatePasswordStrength, sanitizeText } from "@/lib/security";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
 
+import omniflowLogo from "@/assets/omniflow-logo.png";
 const signupSchema = z.object({
   email: z.string().email("Email inválido").min(1, "Email é obrigatório"),
   password: z.string().min(8, "Senha deve ter no mínimo 8 caracteres")
@@ -159,9 +159,7 @@ const Signup = () => {
       <div className="w-full max-w-2xl">
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-2 mb-4">
-            <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center shadow-glow">
-              <Zap className="w-6 h-6 text-white" />
-            </div>
+            <img src={omniflowLogo} alt="OmniFlow" className="w-12 h-12 object-contain" />
             <span className="text-2xl font-bold">OmniFlow</span>
           </div>
         </div>

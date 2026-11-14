@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Zap, MessageSquare, BarChart3, Plus, Settings, Users, Phone,
+  MessageSquare, BarChart3, Plus, Settings, Users, Phone,
   TrendingUp, Clock, Star, ArrowUpRight, RefreshCw, Bot, Ticket,
   Send, CalendarDays
 } from "lucide-react";
@@ -21,6 +21,7 @@ import {
   PieChart, Pie, Cell, Legend
 } from "recharts";
 
+import omniflowLogo from "@/assets/omniflow-logo.png";
 const Dashboard = () => {
   const { user, loading, isSuperAdmin, session, effectiveTenantId } = useAuth();
   const { t } = useLanguage();
@@ -72,7 +73,7 @@ const Dashboard = () => {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <Zap className="w-12 h-12 text-primary animate-pulse mx-auto mb-4" />
+          <img src={omniflowLogo} alt="OmniFlow" className="w-12 h-12 object-contain animate-pulse mx-auto mb-4" />
           <p className="text-muted-foreground">{t('common.loading')}</p>
         </div>
       </div>

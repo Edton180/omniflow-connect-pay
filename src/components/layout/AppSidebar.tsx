@@ -27,6 +27,7 @@ import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { Badge } from "@/components/ui/badge";
 
 
+import omniflowLogo from "@/assets/omniflow-logo.png";
 interface NavItem {
   titleKey: string;
   href: string;
@@ -318,9 +319,7 @@ export function AppSidebar() {
               {branding.logo_url ? (
                 <img src={branding.logo_url} alt={branding.name} className="w-8 h-8 rounded-lg object-contain shrink-0" />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-primary-foreground/20 flex items-center justify-center backdrop-blur-xs shrink-0">
-                  <Zap className="w-5 h-5" />
-                </div>
+                <img src={omniflowLogo} alt={branding.name} className="w-8 h-8 object-contain shrink-0" />
               )}
               <div className="min-w-0">
                 <span className="font-bold text-sm block truncate">{branding.name}</span>
