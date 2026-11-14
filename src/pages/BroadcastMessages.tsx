@@ -26,6 +26,7 @@ import {
   Info, Eye, AlertCircle
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SuperAdminTenantBar } from "@/components/common/SuperAdminTenantBar";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { TemplateSelector } from "@/components/broadcast/TemplateSelector";
@@ -506,6 +507,7 @@ export default function BroadcastMessages() {
       </header>
 
       <div className="container mx-auto px-4 py-6">
+        <SuperAdminTenantBar className="mb-4" />
         <Tabs defaultValue="send" className="space-y-4">
           <TabsList>
             <TabsTrigger value="send" className="flex items-center gap-2">

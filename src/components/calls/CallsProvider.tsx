@@ -39,6 +39,8 @@ export interface CallChannel {
   tenant_id: string;
   status: string | null;
   calls_enabled: boolean;
+  /** false quando o administrador escolheu outros atendentes para receber as chamadas do canal */
+  can_receive?: boolean;
 }
 
 interface ActiveCall {
@@ -58,6 +60,8 @@ interface CallsContextValue {
   busy: boolean;
   me: string | null;
   canCall: (channelId?: string | null) => boolean;
+  /** Chamadas recebidas deste canal tocam para este atendente? */
+  canReceive: (channelId?: string | null) => boolean;
   start: (channelId: string, phone: string, video: boolean) => Promise<void>;
   answer: (call: CallRow, video: boolean) => Promise<void>;
   reject: (call: CallRow) => Promise<void>;
@@ -89,7 +93,7 @@ function normalize(row: Record<string, unknown>): CallRow {
 }
 
 export function CallsProvider({ children }: { children: ReactNode }) {
-  const { user, effectiveTenantId } = useAuth();
+  const { user, effectiveTenantId, isSuperAdmin } = useAuth();
   const { t } = useLanguage();
   const me = user?.id ?? null;
   const [channels, setChannels] = useState<CallChannel[]>([]);
@@ -120,14 +124,25 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     if (!me || !effectiveTenantId) return setChannels([]);
     try {
       const res = await api<{ channels: CallChannel[] }>("/calls/channels");
-      setChannels((res.channels || []).filter((c) => c.tenant_id === effectiveTenantId));
+      // O super admin vê os canais de todas as empresas (a API já devolve só o que ele pode ver):
+      // antes valia só a empresa escolhida no seletor, e o canal de outra empresa não tocava nem discava.
+      setChannels((res.channels || []).filter((c) => isSuperAdmin || c.tenant_id === effectiveTenantId));
     } catch {
       setChannels([]);
     }
-  }, [me, effectiveTenantId]);
+  }, [me, effectiveTenantId, isSuperAdmin]);
 
   useEffect(() => {
     refreshChannels();
+    // Outra aba ou outro administrador pode ligar as chamadas: confere de novo ao voltar à janela
+    // e a cada minuto, para o softphone começar a tocar sem recarregar a página.
+    const onFocus = () => refreshChannels();
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(refreshChannels, 60_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, [refreshChannels]);
 
   // Chamadas ao vivo da empresa: carga inicial e depois em tempo real
@@ -137,7 +152,9 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       return;
     }
     let stopped = false;
-    db.from("calls").select("*").eq("tenant_id", effectiveTenantId).in("status", LIVE).order("started_at", { ascending: false }).limit(20)
+    let live = db.from("calls").select("*").in("status", LIVE);
+    if (!isSuperAdmin) live = live.eq("tenant_id", effectiveTenantId);
+    live.order("started_at", { ascending: false }).limit(20)
       .then(({ data }) => {
         if (stopped || !data) return;
         const next: Record<string, CallRow> = {};
@@ -145,7 +162,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
         setRows(next);
       });
     const channel = db.channel(`calls-${effectiveTenantId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "calls", filter: `tenant_id=eq.${effectiveTenantId}` }, (payload: { new: Record<string, unknown> }) => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "calls", ...(isSuperAdmin ? {} : { filter: `tenant_id=eq.${effectiveTenantId}` }) }, (payload: { new: Record<string, unknown> }) => {
         if (!payload.new?.id) return;
         const row = normalize(payload.new);
         setRows((prev) => ({ ...prev, [row.id]: row }));
@@ -155,7 +172,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       stopped = true;
       db.removeChannel(channel);
     };
-  }, [me, effectiveTenantId, enabled]);
+  }, [me, effectiveTenantId, enabled, isSuperAdmin]);
 
   const endLocal = useCallback((message?: string) => {
     const cur = activeRef.current;
@@ -185,7 +202,8 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => callTime(b.started_at) - callTime(a.started_at));
   }, [rows]);
 
-  const ringing = calls.filter((c) => c.status === "ringing" && c.direction === "inbound" && !c.user_id);
+  const canReceive = useCallback((channelId?: string | null) => channels.find((c) => c.id === channelId)?.can_receive !== false, [channels]);
+  const ringing = calls.filter((c) => c.status === "ringing" && c.direction === "inbound" && !c.user_id && canReceive(c.channel_id));
 
   // Toque e aviso do navegador enquanto alguma chamada recebida toca (e este atendente está livre)
   const ringKey = active ? "" : ringing.map((c) => c.id).join(",");
@@ -310,6 +328,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     busy,
     me,
     canCall,
+    canReceive,
     start,
     answer,
     reject,

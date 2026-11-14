@@ -133,7 +133,7 @@ sudo bash scripts/install-evolution-go.sh
 |---|---|
 | `--source omniflow` | Usa a versão testada e fixada em `infra/evolution-go/VERSION` (padrão) |
 | `--source oficial` | Usa a última versão publicada no repositório oficial |
-| `--version 0.7.2` | Força uma versão |
+| `--version 0.7.3` | Força uma versão |
 | `--build` | Compila do código-fonte oficial em vez de baixar a imagem |
 | `--email EMAIL` | E-mail da licença (`EVOLUTION_OPERATOR_EMAIL`) |
 | `--port 4000` / `--bind 127.0.0.1` | Porta e IP publicados |
@@ -195,7 +195,7 @@ O modelo completo e comentado está em [`infra/evolution-go/.env.example`](../..
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `GLOBAL_API_KEY` | gerada | Chave mestra da API (64 caracteres) |
-| `EVOLUTION_GO_VERSION` | `0.7.2` | Versão da imagem `evoapicloud/evolution-go` |
+| `EVOLUTION_GO_VERSION` | `0.7.3` | Versão da imagem `evoapicloud/evolution-go` |
 | `EVOLUTION_GO_BIND` / `EVOLUTION_GO_PORT` | `127.0.0.1` / `4000` | Onde a API é publicada no servidor |
 | `EVOLUTION_GO_DATA_DIR` | `/var/lib/omniflow/evolution-go` | Volumes: `app` (sessões), `logs`, `postgres`, `backups` |
 | `POSTGRES_PASSWORD` | gerada | Senha do PostgreSQL interno |
@@ -274,7 +274,7 @@ sudo bash scripts/evolution-go.sh update
 sudo bash scripts/evolution-go.sh update --source oficial
 
 # Uma versão específica, ou compilando do código oficial
-sudo bash scripts/evolution-go.sh update --version 0.7.2
+sudo bash scripts/evolution-go.sh update --version 0.7.3
 sudo bash scripts/evolution-go.sh update --source oficial --build
 
 # Ver o que está instalado e o que existe
