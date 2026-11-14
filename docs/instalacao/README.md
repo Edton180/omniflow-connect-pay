@@ -19,7 +19,7 @@ aleatória, configuram o domínio com HTTPS, a fila de envios, as tarefas agenda
 
 Leia antes: **[Antes de começar](antes-de-comecar.md)** (o que você precisa e como baixar o sistema).
 Depois de instalar: **[Primeiros passos](depois-de-instalar.md)** (licença da Evolution Go, conectar o
-WhatsApp, e-mail, domínio, pagamentos e backup). Deu erro? **[Problemas comuns](problemas-comuns.md)**.
+WhatsApp, e-mail, domínio, pagamentos e backup). Deu erro? **[Problemas comuns](problemas-comuns.md)** e **[Recuperação](recuperacao.md)**.
 
 ### Qual escolher?
 
@@ -54,7 +54,7 @@ administrador, e cria as tabelas. Depois de instalado, o endereço `/install` de
 
 | Arquivo | O que faz |
 |---|---|
-| [`instalar.sh`](../../instalar.sh) | Um arquivo para tudo no Linux/macOS. Sem opção, instala na VPS. `--docker` instala completo no computador, `--local` prepara o computador sem Docker, `--cpanel` prepara a hospedagem, `--atualizar` atualiza, `--diagnostico` confere se está tudo funcionando. `--ajuda` lista todas as opções. Pode rodar de novo quantas vezes quiser: mantém senhas, chaves e dados. |
+| [`instalar.sh`](../../instalar.sh) | Um arquivo para tudo no Linux/macOS. Sem opção, instala na VPS. `--docker` instala completo no computador, `--local` prepara o computador sem Docker, `--cpanel` prepara a hospedagem, `--atualizar` atualiza ([guia](atualizacao.md)), `--diagnostico` confere tudo ([guia](diagnostico.md)), `--desinstalar` remove em 5 níveis ([guia](desinstalacao.md)). `--ajuda` lista todas as opções. Pode rodar de novo quantas vezes quiser: mantém senhas, chaves e dados. |
 | [`instalar-windows.bat`](../../instalar-windows.bat) | Dois cliques no Windows. Opção 1: completo pelo Docker Desktop ([`scripts/windows/instalar-docker.ps1`](../../scripts/windows/instalar-docker.ps1)). Opção 2: Laragon ou XAMPP, acha o PHP, cria o banco e abre o instalador do navegador. |
 | [`scripts/install-evolution-go.sh`](../../scripts/install-evolution-go.sh) | Só a Evolution Go, para quem já tem o OmniFlow instalado direto no servidor ou quer um servidor de WhatsApp separado. |
 | [`scripts/evolution-go.sh`](../../scripts/evolution-go.sh) | Manutenção da Evolution Go: `status`, `logs`, `restart`, `update`, `backup`, `restore`. |

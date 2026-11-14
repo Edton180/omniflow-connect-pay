@@ -11,7 +11,22 @@ Para ver o que está errado numa instalação que já terminou:
 ```bash
 sudo bash /opt/omniflow/instalar.sh --diagnostico   # VPS
 bash instalar.sh --diagnostico                      # Docker no computador (na pasta do sistema)
+bash instalar.sh --diagnostico --relatorio          # relatório para o suporte, sem senhas
 ```
+
+Guias: [diagnóstico](diagnostico.md) · [recuperação](recuperacao.md) · [atualização](atualizacao.md) ·
+[desinstalação](desinstalacao.md) · [contêineres, volumes e backup](containers-e-volumes.md)
+
+## Arquivos de configuração, senhas dos bancos e pasta errada
+
+| Mensagem | Causa e solução |
+|---|---|
+| `not a directory: Are you trying to mount a directory onto a file` / `infra/evolution-go/.env` é uma pasta | O Docker criou uma pasta no lugar do `.env` ao reiniciar um contêiner depois que a pasta do sistema foi apagada ou movida. Rode o instalador de novo: ele guarda a pasta, recupera as senhas e recria o arquivo ([recuperação](recuperacao.md)) |
+| `password authentication failed` / `28P01` (PostgreSQL) | O volume antigo tem outra senha. Rode o instalador de novo ou `bash scripts/evolution-go.sh sincronizar-senha`: a senha é sincronizada sem apagar dados |
+| `Access denied for user` (MySQL) | Mesma causa no banco do OmniFlow. Rode o instalador de novo: ele sincroniza as senhas sem apagar dados |
+| `não é uma instalação completa do OmniFlow` ao rodar `--atualizar` | A pasta atual não é a instalação (ex.: `~/omniflow` que só tem `infra/evolution-go/.env`). O instalador procura a instalação real e continua por lá; se não achar, não baixa nada ([atualização](atualizacao.md)) |
+| `Sem permissão para ler ou gravar .env` | O arquivo é de outro usuário: `sudo chown $USER .env` ou rode com `sudo` |
+| `A instalação anterior não terminou` | Normal depois de uma falha: o instalador continua de onde parou, com as mesmas senhas |
 
 ## Baixar o sistema
 

@@ -134,8 +134,9 @@ configuram tudo e podem ser rodados de novo sem perder nada.
 | Windows com Laragon/XAMPP | `instalar-windows.bat` › opção 2 | ➖ externa | [windows.md](docs/instalacao/windows.md) |
 | Linux / macOS sem Docker | `bash instalar.sh --local` | ➖ externa | [computador.md](docs/instalacao/computador.md) |
 | cPanel | `bash instalar.sh --cpanel` no Terminal, ou só o instalador do navegador | ➖ externa | [cpanel.md](docs/instalacao/cpanel.md) |
-| Atualizar | `sudo bash instalar.sh --atualizar` · painel **Sistema › Atualização** | | [README](docs/instalacao/README.md#4-atualizar-e-mudar-de-servidor) |
-| Conferir | `sudo bash instalar.sh --diagnostico` | | [problemas-comuns.md](docs/instalacao/problemas-comuns.md) |
+| Atualizar | `sudo bash instalar.sh --atualizar` · painel **Sistema › Atualização** | | [atualizacao.md](docs/instalacao/atualizacao.md) |
+| Conferir | `sudo bash instalar.sh --diagnostico [--relatorio]` | | [diagnostico.md](docs/instalacao/diagnostico.md) · [recuperacao.md](docs/instalacao/recuperacao.md) |
+| Desinstalar | `sudo bash instalar.sh --desinstalar` (5 níveis; dados só com confirmação) | | [desinstalacao.md](docs/instalacao/desinstalacao.md) |
 
 O repositório é privado: baixe o `instalar.sh` com um token do GitHub ([como gerar](docs/instalacao/antes-de-comecar.md#3-token-do-github-repositório-privado)).
 O pacote `omniflow.zip` (bibliotecas e interface já compiladas, para cPanel e Laragon/XAMPP) é gerado
@@ -194,7 +195,7 @@ infra/whatsapp-bob/  API WhatsApp BOB + PostgreSQL (Docker, compilada do reposit
 docker/              imagem Docker do OmniFlow
 scripts/             manutenção da Evolution Go, domínios e instaladores (scripts/windows)
 docs/                guias de instalação, manual, Evolution Go e ferramentas
-instalar.sh          auto instalador (VPS, --docker, --local, --cpanel, --atualizar, --diagnostico)
+instalar.sh          auto instalador (VPS, --docker, --local, --cpanel, --atualizar, --diagnostico, --desinstalar)
 instalar-windows.bat instalador para Windows (Docker Desktop ou Laragon/XAMPP)
 ```
 
