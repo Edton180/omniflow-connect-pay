@@ -122,7 +122,8 @@ jobs:
       - name: Atualizar mantendo a configuração e os dados
         run: |
           sudo cp /opt/omniflow/.env /tmp/env-antes
-          sudo bash /opt/omniflow/instalar.sh --atualizar
+          # Atualiza pelo GitHub a partir deste mesmo ramo (no PR, o código novo é o do PR)
+          sudo RAMO="${{ github.head_ref || github.ref_name }}" GITHUB_TOKEN="${{ github.token }}" bash /opt/omniflow/instalar.sh --atualizar
           sudo grep -E '^(APP_KEY|DB_PASSWORD)=' /opt/omniflow/.env | sort > /tmp/depois
           sudo grep -E '^(APP_KEY|DB_PASSWORD)=' /tmp/env-antes | sort > /tmp/antes
           sudo cmp /tmp/antes /tmp/depois
