@@ -58,7 +58,7 @@ export function useNotifications() {
             ) {
               new Notification("Novo Ticket - OmniFlow", {
                 body: `Um novo ticket chegou do canal ${payload.new.channel}`,
-                icon: "/favicon.ico",
+                icon: "/icon-192.png",
                 tag: "new-ticket",
               });
             }
@@ -97,7 +97,7 @@ export function useNotifications() {
               ) {
                 new Notification("Ticket Atribuído - OmniFlow", {
                   body: "Um ticket foi atribuído a você",
-                  icon: "/favicon.ico",
+                  icon: "/icon-192.png",
                   tag: "ticket-assigned",
                 });
               }

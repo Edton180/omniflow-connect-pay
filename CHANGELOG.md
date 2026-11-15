@@ -2,7 +2,34 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.16.0] - 2026-11-14
+## [Não lançado]
+
+### Segurança
+- **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
+  de dados e passar a enxergar os dados dela. Agora ninguém troca a própria empresa, o administrador só move
+  usuários entre empresas que administra e nenhuma tabela aceita gravação com a empresa de outra pessoa.
+- A permissão é conferida antes dos efeitos de uma gravação (envio de mensagem, webhooks), e filtros em tabelas
+  relacionadas só enxergam o que a pessoa pode ler.
+- **Trocar e-mail ou senha exige a senha atual** e encerra as sessões abertas em outros aparelhos. A tela Perfil
+  ganhou o campo "Senha atual" (antes, trocar o e-mail gravava a senha digitada como nova senha).
+- **Login**: pausa de 15 minutos após 20 senhas erradas na mesma conta, somando todos os endereços (ataque
+  distribuído), e resposta com o mesmo tempo para e-mail cadastrado ou não.
+- **Conta desativada perde o acesso na hora**, mesmo com a sessão aberta.
+- **Cabeçalhos de segurança em todas as respostas**, em qualquer hospedagem: HSTS sob HTTPS, proteção contra
+  clickjacking, `nosniff`, política de referência e de permissões do navegador.
+- **Arquivos**: apagar ou substituir um arquivo existente só vale na pasta do próprio usuário ou empresa (a logo
+  do sistema e as imagens da página inicial podiam ser trocadas por qualquer usuário logado); mais extensões
+  perigosas recusadas; arquivos enviados são servidos isolados, sem poder rodar script.
+- **Webhook global da Evolution Go e da API WhatsApp BOB** exige o token da instância (antes bastava conhecer o
+  identificador da instância para injetar mensagens).
+- Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
+  aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+
+### Alterado
+- **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
+  carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
+  empresa configura em Marca Branca continua tendo prioridade.
+## [12.16.0] - 2026-11-15
 
 ### Corrigido
 - **`infra/evolution-go/.env` virando pasta**: o arquivo era montado com a sintaxe curta do Compose; quando a pasta do

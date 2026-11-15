@@ -1,6 +1,6 @@
 # Relatório técnico: auditoria do instalador do OmniFlow (12.16.0)
 
-Data: 14/11/2026 · Ramo `claude/project-thread-ax7tf3`. Desenvolvido por Edton Braz.
+Data: 15/11/2026 · Ramo `claude/project-thread-ax7tf3`. Desenvolvido por Edton Braz.
 
 ## 1. Problemas encontrados
 1. `infra/evolution-go/.env` criado como **pasta**, e os contêineres não sobem ("not a directory").

@@ -57,6 +57,15 @@ class RealtimeController extends Controller
             if ($e->tenant_id === null && ! $viewer->isSuperAdmin && ! $this->visible($e->table_name, $record ?: $old, $viewer)) {
                 continue;
             }
+            // Mensagens internas: só quem enviou, quem recebeu ou quem é da equipe (não a empresa toda)
+            if ($e->table_name === 'internal_messages' && ! $viewer->isSuperAdmin) {
+                $row = $record ?: $old;
+                $mine = in_array($viewer->id, [$row['sender_id'] ?? null, $row['recipient_id'] ?? null], true)
+                    || (! empty($row['team_id']) && in_array($row['team_id'], $viewer->teamIds, true));
+                if (! $mine) {
+                    continue;
+                }
+            }
             $out[] = [
                 'id' => (int) $e->id,
                 'table' => $e->table_name,
