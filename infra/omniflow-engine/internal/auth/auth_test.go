@@ -61,3 +61,18 @@ func TestDeriveKeyMatchesLaravel(t *testing.T) {
 		t.Fatalf("tamanho da chave: %d", len(got))
 	}
 }
+
+// Valores gerados pelo PHP (App\Services\GoEngineBridge) com APP_KEY=base64:AAAA...A=:
+// o token e a assinatura do Laravel precisam ser aceitos aqui.
+func TestAcceptsLaravelToken(t *testing.T) {
+	key := DeriveKey("base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	tok := "eyJ1aWQiOiJ1MSIsInRpZHMiOlsidDEiXSwic2EiOmZhbHNlLCJleHAiOjE3OTQ3ODk4OTl9.vBWlvkBvfAkUWbZdxps-7hUNGbCCcizIzGU906coAoY"
+	c, err := Verify(key, tok, time.Unix(1794789000, 0))
+	if err != nil || c.UserID != "u1" || !c.CanSee("t1") {
+		t.Fatalf("token do Laravel recusado: %v %+v", err, c)
+	}
+	sig := "t=1800000000,s=4f5a1ac25a00eb9c7461739524848f7777dff4ac603f8e53aaec99d1c1a7ea36"
+	if !VerifyRequest(key, sig, []byte(`{"a":1}`), time.Unix(1800000000, 0)) {
+		t.Fatal("assinatura do Laravel recusada")
+	}
+}
