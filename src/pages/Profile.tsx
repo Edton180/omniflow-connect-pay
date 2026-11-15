@@ -19,6 +19,7 @@ export default function Profile() {
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || '');
   const [email, setEmail] = useState(user?.email || '');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [passwordCurrent, setPasswordCurrent] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -57,12 +58,12 @@ export default function Profile() {
     try {
       const { error } = await db.auth.updateUser({
         email: email,
-        password: currentPassword,
+        current_password: currentPassword,
       });
 
       if (error) throw error;
 
-      toast.success('Email atualizado! Verifique seu novo email para confirmar.');
+      toast.success('Email atualizado!');
       setCurrentPassword('');
     } catch (error: any) {
       toast.error(error.message || 'Erro ao atualizar email');
@@ -72,8 +73,8 @@ export default function Profile() {
   };
 
   const handleUpdatePassword = async () => {
-    if (!newPassword || !confirmPassword) {
-      toast.error('Preencha a nova senha e confirmação');
+    if (!passwordCurrent || !newPassword || !confirmPassword) {
+      toast.error('Preencha a senha atual, a nova senha e a confirmação');
       return;
     }
 
@@ -82,8 +83,8 @@ export default function Profile() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      toast.error('A senha deve ter no mínimo 6 caracteres');
+    if (newPassword.length < 8) {
+      toast.error('A senha deve ter no mínimo 8 caracteres');
       return;
     }
 
@@ -91,11 +92,13 @@ export default function Profile() {
     try {
       const { error } = await db.auth.updateUser({
         password: newPassword,
+        current_password: passwordCurrent,
       });
 
       if (error) throw error;
 
-      toast.success('Senha atualizada com sucesso!');
+      toast.success('Senha atualizada com sucesso! As sessões abertas em outros aparelhos foram encerradas.');
+      setPasswordCurrent('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (error: any) {
@@ -197,6 +200,17 @@ export default function Profile() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
+                <Label htmlFor="passwordCurrent">Senha Atual</Label>
+                <Input
+                  id="passwordCurrent"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwordCurrent}
+                  onChange={(e) => setPasswordCurrent(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="newPassword">Nova Senha</Label>
                 <Input
                   id="newPassword"
@@ -204,7 +218,7 @@ export default function Profile() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
               <div className="space-y-2">
@@ -215,7 +229,7 @@ export default function Profile() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
               <Button onClick={handleUpdatePassword} disabled={loading}>

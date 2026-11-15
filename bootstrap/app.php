@@ -30,7 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
         // Sem login: telas vão para /auth e a API responde 401
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth');
-        $middleware->web(append: [CheckInstallation::class]);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->web(append: [CheckInstallation::class, \App\Http\Middleware\EnsureAccountActive::class]);
         $middleware->api(append: [CheckInstallation::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

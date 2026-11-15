@@ -27,6 +27,16 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthController extends Controller
 {
+    /** Senhas erradas seguidas na mesma conta (de qualquer endereço) antes da pausa de 15 minutos. */
+    private const ACCOUNT_ATTEMPTS = 20;
+
+    private static ?string $dummyHash = null;
+
+    private static function dummyHash(): string
+    {
+        return self::$dummyHash ??= Hash::make(Str::random(32));
+    }
+
     public function session(Request $request): JsonResponse
     {
         /** @var User|null $user */
@@ -55,9 +65,22 @@ class AuthController extends Controller
             return DataController::error("Muitas tentativas. Tente de novo em {$wait} segundos.", 429, 'too_many_requests');
         }
 
+        // Trava por conta, somando todos os endereços: segura a tentativa de senha vinda de muitos IPs
+        $accountKey = 'login-account:'.sha1($email);
+        if (RateLimiter::tooManyAttempts($accountKey, self::ACCOUNT_ATTEMPTS)) {
+            $wait = RateLimiter::availableIn($accountKey);
+            Audit::log('auth.login_blocked', ['email' => $email, 'motivo' => 'conta'], 'auth', null, null, null);
+
+            return DataController::error('Muitas tentativas nesta conta. Tente de novo em '.max(1, (int) ceil($wait / 60)).' minutos ou use "Esqueci minha senha".', 429, 'too_many_requests');
+        }
+
         $user = User::where('email', $email)->first();
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        // Sem conta, confere a senha contra um hash qualquer: a resposta leva o mesmo tempo e não revela
+        // quais e-mails estão cadastrados
+        $valid = Hash::check($data['password'], $user?->password ?: self::dummyHash());
+        if (! $user || ! $valid) {
             RateLimiter::hit($key, 300);
+            RateLimiter::hit($accountKey, 900);
             Audit::log('auth.login_failed', ['email' => $email], 'auth', $user?->id, $user ? self::tenantOf($user->id) : null, $user?->id);
 
             return DataController::error('E-mail ou senha incorretos.', 400, 'invalid_credentials');
@@ -74,6 +97,7 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($accountKey);
         // Com tempo de sessão definido, a sessão termina após o tempo sem uso (sem "lembrar login")
         Auth::login($user, (int) Settings::get('session_timeout') === 0);
         $request->session()->regenerate();
@@ -305,17 +329,27 @@ class AuthController extends Controller
             'data' => ['sometimes', 'array'],
         ]);
 
-        if (isset($data['email'])) {
-            $email = mb_strtolower(trim($data['email']));
-            if ($email !== $user->email && User::where('email', $email)->where('id', '<>', $user->id)->exists()) {
+        $newEmail = isset($data['email']) ? mb_strtolower(trim($data['email'])) : null;
+        $changesLogin = isset($data['password']) || ($newEmail !== null && $newEmail !== $user->email);
+        // Trocar e-mail ou senha exige a senha atual: uma sessão esquecida aberta não basta para tomar a conta
+        if ($changesLogin) {
+            $key = 'account-change:'.$user->id;
+            if (RateLimiter::tooManyAttempts($key, 8)) {
+                return DataController::error('Muitas tentativas. Tente de novo em alguns minutos.', 429, 'too_many_requests');
+            }
+            if (empty($data['current_password']) || ! Hash::check($data['current_password'], $user->password)) {
+                RateLimiter::hit($key, 600);
+                throw ValidationException::withMessages(['current_password' => empty($data['current_password']) ? 'Informe a senha atual para confirmar.' : 'Senha atual incorreta.']);
+            }
+            RateLimiter::clear($key);
+        }
+        if ($newEmail !== null) {
+            if ($newEmail !== $user->email && User::where('email', $newEmail)->where('id', '<>', $user->id)->exists()) {
                 throw ValidationException::withMessages(['email' => 'Já existe uma conta com este e-mail.']);
             }
-            $user->email = $email;
+            $user->email = $newEmail;
         }
         if (isset($data['password'])) {
-            if (! empty($data['current_password']) && ! Hash::check($data['current_password'], $user->password)) {
-                throw ValidationException::withMessages(['current_password' => 'Senha atual incorreta.']);
-            }
             $user->password = $data['password'];
             $user->setRememberToken(Str::random(60));
         }
@@ -328,6 +362,14 @@ class AuthController extends Controller
         }
         $changed = array_values(array_filter([isset($data['email']) && $user->isDirty('email') ? 'email' : null, isset($data['password']) ? 'senha' : null, isset($data['data']) ? 'perfil' : null]));
         $user->save();
+        if ($changesLogin) {
+            // Encerra as sessões abertas em outros aparelhos; esta continua
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->where('id', '<>', $request->session()->getId())->delete();
+            }
+            Auth::login($user, (int) Settings::get('session_timeout') === 0);
+            $request->session()->regenerate();
+        }
         if (array_intersect($changed, ['email', 'senha'])) {
             Audit::log('auth.account_changed', ['campos' => $changed], 'auth', (string) $user->id, self::tenantOf((string) $user->id), (string) $user->id);
         }
