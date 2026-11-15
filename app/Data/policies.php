@@ -113,4 +113,9 @@ return [
     'contact_fields' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'help_articles' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'stock_movements' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    // Privacidade (LGPD/GDPR): a empresa cuida da própria configuração e dos pedidos dos titulares.
+    'privacy_settings' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'privacy_requests' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['tenant_admin'], 'delete' => []],
+    // O histórico de consentimento é prova: grava pelo servidor e nunca muda nem é apagado pela tela.
+    'consents' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
 ];
