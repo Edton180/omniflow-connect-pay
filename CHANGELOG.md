@@ -4,6 +4,16 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Não lançado]
 
+### Adicionado
+- **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
+  endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
+  (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,
+  manual e centrais de ajuda das empresas. Antes a interface React entregava o HTML vazio e os
+  buscadores não viam o conteúdo. Painel, atendimentos e administração ficam fora da busca
+  (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
+  as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
+  publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
+
 ### Segurança
 - **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
   de dados e passar a enxergar os dados dela. Agora ninguém troca a própria empresa, o administrador só move
