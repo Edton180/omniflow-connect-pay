@@ -332,7 +332,15 @@ fi
 # -----------------------------------------------------------------------------
 secao "9. Aplicação (Laravel), fila e agendador"
 if [[ -n "$APP_URL" ]]; then
+  # Responde pelo endereço configurado? Se não, tenta localmente (o endereço público de um servidor na
+  # nuvem muitas vezes não é acessível de dentro dele mesmo): aí o site está no ar, só não por fora.
+  app_host="${APP_URL#*://}"; app_host="${app_host%%/*}"
+  porta_app="$(env_get "$OMNIFLOW_ENV" APP_PORT | grep . || echo 80)"
   if curl -fsS --max-time 10 -o /dev/null "${APP_URL}/up" 2>/dev/null; then item ok "Site" "${APP_URL}/up responde"
+  elif curl -fsS --max-time 8 -o /dev/null -H "Host: ${app_host}" "http://127.0.0.1:${porta_app}/up" 2>/dev/null; then
+    item alerta "Site" "responde no servidor (127.0.0.1:${porta_app}), mas não em ${APP_URL}" \
+      "O endereço configurado não é alcançável deste servidor: DNS, firewall, HTTPS ou endereço público que só funciona de fora." \
+      "Abra ${APP_URL} do seu computador. Se não abrir, confira o domínio (Sistema › Domínios e SSL) e as portas 80/443 no provedor."
   elif [[ "$MODO" == "docker" && "$DOCKER_OK" == "1" ]] && docker exec omniflow-app curl -fsS --max-time 8 -o /dev/null http://127.0.0.1/up 2>/dev/null; then
     item alerta "Site" "funciona dentro do contêiner, mas não em ${APP_URL}" "DNS, firewall ou HTTPS ainda não prontos." "Confira o domínio (Sistema › Domínios e SSL) e as portas 80/443 no provedor."
   else item falha "Site" "${APP_URL}/up sem resposta" "" "Veja os itens de contêineres e bancos acima."; fi
