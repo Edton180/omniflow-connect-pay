@@ -7,10 +7,12 @@
 namespace App\Data;
 
 use App\Jobs\RegisterChannelWebhook;
+use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
-use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\Events\EventBus;
+use App\Services\EvolutionGo\EvolutionGoService;
+use App\Services\Payments\GatewayConfig;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -86,7 +88,7 @@ class Hooks
                 }
                 break;
             case 'payment_gateways':
-                $row['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($row['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $row['config'] = json_encode(GatewayConfig::protect(GatewayConfig::decode($row['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $row['api_key_encrypted'] = null;
                 break;
             case 'channels':
@@ -134,7 +136,7 @@ class Hooks
                 break;
             case 'payment_gateways':
                 if (array_key_exists('config', $changes)) {
-                    $changes['config'] = json_encode(\App\Services\Payments\GatewayConfig::protect(\App\Services\Payments\GatewayConfig::decode($changes['config']), \App\Services\Payments\GatewayConfig::decode($old['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $changes['config'] = json_encode(GatewayConfig::protect(GatewayConfig::decode($changes['config']), GatewayConfig::decode($old['config'] ?? [])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     $changes['api_key_encrypted'] = null;
                 }
                 break;
@@ -186,8 +188,15 @@ class Hooks
         self::safely(function () use ($table, $new, $old, $viewer) {
             switch ($table) {
                 case 'tickets':
-                    // Pesquisa automática ao encerrar (quando ativada)
+                    $attendance = app(AttendanceMessages::class);
+                    $ticket = self::decode('tickets', $new);
+                    // Saudação de quem assumiu e aviso de transferência (Canais › Configurar › Atendimento)
+                    $attendance->onTicketChanged($ticket, self::decode('tickets', $old));
+                    // Pesquisa automática ao encerrar (quando ativada), depois da despedida
                     if (($new['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed') {
+                        if (! AttendanceMessages::autoClosed($ticket)) {
+                            $attendance->onTicketClosed($ticket);
+                        }
                         $svc = app(EvaluationService::class);
                         if (($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
                             $svc->send(self::decode('tickets', $new));

@@ -7,8 +7,10 @@
 namespace App\Services\Channels;
 
 use App\Data\Schema;
-use App\Jobs\RefreshContactAvatar;
 use App\Data\Store;
+use App\Jobs\RefreshContactAvatar;
+use App\Services\AI\AiAgents;
+use App\Services\AI\AiAssistant;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,8 +30,8 @@ class InboundMessageService
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
         private readonly EvaluationService $evaluations,
-        private readonly \App\Services\AI\AiAssistant $assistant,
-        private readonly \App\Services\AI\AiAgents $agents,
+        private readonly AiAssistant $assistant,
+        private readonly AiAgents $agents,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -100,7 +102,7 @@ class InboundMessageService
             // Resposta de WhatsApp Flow: fica também na lista de respostas do Flow (exportável)
             try {
                 WabaFlows::recordResponse($channel, $contact, $ticket, $message, (string) $in->payload['flow_response']['token'], (array) $in->payload['flow_response']['answers']);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning('Resposta de Flow não registrada', ['error' => $e->getMessage()]);
             }
         }
@@ -137,6 +139,8 @@ class InboundMessageService
                 if ($greeting) {
                     $reply(str_replace('{name}', (string) ($contact['name'] ?? ''), $greeting));
                 }
+                // Posição na fila de espera (Canais › Configurar › Atendimento)
+                app(AttendanceMessages::class)->onTicketOpened($ticket);
             }
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
@@ -153,7 +157,7 @@ class InboundMessageService
         if (in_array($state, ['waiting_agent', 'routed_to_queue', 'evaluation', 'closed', 'collecting'], true)) {
             return false;
         }
-        $agent = \App\Services\AI\AiAgents::pick($channel, $ticket);
+        $agent = AiAgents::pick($channel, $ticket);
         if (! $agent) {
             return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', false)->exists() ? false : null;
         }
@@ -173,7 +177,7 @@ class InboundMessageService
             $exists = DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists();
             $exists
                 ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'transfer', 'updated_at' => $now])
-                : DB::table('ticket_ai_sessions')->insert(['id' => \App\Data\Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
+                : DB::table('ticket_ai_sessions')->insert(['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
         }
 
         return ! empty($result['shouldRespond']) && ! empty($result['response']);

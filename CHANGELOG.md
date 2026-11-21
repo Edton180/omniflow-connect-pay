@@ -10,6 +10,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   Textos, assunto, canal que envia e liga/desliga em Configurações › Boas-vindas, com as marcas `{nome}`,
   `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e `{sistema}`. Uma falha de envio não impede o
   cadastro: fica no log e volta na resposta da tela.
+- **Mensagens do atendimento por canal** (Canais › Configurar › Comportamento): saudação quando o atendente assume a
+  conversa, aviso de transferência para outro atendente ou fila, posição na fila de espera e despedida ao encerrar,
+  com as marcas `{nome}`, `{atendente}`, `{fila}`, `{posicao}` e `{protocolo}`.
+- **Encerramento automático** das conversas sem resposta (`tickets:auto-close`, a cada 5 minutos), com o tempo e a
+  mensagem escolhidos em cada canal.
+
+### Corrigido
+- Salvar o Comportamento do canal apagava as outras opções guardadas no chatbot do canal; agora só muda o que
+  está na tela.
 
 ### Segurança
 - **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API

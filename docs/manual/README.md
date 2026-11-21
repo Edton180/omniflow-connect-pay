@@ -135,6 +135,11 @@ tickets (lista e kanban) na mesma tela.
 
 - Em cada canal: **Testar conexão**, horário de atendimento, menu de opções (URA), fila de entrada e
   chatbot.
+- **Mensagens do atendimento** (em Configurar › Comportamento): avisos automáticos ao cliente quando um
+  atendente assume a conversa, quando ela é transferida para outro atendente ou fila, com a posição na
+  fila de espera ao abrir a conversa e na despedida ao encerrar. Marcas: `{nome}`, `{atendente}`, `{fila}`,
+  `{posicao}` e `{protocolo}`; em branco, nada é enviado. **Encerrar sozinho** fecha a conversa aberta sem
+  nenhuma mensagem há o tempo escolhido (rotina a cada 5 minutos), com uma mensagem própria.
 - **Conta e API** (em Configurar): perfil da conta (nome, recado, foto), verificar números, lista de
   bloqueados, etiquetas do WhatsApp Business, grupos (criar, adicionar e remover participantes,
   promover, link de convite, sair), comandos do bot do Telegram, saudação e menu fixo do Messenger e
