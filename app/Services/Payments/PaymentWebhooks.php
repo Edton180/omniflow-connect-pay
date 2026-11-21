@@ -36,6 +36,9 @@ class PaymentWebhooks
             return ['ok' => false, 'status' => 404, 'message' => 'gateway desconhecido'];
         }
         $tenantId = $extra && preg_match('/^[0-9a-f-]{36}$/i', $extra) ? $extra : null;
+        if ($tenantId && ! CustomerCharges::supports($gateway)) {
+            return ['ok' => false, 'status' => 404, 'message' => 'gateway desconhecido'];
+        }
         try {
             $config = $tenantId
                 ? $this->customerCharges->config($tenantId, $gateway, false)
@@ -62,10 +65,11 @@ class PaymentWebhooks
             throw new PaymentException('Este webhook foi recusado por assinatura inválida e não pode ser reprocessado.');
         }
         $gateway = (string) $log->gateway;
-        $config = $this->payments->config($gateway, false);
+        $tenantId = $log->tenant_id ?? null;
+        $config = $tenantId ? $this->customerCharges->config($tenantId, $gateway, false) : $this->payments->config($gateway, false);
         $request = Request::create(PaymentManager::webhookUrl($gateway), 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
         $request->setJson(new InputBag($payload));
-        $result = $this->process($gateway, $request, $config, $log->id, $log->tenant_id ?? null);
+        $result = $this->process($gateway, $request, $config, $log->id, $tenantId);
         if (! $result['ok']) {
             throw new PaymentException($result['message']);
         }

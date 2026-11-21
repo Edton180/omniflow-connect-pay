@@ -25,6 +25,17 @@ use Illuminate\Support\Facades\Log;
  */
 class CustomerCharges
 {
+    /**
+     * Gateways que não cobram parcela a parcela: o manual é da plataforma e a Cakto
+     * só tem link fixo de produto, sem consulta da situação.
+     */
+    public const UNSUPPORTED = ['manual', 'cakto'];
+
+    public static function supports(string $gateway): bool
+    {
+        return isset(PaymentManager::DRIVERS[$gateway]) && ! in_array($gateway, self::UNSUPPORTED, true);
+    }
+
     public function __construct(
         private readonly PaymentManager $payments,
         private readonly OutboundService $outbound,
@@ -39,7 +50,7 @@ class CustomerCharges
         }
 
         return $q->orderBy('created_at')->get(['gateway_name', 'is_active'])
-            ->filter(fn ($g) => isset(PaymentManager::DRIVERS[$g->gateway_name]) && $g->gateway_name !== 'manual')
+            ->filter(fn ($g) => self::supports($g->gateway_name))
             ->map(fn ($g) => [
                 'gateway_name' => $g->gateway_name,
                 'name' => PaymentManager::LABELS[$g->gateway_name],
@@ -77,8 +88,8 @@ class CustomerCharges
     public function saveGateway(string $tenantId, string $gateway, array $credentials, bool $active = true): void
     {
         $this->payments->driver($gateway);
-        if ($gateway === 'manual') {
-            throw new PaymentException('O pagamento manual é da plataforma e não serve para cobrar clientes.');
+        if (! self::supports($gateway)) {
+            throw new PaymentException('Este gateway não serve para cobrar clientes parcela a parcela.');
         }
         unset($credentials['_secrets_set']);
         $credentials = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $credentials);
@@ -199,12 +210,23 @@ class CustomerCharges
      */
     public function confirm(string $tenantId, string $gateway, string $externalId): string
     {
+        $driver = $this->payments->driver($gateway);
+        $config = $this->config($tenantId, $gateway, false);
         $row = DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('gateway', $gateway)
             ->where('gateway_charge_id', $externalId)->first();
+        if (! $row && method_exists($driver, 'invoiceOf')) {
+            // Checkout hospedado (Mercado Pago, PagBank): o aviso traz o pagamento, e a
+            // parcela vem na referência externa que mandamos ao criar a cobrança
+            $ref = $driver->invoiceOf($config, $externalId);
+            $row = $ref ? DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('id', $ref)->where('gateway', $gateway)->first() : null;
+        }
         if (! $row) {
             return 'unknown';
         }
-        $status = $this->payments->driver($gateway)->status($this->config($tenantId, $gateway, false), $externalId);
+        $status = $driver->status($config, $externalId);
+        if ($status === 'approved' && $driver instanceof Drivers\PayPalDriver) {
+            $status = $driver->capture($config, $externalId);
+        }
         if ($status === 'paid') {
             $this->markPaid((array) $row);
         }
@@ -220,7 +242,7 @@ class CustomerCharges
     public function markPaid(array $row, ?string $method = null, bool $notify = true): bool
     {
         $now = now()->utc()->format('Y-m-d H:i:s.u');
-        $changed = DB::table('accounts_receivable')->where('id', $row['id'])->where('status', '!=', 'paid')->update([
+        $changed = DB::table('accounts_receivable')->where('id', $row['id'])->whereNotIn('status', ['paid', 'cancelled'])->update([
             'status' => 'paid',
             'paid_at' => $now,
             'payment_method' => $method ?: ($row['payment_method_requested'] ?? $row['payment_method'] ?? null),
@@ -369,11 +391,13 @@ class CustomerCharges
     /** Consulta nos gateways as cobranças pendentes das empresas (se um webhook se perder). */
     public function pollPending(int $limit = 50): int
     {
-        $rows = DB::table('accounts_receivable')->where('status', '!=', 'paid')->whereNotNull('gateway_charge_id')
+        $rows = DB::table('accounts_receivable')->whereNotIn('status', ['paid', 'cancelled'])->whereNotNull('gateway_charge_id')
             ->where('updated_at', '>=', now()->utc()->subDays(60)->format('Y-m-d H:i:s.u'))
             ->orderBy('updated_at')->limit($limit)->get();
         $paid = 0;
         foreach ($rows as $row) {
+            // Vai para o fim da fila: a próxima rodada confere as seguintes
+            DB::table('accounts_receivable')->where('id', $row->id)->update(['updated_at' => now()->utc()->format('Y-m-d H:i:s.u')]);
             try {
                 if ($this->confirm((string) $row->tenant_id, (string) $row->gateway, (string) $row->gateway_charge_id) === 'paid') {
                     $paid++;

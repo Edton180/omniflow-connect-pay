@@ -172,4 +172,42 @@ class CustomerChargesTest extends TestCase
         $this->postJson('/api/functions/customer-charges', ['action' => 'pay', 'receivableId' => $id, 'method' => 'cash'])->assertOk()->assertJsonPath('changed', true);
         $this->postJson('/api/functions/customer-charges', ['action' => 'pay', 'receivableId' => $id, 'method' => 'cash'])->assertOk()->assertJsonPath('changed', false);
     }
+
+    public function test_cada_cliente_tem_o_seu_cadastro_no_asaas(): void
+    {
+        $this->saveAsaas();
+        $other = Schema::newId();
+        DB::table('contacts')->insert(['id' => $other, 'tenant_id' => $this->tenant, 'name' => 'João Cliente', 'phone' => '5511955554444',
+            'email' => 'joao@cliente.dev', 'custom_fields' => json_encode(['cpf' => '111.444.777-35']), 'created_at' => now(), 'updated_at' => now()]);
+        $second = Schema::newId();
+        DB::table('accounts_receivable')->insert(['id' => $second, 'tenant_id' => $this->tenant, 'contact_id' => $other, 'amount' => 80,
+            'due_date' => now()->addDays(5)->format('Y-m-d'), 'installment_number' => 1, 'total_installments' => 1, 'status' => 'pending',
+            'created_at' => now(), 'updated_at' => now()]);
+        Http::fake([
+            'api.asaas.com/v3/customers' => Http::sequence()->push(['id' => 'cus_maria'])->push(['id' => 'cus_joao']),
+            'api.asaas.com/v3/payments' => Http::sequence()->push(['id' => 'pay_a'])->push(['id' => 'pay_b']),
+            'api.asaas.com/v3/payments/*/pixQrCode' => Http::response(['payload' => '000201PIX', 'encodedImage' => 'QUJD']),
+        ]);
+        $this->postJson('/api/functions/customer-charges', ['action' => 'charge', 'receivableId' => $this->receivable, 'gateway' => 'asaas', 'send' => false])->assertOk();
+        $this->postJson('/api/functions/customer-charges', ['action' => 'charge', 'receivableId' => $second, 'gateway' => 'asaas', 'send' => false])->assertOk();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/v3/payments') && $r['customer'] === 'cus_maria' && $r['externalReference'] === $this->receivable);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/v3/payments') && $r['customer'] === 'cus_joao' && $r['externalReference'] === $second);
+    }
+
+    public function test_parcela_cancelada_nao_vira_paga_e_cakto_nao_serve(): void
+    {
+        $this->saveAsaas();
+        $this->fakeAsaas('PENDING', 'RECEIVED');
+        $this->postJson('/api/functions/customer-charges', ['action' => 'charge', 'receivableId' => $this->receivable, 'gateway' => 'asaas', 'send' => false])->assertOk();
+        $this->postJson('/api/functions/customer-charges', ['action' => 'cancel', 'receivableId' => $this->receivable])->assertOk();
+
+        $this->postJson("/api/webhooks/pagamentos/asaas/{$this->tenant}", ['payment' => ['id' => 'pay_9']], ['asaas-access-token' => 'tok-loja'])->assertOk();
+        $this->assertSame('cancelled', DB::table('accounts_receivable')->where('id', $this->receivable)->value('status'));
+
+        $this->postJson('/api/functions/customer-charges', ['action' => 'gateway-save', 'gateway' => 'cakto', 'credentials' => ['secret_key' => 'x']])
+            ->assertJsonPath('error', 'Gateway não suportado para cobrar clientes.');
+        $this->postJson('/api/functions/customer-charges', ['action' => 'gateways'])->assertOk()
+            ->assertJsonMissing(['gateway_name' => 'cakto']);
+    }
 }

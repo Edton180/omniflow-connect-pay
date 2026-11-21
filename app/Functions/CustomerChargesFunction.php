@@ -82,7 +82,7 @@ class CustomerChargesFunction extends ServerFunction
     private function gateway(Request $r): string
     {
         $gateway = (string) $r->input('gateway', '');
-        if (! isset(PaymentManager::DRIVERS[$gateway]) || $gateway === 'manual') {
+        if (! CustomerCharges::supports($gateway)) {
             $this->fail('Gateway não suportado para cobrar clientes.');
         }
 
@@ -96,7 +96,7 @@ class CustomerChargesFunction extends ServerFunction
         return [
             'success' => true,
             'gateways' => $this->charges->gateways($tenantId, (bool) $r->input('onlyActive', false) ?: false),
-            'supported' => collect(PaymentManager::DRIVERS)->keys()->reject(fn ($g) => $g === 'manual')
+            'supported' => collect(PaymentManager::DRIVERS)->keys()->filter(fn ($g) => CustomerCharges::supports($g))
                 ->map(fn ($g) => ['gateway_name' => $g, 'name' => PaymentManager::LABELS[$g], 'methods' => app(PaymentManager::class)->driver($g)->methods])
                 ->values()->all(),
         ];
@@ -158,7 +158,7 @@ class CustomerChargesFunction extends ServerFunction
             }
             $gateway = $list[0]['gateway_name'];
         }
-        if (! isset(PaymentManager::DRIVERS[$gateway]) || $gateway === 'manual') {
+        if (! CustomerCharges::supports($gateway)) {
             $this->fail('Gateway não suportado para cobrar clientes.');
         }
         $charged = $this->charges->charge($row, $gateway, $r->input('method'), (array) $r->input('payer', []));

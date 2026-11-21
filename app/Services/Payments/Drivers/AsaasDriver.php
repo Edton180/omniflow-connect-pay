@@ -28,6 +28,12 @@ class AsaasDriver extends PaymentDriver
     private function customer(array $c, PaymentContext $ctx, string $tenantId): string
     {
         $env = $this->sandbox($c) ? 'asaas_sandbox' : 'asaas';
+        if ($ctx->tenantId) {
+            // Cobrança da empresa ao cliente dela: um cadastro por pagador e por conta Asaas
+            // (a conta é da empresa, não da plataforma)
+            $payer = $ctx->payerDocument ?: ($ctx->payerEmail.'|'.$ctx->payerName);
+            $env .= ':cli:'.substr(hash('sha256', ($c['api_key'] ?? '').'|'.$payer), 0, 32);
+        }
         $saved = DB::table('gateway_customers')->where('tenant_id', $tenantId)->where('gateway', $env)->value('gateway_customer_id');
         if ($saved) {
             return $saved;
@@ -37,7 +43,7 @@ class AsaasDriver extends PaymentDriver
             'cpfCnpj' => $ctx->document('Asaas'),
             'email' => $ctx->payerEmail,
             'mobilePhone' => $ctx->payerPhone,
-            'externalReference' => $tenantId,
+            'externalReference' => $ctx->tenantId ? null : $tenantId,
             'notificationDisabled' => true,
         ])));
         $now = now()->utc()->format('Y-m-d H:i:s.u');
