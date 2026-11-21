@@ -121,6 +121,7 @@
     <p>Preencha seus dados para iniciar o atendimento</p>\
     <input id="omf-name" placeholder="Seu nome *" />\
     <input id="omf-email" placeholder="Seu e-mail" type="email" />\
+    <p id="omf-privacy" style="font-size:12px">Ao iniciar, você concorda que seus dados sejam usados para este atendimento.' + (config.privacyPolicyUrl ? ' <a href="' + String(config.privacyPolicyUrl).replace(/"/g, "") + '" target="_blank" rel="noopener">Política de Privacidade</a>' : '') + '</p>\
     <button id="omf-start">Iniciar Conversa</button>\
   </div>\
   <div id="omf-msgs" style="display:none"></div>\
@@ -190,8 +191,13 @@
         tenantId: tenantId,
         visitorName: name,
         visitorEmail: emailInput.value.trim() || null,
+        // O aviso de privacidade estava à vista quando o visitante clicou em Iniciar
+        privacyNoticeShown: true,
       }),
     }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.channelConfig && res.channelConfig.privacyNotice) {
+        addMessage(res.channelConfig.privacyNotice, false, "Sistema", null, "privacy_" + Date.now());
+      }
       if (res.channelConfig && res.channelConfig.welcomeMessage) {
         addMessage(res.channelConfig.welcomeMessage, false, "Sistema", null, "welcome_" + Date.now());
       }

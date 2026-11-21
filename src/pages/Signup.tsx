@@ -13,6 +13,7 @@ import { validateCNPJCPF, validatePasswordStrength, sanitizeText } from "@/lib/s
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
 
+import { TermsConsent, POLICY_VERSION } from "@/components/privacy/TermsConsent";
 import omniflowLogo from "@/assets/omniflow-logo.png";
 const signupSchema = z.object({
   email: z.string().email("Email inválido").min(1, "Email é obrigatório"),
@@ -37,6 +38,7 @@ const signupSchema = z.object({
 });
 
 const Signup = () => {
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -99,6 +101,10 @@ const Signup = () => {
 
       // Validate input
       const validatedData = signupSchema.parse(sanitizedData);
+      if (!acceptedTerms) {
+        setErrors({ acceptedTerms: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." });
+        return;
+      }
       if (plans.length && !validatedData.planId) {
         setErrors({ planId: "Selecione um plano" });
         return;
@@ -117,6 +123,8 @@ const Signup = () => {
           state: validatedData.state,
           zip_code: validatedData.zipCode,
           plan_id: validatedData.planId || null,
+          accepted_terms: true,
+          policy_version: POLICY_VERSION,
         },
       );
 
@@ -304,6 +312,8 @@ const Signup = () => {
                   {errors.planId && <p className="text-sm text-destructive">{errors.planId}</p>}
                 </div>
               </div>
+
+              <TermsConsent id="signup-terms" checked={acceptedTerms} onChange={setAcceptedTerms} error={errors.acceptedTerms} />
 
               <div className="flex gap-2 pt-4">
                 <Button

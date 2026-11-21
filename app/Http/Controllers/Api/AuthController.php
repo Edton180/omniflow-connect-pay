@@ -280,11 +280,16 @@ class AuthController extends Controller
             'policy_version' => ['nullable', 'string', 'max:40'],
         ]);
         $first = ! DB::table('user_roles')->where('role', 'super_admin')->exists();
+        $accepted = filter_var($data['accepted_terms'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if (! $first && ! Settings::get('allow_signups')) {
             return DataController::error('O cadastro de novas contas está fechado. Fale com o administrador.', 403, 'signup_disabled');
         }
         if (! $first && Settings::get('maintenance_mode')) {
             return DataController::error((string) Settings::get('maintenance_message'), 503, 'maintenance');
+        }
+        // Sem o aceite expresso não há conta (o primeiro acesso é a instalação do dono do sistema)
+        if (! $first && ! $accepted) {
+            return DataController::error('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.', 422, 'terms_not_accepted');
         }
         $key = 'signup:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
@@ -301,15 +306,17 @@ class AuthController extends Controller
             return $result;
         });
         // Prova do aceite dos termos e da política, com IP, navegador e versão da política
-        app(PrivacyService::class)->recordConsent('termos', 'granted', [
-            'tenant_id' => DB::table('profiles')->where('id', $result['user']->id)->value('tenant_id'),
-            'user_id' => $result['user']->id,
-            'subject_label' => $data['email'],
-            'legal_basis' => 'contrato',
-            'source' => 'cadastro',
-            'evidence' => 'Aceite dos Termos de Uso e da Política de Privacidade no cadastro.',
-            'policy_version' => $data['policy_version'] ?? null,
-        ]);
+        if ($accepted) {
+            app(PrivacyService::class)->recordConsent('termos', 'granted', [
+                'tenant_id' => DB::table('profiles')->where('id', $result['user']->id)->value('tenant_id'),
+                'user_id' => $result['user']->id,
+                'subject_label' => $data['email'],
+                'legal_basis' => 'contrato',
+                'source' => 'cadastro',
+                'evidence' => 'Aceite dos Termos de Uso e da Política de Privacidade no cadastro.',
+                'policy_version' => $data['policy_version'] ?? null,
+            ]);
+        }
         if (! $result['is_super_admin'] && Settings::get('require_email_verification')) {
             $result['user']->forceFill(['email_verified_at' => null])->save();
             $sent = $this->sendVerification($result['user']);

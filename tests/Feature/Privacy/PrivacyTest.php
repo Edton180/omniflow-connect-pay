@@ -219,4 +219,66 @@ class PrivacyTest extends TestCase
         $this->assertSame('2026-11', $consent->policy_version);
         $this->assertNotNull($consent->tenant_id);
     }
+
+    public function test_cadastro_sem_aceite_e_recusado_e_nao_gera_prova(): void
+    {
+        SuperAdmin::create('root@sistema.test', 'senha-forte-1', 'Root');
+        $this->postJson('/api/auth/signup', [
+            'email' => 'semaceite@empresa.test',
+            'password' => 'senha-forte-1',
+            'company_name' => 'Sem Aceite',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'terms_not_accepted');
+        $this->postJson('/api/auth/signup', [
+            'email' => 'recusou@empresa.test',
+            'password' => 'senha-forte-1',
+            'accepted_terms' => false,
+        ])->assertStatus(422);
+
+        $this->assertFalse(DB::table('users')->where('email', 'semaceite@empresa.test')->exists());
+        $this->assertSame(0, DB::table('consents')->where('purpose', 'termos')->count());
+    }
+
+    public function test_atendente_nao_ve_pedidos_nem_provas_e_nao_reativa_divulgacao(): void
+    {
+        [$tenant, $contact] = $this->scenario();
+        $privacy = app(PrivacyService::class);
+        $privacy->setMarketingOptOut($tenant['id'], $contact['id'], true, ['source' => 'whatsapp']);
+        $agent = new Viewer;
+        $agent->id = SuperAdmin::create('agente@loja.test', 'senha-forte-1', 'Agente');
+        $agent->isSuperAdmin = false;
+        $agent->tenantIds = [$tenant['id']];
+        $agent->adminTenantIds = [];
+
+        foreach (['requests', 'consents', 'opt-in'] as $action) {
+            try {
+                app(PrivacyFunction::class)->handle(
+                    Request::create('/', 'POST', ['action' => $action, 'tenant_id' => $tenant['id'], 'contact_id' => $contact['id']]),
+                    $agent
+                );
+                $this->fail("A ação {$action} deveria exigir administrador.");
+            } catch (\Throwable $e) {
+                $this->assertStringContainsString('administradores', $e->getMessage(), $action);
+            }
+        }
+        $this->assertTrue((bool) DB::table('contacts')->where('id', $contact['id'])->value('marketing_opt_out'));
+
+        // O atendente ainda pode registrar um descadastro
+        app(PrivacyFunction::class)->handle(
+            Request::create('/', 'POST', ['action' => 'opt-out', 'tenant_id' => $tenant['id'], 'contact_id' => $contact['id']]),
+            $agent
+        );
+        $this->assertTrue((bool) DB::table('contacts')->where('id', $contact['id'])->value('marketing_opt_out'));
+    }
+
+    public function test_exclusao_limpa_a_previa_da_ultima_mensagem(): void
+    {
+        [$tenant, $contact] = $this->scenario();
+        $ticket = Store::system()->insert('tickets', [
+            'tenant_id' => $tenant['id'], 'contact_id' => $contact['id'], 'status' => 'open', 'priority' => 'medium',
+            'channel' => 'whatsapp', 'last_message' => 'Meu CPF é 123.456.789-00',
+        ]);
+        app(PrivacyService::class)->eraseContact($tenant['id'], $contact['id'], null, 'pedido do titular');
+
+        $this->assertNull(DB::table('tickets')->where('id', $ticket['id'])->value('last_message'));
+    }
 }

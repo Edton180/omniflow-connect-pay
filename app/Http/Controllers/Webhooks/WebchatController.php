@@ -110,15 +110,15 @@ class WebchatController extends Controller
         if ($type === 'contact') {
             $privacyService = app(PrivacyService::class);
             $privacy = $privacyService->settings($tenantId);
-            // O visitante informou os dados sabendo do aviso de privacidade: fica a prova
-            if ($contact) {
+            // Só vira prova quando o widget mostrou o aviso e o visitante clicou em Iniciar
+            if ($contact && filter_var($data['privacyNoticeShown'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
                 $privacyService->recordConsent('atendimento', 'granted', [
                     'tenant_id' => $tenantId,
                     'contact_id' => $contact['id'],
                     'subject_label' => $email ?: $phone ?: $name,
                     'legal_basis' => 'consentimento',
                     'source' => 'webchat',
-                    'evidence' => 'Dados informados no chat do site com o aviso de privacidade à vista.',
+                    'evidence' => 'Visitante clicou em Iniciar no chat do site com o aviso de privacidade à vista.',
                     'policy_version' => $privacy['policy_version'],
                 ]);
             }

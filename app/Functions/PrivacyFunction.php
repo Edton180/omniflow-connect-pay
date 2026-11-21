@@ -49,13 +49,13 @@ class PrivacyFunction extends ServerFunction
         return match ($action) {
             'settings' => ['success' => true, 'settings' => $this->privacy->settings($tenantId)],
             'save-settings' => $this->saveSettings($request, $viewer, $tenantId),
-            'requests' => $this->requests($request, $tenantId),
+            'requests' => $this->requests($request, $viewer, $tenantId),
             'open-request' => $this->openRequest($request, $viewer, $tenantId),
             'update-request' => $this->updateRequest($request, $viewer, $tenantId),
             'export-contact' => $this->exportContact($request, $viewer, $tenantId),
             'erase-contact' => $this->eraseContact($request, $viewer, $tenantId),
             'opt-out', 'opt-in' => $this->optOut($request, $viewer, $tenantId, $action === 'opt-out'),
-            'consents' => $this->consents($request, $tenantId),
+            'consents' => $this->consents($request, $viewer, $tenantId),
             'summary' => $this->summary($tenantId),
             default => $this->fail("Ação de privacidade desconhecida: {$action}"),
         };
@@ -86,8 +86,10 @@ class PrivacyFunction extends ServerFunction
         return ['success' => true, 'settings' => $this->privacy->saveSettings($tenantId, $values, $viewer->id)];
     }
 
-    private function requests(Request $request, string $tenantId): array
+    private function requests(Request $request, Viewer $viewer, string $tenantId): array
     {
+        // Contatos e anotações dos titulares: só o administrador da empresa vê
+        $this->requireAdmin($viewer, $tenantId);
         $query = DB::table('privacy_requests as r')
             ->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')
             ->where('r.tenant_id', $tenantId);
@@ -187,6 +189,10 @@ class PrivacyFunction extends ServerFunction
 
     private function optOut(Request $request, Viewer $viewer, string $tenantId, bool $optOut): array
     {
+        // Qualquer atendente registra o descadastro; voltar a receber divulgação só o administrador
+        if (! $optOut) {
+            $this->requireAdmin($viewer, $tenantId);
+        }
         $contactId = (string) $request->input('contact_id');
         if (! $contactId || ! DB::table('contacts')->where('tenant_id', $tenantId)->where('id', $contactId)->exists()) {
             $this->fail('Contato não encontrado nesta empresa.', 404);
@@ -200,8 +206,10 @@ class PrivacyFunction extends ServerFunction
         return ['success' => true, 'marketing_opt_out' => $optOut];
     }
 
-    private function consents(Request $request, string $tenantId): array
+    private function consents(Request $request, Viewer $viewer, string $tenantId): array
     {
+        // A prova tem IP e navegador: só o administrador da empresa vê
+        $this->requireAdmin($viewer, $tenantId);
         $query = DB::table('consents')->where('tenant_id', $tenantId);
         if ($contactId = $request->input('contact_id')) {
             $query->where('contact_id', $contactId);

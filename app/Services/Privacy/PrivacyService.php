@@ -321,6 +321,8 @@ class PrivacyService
                         'media_type' => null,
                         'payload' => null,
                     ]);
+                    // A prévia da última mensagem aparece na lista de atendimentos
+                    DB::table('tickets')->whereIn('id', $chunk)->update(['last_message' => null]);
                 }
             }
             // Outras tabelas: tira nome, telefone, e-mail e texto livre, mantém o registro
