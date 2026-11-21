@@ -25,7 +25,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
 };
 
 export default function Calls() {
-  const { effectiveTenantId } = useAuth();
+  const { effectiveTenantId, isSuperAdmin } = useAuth();
   const { t, language } = useLanguage();
   const calls = useCalls();
   const tr = (key: string) => t(`calls.${key}`);
@@ -40,15 +40,23 @@ export default function Calls() {
     if (!channelId && callChannels[0]) setChannelId(callChannels[0].id);
   }, [channelId, callChannels]);
 
+  // Ao abrir a página, confere os canais de novo (as chamadas podem ter sido ligadas agora)
+  const refreshCallChannels = calls?.refreshChannels;
+  useEffect(() => {
+    refreshCallChannels?.();
+  }, [refreshCallChannels]);
+
   const load = useCallback(async () => {
     if (!effectiveTenantId) return;
     setLoading(true);
-    let q = db.from("calls").select("*, user:profiles!calls_user_id_fkey(full_name)").eq("tenant_id", effectiveTenantId);
+    // Super admin: histórico de todas as empresas (os canais dele também são de todas)
+    let q = db.from("calls").select("*, user:profiles!calls_user_id_fkey(full_name)");
+    if (!isSuperAdmin) q = q.eq("tenant_id", effectiveTenantId);
     if (status !== "all") q = q.eq("status", status);
     const { data } = await q.order("started_at", { ascending: false }).limit(100);
     setRows((data as typeof rows) || []);
     setLoading(false);
-  }, [effectiveTenantId, status]);
+  }, [effectiveTenantId, status, isSuperAdmin]);
 
   useEffect(() => {
     load();
@@ -58,12 +66,12 @@ export default function Calls() {
   useEffect(() => {
     if (!effectiveTenantId) return;
     const channel = db.channel(`calls-history-${effectiveTenantId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "calls", filter: `tenant_id=eq.${effectiveTenantId}` }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "calls", ...(isSuperAdmin ? {} : { filter: `tenant_id=eq.${effectiveTenantId}` }) }, () => load())
       .subscribe();
     return () => {
       db.removeChannel(channel);
     };
-  }, [effectiveTenantId, load]);
+  }, [effectiveTenantId, load, isSuperAdmin]);
 
   const fmt = (v: string | null) => (v ? new Date(callTime(v)).toLocaleString(language.code) : "");
   const digits = phone.replace(/\D/g, "");

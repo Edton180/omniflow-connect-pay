@@ -2,7 +2,7 @@
 
 A [API WhatsApp BOB](https://github.com/Edton180/API-Whatsapp-BOB-) é a API de WhatsApp livre criada por
 Edton Braz, escrita em Go, com motor próprio sobre a biblioteca [whatsmeow](https://github.com/tulir/whatsmeow)
-e painel web próprio (Apache 2.0, sem licença para ativar). No OmniFlow ela é um canal próprio, com menu
+e painel web próprio (sem chave de ativação; veja [Licença](#licença)). No OmniFlow ela é um canal próprio, com menu
 próprio, e roda ao lado da Evolution Go sem mexer nos números que já estão conectados.
 
 | Sistema › API WhatsApp BOB | Canais › Conectar |
@@ -32,7 +32,7 @@ A chave aparece de novo a qualquer momento com `sudo bash scripts/whatsapp-bob.s
 BOB "Fora do ar" depois de instalar, rode `sudo bash scripts/whatsapp-bob.sh ligar`.
 
 Depois, crie o canal em **Canais › Novo canal › WhatsApp (API WhatsApp BOB)** e leia o QR Code ou use o código
-de pareamento. Não há licença para ativar.
+de pareamento. Não há chave de ativação.
 
 ## Painel da BOB
 
@@ -121,7 +121,7 @@ O navegador fala com a BOB por UDP. No `infra/whatsapp-bob/.env`:
 | Variável | Padrão | Para que serve |
 |---|---|---|
 | `WHATSAPP_BOB_WEBRTC_PORT` | `40000` | Porta UDP das chamadas. Libere no firewall (`sudo ufw allow 40000/udp`) |
-| `WHATSAPP_BOB_PUBLIC_IP` | o instalador preenche | IP público do servidor, entregue ao navegador |
+| `WHATSAPP_BOB_PUBLIC_IP` | o instalador preenche | IPs entregues ao navegador, separados por vírgula: o IP público do servidor e `127.0.0.1` (para quem atende na mesma máquina) |
 | `WHATSAPP_BOB_ICE_SERVERS` | `stun:stun.l.google.com:19302` | STUN e TURN, separados por vírgula |
 | `WHATSAPP_BOB_TURN_SECRET` | vazio | Segredo do coturn (`use-auth-secret`), para atendentes em redes que bloqueiam UDP |
 | `WHATSAPP_BOB_TURN_TTL` | `600` | Validade, em segundos, da senha TURN temporária |
@@ -162,3 +162,25 @@ As rotas da BOB têm o mesmo formato das da Evolution Go. Por isso o canal `what
 do OmniFlow (`App\Services\WhatsappBob\WhatsappBobService`, que estende o da Evolution Go) com outra configuração
 (`config/whatsapp-bob.php`) e outro webhook (`/api/webhooks/whatsapp-bob/{canal}/{segredo}`). Mensagens,
 mídia, figurinhas, botões, listas, enquetes, contatos e reações funcionam igual.
+
+## Licença
+
+A partir da versão 2.5.0 a API WhatsApp BOB usa a licença PolyForm Noncommercial 1.0.0:
+
+- uso pessoal, estudo, testes e uso sem fins comerciais são gratuitos;
+- uso comercial por empresas exige uma licença comercial, comprada com o autor (Edton Braz,
+  [@Edton180](https://github.com/Edton180)). As regras estão em
+  [LICENCA-COMERCIAL.md](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/LICENCA-COMERCIAL.md);
+- não existe chave de ativação nem painel de licença: nada muda na instalação;
+- as versões até a 2.4.2 continuam sob Apache 2.0.
+
+Quem usa o OmniFlow com a BOB para atender clientes de uma empresa está em uso comercial e precisa da licença
+comercial da BOB.
+
+## Membros de grupos (BOB 2.5.0)
+
+A BOB 2.5.0 trouxe rotas para listar os membros de um grupo, adicionar esses membros em outro grupo e enviar uma
+mensagem no privado de cada membro, com pausas e limites para reduzir o risco de bloqueio do número. Elas são
+usadas direto na API da BOB e estão descritas em
+[docs/grupos.md](https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/docs/grupos.md). O OmniFlow ainda não
+tem tela para elas.
