@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.18.0] - 2026-11-21
+
+### Adicionado
+- **A empresa cobra os seus clientes pelo gateway dela**: em Configurações › Pagamentos cada empresa conecta o
+  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix, Cryptomus, Cakto),
+  com as credenciais cifradas e a mesma tela do Super Admin. Em Contas a Receber, o botão **Cobrar** gera Pix,
+  boleto, cartão ou link na conta da empresa e envia a cobrança no WhatsApp do cliente (pela cobrança nativa da
+  API WhatsApp BOB quando o canal é BOB), com reenviar, conferir pagamento, copiar Pix e linha digitável.
+  O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
+  no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
+  essas cobranças. O dinheiro cai direto na conta da empresa.
+
+### Removido
+- `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
+  automaticamente para os gateways da empresa na migração.
+
 ## [12.17.0] - 2026-11-21
 
 ### Adicionado
@@ -54,20 +70,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   identificador da instância para injetar mensagens).
 - Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
-
-### Adicionado
-- **A empresa cobra os seus clientes pelo gateway dela**: em Configurações › Pagamentos cada empresa conecta o
-  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix, Cryptomus, Cakto),
-  com as credenciais cifradas e a mesma tela do Super Admin. Em Contas a Receber, o botão **Cobrar** gera Pix,
-  boleto, cartão ou link na conta da empresa e envia a cobrança no WhatsApp do cliente (pela cobrança nativa da
-  API WhatsApp BOB quando o canal é BOB), com reenviar, conferir pagamento, copiar Pix e linha digitável.
-  O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
-  no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
-  essas cobranças. O dinheiro cai direto na conta da empresa.
-
-### Removido
-- `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
-  automaticamente para os gateways da empresa na migração.
 
 ### Alterado
 - **Evolution Go 0.7.3** (antes 0.7.2). Se a versão nova não subir, o instalador volta para a anterior.
