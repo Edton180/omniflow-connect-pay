@@ -6,13 +6,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Adicionado
 - **A empresa cobra os seus clientes pelo gateway dela**: em Configurações › Pagamentos cada empresa conecta o
-  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix, Cryptomus, Cakto),
+  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix e Cryptomus),
   com as credenciais cifradas e a mesma tela do Super Admin. Em Contas a Receber, o botão **Cobrar** gera Pix,
   boleto, cartão ou link na conta da empresa e envia a cobrança no WhatsApp do cliente (pela cobrança nativa da
   API WhatsApp BOB 2.7.0 quando o canal é BOB), com reenviar, conferir pagamento, copiar Pix e linha digitável.
   O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
   no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
   essas cobranças. O dinheiro cai direto na conta da empresa.
+- **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
+  pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
+  dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
+  nos relatórios como "Titular removido"), histórico de consentimento que não pode ser alterado e a
+  configuração do encarregado (DPO), da política, dos avisos e das palavras de descadastro.
+  Quem escreve **SAIR**, **PARAR** ou **DESCADASTRAR** no WhatsApp sai da divulgação na hora e os
+  disparos em massa pulam quem saiu. O cadastro guarda a prova do aceite dos termos, o chat do site
+  mostra o aviso de privacidade, a página inicial ganhou o aviso de cookies e o Perfil ganhou
+  **Meus dados** (baixar os próprios dados e pedir a exclusão da conta). Rotina diária opcional
+  anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
+  `docs/sistema/modelo-politica-privacidade.md`.
 
 ### Removido
 - `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
@@ -27,7 +38,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   histórico de chamadas de todas as empresas.
 - **Licença da BOB**: a tela da BOB no Super Admin e a documentação informam que, a partir da BOB 2.5.0, o uso
   comercial por empresas exige licença comercial do autor. Não há chave de ativação.
-
 - **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
   endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
   (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,

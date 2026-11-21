@@ -7,8 +7,11 @@
 namespace App\Services\Channels;
 
 use App\Data\Schema;
-use App\Jobs\RefreshContactAvatar;
 use App\Data\Store;
+use App\Jobs\RefreshContactAvatar;
+use App\Services\AI\AiAgents;
+use App\Services\AI\AiAssistant;
+use App\Services\Privacy\PrivacyService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,8 +34,9 @@ class InboundMessageService
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
         private readonly EvaluationService $evaluations,
-        private readonly \App\Services\AI\AiAssistant $assistant,
-        private readonly \App\Services\AI\AiAgents $agents,
+        private readonly AiAssistant $assistant,
+        private readonly AiAgents $agents,
+        private readonly PrivacyService $privacy,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -103,7 +107,7 @@ class InboundMessageService
             // Resposta de WhatsApp Flow: fica também na lista de respostas do Flow (exportável)
             try {
                 WabaFlows::recordResponse($channel, $contact, $ticket, $message, (string) $in->payload['flow_response']['token'], (array) $in->payload['flow_response']['answers']);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning('Resposta de Flow não registrada', ['error' => $e->getMessage()]);
             }
         }
@@ -125,6 +129,11 @@ class InboundMessageService
     {
         $reply = fn (string $text) => $this->channels->reply($ticket, $text);
         try {
+            // "SAIR", "PARAR", "DESCADASTRAR": o contato sai da divulgação na hora, mesmo fora do
+            // horário de atendimento (LGPD art. 18, IX; GDPR art. 21).
+            if ($this->handleOptOut($channel, $contact, $in, $reply)) {
+                return;
+            }
             if (! BusinessHours::isOpen($channel)) {
                 $reply(BusinessHours::offlineMessage($channel));
 
@@ -147,6 +156,32 @@ class InboundMessageService
     }
 
     /**
+     * O contato escreveu uma palavra de descadastro? Registra a recusa, responde confirmando e
+     * encerra o atendimento automático desta mensagem.
+     */
+    private function handleOptOut(array $channel, array $contact, InboundMessage $in, callable $reply): bool
+    {
+        $tenantId = (string) ($channel['tenant_id'] ?? '');
+        if ($tenantId === '' || $in->text === '') {
+            return false;
+        }
+        $settings = $this->privacy->settings($tenantId);
+        if (empty($settings['optout_auto']) || ! $this->privacy->isOptOutMessage($in->text, $settings)) {
+            return false;
+        }
+        $this->privacy->setMarketingOptOut($tenantId, (string) $contact['id'], true, [
+            'source' => (string) ($channel['type'] ?? 'whatsapp'),
+            'evidence' => mb_substr($in->text, 0, 200),
+            'legal_basis' => 'consentimento',
+        ]);
+        if ($text = trim((string) ($settings['optout_reply'] ?? ''))) {
+            $reply($text);
+        }
+
+        return true;
+    }
+
+    /**
      * Agente de IA (Chatbot › Agentes de IA) do canal ou escolhido no menu. Devolve null quando não
      * há agente para esta conversa (aí vale o robô de intenções antigo).
      */
@@ -156,7 +191,7 @@ class InboundMessageService
         if (in_array($state, ['waiting_agent', 'routed_to_queue', 'evaluation', 'closed', 'collecting'], true)) {
             return false;
         }
-        $agent = \App\Services\AI\AiAgents::pick($channel, $ticket);
+        $agent = AiAgents::pick($channel, $ticket);
         if (! $agent) {
             return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', false)->exists() ? false : null;
         }
@@ -176,7 +211,7 @@ class InboundMessageService
             $exists = DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists();
             $exists
                 ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'transfer', 'updated_at' => $now])
-                : DB::table('ticket_ai_sessions')->insert(['id' => \App\Data\Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
+                : DB::table('ticket_ai_sessions')->insert(['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
         }
 
         return ! empty($result['shouldRespond']) && ! empty($result['response']);

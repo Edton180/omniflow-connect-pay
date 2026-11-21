@@ -6,18 +6,25 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Support\Audit;
+use App\Data\Schema;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Privacy\PrivacyService;
 use App\Support\Accounts;
+use App\Support\Audit;
 use App\Support\AuthUser;
+use App\Support\MailSettings;
 use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -126,12 +133,12 @@ class AuthController extends Controller
         $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
         $email = mb_strtolower(trim($data['email']));
         $user = User::where('email', $email)->first();
-        if (! \App\Support\MailSettings::configured()) {
+        if (! MailSettings::configured()) {
             return DataController::error('O envio de e-mails ainda não foi configurado. Peça ao administrador do sistema para configurar em Configurações › E-mail (SMTP).', 503, 'mail_not_configured');
         }
         if ($user && $user->is_active) {
             try {
-                \Illuminate\Support\Facades\Password::broker()->sendResetLink(['email' => $email]);
+                Password::broker()->sendResetLink(['email' => $email]);
             } catch (\Throwable $e) {
                 report($e);
 
@@ -152,10 +159,10 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'max:190'],
         ]);
         $data['email'] = mb_strtolower(trim($data['email']));
-        $status = \Illuminate\Support\Facades\Password::broker()->reset(
+        $status = Password::broker()->reset(
             ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password'], 'password_confirmation' => $data['password']],
             function (User $user, string $password) {
-                $user->forceFill(['password' => Hash::make($password), 'remember_token' => \Illuminate\Support\Str::random(60)])->save();
+                $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
                 // encerra as outras sessões abertas com a senha antiga
                 if (config('session.driver') === 'database') {
                     DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
@@ -163,7 +170,7 @@ class AuthController extends Controller
                 Audit::log('auth.password_reset', [], 'auth', $user->id, self::tenantOf($user->id), $user->id);
             }
         );
-        if ($status !== \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+        if ($status !== Password::PASSWORD_RESET) {
             return DataController::error('Link inválido ou vencido. Peça um novo em "Esqueci minha senha".', 400, 'invalid_token');
         }
 
@@ -171,7 +178,7 @@ class AuthController extends Controller
     }
 
     /** Link de confirmação do e-mail (assinado, vale 3 dias). */
-    public function verify(Request $request, string $id, string $hash): \Illuminate\Http\RedirectResponse
+    public function verify(Request $request, string $id, string $hash): RedirectResponse
     {
         $user = User::find($id);
         if (! $request->hasValidSignature() || ! $user || ! hash_equals(sha1($user->email), $hash)) {
@@ -209,7 +216,7 @@ class AuthController extends Controller
         $plan = $planId ? DB::table('plans')->where('id', $planId)->first(['max_users', 'max_tickets']) : null;
         $digits = fn ($v) => ($v = preg_replace('/\D/', '', (string) $v)) !== '' ? $v : null;
         $tenant = array_filter([
-            'id' => \App\Data\Schema::newId(),
+            'id' => Schema::newId(),
             'name' => trim($data['company_name']),
             'slug' => $slug,
             'cnpj_cpf' => $digits($data['cnpj_cpf'] ?? null),
@@ -226,20 +233,20 @@ class AuthController extends Controller
             'expiry_date' => $now->copy()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u'),
             'created_at' => $now,
             'updated_at' => $now,
-        ], fn ($v, $k) => $v !== null && \App\Data\Schema::hasColumn('tenants', $k), ARRAY_FILTER_USE_BOTH);
+        ], fn ($v, $k) => $v !== null && Schema::hasColumn('tenants', $k), ARRAY_FILTER_USE_BOTH);
         DB::table('tenants')->insert($tenant);
         DB::table('profiles')->where('id', $user->id)->update(['tenant_id' => $tenant['id'], 'updated_at' => $now]);
         DB::table('user_roles')->insertOrIgnore([
-            'id' => \App\Data\Schema::newId(), 'user_id' => $user->id, 'tenant_id' => $tenant['id'], 'role' => 'tenant_admin', 'created_at' => $now,
+            'id' => Schema::newId(), 'user_id' => $user->id, 'tenant_id' => $tenant['id'], 'role' => 'tenant_admin', 'created_at' => $now,
         ]);
         Audit::log('tenant.signup', ['name' => $tenant['name']], 'tenants', $tenant['id'], $tenant['id'], $user->id);
     }
 
     private function sendVerification(User $user): bool
     {
-        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('auth.verify', now()->addDays(3), ['id' => $user->id, 'hash' => sha1($user->email)]);
+        $url = URL::temporarySignedRoute('auth.verify', now()->addDays(3), ['id' => $user->id, 'hash' => sha1($user->email)]);
         try {
-            \Illuminate\Support\Facades\Mail::raw(
+            Mail::raw(
                 "Olá!\n\nConfirme seu e-mail para começar a usar o ".config('app.name').":\n\n{$url}\n\nO link vale por 3 dias. Se não foi você, ignore este e-mail.",
                 fn ($m) => $m->to($user->email)->subject('Confirme seu e-mail - '.config('app.name'))
             );
@@ -268,13 +275,21 @@ class AuthController extends Controller
             'state' => ['nullable', 'string', 'max:2'],
             'zip_code' => ['nullable', 'string', 'max:10'],
             'plan_id' => ['nullable', 'uuid'],
+            // Aceite dos termos e da política de privacidade (LGPD art. 8º; GDPR art. 7º)
+            'accepted_terms' => ['sometimes', 'boolean'],
+            'policy_version' => ['nullable', 'string', 'max:40'],
         ]);
         $first = ! DB::table('user_roles')->where('role', 'super_admin')->exists();
+        $accepted = filter_var($data['accepted_terms'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if (! $first && ! Settings::get('allow_signups')) {
             return DataController::error('O cadastro de novas contas está fechado. Fale com o administrador.', 403, 'signup_disabled');
         }
         if (! $first && Settings::get('maintenance_mode')) {
             return DataController::error((string) Settings::get('maintenance_message'), 503, 'maintenance');
+        }
+        // Sem o aceite expresso não há conta (o primeiro acesso é a instalação do dono do sistema)
+        if (! $first && ! $accepted) {
+            return DataController::error('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.', 422, 'terms_not_accepted');
         }
         $key = 'signup:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
@@ -290,6 +305,18 @@ class AuthController extends Controller
 
             return $result;
         });
+        // Prova do aceite dos termos e da política, com IP, navegador e versão da política
+        if ($accepted) {
+            app(PrivacyService::class)->recordConsent('termos', 'granted', [
+                'tenant_id' => DB::table('profiles')->where('id', $result['user']->id)->value('tenant_id'),
+                'user_id' => $result['user']->id,
+                'subject_label' => $data['email'],
+                'legal_basis' => 'contrato',
+                'source' => 'cadastro',
+                'evidence' => 'Aceite dos Termos de Uso e da Política de Privacidade no cadastro.',
+                'policy_version' => $data['policy_version'] ?? null,
+            ]);
+        }
         if (! $result['is_super_admin'] && Settings::get('require_email_verification')) {
             $result['user']->forceFill(['email_verified_at' => null])->save();
             $sent = $this->sendVerification($result['user']);

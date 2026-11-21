@@ -47,6 +47,7 @@ class FunctionsController extends Controller
         'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,
         'audit-logs' => Functions\AuditLogs::class,
+        'privacy' => Functions\PrivacyFunction::class,
         'system-update' => Functions\SystemUpdate::class,
 
         // Canais
