@@ -105,6 +105,8 @@ trait EvolutionGoAdmin
                     'id' => (string) ($g['JID'] ?? $g['jid'] ?? ''),
                     'name' => (string) ($g['GroupName']['Name'] ?? $g['Name'] ?? $g['name'] ?? ''),
                     'participants' => count((array) ($g['Participants'] ?? [])),
+                    'is_community' => (bool) ($g['IsParent'] ?? $g['GroupParent']['IsParent'] ?? false),
+                    'community_id' => ((string) ($g['LinkedParentJID'] ?? $g['GroupLinkedParent']['LinkedParentJID'] ?? '')) ?: null,
                 ], (array) $data))];
             case 'group_info':
                 $g = $call('post', '/group/info', ['groupJid' => $jid()])['data'] ?? [];
@@ -115,7 +117,8 @@ trait EvolutionGoAdmin
                     'description' => $g['GroupTopic']['Topic'] ?? $g['Topic'] ?? null,
                     'owner' => isset($g['OwnerJID']) ? explode('@', (string) $g['OwnerJID'])[0] : null,
                     'participants' => array_values(array_map(fn ($p) => [
-                        'phone' => explode('@', (string) ($p['PhoneNumber'] ?? $p['JID'] ?? ''))[0],
+                        'phone' => self::participantPhone($p),
+                        'name' => ((string) ($p['DisplayName'] ?? '')) ?: null,
                         'admin' => (bool) ($p['IsAdmin'] ?? false) || (bool) ($p['IsSuperAdmin'] ?? false),
                     ], (array) ($g['Participants'] ?? []))),
                     'invite_link' => null,
@@ -129,9 +132,13 @@ trait EvolutionGoAdmin
                 if (! in_array($op, ['add', 'remove', 'promote', 'demote'], true)) {
                     throw new ChannelException('Operação inválida.');
                 }
-                $call('post', '/group/participant', ['groupJid' => $jid(), 'action' => $op, 'participants' => $phones()]);
+                $data = $call('post', '/group/participant', ['groupJid' => $jid(), 'action' => $op, 'participants' => $phones()])['data'] ?? [];
 
-                return ['ok' => true];
+                // O WhatsApp responde por participante: 403 = a pessoa não aceita ser adicionada, 409 = já está no grupo
+                return ['ok' => true, 'results' => array_values(array_map(fn ($p) => [
+                    'phone' => self::participantPhone($p),
+                    'error' => (int) ($p['Error'] ?? 0),
+                ], array_filter(is_array($data) && array_is_list($data) ? $data : [], 'is_array')))];
             case 'group_update':
                 if (isset($args['name']) && $args['name'] !== '') {
                     $call('post', '/group/name', ['groupJid' => $jid(), 'name' => (string) $args['name']]);
@@ -173,6 +180,22 @@ trait EvolutionGoAdmin
         }
 
         throw new ChannelException('A Evolution Go não oferece esta função.');
+    }
+
+    /**
+     * Telefone do participante. Com o número oculto o WhatsApp só mostra um identificador (@lid),
+     * que não é telefone: nesse caso devolve vazio.
+     */
+    private static function participantPhone(array $p): string
+    {
+        foreach (['PhoneNumber', 'JID'] as $k) {
+            $jid = (string) ($p[$k] ?? '');
+            if (str_ends_with($jid, '@s.whatsapp.net')) {
+                return self::digits(strtok($jid, '@:'));
+            }
+        }
+
+        return '';
     }
 
     private static function groupJid(string $id): string
