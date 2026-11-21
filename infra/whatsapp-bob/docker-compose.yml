@@ -93,7 +93,13 @@ services:
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
       - ${WHATSAPP_BOB_VOLUME_POSTGRES:-${WHATSAPP_BOB_DATA_DIR:-/var/lib/omniflow/whatsapp-bob}/postgres}:/var/lib/postgresql/data
-      - ../evolution-go/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-bob.sh:ro
+      # Sintaxe longa: se o script sumir, o Docker avisa em vez de criar uma pasta no lugar dele
+      - type: bind
+        source: ../evolution-go/postgres/init-databases.sh
+        target: /docker-entrypoint-initdb.d/10-bob.sh
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
       interval: 10s

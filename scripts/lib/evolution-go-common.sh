@@ -217,21 +217,26 @@ run_artisan() {
 # novas sem mexer nas existentes e gera GLOBAL_API_KEY e senha do PostgreSQL
 # quando estiverem vazias. Pode rodar quantas vezes quiser.
 evo_prepare_env() {
-  if [[ ! -f "$EVO_ENV" ]]; then
-    cp "$EVO_ENV_EXAMPLE" "$EVO_ENV"
-    ok "infra/evolution-go/.env criado a partir do .env.example"
-  else
-    local added=0 line key
-    while IFS= read -r line; do
-      [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
-      key="${BASH_REMATCH[1]}"
-      if ! grep -qE "^${key}=" "$EVO_ENV"; then
-        printf '%s\n' "$line" >> "$EVO_ENV"
-        added=$((added + 1))
-      fi
-    done < "$EVO_ENV_EXAMPLE"
-    ok "infra/evolution-go/.env mantido (${added} variáveis novas acrescentadas)"
-  fi
+  local r=0 added=0 line key
+  # Arquivo regular (uma pasta no lugar do .env, criada pelo Docker, é guardada e corrigida)
+  preparar_arquivo_config "$EVO_ENV" "$EVO_ENV_EXAMPLE" || r=$?
+  case "$r" in
+    0)
+      while IFS= read -r line; do
+        [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
+        key="${BASH_REMATCH[1]}"
+        if ! grep -qE "^${key}=" "$EVO_ENV"; then
+          printf '%s\n' "$line" >> "$EVO_ENV"
+          added=$((added + 1))
+        fi
+      done < "$EVO_ENV_EXAMPLE"
+      ok "infra/evolution-go/.env mantido (${added} variáveis novas acrescentadas)" ;;
+    10)
+      ok "infra/evolution-go/.env criado a partir do .env.example"
+      # Contêineres de uma instalação anterior: usa as mesmas senhas (o volume do banco só aceita a antiga)
+      recuperar_credenciais_docker ;;
+    *) fail "Não foi possível preparar infra/evolution-go/.env (veja acima)." ;;
+  esac
   chmod 600 "$EVO_ENV"
 
   if [[ -z "$(env_get "$EVO_ENV" GLOBAL_API_KEY)" ]]; then
@@ -391,3 +396,7 @@ NGINX
 valid_domain() {
   [[ "$1" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
 }
+
+# Funções do instalador (arquivos de configuração, subida em ordem, senhas dos bancos, registro)
+# shellcheck source=scripts/lib/instalador-comum.sh
+source "$(dirname "${BASH_SOURCE[0]}")/instalador-comum.sh"

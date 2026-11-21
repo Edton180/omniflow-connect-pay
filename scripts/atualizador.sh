@@ -66,7 +66,11 @@ case "$TARGET" in
       run_artisan evolution-go:reconnect >/dev/null 2>&1 || true
       report "done" "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION) ($([[ "$SOURCE" == "oficial" ]] && echo 'último código oficial' || echo 'pelo seu projeto')). Os números continuam conectados."
     else
-      report error "A atualização da Evolution Go falhou e a versão anterior continua no ar. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+      if [[ "$(saude_conteiner "$(evo_container)")" == "healthy" ]]; then
+        report error "A atualização da Evolution Go falhou e a versão que está no ar ($(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/null)) continua funcionando. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
+      else
+        report error "A atualização da Evolution Go falhou e ela NÃO está respondendo agora. Os dados (sessões e banco) não foram apagados. Rode no servidor: bash scripts/evolution-go.sh status  e veja ${LOG}: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
+      fi
       exit 1
     fi
     ;;
@@ -83,7 +87,15 @@ case "$TARGET" in
     if bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1; then
       report "done" "Sistema atualizado para o código $(cut -c1-7 "${ROOT}/COMMIT" 2>/dev/null || echo 'mais novo') (versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo '?')). Conversas, dados e conexões mantidos."
     else
-      report error "A atualização falhou e o sistema voltou para o código anterior, sem perder dados (o backup foi feito antes). Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+      # O instalador grava o que realmente aconteceu: só diz que voltou se a volta aconteceu de verdade
+      case "$(cat "${ROOT}/storage/logs/instalador/ultimo-resultado.txt" 2>/dev/null)" in
+        atualizacao-falhou-revertida*)
+          report error "A atualização falhou e o sistema voltou para o código anterior, que foi reinstalado e passou nos testes. Nenhum dado foi apagado (backup feito antes). Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')" ;;
+        atualizacao-nao-iniciada)
+          report error "A atualização não começou porque o backup do banco falhou; nada foi alterado. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')" ;;
+        *)
+          report error "A atualização falhou e NÃO foi possível voltar sozinho para o código anterior. Os dados não foram apagados; rode o diagnóstico no servidor (instalar.sh --diagnostico) e veja ${LOG}: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')" ;;
+      esac
       exit 1
     fi
     ;;

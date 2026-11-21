@@ -240,7 +240,7 @@ export default function SuperAdminTickets() {
               <Card 
                 key={ticket.id} 
                 className="hover:shadow-lg transition-shadow cursor-pointer group"
-                onClick={() => navigate(`/tickets/${ticket.id}`)}
+                onClick={() => navigate(`/tickets/${ticket.id}`, { state: { from: "super-admin" } })}
               >
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">

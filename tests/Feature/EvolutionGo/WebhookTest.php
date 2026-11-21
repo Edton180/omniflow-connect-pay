@@ -214,6 +214,16 @@ class WebhookTest extends EvolutionGoTestCase
         $this->assertSame(1, DB::table('messages')->where('is_from_contact', true)->count());
     }
 
+    public function test_webhook_global_exige_o_token_da_instancia(): void
+    {
+        $payload = $this->messagePayload();
+        unset($payload['instanceToken']);
+        $this->postJson('/api/webhooks/evolution-go', $payload)->assertForbidden();
+        $payload['instanceToken'] = 'outro-token';
+        $this->postJson('/api/webhooks/evolution-go', $payload)->assertForbidden();
+        $this->assertSame(0, DB::table('messages')->count());
+    }
+
     public function test_foto_de_perfil_e_buscada_e_guardada_no_servidor(): void
     {
         $this->postJson($this->url, $this->messagePayload())->assertOk();

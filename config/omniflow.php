@@ -7,6 +7,8 @@
  */
 
 return [
+    // HSTS: por quantos segundos o navegador só aceita HTTPS neste endereço (0 desliga)
+    'hsts_max_age' => (int) env('OMNIFLOW_HSTS_MAX_AGE', 31536000),
     // Maior backup aceito no envio pelo painel (MB)
     'backup_upload_max_mb' => (int) env('OMNIFLOW_BACKUP_UPLOAD_MAX_MB', 4096),
 

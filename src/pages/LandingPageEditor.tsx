@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -133,6 +134,7 @@ const LANDING_PRESETS = [
 
 export default function LandingPageEditor() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const { signOut } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -366,7 +368,7 @@ export default function LandingPageEditor() {
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+            <Button variant="ghost" size="icon" onClick={voltar}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>

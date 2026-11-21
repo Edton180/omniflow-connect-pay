@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.16.0] - 2026-11-16
+## [12.17.0] - 2026-11-21
 
 ### Adicionado
 - **Quem recebe chamadas**: em Canais › API WhatsApp BOB › Chamadas o administrador da empresa escolhe quais
@@ -11,6 +11,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   histórico de chamadas de todas as empresas.
 - **Licença da BOB**: a tela da BOB no Super Admin e a documentação informam que, a partir da BOB 2.5.0, o uso
   comercial por empresas exige licença comercial do autor. Não há chave de ativação.
+
+- **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
+  endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
+  (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,
+  manual e centrais de ajuda das empresas. Antes a interface React entregava o HTML vazio e os
+  buscadores não viam o conteúdo. Painel, atendimentos e administração ficam fora da busca
+  (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
+  as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
+  publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
 
 ### Corrigido
 - **Chamadas ligadas no canal sumiam**: uma consulta de status rodando ao mesmo tempo gravava a configuração
@@ -25,8 +34,63 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Disparo em massa e mensagens agendadas para o super admin**: as telas olhavam uma empresa diferente da que
   tem os canais e os contatos, e por isso vinham vazias.
 
+### Segurança
+- **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
+  de dados e passar a enxergar os dados dela. Agora ninguém troca a própria empresa, o administrador só move
+  usuários entre empresas que administra e nenhuma tabela aceita gravação com a empresa de outra pessoa.
+- A permissão é conferida antes dos efeitos de uma gravação (envio de mensagem, webhooks), e filtros em tabelas
+  relacionadas só enxergam o que a pessoa pode ler.
+- **Trocar e-mail ou senha exige a senha atual** e encerra as sessões abertas em outros aparelhos. A tela Perfil
+  ganhou o campo "Senha atual" (antes, trocar o e-mail gravava a senha digitada como nova senha).
+- **Login**: pausa de 15 minutos após 20 senhas erradas na mesma conta, somando todos os endereços (ataque
+  distribuído), e resposta com o mesmo tempo para e-mail cadastrado ou não.
+- **Conta desativada perde o acesso na hora**, mesmo com a sessão aberta.
+- **Cabeçalhos de segurança em todas as respostas**, em qualquer hospedagem: HSTS sob HTTPS, proteção contra
+  clickjacking, `nosniff`, política de referência e de permissões do navegador.
+- **Arquivos**: apagar ou substituir um arquivo existente só vale na pasta do próprio usuário ou empresa (a logo
+  do sistema e as imagens da página inicial podiam ser trocadas por qualquer usuário logado); mais extensões
+  perigosas recusadas; arquivos enviados são servidos isolados, sem poder rodar script.
+- **Webhook global da Evolution Go e da API WhatsApp BOB** exige o token da instância (antes bastava conhecer o
+  identificador da instância para injetar mensagens).
+- Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
+  aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+
 ### Alterado
 - **Evolution Go 0.7.3** (antes 0.7.2). Se a versão nova não subir, o instalador volta para a anterior.
+- **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
+  carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
+  empresa configura em Marca Branca continua tendo prioridade.
+
+## [12.16.0] - 2026-11-15
+
+### Corrigido
+- **`infra/evolution-go/.env` virando pasta**: o arquivo era montado com a sintaxe curta do Compose; quando a pasta do
+  sistema era apagada ou movida com os contêineres existindo, o Docker recriava o caminho como PASTA e nada subia
+  ("not a directory"). As montagens de arquivo usam `create_host_path: false` e o instalador guarda a pasta errada,
+  aproveita o `.env` de dentro dela e recupera as senhas dos contêineres antigos.
+- **Erro 28P01 do PostgreSQL e "Access denied" do MySQL** depois de reinstalar: a senha nova do `.env` não valia para o
+  volume antigo. As senhas são sincronizadas com os bancos existentes (PostgreSQL pelo acesso local, MySQL pela
+  senha de root ou em modo de manutenção), sem apagar volumes.
+- **`--atualizar` na pasta errada**: identifica a instalação real (Git ou pacote, pasta dos contêineres, Compose) e
+  continua por lá; numa pasta incompleta explica o que falta e não baixa nada.
+- Desinstalação parava sem aviso quando não havia imagem da Evolution Go.
+
+### Adicionado
+- Instalador modular (`scripts/lib/instalador-comum.sh`): situação da pasta (primeira, reinstalação, interrompida,
+  volumes antigos, contêineres de outra pasta), subida em ordem com healthcheck, tempo limite e novas tentativas
+  (`--tempo-limite`, `--tentativas`), causa explicada de cada falha, relatório e registro sem segredos.
+- `--atualizar` em todos os modos: backup antes, cópia dos `.env`, migrações controladas, imagem refeita só se o
+  código mudou, testes no fim e volta automática (informada com honestidade quando não for possível).
+- `--diagnostico` com APROVADO, ALERTA, FALHA e REQUER INTERVENÇÃO, e `--relatorio` para compartilhar sem senhas.
+- `--desinstalar` em 5 níveis, com plano, cópia de segurança, `--simular` e confirmação escrita para apagar dados.
+- Estados da Evolution Go: instalada, iniciada, saudável, licença pendente (não é falha), indisponível, falha do
+  PostgreSQL. `scripts/evolution-go.sh estado` e `sincronizar-senha`.
+- Windows (Docker Desktop): corrige o `.env` que virou pasta, recupera e sincroniza as senhas e sobe em ordem.
+- 23 testes automáticos do instalador (`tests/instalador/executar.sh`) e novos passos no CI (atualização,
+  recuperação do `.env`, relatório sem segredos, desinstalação e reinstalação com os mesmos dados).
+- Navegação: Voltar do quadro de tickets volta para Atendimentos; botões Voltar voltam à tela anterior (com
+  destino padrão do módulo quando a página foi aberta direto).
+- Guias: atualização, desinstalação, recuperação, diagnóstico, contêineres e volumes, testes do instalador.
 
 ## [12.15.1] - 2026-11-08
 
