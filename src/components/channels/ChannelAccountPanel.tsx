@@ -16,10 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { channelManage } from "@/components/tickets/ContactChannelMenu";
+import { ChannelBulkTools } from "@/components/channels/ChannelBulkTools";
 import { toast } from "sonner";
 import { Ban, CheckCircle2, Copy, Loader2, Plus, RefreshCw, Tag, Trash2, Users } from "lucide-react";
 
-type Group = { id: string; name: string; participants: number | null };
+type Group = { id: string; name: string; participants: number | null; is_community?: boolean };
 type GroupInfo = { id: string; name: string | null; description: string | null; owner: string | null; participants: { phone: string; admin: boolean }[]; invite_link: string | null };
 type Pair = { a: string; b: string };
 
@@ -235,6 +236,10 @@ export function ChannelAccountPanel({ channelId }: { channelId: string }) {
             ))}
           </CardContent>
         </Card>
+      )}
+
+      {has("bulk_start") && isAdmin && (
+        <ChannelBulkTools channelId={channelId} groups={groups} loadGroups={async () => { const r = await call("groups"); if (r) setGroups(r.items || []); }} />
       )}
 
       {has("bot_commands") && (

@@ -20,7 +20,7 @@ use Throwable;
  *  {channel_id, groups?: list<string>, only_admins?, exclude_admins?, tag?}
  * Sem groups, lê todos os grupos do número. Quem está em mais de um grupo vira um contato só.
  * Contato que já existe (mesmo telefone) não é duplicado: ganha a etiqueta e o nome, se faltava.
- * Devolve os IDs dos contatos para a tela já montar um disparo ou uma adição em grupo.
+ * Devolve os IDs e os telefones para a tela já montar um disparo ou uma adição em grupo.
  *
  * Membros com número oculto (@lid) não têm telefone e ficam de fora (contados em hidden).
  */
@@ -62,12 +62,13 @@ class GroupMembersImport extends ServerFunction
         $tag = mb_substr(trim((string) $request->input('tag', '')), 0, 60);
 
         $created = $updated = 0;
-        $ids = [];
+        $ids = $phones = [];
         foreach ((array) ($res['members'] ?? []) as $m) {
             $phone = preg_replace('/\D+/', '', (string) ($m['phone'] ?? ''));
             if (strlen($phone) < 8 || strlen($phone) > 15) {
                 continue;
             }
+            $phones[] = $phone;
             $name = trim((string) ($m['name'] ?? ''));
             $groupNames = array_values(array_filter(array_map(fn ($j) => $names[(string) $j] ?? '', (array) ($m['groups'] ?? []))));
             $existing = DB::table('contacts')->where('tenant_id', $tenant)->where('phone', $phone)->first(['id']);
@@ -110,6 +111,7 @@ class GroupMembersImport extends ServerFunction
             'updated' => $updated,
             'hidden' => (int) ($res['hidden'] ?? 0),
             'contact_ids' => $ids,
+            'phones' => $phones,
         ];
     }
 }

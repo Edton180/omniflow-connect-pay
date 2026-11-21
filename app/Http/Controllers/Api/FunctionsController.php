@@ -89,6 +89,7 @@ class FunctionsController extends Controller
         'billing-status' => Functions\BillingStatus::class,
         'contacts-sync' => Functions\ContactsSync::class,
         'group-members-import' => Functions\GroupMembersImport::class,
+        'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

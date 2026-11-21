@@ -10,6 +10,7 @@ use App\Data\Schema;
 use App\Data\Store;
 use App\Data\Viewer;
 use App\Functions\ChannelManage;
+use App\Functions\ContactPhotosRefresh;
 use App\Functions\GroupMembersImport;
 use App\Services\Broadcast\BroadcastService;
 use App\Services\EvolutionGo\EvolutionGoProvisioner;
@@ -65,6 +66,7 @@ class GroupToolsTest extends EvolutionGoTestCase
         $this->assertSame(1, $res['updated']);
         $this->assertSame(1, $res['hidden']);
         $this->assertContains($ana['id'], $res['contact_ids']);
+        $this->assertSame(['5511977776666', '5511999990000'], $res['phones']);
         $this->assertSame(1, DB::table('contacts')->where('phone', '5511999990000')->count());
         $carla = Store::system()->first('contacts', ['phone' => '5511977776666']);
         $this->assertSame('Carla', $carla['name']);
@@ -146,5 +148,19 @@ class GroupToolsTest extends EvolutionGoTestCase
         $this->assertSame('added', $rows[$ok['id']]->send_mode);
         $this->assertSame('failed', $rows[$no['id']]->status);
         $this->assertStringContainsString('não aceita ser adicionada', $rows[$no['id']]->error_message);
+    }
+
+    public function test_busca_a_foto_de_quem_ainda_nao_mandou_mensagem(): void
+    {
+        $tenant = $this->channel['tenant_id'];
+        $sem = Store::system()->insert('contacts', ['tenant_id' => $tenant, 'name' => 'Importado', 'phone' => '5511977776666']);
+        $com = Store::system()->insert('contacts', ['tenant_id' => $tenant, 'name' => 'Com foto', 'phone' => '5511966665555', 'avatar_url' => 'https://omniflow.test/files/a.jpg']);
+
+        $res = app(ContactPhotosRefresh::class)->handle(Request::create('/', 'POST', ['tenant_id' => $tenant]), $this->agent());
+
+        $this->assertSame(1, $res['queued']);
+        $this->assertStringStartsWith('https://omniflow.test/files/avatars/contatos/', (string) Store::system()->find('contacts', $sem['id'])['avatar_url']);
+        $this->assertSame('https://omniflow.test/files/a.jpg', Store::system()->find('contacts', $com['id'])['avatar_url']);
+        $this->assertSame('5511977776666', collect($this->calls)->firstWhere(0, '/user/avatar')[1]['number']);
     }
 }
