@@ -5,6 +5,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Não lançado]
 
 ### Adicionado
+- **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
+  endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
+  (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,
+  manual e centrais de ajuda das empresas. Antes a interface React entregava o HTML vazio e os
+  buscadores não viam o conteúdo. Painel, atendimentos e administração ficam fora da busca
+  (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
+  as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
+  publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
 - **Boas-vindas da empresa nova** (Super admin › Empresas): ao cadastrar uma empresa, o administrador dela recebe as
   credenciais de acesso por WhatsApp, pelo número do super admin e nativamente pela API WhatsApp BOB, e por e-mail.
   Textos, assunto, canal que envia e liga/desliga em Configurações › Boas-vindas, com as marcas `{nome}`,
