@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { applyRouteSeo } from "@/lib/seo";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -119,6 +120,13 @@ function AtendimentosRedirect({ visao }: { visao?: "lista" | "kanban" }) {
   return <Navigate to={{ pathname: "/view-tickets", search: qs ? `?${qs}` : "" }} state={location.state} replace />;
 }
 
+/** Mantém título, descrição e "pode aparecer no Google" certos ao trocar de tela. */
+function RouteSeo() {
+  const { pathname } = useLocation();
+  useEffect(() => { applyRouteSeo(pathname); }, [pathname]);
+  return null;
+}
+
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -134,6 +142,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <RouteSeo />
           <CallsProvider>
           <Softphone />
           <CommandPalette />
