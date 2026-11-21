@@ -65,6 +65,7 @@ class Hooks
 
     public static function beforeInsert(string $table, array $row, Viewer $viewer): array
     {
+        self::guardTenant($table, $row, null, $viewer);
         $now = self::now();
         foreach (['created_at', 'updated_at'] as $col) {
             if (Schema::hasColumn($table, $col) && empty($row[$col])) {
@@ -109,6 +110,7 @@ class Hooks
         if (! $changes) {
             return $changes;
         }
+        self::guardTenant($table, $changes, $old, $viewer);
         if (Schema::hasColumn($table, 'updated_at') && ! array_key_exists('updated_at', $changes)) {
             $changes['updated_at'] = self::now();
         }
@@ -303,6 +305,36 @@ class Hooks
     }
 
     // ------------------------------------------------------------------ regras
+
+    /**
+     * Isolamento entre empresas: ninguém grava um registro em uma empresa que não é a sua, nem move um
+     * registro (ou o próprio perfil) para outra empresa. Vale para todas as tabelas com tenant_id, além
+     * das regras de app/Data/policies.php. O administrador do sistema e as rotinas do servidor passam.
+     */
+    private static function guardTenant(string $table, array $row, ?array $old, Viewer $viewer): void
+    {
+        if ($viewer->isSuperAdmin || $viewer->isService || ! Schema::hasColumn($table, 'tenant_id') || ! array_key_exists('tenant_id', $row)) {
+            return;
+        }
+        $new = $row['tenant_id'] !== null ? (string) $row['tenant_id'] : null;
+        $current = $old !== null && ($old['tenant_id'] ?? null) !== null ? (string) $old['tenant_id'] : null;
+        if ($old !== null && $new === $current) {
+            return;
+        }
+        $denied = new DataException('Sem permissão para gravar dados em outra empresa.', 403, 'forbidden');
+        if ($table === 'profiles') {
+            // A empresa do perfil define o que a pessoa enxerga: só muda quem administra a empresa de
+            // origem e a de destino (ninguém troca a própria empresa)
+            if (($new !== null && ! $viewer->isAdminOf($new)) || ($current !== null && ! $viewer->isAdminOf($current))) {
+                throw $denied;
+            }
+
+            return;
+        }
+        if ($new !== null && ! $viewer->canAccessTenant($new)) {
+            throw $denied;
+        }
+    }
 
     private static function markOverdue(array $row): array
     {

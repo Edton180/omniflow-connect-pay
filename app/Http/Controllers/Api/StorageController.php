@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class StorageController extends Controller
 {
-    private const BLOCKED_EXTENSIONS = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'pht', 'html', 'htm', 'shtml', 'js', 'mjs', 'exe', 'sh', 'bat', 'cmd', 'com', 'cgi', 'pl', 'py', 'htaccess'];
+    private const BLOCKED_EXTENSIONS = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'pht', 'html', 'htm', 'shtml', 'js', 'mjs', 'exe', 'sh', 'bat', 'cmd', 'com', 'cgi', 'pl', 'py', 'htaccess', 'xhtml', 'xht', 'xml', 'xsl', 'hta', 'jsp', 'asp', 'aspx', 'msi', 'dll', 'jar', 'vbs', 'ps1', 'scr', 'swf'];
 
     public function upload(Request $request, string $bucket): JsonResponse
     {
@@ -44,8 +44,12 @@ class StorageController extends Controller
         $disk = MediaStorage::disk();
         $relative = $bucket.'/'.$path;
         $upsert = filter_var($request->input('upsert', false), FILTER_VALIDATE_BOOL);
-        if (! $upsert && $disk->exists($relative)) {
-            return DataController::error('Já existe um arquivo neste caminho.', 409, 'Duplicate');
+        if ($disk->exists($relative)) {
+            if (! $upsert) {
+                return DataController::error('Já existe um arquivo neste caminho.', 409, 'Duplicate');
+            }
+            // Substituir um arquivo que já existe: só na própria pasta (empresa ou usuário)
+            $this->authorizeOwnedPath($viewer, $path);
         }
         $disk->putFileAs(dirname($relative), $request->file('file'), basename($relative));
 
@@ -65,6 +69,7 @@ class StorageController extends Controller
         foreach ($paths as $p) {
             $path = $this->cleanPath((string) $p);
             $this->authorizePath($viewer, $bucket, $path);
+            $this->authorizeOwnedPath($viewer, $path);
             if (MediaStorage::disk()->delete($bucket.'/'.$path)) {
                 $removed[] = ['name' => basename($path), 'path' => $path];
             }
@@ -121,6 +126,26 @@ class StorageController extends Controller
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $first)) {
             abort_unless($first === $viewer->id || in_array($first, $viewer->tenantIds, true), 403, 'Sem permissão para esta pasta.');
         }
+    }
+
+    /**
+     * Apagar ou substituir um arquivo existente só vale dentro de uma pasta do próprio usuário ou da
+     * empresa dele (em qualquer nível do caminho, ex.: broadcast/{empresa}/...). Arquivos de pastas
+     * comuns (logo do sistema, página inicial, mídias de outras empresas) só o administrador do
+     * sistema altera.
+     */
+    private function authorizeOwnedPath(Viewer $viewer, string $path): void
+    {
+        if ($viewer->isSuperAdmin) {
+            return;
+        }
+        $owned = array_merge([$viewer->id], $viewer->tenantIds);
+        foreach (explode('/', dirname($path)) as $segment) {
+            if (in_array(strtolower($segment), $owned, true)) {
+                return;
+            }
+        }
+        abort(403, 'Sem permissão para alterar este arquivo.');
     }
 
     private function cleanPath(string $path, bool $allowEmpty = false): string
