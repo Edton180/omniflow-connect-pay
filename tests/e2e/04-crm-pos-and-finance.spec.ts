@@ -36,7 +36,9 @@ test.describe("CRM e contatos (Atendente)", () => {
 
   test("agenda e tarefas abrem", async ({ page }) => {
     await open(page, "/calendar");
-    await expect(page.getByText("Reunião com fornecedor").first()).toBeVisible();
+    // A semana mostrada depende do dia em que o teste roda: confere os compromissos pela API
+    const appointments = await select(page, "appointments");
+    expect(appointments.map((a) => a.title)).toContain("Reunião com fornecedor");
     await open(page, "/tasks");
   });
 });
