@@ -2,6 +2,21 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não lançado]
+
+### Adicionado
+- **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
+  pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
+  dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
+  nos relatórios como "Titular removido"), histórico de consentimento que não pode ser alterado e a
+  configuração do encarregado (DPO), da política, dos avisos e das palavras de descadastro.
+  Quem escreve **SAIR**, **PARAR** ou **DESCADASTRAR** no WhatsApp sai da divulgação na hora e os
+  disparos em massa pulam quem saiu. O cadastro guarda a prova do aceite dos termos, o chat do site
+  mostra o aviso de privacidade, a página inicial ganhou o aviso de cookies e o Perfil ganhou
+  **Meus dados** (baixar os próprios dados e pedir a exclusão da conta). Rotina diária opcional
+  anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
+  `docs/sistema/modelo-politica-privacidade.md`.
+
 ## [12.17.0] - 2026-11-21
 
 ### Adicionado
@@ -11,7 +26,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   histórico de chamadas de todas as empresas.
 - **Licença da BOB**: a tela da BOB no Super Admin e a documentação informam que, a partir da BOB 2.5.0, o uso
   comercial por empresas exige licença comercial do autor. Não há chave de ativação.
-
 - **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
   endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
   (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,

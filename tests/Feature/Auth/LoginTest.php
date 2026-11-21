@@ -97,7 +97,7 @@ class LoginTest extends TestCase
         $this->postJson('/api/functions/public-plans')->assertOk()->assertJsonPath('plans.0.name', 'Pro');
 
         $res = $this->postJson('/api/functions/signup-user', ['email' => 'nova@teste.dev', 'password' => 'senha12345', 'full_name' => 'Nova',
-            'company_name' => 'Padaria Boa', 'cnpj_cpf' => '11.222.333/0001-81', 'state' => 'sp', 'plan_id' => $plan])->assertOk();
+            'company_name' => 'Padaria Boa', 'cnpj_cpf' => '11.222.333/0001-81', 'state' => 'sp', 'plan_id' => $plan, 'accepted_terms' => true])->assertOk();
         $user = $res->json('user_id');
         $tenant = DB::table('tenants')->where('name', 'Padaria Boa')->first();
         $this->assertSame('trial', $tenant->subscription_status);
@@ -117,7 +117,7 @@ class LoginTest extends TestCase
     {
         Mail::fake();
         Settings::save(['require_email_verification' => true]);
-        $res = $this->postJson('/api/auth/signup', ['email' => 'conf@teste.dev', 'password' => 'senha12345', 'company_name' => 'Conf'])->assertOk();
+        $res = $this->postJson('/api/auth/signup', ['email' => 'conf@teste.dev', 'password' => 'senha12345', 'company_name' => 'Conf', 'accepted_terms' => true])->assertOk();
         $this->assertTrue($res->json('verification_required'));
         $this->assertGuest();
         $this->login('conf@teste.dev')->assertStatus(403)->assertJsonPath('error.code', 'email_not_verified');

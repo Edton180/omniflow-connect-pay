@@ -39,6 +39,8 @@ class Hooks
         'invoices', 'payments', 'payment_gateways', 'accounts_receivable', 'service_orders', 'products', 'stores', 'cash_registers', 'fiscal_config', 'crm_leads',
         // integrações e sistema
         'webhook_configs', 'n8n_configs', 'system_settings',
+        // privacidade
+        'privacy_settings', 'privacy_requests',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
