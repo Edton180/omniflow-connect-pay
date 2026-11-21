@@ -15,7 +15,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * Super Admin › API WhatsApp BOB: saúde, painel próprio da BOB, provisionamento, commit instalado
- * e se há código novo no repositório da BOB. A BOB não exige licença.
+ * e se há código novo no repositório da BOB. A BOB não tem chave de ativação; o uso comercial pede licença comercial do autor.
  */
 class WhatsappBobServerController extends EvolutionGoServerController
 {
@@ -51,10 +51,11 @@ class WhatsappBobServerController extends EvolutionGoServerController
             'update' => app(UpdateService::class)->bobStatus(),
             'install_command' => 'sudo bash '.base_path('scripts/whatsapp-bob.sh').' instalar',
             'panel_url' => config('whatsapp-bob.public_url') ? rtrim((string) config('whatsapp-bob.public_url'), '/').'/painel/' : null,
-            'notice' => 'A API WhatsApp BOB é livre (Apache 2.0), com motor próprio sobre a biblioteca whatsmeow e painel web próprio. Não precisa de licença.',
+            'notice' => 'A API WhatsApp BOB tem motor próprio sobre a biblioteca whatsmeow e painel web próprio. Não há chave de ativação. O uso sem fins comerciais é gratuito; o uso comercial por empresas exige uma licença comercial do autor.',
             'links' => [
                 'bob' => 'https://github.com/'.config('whatsapp-bob.repo'),
                 'license' => 'https://github.com/'.config('whatsapp-bob.repo').'/blob/main/LICENSE',
+                'commercial_license' => 'https://github.com/'.config('whatsapp-bob.repo').'/blob/main/LICENCA-COMERCIAL.md',
             ],
         ];
     }

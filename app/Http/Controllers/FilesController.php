@@ -38,7 +38,14 @@ class FilesController extends Controller
             $inline = false;
         }
 
-        return $disk->response($relative, basename($path), [
+        $headers = [];
+        // Arquivo enviado por usuário nunca roda script na origem do sistema, mesmo aberto direto na
+        // barra de endereço (o PDF fica de fora: o leitor do navegador não abre em página isolada)
+        if ($mime !== 'application/pdf') {
+            $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox";
+        }
+
+        return $disk->response($relative, basename($path), $headers + [
             'Content-Type' => $mime,
             'Cache-Control' => in_array($bucket, self::PRIVATE_BUCKETS, true) ? 'private, max-age=600' : 'public, max-age=2592000, immutable',
             'X-Content-Type-Options' => 'nosniff',

@@ -64,7 +64,7 @@ export function Softphone() {
   const name = (c: CallRow) => c.contact_name || `+${c.phone}`;
   const agentName = (id: string | null) => agents.find((a) => a.id === id)?.full_name || tr("agent");
 
-  const incoming = active ? [] : calls.calls.filter((c) => c.status === "ringing" && c.direction === "inbound" && !c.user_id).slice(0, 3);
+  const incoming = active ? [] : calls.calls.filter((c) => c.status === "ringing" && c.direction === "inbound" && !c.user_id && calls.canReceive(c.channel_id)).slice(0, 3);
   const transfers = active ? [] : calls.calls.filter((c) => c.status === "connected" && c.transfer_to === me);
   if (!active && !incoming.length && !transfers.length) return null;
 
@@ -128,7 +128,7 @@ export function Softphone() {
               </div>
             </div>
             {activeRow?.ticket_id && (
-              <Button size="icon" variant="ghost" onClick={() => navigate(`/tickets/${activeRow.ticket_id}`)} aria-label={tr("openTicket")} title={tr("openTicket")}>
+              <Button size="icon" variant="ghost" onClick={() => navigate(`/tickets/${activeRow.ticket_id}`, { state: { from: "softphone" } })} aria-label={tr("openTicket")} title={tr("openTicket")}>
                 <MessageSquare className="h-4 w-4" />
               </Button>
             )}

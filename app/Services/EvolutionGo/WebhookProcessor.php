@@ -131,10 +131,11 @@ class WebhookProcessor
         }
 
         $jid = $this->chatJid($info);
-        if (! $jid) {
-            return; // grupo, status, canal ou LID sem número
+        $lid = $this->chatLid($info);
+        if (! $jid && ! $lid) {
+            return; // grupo, status ou canal
         }
-        $phone = explode('@', explode(':', $jid)[0])[0];
+        $phone = $jid ? explode('@', explode(':', $jid)[0])[0] : '';
         $fromMe = (bool) ($info['IsFromMe'] ?? false);
 
         [$text, $mediaType, $mediaNode] = $this->content($msg);
@@ -149,13 +150,19 @@ class WebhookProcessor
         $this->inbound->handle(new InboundMessage(
             channel: $channel,
             externalId: $id,
-            from: $phone,
+            // Sem o número (o WhatsApp mandou só o identificador oculto, LID): o contato é criado e
+            // reconhecido pelo LID, e a resposta sai para o LID. Antes a mensagem era descartada.
+            from: $phone !== '' ? $phone : (string) $lid,
             text: $text,
             contactName: $fromMe ? null : (($info['PushName'] ?? '') ?: null),
             mediaUrl: $mediaUrl,
             mediaType: $mediaType,
             fromMe: $fromMe,
-            contactMetadata: ['whatsapp_jid' => $phone.'@s.whatsapp.net', 'evolution_go_instance' => $channel['config']['instance_name'] ?? null],
+            contactMetadata: array_filter([
+                'whatsapp_jid' => $phone !== '' ? $phone.'@s.whatsapp.net' : null,
+                'whatsapp_lid' => $lid,
+            ]) + ['evolution_go_instance' => $channel['config']['instance_name'] ?? null],
+            identityKey: $phone !== '' ? null : 'whatsapp_lid',
         ));
     }
 
@@ -169,8 +176,8 @@ class WebhookProcessor
         if (str_ends_with($chat, '@s.whatsapp.net')) {
             return $chat;
         }
-        // Endereçamento por LID: o número vem no campo alternativo
-        foreach (['SenderAlt', 'RecipientAlt', 'ChatAlt'] as $alt) {
+        // Endereçamento por LID: o número vem no campo alternativo (ChatPN é preenchido pela BOB 2.5+)
+        foreach (['ChatPN', 'SenderAlt', 'RecipientAlt', 'ChatAlt'] as $alt) {
             $v = (string) ($info[$alt] ?? '');
             if (str_ends_with($v, '@s.whatsapp.net')) {
                 return $v;
@@ -180,6 +187,25 @@ class WebhookProcessor
             $sender = (string) ($info['Sender'] ?? '');
             if (str_ends_with($sender, '@s.whatsapp.net')) {
                 return $sender;
+            }
+        }
+
+        return null;
+    }
+
+    /** Identificador oculto (LID) da conversa individual, quando o WhatsApp endereça por ele. */
+    private function chatLid(array $info): ?string
+    {
+        $chat = (string) ($info['Chat'] ?? '');
+        if (! empty($info['IsGroup'])) {
+            return null;
+        }
+        foreach ([$chat, (string) ($info['SenderAlt'] ?? ''), (string) ($info['RecipientAlt'] ?? '')] as $v) {
+            if (str_ends_with($v, '@lid')) {
+                $user = explode(':', explode('@', $v)[0])[0];
+                if ($user !== '' && ctype_digit($user)) {
+                    return $user;
+                }
             }
         }
 

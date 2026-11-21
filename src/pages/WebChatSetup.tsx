@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { db } from "@/lib/db";
@@ -17,6 +18,7 @@ import { useServerDetection } from "@/hooks/useServerDetection";
 
 export default function WebChatSetup() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/channels");
   const { signOut } = useAuth();
   const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const { toast } = useToast();
@@ -142,7 +144,7 @@ export default function WebChatSetup() {
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/channels")}><ArrowLeft className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" onClick={voltar}><ArrowLeft className="h-5 w-5" /></Button>
             <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow"><Globe className="w-6 h-6" /></div>
             <div>
               <h1 className="text-xl font-bold">Web Chat</h1>

@@ -62,7 +62,15 @@ class EvolutionWebhookController extends Controller
             return response()->json(['ok' => true, 'ignored' => 'instância sem canal no OmniFlow']);
         }
 
-        return $this->accept($request, $channel, ChannelCredentials::get($channel));
+        // Este endereço não tem segredo: o token da instância é a única prova de que a chamada veio do
+        // motor de WhatsApp. Sem o token certo ninguém injeta mensagens só por conhecer o instanceId.
+        $creds = ChannelCredentials::get($channel);
+        $token = (string) $request->input('instanceToken', '');
+        if (empty($creds['instance_token']) || $token === '' || ! hash_equals((string) $creds['instance_token'], $token)) {
+            return response()->json(['error' => 'forbidden'], 403);
+        }
+
+        return $this->accept($request, $channel, $creds);
     }
 
     private function accept(Request $request, array $channel, array $creds): JsonResponse

@@ -243,7 +243,11 @@ else
     fail "Não deu para baixar a imagem ${IMAGE}:${TARGET_VERSION}. Nada foi trocado."
   fi
 fi
-info "Subindo os contêineres"
+info "Subindo o PostgreSQL da Evolution Go"
+compose up -d postgres
+# Volume de uma instalação anterior guarda a senha antiga: sincroniza (sem apagar nada) antes da API subir
+evo_pg_sincronizar || fail "O PostgreSQL da Evolution Go não aceitou as credenciais (veja acima). Os dados existentes foram preservados."
+info "Subindo a Evolution Go"
 compose up -d "${EVO_SERVICES[@]}"
 ok "Contêineres iniciados"
 

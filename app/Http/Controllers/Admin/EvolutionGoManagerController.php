@@ -60,6 +60,11 @@ class EvolutionGoManagerController extends Controller
     public function api(Request $request, string $path = ''): Response
     {
         $this->authorize();
+        // Esta rota não usa o token CSRF (o painel é de terceiros). O cabeçalho "apikey", que o painel
+        // sempre envia, não pode ser enviado por um formulário de outro site: sem ele, recusa.
+        if (! $request->isMethodSafe() && (string) $request->header('apikey', '') === '') {
+            abort(403, 'Chamada recusada.');
+        }
 
         return $this->forward($request->method(), '/'.$path, $request, true);
     }

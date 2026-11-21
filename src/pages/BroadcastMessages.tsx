@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { channelTypeLabel } from "@/lib/channels";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ import {
   Info, Eye, AlertCircle
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SuperAdminTenantBar } from "@/components/common/SuperAdminTenantBar";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { TemplateSelector } from "@/components/broadcast/TemplateSelector";
@@ -79,6 +81,7 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" |
 
 export default function BroadcastMessages() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const { toast } = useToast();
   const { user, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   
@@ -490,7 +493,7 @@ export default function BroadcastMessages() {
       <header className="border-b bg-card sticky top-0 z-40">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+            <Button variant="ghost" size="icon" onClick={voltar}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
@@ -506,6 +509,7 @@ export default function BroadcastMessages() {
       </header>
 
       <div className="container mx-auto px-4 py-6">
+        <SuperAdminTenantBar className="mb-4" />
         <Tabs defaultValue="send" className="space-y-4">
           <TabsList>
             <TabsTrigger value="send" className="flex items-center gap-2">

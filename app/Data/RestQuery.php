@@ -264,6 +264,9 @@ class RestQuery
                 $q->whereExists(function (Builder $sub) use ($rel, $table, $relCol, $op, $value, $negate) {
                     $sub->selectRaw('1')->from($rel['table'])
                         ->whereColumn($rel['table'].'.'.$rel['foreign'], $table.'.'.$rel['local']);
+                    // O filtro só enxerga o que a pessoa pode ler na tabela relacionada (senão daria
+                    // para descobrir, por tentativa, valores de colunas que ela não pode ver)
+                    Access::scope($sub, $rel['table'], 'select', $this->viewer, $rel['table']);
                     $this->condition($sub, $rel['table'], $relCol, $op, $value, $negate, $rel['table'].'.');
                 });
 
@@ -432,9 +435,10 @@ class RestQuery
                 $clean = Hooks::beforeInsert($table, $clean, $this->viewer);
                 DB::table($table)->insert($clean);
                 $ids[] = $clean[$pk];
+                // Confere a permissão antes dos efeitos (envio de mensagem, webhooks): nada sai sem ela
+                Access::verify($table, 'insert', $this->viewer, [$clean[$pk]]);
                 Hooks::afterInsert($table, $this->fetch($table, $clean[$pk]), $this->viewer);
             }
-            Access::verify($table, 'insert', $this->viewer, $ids);
 
             return $ids;
         });
@@ -444,6 +448,9 @@ class RestQuery
 
     public function upsert(string $table, array $req): array
     {
+        if (Schema::isView($table)) {
+            throw new DataException('Somente leitura.', 405);
+        }
         $rows = $this->rowsFromValues($req['values'] ?? null);
         $pk = Schema::pk($table);
         $conflict = array_filter(array_map('trim', explode(',', (string) ($req['onConflict'] ?? $pk))));
@@ -516,10 +523,10 @@ class RestQuery
                 if ($clean) {
                     DB::table($table)->where($pk, $old[$pk])->update($clean);
                 }
+                Access::verify($table, 'update', $this->viewer, [$old[$pk]]);
                 $new = $this->fetch($table, $old[$pk]);
                 Hooks::afterUpdate($table, $new, $old, $this->viewer);
             }
-            Access::verify($table, 'update', $this->viewer, $ids);
 
             return $ids;
         });

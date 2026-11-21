@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useVoltar } from "@/hooks/useVoltar";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 export default function Settings() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const { roles } = useAuth();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
   const [loading, setLoading] = useState(false);
@@ -184,9 +186,9 @@ export default function Settings() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate('/dashboard')}>
+          <Button variant="ghost" onClick={voltar}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('settings.backToDashboard')}
+            {t('common.back')}
           </Button>
         </div>
       </header>
