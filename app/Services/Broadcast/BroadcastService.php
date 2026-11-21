@@ -71,10 +71,13 @@ class BroadcastService
         // Só contatos da própria empresa
         $valid = [];
         foreach (array_chunk($ids, 1000) as $chunk) {
-            $valid = array_merge($valid, DB::table('contacts')->where('tenant_id', $tenant)->whereIn('id', $chunk)->pluck('id')->all());
+            // Quem pediu para sair da divulgação não entra na campanha (LGPD art. 18, IX; GDPR art. 21)
+            $valid = array_merge($valid, DB::table('contacts')->where('tenant_id', $tenant)->whereIn('id', $chunk)
+                ->where(fn ($q) => $q->where('marketing_opt_out', false)->orWhereNull('marketing_opt_out'))
+                ->pluck('id')->all());
         }
         if ($valid === []) {
-            throw new InvalidArgumentException('Nenhum dos contatos pertence a esta empresa.');
+            throw new InvalidArgumentException('Nenhum contato disponível: eles não são desta empresa ou pediram para não receber divulgação.');
         }
 
         $when = ! empty($data['scheduled_at']) ? Carbon::parse((string) $data['scheduled_at']) : null;
@@ -272,6 +275,10 @@ class BroadcastService
             try {
                 if (! $contact) {
                     throw new InvalidArgumentException('Contato excluído.');
+                }
+                // Pode ter pedido para sair depois que a campanha começou
+                if (! empty($contact['marketing_opt_out'])) {
+                    throw new InvalidArgumentException('Contato pediu para não receber divulgação.');
                 }
                 [$external, $mode] = $this->send($driver, $channel, $contact, $campaign);
                 DB::table('broadcast_recipients')->where('id', $recipient->id)->update([

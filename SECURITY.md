@@ -45,6 +45,11 @@ O código não segura sozinho um ataque de negação de serviço (DDoS) nem prot
 - **SSH por chave**, sem login por senha, e sistema operacional atualizado; `fail2ban` ajuda.
 - **Backups fora do servidor** e a `APP_KEY` guardada em local seguro.
 
+**Privacidade (LGPD e GDPR).** Cada empresa tem a tela Privacidade com os pedidos dos titulares e
+prazo, exportação e exclusão dos dados de uma pessoa, histórico de consentimento gravado só pelo
+servidor e descadastro de divulgação (palavra "SAIR" no WhatsApp e nos disparos). Detalhes em
+`docs/sistema/privacidade-lgpd-gdpr.md`.
+
 ## Boas práticas na instalação
 
 - Use HTTPS (automático na VPS; AutoSSL no cPanel).

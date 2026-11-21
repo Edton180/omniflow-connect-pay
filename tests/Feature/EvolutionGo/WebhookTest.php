@@ -254,4 +254,53 @@ class WebhookTest extends EvolutionGoTestCase
         $this->assertSame([$this->channel['id'], $outro['id']], $tickets->pluck('channel_id')->all());
         $this->assertSame(1, DB::table('contacts')->count(), 'o contato continua um só');
     }
+
+    public function test_reconhece_contato_salvo_com_mascara_ou_sem_o_nono_digito(): void
+    {
+        $tenant = $this->channel['tenant_id'];
+        $maria = Store::system()->insert('contacts', ['tenant_id' => $tenant, 'name' => 'Maria da Loja', 'phone' => '+55 (11) 98888-7777']);
+        $jose = Store::system()->insert('contacts', ['tenant_id' => $tenant, 'name' => 'José Antigo', 'phone' => '31988776655']);
+
+        // Mesmo número, só com dígitos
+        $this->postJson($this->url, $this->messagePayload())->assertOk();
+        // Conta antiga do WhatsApp: chega sem o nono dígito e com o 55
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '553188776655@s.whatsapp.net', 'Sender' => '553188776655@s.whatsapp.net', 'ID' => 'SEM9', 'PushName' => 'Zé']))->assertOk();
+
+        $this->assertSame(2, DB::table('contacts')->count(), 'não pode criar contato duplicado');
+        $this->assertSame($maria['id'], DB::table('messages')->where('external_message_id', '3EB0C5A277F7F9B6C599')->value('contact_id'));
+        $this->assertSame($jose['id'], DB::table('messages')->where('external_message_id', 'SEM9')->value('contact_id'));
+        // O nome e o telefone cadastrados ficam; a resposta sai para o número que o WhatsApp usa
+        $jose = Store::system()->find('contacts', $jose['id']);
+        $this->assertSame('José Antigo', $jose['name']);
+        $this->assertSame('31988776655', $jose['phone']);
+        $this->assertSame('553188776655@s.whatsapp.net', $jose['metadata']['whatsapp_jid']);
+
+        // Número parecido de outra pessoa não é confundido
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '5521988887777@s.whatsapp.net', 'Sender' => '5521988887777@s.whatsapp.net', 'ID' => 'OUTRO']))->assertOk();
+        $this->assertSame(3, DB::table('contacts')->count());
+    }
+
+    public function test_numero_oculto_lid_cria_contato_e_depois_junta_com_o_numero(): void
+    {
+        // O WhatsApp entregou só o identificador oculto: antes a mensagem era descartada
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '98765432101234@lid', 'Sender' => '98765432101234@lid', 'ID' => 'LID1', 'PushName' => 'Cliente Oculto']))->assertOk();
+        $contact = Store::system()->first('contacts', ['name' => 'Cliente Oculto']);
+        $this->assertNotNull($contact);
+        $this->assertNull($contact['phone']);
+        $this->assertSame('98765432101234', $contact['metadata']['whatsapp_lid']);
+        $this->assertSame(1, DB::table('tickets')->where('contact_id', $contact['id'])->count());
+
+        // Segunda mensagem do mesmo LID: mesmo contato e mesmo atendimento
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '98765432101234@lid', 'Sender' => '98765432101234@lid', 'ID' => 'LID2', 'PushName' => 'Cliente Oculto']))->assertOk();
+        $this->assertSame(1, DB::table('contacts')->count());
+        $this->assertSame(1, DB::table('tickets')->count());
+
+        // Depois o número chega junto (campo alternativo ou ChatPN da BOB): o contato ganha o telefone
+        $this->postJson($this->url, $this->messagePayload(['Chat' => '98765432101234@lid', 'Sender' => '98765432101234@lid', 'ChatPN' => '5511955554444@s.whatsapp.net', 'ID' => 'LID3', 'PushName' => 'Cliente Oculto']))->assertOk();
+        $this->assertSame(1, DB::table('contacts')->count());
+        $contact = Store::system()->find('contacts', $contact['id']);
+        $this->assertSame('5511955554444', $contact['phone']);
+        $this->assertSame('5511955554444@s.whatsapp.net', $contact['metadata']['whatsapp_jid']);
+        $this->assertSame(3, DB::table('messages')->where('contact_id', $contact['id'])->where('is_from_contact', true)->count());
+    }
 }

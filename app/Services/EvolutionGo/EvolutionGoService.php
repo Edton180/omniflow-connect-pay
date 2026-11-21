@@ -453,7 +453,12 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
 
     public function mergeConfig(array $channel, array $patch, ?string $status = null): array
     {
-        $config = array_replace(is_array($channel['config'] ?? null) ? $channel['config'] : [], $patch);
+        // Lê a configuração atual do banco: o $channel pode ter sido lido antes de outra requisição
+        // gravar (ex.: a tela consulta o status a cada 4 s enquanto o administrador liga as chamadas).
+        // Mesclar sobre a cópia antiga apagava o que a outra requisição acabou de salvar.
+        $fresh = ! empty($channel['id']) ? Store::system()->find('channels', $channel['id']) : null;
+        $current = $fresh['config'] ?? $channel['config'] ?? [];
+        $config = array_replace(is_array($current) ? $current : [], $patch);
         $values = ['config' => $config];
         if ($status !== null) {
             $values['status'] = $status;
@@ -480,6 +485,11 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
         }
         $phone = self::digits((string) ($contact['phone'] ?? ''));
         if ($phone === '') {
+            // Contato que o WhatsApp entregou só com o identificador oculto (LID)
+            $lid = $contact['metadata']['whatsapp_lid'] ?? null;
+            if (is_string($lid) && ctype_digit($lid)) {
+                return $lid.'@lid';
+            }
             throw new ChannelException('O contato não tem número de WhatsApp.');
         }
 
