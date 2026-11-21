@@ -70,6 +70,11 @@ Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10)
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo
 Schedule::command('broadcasts:run')->everyMinute()->withoutOverlapping(10)->runInBackground();
 
+// Motor em Go: webhooks recebidos por ele ficam numa fila do Redis e são processados aqui
+if (config('omniflow.engine.enabled')) {
+    Schedule::command('engine:webhooks --segundos=55')->everyMinute()->withoutOverlapping(2)->runInBackground();
+}
+
 // Mensagens agendadas para contatos
 Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(5);
 

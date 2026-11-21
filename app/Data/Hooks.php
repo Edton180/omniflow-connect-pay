@@ -11,6 +11,7 @@ use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\Events\EventBus;
+use App\Services\GoEngineBridge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -587,7 +588,7 @@ class Hooks
             if (! $tenantId && $table === 'messages' && ! empty($row['ticket_id'])) {
                 $tenantId = DB::table('tickets')->where('id', $row['ticket_id'])->value('tenant_id');
             }
-            DB::table('realtime_events')->insert([
+            $id = DB::table('realtime_events')->insertGetId([
                 'table_name' => $table,
                 'event' => $event,
                 'tenant_id' => $tenantId,
@@ -595,6 +596,11 @@ class Hooks
                 'old_record' => $old !== null ? json_encode(self::decode($table, $old), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
                 'created_at' => now()->utc()->format('Y-m-d H:i:s.u'),
             ]);
+            // Motor em Go: só um aviso "mudou algo" para a empresa. O navegador busca o evento em
+            // /realtime, que aplica as regras de leitura de cada tabela (nada sensível passa pelo aviso).
+            if ($tenantId) {
+                GoEngineBridge::publish((string) $tenantId, 'db', ['id' => (int) $id, 'table' => $table, 'event' => $event]);
+            }
         });
     }
 
