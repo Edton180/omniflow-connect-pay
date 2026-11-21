@@ -5,23 +5,19 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { type Role, authFile } from "./users";
 
-type Problems = { list: string[] };
-
-export const test = base.extend<{ problems: Problems; guard: void }>({
-  problems: async ({}, use) => {
-    await use({ list: [] });
-  },
+export const test = base.extend<{ guard: void }>({
   guard: [
-    async ({ page, problems }, use) => {
-      page.on("pageerror", (e) => problems.list.push(`pageerror: ${e.message.split("\n")[0]}`));
+    async ({ page }, run) => {
+      const problems: string[] = [];
+      page.on("pageerror", (e) => problems.push(`pageerror: ${e.message.split("\n")[0]}`));
       page.on("response", (r) => {
         const path = new URL(r.url()).pathname;
         if ((path.startsWith("/api/") || path.startsWith("/go-webhooks/")) && r.status() >= 500) {
-          problems.list.push(`HTTP ${r.status()} ${r.request().method()} ${path}`);
+          problems.push(`HTTP ${r.status()} ${r.request().method()} ${path}`);
         }
       });
-      await use();
-      expect(problems.list, "erros de página ou respostas 5xx durante o teste").toEqual([]);
+      await run();
+      expect(problems, "erros de página ou respostas 5xx durante o teste").toEqual([]);
     },
     { auto: true },
   ],
