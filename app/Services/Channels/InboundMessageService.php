@@ -11,6 +11,7 @@ use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
+use App\Services\Privacy\PrivacyService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +36,7 @@ class InboundMessageService
         private readonly EvaluationService $evaluations,
         private readonly AiAssistant $assistant,
         private readonly AiAgents $agents,
+        private readonly PrivacyService $privacy,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -127,6 +129,11 @@ class InboundMessageService
     {
         $reply = fn (string $text) => $this->channels->reply($ticket, $text);
         try {
+            // "SAIR", "PARAR", "DESCADASTRAR": o contato sai da divulgação na hora, mesmo fora do
+            // horário de atendimento (LGPD art. 18, IX; GDPR art. 21).
+            if ($this->handleOptOut($channel, $contact, $in, $reply)) {
+                return;
+            }
             if (! BusinessHours::isOpen($channel)) {
                 $reply(BusinessHours::offlineMessage($channel));
 
@@ -148,6 +155,32 @@ class InboundMessageService
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * O contato escreveu uma palavra de descadastro? Registra a recusa, responde confirmando e
+     * encerra o atendimento automático desta mensagem.
+     */
+    private function handleOptOut(array $channel, array $contact, InboundMessage $in, callable $reply): bool
+    {
+        $tenantId = (string) ($channel['tenant_id'] ?? '');
+        if ($tenantId === '' || $in->text === '') {
+            return false;
+        }
+        $settings = $this->privacy->settings($tenantId);
+        if (empty($settings['optout_auto']) || ! $this->privacy->isOptOutMessage($in->text, $settings)) {
+            return false;
+        }
+        $this->privacy->setMarketingOptOut($tenantId, (string) $contact['id'], true, [
+            'source' => (string) ($channel['type'] ?? 'whatsapp'),
+            'evidence' => mb_substr($in->text, 0, 200),
+            'legal_basis' => 'consentimento',
+        ]);
+        if ($text = trim((string) ($settings['optout_reply'] ?? ''))) {
+            $reply($text);
+        }
+
+        return true;
     }
 
     /**

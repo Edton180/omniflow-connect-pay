@@ -69,6 +69,8 @@ Schedule::command('audit:prune')->dailyAt('04:00')->withoutOverlapping(30);
 
 // Governança de dados: prazos de retenção (0 = guardar para sempre) e guardião do disco e do hardware
 Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping(120)->runInBackground();
+// Privacidade (LGPD/GDPR): anonimiza contatos parados além do prazo de cada empresa
+Schedule::command('privacy:anonymize-inactive')->dailyAt('03:50')->withoutOverlapping(120)->runInBackground();
 Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo

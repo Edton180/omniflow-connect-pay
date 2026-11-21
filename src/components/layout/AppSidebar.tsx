@@ -1,7 +1,7 @@
 import { 
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield,
+  LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall } from "lucide-react";
@@ -148,6 +148,7 @@ const superAdminSections = [
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
       { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["super_admin"] },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
+      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin", "tenant_admin"] },
       { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
       { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: ["super_admin"] },
     ] as NavItem[],

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CookieNotice } from "@/components/privacy/CookieNotice";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -955,6 +956,12 @@ const Index = () => {
           </div>
         </div>
       </footer>
+
+      {/* Aviso de cookies (LGPD/GDPR): a escolha da pessoa fica no navegador dela */}
+      <CookieNotice
+        privacyUrl={settings.legal_privacy_url}
+        cookiesUrl={settings.legal_cookies_url}
+      />
     </div>
   );
 };

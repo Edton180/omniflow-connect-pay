@@ -63,6 +63,7 @@ import AiAgents from "./pages/AiAgents";
 import N8NIntegration from "./pages/N8NIntegration";
 import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
+import Privacy from "./pages/Privacy";
 import ThemeManagement from "./pages/ThemeManagement";
 import BroadcastMessages from "./pages/BroadcastMessages";
 import ScheduledMessages from "./pages/ScheduledMessages";
@@ -211,6 +212,7 @@ const App = () => (
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />
             <Route path="/agent-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AgentReports /></AuthGuard>} />
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
+            <Route path="/privacidade" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Privacy /></AuthGuard>} />
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
