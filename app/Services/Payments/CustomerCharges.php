@@ -82,7 +82,11 @@ class CustomerCharges
         }
         unset($credentials['_secrets_set']);
         $credentials = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $credentials);
-        $row = DB::table('payment_gateways')->where('tenant_id', $tenantId)->where('gateway_name', $gateway)->first(['id']);
+        $row = DB::table('payment_gateways')->where('tenant_id', $tenantId)->where('gateway_name', $gateway)->first(['id', 'config']);
+        // Campo que a tela não mandou fica como estava (ex.: só ligar/desligar)
+        if ($row) {
+            $credentials += GatewayConfig::decode($row->config);
+        }
         $db = Store::system();
         $values = ['config' => $credentials, 'is_active' => $active];
         $row ? $db->update('payment_gateways', $row->id, $values)

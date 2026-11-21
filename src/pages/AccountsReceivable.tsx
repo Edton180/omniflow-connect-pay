@@ -12,11 +12,15 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText, QrCode, Send, RefreshCw, Copy, ExternalLink, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4444", "#10B981", "#8B5CF6"];
+
+/** Formas de cobrança que os gateways aceitam. */
+const METHOD_LABELS: Record<string, string> = { pix: "⚡ Pix", boleto: "📄 Boleto", card: "💳 Cartão", crypto: "₿ Cripto" };
 
 export default function AccountsReceivable() {
   const { toast } = useToast();
@@ -27,6 +31,7 @@ export default function AccountsReceivable() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [payDialog, setPayDialog] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [busy, setBusy] = useState<string | null>(null);
 
   const { data: receivables = [], isLoading } = useQuery({
     queryKey: ["accounts_receivable", tenantId, statusFilter],
@@ -41,16 +46,69 @@ export default function AccountsReceivable() {
     enabled: !!tenantId,
   });
 
+  // Gateways que a empresa configurou (Configurações › Pagamentos)
+  const { data: gateways = [] } = useQuery({
+    queryKey: ["customer-charges-gateways", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("customer-charges", { body: { action: "gateways", onlyActive: true } });
+      if (error) throw error;
+      return (data?.gateways || []) as Array<{ gateway_name: string; name: string; is_active: boolean; methods: string[] }>;
+    },
+    enabled: !!tenantId,
+  });
+  const activeGateways = gateways.filter((g) => g.is_active);
+
+  const reload = () => queryClient.invalidateQueries({ queryKey: ["accounts_receivable"] });
+
+  /** Chama a função de cobranças e devolve os dados (ou avisa o erro). */
+  const run = async (id: string, body: Record<string, unknown>) => {
+    setBusy(id);
+    const { data, error } = await db.functions.invoke("customer-charges", { body });
+    setBusy(null);
+    if (error) {
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
+      return null;
+    }
+    reload();
+    return data;
+  };
+
+  const charge = async (r: any, gateway: string, method?: string) => {
+    const data = await run(r.id, { action: "charge", receivableId: r.id, gateway, method, send: true });
+    if (!data) return;
+    if (data.sendError) {
+      toast({ title: "Cobrança gerada", description: `Não deu para enviar agora: ${data.sendError}`, variant: "destructive" });
+    } else {
+      toast({ title: "Cobrança enviada", description: "O cliente recebeu a cobrança no WhatsApp." });
+    }
+  };
+
+  const resend = async (r: any) => {
+    const data = await run(r.id, { action: "send", receivableId: r.id });
+    if (data) toast({ title: "Cobrança reenviada" });
+  };
+
+  const check = async (r: any) => {
+    const data = await run(r.id, { action: "check", receivableId: r.id });
+    if (data) toast({ title: data.paid ? "Pagamento confirmado!" : "Ainda não consta como pago", description: data.paid ? "A parcela foi baixada." : "Nada mudou no gateway." });
+  };
+
+  const copy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copiado" });
+  };
+
   const markPaidMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await db.from("accounts_receivable").update({
-        status: "paid", paid_at: new Date().toISOString(), payment_method: paymentMethod,
-      }).eq("id", id);
+      // Baixa pelo servidor: acontece uma única vez e avisa o cliente
+      const { error } = await db.functions.invoke("customer-charges", {
+        body: { action: "pay", receivableId: id, method: paymentMethod, notify: true },
+      });
       if (error) throw error;
     },
     onSuccess: () => {
       toast({ title: "Parcela marcada como paga!" });
-      queryClient.invalidateQueries({ queryKey: ["accounts_receivable"] });
+      reload();
       setPayDialog(null);
     },
     onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
@@ -234,6 +292,11 @@ export default function AccountsReceivable() {
                         {r.status !== "paid" && !isOverdue && daysUntilDue <= 7 && daysUntilDue > 0 && (
                           <Badge className="bg-amber-100 text-amber-800 text-xs">Vence em {daysUntilDue}d</Badge>
                         )}
+                        {r.gateway_charge_id && (
+                          <Badge variant="outline" className="text-xs gap-1">
+                            <QrCode className="h-3 w-3" /> Cobrança {r.sent_count > 0 ? `enviada ${r.sent_count}x` : "gerada"}
+                          </Badge>
+                        )}
                         {r.notes && <span className="text-xs italic">{r.notes}</span>}
                       </div>
                     </div>
@@ -250,9 +313,52 @@ export default function AccountsReceivable() {
                         <Badge variant="outline" className="text-orange-600 border-orange-500 gap-1"><Clock className="h-3 w-3" /> Pendente</Badge>
                       )}
                       {r.status !== "paid" && (
-                        <Button size="sm" className="gap-1" onClick={() => setPayDialog(r)}>
-                          <CheckCircle className="h-4 w-4" /> Baixar
-                        </Button>
+                        <>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="sm" variant="outline" className="gap-1" disabled={busy === r.id}>
+                                {busy === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />} Cobrar
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-60">
+                              {activeGateways.length === 0 ? (
+                                <DropdownMenuItem disabled className="text-xs">
+                                  Nenhum gateway ativo — configure em Configurações › Pagamentos
+                                </DropdownMenuItem>
+                              ) : (
+                                activeGateways.map((g) => (
+                                  <div key={g.gateway_name}>
+                                    <DropdownMenuLabel className="text-xs flex items-center gap-1">
+                                      <CreditCard className="h-3 w-3" /> {g.name}
+                                    </DropdownMenuLabel>
+                                    {(g.methods || []).map((m) => (
+                                      <DropdownMenuItem key={m} onClick={() => charge(r, g.gateway_name, m)}>
+                                        {METHOD_LABELS[m] || m}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </div>
+                                ))
+                              )}
+                              {r.gateway_charge_id && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => resend(r)}><Send className="h-4 w-4 mr-2" /> Reenviar no WhatsApp</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => check(r)}><RefreshCw className="h-4 w-4 mr-2" /> Conferir pagamento</DropdownMenuItem>
+                                  {r.pix_code && <DropdownMenuItem onClick={() => copy(r.pix_code)}><Copy className="h-4 w-4 mr-2" /> Copiar código Pix</DropdownMenuItem>}
+                                  {r.payment_url && (
+                                    <DropdownMenuItem onClick={() => window.open(r.payment_url, "_blank", "noopener")}>
+                                      <ExternalLink className="h-4 w-4 mr-2" /> Abrir link de pagamento
+                                    </DropdownMenuItem>
+                                  )}
+                                  {r.boleto_line && <DropdownMenuItem onClick={() => copy(r.boleto_line)}><Copy className="h-4 w-4 mr-2" /> Copiar linha digitável</DropdownMenuItem>}
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <Button size="sm" className="gap-1" onClick={() => setPayDialog(r)}>
+                            <CheckCircle className="h-4 w-4" /> Baixar
+                          </Button>
+                        </>
                       )}
                     </div>
                   </CardContent>
