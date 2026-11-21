@@ -8,6 +8,7 @@ import { Link, useParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { renderMarkdown } from "@/lib/markdown";
+import { setPageSeo } from "@/lib/seo";
 import { ArrowLeft, BookOpen, Loader2, MessageCircle, Search } from "lucide-react";
 
 type Center = { name: string; slug: string; title: string; logo_url: string | null; color: string | null; whatsapp: string | null };
@@ -30,7 +31,11 @@ export default function PublicHelpCenter() {
       .then((d) => {
         setCenter(d.center);
         if (article) { setCurrent(d.article); setRelated(d.related || []); } else { setItems(d.articles || []); setCurrent(null); }
-        document.title = article ? `${d.article.title} · ${d.center.title}` : d.center.title;
+        setPageSeo({
+          title: article ? `${d.article.title} | ${d.center.name}` : d.center.title,
+          description: article ? d.article.summary || undefined : `Tire suas dúvidas na central de ajuda de ${d.center.name}: tutoriais e respostas para as perguntas mais comuns.`,
+          canonicalPath: article ? `/ajuda/${encodeURIComponent(tenant)}/${encodeURIComponent(article)}` : `/ajuda/${encodeURIComponent(tenant)}`,
+        });
         setState("ok");
       })
       .catch(() => setState("missing"));

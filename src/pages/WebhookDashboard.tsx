@@ -1,6 +1,7 @@
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
 
 export default function WebhookDashboard() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<any>(null);
@@ -140,7 +142,7 @@ export default function WebhookDashboard() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="page-head flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/dashboard"))} aria-label="Voltar">
+          <Button variant="ghost" size="icon" onClick={voltar} aria-label="Voltar">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>

@@ -91,7 +91,22 @@ export default function TicketsImproved() {
       params.delete("visao");
       params.delete("modo");
     }
-    setSearchParams(params, { replace: true, state: null });
+    // Abrir o quadro cria uma entrada no histórico (o Voltar do navegador volta ao chat);
+    // trocar lista/kanban dentro do quadro só substitui a entrada atual.
+    const abrindoQuadro = next === "board" && view !== "board";
+    setSearchParams(params, { replace: !abrindoQuadro, state: abrindoQuadro ? { fromChat: true } : null });
+  };
+
+  // Voltar do cabeçalho: no quadro volta para o chat de Atendimentos; no chat volta para a tela anterior
+  // (ou para o painel, se o Atendimento foi aberto direto por um link)
+  const handleBack = () => {
+    if (view === "board") {
+      if ((location.state as { fromChat?: boolean } | null)?.fromChat) navigate(-1);
+      else setView("chat");
+      return;
+    }
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/dashboard");
   };
 
   // "Novo ticket" vindo do Dashboard ou da paleta de comandos (?new=true)
@@ -744,10 +759,10 @@ export default function TicketsImproved() {
       {/* Header */}
       <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-2 px-2 sm:px-4 py-2 justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+          <Button variant="ghost" size="icon" onClick={handleBack} title={view === "board" ? "Voltar para Atendimentos" : "Voltar"} aria-label="Voltar">
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h1 className="text-lg font-bold">Atendimentos</h1>
+          <h1 className="text-lg font-bold">{view === "board" ? "Atendimentos · quadro de tickets" : "Atendimentos"}</h1>
           {/* Super Admin Tenant Selector */}
           {isSuperAdmin && tenants.length > 0 && (
             <TenantSelector
@@ -787,7 +802,7 @@ export default function TicketsImproved() {
             onOpen={openTicketInChat}
             onStatusChange={changeTicketStatus}
             onForward={forwardFromBoard}
-            onDetails={(t) => navigate(`/tickets/${t.id}`)}
+            onDetails={(t) => navigate(`/tickets/${t.id}`, { state: { from: "quadro" } })}
             onDelete={deleteTicket}
             onNewTicket={() => setNewTicketOpen(true)}
             onRefresh={loadTickets}

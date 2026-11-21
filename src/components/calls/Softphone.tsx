@@ -128,7 +128,7 @@ export function Softphone() {
               </div>
             </div>
             {activeRow?.ticket_id && (
-              <Button size="icon" variant="ghost" onClick={() => navigate(`/tickets/${activeRow.ticket_id}`)} aria-label={tr("openTicket")} title={tr("openTicket")}>
+              <Button size="icon" variant="ghost" onClick={() => navigate(`/tickets/${activeRow.ticket_id}`, { state: { from: "softphone" } })} aria-label={tr("openTicket")} title={tr("openTicket")}>
                 <MessageSquare className="h-4 w-4" />
               </Button>
             )}

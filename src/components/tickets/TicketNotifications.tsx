@@ -69,7 +69,7 @@ export function TicketNotifications() {
           if ("Notification" in window && Notification.permission === "granted") {
             new Notification("Novo Ticket - OmniFlow", {
               body: `Ticket do canal ${payload.new.channel}`,
-              icon: "/favicon.ico",
+              icon: "/icon-192.png",
               tag: "new-ticket",
             });
           }

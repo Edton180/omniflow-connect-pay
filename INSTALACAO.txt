@@ -78,15 +78,29 @@ WHATSAPP
 ATUALIZAR
 ---------
 - Pelo painel: Sistema > Atualização > Atualizar agora.
-- VPS/Docker:  sudo bash instalar.sh --atualizar
-- cPanel/computador: envie os arquivos novos por cima sem apagar o .env e a
-  pasta storage/, e rode:  php artisan omniflow:atualizar
+- Qualquer modo (VPS, Docker, computador, cPanel):
+      sudo bash /opt/omniflow/instalar.sh --atualizar
+  (no computador ou no cPanel, sem sudo e com a pasta onde instalou). Faz backup
+  do banco, baixa o código novo, mantém .env, bancos e sessões do WhatsApp, roda
+  as migrações, reinicia em ordem e testa. Se falhar, volta para o código anterior.
+  Rodou na pasta errada? Ele acha a instalação real ou para sem baixar nada.
+  Guia: docs/instalacao/atualizacao.md
 
 CONFERIR E RESOLVER PROBLEMAS
 -----------------------------
   sudo bash instalar.sh --diagnostico
-Mostra o que está errado (site, banco, fila, agendador, Evolution Go,
-licença, certificado, disco) e como corrigir.
+  sudo bash instalar.sh --diagnostico --relatorio   (relatório sem senhas)
+Marca cada item como APROVADO, ALERTA, FALHA ou REQUER INTERVENÇÃO, com a causa
+e a correção segura. Erro de .env que virou pasta ou de senha do banco (28P01,
+Access denied): rode o mesmo comando de instalação de novo; nada é apagado.
+Guias: docs/instalacao/diagnostico.md e docs/instalacao/recuperacao.md
+
+DESINSTALAR
+-----------
+  sudo bash instalar.sh --desinstalar        (menu com 5 níveis)
+  1 contêineres · 2 imagens · 3 arquivos · 4 dados · 5 completa
+Os dados só saem nos níveis 4 e 5, com backup antes e a confirmação APAGAR DADOS.
+Nada de outros projetos do Docker é tocado. Guia: docs/instalacao/desinstalacao.md
 Lista de mensagens e soluções: docs/instalacao/problemas-comuns.md
 
 BACKUP
