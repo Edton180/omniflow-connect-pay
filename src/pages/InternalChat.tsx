@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Search, Send, Users as UsersIcon, LogOut, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2, Headset } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -43,6 +44,7 @@ interface Tenant {
 
 export default function InternalChat() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const [searchParams] = useSearchParams();
   const isSupportContext = searchParams.get("context") === "support";
   const { signOut, user, isSuperAdmin, hasRole, effectiveTenantId } = useAuth();
@@ -675,7 +677,7 @@ export default function InternalChat() {
     <div className="h-screen flex flex-col bg-background">
       <header className="border-b bg-card h-14 flex items-center px-4 justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+          <Button variant="ghost" size="icon" onClick={voltar}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-lg font-bold">{isSupportContext ? "Suporte ao Administrador" : "Chat Interno"}</h1>

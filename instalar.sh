@@ -51,7 +51,14 @@
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
 #   --atualizar              Atualiza pelo último código do GitHub, sem perguntas (volta
 #                            sozinho para o código anterior se algo falhar).
-#   --diagnostico            Confere site, banco, fila, agendador, Evolution Go e HTTPS.
+#   --diagnostico            Confere tudo e marca cada item APROVADO, ALERTA, FALHA ou REQUER
+#                            INTERVENÇÃO, com a causa provável e a correção segura.
+#     --relatorio [ARQUIVO]  (com --diagnostico) grava um relatório para compartilhar, sem senhas.
+#   --desinstalar            Menu de desinstalação (1 contêineres · 2 imagens · 3 arquivos ·
+#                            4 dados · 5 completa). Sem perguntas: --nivel N -y. --simular só mostra.
+#                            Apagar dados exige digitar APAGAR DADOS (ou --confirmar-apagar-dados).
+#   --tempo-limite SEG       Espera máxima pela aplicação ficar pronta (padrão 600). (OMNIFLOW_TEMPO_LIMITE)
+#   --tentativas N           Novas tentativas ao subir cada serviço (padrão 2).    (OMNIFLOW_TENTATIVAS)
 #   -y, --sim                Não pergunta nada (usa padrões e gera senhas).
 #   -h, --ajuda              Mostra esta ajuda.
 #
@@ -66,7 +73,7 @@ DESTINO="${DESTINO:-/opt/omniflow}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
 ARGS_ORIGINAIS=("$@")
 
-ajuda() { sed -n '2,53p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0; }
+ajuda() { sed -n '2,65p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0; }
 
 # -----------------------------------------------------------------------------
 # Leitura do teclado: funciona também com "curl ... | sudo bash" (lê de /dev/tty)
@@ -156,9 +163,46 @@ baixar_pacote() { # baixar_pacote PASTA: baixa e extrai o omniflow.zip da últim
   [[ -f "$pasta/artisan" ]]
 }
 
+# Pasta incompleta (só o instalar.sh, ou o que sobrou de uma pasta apagada): antes de baixar qualquer coisa,
+# procura a instalação de verdade. Atualizar, diagnosticar ou desinstalar sempre acontece nela.
+instalacao_existente() { # imprime a pasta de uma instalação do OmniFlow já feita nesta máquina (ou nada)
+  local c d
+  for c in "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' omniflow-app 2>/dev/null || true)" \
+    "$DESTINO" /opt/omniflow "$PWD/omniflow" "${HOME:-/root}/omniflow" "$PWD"; do
+    [[ -n "$c" && -f "$c/instalar.sh" && -f "$c/scripts/lib/evolution-go-common.sh" && -f "$c/.env" ]] || continue
+    d="$(cd "$c" && pwd -P)"
+    [[ "$d" != "$SCRIPT_DIR" ]] || continue
+    grep -qE '^OMNIFLOW_INSTALL_MODE=.+' "$d/.env" && { printf '%s' "$d"; return 0; }
+  done
+  return 0
+}
+explicar_pasta_incompleta() { # o que falta nesta pasta para ela ser o OmniFlow
+  local f faltam=()
+  for f in .git docker-compose.yml Dockerfile artisan scripts/lib/evolution-go-common.sh; do [[ -e "$SCRIPT_DIR/$f" ]] || faltam+=("$f"); done
+  printf '  A pasta %s não é uma instalação completa do OmniFlow (faltam: %s).\n' "$SCRIPT_DIR" "${faltam[*]}"
+  if [[ -d "$SCRIPT_DIR/infra/evolution-go/.env" ]]; then
+    printf '  Ela tem uma PASTA infra/evolution-go/.env: o Docker a criou ao reiniciar um contêiner depois que a pasta\n'
+    printf '  original do sistema foi apagada ou movida. Pode ser apagada depois que a instalação estiver funcionando.\n'
+  fi
+}
+
 if [[ ! -f "$SCRIPT_DIR/scripts/lib/evolution-go-common.sh" ]]; then
-  printf '\n\033[1mOmniFlow · baixando o sistema\033[0m\n'
   for a in "$@"; do case "$a" in -h|--ajuda|--help) ajuda ;; esac; done
+  for a in "$@"; do
+    case "$a" in
+      --atualizar|--diagnostico|--desinstalar)
+        REAL="$(instalacao_existente)"
+        explicar_pasta_incompleta
+        if [[ -n "$REAL" ]]; then
+          printf '  A instalação do OmniFlow está em %s. Continuando por lá.\n\n' "$REAL"
+          exec bash "$REAL/instalar.sh" "$@"
+        fi
+        printf '\n  ✗ Não encontrei nenhuma instalação do OmniFlow nesta máquina (procurei em %s, %s/omniflow,\n' "$DESTINO" "${HOME:-~}"
+        printf '    na pasta atual e nos contêineres do Docker). Para instalar: bash instalar.sh (veja docs/instalacao/README.md).\n' >&2
+        exit 1 ;;
+    esac
+  done
+  printf '\n\033[1mOmniFlow · baixando o sistema\033[0m\n'
   # Token e destino passados como opção valem já para o download
   prev=""
   for a in "$@"; do
@@ -190,6 +234,39 @@ ROOT="$SCRIPT_DIR"
 # shellcheck source=scripts/lib/evolution-go-common.sh
 source "${ROOT}/scripts/lib/evolution-go-common.sh"
 
+# Atualizar, diagnosticar e desinstalar acontecem na instalação de verdade (que pode estar em outra pasta)
+ACAO_MANUTENCAO=""
+for a in "$@"; do case "$a" in --atualizar|--diagnostico|--desinstalar) ACAO_MANUTENCAO="${a#--}" ;; esac; done
+if [[ -n "$ACAO_MANUTENCAO" ]] && ! instalacao_valida "$ROOT"; then
+  REAL="$(localizar_instalacoes | grep -vx "$ROOT" | head -n 1 || true)"
+  if [[ -n "$REAL" ]]; then
+    warn "Esta pasta (${ROOT}) não tem uma instalação do OmniFlow. A instalação está em ${REAL}: continuando por lá."
+    exec bash "${REAL}/instalar.sh" "$@"
+  fi
+  if [[ "$ACAO_MANUTENCAO" != "diagnostico" ]]; then
+    erro_explicado "Não há instalação do OmniFlow para ${ACAO_MANUTENCAO}." \
+      "A pasta ${ROOT} não tem o arquivo .env de uma instalação e nenhuma outra instalação foi encontrada nesta máquina." \
+      "Para instalar: $([[ "$(id -u)" == 0 ]] && echo 'sudo ')bash ${ROOT}/instalar.sh  (veja docs/instalacao/README.md)." 0
+    exit 1
+  fi
+fi
+case "$ACAO_MANUTENCAO" in
+  diagnostico)
+    args=(); for a in "$@"; do [[ "$a" == "--diagnostico" ]] || args+=("$a"); done
+    exec bash "${ROOT}/scripts/diagnostico.sh" ${args[@]+"${args[@]}"} ;;
+  desinstalar)
+    args=(); for a in "$@"; do [[ "$a" == "--desinstalar" ]] || args+=("$a"); done
+    exec bash "${ROOT}/scripts/desinstalar.sh" ${args[@]+"${args[@]}"} ;;
+  atualizar)
+    # Hospedagem (cPanel) e computador sem Docker: o pacote do último código, com backup e volta automática
+    if [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)" == "hospedagem" ]]; then
+      # shellcheck source=scripts/lib/instalar-hospedagem.sh
+      source "${ROOT}/scripts/lib/instalar-hospedagem.sh"
+      atualizar_hospedagem
+      exit $?
+    fi ;;
+esac
+
 # Computador e cPanel: instalação sem root, terminada pelo instalador do navegador
 case "${1:-}" in
   --local|--cpanel)
@@ -206,7 +283,7 @@ MODO="${MODO:-}"; DOMINIO="${DOMINIO:-}"; EMPRESA="${EMPRESA:-}"; ADMIN_NOME="${
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"; ADMIN_SENHA="${ADMIN_SENHA:-}"; EMAIL_SSL="${EMAIL_SSL:-}"; PORTA="${PORTA:-}"
 EVOLUTION_EMAIL="${EVOLUTION_EMAIL:-}"; SEM_EVOLUTION_GO="${SEM_EVOLUTION_GO:-0}"; GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"; SEM_BOB="${SEM_BOB:-0}"; SEM_MOTOR="${SEM_MOTOR:-0}"
-UPDATE=0; DIAGNOSTICO=0; LOCAL="${LOCAL:-0}"
+UPDATE=0; LOCAL="${LOCAL:-0}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --modo)              MODO="${2:-}"; shift 2 ;;            --modo=*)            MODO="${1#*=}"; shift ;;
@@ -226,7 +303,8 @@ while [[ $# -gt 0 ]]; do
     --sem-motor)         SEM_MOTOR=1; shift ;;
     --docker)            LOCAL=1; shift ;;
     --atualizar)         UPDATE=1; ASSUME_YES=1; shift ;;
-    --diagnostico)       DIAGNOSTICO=1; shift ;;
+    --tempo-limite)      OMNIFLOW_TEMPO_LIMITE="${2:-600}"; shift 2 ;; --tempo-limite=*) OMNIFLOW_TEMPO_LIMITE="${1#*=}"; shift ;;
+    --tentativas)        OMNIFLOW_TENTATIVAS="${2:-2}"; shift 2 ;;   --tentativas=*)   OMNIFLOW_TENTATIVAS="${1#*=}"; shift ;;
     -y|--sim)            ASSUME_YES=1; shift ;;
     -h|--ajuda|--help)   ajuda ;;
     *) fail "Opção desconhecida: $1 (use --ajuda)" ;;
@@ -234,28 +312,70 @@ while [[ $# -gt 0 ]]; do
 done
 
 ETAPA="início"
-etapa() { ETAPA="$*"; info "$*"; }
+ETAPA_ANTERIOR="$(etapa_interrompida || true)" # instalação anterior que não terminou (lida antes de marcar esta)
+etapa() { ETAPA="$*"; info "$*"; marcar_em_andamento "$*"; relatorio_etapa ETAPA "$*"; }
+ATUALIZANDO="${OMNIFLOW_ATUALIZANDO:-0}"
+
+# Volta o código de uma instalação por pacote (sem git) para a cópia feita antes da atualização
+restaurar_pacote() { # restaurar_pacote ARQUIVO.tar.gz
+  local snap="$1" lista
+  [[ -f "$snap" ]] || return 1
+  lista="$(mktemp)"
+  tar -tzf "$snap" | sed 's#^\./##; s#/$##' | sort -u >"$lista" || { rm -f "$lista"; return 1; }
+  # arquivos que só existem no código novo saem (uma migração nova não pode rodar no código antigo)
+  if [[ -d "$ROOT/.git" ]]; then
+    git -C "$ROOT" ls-files 2>/dev/null | sort -u | comm -13 "$lista" - | while IFS= read -r f; do rm -f "${ROOT:?}/$f"; done
+  fi
+  tar -xzf "$snap" -C "$ROOT" || { rm -f "$lista"; return 1; }
+  grep -qx '.git' "$lista" || rm -rf "${ROOT:?}/.git" # era uma instalação por pacote: continua sendo
+  rm -f "$lista"
+}
+
 falhou() {
   local codigo=$? linha="${1:-?}"
+  # Dentro de um $(...) o erro só encerra o subshell: quem decide e explica é o instalador principal
+  if (( BASH_SUBSHELL > 0 )); then exit "$codigo"; fi
   trap - ERR
-  printf '\n%s ✗ A instalação parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" "$ETAPA" "$codigo" "$linha" "$C_RESET" >&2
+  [[ "$codigo" != "0" ]] || codigo=1
+  printf '\n%s ✗ A %s parou na etapa "%s" (código %s, linha %s).%s\n' "$C_RED" \
+    "$([[ "$ATUALIZANDO" == "1" ]] && echo atualização || echo instalação)" "$ETAPA" "$codigo" "$linha" "$C_RESET" >&2
+  relatorio_etapa FALHA "Parou na etapa \"${ETAPA}\" (código ${codigo}, linha ${linha})"
+  # A volta para o código anterior também falhou: avisa com franqueza, sem prometer o que não aconteceu
+  if [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
+    gravar_relatorio "atualizacao-falhou-sem-reverter"
+    erro_explicado "A atualização falhou e a volta automática para o código anterior também falhou." \
+      "A atualização parou em \"${OMNIFLOW_FALHA_ETAPA}\" e a reinstalação do código anterior parou em \"${ETAPA}\"." \
+      "O sistema pode estar fora do ar. Rode o diagnóstico (abaixo) e siga docs/instalacao/recuperacao.md. Backup do banco e dos .env: ${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups}."
+    exit "$codigo"
+  fi
   # Atualização que falhou: volta para o código que estava funcionando e reaplica, sem perder dados
-  local anterior="${OMNIFLOW_CODIGO_ANTERIOR:-}"
+  local anterior="${OMNIFLOW_CODIGO_ANTERIOR:-}" pacote="${OMNIFLOW_CODIGO_ANTERIOR_TAR:-}"
   if [[ -n "$anterior" ]] && git -C "$ROOT" cat-file -e "${anterior}^{commit}" 2>/dev/null; then
     printf '   Voltando para o código anterior (%s) para o sistema seguir no ar...\n' "${anterior:0:7}" >&2
     git -C "$ROOT" checkout -q -f "$anterior" && git -C "$ROOT" rev-parse HEAD > "${ROOT}/COMMIT"
-    exec env GITHUB_TOKEN="${GITHUB_TOKEN:-}" OMNIFLOW_CODIGO_ANTERIOR="" OMNIFLOW_FALHA_ETAPA="$ETAPA" \
-      bash "${ROOT}/instalar.sh" -y
+    exec env GITHUB_TOKEN="${GITHUB_TOKEN:-}" OMNIFLOW_CODIGO_ANTERIOR="" OMNIFLOW_CODIGO_ANTERIOR_TAR="" OMNIFLOW_FALHA_ETAPA="$ETAPA" \
+      OMNIFLOW_ATUALIZANDO=1 bash "${ROOT}/instalar.sh" -y
+  elif [[ -n "$pacote" ]] && restaurar_pacote "$pacote"; then
+    printf '   Código anterior restaurado da cópia %s; reaplicando para o sistema seguir no ar...\n' "${pacote##*/}" >&2
+    exec env GITHUB_TOKEN="${GITHUB_TOKEN:-}" OMNIFLOW_CODIGO_ANTERIOR="" OMNIFLOW_CODIGO_ANTERIOR_TAR="" OMNIFLOW_FALHA_ETAPA="$ETAPA" \
+      OMNIFLOW_ATUALIZANDO=1 bash "${ROOT}/instalar.sh" -y
   fi
-  printf '   Corrija o que a mensagem acima indicar e rode o mesmo comando de novo: nada é perdido.\n' >&2
-  printf '   Ajuda: docs/instalacao/problemas-comuns.md. Diagnóstico: sudo bash %s/instalar.sh --diagnostico\n' "$ROOT" >&2
+  if [[ "$ATUALIZANDO" == "1" ]]; then
+    gravar_relatorio "atualizacao-falhou-sem-reverter"
+    printf '   Não houve volta automática: não existe uma cópia do código anterior para restaurar.\n' >&2
+    printf '   Os dados (bancos, volumes e .env) não foram tocados. Backup: %s\n' "${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups}" >&2
+  else
+    gravar_relatorio "instalacao-interrompida"
+    printf '   Corrija o que a mensagem acima indicar e rode o mesmo comando de novo: ele continua de onde parou\n' >&2
+    printf '   e não apaga senhas, chaves nem dados.\n' >&2
+  fi
+  printf '   Ajuda: docs/instalacao/problemas-comuns.md · Relatório: %s\n' "${RELATORIO_ARQUIVO:-storage/logs/instalador}" >&2
+  printf '   Diagnóstico: %sbash %s/instalar.sh --diagnostico\n' "$([[ "$(id -u)" == 0 ]] && echo 'sudo ')" "$ROOT" >&2
   exit "$codigo"
 }
 trap 'falhou $LINENO' ERR
-if [[ -n "${OMNIFLOW_CODIGO_ANTERIOR:-}" ]]; then
-  # Na atualização, um erro explicado (fail) também volta para o código anterior
-  fail() { printf '%s ✗ %s%s\n' "${C_RED}" "$*" "${C_RESET}" >&2; (exit 1) || falhou "$LINENO"; }
-fi
+# Um erro explicado (fail) também passa por falhou: relatório, volta do código na atualização e orientação
+fail() { printf '%s ✗ %s%s\n' "${C_RED}" "$*" "${C_RESET}" >&2; (exit 1) || falhou "${BASH_LINENO[0]:-?}"; }
 
 confirmar() { # confirmar "Pergunta" -> sim (padrão) ou não; sem terminal (ou com -y) responde não
   local r=""
@@ -334,67 +454,36 @@ else
   [[ "$(id -u)" == "0" ]] || fail "Rode como administrador: sudo bash instalar.sh (no computador: bash instalar.sh --docker ou --local)"
 fi
 
-# -----------------------------------------------------------------------------
-# Diagnóstico
-# -----------------------------------------------------------------------------
-diagnostico() {
-  local modo url problemas=0
-  modo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
-  url="$(env_get "$OMNIFLOW_ENV" APP_URL)"
-  title "OmniFlow · diagnóstico (${modo:-não instalado})"
-  [[ -n "$modo" ]] || fail "Não há instalação nesta pasta ($ROOT)."
-  problema() { warn "$*"; problemas=$((problemas + 1)); }
-  if curl -fsS --max-time 10 -o /dev/null "${url}/up" 2>/dev/null; then ok "Site respondendo em ${url}"
-  else problema "O site não respondeu em ${url}/up"; fi
-  if run_artisan omniflow:admin --check >/dev/null 2>&1; then ok "Banco conectado e super administrador cadastrado"
-  else problema "Banco sem conexão ou sem super administrador (veja: $( [[ "$modo" == docker ]] && echo 'docker compose logs omniflow' || echo "$ROOT/storage/logs" ))"; fi
-  if [[ "$modo" == "docker" ]]; then
-    local s
-    for s in omniflow-app omniflow-worker omniflow-scheduler omniflow-mysql omniflow-redis omniflow-engine; do
-      [[ "$(docker inspect --format '{{.State.Running}}' "$s" 2>/dev/null)" == "true" ]] && ok "Contêiner $s rodando" || problema "Contêiner $s parado (docker compose up -d)"
-    done
-  else
-    systemctl is-active --quiet omniflow-worker && ok "Fila (omniflow-worker) rodando" || problema "Fila parada: systemctl restart omniflow-worker"
-    [[ -f /etc/cron.d/omniflow ]] && ok "Agendador no cron (/etc/cron.d/omniflow)" || problema "Agendador ausente: rode o instalar.sh de novo"
-    systemctl is-active --quiet nginx && ok "Nginx rodando" || problema "Nginx parado: systemctl restart nginx"
-    if [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED)" == "true" ]]; then
-      systemctl is-active --quiet omniflow-engine && ok "Motor em Go (omniflow-engine) rodando" || problema "Motor em Go parado: sudo bash $ROOT/scripts/motor.sh status"
-      systemctl is-active --quiet redis-server && ok "Redis rodando" || problema "Redis parado: systemctl restart redis-server"
-    fi
-  fi
-  if [[ -f "$EVO_ENV" ]] && [[ "$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_ENABLED)" == "true" ]]; then
-    if wait_for_health 5; then ok "Evolution Go online"; else problema "Evolution Go sem resposta (bash scripts/evolution-go.sh logs)"; fi
-    local evo_dom; evo_dom="$(env_get "$OMNIFLOW_ENV" EVOLUTION_GO_DOMAIN)"
-    if [[ -n "$evo_dom" ]]; then
-      if curl -fsS --max-time 10 -o /dev/null "https://${evo_dom}/server/ok" 2>/dev/null; then ok "Evolution Go aberta em https://${evo_dom}/manager"
-      else problema "A Evolution Go não respondeu em https://${evo_dom} (DNS do subdomínio aponta para o servidor? Sistema › Domínios e SSL › Salvar)"; fi
-    fi
-    case "$(license_status)" in
-      active) ok "Licença da Evolution Go ativa" ;;
-      *) problema "Licença da Evolution Go não ativada: ${url}/admin/evolution-go › Ativar licença" ;;
-    esac
-  fi
-  if [[ "$url" == https://* ]]; then
-    local host="${url#https://}"; host="${host%%/*}" fim
-    fim="$(echo | openssl s_client -servername "$host" -connect "${host}:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)"
-    [[ -n "$fim" ]] && ok "Certificado HTTPS válido até ${fim}" || problema "Certificado HTTPS não encontrado para ${host}"
-  fi
-  local livre
-  livre="$(df -Pm "$ROOT" | awk 'NR==2{print $4}')"
-  (( livre > 2048 )) && ok "Disco livre: ${livre} MB" || problema "Pouco disco livre: ${livre} MB"
-  echo
-  (( problemas == 0 )) && ok "Tudo certo." || warn "${problemas} ponto(s) para corrigir (veja acima)."
-}
-if [[ "$DIAGNOSTICO" == "1" ]]; then trap - ERR; diagnostico; exit 0; fi
+if [[ "$ATUALIZANDO" == "1" && "$UPDATE" != "1" ]]; then title "OmniFlow · aplicando a atualização"
+elif [[ "$UPDATE" == "1" ]]; then title "OmniFlow · atualização"
+elif [[ "$LOCAL" == "1" ]]; then title "OmniFlow · instalação completa no computador (Docker)"; else title "OmniFlow · instalação no servidor"; fi
+iniciar_registro "$([[ "$ATUALIZANDO" == "1" || "$UPDATE" == "1" ]] && echo atualizacao || echo instalacao)"
+[[ -z "${OMNIFLOW_REGISTRO:-}" ]] || info "Registro desta execução, sem senhas: ${OMNIFLOW_REGISTRO#"${ROOT}"/}"
 
-if [[ "$LOCAL" == "1" ]]; then title "OmniFlow · instalação completa no computador (Docker)"; else title "OmniFlow · instalação no servidor"; fi
+# Estruturas erradas deixadas pelo Docker (uma PASTA no lugar do .env) são corrigidas antes de tudo,
+# senão nenhum comando do Docker Compose funciona nesta pasta. A pasta errada é guardada, nunca apagada.
+for arq_cfg in "$OMNIFLOW_ENV" "$EVO_ENV"; do
+  case "$(tipo_caminho "$arq_cfg")" in
+    pasta|link-quebrado|outro)
+      etapa "Corrigindo ${arq_cfg#"${ROOT}"/}"
+      r_cfg=0
+      if [[ "$arq_cfg" == "$OMNIFLOW_ENV" ]]; then preparar_arquivo_config "$arq_cfg" "${ROOT}/.env.example" || r_cfg=$?
+      else preparar_arquivo_config "$arq_cfg" "$EVO_ENV_EXAMPLE" || r_cfg=$?; fi
+      [[ "$r_cfg" == "0" || "$r_cfg" == "10" ]] || fail "Não deu para corrigir ${arq_cfg#"${ROOT}"/} (veja acima)."
+      [[ "$r_cfg" != "10" ]] || recuperar_credenciais_docker
+      relatorio_etapa OK "${arq_cfg#"${ROOT}"/} era uma pasta criada pelo Docker: guardada e recriada como arquivo" ;;
+  esac
+done
 
 # -----------------------------------------------------------------------------
 # 1. Servidor
 # -----------------------------------------------------------------------------
 if [[ "$LOCAL" == "1" ]]; then
   MEM_MB=0
-  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) · Compose $(docker compose version --short 2>/dev/null)"
+  etapa "Conferindo o computador"
+  ok "Sistema: $(uname -s) $(uname -r) · arquitetura $(uname -m)"
+  case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ;; *) fail "Arquitetura $(uname -m) não suportada pelas imagens do OmniFlow (use x86_64 ou arm64)." ;; esac
+  conferir_recursos || fail "Espaço em disco insuficiente (veja acima)."
 else
 etapa "Conferindo o servidor"
 if [[ -r /etc/os-release ]]; then
@@ -414,10 +503,8 @@ if (( ${#FALTAM[@]} > 0 )); then
   apt-get update -qq
   apt_install curl openssl git iproute2 cron ca-certificates
 fi
-MEM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
-DISCO_MB="$(df -Pm "$ROOT" | awk 'NR==2{print $4}')"
-ok "Memória: ${MEM_MB} MB · disco livre: ${DISCO_MB} MB"
-(( DISCO_MB >= 6000 )) || warn "Pouco disco livre (${DISCO_MB} MB). Recomendado 20 GB com a Evolution Go."
+MEM_MB="$(memoria_mb)"
+conferir_recursos || fail "Espaço em disco insuficiente (veja acima)."
 fi
 
 PREV_MODE="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
@@ -441,12 +528,60 @@ fi
 # -----------------------------------------------------------------------------
 # Atualização: backup, código novo e reaplica tudo com a versão nova do instalador
 # -----------------------------------------------------------------------------
+# backup_banco_atualizacao PASTA -> backup do banco antes de atualizar (pelo sistema; se não der, mysqldump)
+backup_banco_atualizacao() {
+  local pasta="$1" arq
+  if run_artisan omniflow:backup >/dev/null 2>&1; then ok "Backup do banco feito pelo sistema (Backup/Restore no painel)"; return 0; fi
+  arq="${pasta}/banco-$(agora).sql.gz"
+  if [[ "$PREV_MODE" == "docker" ]]; then
+    docker exec -i omniflow-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers "$MYSQL_DATABASE"' 2>/dev/null | gzip >"$arq"
+  else
+    MYSQL_PWD="$(env_get "$OMNIFLOW_ENV" DB_PASSWORD)" mysqldump -h 127.0.0.1 -u "$(env_get "$OMNIFLOW_ENV" DB_USERNAME)" \
+      --single-transaction --routines --triggers "$(env_get "$OMNIFLOW_ENV" DB_DATABASE)" 2>/dev/null | gzip >"$arq"
+  fi
+  if [[ -s "$arq" ]] && (( $(gzip -dc "$arq" 2>/dev/null | head -c 4096 | wc -c) > 100 )); then
+    chmod 600 "$arq"; ok "Backup do banco feito com mysqldump: ${arq#"${ROOT}"/}"; return 0
+  fi
+  rm -f "$arq"; return 1
+}
+
 if [[ "$UPDATE" == "1" ]]; then
-  [[ -n "$PREV_MODE" ]] || fail "Nada para atualizar: este servidor ainda não tem o OmniFlow instalado em $ROOT (rode sem --atualizar)."
-  etapa "Backup do banco antes de atualizar"
-  if run_artisan omniflow:backup >/dev/null 2>&1; then ok "Backup feito (Backup/Restore no painel)"; else warn "Não deu para fazer o backup antes de atualizar (seguindo mesmo assim)"; fi
+  ATUALIZANDO=1
+  if [[ -z "$PREV_MODE" ]]; then
+    erro_explicado "Nada para atualizar em ${ROOT}." \
+      "Esta pasta tem o código, mas o .env não registra uma instalação concluída (OMNIFLOW_INSTALL_MODE vazio)." \
+      "Se a instalação parou no meio, rode sem --atualizar para terminá-la: sudo bash ${ROOT}/instalar.sh" 1
+    exit 1
+  fi
+  METODO="$(metodo_atualizacao "$ROOT")"
+  ok "Instalação encontrada em ${ROOT} (modo ${PREV_MODE}, $([[ "$METODO" == git ]] && echo "código pelo git, commit $(git -C "$ROOT" rev-parse --short HEAD)" || echo 'instalada por pacote, sem git'))"
+  [[ "$PREV_MODE" != "docker" ]] || [[ -f "${ROOT}/docker-compose.yml" ]] || fail "Falta ${ROOT}/docker-compose.yml: a pasta está incompleta (rode o diagnóstico)."
+  BACKUP_ATUALIZACAO="$(pasta_backups)/atualizacao-$(agora)"
+  mkdir -p "$BACKUP_ATUALIZACAO" && chmod 700 "$BACKUP_ATUALIZACAO"
+  etapa "Backup antes de atualizar (banco e configurações)"
+  cp -a "$OMNIFLOW_ENV" "${BACKUP_ATUALIZACAO}/omniflow.env" 2>/dev/null || true
+  [[ ! -f "$EVO_ENV" ]] || cp -a "$EVO_ENV" "${BACKUP_ATUALIZACAO}/evolution-go.env" 2>/dev/null || true
+  ok "Arquivos .env copiados para ${BACKUP_ATUALIZACAO#"${ROOT}"/}"
+  if ! backup_banco_atualizacao "$BACKUP_ATUALIZACAO"; then
+    if [[ "${OMNIFLOW_ATUALIZAR_SEM_BACKUP:-0}" == "1" ]]; then
+      warn "Sem backup do banco (OMNIFLOW_ATUALIZAR_SEM_BACKUP=1): seguindo por sua conta."
+    else
+      erro_explicado "A atualização não começou: não foi possível fazer o backup do banco." \
+        "Nem o backup do sistema nem o mysqldump funcionaram (banco parado ou sem acesso). Atualizar sem backup arriscaria os seus dados." \
+        "Rode o diagnóstico para ver o que está parado. Para atualizar mesmo assim: sudo OMNIFLOW_ATUALIZAR_SEM_BACKUP=1 bash ${ROOT}/instalar.sh --atualizar"
+      gravar_relatorio "atualizacao-nao-iniciada"
+      exit 1
+    fi
+  fi
+  antes="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"; SNAPSHOT=""
+  if [[ "$METODO" == "pacote" ]]; then
+    # Sem git não há "commit anterior": guarda uma cópia do código para poder voltar de verdade se falhar
+    SNAPSHOT="${BACKUP_ATUALIZACAO}/codigo-anterior.tar.gz"
+    tar -czf "$SNAPSHOT" -C "$ROOT" --exclude=./vendor --exclude=./node_modules --exclude=./storage \
+      --exclude=./.env --exclude=./infra/evolution-go/.env --exclude=./infra/whatsapp-bob/.env . 2>/dev/null \
+      && ok "Cópia do código atual guardada (para voltar se algo falhar)" || { SNAPSHOT=""; warn "Não deu para copiar o código atual: se a atualização falhar, não haverá volta automática."; }
+  fi
   etapa "Baixando o último código do GitHub (ramo ${RAMO})"
-  antes="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
   baixar_codigo "$ROOT"
   if [[ -n "$antes" && "$antes" == "$(git -C "$ROOT" rev-parse HEAD)" ]]; then
     ok "Código já é o mais recente do GitHub (${antes:0:7}); reaplicando a configuração"
@@ -455,7 +590,9 @@ if [[ "$UPDATE" == "1" ]]; then
   fi
   trap - ERR
   # Se algo falhar daqui em diante, o instalador volta sozinho para o código anterior (veja falhou)
-  exec env GITHUB_TOKEN="$GITHUB_TOKEN" OMNIFLOW_CODIGO_ANTERIOR="$antes" bash "${ROOT}/instalar.sh" -y
+  exec env GITHUB_TOKEN="$GITHUB_TOKEN" OMNIFLOW_CODIGO_ANTERIOR="$antes" OMNIFLOW_CODIGO_ANTERIOR_TAR="$SNAPSHOT" \
+    OMNIFLOW_ATUALIZANDO=1 OMNIFLOW_BACKUP_ATUALIZACAO="$BACKUP_ATUALIZACAO" OMNIFLOW_ATUALIZACAO_DE="${antes:-pacote}" \
+    bash "${ROOT}/instalar.sh" -y
 fi
 
 # -----------------------------------------------------------------------------
@@ -466,6 +603,29 @@ CURRENT_URL="$(env_get "$OMNIFLOW_ENV" APP_URL)"
 # volta a perguntar (com as respostas anteriores como padrão) e continua de onde parou.
 FIRST_INSTALL=1
 if [[ -n "$PREV_MODE" ]] && run_artisan omniflow:admin --check >/dev/null 2>&1; then FIRST_INSTALL=0; fi
+
+# O que está acontecendo nesta pasta: primeira instalação, reinstalação, instalação interrompida...
+SITUACAO="$(situacao_instalacao "$([[ "$FIRST_INSTALL" == "0" ]] && echo 1 || echo 0)" "$ETAPA_ANTERIOR")"
+PASTA_CONTEINERES="$(pasta_dos_conteineres)"
+case "$SITUACAO" in
+  primeira)     ok "Primeira instalação nesta pasta" ;;
+  reinstalacao) ok "Instalação existente: $([[ "$ATUALIZANDO" == "1" ]] && echo 'aplicando a atualização' || echo 'reaplicando a configuração') (senhas, chaves e dados mantidos)" ;;
+  interrompida)
+    warn "A instalação anterior não terminou${ETAPA_ANTERIOR:+ (parou em \"${ETAPA_ANTERIOR}\")}. Continuando de onde parou, com as mesmas senhas." ;;
+  volumes-sem-config)
+    warn "Há volumes do Docker de uma instalação anterior do OmniFlow, mas esta pasta não tem a configuração dela."
+    warn "  Os volumes NÃO serão apagados. As senhas novas serão sincronizadas com os bancos que já existem." ;;
+  conteineres-de-outra-pasta)
+    if instalacao_valida "$PASTA_CONTEINERES"; then
+      erro_explicado "Já existe uma instalação do OmniFlow em ${PASTA_CONTEINERES}." \
+        "Os contêineres do OmniFlow desta máquina foram criados a partir daquela pasta, e duas instalações não podem usar os mesmos contêineres." \
+        "Para atualizá-la: $([[ "$(id -u)" == 0 ]] && echo 'sudo ')bash ${PASTA_CONTEINERES}/instalar.sh --atualizar  (ou desinstale-a antes: --desinstalar)." 1
+      exit 1
+    fi
+    warn "Os contêineres do OmniFlow foram criados a partir de ${PASTA_CONTEINERES}, que não existe mais ou está incompleta."
+    warn "  Esta pasta (${ROOT}) assume a instalação: os contêineres são recriados daqui e os volumes (bancos, sessões) são mantidos." ;;
+esac
+relatorio_etapa OK "Situação: ${SITUACAO}"
 
 if [[ "$LOCAL" == "1" ]]; then
   MODO=docker
@@ -623,10 +783,23 @@ fi
 # 4. .env do OmniFlow
 # -----------------------------------------------------------------------------
 etapa "Preparando a configuração (.env)"
-if [[ ! -f "$OMNIFLOW_ENV" ]]; then
-  cp "${ROOT}/.env.example" "$OMNIFLOW_ENV"
+r_env=0
+preparar_arquivo_config "$OMNIFLOW_ENV" "${ROOT}/.env.example" || r_env=$?
+if [[ "$r_env" == "10" ]]; then
   ok ".env criado a partir do .env.example"
+  # Pasta nova com contêineres antigos (pasta apagada e baixada de novo): mesmas chaves e senhas dos bancos
+  recuperar_credenciais_docker
+elif [[ "$r_env" != "0" ]]; then
+  fail "Não deu para preparar o .env (veja acima)."
 else
+  copia_env="$(guardar_copia "$OMNIFLOW_ENV" || true)"
+  [[ -z "$copia_env" ]] || ok "Cópia do .env antes das alterações: ${copia_env#"${ROOT}"/}"
+  [[ ! -f "$EVO_ENV" ]] || guardar_copia "$EVO_ENV" >/dev/null || true
+  # guarda só as 20 cópias mais recentes de cada arquivo
+  for prefixo_copia in .env- infra_evolution-go_.env-; do
+    # shellcheck disable=SC2012
+    { ls -1t "$(pasta_backups)/${prefixo_copia}"* 2>/dev/null || true; } | tail -n +21 | while IFS= read -r velho; do rm -f "$velho"; done
+  done
   added=0
   while IFS= read -r line; do
     [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
@@ -739,13 +912,20 @@ install_docker_mode() {
   local running ports=() p holder
   running="$(docker ps --filter "label=com.docker.compose.project=omniflow" --format '{{.Names}}' 2>/dev/null || true)"
   if [[ -n "$DOMINIO" ]]; then ports=(80 443); else ports=("$PORTA"); fi
+  ports+=("$(evo_port)")
   for p in "${ports[@]}"; do
     if port_in_use "$p"; then
       holder="$(docker ps --filter "publish=${p}" --format '{{.Names}}' | head -n 1)"
       if [[ -n "$holder" && "$running" == *"$holder"* ]]; then
         ok "Porta ${p} já é do OmniFlow (reinstalação)"
+      elif [[ "$p" == "$(evo_port)" ]]; then
+        erro_explicado "A porta ${p} da Evolution Go está ocupada." "Em uso por $(dono_da_porta "$p" | grep . || echo 'outro programa')." \
+          "Libere a porta ou escolha outra em infra/evolution-go/.env (EVOLUTION_GO_PORT=4001) e rode de novo."
+        fail "Porta ${p} ocupada."
       else
-        fail "A porta ${p} está em uso${holder:+ pelo contêiner $holder}$(ss -ltnpH "( sport = :$p )" 2>/dev/null | grep -o 'users:(("[^"]*' | head -n1 | sed 's/users:(("/ pelo programa /'). Desligue-o (ex.: systemctl disable --now nginx apache2) ou use --porta 8080."
+        erro_explicado "A porta ${p} está ocupada." "Em uso por $(dono_da_porta "$p" | grep . || echo 'outro programa')." \
+          "Desligue o programa (ex.: sudo systemctl disable --now nginx apache2) ou instale em outra porta: --porta 8081."
+        fail "Porta ${p} ocupada."
       fi
     else
       ok "Porta ${p} livre"
@@ -779,13 +959,34 @@ install_docker_mode() {
     export EVO_USE_BUILD=1
   fi
 
-  compose config -q || fail "docker-compose.yml inválido com os .env atuais"
-  local app_tag
+  etapa "Conferindo arquivos, volumes e redes"
+  conferir_montagens || fail "Há arquivos de configuração com o tipo errado (veja acima). Rode o instalador de novo: ele corrige sem apagar nada."
+  ok "Arquivos montados nos contêineres conferidos (arquivo é arquivo, pasta é pasta)"
+  local erro_cfg
+  if ! erro_cfg="$(compose config -q 2>&1)"; then
+    erro_explicado "A configuração do Docker Compose é inválida." "$(printf '%s' "$erro_cfg" | redigir | tail -n 3 | tr '\n' ' ')" \
+      "Confira os .env (valores com espaço precisam de aspas) e rode o instalador de novo."
+    fail "docker-compose.yml inválido com os .env atuais"
+  fi
+  ok "Docker Compose válido ($(docker volume ls -q --filter label=com.docker.compose.project=omniflow 2>/dev/null | wc -l | tr -d ' ') volume(s) do OmniFlow já existentes, mantidos)"
+  local rede_proj
+  rede_proj="$(docker network inspect "$(env_get "$EVO_ENV" OMNIFLOW_NETWORK | grep . || echo omniflow)" --format '{{index .Labels "com.docker.compose.project"}}' 2>/dev/null || true)"
+  if [[ -n "$rede_proj" && "$rede_proj" != "omniflow" ]]; then
+    info "A rede omniflow foi criada pelo projeto ${rede_proj}: passa a ser do projeto completo (os contêineres dela continuam ligados)"
+  fi
+  local app_tag commit_codigo commit_imagem
   app_tag="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_TAG)"
   if [[ -z "$app_tag" || "$app_tag" == "local" ]]; then
     garantir_arquivos_docker
-    etapa "Montando a imagem do OmniFlow (na primeira vez leva de 5 a 15 minutos)"
-    compose build --pull omniflow
+    commit_codigo="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || cat "${ROOT}/COMMIT" 2>/dev/null || true)"
+    commit_imagem="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "omniflow/app:local" 2>/dev/null || true)"
+    export OMNIFLOW_COMMIT="$commit_codigo"
+    if [[ -n "$commit_codigo" && "$commit_codigo" == "$commit_imagem" && "${OMNIFLOW_REMONTAR:-0}" != "1" ]]; then
+      ok "A imagem do OmniFlow já é deste código (${commit_codigo:0:7}): não precisa montar de novo"
+    else
+      etapa "Montando a imagem do OmniFlow (na primeira vez leva de 5 a 15 minutos)"
+      compose build --pull omniflow
+    fi
   else
     etapa "Usando a imagem pronta $(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}"
     docker image inspect "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_IMAGE):${app_tag}" >/dev/null 2>&1 || compose pull omniflow
@@ -793,29 +994,39 @@ install_docker_mode() {
   if [[ "${EVO_USE_BUILD:-0}" == "1" && "$evo_compilada" != "1" ]]; then compose build --pull evolution-go; fi
   etapa "Baixando MySQL, Evolution Go e PostgreSQL"
   compose pull --quiet --ignore-buildable 2>/dev/null || compose pull --quiet mysql postgres
-  etapa "Subindo os contêineres"
-  compose up -d --remove-orphans
-
-  etapa "Esperando o OmniFlow ficar pronto (migrações e caches)"
-  local start state
-  start="$(date +%s)"
-  while true; do
-    state="$(docker inspect --format '{{.State.Health.Status}}' omniflow-app 2>/dev/null || echo starting)"
-    [[ "$state" == "healthy" ]] && break
-    if (( $(date +%s) - start > 600 )); then
-      compose ps || true
-      compose logs --tail 80 omniflow mysql || true
-      fail "O OmniFlow não ficou pronto em 10 minutos. Veja os registros acima."
-    fi
-    sleep 5
+  # Subida em ordem: banco principal (crítico) → PostgreSQL e Evolution Go (opcionais: se falharem, o
+  # sistema sobe sem o WhatsApp por QR Code) → aplicação (crítica) → fila, agendador e HTTPS.
+  etapa "Subindo o banco de dados (MySQL)"
+  subir_servico mysql omniflow-mysql "$OMNIFLOW_TEMPO_BANCO" critico "Banco de dados (MySQL)" || fail "O MySQL não ficou saudável (veja acima)."
+  mysql_sincronizar || fail "O MySQL não aceitou as senhas do .env (veja acima)."
+  EVO_OK=1
+  etapa "Subindo o PostgreSQL e a Evolution Go (WhatsApp)"
+  if subir_servico postgres "$(evo_container)-postgres" "$OMNIFLOW_TEMPO_BANCO" opcional "PostgreSQL da Evolution Go" \
+    && [[ "$(saude_conteiner "$(evo_container)-postgres")" == "healthy" ]] && evo_pg_sincronizar; then
+    subir_servico evolution-go "$(evo_container)" "$OMNIFLOW_TEMPO_EVOLUTION" opcional "Evolution Go" || true
+    [[ "$(saude_conteiner "$(evo_container)")" == "healthy" ]] || EVO_OK=0
+  else
+    EVO_OK=0
+    warn "A Evolution Go fica parada até o PostgreSQL dela funcionar. O restante do sistema sobe normalmente."
+  fi
+  etapa "Subindo o OmniFlow (migrações e caches; na primeira vez pode levar alguns minutos)"
+  subir_servico omniflow omniflow-app "$OMNIFLOW_TEMPO_LIMITE" critico "OmniFlow (aplicação)" || fail "O OmniFlow não ficou saudável (veja acima)."
+  etapa "Subindo a fila, o agendador$([[ -n "$DOMINIO" ]] && echo ' e o HTTPS')"
+  local extras=(worker scheduler) nomes_extras=(omniflow-worker omniflow-scheduler) s_extra
+  [[ -z "$DOMINIO" ]] || { extras+=(caddy); nomes_extras+=(omniflow-caddy); }
+  compose up -d --no-deps --remove-orphans "${extras[@]}"
+  for s_extra in "${nomes_extras[@]}"; do
+    esperar_saudavel "$s_extra" 90 && ok "${s_extra} rodando" || { relatorio_etapa ALERTA "${s_extra} não ficou saudável"; explicar_conteiner "$s_extra" "O contêiner ${s_extra} não ficou saudável."; }
   done
-  ok "OmniFlow online"
-  if wait_for_health 240; then ok "Evolution Go online"; else warn "A Evolution Go ainda não respondeu (bash scripts/evolution-go.sh logs)"; fi
 
   etapa "Criando o super administrador"
   ensure_admin compose exec -T -u www-data omniflow php artisan
-  etapa "Ligando a Evolution Go ao sistema (instância padrão e webhook interno)"
-  compose exec -T -u www-data omniflow php artisan evolution-go:provision || warn "Provisionamento pendente: ative a licença no painel (ele termina sozinho em até 5 minutos)"
+  if [[ "$EVO_OK" == "1" ]]; then
+    etapa "Ligando a Evolution Go ao sistema (instância padrão e webhook interno)"
+    compose exec -T -u www-data omniflow php artisan evolution-go:provision || warn "Provisionamento pendente: ative a licença no painel (ele termina sozinho em até 5 minutos)"
+  else
+    warn "Ligação da Evolution Go ao sistema adiada: ela não está saudável (o agendador tenta de novo a cada 5 minutos)."
+  fi
 }
 
 # =============================================================================
@@ -1097,7 +1308,16 @@ if command -v crontab >/dev/null 2>&1 && [[ "$(id -u)" == "0" || "$LOCAL" == "1"
   etapa "Agente de atualização (botões Atualizar do painel)"
   bash "${ROOT}/scripts/atualizador.sh" --instalar-cron
 fi
+
+etapa "Testes de funcionamento"
+if ! testes_basicos "$APP_URL"; then
+  if [[ "$ATUALIZANDO" == "1" && -z "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
+    fail "Os testes depois da atualização falharam (site ou banco sem resposta)."
+  fi
+  TESTES_COM_FALHA=1
+fi
 trap - ERR
+limpar_marcador
 
 # -----------------------------------------------------------------------------
 # Resumo e credenciais
@@ -1123,11 +1343,28 @@ if [[ "$ADMIN_CREATED" == "1" || ! -f "$CRED" ]]; then
   } > "$CRED"
 fi
 
-title "OmniFlow instalado"
+if [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then RESULTADO="atualizacao-falhou-revertida"
+elif [[ "$ATUALIZANDO" == "1" ]]; then RESULTADO="atualizado"
+else RESULTADO="instalado"; fi
+[[ "${TESTES_COM_FALHA:-0}" != "1" ]] || RESULTADO="${RESULTADO}-com-alertas"
+gravar_relatorio "$RESULTADO"
+
+if [[ "$ATUALIZANDO" == "1" && -z "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
+  title "OmniFlow atualizado"
+  echo "  Código ............. ${OMNIFLOW_ATUALIZACAO_DE:0:7} → $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || cut -c1-7 "${ROOT}/COMMIT" 2>/dev/null)"
+  echo "  Backup ............. ${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups} (banco e .env de antes da atualização)"
+elif [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
+  title "OmniFlow de volta ao código anterior"
+else
+  title "OmniFlow instalado"
+fi
 cat <<EOF
   Endereço ........... ${APP_URL}
   Modo ............... ${MODO}
 EOF
+if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
+  echo "  Evolution Go ....... $(evo_estado_texto "$(evo_estado)")"
+fi
 if [[ "$ADMIN_CREATED" == "1" ]]; then
   cat <<EOF
   Login .............. ${ADMIN_EMAIL}
@@ -1138,6 +1375,8 @@ cat <<EOF
   Credenciais ........ ${CRED} (só a sua conta lê)
   Diagnóstico ........ $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --diagnostico
   Atualizar .......... $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --atualizar
+  Desinstalar ........ $([[ "$LOCAL" == "1" ]] || echo "sudo ")bash ${ROOT}/instalar.sh --desinstalar  (pergunta o que remover)
+  Relatório .......... ${RELATORIO_ARQUIVO:-storage/logs/instalador} (sem senhas)
 EOF
 if [[ "$SEM_EVOLUTION_GO" != "1" && -n "${EVO_URL_PUBLICA:-}" ]]; then
   echo "  Evolution Go ....... ${EVO_URL_PUBLICA}/manager (chave GLOBAL_API_KEY nas credenciais)"
@@ -1169,7 +1408,9 @@ if [[ "$LOCAL" == "1" ]]; then
   { command -v xdg-open >/dev/null && xdg-open "$APP_URL" || open "$APP_URL"; } >/dev/null 2>&1 || true
 fi
 if [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
-  warn "A atualização falhou na etapa \"${OMNIFLOW_FALHA_ETAPA}\" e o sistema voltou para o código anterior, que está no ar."
-  warn "Nenhuma conversa ou dado foi perdido (o backup do banco foi feito antes). Veja o erro acima e tente de novo."
+  # Só chega aqui se o código anterior foi reinstalado e passou nos testes: a volta aconteceu de verdade
+  warn "A atualização falhou na etapa \"${OMNIFLOW_FALHA_ETAPA}\" e o sistema voltou para o código anterior,"
+  warn "que foi reinstalado e passou nos testes de funcionamento. Bancos, volumes e .env não foram apagados."
+  warn "Backup feito antes de atualizar: ${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups}. Veja o erro acima e tente de novo."
   exit 1
 fi

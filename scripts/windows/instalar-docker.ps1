@@ -64,6 +64,110 @@ function Env-Preparar($arq, $modelo) { # copia o modelo e acrescenta variáveis 
     Gravar-Linhas $arq $existentes
     Ok "$($arq.Substring($Raiz.Length).TrimStart('\','/')) mantido ($novas variáveis novas)"
 }
+# Uma PASTA no lugar do .env: o Docker a cria quando um contêiner sobe sem o arquivo existir (pasta do
+# sistema apagada ou movida). A pasta é guardada (nunca apagada) e um .env válido dentro dela é aproveitado.
+function Arquivo-Config($arq) {
+    if (-not (Test-Path -LiteralPath $arq -PathType Container)) { return }
+    $guardada = "$arq.pasta-criada-pelo-docker-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    try { Rename-Item -LiteralPath $arq -NewName (Split-Path $guardada -Leaf) }
+    catch { Falha "$arq é uma PASTA (criada pelo Docker) e não pôde ser renomeada. Feche o Docker Desktop e rode de novo." }
+    Aviso "$arq era uma PASTA, não um arquivo (o Docker cria a pasta quando o contêiner sobe sem o arquivo)."
+    Aviso "  Ela foi guardada em $guardada (nada foi apagado)."
+    foreach ($c in @((Join-Path $guardada '.env'), (Join-Path $guardada '.env.example'))) {
+        if ((Test-Path -LiteralPath $c -PathType Leaf) -and ((Ler-Linhas $c) -match '^[A-Z0-9_]+=')) {
+            Copy-Item -LiteralPath $c $arq; Ok 'Configuração aproveitada de dentro da pasta'; return
+        }
+    }
+}
+# Valor de uma variável de ambiente de um contêiner que já existe (instalação anterior)
+function Env-Do-Conteiner($nome, $var) {
+    $ErrorActionPreference = 'Continue' # erros do docker viram texto analisado aqui, não exceção
+    $linhas = & docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $nome 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $linhas) { return '' }
+    foreach ($l in $linhas) { if ($l -like "$var=*") { return $l.Substring($var.Length + 1) } }
+    return ''
+}
+# .env novo com contêineres antigos: usa as mesmas senhas (o volume do banco só aceita a senha antiga)
+function Recuperar-Credenciais {
+    $n = 0
+    $mapa = @{ 'DB_PASSWORD' = @('omniflow-mysql', 'MYSQL_PASSWORD'); 'DB_ROOT_PASSWORD' = @('omniflow-mysql', 'MYSQL_ROOT_PASSWORD');
+               'APP_KEY' = @('omniflow-app', 'APP_KEY'); 'OMNIFLOW_UPDATE_TOKEN' = @('omniflow-app', 'OMNIFLOW_UPDATE_TOKEN') }
+    foreach ($k in $mapa.Keys) {
+        if (Env-Ler $OmniEnv $k) { continue }
+        $v = Env-Do-Conteiner $mapa[$k][0] $mapa[$k][1]
+        if ($v) { Env-Gravar $OmniEnv $k $v; $n++ }
+    }
+    $evo = if (Env-Ler $EvoEnv 'EVOLUTION_GO_CONTAINER') { Env-Ler $EvoEnv 'EVOLUTION_GO_CONTAINER' } else { 'omniflow-evolution-go' }
+    if (-not (Env-Ler $EvoEnv 'POSTGRES_PASSWORD')) { $v = Env-Do-Conteiner "$evo-postgres" 'POSTGRES_PASSWORD'; if ($v) { Env-Gravar $EvoEnv 'POSTGRES_PASSWORD' $v; $n++ } }
+    if (-not (Env-Ler $EvoEnv 'GLOBAL_API_KEY')) { $v = Env-Do-Conteiner $evo 'GLOBAL_API_KEY'; if ($v) { Env-Gravar $EvoEnv 'GLOBAL_API_KEY' $v; $n++ } }
+    if ($n -gt 0) { Ok "$n credencial(is) recuperada(s) dos contêineres que já existiam (mesmas senhas dos bancos)" }
+}
+# Espera o contêiner ficar saudável: 0 pronto, 1 tempo esgotado, 2 parado ou reiniciando em laço
+function Esperar-Saudavel($nome, $segundos) {
+    $ErrorActionPreference = 'Continue' # erros do docker viram texto analisado aqui, não exceção
+    $inicio = Get-Date; $reinicios = 0
+    while ($true) {
+        $estado = (& docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $nome 2>$null)
+        if ((& docker inspect --format '{{.State.Restarting}}' $nome 2>$null) -eq 'true') { $reinicios++; if ($reinicios -ge 6) { return 2 } }
+        if ($estado -eq 'healthy') { return 0 }
+        if ($estado -in @('exited', 'dead') -or -not $estado) { return 2 }
+        if (((Get-Date) - $inicio).TotalSeconds -gt $segundos) { return 1 }
+        Start-Sleep -Seconds 3
+    }
+}
+# Roda um comando no contêiner com a senha pela entrada padrão (não aparece na lista de processos)
+function Exec-Com-Senha($conteiner, $senha, $script) {
+    $ErrorActionPreference = 'Continue' # erros do docker viram texto analisado aqui, não exceção
+    $saida = ($senha | & docker exec -i $conteiner sh -c $script 2>&1) -join "`n"
+    return $saida
+}
+# MySQL: o volume antigo pode ter outra senha. 0 ok · 1 senha recusada · 2 sem resposta
+function MySQL-Testar($usuario, $senha) {
+    $s = Exec-Com-Senha 'omniflow-mysql' $senha "IFS= read -r MYSQL_PWD; export MYSQL_PWD; mysql -h 127.0.0.1 -u '$usuario' -N -e 'select 1' 2>&1"
+    if ($s -match '(^|\n)1\s*$') { return 0 }
+    if ($s -match 'Access denied') { return 1 }
+    return 2
+}
+function MySQL-Sincronizar {
+    $u = if (Env-Ler $OmniEnv 'DB_USERNAME') { Env-Ler $OmniEnv 'DB_USERNAME' } else { 'omniflow' }
+    $senha = Env-Ler $OmniEnv 'DB_PASSWORD'; $root = Env-Ler $OmniEnv 'DB_ROOT_PASSWORD'
+    if ((MySQL-Testar $u $senha) -eq 0) { Ok 'MySQL aceita a senha do .env'; return }
+    if ((MySQL-Testar 'root' $root) -eq 0) {
+        $sql = "ALTER USER '$u'@'%' IDENTIFIED BY '$($senha.Replace("'", "''"))'; FLUSH PRIVILEGES;"
+        $null = Exec-Com-Senha 'omniflow-mysql' "$root`n$sql" "IFS= read -r MYSQL_PWD; export MYSQL_PWD; mysql -h 127.0.0.1 -u root 2>&1"
+        if ((MySQL-Testar $u $senha) -eq 0) { Ok 'Senha do usuário do MySQL sincronizada com o .env (dados mantidos)'; return }
+    }
+    Write-Host ''
+    Write-Host 'ERRO: o banco MySQL existente não aceita as senhas do .env.' -ForegroundColor Red
+    Write-Host '  Causa identificada: o volume do banco foi criado por uma instalação anterior, com outra senha.'
+    Write-Host '  Ação recomendada: coloque em DB_PASSWORD e DB_ROOT_PASSWORD do .env as senhas da instalação'
+    Write-Host '  anterior (arquivo omniflow-credenciais.txt na sua pasta de usuário ou cópia do .env antigo) e rode de novo.'
+    Write-Host '  Os dados existentes foram preservados.'
+    exit 1
+}
+# PostgreSQL da Evolution Go: testa a senha pela rede do contêiner (o acesso local é liberado sem senha)
+# e, se o volume for de outra instalação, troca a senha pelo acesso local, sem apagar dados.
+function Postgres-Sincronizar($pg) {
+    $ErrorActionPreference = 'Continue' # erros do docker viram texto analisado aqui, não exceção
+    $u = if (Env-Ler $EvoEnv 'POSTGRES_USER') { Env-Ler $EvoEnv 'POSTGRES_USER' } else { 'evolution' }
+    $senha = Env-Ler $EvoEnv 'POSTGRES_PASSWORD'
+    $teste = "IFS= read -r PGPASSWORD; export PGPASSWORD; ip=`$(hostname -i | cut -d' ' -f1); psql -h `"`$ip`" -U '$u' -d postgres -tAc 'select 1' 2>&1"
+    $s = Exec-Com-Senha $pg $senha $teste
+    if ($s -notmatch '(^|\n)1\s*$') {
+        if ($s -match 'password authentication failed|28P01') {
+            $sql = "ALTER ROLE `"$u`" WITH PASSWORD '$($senha.Replace("'", "''"))';"
+            $null = ($sql | & docker exec -i $pg psql -U $u -d postgres 2>&1)
+            $s = Exec-Com-Senha $pg $senha $teste
+            if ($s -notmatch '(^|\n)1\s*$') { Aviso 'O PostgreSQL da Evolution Go não aceitou a senha do .env. O OmniFlow continua; a Evolution Go fica parada.'; return $false }
+            Ok 'Senha do PostgreSQL da Evolution Go sincronizada com o .env (dados mantidos)'
+        } else { Aviso "PostgreSQL da Evolution Go sem resposta: $s"; return $false }
+    } else { Ok 'PostgreSQL aceita a senha do .env' }
+    foreach ($db in @('evogo_auth', 'evogo_users')) {
+        $tem = (& docker exec $pg psql -U $u -d postgres -tAc "select 1 from pg_database where datname='$db'" 2>$null)
+        if ($tem -ne '1') { $null = (& docker exec $pg psql -U $u -d postgres -c "create database $db" 2>&1) }
+    }
+    return $true
+}
 function Segredo($bytes) {
     $b = New-Object byte[] $bytes
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
@@ -174,8 +278,12 @@ if ($porta -eq '80') { $url = 'http://localhost' }
 
 # --- 3. Configuração ----------------------------------------------------------------------------
 Passo 'Preparando a configuração (.env)'
+Arquivo-Config $OmniEnv
+Arquivo-Config $EvoEnv
+$envNovo = -not (Test-Path -LiteralPath $OmniEnv) -or -not (Test-Path -LiteralPath $EvoEnv)
 Env-Preparar $OmniEnv (Join-Path $Raiz '.env.example')
 Env-Preparar $EvoEnv (Join-Path $Raiz 'infra/evolution-go/.env.example')
+if ($envNovo) { Recuperar-Credenciais }
 Env-Gravar $OmniEnv 'OMNIFLOW_INSTALL_MODE' 'docker'
 Env-Gravar $OmniEnv 'OMNIFLOW_LOCAL' '1'
 Env-Gravar $OmniEnv 'APP_URL' $url
@@ -226,8 +334,32 @@ try {
     }
     Passo 'Baixando MySQL, Evolution Go e PostgreSQL'
     Compose pull --quiet mysql evolution-go postgres
-    Passo 'Subindo os contêineres'
-    Compose up -d --remove-orphans
+} catch { Falha $_.Exception.Message }
+
+# Sobe em ordem: banco do OmniFlow (essencial) -> PostgreSQL e Evolution Go (opcionais) -> OmniFlow
+Passo 'Subindo o MySQL'
+Compose up -d --no-deps mysql
+if ((Esperar-Saudavel 'omniflow-mysql' 180) -ne 0) {
+    & docker logs --tail 40 omniflow-mysql
+    Falha 'O MySQL não ficou pronto (veja os registros acima). Os dados existentes foram preservados.'
+}
+MySQL-Sincronizar
+$evoNome = if (Env-Ler $EvoEnv 'EVOLUTION_GO_CONTAINER') { Env-Ler $EvoEnv 'EVOLUTION_GO_CONTAINER' } else { 'omniflow-evolution-go' }
+$pgOk = $false
+Passo 'Subindo o PostgreSQL da Evolution Go'
+try {
+    Compose up -d --no-deps postgres
+    if ((Esperar-Saudavel "$evoNome-postgres" 180) -eq 0) { $pgOk = Postgres-Sincronizar "$evoNome-postgres" }
+    else { Aviso 'O PostgreSQL da Evolution Go não ficou pronto. O OmniFlow continua sem a Evolution Go.' }
+} catch { Aviso "PostgreSQL da Evolution Go: $($_.Exception.Message)" }
+if ($pgOk) {
+    Passo 'Subindo a Evolution Go'
+    try { Compose up -d --no-deps evolution-go } catch { Aviso "Evolution Go: $($_.Exception.Message)" }
+}
+Passo 'Subindo o OmniFlow, a fila e o agendador'
+try {
+    $servicos = @('omniflow') + @((Compose config --services) | Where-Object { $_ -in @('worker', 'scheduler') })
+    Compose up -d --no-deps @servicos
 } catch { Falha $_.Exception.Message }
 
 Passo 'Esperando o OmniFlow ficar pronto (migrações e caches)'

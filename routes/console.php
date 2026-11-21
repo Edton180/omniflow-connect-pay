@@ -7,6 +7,7 @@
  *   * * * * * cd /caminho/do/omniflow && php artisan schedule:run >> /dev/null 2>&1
  */
 
+use App\Services\System\UpdateService;
 use Illuminate\Support\Facades\Schedule;
 
 // Fila de envios e webhooks (hospedagem sem supervisor/systemd, ex.: cPanel)
@@ -15,7 +16,7 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')
     ->withoutOverlapping(5)
     ->runInBackground()
     ->when(fn () => config('queue.default') === 'database' && ! config('queue.worker_daemon'))
-    ->skip(fn () => \App\Services\System\UpdateService::updating());
+    ->skip(fn () => UpdateService::updating());
 
 // Evolution Go: provisiona até concluir e mantém webhooks e conexões em dia
 Schedule::command('evolution-go:provision --quiet-if-done')
@@ -65,6 +66,8 @@ Schedule::command('audit:prune')->dailyAt('04:00')->withoutOverlapping(30);
 
 // Governança de dados: prazos de retenção (0 = guardar para sempre) e guardião do disco e do hardware
 Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping(120)->runInBackground();
+// Privacidade (LGPD/GDPR): anonimiza contatos parados além do prazo de cada empresa
+Schedule::command('privacy:anonymize-inactive')->dailyAt('03:50')->withoutOverlapping(120)->runInBackground();
 Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo

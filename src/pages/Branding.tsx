@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Zap, LogOut, Upload, Palette, Globe, Image, Download, Loader2, AlertCircle, Type, Code, Monitor, RotateCcw, Mail, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -45,6 +46,7 @@ const BRAND_KITS = [
 export default function Branding() {
   const { signOut, session, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -284,7 +286,7 @@ export default function Branding() {
       <div className="min-h-screen bg-background">
         <header className="border-b bg-card sticky top-0 z-50">
           <div className="container mx-auto px-4 py-4 flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}><ArrowLeft className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" onClick={voltar}><ArrowLeft className="h-5 w-5" /></Button>
             <h1 className="text-xl font-bold">Marca Branca</h1>
           </div>
         </header>
@@ -302,7 +304,7 @@ export default function Branding() {
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}><ArrowLeft className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" onClick={voltar}><ArrowLeft className="h-5 w-5" /></Button>
             <div className="h-9 w-9 rounded-lg bg-linear-to-br from-primary to-primary/80 flex items-center justify-center text-white"><Zap className="w-5 h-5" /></div>
             <div>
               <h1 className="text-lg font-bold">Marca Branca</h1>

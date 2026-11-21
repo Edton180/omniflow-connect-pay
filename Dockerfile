@@ -67,3 +67,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
 
 ENTRYPOINT ["omniflow-entrypoint"]
 CMD ["app"]
+
+# Commit do código desta imagem: na atualização o instalador só monta a imagem de novo quando o código
+# mudou. Fica no fim para não invalidar o cache das camadas de cima.
+ARG OMNIFLOW_COMMIT=
+LABEL org.opencontainers.image.revision="${OMNIFLOW_COMMIT}"

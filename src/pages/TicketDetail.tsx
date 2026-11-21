@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { channelDisplayName, channelTypeLabel } from "@/lib/channels";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { temTelaAnterior } from "@/hooks/useVoltar";
 import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +48,13 @@ export default function TicketDetail() {
   const { id } = useParams();
   // z-index relative para ficar acima dos efeitos de tema
   const navigate = useNavigate();
+  const location = useLocation();
+  // Veio do quadro de tickets (ou de outra tela do sistema): volta para ela, com os filtros dela.
+  // Aberto direto por um link: abre o ticket no chat de Atendimentos.
+  const voltar = () => {
+    if ((location.state as { from?: string } | null)?.from && temTelaAnterior()) navigate(-1);
+    else navigate("/view-tickets", { state: { ticketId: id } });
+  };
   const { toast } = useToast();
   const { user, profile, effectiveTenantId } = useAuth();
   const [ticket, setTicket] = useState<any>(null);
@@ -476,7 +484,7 @@ export default function TicketDetail() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Button variant="ghost" size="icon" onClick={() => navigate("/view-tickets", { state: { ticketId: id } })}>
+              <Button variant="ghost" size="icon" onClick={voltar} aria-label="Voltar" title="Voltar">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="flex items-center gap-2">

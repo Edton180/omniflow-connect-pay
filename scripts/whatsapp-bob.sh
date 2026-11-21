@@ -68,14 +68,16 @@ prepare_env() {
   chmod 600 "$BOB_ENV"
   [[ -n "$(env_get "$BOB_ENV" GLOBAL_API_KEY)" ]] || env_set "$BOB_ENV" GLOBAL_API_KEY "$(random_secret 32)"
   [[ -n "$(env_get "$BOB_ENV" POSTGRES_PASSWORD)" ]] || env_set "$BOB_ENV" POSTGRES_PASSWORD "$(random_secret 24)"
-  # IP público para as chamadas de voz e vídeo (WebRTC); no computador local fica vazio
-  if [[ -z "$(env_get "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP)" && "$(uname -s)" == "Linux" && "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" != "1" ]]; then
-    local ip; ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null | grep -E '^[0-9.]+$' || true)"
-    if [[ -n "$ip" ]]; then
-      env_set "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP "$ip"
-      ok "IP público para as chamadas: $ip (libere a porta $(env_get "$BOB_ENV" WHATSAPP_BOB_WEBRTC_PORT | grep . || echo 40000)/udp no firewall)"
-    fi
+  # IPs anunciados ao navegador nas chamadas de voz e vídeo (WebRTC). A BOB 2.4.2+ soma esses IPs
+  # aos endereços do contêiner: o IP público serve a quem está fora, e 127.0.0.1 serve ao navegador
+  # no próprio computador (a porta UDP publicada pelo Docker atende ali).
+  local ips; ips="$(env_get "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP)"
+  if [[ -z "$ips" && "$(uname -s)" == "Linux" && "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" != "1" ]]; then
+    ips="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null | grep -E '^[0-9.]+$' || true)"
+    [[ -z "$ips" ]] || ok "IP público para as chamadas: $ips (libere a porta $(env_get "$BOB_ENV" WHATSAPP_BOB_WEBRTC_PORT | grep . || echo 40000)/udp no firewall)"
   fi
+  [[ ",${ips}," == *",127.0.0.1,"* ]] || ips="${ips:+${ips},}127.0.0.1"
+  env_set "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP "$ips"
   if [[ "$(uname -s)" != "Linux" || "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" == "1" ]]; then
     # Computador (Docker Desktop): volumes do Docker em vez de pastas
     env_set "$BOB_ENV" WHATSAPP_BOB_VOLUME_SESSOES whatsapp-bob-sessoes

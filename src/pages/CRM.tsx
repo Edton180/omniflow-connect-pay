@@ -500,7 +500,7 @@ export default function CRM() {
                               <Pencil className="h-3 w-3" />
                             </Button>
                             {lead.ticket_id && (
-                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${lead.ticket_id}`); }}>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${lead.ticket_id}`, { state: { from: "crm" } }); }}>
                                 <MessageSquare className="h-3 w-3" />
                               </Button>
                             )}

@@ -41,8 +41,8 @@ preparar_env() {
   fi
 }
 
-garantir_bibliotecas() { # baixa o Composer se preciso e instala vendor/
-  if [[ -f "$ROOT/vendor/autoload.php" ]]; then
+garantir_bibliotecas() { # baixa o Composer se preciso e instala vendor/ (--forcar: instala de novo, na atualização)
+  if [[ "${1:-}" != "--forcar" && -f "$ROOT/vendor/autoload.php" ]]; then
     ok "Bibliotecas PHP presentes"
     return
   fi
@@ -281,4 +281,61 @@ instalar_cpanel() {
 
 TXT
   fi
+}
+
+# ------------------------------------------------------------------ atualização (cPanel, hospedagem, computador sem Docker)
+
+# bash instalar.sh --atualizar numa instalação "hospedagem". Dois métodos, conforme a pasta:
+#   pacote (padrão): o pacote do último código da main (release "codigo-atual", montada a cada push, já com
+#                    vendor/ e a interface compilada). O sistema faz backup do banco, guarda os arquivos que vai
+#                    trocar e volta sozinho se algo falhar (php artisan omniflow:atualizar --github).
+#   git:             pasta com .git, Composer e Node.js: baixa o código pelo git, instala as bibliotecas,
+#                    compila a interface e aplica (backup, migrações e caches). Volta o código se falhar.
+atualizar_hospedagem() {
+  iniciar_registro atualizacao
+  title "OmniFlow · atualização (hospedagem)"
+  cd "$ROOT" || exit 1
+  conferir_php
+  local metodo antes resultado=0 copia
+  metodo="$(metodo_atualizacao "$ROOT")"
+  if [[ "$metodo" == "git" ]] && ! { command -v npm >/dev/null && { command -v composer >/dev/null || [[ -f "$ROOT/composer.phar" ]]; }; }; then
+    warn "A pasta tem git, mas faltam o Composer ou o Node.js para montar o código: atualizando pelo pacote pronto."
+    metodo=pacote
+  fi
+  ok "Instalação em ${ROOT} (hospedagem, atualização por ${metodo})"
+  copia="$(guardar_copia "$ROOT/.env" || true)"
+  [[ -z "$copia" ]] || ok "Cópia do .env: ${copia#"${ROOT}"/}"
+  if [[ "$metodo" == "pacote" ]]; then
+    info "Baixando e aplicando o pacote do último código (backup do banco e volta automática se falhar)"
+    if php artisan omniflow:atualizar --github; then relatorio_etapa OK "Pacote aplicado"; else resultado=1; fi
+  else
+    antes="$(git -C "$ROOT" rev-parse HEAD)"
+    info "Backup do banco antes de atualizar"
+    php artisan omniflow:backup >/dev/null 2>&1 && ok "Backup do banco feito" \
+      || { erro_explicado "A atualização não começou: o backup do banco falhou." "O comando php artisan omniflow:backup não terminou (banco fora do ar?)." \
+             "Confira o banco no diagnóstico e rode de novo."; gravar_relatorio "atualizacao-nao-iniciada"; return 1; }
+    info "Baixando o último código pelo git"
+    if baixar_codigo "$ROOT" && garantir_bibliotecas --forcar && (cd "$ROOT" && npm ci --no-audit --no-fund --loglevel=error && npm run build) \
+      && php artisan omniflow:atualizar --sem-backup; then
+      relatorio_etapa OK "Código ${antes:0:7} → $(git -C "$ROOT" rev-parse --short HEAD)"
+    else
+      resultado=1
+      warn "A atualização falhou: voltando o código para ${antes:0:7}"
+      if git -C "$ROOT" checkout -q -f "$antes" && git -C "$ROOT" rev-parse HEAD >"$ROOT/COMMIT" && garantir_bibliotecas --forcar \
+        && (cd "$ROOT" && npm run build >/dev/null 2>&1) && php artisan optimize:clear >/dev/null 2>&1; then
+        resultado=2
+      fi
+    fi
+  fi
+  case "$resultado" in
+    0) gravar_relatorio atualizado; testes_basicos "$(env_get "$ROOT/.env" APP_URL)" || true
+       title "OmniFlow atualizado"; echo "  Relatório: ${RELATORIO_ARQUIVO:-storage/logs/instalador}" ;;
+    2) gravar_relatorio atualizacao-falhou-revertida
+       warn "A atualização falhou e o código voltou para ${antes:0:7}. O banco não foi alterado (backup feito antes)." ;;
+    *) gravar_relatorio atualizacao-falhou-sem-reverter
+       erro_explicado "A atualização não terminou." "Veja as mensagens acima (o comando do sistema informa se voltou os arquivos sozinho)." \
+         "Rode o diagnóstico e siga docs/instalacao/recuperacao.md. Backups em storage/app/backups."
+       return 1 ;;
+  esac
+  [[ "$resultado" == "0" ]]
 }

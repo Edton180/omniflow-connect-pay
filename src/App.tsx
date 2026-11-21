@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { applyRouteSeo } from "@/lib/seo";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -62,6 +63,7 @@ import AiAgents from "./pages/AiAgents";
 import N8NIntegration from "./pages/N8NIntegration";
 import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
+import Privacy from "./pages/Privacy";
 import ThemeManagement from "./pages/ThemeManagement";
 import BroadcastMessages from "./pages/BroadcastMessages";
 import ScheduledMessages from "./pages/ScheduledMessages";
@@ -119,6 +121,13 @@ function AtendimentosRedirect({ visao }: { visao?: "lista" | "kanban" }) {
   return <Navigate to={{ pathname: "/view-tickets", search: qs ? `?${qs}` : "" }} state={location.state} replace />;
 }
 
+/** Mantém título, descrição e "pode aparecer no Google" certos ao trocar de tela. */
+function RouteSeo() {
+  const { pathname } = useLocation();
+  useEffect(() => { applyRouteSeo(pathname); }, [pathname]);
+  return null;
+}
+
 const queryClient = new QueryClient();
 
 function ThemeEffectsWrapper() {
@@ -134,6 +143,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <RouteSeo />
           <CallsProvider>
           <Softphone />
           <CommandPalette />
@@ -204,6 +214,7 @@ const App = () => (
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />
             <Route path="/agent-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AgentReports /></AuthGuard>} />
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
+            <Route path="/privacidade" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Privacy /></AuthGuard>} />
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from "@/lib/db";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { 
   ArrowLeft, 
   DollarSign, 
@@ -20,6 +21,7 @@ import { ptBR } from "date-fns/locale";
 
 const Revenue = () => {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalRevenue: 0,
@@ -155,7 +157,7 @@ const Revenue = () => {
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-8">
-          <Button variant="outline" size="icon" onClick={() => navigate('/dashboard')}>
+          <Button variant="outline" size="icon" onClick={voltar}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>

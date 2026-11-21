@@ -14,12 +14,14 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { z } from "zod";
 
+import { TermsConsent, POLICY_VERSION } from "@/components/privacy/TermsConsent";
 import omniflowLogo from "@/assets/omniflow-logo.png";
 const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
   const { signIn, signUp, user } = useAuth();
@@ -88,7 +90,13 @@ const Auth = () => {
         return;
       }
 
+      if (!acceptedTerms) {
+        setErrors({ acceptedTerms: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." });
+        return;
+      }
       const { data: signData, error } = await signUp(validatedData.email, validatedData.password, validatedData.fullName || "", {
+        accepted_terms: true,
+        policy_version: POLICY_VERSION,
         company_name: `Empresa de ${validatedData.fullName || validatedData.email.split("@")[0]}`,
       });
 
@@ -321,6 +329,7 @@ const Auth = () => {
                         <p className="text-sm text-destructive">{errors.password}</p>
                       )}
                     </div>
+                    <TermsConsent id="signup-terms" checked={acceptedTerms} onChange={setAcceptedTerms} error={errors.acceptedTerms} />
                     <Button
                       type="submit"
                       className="w-full"
