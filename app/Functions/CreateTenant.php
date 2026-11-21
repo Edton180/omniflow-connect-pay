@@ -11,9 +11,11 @@ use App\Data\RestQuery;
 use App\Data\Schema;
 use App\Data\Viewer;
 use App\Models\User;
+use App\Services\Onboarding\WelcomeMessage;
 use App\Support\Accounts;
 use App\Support\Settings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -64,7 +66,7 @@ class CreateTenant extends ServerFunction
                 'is_active' => $data['is_active'] ?? true,
                 'whatsapp' => ! empty($data['whatsapp']) ? preg_replace('/\D/', '', $data['whatsapp']) : null,
                 'expiry_date' => ! empty($data['expiry_date'])
-                    ? \Illuminate\Support\Carbon::parse($data['expiry_date'])->utc()->format('Y-m-d H:i:s.u')
+                    ? Carbon::parse($data['expiry_date'])->utc()->format('Y-m-d H:i:s.u')
                     : (($data['subscription_status'] ?? 'active') === 'trial' ? now()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u') : null),
             ], fn ($v) => $v !== null);
             $tenant = RestQuery::as($viewer)->run(['table' => 'tenants', 'op' => 'insert', 'values' => $values, 'select' => '*', 'single' => 'single'])['data'];
@@ -89,6 +91,19 @@ class CreateTenant extends ServerFunction
             return $tenant;
         });
 
-        return ['success' => true, 'message' => 'Empresa criada com sucesso', 'tenant' => $tenant];
+        // Boas-vindas com as credenciais: WhatsApp pelo número do super admin (API WhatsApp BOB) e e-mail
+        $welcome = app(WelcomeMessage::class)->send(
+            $tenant,
+            $data['admin_name'],
+            $email,
+            $user ? null : ($data['admin_password'] ?? null),
+        );
+        $message = 'Empresa criada com sucesso';
+        $sent = array_keys(array_filter(['WhatsApp' => $welcome['whatsapp'], 'e-mail' => $welcome['email']]));
+        if ($sent) {
+            $message .= '. Boas-vindas enviadas por '.implode(' e ', $sent);
+        }
+
+        return ['success' => true, 'message' => $message, 'tenant' => $tenant, 'welcome' => $welcome];
     }
 }

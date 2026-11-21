@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaymentSecretsTab } from '@/components/settings/PaymentSecretsTab';
 import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
+import { WelcomeSettingsTab } from '@/components/settings/WelcomeSettingsTab';
 import { useLanguage } from '@/hooks/useLanguage';
 import { languages } from '@/i18n/languages';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -209,6 +210,7 @@ export default function Settings() {
               {t('settings.language')}
             </TabsTrigger>
             {isSuperAdmin && <TabsTrigger value="mail">E-mail (SMTP)</TabsTrigger>}
+            {isSuperAdmin && <TabsTrigger value="welcome">Boas-vindas</TabsTrigger>}
             {isSuperAdmin && <TabsTrigger value="integrations">{t('settings.integrations')}</TabsTrigger>}
           </TabsList>
 
@@ -638,6 +640,12 @@ export default function Settings() {
           {isSuperAdmin && (
             <TabsContent value="mail">
               <MailSettingsTab />
+            </TabsContent>
+          )}
+
+          {isSuperAdmin && (
+            <TabsContent value="welcome">
+              <WelcomeSettingsTab />
             </TabsContent>
           )}
 

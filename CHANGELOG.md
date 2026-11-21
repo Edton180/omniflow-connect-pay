@@ -4,6 +4,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Não lançado]
 
+### Adicionado
+- **Boas-vindas da empresa nova** (Super admin › Empresas): ao cadastrar uma empresa, o administrador dela recebe as
+  credenciais de acesso por WhatsApp, pelo número do super admin e nativamente pela API WhatsApp BOB, e por e-mail.
+  Textos, assunto, canal que envia e liga/desliga em Configurações › Boas-vindas, com as marcas `{nome}`,
+  `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e `{sistema}`. Uma falha de envio não impede o
+  cadastro: fica no log e volta na resposta da tela.
+
 ### Segurança
 - **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
   de dados e passar a enxergar os dados dela. Agora ninguém troca a própria empresa, o administrador só move
@@ -24,6 +31,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   identificador da instância para injetar mensagens).
 - Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+
 ### Removido
 - **IA global do super admin** (Sistema › IA global): a tela, a configuração global de modelos e personalidade e as
   chaves de IA do sistema compartilhadas entre empresas saíram. Cada empresa usa a própria chave em Chatbot ›

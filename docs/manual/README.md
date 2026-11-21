@@ -483,6 +483,11 @@ Itens do super admin.
 | ![Todos os leads](../screenshots/barra-lateral/todos-leads-crm.png) | ![Todas as ordens de serviço](../screenshots/barra-lateral/todas-ordens-de-servico.png) |
 
 - **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio.
+- **Boas-vindas:** ao criar a empresa, o administrador dela recebe as credenciais de acesso por WhatsApp (pelo
+  número do super admin, pela API WhatsApp BOB) e por e-mail. Os textos, o canal que envia e o liga/desliga ficam
+  em Configurações › Boas-vindas; as marcas `{nome}`, `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e
+  `{sistema}` são trocadas pelos dados da empresa. Sem canal de WhatsApp vai só o e-mail, e sem SMTP vai só o
+  WhatsApp; nada disso impede o cadastro.
 - **Usuários:** criar, mudar perfil e empresa, desativar.
 - As visões gerais mostram canais, tickets, leads, ordens e produtos de todas as empresas.
 
