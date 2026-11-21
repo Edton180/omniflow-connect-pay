@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,6 +28,7 @@ interface ChatbotConfig {
 export default function ChannelConfig() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const voltar = useVoltar("/channels");
   const { session } = useAuth();
   const [loading, setLoading] = useState(false);
   const [channel, setChannel] = useState<any>(null);
@@ -115,7 +117,7 @@ export default function ChannelConfig() {
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/channels")}>
+            <Button variant="ghost" size="icon" onClick={voltar}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow">

@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, TrendingUp, TrendingDown, Star, ThumbsUp, ThumbsDown, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useVoltar } from "@/hooks/useVoltar";
 import { Badge } from "@/components/ui/badge";
 import {
   BarChart,
@@ -24,6 +25,7 @@ import {
 
 export default function EvaluationDashboard() {
   const navigate = useNavigate();
+  const voltar = useVoltar("/dashboard");
   const { user, isSuperAdmin, effectiveTenantId } = useAuth();
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [rankings, setRankings] = useState<any[]>([]);
@@ -141,7 +143,7 @@ export default function EvaluationDashboard() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate(-1)}>
+          <Button variant="ghost" onClick={voltar}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar
           </Button>

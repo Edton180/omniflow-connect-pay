@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -S warning instalar.sh scripts/*.sh scripts/lib/*.sh .github/scripts/*.sh infra/evolution-go/postgres/*.sh docker/*.sh
+        run: shellcheck -S warning instalar.sh scripts/*.sh scripts/lib/*.sh tests/instalador/*.sh .github/scripts/*.sh infra/evolution-go/postgres/*.sh docker/*.sh
       - name: Docker Compose válido
         run: |
           cp infra/evolution-go/.env.example infra/evolution-go/.env
@@ -91,6 +91,8 @@ jobs:
           cp infra/whatsapp-bob/.env.example infra/whatsapp-bob/.env
           sed -i 's/^GLOBAL_API_KEY=.*/GLOBAL_API_KEY=ci/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci/' infra/whatsapp-bob/.env
           docker compose -f infra/whatsapp-bob/docker-compose.yml --env-file infra/whatsapp-bob/.env config -q
+      - name: Testes do instalador (.env como pasta, senhas, portas, Docker ausente, desinstalação...)
+        run: bash tests/instalador/executar.sh
       - name: Instalador do Windows (sintaxe do PowerShell)
         shell: pwsh
         run: |
@@ -115,6 +117,35 @@ jobs:
         run: bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
       - name: Rodar de novo não perde nada (mesmas senhas, mesmo administrador)
         run: |
+          sudo bash /opt/omniflow/instalar.sh -y
+          bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Atualizar mantendo a configuração e os dados
+        run: |
+          sudo cp /opt/omniflow/.env /tmp/env-antes
+          # Atualiza pelo GitHub a partir deste mesmo ramo (no PR, o código novo é o do PR)
+          sudo RAMO="${{ github.head_ref || github.ref_name }}" GITHUB_TOKEN="${{ github.token }}" bash /opt/omniflow/instalar.sh --atualizar
+          sudo grep -E '^(APP_KEY|DB_PASSWORD)=' /opt/omniflow/.env | sort > /tmp/depois
+          sudo grep -E '^(APP_KEY|DB_PASSWORD)=' /tmp/env-antes | sort > /tmp/antes
+          sudo cmp /tmp/antes /tmp/depois
+          bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Recupera o .env da Evolution Go que virou pasta
+        run: |
+          sudo mv /opt/omniflow/infra/evolution-go/.env /tmp/evo-env
+          sudo mkdir /opt/omniflow/infra/evolution-go/.env
+          sudo cp /tmp/evo-env /opt/omniflow/infra/evolution-go/.env/.env
+          sudo bash /opt/omniflow/instalar.sh -y
+          sudo test -f /opt/omniflow/infra/evolution-go/.env
+          bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Relatório do diagnóstico sem segredos
+        run: |
+          sudo bash /opt/omniflow/instalar.sh --diagnostico --relatorio /tmp/relatorio.txt || true
+          SENHA="$(sudo grep '^DB_PASSWORD=' /opt/omniflow/.env | cut -d= -f2-)"
+          ! sudo grep -qF "$SENHA" /tmp/relatorio.txt
+          ! sudo grep -qF 'Senha#Ci12345' /tmp/relatorio.txt
+      - name: Desinstalar só os contêineres e reinstalar com os mesmos dados
+        run: |
+          sudo bash /opt/omniflow/instalar.sh --desinstalar --nivel 1 -y
+          sudo docker volume ls | grep -q omniflow
           sudo bash /opt/omniflow/instalar.sh -y
           bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
       - name: API WhatsApp BOB (compila do repositório da BOB, sobe e liga ao OmniFlow)
