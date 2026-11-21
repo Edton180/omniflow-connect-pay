@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\EvolutionGoServerController;
 use App\Http\Controllers\FilesController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\ManualController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,10 @@ Route::middleware('auth')->group(function () {
     Route::any('/evolution-go/painel/api/{path?}', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'api'])
         ->where('path', '.*')->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
 });
+
+// O que os buscadores leem: o que podem visitar e a lista de páginas públicas
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 
 // Qualquer outra rota é uma tela da interface React
 Route::get('/{any?}', SpaController::class)
