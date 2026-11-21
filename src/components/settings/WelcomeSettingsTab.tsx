@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "@/lib/db";
+import { useAuth } from "@/hooks/useAuth";
 
 type Welcome = {
   welcome_enabled: boolean;
@@ -41,9 +42,13 @@ const DEFAULT_SUBJECT = "Bem-vindo ao {sistema} - acesso da {empresa}";
 const DEFAULT_EMAIL =
   "Olá, {nome}!\n\nA conta da {empresa} no {sistema} está pronta.\n\nAcesso: {link}\nE-mail: {email}\nSenha: {senha}\n{vencimento}\n\nPor segurança, troque a senha no primeiro acesso.\n\nEquipe {sistema}";
 
+/** Só canais de WhatsApp da empresa do super admin enviam (a API WhatsApp BOB primeiro). */
+const WHATSAPP_TYPES = ["whatsapp_bob", "evolution_go", "waba", "whatsapp", "zapi", "twilio"];
+
 const MARKS = ["{nome}", "{empresa}", "{email}", "{senha}", "{link}", "{vencimento}", "{sistema}"];
 
 export function WelcomeSettingsTab() {
+  const { profile } = useAuth();
   const [values, setValues] = useState<Welcome>(EMPTY);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,10 +66,16 @@ export function WelcomeSettingsTab() {
       });
       setLoading(false);
     });
+  }, []);
+
+  useEffect(() => {
+    if (!profile?.tenant_id) return;
     db.from("channels")
       .select("id, name, type, status")
+      .eq("tenant_id", profile.tenant_id)
+      .in("type", WHATSAPP_TYPES)
       .then(({ data }) => setChannels((data || []) as Channel[]));
-  }, []);
+  }, [profile?.tenant_id]);
 
   const save = async () => {
     setSaving(true);

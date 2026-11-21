@@ -65,36 +65,56 @@ class WelcomeMessage
         return $out;
     }
 
-    /** Canal do super admin que envia as boas-vindas (preferindo a API WhatsApp BOB). */
+    /** Tipos de canal que enviam WhatsApp, na ordem de preferência (API WhatsApp BOB primeiro). */
+    public const WHATSAPP_TYPES = ['whatsapp_bob', 'evolution_go', 'waba', 'whatsapp', 'zapi', 'twilio'];
+
+    /**
+     * Canal do super admin que envia as boas-vindas (preferindo a API WhatsApp BOB). Só vale canal de
+     * WhatsApp da empresa do super admin: um canal escolhido de outra empresa ou de outro tipo é ignorado.
+     */
     public function channel(): ?array
     {
-        $db = Store::system();
-        $chosen = (string) Settings::get('welcome_channel_id');
-        if ($chosen !== '') {
-            $channel = $db->find('channels', $chosen);
-            if ($channel && ChannelManager::supports($channel['type'] ?? null)) {
-                return $channel;
-            }
-        }
-        $tenantId = DB::table('user_roles')->where('role', 'super_admin')->value('tenant_id')
-            ?: DB::table('tenants')->where('slug', 'master-admin')->value('id');
+        $tenantId = self::superAdminTenantId();
         if (! $tenantId) {
             return null;
         }
+        $db = Store::system();
+        $usable = fn (?array $c) => $c
+            && ($c['tenant_id'] ?? null) === $tenantId
+            && in_array($c['type'] ?? null, self::WHATSAPP_TYPES, true)
+            && ChannelManager::supports($c['type']);
+
+        $chosen = (string) Settings::get('welcome_channel_id');
+        if ($chosen !== '') {
+            $channel = $db->find('channels', $chosen);
+            if ($usable($channel)) {
+                return $channel;
+            }
+        }
+        $types = "'".implode("', '", self::WHATSAPP_TYPES)."'";
         $rows = DB::table('channels')
             ->where('tenant_id', $tenantId)
-            ->whereIn('type', ['whatsapp_bob', 'evolution_go', 'waba', 'whatsapp', 'zapi', 'twilio'])
-            ->orderByRaw("FIELD(type, 'whatsapp_bob', 'evolution_go', 'waba', 'whatsapp', 'zapi', 'twilio')")
+            ->whereIn('type', self::WHATSAPP_TYPES)
+            ->orderByRaw("FIELD(type, {$types})")
             ->orderByRaw("CASE WHEN status = 'connected' THEN 0 ELSE 1 END")
             ->pluck('id');
         foreach ($rows as $id) {
             $channel = $db->find('channels', (string) $id);
-            if ($channel && ChannelManager::supports($channel['type'] ?? null)) {
+            if ($usable($channel)) {
                 return $channel;
             }
         }
 
         return null;
+    }
+
+    /** Empresa do super admin (a "master"), dona do número que envia. */
+    public static function superAdminTenantId(): ?string
+    {
+        $id = DB::table('user_roles')->where('role', 'super_admin')->whereNotNull('tenant_id')->value('tenant_id')
+            ?: DB::table('tenants')->where('slug', 'master-admin')->value('id');
+
+        return $id ? (string) $id : null;
     }
 
     /** Valores que substituem as marcas {…} nos textos. */

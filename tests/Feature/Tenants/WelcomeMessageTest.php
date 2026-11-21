@@ -6,9 +6,12 @@
 
 namespace Tests\Feature\Tenants;
 
+use App\Data\Schema;
 use App\Data\Store;
 use App\Models\User;
 use App\Services\Channels\ChannelCredentials;
+use App\Services\Onboarding\WelcomeMessage;
+use App\Support\Settings;
 use App\Support\SuperAdmin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -146,5 +149,21 @@ class WelcomeMessageTest extends TestCase
 
         $this->assertFalse($res['welcome']['whatsapp']);
         $this->assertNull(collect($this->calls)->firstWhere(0, '/send/text'));
+    }
+
+    public function test_canal_escolhido_de_outra_empresa_e_ignorado(): void
+    {
+        $own = $this->bobChannel();
+        $otherTenant = Schema::newId();
+        DB::table('tenants')->insert(['id' => $otherTenant, 'name' => 'Outra', 'slug' => 'outra', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $other = Store::system()->insert('channels', ['tenant_id' => $otherTenant, 'name' => 'Da outra', 'type' => 'whatsapp_bob', 'status' => 'connected', 'config' => ['instance_id' => 'inst-2']]);
+        ChannelCredentials::put($other, ['instance_token' => 'token-2']);
+        $telegram = Store::system()->insert('channels', ['tenant_id' => $own['tenant_id'], 'name' => 'Telegram', 'type' => 'telegram', 'status' => 'active', 'config' => []]);
+
+        $svc = app(WelcomeMessage::class);
+        foreach ([$other['id'], $telegram['id']] as $chosen) {
+            Settings::save(['welcome_channel_id' => $chosen]);
+            $this->assertSame($own['id'], $svc->channel()['id']);
+        }
     }
 }
