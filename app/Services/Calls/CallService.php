@@ -154,7 +154,7 @@ class CallService
             return [null, null];
         }
         $db = Store::system();
-        $contact = $db->first('contacts', ['tenant_id' => $channel['tenant_id'], 'phone' => $phone]);
+        $contact = \App\Services\Channels\ContactMatcher::findByPhone($channel['tenant_id'], $phone);
         if (! $contact) {
             $contact = $db->insert('contacts', [
                 'tenant_id' => $channel['tenant_id'],
@@ -293,6 +293,9 @@ class CallService
     /** Atende no navegador do atendente. Só o primeiro leva; os outros recebem 409. */
     public function answer(Viewer $viewer, array $call, string $sdp): array
     {
+        if (! self::canReceive($this->channel($call), $viewer->id)) {
+            abort(403, 'O administrador não incluiu você entre os atendentes que recebem chamadas deste canal.');
+        }
         $won = DB::table('calls')->where('id', $call['id'])->where('status', 'ringing')->whereNull('user_id')
             ->update(['user_id' => $viewer->id, 'updated_at' => self::now()]);
         if ($won !== 1) {
@@ -434,6 +437,50 @@ class CallService
         $res = $this->bob->clientFor($channel)->request($this->bob->token($channel), 'get', '/call/settings');
 
         return (array) ($res['data'] ?? $res);
+    }
+
+    // ------------------------------------------------------------- quem recebe chamadas
+
+    /** Atendentes escolhidos pelo administrador para receber chamadas do canal. Vazio = todos. */
+    public static function agents(array $channel): array
+    {
+        $ids = $channel['config']['calls_agents'] ?? [];
+
+        return is_array($ids) ? array_values(array_filter($ids, 'is_string')) : [];
+    }
+
+    /** A chamada recebida toca para este atendente? */
+    public static function canReceive(array $channel, ?string $userId): bool
+    {
+        $agents = self::agents($channel);
+
+        return $agents === [] || ($userId !== null && in_array($userId, $agents, true));
+    }
+
+    /** Pessoas da empresa do canal (para o administrador escolher quem recebe chamadas). */
+    public function members(array $channel): array
+    {
+        $tenant = $channel['tenant_id'];
+        $ids = DB::table('profiles')->where('tenant_id', $tenant)->pluck('id')
+            ->merge(DB::table('user_roles')->where('tenant_id', $tenant)->pluck('user_id'))->unique()->values()->all();
+        if (! $ids) {
+            return [];
+        }
+
+        return DB::table('profiles')->whereIn('id', $ids)->orderBy('full_name')->get(['id', 'full_name'])
+            ->map(fn ($p) => ['id' => $p->id, 'full_name' => $p->full_name])->all();
+    }
+
+    /** Grava quem recebe chamadas. Só entram pessoas da empresa do canal; lista vazia = todos. */
+    public function setAgents(array $channel, array $userIds): array
+    {
+        $valid = array_column($this->members($channel), 'id');
+        $agents = array_values(array_unique(array_filter($userIds, fn ($id) => is_string($id) && in_array($id, $valid, true))));
+        if ($userIds && ! $agents) {
+            throw new ChannelException('Escolha atendentes desta empresa.');
+        }
+
+        return $this->bob->mergeConfig($channel, ['calls_agents' => $agents]);
     }
 
     // ------------------------------------------------------------- apoio

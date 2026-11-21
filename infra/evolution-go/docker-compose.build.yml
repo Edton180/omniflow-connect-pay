@@ -7,7 +7,7 @@
 # com infra/evolution-go/VERSION ou com a última versão oficial).
 services:
   evolution-go:
-    image: omniflow/evolution-go:${EVOLUTION_GO_VERSION:-0.7.2}-local
+    image: omniflow/evolution-go:${EVOLUTION_GO_VERSION:-0.7.3}-local
     build:
       # No modo Docker completo o instalador aponta para esta pasta
       context: ${EVOLUTION_GO_BUILD_CONTEXT:-.}
@@ -15,4 +15,4 @@ services:
       args:
         EVOLUTION_GO_REPO: ${EVOLUTION_GO_REPO:-https://github.com/evolution-foundation/evolution-go.git}
         # Commit exato (atualização pelo último código oficial) ou a versão
-        EVOLUTION_GO_REF: ${EVOLUTION_GO_REF:-${EVOLUTION_GO_VERSION:-0.7.2}}
+        EVOLUTION_GO_REF: ${EVOLUTION_GO_REF:-${EVOLUTION_GO_VERSION:-0.7.3}}

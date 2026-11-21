@@ -266,4 +266,48 @@ class CallsTest extends EvolutionGoTestCase
         $hist = $this->as($this->ana)->postJson('/api/data', ['table' => 'calls', 'op' => 'select', 'select' => '*, user:profiles!calls_user_id_fkey(full_name)'])->assertOk();
         $this->assertSame('Ana', $hist->json('data.0.user.full_name'));
     }
+
+    public function test_administrador_escolhe_quais_atendentes_recebem_chamadas(): void
+    {
+        $this->enable();
+        $url = '/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls';
+        $this->as($this->ana)->putJson($url, ['agents' => [$this->ana]])->assertForbidden();
+
+        // Tela do administrador: pessoas da empresa e, no começo, todos recebem
+        $get = $this->as($this->admin)->getJson($url)->assertOk();
+        $this->assertSame([], $get->json('agents'));
+        $this->assertEqualsCanonicalizing(['Admin', 'Ana', 'Bruno'], array_column($get->json('members'), 'full_name'));
+        $this->as($this->bruno)->getJson('/api/calls/channels')->assertJsonPath('channels.0.can_receive', true);
+
+        // Só a Ana recebe; pessoa de outra empresa é ignorada; as chamadas continuam ligadas
+        $outra = $this->tenant();
+        $estranho = $this->user('y@outra.dev', 'agent', 'Estranho', $outra);
+        $res = $this->as($this->admin)->putJson($url, ['agents' => [$this->ana, $estranho]])->assertOk();
+        $this->assertSame([$this->ana], $res->json('agents'));
+        $this->assertTrue($res->json('channel.config.calls_enabled'));
+        $this->as($this->admin)->putJson($url, ['agents' => [$estranho]])->assertStatus(422);
+
+        $this->as($this->ana)->getJson('/api/calls/channels')->assertJsonPath('channels.0.can_receive', true);
+        $this->as($this->bruno)->getJson('/api/calls/channels')->assertJsonPath('channels.0.can_receive', false);
+
+        $call = $this->ringing();
+        $this->as($this->bruno)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertForbidden();
+        $this->assertNull(Store::system()->find('calls', $call['id'])['user_id']);
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+
+        // Lista vazia volta a tocar para todos
+        $this->as($this->admin)->putJson($url, ['agents' => []])->assertOk();
+        $this->as($this->bruno)->getJson('/api/calls/channels')->assertJsonPath('channels.0.can_receive', true);
+    }
+
+    public function test_consulta_de_status_nao_apaga_as_chamadas_ligadas_por_outra_requisicao(): void
+    {
+        // A tela consulta o status do canal a cada 4 s. Ela leu o canal antes de o administrador
+        // ligar as chamadas e gravou depois: a configuração antiga não pode desligar as chamadas.
+        $antigo = Store::system()->find('channels', $this->channel['id']);
+        $this->enable();
+        app(\App\Services\WhatsappBob\WhatsappBobService::class)->mergeConfig($antigo, ['last_status_at' => now()->toIso8601String()]);
+        $this->assertTrue(Store::system()->find('channels', $this->channel['id'])['config']['calls_enabled']);
+        $this->as($this->ana)->getJson('/api/calls/channels')->assertJsonPath('channels.0.calls_enabled', true);
+    }
 }
