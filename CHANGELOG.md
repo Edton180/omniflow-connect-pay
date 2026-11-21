@@ -4,6 +4,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Não lançado]
 
+### Adicionado
+- **Motor em Go** (`infra/omniflow-engine`), opcional e ligado por padrão no Docker e na VPS:
+  - **Tempo real por WebSocket** (`/ws`): as telas recebem o aviso na hora, separado por empresa e usuário, com
+    token curto assinado pela `APP_KEY`. Sem o motor (ex.: cPanel), continua a consulta periódica.
+  - **Entrada rápida de webhooks** (`/go-webhooks/...`): responde em menos de 1 ms, guarda na fila do Redis e o
+    Laravel processa com as mesmas validações de sempre (`php artisan engine:webhooks`).
+  - **Disparos em massa simultâneos**: várias campanhas ao mesmo tempo por empresa, pausa e cancelamento na hora.
+    O agendador deixa de enviar quando o motor está no ar (nunca manda em dobro).
+  - **IA com tempo limite e reserva** entre os 8 provedores, com cada tentativa registrada no uso de IA.
+  - Instalação: serviços `redis` e `engine` no `docker-compose.yml`, `scripts/motor.sh` (instalar, atualizar,
+    status, logs, desligar) na VPS, Nginx/Apache encaminhando `/ws` e `/go-webhooks`, `--sem-motor` no
+    `instalar.sh` e conferência no `--diagnostico`.
+- Nova rota `GET /api/realtime/token` e rotas internas assinadas `/api/engine/campaigns/*`.
+- Testes do motor (`go test -race`) e da ponte com o Laravel no CI.
+
+### Corrigido
+- Auditoria: `console.log` retirados das telas e a tela de tokens de API restrita a administradores.
+
 ### Segurança
 - **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
   de dados e passar a enxergar os dados dela. Agora ninguém troca a própria empresa, o administrador só move

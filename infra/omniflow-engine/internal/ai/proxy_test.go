@@ -59,8 +59,8 @@ func TestFallbackToNextProvider(t *testing.T) {
 	p, done := fakeProviders(t)
 	defer done()
 	res := p.Complete(context.Background(), Request{
-		Chain:     []Provider{{Provider: "openai", Key: "x"}, {Provider: "xai", Key: "x"}, {Provider: "anthropic", Key: "k-claude"}},
-		System:    "s", User: "u", TimeoutMS: 200,
+		Chain:  []Provider{{Provider: "openai", Key: "x"}, {Provider: "xai", Key: "x"}, {Provider: "anthropic", Key: "k-claude"}},
+		System: "s", User: "u", TimeoutMS: 200,
 	})
 	if res.Error != "" || res.Text != "Olá do Claude" || res.Provider != "anthropic" {
 		t.Fatalf("fallback falhou: %+v", res)

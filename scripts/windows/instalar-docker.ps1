@@ -110,7 +110,8 @@ Titulo 'OmniFlow - instalação completa no Windows (Docker Desktop)'
 
 # --- 0. Arquivos: a opção 1 monta a imagem a partir do código (o omniflow.zip não serve aqui) -------
 $faltam = @('Dockerfile', 'docker\entrypoint.sh', 'docker\apache.conf', 'docker\php.ini', 'package.json', 'src',
-    'docker-compose.yml', 'infra\evolution-go\docker-compose.yml', 'infra\evolution-go\.env.example') |
+    'docker-compose.yml', 'infra\evolution-go\docker-compose.yml', 'infra\evolution-go\.env.example',
+    'infra\omniflow-engine\Dockerfile') |
     Where-Object { -not (Test-Path (Join-Path $Raiz $_)) }
 if ($faltam) {
     Falha ("Faltam arquivos do código: $($faltam -join ', '). A opção 1 precisa do código completo: no GitHub, botão verde " +

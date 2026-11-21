@@ -46,8 +46,15 @@ jobs:
         options: >-
           --health-cmd="mysqladmin ping -proot"
           --health-interval=10s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=3s --health-retries=10
     env:
       DB_HOST: 127.0.0.1
+      REDIS_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_USERNAME: root
       DB_PASSWORD: root
@@ -56,7 +63,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql, mbstring, intl, zip, gd, bcmath, openssl
+          extensions: pdo_mysql, mbstring, intl, zip, gd, bcmath, openssl, redis
           coverage: none
       - name: Dependências
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -72,6 +79,23 @@ jobs:
           DB_DATABASE: omniflow_test
       - name: Testes
         run: php artisan test
+
+  engine:
+    name: Motor em Go (testes com -race)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/omniflow-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: infra/omniflow-engine/go.mod
+          cache-dependency-path: infra/omniflow-engine/go.sum
+      - run: gofmt -l . | tee /tmp/gofmt.txt && test ! -s /tmp/gofmt.txt
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: CGO_ENABLED=0 go build -o /tmp/omniflow-engine ./cmd/omniflow-engine
 
   scripts:
     name: Scripts de instalação
@@ -113,6 +137,12 @@ jobs:
         run: sudo bash /opt/omniflow/instalar.sh --diagnostico
       - name: Entrar no sistema com o administrador criado
         run: bash .github/scripts/login-teste.sh http://localhost:8080 ci@omniflow.test 'Senha#Ci12345'
+      - name: Motor em Go no ar (saúde e batimento no Redis)
+        run: |
+          for i in $(seq 1 30); do sudo docker exec omniflow-redis redis-cli get omniflow:engine:heartbeat | grep -q version && break; sleep 2; done
+          sudo docker exec omniflow-redis redis-cli get omniflow:engine:heartbeat | grep -q version
+          # Pelo Apache: webhook desconhecido é recusado pelo motor (404), sem chegar ao Laravel
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/go-webhooks/nada)" = 404
       - name: Rodar de novo não perde nada (mesmas senhas, mesmo administrador)
         run: |
           sudo bash /opt/omniflow/instalar.sh -y
@@ -157,6 +187,11 @@ jobs:
         run: sudo bash /opt/omniflow/instalar.sh --diagnostico
       - name: Entrar no sistema com o administrador criado
         run: bash .github/scripts/login-teste.sh http://localhost ci@omniflow.test 'Senha#Ci12345'
+      - name: Motor em Go no ar (systemd + Nginx)
+        run: |
+          systemctl is-active omniflow-engine
+          curl -fsS http://127.0.0.1:8090/healthz | grep -q '"ok"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost/go-webhooks/nada)" = 404
       - name: Rodar de novo não perde nada
         run: |
           sudo bash /opt/omniflow/instalar.sh -y
@@ -166,4 +201,5 @@ jobs:
         run: |
           sudo tail -n 80 /opt/omniflow/storage/logs/*.log || true
           sudo journalctl -u omniflow-worker --no-pager -n 40 || true
+          sudo journalctl -u omniflow-engine --no-pager -n 40 || true
           sudo tail -n 40 /var/log/nginx/error.log || true

@@ -9,6 +9,8 @@
 #   worker      fila de envios de mensagens e webhooks
 #   scheduler   rotinas (reconexão, provisionamento, cobranças)
 #   mysql       banco de dados do OmniFlow
+#   redis       eventos em tempo real, comandos de campanha e fila de webhooks do motor
+#   engine      motor em Go (infra/omniflow-engine): WebSocket /ws, /go-webhooks, disparos, IA
 #   evolution-go + postgres   API de WhatsApp (infra/evolution-go)
 #   caddy       HTTPS automático (opcional: COMPOSE_PROFILES=https)
 #
@@ -43,6 +45,13 @@ x-omniflow: &omniflow-base
     DB_PORT: "3306"
     QUEUE_CONNECTION: database
     QUEUE_WORKER_DAEMON: "true"
+    # Motor em Go: desligue com OMNIFLOW_ENGINE_ENABLED=false no .env (a tela volta à consulta periódica)
+    OMNIFLOW_ENGINE_ENABLED: ${OMNIFLOW_ENGINE_ENABLED:-true}
+    OMNIFLOW_ENGINE_URL: http://engine:8090
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     EVOLUTION_GO_URL: http://evolution-go:4000
     EVOLUTION_GO_WEBHOOK_BASE_URL: http://omniflow
     EVOLUTION_GO_ENV_FILE: /run/omniflow/evolution-go.env
@@ -72,6 +81,8 @@ services:
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-80}:80"
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       evolution-go:
         condition: service_healthy
@@ -131,6 +142,49 @@ services:
       - omniflow
     logging: *default-logging
 
+  redis:
+    image: redis:${REDIS_VERSION:-7.4}-alpine
+    container_name: omniflow-redis
+    restart: unless-stopped
+    # Sem portas publicadas: só a rede interna alcança. Persistência leve (fila de webhooks).
+    command: ["sh", "-c", "if [ -n \"$$REDIS_PASSWORD\" ]; then exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\"; else exec redis-server --appendonly yes; fi"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
+    volumes:
+      - omniflow-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - omniflow
+    logging: *default-logging
+
+  engine:
+    build:
+      context: infra/omniflow-engine
+    image: ${OMNIFLOW_ENGINE_IMAGE:-omniflow/engine}:${OMNIFLOW_TAG:-local}
+    container_name: omniflow-engine
+    restart: unless-stopped
+    environment:
+      # Mesma APP_KEY do Laravel: dela sai a chave que assina tokens e chamadas internas
+      APP_KEY: ${APP_KEY:?Defina APP_KEY no .env (o instalador gera automaticamente)}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ENGINE_ADDR: ":8090"
+      ENGINE_LARAVEL_URL: http://omniflow
+      ENGINE_ALLOWED_ORIGINS: ${ENGINE_ALLOWED_ORIGINS:-}
+      ENGINE_CAMPAIGNS_PER_TENANT: ${ENGINE_CAMPAIGNS_PER_TENANT:-2}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - omniflow
+    logging: *default-logging
+
   caddy:
     image: caddy:2-alpine
     container_name: omniflow-caddy
@@ -154,5 +208,6 @@ services:
 volumes:
   omniflow-storage:
   omniflow-mysql:
+  omniflow-redis:
   caddy-data:
   caddy-config:
