@@ -17,6 +17,10 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TMP_BASE="$(mktemp -d "${TMPDIR:-/tmp}/omniflow-testes.XXXXXX")"
+# Os testes nunca podem achar (nem atualizar) a instalação real desta máquina: /opt/omniflow, o cron e o
+# SUDO_USER ficam apontando para lugares que não existem.
+export OMNIFLOW_PASTA_PADRAO="$TMP_BASE/sem-instalacao-padrao" OMNIFLOW_CRON_ARQUIVO="$TMP_BASE/sem-cron"
+unset SUDO_USER
 trap 'rm -rf "$TMP_BASE"' EXIT
 FILTROS=("$@")
 PASSOU=0; FALHOU=0; PULOU=0; FALHAS=()
@@ -54,7 +58,14 @@ case "$1" in
     esac ;;
   image) [[ "${FD_IMAGEM:-0}" == "1" ]] && exit 0; exit 1 ;;
   logs) nome="${*: -1}"; var="FD_LOGS_${nome//-/_}"; printf '%b\n' "${!var:-}" ;;
-  exec) printf '%b\n' "${FD_EXEC:-}"; exit 0 ;;
+  exec)
+    # FD_EXEC_SEQ: arquivo com uma resposta por chamada (a última se repete); senão, FD_EXEC sempre
+    if [[ -n "${FD_EXEC_SEQ:-}" ]]; then
+      n=$(( $(cat "${FD_EXEC_SEQ}.n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"${FD_EXEC_SEQ}.n"
+      linha="$(sed -n "${n}p" "$FD_EXEC_SEQ")"; [[ -n "$linha" ]] || linha="$(tail -n 1 "$FD_EXEC_SEQ")"
+      printf '%b\n' "$linha"; exit 0
+    fi
+    printf '%b\n' "${FD_EXEC:-}"; exit 0 ;;
   ps|volume|network|images) shift; for a in "$@"; do :; done; printf '%b' "${FD_LISTA:-}" ;;
   *) exit 0 ;;
 esac
@@ -157,6 +168,28 @@ t_senha_postgres_diferente() { # 8: volume antigo com outra senha (28P01)
   afirmar "senha aceita = 0" test "$rc" = 0 || return 1
   export FD_EXEC='psql: error: connection refused'; evo_pg_testar_senha omniflow-evolution-go-postgres evolution x; rc=$?
   afirmar "banco fora = 2" test "$rc" = 2
+}
+
+t_senha_postgres_bob() { # 8b: o PostgreSQL da API WhatsApp BOB também é sincronizado, sem apagar o volume
+  local r; r="$(nova_raiz)"; carregar "$r"; PATH="$(docker_falso):$PATH"
+  mkdir -p "$r/infra/whatsapp-bob"
+  printf 'POSTGRES_USER=bob\nPOSTGRES_PASSWORD=SenhaNovaBob123\n' >"$r/infra/whatsapp-bob/.env"
+  export FD_ESTADO_omniflow_whatsapp_bob_postgres=healthy FD_EXEC_SEQ="$r/respostas"
+  # recusa (28P01) -> usuário do contêiner -> ALTER ROLE -> aceita -> os dois bancos já existem
+  printf '%s\n' 'FATAL:  password authentication failed for user "bob" (28P01)' bob '' 1 1 1 >"$FD_EXEC_SEQ"
+  local saida rc
+  saida="$(pg_sincronizar omniflow-whatsapp-bob-postgres "$r/infra/whatsapp-bob/.env" "API WhatsApp BOB" bob bob_auth bob_users 2>&1)"; rc=$?
+  afirmar "sincronizou (retorno 0)" test "$rc" = 0 || { echo "$saida" >&2; return 1; }
+  contem "$saida" "PostgreSQL da API WhatsApp BOB sincronizada" || return 1
+  afirmar "senha fora da saída" test "${saida//SenhaNovaBob123/}" = "$saida" || return 1
+  # o banco não aceita a troca: para com a causa e aponta o .env da BOB, sem sugerir apagar o volume
+  rm -f "${FD_EXEC_SEQ}.n"; printf '%s\n' 'FATAL:  password authentication failed for user "bob" (28P01)' >"$FD_EXEC_SEQ"
+  saida="$(pg_sincronizar omniflow-whatsapp-bob-postgres "$r/infra/whatsapp-bob/.env" "API WhatsApp BOB" bob bob_auth bob_users 2>&1)"; rc=$?
+  afirmar "recusa (retorno 1)" test "$rc" = 1 || return 1
+  contem "$saida" "infra/whatsapp-bob/.env" || return 1
+  contem "$saida" "Não apague o volume" || return 1
+  # o script da BOB sincroniza antes de subir a API
+  afirmar "whatsapp-bob.sh sincroniza antes de subir" grep -q 'bob_pg_sincronizar || fail' "$REPO/scripts/whatsapp-bob.sh"
 }
 
 t_banco_fora() { # 14: MySQL fora do ar x senha errada
@@ -272,6 +305,14 @@ t_pasta_sem_git_acha_a_real() { # 20/P4: atualização chamada da pasta errada c
   contem "$saida" "INSTALACAO REAL CHAMADA COM: --atualizar"
 }
 
+t_testes_isolados() { # os testes não enxergam uma instalação real em /opt/omniflow
+  local r; r="$(nova_raiz)"; carregar "$r"; PATH="$(docker_falso):$PATH"
+  mkdir -p "$OMNIFLOW_PASTA_PADRAO"
+  afirmar "pasta padrão desviada" test "$OMNIFLOW_PASTA_PADRAO" != /opt/omniflow || return 1
+  local achou; achou="$(OMNIFLOW_ROOT="" DESTINO="" HOME=/nao-existe localizar_instalacoes)"
+  [[ $'\n'"$achou"$'\n' != *$'\n'/opt/omniflow$'\n'* ]] || { echo "    achou /opt/omniflow" >&2; return 1; }
+}
+
 t_metodo_atualizacao() { # P4: git x pacote
   local r; r="$(nova_raiz)"; carregar "$r"
   afirmar "sem .git = pacote" test "$(metodo_atualizacao "$r")" = pacote || return 1
@@ -334,6 +375,7 @@ teste "env-ausente: cria a partir do modelo e mantém depois"   t_env_ausente
 teste "env-link: link quebrado no lugar do .env"               t_env_link_quebrado
 teste "env-permissao: .env sem permissão"                      t_env_sem_permissao
 teste "banco-senha: PostgreSQL com senha diferente (28P01)"    t_senha_postgres_diferente
+teste "banco-senha: PostgreSQL da API WhatsApp BOB"              t_senha_postgres_bob
 teste "banco-fora: MySQL fora do ar x senha errada"            t_banco_fora
 teste "porta: porta ocupada"                                   t_porta_ocupada
 teste "docker: Docker ausente"                                 t_sem_docker
@@ -345,6 +387,7 @@ teste "recuperacao: credenciais dos contêineres antigos"      t_recupera_creden
 teste "recuperacao: contêineres de outra pasta"               t_conteineres_de_outra_pasta
 teste "atualizar: pasta sem git e sem o sistema"               t_pasta_sem_git
 teste "atualizar: pasta errada continua na instalação real"    t_pasta_sem_git_acha_a_real
+teste "atualizar: testes não enxergam a instalação real"        t_testes_isolados
 teste "atualizar: método git x pacote"                         t_metodo_atualizacao
 teste "seguranca: registro sem segredos"                       t_registro_sem_segredos
 teste "seguranca: relatório do diagnóstico sem segredos"       t_relatorio_de_diagnostico_sem_segredos

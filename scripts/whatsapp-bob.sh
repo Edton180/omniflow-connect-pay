@@ -17,6 +17,7 @@
 #   backup          Copia banco e sessões para <dados>/backups
 #   versao          Commit instalado e o mais novo do repositório
 #   desligar        Para a BOB e desliga o canal no OmniFlow (não apaga dados)
+#   sincronizar-senha  Iguala a senha do PostgreSQL da BOB à do .env, sem apagar dados
 # =============================================================================
 set -Eeuo pipefail
 
@@ -98,7 +99,16 @@ build_and_up() {
   info "Compilando a API WhatsApp BOB (${sha:0:7}); só o que mudou é recompilado"
   DOCKER_BUILDKIT=1 bob_compose build whatsapp-bob
   remove_old_postgres
-  bob_compose up -d "${BOB_SERVICES[@]}"
+  bob_subir
+}
+
+# Sobe o banco, confere a senha dele com o .env (volume de uma instalação anterior guarda a senha antiga:
+# troca pelo socket local, sem apagar nada) e só então a API.
+bob_pg_sincronizar() { pg_sincronizar "$(bob_container)-postgres" "$BOB_ENV" "API WhatsApp BOB" bob bob_auth bob_users; }
+bob_subir() {
+  bob_compose up -d bob-postgres
+  bob_pg_sincronizar || fail "O PostgreSQL da API WhatsApp BOB não aceitou as credenciais (veja acima). Os dados existentes foram preservados."
+  bob_compose up -d whatsapp-bob
 }
 
 # Até a 12.10.0 o banco da BOB era o serviço "postgres", nome que a Evolution Go também usa na
@@ -223,7 +233,7 @@ cmd_atualizar() {
   env_set "$BOB_ENV" WHATSAPP_BOB_COMMIT "$atual"
   env_set "$BOB_ENV" WHATSAPP_BOB_TAG "${tag_atual:-main}"
   remove_old_postgres
-  bob_compose up -d "${BOB_SERVICES[@]}" || true
+  ( bob_subir ) || true
   bob_health 180 || true
   fail "Atualização desfeita: a versão anterior continua no ar."
 }
@@ -245,8 +255,9 @@ case "${1:-}" in
   status)  cmd_status ;;
   chave|key) show_key ;;
   ligar|link) need_docker; [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"; link_omniflow; show_key || true ;;
-  start)   need_docker; bob_compose up -d "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
+  start)   need_docker; bob_subir; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
   stop)    need_docker; bob_compose stop "${BOB_SERVICES[@]}"; ok "Parada" ;;
+  sincronizar-senha) need_docker; [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"; bob_compose up -d bob-postgres; bob_pg_sincronizar ;;
   restart) need_docker; bob_compose restart "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
   logs)    need_docker; bob_compose logs --tail "${2:-200}" -f whatsapp-bob ;;
   backup)  cmd_backup ;;
@@ -258,5 +269,5 @@ case "${1:-}" in
     [[ -f "$OMNIFLOW_ENV" ]] && env_set "$OMNIFLOW_ENV" WHATSAPP_BOB_ENABLED false
     run_artisan config:clear >/dev/null 2>&1 || true
     ok "API WhatsApp BOB desligada (dados mantidos em $(bob_data_dir))" ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
