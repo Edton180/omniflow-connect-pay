@@ -18,21 +18,32 @@ use Illuminate\Support\Facades\DB;
  */
 class PaymentWebhooks
 {
-    public function __construct(private readonly PaymentManager $payments) {}
+    public function __construct(
+        private readonly PaymentManager $payments,
+        private readonly CustomerCharges $customerCharges,
+    ) {}
 
-    /** @return array{ok:bool, status:int, message:string} */
-    public function receive(string $gateway, Request $request): array
+    /**
+     * @param  string|null  $extra  trecho final do endereço: o id da empresa nas
+     *                              cobranças de clientes (gateway da própria
+     *                              empresa) ou um sufixo do gateway (ex.: /pix).
+     * @return array{ok:bool, status:int, message:string}
+     */
+    public function receive(string $gateway, Request $request, ?string $extra = null): array
     {
         if (! isset(PaymentManager::DRIVERS[$gateway]) || $gateway === 'manual') {
             return ['ok' => false, 'status' => 404, 'message' => 'gateway desconhecido'];
         }
+        $tenantId = $extra && preg_match('/^[0-9a-f-]{36}$/i', $extra) ? $extra : null;
         try {
-            $config = $this->payments->config($gateway, false);
+            $config = $tenantId
+                ? $this->customerCharges->config($tenantId, $gateway, false)
+                : $this->payments->config($gateway, false);
         } catch (PaymentException) {
             return ['ok' => false, 'status' => 404, 'message' => 'gateway não configurado'];
         }
         $driver = $this->payments->driver($gateway);
-        $logId = $this->log($gateway, $request);
+        $logId = $this->log($gateway, $request, $tenantId);
 
         if (! $driver->authenticate($request, $config)) {
             $this->finish($logId, 'rejected', 'Assinatura do webhook inválida.');
@@ -40,7 +51,7 @@ class PaymentWebhooks
             return ['ok' => false, 'status' => 401, 'message' => 'assinatura inválida'];
         }
 
-        return $this->process($gateway, $request, $config, $logId);
+        return $this->process($gateway, $request, $config, $logId, $tenantId);
     }
 
     /** Reprocessa um webhook registrado (Super Admin › Webhooks). */
@@ -53,23 +64,25 @@ class PaymentWebhooks
         $config = $this->payments->config($gateway, false);
         $request = Request::create(PaymentManager::webhookUrl($gateway), 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
         $request->setJson(new \Symfony\Component\HttpFoundation\InputBag($payload));
-        $result = $this->process($gateway, $request, $config, $log->id);
+        $result = $this->process($gateway, $request, $config, $log->id, $log->tenant_id ?? null);
         if (! $result['ok']) {
             throw new PaymentException($result['message']);
         }
     }
 
-    private function process(string $gateway, Request $request, array $config, string $logId): array
+    private function process(string $gateway, Request $request, array $config, string $logId, ?string $tenantId = null): array
     {
         $driver = $this->payments->driver($gateway);
         try {
-            if ($driver instanceof CaktoDriver) {
+            if ($driver instanceof CaktoDriver && $tenantId === null) {
                 $message = $this->cakto($driver, $request);
             } else {
                 $ids = $driver->webhookIds($request, $config);
                 $statuses = [];
                 foreach (array_unique($ids) as $id) {
-                    $statuses[] = $id.'='.$this->payments->confirm($gateway, $id);
+                    $statuses[] = $id.'='.($tenantId
+                        ? $this->customerCharges->confirm($tenantId, $gateway, $id)
+                        : $this->payments->confirm($gateway, $id));
                 }
                 $message = $statuses ? implode(', ', $statuses) : 'evento sem cobrança';
             }
@@ -114,7 +127,7 @@ class PaymentWebhooks
         return 'fatura '.$invoice->id.' paga';
     }
 
-    private function log(string $gateway, Request $request): string
+    private function log(string $gateway, Request $request, ?string $tenantId = null): string
     {
         $id = Schema::newId();
         $body = $request->json()->all() ?: $request->all();
@@ -125,6 +138,7 @@ class PaymentWebhooks
         }
         DB::table('webhook_logs')->insert([
             'id' => $id,
+            'tenant_id' => $tenantId,
             'gateway' => $gateway,
             'event_type' => mb_substr((string) ($request->input('event') ?? $request->input('type') ?? $request->input('event_type') ?? $request->input('action') ?? 'payment'), 0, 100),
             'event_id' => mb_substr((string) ($request->input('id') ?? $request->input('data.id') ?? ''), 0, 255) ?: null,

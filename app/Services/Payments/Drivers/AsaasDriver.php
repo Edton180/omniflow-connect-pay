@@ -47,7 +47,7 @@ class AsaasDriver extends PaymentDriver
 
     public function charge(array $c, PaymentContext $ctx): Charge
     {
-        $tenantId = (string) DB::table('invoices')->where('id', $ctx->invoiceId)->value('tenant_id');
+        $tenantId = (string) ($ctx->tenantId ?: DB::table('invoices')->where('id', $ctx->invoiceId)->value('tenant_id'));
         $billing = ['pix' => 'PIX', 'boleto' => 'BOLETO', 'card' => 'CREDIT_CARD'][$ctx->method] ?? 'UNDEFINED';
         $p = $this->call(fn () => $this->api($c)->post('/payments', [
             'customer' => $this->customer($c, $ctx, $tenantId),
