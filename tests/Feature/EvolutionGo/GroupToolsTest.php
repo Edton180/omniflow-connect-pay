@@ -14,6 +14,7 @@ use App\Functions\ContactPhotosRefresh;
 use App\Functions\GroupMembersImport;
 use App\Services\Broadcast\BroadcastService;
 use App\Services\EvolutionGo\EvolutionGoProvisioner;
+use App\Services\WhatsappBob\WhatsappBobProvisioner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -27,10 +28,18 @@ class GroupToolsTest extends EvolutionGoTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // As ferramentas são da API WhatsApp BOB (canal whatsapp_bob)
+        config([
+            'evolution-go.enabled' => false,
+            'whatsapp-bob.enabled' => true,
+            'whatsapp-bob.url' => self::URL,
+            'whatsapp-bob.api_key' => self::KEY,
+            'whatsapp-bob.webhook_base_url' => '',
+        ]);
         $this->fakeApi(loggedIn: true);
         $this->tenant();
-        app(EvolutionGoProvisioner::class)->run();
-        $this->channel = Store::system()->first('channels', ['type' => 'evolution_go']);
+        app(WhatsappBobProvisioner::class)->run();
+        $this->channel = Store::system()->first('channels', ['type' => 'whatsapp_bob']);
         $this->admin = new Viewer;
         $this->admin->id = Schema::newId();
         $this->admin->tenantIds = [$this->channel['tenant_id']];
@@ -162,5 +171,23 @@ class GroupToolsTest extends EvolutionGoTestCase
         $this->assertStringStartsWith('https://omniflow.test/files/avatars/contatos/', (string) Store::system()->find('contacts', $sem['id'])['avatar_url']);
         $this->assertSame('https://omniflow.test/files/a.jpg', Store::system()->find('contacts', $com['id'])['avatar_url']);
         $this->assertSame('5511977776666', collect($this->calls)->firstWhere(0, '/user/avatar')[1]['number']);
+    }
+
+    public function test_evolution_go_nao_oferece_as_ferramentas_da_bob(): void
+    {
+        config(['evolution-go.enabled' => true]);
+        app(EvolutionGoProvisioner::class)->run();
+        $evo = Store::system()->first('channels', ['type' => 'evolution_go']);
+        $this->assertNotNull($evo);
+        $caps = app(ChannelManage::class)->handle(Request::create('/', 'POST', ['action' => 'capabilities', 'channelId' => $evo['id']]), $this->admin)['actions'];
+        $this->assertContains('group_participants', $caps);
+        $this->assertNotContains('bulk_start', $caps);
+        $this->assertNotContains('group_members', $caps);
+    }
+
+    public function test_atendente_nao_ve_o_relatorio_das_tarefas(): void
+    {
+        $this->expectExceptionMessage('Apenas administradores');
+        $this->manage('bulk_job', ['job_id' => 'abc123'], $this->agent());
     }
 }

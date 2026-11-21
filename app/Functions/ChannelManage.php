@@ -30,6 +30,8 @@ class ChannelManage extends ServerFunction
         'group_add', 'bulk_start', 'bulk_control',
         // Extrair contatos é tratamento de dados pessoais (LGPD): só administradores, e fica na auditoria
         'group_members', 'group_active', 'chat_contacts', 'number_filter',
+        // O relatório das tarefas traz os números de cada item
+        'bulk_list', 'bulk_job',
     ];
 
     /** Ações sobre o contato da conversa. */

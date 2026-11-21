@@ -7,6 +7,7 @@
 namespace App\Services\EvolutionGo;
 
 use App\Services\Channels\ChannelException;
+use App\Services\WhatsappBob\WhatsappBobService;
 
 /**
  * Funções de gestão da Evolution Go (ver docs/evolution-go/oficial/swagger.yaml):
@@ -14,17 +15,27 @@ use App\Services\Channels\ChannelException;
  */
 trait EvolutionGoAdmin
 {
+    /** Extração e tarefas em massa feitas pela própria API BOB. */
+    public const BOB_ACTIONS = [
+        'group_members', 'group_active', 'group_add', 'chat_contacts', 'number_filter', 'invite_check',
+        'bulk_start', 'bulk_list', 'bulk_job', 'bulk_control',
+    ];
+
     public function adminActions(array $channel): array
     {
-        return [
+        $actions = [
             'check_number', 'contact_photo', 'contact_info', 'block', 'unblock', 'blocklist',
             'archive', 'unarchive', 'pin', 'unpin', 'mute', 'unmute',
             'labels', 'label_add', 'label_remove', 'label_edit',
             'groups', 'group_info', 'group_create', 'group_participants', 'group_update', 'group_invite', 'group_leave',
-            'group_members', 'group_active', 'group_add', 'chat_contacts', 'number_filter', 'invite_check',
-            'bulk_start', 'bulk_list', 'bulk_job', 'bulk_control',
             'profile', 'profile_update',
         ];
+        // Rotas /tools/* e /bulk/* só existem na API WhatsApp BOB (2.6.0+), não na Evolution Go
+        if (($channel['type'] ?? null) === WhatsappBobService::TYPE) {
+            array_push($actions, ...self::BOB_ACTIONS);
+        }
+
+        return $actions;
     }
 
     public function admin(array $channel, string $action, array $args = [], ?array $contact = null): array
