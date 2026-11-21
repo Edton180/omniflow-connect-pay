@@ -42,3 +42,8 @@ Thumbs.db
 
 # Commit instalado (gerado pelo instalador e pelo pacote)
 /COMMIT
+
+# Testes de ponta a ponta
+/tests/e2e/.auth/
+/playwright-report/
+/test-results/
