@@ -4,6 +4,8 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  */
 
+use App\Services\Payments\GatewayConfig;
+use App\Services\Payments\PaymentManager;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -57,11 +59,11 @@ return new class extends Migration
 
         if (Schema::hasTable('tenant_payment_connections')) {
             foreach (DB::table('tenant_payment_connections')->get() as $row) {
-                $config = \App\Services\Payments\GatewayConfig::decode($row->config);
+                $config = GatewayConfig::decode($row->config);
                 if (! empty($row->api_key_encrypted) && empty($config['api_key'])) {
                     $config['api_key'] = $row->api_key_encrypted;
                 }
-                if (! isset(\App\Services\Payments\PaymentManager::DRIVERS[$row->gateway_name])) {
+                if (! isset(PaymentManager::DRIVERS[$row->gateway_name])) {
                     continue; // gateway que o servidor não sabe cobrar
                 }
                 $exists = DB::table('payment_gateways')->where('tenant_id', $row->tenant_id)->where('gateway_name', $row->gateway_name)->exists();
@@ -69,11 +71,11 @@ return new class extends Migration
                     continue;
                 }
                 DB::table('payment_gateways')->insert([
-                    'id' => \App\Data\Schema::newId(),
+                    'id' => App\Data\Schema::newId(),
                     'tenant_id' => $row->tenant_id,
                     'gateway_name' => $row->gateway_name,
                     'is_active' => (bool) ($row->is_active ?? true),
-                    'config' => json_encode(\App\Services\Payments\GatewayConfig::protect($config), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'config' => json_encode(GatewayConfig::protect($config), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'created_at' => $row->created_at ?? now()->utc()->format('Y-m-d H:i:s.u'),
                     'updated_at' => now()->utc()->format('Y-m-d H:i:s.u'),
                 ]);
@@ -124,7 +126,7 @@ return new class extends Migration
                 fn ($i) => is_array($i) ? ($i['name'] ?? '') : $i->getName(),
                 Schema::getIndexes('accounts_receivable')
             ), true);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return false;
         }
     }

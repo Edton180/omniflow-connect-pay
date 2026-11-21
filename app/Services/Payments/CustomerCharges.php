@@ -151,8 +151,9 @@ class CustomerCharges
         $name = trim((string) ($payer['name'] ?? $contact['name'] ?? '')) ?: 'Cliente';
         $email = trim((string) ($payer['email'] ?? $contact['email'] ?? ''));
         if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            // Vários gateways exigem e-mail do pagador: sem o do cliente, usa o da empresa
-            $email = (string) ($tenant->email ?? '');
+            // Vários gateways exigem e-mail do pagador: sem o do cliente, usa o do administrador da empresa
+            $adminId = DB::table('user_roles')->where('tenant_id', $row['tenant_id'])->whereIn('role', ['tenant_admin', 'admin'])->orderBy('created_at')->value('user_id');
+            $email = (string) ($adminId ? DB::table('users')->where('id', $adminId)->value('email') : '');
             if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 throw new PaymentException('Cadastre o e-mail do cliente para gerar a cobrança neste gateway.');
             }

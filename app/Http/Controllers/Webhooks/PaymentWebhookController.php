@@ -7,7 +7,6 @@
 namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
-use App\Services\Payments\Drivers\PayPalDriver;
 use App\Services\Payments\PaymentManager;
 use App\Services\Payments\PaymentWebhooks;
 use Illuminate\Http\JsonResponse;

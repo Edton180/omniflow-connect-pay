@@ -6,6 +6,7 @@
 
 namespace App\Services\Payments\Drivers;
 
+use App\Data\Schema;
 use App\Services\Payments\Charge;
 use App\Services\Payments\PaymentContext;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class AsaasDriver extends PaymentDriver
             'notificationDisabled' => true,
         ])));
         $now = now()->utc()->format('Y-m-d H:i:s.u');
-        DB::table('gateway_customers')->insert(['id' => \App\Data\Schema::newId(), 'tenant_id' => $tenantId, 'gateway' => $env, 'gateway_customer_id' => $res['id'], 'customer_data' => json_encode(['name' => $ctx->payerName]), 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('gateway_customers')->insert(['id' => Schema::newId(), 'tenant_id' => $tenantId, 'gateway' => $env, 'gateway_customer_id' => $res['id'], 'customer_data' => json_encode(['name' => $ctx->payerName]), 'created_at' => $now, 'updated_at' => $now]);
 
         return $res['id'];
     }

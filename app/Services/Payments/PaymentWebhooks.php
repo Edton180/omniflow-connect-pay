@@ -10,6 +10,7 @@ use App\Data\Schema;
 use App\Services\Payments\Drivers\CaktoDriver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\InputBag;
 
 /**
  * Webhooks dos gateways em /api/webhooks/pagamentos/{gateway}. O aviso só diz
@@ -63,7 +64,7 @@ class PaymentWebhooks
         $gateway = (string) $log->gateway;
         $config = $this->payments->config($gateway, false);
         $request = Request::create(PaymentManager::webhookUrl($gateway), 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
-        $request->setJson(new \Symfony\Component\HttpFoundation\InputBag($payload));
+        $request->setJson(new InputBag($payload));
         $result = $this->process($gateway, $request, $config, $log->id, $log->tenant_id ?? null);
         if (! $result['ok']) {
             throw new PaymentException($result['message']);
@@ -119,7 +120,7 @@ class PaymentWebhooks
         if (! $invoice) {
             throw new PaymentException('Cakto: fatura da compra não encontrada (referência ou e-mail).');
         }
-        if ($data['amount'] > 0 && $data['amount'] + 0.01 < (float) $invoice->amount) {
+        if ($data['amount'] > 0 && (float) $invoice->amount > $data['amount'] + 0.01) {
             throw new PaymentException('Cakto: valor pago menor que o valor da fatura.');
         }
         $this->payments->markPaid($invoice->id, 'cakto', $data['id'] ?: null, 'checkout', ['cakto_id' => $data['id']]);
