@@ -189,7 +189,9 @@ t_senha_postgres_bob() { # 8b: o PostgreSQL da API WhatsApp BOB também é sincr
   contem "$saida" "infra/whatsapp-bob/.env" || return 1
   contem "$saida" "Não apague o volume" || return 1
   # o script da BOB sincroniza antes de subir a API
-  afirmar "whatsapp-bob.sh sincroniza antes de subir" grep -q 'bob_pg_sincronizar || fail' "$REPO/scripts/whatsapp-bob.sh"
+  afirmar "whatsapp-bob.sh sincroniza antes de subir" grep -q 'if ! bob_pg_sincronizar' "$REPO/scripts/whatsapp-bob.sh" || return 1
+  # a falha volta para quem chamou (a atualização precisa conseguir voltar para a versão anterior)
+  afirmar "bob_subir não encerra o script" bash -c '! sed -n "/^bob_subir() {/,/^}/p" "$1" | grep -q "fail "' _ "$REPO/scripts/whatsapp-bob.sh"
 }
 
 t_banco_fora() { # 14: MySQL fora do ar x senha errada

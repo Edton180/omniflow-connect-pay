@@ -107,9 +107,13 @@ build_and_up() {
 # Sobe o banco, confere a senha dele com o .env (volume de uma instalação anterior guarda a senha antiga:
 # troca pelo socket local, sem apagar nada) e só então a API.
 bob_pg_sincronizar() { pg_sincronizar "$(bob_container)-postgres" "$BOB_ENV" "API WhatsApp BOB" bob bob_auth bob_users; }
+# Retorna 1 (não encerra) para que a atualização consiga voltar para a versão anterior.
 bob_subir() {
-  bob_compose up -d bob-postgres
-  bob_pg_sincronizar || fail "O PostgreSQL da API WhatsApp BOB não aceitou as credenciais (veja acima). Os dados existentes foram preservados."
+  bob_compose up -d bob-postgres || return 1
+  if ! bob_pg_sincronizar; then
+    warn "O PostgreSQL da API WhatsApp BOB não aceitou as credenciais (veja acima). Os dados existentes foram preservados."
+    return 1
+  fi
   bob_compose up -d whatsapp-bob
 }
 
@@ -183,7 +187,7 @@ cmd_instalar() {
   prepare_env
   local sha; sha="$(bob_head)"
   [[ -n "$sha" ]] || fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor."
-  build_and_up "$sha"
+  build_and_up "$sha" || fail "A API WhatsApp BOB não subiu (veja acima). Os dados existentes foram preservados."
   bob_health 300 || fail "A API WhatsApp BOB não respondeu em $(bob_url)/server/ok. Veja: bash scripts/whatsapp-bob.sh logs"
   ok "API WhatsApp BOB no ar em $(bob_url) (commit ${sha:0:7})"
   link_omniflow
@@ -235,7 +239,7 @@ cmd_atualizar() {
   env_set "$BOB_ENV" WHATSAPP_BOB_COMMIT "$atual"
   env_set "$BOB_ENV" WHATSAPP_BOB_TAG "${tag_atual:-main}"
   remove_old_postgres
-  ( bob_subir ) || true
+  bob_subir || true
   bob_health 180 || true
   fail "Atualização desfeita: a versão anterior continua no ar."
 }
@@ -257,7 +261,7 @@ case "${1:-}" in
   status)  cmd_status ;;
   chave|key) show_key ;;
   ligar|link) need_docker; [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"; link_omniflow; show_key || true ;;
-  start)   need_docker; bob_subir; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
+  start)   need_docker; bob_subir || fail "A API WhatsApp BOB não subiu (veja acima). Os dados existentes foram preservados."; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
   stop)    need_docker; bob_compose stop "${BOB_SERVICES[@]}"; ok "Parada" ;;
   sincronizar-senha) need_docker; [[ -f "$BOB_ENV" ]] || fail "A BOB não está instalada. Rode: sudo bash scripts/whatsapp-bob.sh instalar"; bob_compose up -d bob-postgres; bob_pg_sincronizar ;;
   restart) need_docker; bob_compose restart "${BOB_SERVICES[@]}"; bob_health 180 && ok "Online" || warn "Ainda iniciando" ;;
