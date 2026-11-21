@@ -23,7 +23,7 @@ x-logging: &default-logging
 
 services:
   evolution-go:
-    image: ${EVOLUTION_GO_IMAGE:-evoapicloud/evolution-go}:${EVOLUTION_GO_VERSION:-0.7.2}
+    image: ${EVOLUTION_GO_IMAGE:-evoapicloud/evolution-go}:${EVOLUTION_GO_VERSION:-0.7.3}
     container_name: ${EVOLUTION_GO_CONTAINER:-omniflow-evolution-go}
     restart: unless-stopped
     depends_on:

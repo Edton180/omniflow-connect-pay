@@ -27,6 +27,9 @@ class InboundMessageService
     /** Status de ticket que continuam a mesma conversa. */
     private const OPEN_STATUSES = ['open', 'in_progress', 'pending'];
 
+    /** Nome do contato que chegou só com o identificador oculto do WhatsApp e sem nome de perfil. */
+    public const HIDDEN_NAME = 'WhatsApp (número oculto)';
+
     public function __construct(
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
@@ -227,7 +230,7 @@ class InboundMessageService
             $identity,
             ['source' => $in->channel['type'], 'last_channel_id' => $in->channel['id']],
         );
-        $fallbackName = $in->contactName ?: ($in->phone ?: $in->from);
+        $fallbackName = $in->contactName ?: ($in->phone ?: ($key === 'whatsapp_lid' ? self::HIDDEN_NAME : $in->from));
 
         if ($contact) {
             $patch = ['metadata' => $metadata];
@@ -244,13 +247,20 @@ class InboundMessageService
             if ($in->phone && empty($contact['phone'])) {
                 $patch['phone'] = $in->phone;
             }
+            // Contato criado só com o identificador oculto (LID) ganha o número quando ele chega
+            if ($key === null && empty($contact['phone']) && $in->from !== '') {
+                $patch['phone'] = $in->from;
+                if (($contact['name'] ?? '') === self::HIDDEN_NAME && ! $in->contactName) {
+                    $patch['name'] = $in->from;
+                }
+            }
 
             return $db->update('contacts', $contact['id'], $patch) ?? $contact;
         }
 
         return $db->insert('contacts', [
             'tenant_id' => $tenantId,
-            'name' => $in->fromMe ? ($in->phone ?: $in->from) : $fallbackName,
+            'name' => $in->fromMe ? ($in->phone ?: ($key === 'whatsapp_lid' ? self::HIDDEN_NAME : $in->from)) : $fallbackName,
             'phone' => $key === null ? $in->from : $in->phone,
             'email' => $key === 'email' ? $in->from : $in->email,
             'avatar_url' => $in->avatarUrl,
@@ -263,8 +273,17 @@ class InboundMessageService
         $db = Store::system();
         $tenantId = $in->channel['tenant_id'];
 
+        if ($in->identityKey === null) {
+            // Pelo telefone (igual ou equivalente: com máscara, sem o 55, com ou sem o nono dígito).
+            // Se não achar, pelo identificador oculto do WhatsApp (LID), para juntar com o contato
+            // criado quando o WhatsApp ainda não tinha informado o número.
+            $lid = $in->contactMetadata['whatsapp_lid'] ?? null;
+
+            return ContactMatcher::findByPhone($tenantId, $in->from)
+                ?? ($lid ? $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>whatsapp_lid' => $lid]) : null);
+        }
+
         return match (true) {
-            $in->identityKey === null => $db->first('contacts', ['tenant_id' => $tenantId, 'phone' => $in->from]),
             $in->identityKey === 'email' => $db->first('contacts', ['tenant_id' => $tenantId, 'email' => $in->from]),
             default => $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>'.$in->identityKey => $in->from]),
         };

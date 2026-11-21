@@ -17,7 +17,7 @@ ARG GO_VERSION=1.25.0
 
 FROM golang:${GO_VERSION}-alpine AS source
 ARG EVOLUTION_GO_REPO=https://github.com/evolution-foundation/evolution-go.git
-ARG EVOLUTION_GO_REF=0.7.2
+ARG EVOLUTION_GO_REF=0.7.3
 RUN apk add --no-cache git
 WORKDIR /src
 RUN git clone --depth 1 --branch "${EVOLUTION_GO_REF}" "${EVOLUTION_GO_REPO}" . \
@@ -32,7 +32,7 @@ COPY --from=source /src/go.mod /src/go.sum ./
 # baixa as dependências novas e só recompila os pacotes que mudaram desde o último build.
 RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod go mod download
 COPY --from=source /src/ ./
-ARG EVOLUTION_GO_REF=0.7.2
+ARG EVOLUTION_GO_REF=0.7.3
 RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod \
     --mount=type=cache,id=evolution-go-build,target=/root/.cache/go-build \
     CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=${EVOLUTION_GO_REF}" -o server ./cmd/evolution-go
