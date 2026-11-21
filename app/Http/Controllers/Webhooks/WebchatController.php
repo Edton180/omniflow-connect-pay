@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
+use App\Services\Privacy\PrivacyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -107,12 +108,31 @@ class WebchatController extends Controller
         }
 
         if ($type === 'contact') {
+            $privacyService = app(PrivacyService::class);
+            $privacy = $privacyService->settings($tenantId);
+            // O visitante informou os dados sabendo do aviso de privacidade: fica a prova
+            if ($contact) {
+                $privacyService->recordConsent('atendimento', 'granted', [
+                    'tenant_id' => $tenantId,
+                    'contact_id' => $contact['id'],
+                    'subject_label' => $email ?: $phone ?: $name,
+                    'legal_basis' => 'consentimento',
+                    'source' => 'webchat',
+                    'evidence' => 'Dados informados no chat do site com o aviso de privacidade à vista.',
+                    'policy_version' => $privacy['policy_version'],
+                ]);
+            }
+
             return self::cors([
                 'success' => true,
                 'contactId' => $contact['id'] ?? null,
                 'channelConfig' => [
                     'welcomeMessage' => $channel['config']['welcome_message'] ?? null,
                     'offlineMessage' => $channel['config']['offline_message'] ?? null,
+                    // Aviso de privacidade e link da política mostrados no widget
+                    'privacyNotice' => $privacy['chat_notice_enabled'] ? ($privacy['chat_notice_text']
+                        ?: 'Ao continuar, você concorda que seus dados sejam usados para este atendimento.') : null,
+                    'privacyPolicyUrl' => $privacy['privacy_policy_url'],
                 ],
             ]);
         }
