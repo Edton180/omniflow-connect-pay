@@ -27,7 +27,17 @@ test.describe("login", () => {
       const session = await page.request.get("/api/auth/session");
       expect(session.ok()).toBeTruthy();
       expect(JSON.stringify(await session.json())).toContain(USERS[role].email);
-      expect((await page.request.post("/api/auth/logout")).status()).toBeLessThan(400);
+      // Sai como a tela faz: com o token CSRF do cookie
+      const status = await page.evaluate(async () => {
+        const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+        const r = await fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json", "X-XSRF-TOKEN": m ? decodeURIComponent(m[1]) : "" },
+        });
+        return r.status;
+      });
+      expect(status).toBeLessThan(400);
       await page.goto("/dashboard");
       await expect(page).toHaveURL(/\/auth/);
     });

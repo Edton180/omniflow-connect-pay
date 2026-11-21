@@ -12,7 +12,7 @@ function artisan(args: string[]) {
 }
 
 export default async function globalSetup(config: FullConfig) {
-  if (!existsSync("public/build/manifest.json")) {
+  if (!existsSync("public/build/index.html")) {
     execFileSync("npm", ["run", "build"], { stdio: "inherit" });
   }
   if (!process.env.E2E_SKIP_SEED) {

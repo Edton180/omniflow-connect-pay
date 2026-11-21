@@ -41,3 +41,37 @@ export async function open(page: Page, path: string) {
   const text = (await page.locator("body").innerText()).trim();
   expect(text.length, `a tela ${path} ficou em branco`).toBeGreaterThan(20);
 }
+
+/** Chama a API como a tela chama: mesma sessão, cookie e token CSRF. */
+export async function api(page: Page, path: string, body?: unknown, method = body === undefined ? "GET" : "POST") {
+  return page.evaluate(
+    async ({ path, body, method }) => {
+      const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+      const r = await fetch(`/api${path}`, {
+        method,
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-XSRF-TOKEN": m ? decodeURIComponent(m[1]) : "",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      let json: any = null;
+      try {
+        json = await r.json();
+      } catch {
+        /* sem corpo */
+      }
+      return { status: r.status, json };
+    },
+    { path, body, method },
+  );
+}
+
+/** Lê uma tabela pela API de dados (com as regras de acesso do perfil logado). */
+export async function select(page: Page, table: string, filters: { column: string; op: string; value: unknown }[] = [], limit = 50) {
+  const r = await api(page, "/data", { table, op: "select", select: "*", filters, limit });
+  expect(r.status, `select ${table}`).toBe(200);
+  return (r.json?.data ?? r.json) as any[];
+}
