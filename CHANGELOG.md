@@ -29,6 +29,36 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
   carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
   empresa configura em Marca Branca continua tendo prioridade.
+## [12.16.0] - 2026-11-15
+
+### Corrigido
+- **`infra/evolution-go/.env` virando pasta**: o arquivo era montado com a sintaxe curta do Compose; quando a pasta do
+  sistema era apagada ou movida com os contêineres existindo, o Docker recriava o caminho como PASTA e nada subia
+  ("not a directory"). As montagens de arquivo usam `create_host_path: false` e o instalador guarda a pasta errada,
+  aproveita o `.env` de dentro dela e recupera as senhas dos contêineres antigos.
+- **Erro 28P01 do PostgreSQL e "Access denied" do MySQL** depois de reinstalar: a senha nova do `.env` não valia para o
+  volume antigo. As senhas são sincronizadas com os bancos existentes (PostgreSQL pelo acesso local, MySQL pela
+  senha de root ou em modo de manutenção), sem apagar volumes.
+- **`--atualizar` na pasta errada**: identifica a instalação real (Git ou pacote, pasta dos contêineres, Compose) e
+  continua por lá; numa pasta incompleta explica o que falta e não baixa nada.
+- Desinstalação parava sem aviso quando não havia imagem da Evolution Go.
+
+### Adicionado
+- Instalador modular (`scripts/lib/instalador-comum.sh`): situação da pasta (primeira, reinstalação, interrompida,
+  volumes antigos, contêineres de outra pasta), subida em ordem com healthcheck, tempo limite e novas tentativas
+  (`--tempo-limite`, `--tentativas`), causa explicada de cada falha, relatório e registro sem segredos.
+- `--atualizar` em todos os modos: backup antes, cópia dos `.env`, migrações controladas, imagem refeita só se o
+  código mudou, testes no fim e volta automática (informada com honestidade quando não for possível).
+- `--diagnostico` com APROVADO, ALERTA, FALHA e REQUER INTERVENÇÃO, e `--relatorio` para compartilhar sem senhas.
+- `--desinstalar` em 5 níveis, com plano, cópia de segurança, `--simular` e confirmação escrita para apagar dados.
+- Estados da Evolution Go: instalada, iniciada, saudável, licença pendente (não é falha), indisponível, falha do
+  PostgreSQL. `scripts/evolution-go.sh estado` e `sincronizar-senha`.
+- Windows (Docker Desktop): corrige o `.env` que virou pasta, recupera e sincroniza as senhas e sobe em ordem.
+- 23 testes automáticos do instalador (`tests/instalador/executar.sh`) e novos passos no CI (atualização,
+  recuperação do `.env`, relatório sem segredos, desinstalação e reinstalação com os mesmos dados).
+- Navegação: Voltar do quadro de tickets volta para Atendimentos; botões Voltar voltam à tela anterior (com
+  destino padrão do módulo quando a página foi aberta direto).
+- Guias: atualização, desinstalação, recuperação, diagnóstico, contêineres e volumes, testes do instalador.
 
 ## [12.15.1] - 2026-11-08
 

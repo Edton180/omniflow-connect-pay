@@ -52,7 +52,15 @@ x-omniflow: &omniflow-base
     WHATSAPP_BOB_ENV_FILE: /run/omniflow/whatsapp-bob/.env
   volumes:
     - omniflow-storage:/var/www/html/storage
-    - ./infra/evolution-go/.env:/run/omniflow/evolution-go.env:ro
+    # Sintaxe longa com create_host_path: false: se o arquivo não existir (pasta do sistema apagada ou
+    # movida), o Docker recusa subir com uma mensagem clara em vez de criar uma PASTA chamada .env, que
+    # depois impede os contêineres de iniciar ("not a directory: Are you trying to mount a directory onto a file").
+    - type: bind
+      source: ./infra/evolution-go/.env
+      target: /run/omniflow/evolution-go.env
+      read_only: true
+      bind:
+        create_host_path: false
     # Pasta (e não o arquivo): o .env da BOB só existe depois de instalá-la
     - ./infra/whatsapp-bob:/run/omniflow/whatsapp-bob:ro
   networks:
@@ -66,6 +74,7 @@ services:
       context: .
       args:
         OMNIFLOW_VERSION: ${OMNIFLOW_TAG:-local}
+        OMNIFLOW_COMMIT: ${OMNIFLOW_COMMIT:-}
     container_name: omniflow-app
     command: ["app"]
     ports:
