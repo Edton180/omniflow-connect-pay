@@ -21,6 +21,8 @@ trait EvolutionGoAdmin
             'archive', 'unarchive', 'pin', 'unpin', 'mute', 'unmute',
             'labels', 'label_add', 'label_remove', 'label_edit',
             'groups', 'group_info', 'group_create', 'group_participants', 'group_update', 'group_invite', 'group_leave',
+            'group_members', 'group_active', 'group_add', 'chat_contacts', 'number_filter', 'invite_check',
+            'bulk_start', 'bulk_list', 'bulk_job', 'bulk_control',
             'profile', 'profile_update',
         ];
     }
@@ -159,6 +161,49 @@ trait EvolutionGoAdmin
                 $call('post', '/group/leave', ['groupJid' => $jid()]);
 
                 return ['ok' => true];
+            case 'group_members':
+                // Participantes de vários grupos de uma vez, sem repetir quem está em mais de um.
+                // Sem groups, a BOB lê todos os grupos da instância.
+                return $call('post', '/tools/group/members', [
+                    'groups' => array_values(array_filter(array_map('strval', (array) ($args['groups'] ?? [])))),
+                    'onlyAdmins' => (bool) ($args['only_admins'] ?? false),
+                    'excludeAdmins' => (bool) ($args['exclude_admins'] ?? false),
+                ])['data'] ?? [];
+            case 'group_active':
+                // Quem escreveu no grupo nos últimos dias (depende do histórico da BOB).
+                return $call('post', '/tools/group/active', [
+                    'groupJid' => $jid(),
+                    'days' => max(1, min(365, (int) ($args['days'] ?? 30))),
+                ])['data'] ?? [];
+            case 'group_add':
+                // Adiciona uma pessoa e diz o que aconteceu: added, member, refused, invited, failed.
+                return $call('post', '/tools/group/add', [
+                    'groupJid' => $jid(),
+                    'number' => $number(),
+                    'inviteFallback' => (bool) ($args['invite_fallback'] ?? false),
+                    'inviteText' => (string) ($args['invite_text'] ?? ''),
+                ])['data'] ?? [];
+            case 'chat_contacts':
+                return $call('get', '/tools/chat/contacts')['data'] ?? [];
+            case 'number_filter':
+                return $call('post', '/tools/number/filter', ['numbers' => $phones()])['data'] ?? [];
+            case 'invite_check':
+                return $call('post', '/tools/invite/check', [
+                    'links' => array_values(array_filter(array_map('strval', (array) ($args['links'] ?? [])))),
+                ])['data'] ?? [];
+            case 'bulk_start':
+                return $this->bulkStart($call, $args);
+            case 'bulk_list':
+                return $call('get', '/bulk/list')['data'] ?? [];
+            case 'bulk_job':
+                return $call('get', '/bulk/'.self::jobId($args))['data'] ?? [];
+            case 'bulk_control':
+                $op = (string) ($args['op'] ?? '');
+                if (! in_array($op, ['pause', 'resume', 'cancel'], true)) {
+                    throw new ChannelException('Use pause, resume ou cancel.');
+                }
+
+                return $call('post', '/bulk/'.self::jobId($args).'/'.$op)['data'] ?? [];
             case 'profile':
                 $fresh = $this->refreshStatus($channel);
                 $cfg = is_array($fresh['config'] ?? null) ? $fresh['config'] : (array) ($channel['config'] ?? []);
@@ -180,6 +225,69 @@ trait EvolutionGoAdmin
         }
 
         throw new ChannelException('A Evolution Go não oferece esta função.');
+    }
+
+    /**
+     * Começa uma tarefa em massa na BOB: adicionar uma lista a um grupo, mandar a mesma mensagem
+     * para vários números ou criar vários grupos. A BOB cuida do ritmo, da pausa automática
+     * quando o WhatsApp limita o número e do relatório item a item.
+     *
+     * @param  callable(string, string, array): array  $call
+     */
+    private function bulkStart(callable $call, array $args): array
+    {
+        $interval = (int) ($args['interval_seconds'] ?? 0);
+        $label = mb_substr((string) ($args['label'] ?? ''), 0, 120);
+        $numbers = array_values(array_filter(array_map(fn ($p) => self::digits((string) $p), (array) ($args['numbers'] ?? ($args['phones'] ?? [])))));
+
+        switch ((string) ($args['kind'] ?? '')) {
+            case 'group_add':
+                $group = (string) ($args['group_id'] ?? '');
+                if ($group === '') {
+                    throw new ChannelException('Escolha o grupo de destino.');
+                }
+
+                return $call('post', '/bulk/group/add', [
+                    'groupJid' => self::groupJid($group),
+                    'numbers' => $numbers,
+                    'intervalSeconds' => $interval,
+                    'inviteFallback' => (bool) ($args['invite_fallback'] ?? false),
+                    'inviteText' => (string) ($args['invite_text'] ?? ''),
+                    'label' => $label,
+                ])['data'] ?? [];
+            case 'send':
+                return $call('post', '/bulk/send', [
+                    'numbers' => $numbers,
+                    'text' => (string) ($args['text'] ?? ''),
+                    'url' => (string) ($args['url'] ?? ''),
+                    'type' => (string) ($args['type'] ?? ''),
+                    'filename' => (string) ($args['filename'] ?? ''),
+                    'mimetype' => (string) ($args['mimetype'] ?? ''),
+                    'intervalSeconds' => $interval,
+                    'label' => $label,
+                ])['data'] ?? [];
+            case 'group_create':
+                return $call('post', '/bulk/group/create', [
+                    'names' => array_values(array_filter(array_map('strval', (array) ($args['names'] ?? [])))),
+                    'participants' => $numbers,
+                    'description' => (string) ($args['description'] ?? ''),
+                    'intervalSeconds' => $interval,
+                    'label' => $label,
+                ])['data'] ?? [];
+        }
+
+        throw new ChannelException('Tipo de tarefa inválido: use group_add, send ou group_create.');
+    }
+
+    /** ID da tarefa em massa, só com os caracteres que a BOB gera. */
+    private static function jobId(array $args): string
+    {
+        $id = preg_replace('/[^a-zA-Z0-9-]/', '', (string) ($args['job_id'] ?? ''));
+        if ((string) $id === '') {
+            throw new ChannelException('Informe a tarefa.');
+        }
+
+        return (string) $id;
     }
 
     /**

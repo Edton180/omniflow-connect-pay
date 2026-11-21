@@ -446,6 +446,9 @@ class BroadcastService
             throw new InvalidArgumentException('Contato sem telefone.');
         }
         $group = (string) $campaign['target_group_id'];
+        if (in_array('group_add', $driver->adminActions($channel), true)) {
+            return $this->addToGroupNative($driver, $channel, $contact, $campaign, $phone, $group);
+        }
         try {
             $res = $driver->admin($channel, 'group_participants', ['group_id' => $group, 'op' => 'add', 'phones' => [$phone]]);
         } catch (Throwable $e) {
@@ -478,6 +481,40 @@ class BroadcastService
             408 => 'A pessoa saiu do grupo há pouco tempo e ainda não pode ser adicionada de novo.',
             default => "O WhatsApp recusou a adição (código {$error}).",
         });
+    }
+
+    /**
+     * Adição feita pela própria API BOB (rota /tools/group/add): ela adiciona, manda o link de
+     * convite para quem recusa e devolve o que aconteceu com a pessoa.
+     *
+     * @return array{0: null, 1: string}
+     */
+    private function addToGroupNative(ChannelAdmin $driver, array $channel, array $contact, array $campaign, string $phone, string $group): array
+    {
+        $text = trim((string) ($campaign['message'] ?? '')) ?: 'Olá! Este é o convite para entrar no grupo '.$campaign['target_group_name'].':';
+        try {
+            $res = $driver->admin($channel, 'group_add', [
+                'group_id' => $group,
+                'phone' => $phone,
+                'invite_fallback' => ! empty($campaign['invite_fallback']),
+                'invite_text' => self::personalize($text, $contact),
+            ]);
+        } catch (Throwable $e) {
+            if (preg_match('/rate-overlimit|too many|\b429\b/i', $e->getMessage())) {
+                throw new RateLimited('O WhatsApp limitou as adições deste número: campanha pausada. Espere algumas horas antes de continuar.');
+            }
+            throw $e;
+        }
+        $status = (string) ($res['status'] ?? 'failed');
+        if (in_array($status, ['added', 'member'], true)) {
+            return [null, $status];
+        }
+        if ($status === 'invited') {
+            return [null, 'invite'];
+        }
+        $detail = trim((string) ($res['detail'] ?? ''));
+
+        throw new InvalidArgumentException($detail !== '' ? mb_strtoupper(mb_substr($detail, 0, 1)).mb_substr($detail, 1).'.' : 'O WhatsApp recusou a adição.');
     }
 
     /**

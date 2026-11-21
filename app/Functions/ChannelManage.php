@@ -27,6 +27,9 @@ class ChannelManage extends ServerFunction
     private const ADMIN_ONLY = [
         'profile_update', 'messenger_profile', 'bot_commands', 'conversational_automation', 'label_edit',
         'group_create', 'group_update', 'group_participants', 'group_leave', 'group_invite',
+        'group_add', 'bulk_start', 'bulk_control',
+        // Extrair contatos é tratamento de dados pessoais (LGPD): só administradores, e fica na auditoria
+        'group_members', 'group_active', 'chat_contacts', 'number_filter',
     ];
 
     /** Ações sobre o contato da conversa. */
@@ -36,7 +39,10 @@ class ChannelManage extends ServerFunction
     ];
 
     /** Ações que não alteram nada (não vão para a auditoria). */
-    private const READ_ONLY = ['capabilities', 'check_number', 'contact_photo', 'contact_info', 'blocklist', 'labels', 'groups', 'group_info', 'profile'];
+    private const READ_ONLY = [
+        'capabilities', 'check_number', 'contact_photo', 'contact_info', 'blocklist', 'labels', 'groups', 'group_info', 'profile',
+        'invite_check', 'bulk_list', 'bulk_job',
+    ];
 
     public function __construct(private readonly ChannelManager $channels) {}
 

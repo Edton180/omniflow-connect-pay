@@ -12,6 +12,7 @@ use App\Data\Viewer;
 use App\Functions\ChannelManage;
 use App\Services\EvolutionGo\EvolutionGoProvisioner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Funções de gestão da Evolution Go pela tela: checar número, bloquear, etiquetas, grupos e perfil. */
 class ManageTest extends EvolutionGoTestCase
@@ -36,7 +37,7 @@ class ManageTest extends EvolutionGoTestCase
         $this->admin->id = Schema::newId();
         $this->admin->tenantIds = [$this->channel['tenant_id']];
         $this->admin->adminTenantIds = [$this->channel['tenant_id']];
-        \Illuminate\Support\Facades\DB::table('users')->insert(['id' => $this->admin->id, 'name' => 'Admin', 'email' => $this->admin->id.'@t.dev', 'password' => 'x']);
+        DB::table('users')->insert(['id' => $this->admin->id, 'name' => 'Admin', 'email' => $this->admin->id.'@t.dev', 'password' => 'x']);
     }
 
     private function run_(string $action, array $args = [], ?Viewer $as = null): array
@@ -59,7 +60,7 @@ class ManageTest extends EvolutionGoTestCase
         $this->run_('label_add', ['label_id' => '3', 'label_name' => 'VIP']);
         $this->assertContains('VIP', Store::system()->find('contacts', $this->ticket['contact_id'])['tags']);
         $groups = $this->run_('groups')['result']['items'];
-        $this->assertSame(['id' => '120363000@g.us', 'name' => 'Equipe', 'participants' => 2], $groups[0]);
+        $this->assertSame(['id' => '120363000@g.us', 'name' => 'Equipe', 'participants' => 2, 'is_community' => false, 'community_id' => null], $groups[0]);
         $this->run_('group_participants', ['group_id' => '120363000@g.us', 'op' => 'promote', 'phones' => ['+55 11 98888-7777']]);
         $this->run_('profile_update', ['name' => 'Loja', 'status' => 'Atendemos 24h']);
 
