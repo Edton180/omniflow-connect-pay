@@ -35,7 +35,9 @@ class CallController extends Controller
         $out = [];
         foreach ($rows as $ch) {
             $out[] = ['id' => $ch['id'], 'name' => $ch['name'], 'tenant_id' => $ch['tenant_id'], 'status' => $ch['status'] ?? null,
-                'calls_enabled' => (bool) ($ch['config']['calls_enabled'] ?? false)];
+                'calls_enabled' => (bool) ($ch['config']['calls_enabled'] ?? false),
+                // O administrador pode escolher quais atendentes recebem as chamadas do canal
+                'can_receive' => CallService::canReceive($ch, $viewer->id)];
         }
 
         return response()->json(['channels' => $out]);
@@ -112,16 +114,41 @@ class CallController extends Controller
     /** GET/PUT /api/channels/{channel}/whatsapp-bob/calls: chamadas ligadas no canal (administrador). */
     public function channelSettings(string $channel): JsonResponse
     {
-        return $this->run(fn (Viewer $v) => $this->calls->settings($this->channel($v, $channel, false, true)));
+        return $this->run(function (Viewer $v) use ($channel) {
+            $ch = $this->channel($v, $channel, false, true);
+            $out = ['enabled' => (bool) ($ch['config']['calls_enabled'] ?? false), 'agents' => CallService::agents($ch), 'members' => $this->calls->members($ch)];
+            try {
+                $out += $this->calls->settings($ch);
+            } catch (EvolutionGoException $e) {
+                // A BOB fora do ar não impede o administrador de ver e escolher os atendentes
+                $out['bob_error'] = $e->friendly();
+            }
+
+            return $out;
+        });
     }
 
     public function channelSettingsSave(Request $request, string $channel): JsonResponse
     {
-        $enabled = (bool) $request->validate(['enabled' => 'required|boolean'])['enabled'];
+        $data = $request->validate([
+            'enabled' => 'sometimes|boolean',
+            'agents' => 'sometimes|array|max:500', // lista vazia = todos recebem
+            'agents.*' => 'uuid',
+        ]);
+        abort_unless(array_key_exists('enabled', $data) || array_key_exists('agents', $data), 422, 'Informe enabled ou agents.');
 
-        return $this->run(function (Viewer $v) use ($channel, $enabled) {
-            $res = $this->calls->setEnabled($this->channel($v, $channel, false, true), $enabled);
-            $res['channel'] = \App\Http\Controllers\Channels\EvolutionGoController::present($res['channel']);
+        return $this->run(function (Viewer $v) use ($channel, $data) {
+            $ch = $this->channel($v, $channel, false, true);
+            $res = [];
+            if (array_key_exists('agents', $data)) {
+                $ch = $this->calls->setAgents($ch, $data['agents']);
+            }
+            if (array_key_exists('enabled', $data)) {
+                $res = $this->calls->setEnabled($ch, (bool) $data['enabled']);
+                $ch = $res['channel'];
+            }
+            $res['channel'] = \App\Http\Controllers\Channels\EvolutionGoController::present($ch);
+            $res['agents'] = CallService::agents($ch);
 
             return $res;
         });

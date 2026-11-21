@@ -18,6 +18,27 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Fotos do WhatsApp em Contatos**: o botão "Fotos do WhatsApp" busca a foto de perfil de quem ainda não
   tem (contatos importados, da agenda ou extraídos de grupos); quem manda mensagem já tinha a foto buscada
   sozinha. Foto com link quebrado volta para o ícone.
+- **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
+  pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
+  dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
+  nos relatórios como "Titular removido"), histórico de consentimento que não pode ser alterado e a
+  configuração do encarregado (DPO), da política, dos avisos e das palavras de descadastro.
+  Quem escreve **SAIR**, **PARAR** ou **DESCADASTRAR** no WhatsApp sai da divulgação na hora e os
+  disparos em massa pulam quem saiu. O cadastro guarda a prova do aceite dos termos, o chat do site
+  mostra o aviso de privacidade, a página inicial ganhou o aviso de cookies e o Perfil ganhou
+  **Meus dados** (baixar os próprios dados e pedir a exclusão da conta). Rotina diária opcional
+  anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
+  `docs/sistema/modelo-politica-privacidade.md`.
+
+## [12.17.0] - 2026-11-21
+
+### Adicionado
+- **Quem recebe chamadas**: em Canais › API WhatsApp BOB › Chamadas o administrador da empresa escolhe quais
+  atendentes recebem as chamadas do canal. Sem ninguém marcado, todos recebem.
+- **Super admin escolhe a empresa** nas telas de disparo em massa e de mensagens agendadas, e vê os canais e o
+  histórico de chamadas de todas as empresas.
+- **Licença da BOB**: a tela da BOB no Super Admin e a documentação informam que, a partir da BOB 2.5.0, o uso
+  comercial por empresas exige licença comercial do autor. Não há chave de ativação.
 - **Páginas públicas preparadas para o Google (SEO)**: o servidor passa a entregar título, descrição,
   endereço canônico, marcações de compartilhamento (WhatsApp, Facebook, LinkedIn), dados estruturados
   (schema.org) e um resumo do conteúdo em cada endereço público: página inicial, criar conta, entrar,
@@ -26,6 +47,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
   as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
   publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
+
+### Corrigido
+- **Chamadas ligadas no canal sumiam**: uma consulta de status rodando ao mesmo tempo gravava a configuração
+  antiga por cima e apagava `calls_enabled`. A tela de Chamadas mostrava "Nenhum canal com chamadas ligadas" e o
+  softphone não tocava. A configuração agora é relida e mesclada antes de gravar.
+- **Chamada sem áudio**: o instalador passa a entregar também `127.0.0.1` em `WHATSAPP_BOB_PUBLIC_IP`, para quem
+  atende na mesma máquina do servidor. Requer a BOB 2.4.2 ou mais nova.
+- **Mensagem recebida não criava o contato**: conversas com número oculto (`@lid`) eram descartadas. Agora criam
+  o contato, que ganha o telefone quando o WhatsApp informa. Requer a BOB 2.5.0 para o telefone vir junto.
+- **Contato existente não era reconhecido**: telefones salvos com máscara, sem o 55 ou sem o nono dígito agora
+  são encontrados.
+- **Disparo em massa e mensagens agendadas para o super admin**: as telas olhavam uma empresa diferente da que
+  tem os canais e os contatos, e por isso vinham vazias.
 
 ### Segurança
 - **Isolamento entre empresas reforçado**: um usuário conseguia mudar o próprio perfil para outra empresa pela API
@@ -49,9 +83,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
 
 ### Alterado
+- **Evolution Go 0.7.3** (antes 0.7.2). Se a versão nova não subir, o instalador volta para a anterior.
 - **Nova logo do OmniFlow**: favicon, ícones do navegador e do celular, tela de login, cadastro, barra lateral,
   carregamento do painel, página inicial, instalador e notificações do navegador usam a nova logo. A logo que cada
   empresa configura em Marca Branca continua tendo prioridade.
+
 ## [12.16.0] - 2026-11-15
 
 ### Corrigido

@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Super admin › API WhatsApp BOB: saúde, painel próprio da BOB, commit instalado, atualização pelo
- * repositório da BOB e canais conectados. A BOB tem motor próprio e não exige licença.
+ * repositório da BOB e canais conectados. A BOB tem motor próprio e não tem chave de ativação; o uso comercial pede licença comercial do autor.
  */
 import { useCallback, useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -154,10 +154,12 @@ export default function SuperAdminWhatsappBob() {
           <Info className="h-4 w-4" />
           <AlertTitle>API livre, com motor e painel próprios</AlertTitle>
           <AlertDescription className="text-sm">
-            {info?.notice || "A API WhatsApp BOB é livre (Apache 2.0), com motor próprio sobre a biblioteca whatsmeow e painel web próprio."}{" "}
+            {info?.notice || "A API WhatsApp BOB tem motor próprio sobre a biblioteca whatsmeow e painel web próprio. Não há chave de ativação. O uso sem fins comerciais é gratuito; o uso comercial por empresas exige uma licença comercial do autor."}{" "}
             <a className="underline" href={info?.links?.bob || "https://github.com/Edton180/API-Whatsapp-BOB-"} target="_blank" rel="noreferrer">Repositório da BOB</a>
             {" · "}
             <a className="underline" href={info?.links?.license || "https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/LICENSE"} target="_blank" rel="noreferrer">Licença</a>
+            {" · "}
+            <a className="underline" href={(info?.links as Record<string, string> | undefined)?.commercial_license || "https://github.com/Edton180/API-Whatsapp-BOB-/blob/main/LICENCA-COMERCIAL.md"} target="_blank" rel="noreferrer">Licença comercial</a>
           </AlertDescription>
         </Alert>
 

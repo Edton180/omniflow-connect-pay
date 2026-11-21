@@ -57,7 +57,9 @@ trait EvolutionGoAdmin
                 }
             }
 
-            return $this->recipient($contact).'@s.whatsapp.net';
+            $to = $this->recipient($contact);
+
+            return str_contains($to, '@') ? $to : $to.'@s.whatsapp.net';
         };
         $number = fn () => ! empty($args['phone']) ? self::digits((string) $args['phone']) : explode('@', $jid())[0];
         $phones = fn () => array_values(array_filter(array_map(fn ($p) => self::digits((string) $p), (array) ($args['phones'] ?? []))));

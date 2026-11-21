@@ -7,8 +7,11 @@
 namespace App\Services\Channels;
 
 use App\Data\Schema;
-use App\Jobs\RefreshContactAvatar;
 use App\Data\Store;
+use App\Jobs\RefreshContactAvatar;
+use App\Services\AI\AiAgents;
+use App\Services\AI\AiAssistant;
+use App\Services\Privacy\PrivacyService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -24,12 +27,16 @@ class InboundMessageService
     /** Status de ticket que continuam a mesma conversa. */
     private const OPEN_STATUSES = ['open', 'in_progress', 'pending'];
 
+    /** Nome do contato que chegou só com o identificador oculto do WhatsApp e sem nome de perfil. */
+    public const HIDDEN_NAME = 'WhatsApp (número oculto)';
+
     public function __construct(
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
         private readonly EvaluationService $evaluations,
-        private readonly \App\Services\AI\AiAssistant $assistant,
-        private readonly \App\Services\AI\AiAgents $agents,
+        private readonly AiAssistant $assistant,
+        private readonly AiAgents $agents,
+        private readonly PrivacyService $privacy,
     ) {}
 
     /** @return array{ticket: ?array, message: ?array, duplicate: bool} */
@@ -100,7 +107,7 @@ class InboundMessageService
             // Resposta de WhatsApp Flow: fica também na lista de respostas do Flow (exportável)
             try {
                 WabaFlows::recordResponse($channel, $contact, $ticket, $message, (string) $in->payload['flow_response']['token'], (array) $in->payload['flow_response']['answers']);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning('Resposta de Flow não registrada', ['error' => $e->getMessage()]);
             }
         }
@@ -122,6 +129,11 @@ class InboundMessageService
     {
         $reply = fn (string $text) => $this->channels->reply($ticket, $text);
         try {
+            // "SAIR", "PARAR", "DESCADASTRAR": o contato sai da divulgação na hora, mesmo fora do
+            // horário de atendimento (LGPD art. 18, IX; GDPR art. 21).
+            if ($this->handleOptOut($channel, $contact, $in, $reply)) {
+                return;
+            }
             if (! BusinessHours::isOpen($channel)) {
                 $reply(BusinessHours::offlineMessage($channel));
 
@@ -144,6 +156,32 @@ class InboundMessageService
     }
 
     /**
+     * O contato escreveu uma palavra de descadastro? Registra a recusa, responde confirmando e
+     * encerra o atendimento automático desta mensagem.
+     */
+    private function handleOptOut(array $channel, array $contact, InboundMessage $in, callable $reply): bool
+    {
+        $tenantId = (string) ($channel['tenant_id'] ?? '');
+        if ($tenantId === '' || $in->text === '') {
+            return false;
+        }
+        $settings = $this->privacy->settings($tenantId);
+        if (empty($settings['optout_auto']) || ! $this->privacy->isOptOutMessage($in->text, $settings)) {
+            return false;
+        }
+        $this->privacy->setMarketingOptOut($tenantId, (string) $contact['id'], true, [
+            'source' => (string) ($channel['type'] ?? 'whatsapp'),
+            'evidence' => mb_substr($in->text, 0, 200),
+            'legal_basis' => 'consentimento',
+        ]);
+        if ($text = trim((string) ($settings['optout_reply'] ?? ''))) {
+            $reply($text);
+        }
+
+        return true;
+    }
+
+    /**
      * Agente de IA (Chatbot › Agentes de IA) do canal ou escolhido no menu. Devolve null quando não
      * há agente para esta conversa (aí vale o robô de intenções antigo).
      */
@@ -153,7 +191,7 @@ class InboundMessageService
         if (in_array($state, ['waiting_agent', 'routed_to_queue', 'evaluation', 'closed', 'collecting'], true)) {
             return false;
         }
-        $agent = \App\Services\AI\AiAgents::pick($channel, $ticket);
+        $agent = AiAgents::pick($channel, $ticket);
         if (! $agent) {
             return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', false)->exists() ? false : null;
         }
@@ -173,7 +211,7 @@ class InboundMessageService
             $exists = DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists();
             $exists
                 ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'transfer', 'updated_at' => $now])
-                : DB::table('ticket_ai_sessions')->insert(['id' => \App\Data\Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
+                : DB::table('ticket_ai_sessions')->insert(['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'is_ai_active' => false, 'reason' => 'transfer', 'created_at' => $now, 'updated_at' => $now]);
         }
 
         return ! empty($result['shouldRespond']) && ! empty($result['response']);
@@ -192,7 +230,7 @@ class InboundMessageService
             $identity,
             ['source' => $in->channel['type'], 'last_channel_id' => $in->channel['id']],
         );
-        $fallbackName = $in->contactName ?: ($in->phone ?: $in->from);
+        $fallbackName = $in->contactName ?: ($in->phone ?: ($key === 'whatsapp_lid' ? self::HIDDEN_NAME : $in->from));
 
         if ($contact) {
             $patch = ['metadata' => $metadata];
@@ -209,13 +247,20 @@ class InboundMessageService
             if ($in->phone && empty($contact['phone'])) {
                 $patch['phone'] = $in->phone;
             }
+            // Contato criado só com o identificador oculto (LID) ganha o número quando ele chega
+            if ($key === null && empty($contact['phone']) && $in->from !== '') {
+                $patch['phone'] = $in->from;
+                if (($contact['name'] ?? '') === self::HIDDEN_NAME && ! $in->contactName) {
+                    $patch['name'] = $in->from;
+                }
+            }
 
             return $db->update('contacts', $contact['id'], $patch) ?? $contact;
         }
 
         return $db->insert('contacts', [
             'tenant_id' => $tenantId,
-            'name' => $in->fromMe ? ($in->phone ?: $in->from) : $fallbackName,
+            'name' => $in->fromMe ? ($in->phone ?: ($key === 'whatsapp_lid' ? self::HIDDEN_NAME : $in->from)) : $fallbackName,
             'phone' => $key === null ? $in->from : $in->phone,
             'email' => $key === 'email' ? $in->from : $in->email,
             'avatar_url' => $in->avatarUrl,
@@ -228,8 +273,17 @@ class InboundMessageService
         $db = Store::system();
         $tenantId = $in->channel['tenant_id'];
 
+        if ($in->identityKey === null) {
+            // Pelo telefone (igual ou equivalente: com máscara, sem o 55, com ou sem o nono dígito).
+            // Se não achar, pelo identificador oculto do WhatsApp (LID), para juntar com o contato
+            // criado quando o WhatsApp ainda não tinha informado o número.
+            $lid = $in->contactMetadata['whatsapp_lid'] ?? null;
+
+            return ContactMatcher::findByPhone($tenantId, $in->from)
+                ?? ($lid ? $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>whatsapp_lid' => $lid]) : null);
+        }
+
         return match (true) {
-            $in->identityKey === null => $db->first('contacts', ['tenant_id' => $tenantId, 'phone' => $in->from]),
             $in->identityKey === 'email' => $db->first('contacts', ['tenant_id' => $tenantId, 'email' => $in->from]),
             default => $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>'.$in->identityKey => $in->from]),
         };

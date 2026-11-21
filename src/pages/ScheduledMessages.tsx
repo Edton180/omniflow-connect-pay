@@ -5,6 +5,7 @@
  * (lembretes, cobranças, retornos). Funciona com o sistema fechado.
  */
 import { useCallback, useEffect, useState } from "react";
+import { SuperAdminTenantBar } from "@/components/common/SuperAdminTenantBar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +122,7 @@ export default function ScheduledMessages() {
           <h1 className="text-2xl font-bold flex items-center gap-2"><CalendarClock className="h-6 w-6" /> Mensagens agendadas</h1>
           <p className="text-muted-foreground">Agende lembretes, cobranças e retornos. O servidor envia no horário, mesmo com o sistema fechado.</p>
         </div>
+        <SuperAdminTenantBar />
 
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <Card className="h-fit">

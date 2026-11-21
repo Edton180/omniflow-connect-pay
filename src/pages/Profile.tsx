@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AvatarUpload } from '@/components/common/AvatarUpload';
 
@@ -24,6 +24,7 @@ export default function Profile() {
   const [passwordCurrent, setPasswordCurrent] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [privacyBusy, setPrivacyBusy] = useState(false);
 
   const handleUpdateProfile = async () => {
     if (!user) return;
@@ -107,6 +108,41 @@ export default function Profile() {
       toast.error(error.message || 'Erro ao atualizar senha');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Privacidade (LGPD art. 18; GDPR art. 15, 17 e 20): o usuário baixa os próprios dados
+  // e pede a exclusão da conta sem depender de ninguém.
+  const handleDownloadMyData = async () => {
+    setPrivacyBusy(true);
+    try {
+      const { data, error } = await db.functions.invoke('privacy', { body: { action: 'my-data' } });
+      if (error || !data?.success) throw new Error(error?.message || data?.error || 'Não foi possível gerar o arquivo');
+      const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = data.filename || 'meus-dados.json';
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success('Arquivo com os seus dados baixado');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
+
+  const handleRequestDeletion = async () => {
+    setPrivacyBusy(true);
+    try {
+      const { data, error } = await db.functions.invoke('privacy', { body: { action: 'delete-my-account' } });
+      if (error || !data?.success) throw new Error(error?.message || data?.error || 'Não foi possível registrar o pedido');
+      toast.success(data.message);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setPrivacyBusy(false);
     }
   };
 
@@ -237,6 +273,24 @@ export default function Profile() {
               <Button onClick={handleUpdatePassword} disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Alterar Senha
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Meus dados</CardTitle>
+              <CardDescription>
+                Baixe tudo o que o sistema guarda sobre você ou peça a exclusão da sua conta. A empresa tem o prazo da lei para responder.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="outline" onClick={handleDownloadMyData} disabled={privacyBusy}>
+                {privacyBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Baixar meus dados
+              </Button>
+              <Button variant="destructive" onClick={handleRequestDeletion} disabled={privacyBusy}>
+                <Trash2 className="mr-2 h-4 w-4" /> Pedir exclusão da conta
               </Button>
             </CardContent>
           </Card>
