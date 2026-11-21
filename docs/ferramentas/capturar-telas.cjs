@@ -111,7 +111,8 @@ async function system(browser) {
     const page = await browser.newPage(CONTEXT);
     await login(page, ADMIN);
 
-    fs.rmSync(SIDEBAR, { recursive: true, force: true });
+    // Não apaga a pasta: capturas feitas à mão (PDV, chamadas, BOB conectando) ficam lá e só as da barra são refeitas.
+    fs.mkdirSync(SIDEBAR, { recursive: true });
     for (const item of await sidebarItems(page)) {
         await open(page, item.href, `barra-lateral/${slug(item.label)}.png`);
     }
