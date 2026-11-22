@@ -17,6 +17,22 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
   `docs/sistema/modelo-politica-privacidade.md`.
 
+### Documentação
+- **Manual com as telas novas**: seções e capturas de **Chamadas**, **Custos do WhatsApp oficial**,
+  **WhatsApp Flows**, **Agentes de IA**, **API WhatsApp BOB**, **Saúde do sistema** e **Atualização do
+  sistema**. Todas as capturas foram refeitas. O banco de demonstração ganhou um WhatsApp oficial com custos
+  do mês, dois Flows com respostas e um agente de IA (tudo fictício, sem falar com a Meta).
+
+### Corrigido
+- **Margem das telas**: Custos do WhatsApp, WhatsApp Flows, Agentes de IA, Analytics e N8N mostravam o
+  conteúdo colado na borda da tela.
+- **Senha do PostgreSQL da API WhatsApp BOB**: depois de uma reinstalação, o banco da BOB guardava a senha
+  antiga e recusava a nova. O instalador agora sincroniza a senha (sem apagar o volume), como já fazia na
+  Evolution Go. Comando manual: `sudo bash scripts/whatsapp-bob.sh sincronizar-senha`.
+- **Testes do instalador isolados**: rodar `bash tests/instalador/executar.sh` num servidor com
+  `/opt/omniflow` podia disparar uma atualização de verdade nessa instalação. Os testes agora nunca
+  enxergam a instalação real (25 testes).
+
 ## [12.17.0] - 2026-11-21
 
 ### Adicionado
