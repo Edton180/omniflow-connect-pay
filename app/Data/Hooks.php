@@ -130,6 +130,15 @@ class Hooks
             case 'landing_page_settings':
                 self::validateSupportChatMode(array_merge($old, $changes));
                 break;
+            case 'tickets':
+                // Canal que exige etiqueta para encerrar: vale para o atendente, não para o sistema
+                if (($changes['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed' && ! $viewer->isService) {
+                    $reason = app(AttendanceMessages::class)->closeBlockedReason(self::decode('tickets', array_merge($old, $changes)));
+                    if ($reason !== null) {
+                        throw new DataException($reason, 422, 'tag_required');
+                    }
+                }
+                break;
             case 'tenants':
                 // Plano, validade e limites só mudam pelo administrador do sistema ou pelo pagamento
                 if (! $viewer->isSuperAdmin && ! $viewer->isService) {

@@ -30,6 +30,10 @@ interface ChatbotConfig {
   close_message?: string;
   auto_close_minutes?: number;
   auto_close_message?: string;
+  default_reply_message?: string;
+  default_media_reply_message?: string;
+  birthday_message?: string;
+  require_tag_to_close?: boolean;
   [key: string]: unknown;
 }
 
@@ -58,6 +62,24 @@ const ATTENDANCE_FIELDS: { key: keyof ChatbotConfig; label: string; placeholder:
     label: "Despedida ao encerrar",
     placeholder: "Obrigado pelo contato, {nome}! Seu protocolo é {protocolo}.",
     hint: "Enviada quando o atendimento é encerrado (antes da pesquisa de satisfação).",
+  },
+  {
+    key: "default_reply_message",
+    label: "Resposta padrão",
+    placeholder: "Recebemos sua mensagem, {nome}! Em instantes um atendente vai te responder.",
+    hint: "Enviada quando o cliente escreve, o robô não entende e ainda não há atendente (no máximo uma a cada 30 minutos).",
+  },
+  {
+    key: "default_media_reply_message",
+    label: "Resposta padrão para arquivos",
+    placeholder: "Recebemos seu arquivo! Um atendente vai olhar e já te responde.",
+    hint: "Usada no lugar da resposta padrão quando o cliente manda só foto, áudio, vídeo ou documento.",
+  },
+  {
+    key: "birthday_message",
+    label: "Aniversário do contato",
+    placeholder: "Feliz aniversário, {primeiro_nome}! 🎉 Que seu dia seja incrível.",
+    hint: "Enviada às 9h no dia do aniversário (campo Aniversário do contato), uma vez por ano. Marcas extras: {primeiro_nome}, {idade}. Quem pediu para sair da divulgação não recebe.",
   },
 ];
 
@@ -330,6 +352,20 @@ export default function ChannelConfig() {
                     rows={2}
                   />
                   <p className="text-xs text-muted-foreground">Em branco, vale a despedida ao encerrar.</p>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="require_tag_to_close">Exigir etiqueta para encerrar</Label>
+                    <p className="text-xs text-muted-foreground">
+                      O atendente só encerra a conversa depois de etiquetar o contato. O encerramento automático não é afetado.
+                    </p>
+                  </div>
+                  <Switch
+                    id="require_tag_to_close"
+                    checked={Boolean(chatbotConfig.require_tag_to_close)}
+                    onCheckedChange={(v) => setChatbotConfig({ ...chatbotConfig, require_tag_to_close: v })}
+                  />
                 </div>
 
                 <Button onClick={saveChatbotConfig} disabled={loading} className="w-full">

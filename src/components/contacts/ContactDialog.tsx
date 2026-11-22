@@ -31,6 +31,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
     phone: "",
     email: "",
     avatar_url: "",
+    birth_date: "",
     tags: [] as string[],
   });
 
@@ -41,6 +42,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         phone: contact.phone || "",
         email: contact.email || "",
         avatar_url: contact.avatar_url || "",
+        birth_date: (contact.birth_date || "").slice(0, 10),
         tags: contact.tags || [],
       });
       setCustom((typeof contact.custom_fields === "string" ? JSON.parse(contact.custom_fields || "{}") : contact.custom_fields) || {});
@@ -50,6 +52,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         phone: "",
         email: "",
         avatar_url: "",
+        birth_date: "",
         tags: [],
       });
       setCustom({});
@@ -79,6 +82,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
     try {
       const dataToSave = {
         ...formData,
+        birth_date: formData.birth_date || null,
         custom_fields: custom,
         tenant_id: contact?.tenant_id || profile?.tenant_id,
       };
@@ -152,6 +156,16 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             placeholder="contato@exemplo.com"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="birth_date">Aniversário</Label>
+          <Input
+            id="birth_date"
+            type="date"
+            value={formData.birth_date}
+            onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
           />
         </div>
       </div>

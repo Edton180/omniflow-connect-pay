@@ -162,7 +162,10 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
   atendente assume a conversa, quando ela é transferida para outro atendente ou fila, com a posição na
   fila de espera ao abrir a conversa e na despedida ao encerrar. Marcas: `{nome}`, `{atendente}`, `{fila}`,
   `{posicao}` e `{protocolo}`; em branco, nada é enviado. **Encerrar sozinho** fecha a conversa aberta sem
-  nenhuma mensagem há o tempo escolhido (rotina a cada 5 minutos), com uma mensagem própria.
+  nenhuma mensagem há o tempo escolhido (rotina a cada 5 minutos), com uma mensagem própria. A **resposta
+  padrão** (e a de arquivos) vai quando o robô não entende e ainda não há atendente, no máximo uma a cada
+  30 minutos. A mensagem de **aniversário** sai às 9h no dia marcado no cadastro do contato, uma vez por
+  ano. **Exigir etiqueta para encerrar** impede o atendente de encerrar sem etiquetar o contato.
 - **Conta e API** (em Configurar): perfil da conta (nome, recado, foto), verificar números, lista de
   bloqueados, etiquetas do WhatsApp Business, grupos (criar, adicionar e remover participantes,
   promover, link de convite, sair), comandos do bot do Telegram, saudação e menu fixo do Messenger e

@@ -19,13 +19,19 @@ use Illuminate\Support\Facades\DB;
  * - transfer_message: quando a conversa passa para outro atendente ou outra fila;
  * - queue_position_message: posição do cliente na fila de espera, ao abrir a conversa sem atendente;
  * - close_message: despedida ao encerrar o atendimento;
- * - auto_close_minutes / auto_close_message: encerra sozinho a conversa sem resposta do cliente.
+ * - auto_close_minutes / auto_close_message: encerra sozinho a conversa sem resposta do cliente;
+ * - default_reply_message / default_media_reply_message: resposta padrão quando nada nem ninguém
+ *   respondeu a mensagem (no máximo uma a cada DEFAULT_REPLY_MINUTES por conversa);
+ * - require_tag_to_close: só deixa o atendente encerrar com o contato etiquetado.
  *
  * Marcas: {nome} (cliente), {atendente}, {fila}, {posicao}, {protocolo}. Campo vazio = nada é enviado.
  */
 class AttendanceMessages
 {
     public const OPEN = ['open', 'in_progress', 'pending'];
+
+    /** Intervalo mínimo entre duas respostas padrão na mesma conversa. */
+    public const DEFAULT_REPLY_MINUTES = 30;
 
     public function __construct(private ChannelManager $channels) {}
 
@@ -62,6 +68,50 @@ class AttendanceMessages
             return;
         }
         $this->send($ticket, $text);
+    }
+
+    /**
+     * Mensagem do cliente sem resposta do robô e sem atendente: resposta padrão do canal (a de
+     * mídia quando ele mandou só um arquivo). Não repete antes de DEFAULT_REPLY_MINUTES.
+     */
+    public function defaultReply(array $ticket, bool $mediaOnly = false): void
+    {
+        if (! empty($ticket['assigned_to']) || ! in_array($ticket['status'] ?? null, self::OPEN, true)) {
+            return;
+        }
+        $config = $this->config($ticket);
+        if (! $config) {
+            return;
+        }
+        $text = $mediaOnly ? $this->text($config, 'default_media_reply_message') : '';
+        $text = $text !== '' ? $text : $this->text($config, 'default_reply_message');
+        if ($text === '') {
+            return;
+        }
+        $state = self::state(['bot_state' => DB::table('tickets')->where('id', $ticket['id'])->value('bot_state')]);
+        $last = (int) ($state['default_reply_at'] ?? 0);
+        if ($last > 0 && time() - $last < self::DEFAULT_REPLY_MINUTES * 60) {
+            return;
+        }
+        DB::table('tickets')->where('id', $ticket['id'])->update(['bot_state' => json_encode(array_merge($state, ['default_reply_at' => time()]))]);
+        $this->send($ticket, $text);
+    }
+
+    /**
+     * O canal exige etiqueta para encerrar e o contato não tem nenhuma? Devolve o aviso para o
+     * atendente, ou null quando pode encerrar.
+     */
+    public function closeBlockedReason(array $ticket): ?string
+    {
+        $config = $this->config($ticket);
+        if (! $config || empty($config['require_tag_to_close'])) {
+            return null;
+        }
+        $tags = DB::table('contacts')->where('id', $ticket['contact_id'])->value('tags');
+        $tags = is_array($tags) ? $tags : (json_decode((string) $tags, true) ?: []);
+
+        return array_filter(array_map('trim', array_map('strval', $tags))) ? null
+            : 'Este canal exige uma etiqueta no contato para encerrar o atendimento. Adicione uma etiqueta e encerre de novo.';
     }
 
     /** Atendimento encerrado: despedida (antes da pesquisa de satisfação, quando houver). */
@@ -124,9 +174,12 @@ class AttendanceMessages
     /** O ticket foi encerrado pela rotina automática (a despedida já foi enviada)? */
     public static function autoClosed(array $ticket): bool
     {
-        $state = is_array($ticket['bot_state'] ?? null) ? $ticket['bot_state'] : (json_decode((string) ($ticket['bot_state'] ?? ''), true) ?: []);
+        return ! empty(self::state($ticket)['auto_closed']);
+    }
 
-        return ! empty($state['auto_closed']);
+    private static function state(array $ticket): array
+    {
+        return is_array($ticket['bot_state'] ?? null) ? $ticket['bot_state'] : (json_decode((string) ($ticket['bot_state'] ?? ''), true) ?: []);
     }
 
     private function config(array $ticket): ?array

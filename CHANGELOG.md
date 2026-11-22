@@ -85,6 +85,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   com as marcas `{nome}`, `{atendente}`, `{fila}`, `{posicao}` e `{protocolo}`.
 - **Encerramento automático** das conversas sem resposta (`tickets:auto-close`, a cada 5 minutos), com o tempo e a
   mensagem escolhidos em cada canal.
+- **Resposta padrão** por canal quando o cliente escreve, o robô não entende e ainda não há atendente, com um texto
+  próprio para quando ele manda só um arquivo; no máximo uma a cada 30 minutos por conversa.
+- **Parabéns no aniversário do contato**: novo campo Aniversário no cadastro do contato e mensagem por canal
+  (`contacts:birthdays`, às 9h no fuso da empresa), uma vez por ano, com `{primeiro_nome}` e `{idade}`. Quem pediu
+  para sair da divulgação não recebe.
+- **Exigir etiqueta para encerrar** (por canal): o atendente só encerra a conversa com o contato etiquetado; o
+  encerramento automático não é afetado.
 
 ### Corrigido
 - Salvar o Comportamento do canal apagava as outras opções guardadas no chatbot do canal; agora só muda o que

@@ -6,8 +6,10 @@
 
 namespace Tests\Feature\Channels;
 
+use App\Data\DataException;
 use App\Data\Schema;
 use App\Data\Store;
+use App\Data\Viewer;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,9 +75,9 @@ class AttendanceMessagesTest extends TestCase
         return $id;
     }
 
-    private function inbound(string $id, string $from, string $name): array
+    private function inbound(string $id, string $from, string $name, string $text = 'Oi, quero pedir uma pizza', ?string $media = null): array
     {
-        app(InboundMessageService::class)->handle(new InboundMessage($this->channel, $id, $from, 'Oi, quero pedir uma pizza', $name));
+        app(InboundMessageService::class)->handle(new InboundMessage($this->channel, $id, $from, $text, $name, $media, $media ? 'image' : null));
 
         return Store::system()->first('tickets', ['contact_id' => DB::table('contacts')->where('phone', $from)->value('id')]);
     }
@@ -149,5 +151,74 @@ class AttendanceMessagesTest extends TestCase
         Store::system()->update('tickets', $ticket['id'], ['status' => 'closed']);
 
         $this->assertSame(['Oi!'], $this->sent($ticket['id']));
+    }
+
+    private function configure(array $extra): void
+    {
+        $cfg = array_merge((array) $this->channel['chatbot_config'], $extra);
+        Store::system()->update('channels', $this->channel['id'], ['chatbot_config' => $cfg]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+    }
+
+    public function test_resposta_padrao_sem_repetir_e_com_texto_proprio_para_arquivo(): void
+    {
+        $this->configure(['default_reply_message' => 'Já te respondemos, {nome}.', 'default_media_reply_message' => 'Recebemos seu arquivo.']);
+
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        $this->assertNotContains('Já te respondemos, Bruno.', $this->sent($ticket['id']), 'A primeira mensagem recebe a saudação, não a resposta padrão.');
+
+        $this->inbound('wamid.2', '5511999990001', 'Bruno', 'Alguém aí?');
+        $this->inbound('wamid.3', '5511999990001', 'Bruno', 'Oi?');
+        $sent = $this->sent($ticket['id']);
+        $this->assertSame(1, count(array_keys($sent, 'Já te respondemos, Bruno.', true)));
+
+        // Passou o intervalo: o arquivo recebe a resposta própria
+        DB::table('tickets')->where('id', $ticket['id'])->update(['bot_state' => json_encode(['default_reply_at' => time() - 3600])]);
+        $this->inbound('wamid.4', '5511999990001', 'Bruno', '', 'https://cdn.test/foto.jpg');
+        $this->assertSame('Recebemos seu arquivo.', last($this->sent($ticket['id'])));
+
+        // Com atendente, nada de resposta padrão
+        DB::table('tickets')->where('id', $ticket['id'])->update(['bot_state' => null]);
+        Store::system()->update('tickets', $ticket['id'], ['assigned_to' => $this->agent, 'status' => 'in_progress']);
+        $before = count($this->sent($ticket['id']));
+        $this->inbound('wamid.5', '5511999990001', 'Bruno', 'Obrigado');
+        $this->assertCount($before, $this->sent($ticket['id']));
+    }
+
+    public function test_canal_exige_etiqueta_para_o_atendente_encerrar(): void
+    {
+        $this->configure(['require_tag_to_close' => true]);
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        Store::system()->update('tickets', $ticket['id'], ['assigned_to' => $this->agent, 'status' => 'in_progress']);
+        $agent = Store::as(new Viewer($this->agent));
+
+        try {
+            $agent->update('tickets', $ticket['id'], ['status' => 'closed']);
+            $this->fail('Encerrou sem etiqueta.');
+        } catch (DataException $e) {
+            $this->assertSame(422, $e->status);
+        }
+        $this->assertSame('in_progress', DB::table('tickets')->where('id', $ticket['id'])->value('status'));
+
+        DB::table('contacts')->where('id', $ticket['contact_id'])->update(['tags' => json_encode(['pedido'])]);
+        $agent->update('tickets', $ticket['id'], ['status' => 'closed']);
+        $this->assertSame('closed', DB::table('tickets')->where('id', $ticket['id'])->value('status'));
+    }
+
+    public function test_parabens_no_aniversario_uma_vez_por_ano(): void
+    {
+        $this->configure(['birthday_message' => 'Feliz aniversário, {primeiro_nome}! {idade} anos!']);
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno Lima');
+        $this->inbound('wamid.2', '5511999990002', 'Ana');
+        $today = now()->setTimezone((string) config('app.business_timezone'));
+        DB::table('contacts')->where('id', $ticket['contact_id'])->update(['birth_date' => $today->copy()->subYears(30)->format('Y-m-d')]);
+        DB::table('contacts')->where('phone', '5511999990002')->update(['birth_date' => $today->copy()->subYears(20)->addDays(2)->format('Y-m-d')]);
+
+        $this->artisan('contacts:birthdays')->assertSuccessful();
+        $this->artisan('contacts:birthdays')->assertSuccessful();
+
+        $all = DB::table('messages')->where('is_from_contact', false)->pluck('content')->all();
+        $this->assertSame(1, count(array_keys($all, 'Feliz aniversário, Bruno! 30 anos!', true)));
+        $this->assertCount(1, array_filter($all, fn ($m) => str_starts_with((string) $m, 'Feliz aniversário')));
     }
 }
