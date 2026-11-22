@@ -99,7 +99,6 @@ export const UserManagement = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      console.log('🔍 Carregando usuários. Super Admin?', isSuperAdmin);
       
       // Buscar todos os perfis com avatar
       const { data: usersData, error: usersError } = await db
@@ -110,7 +109,6 @@ export const UserManagement = () => {
         throw usersError;
       }
 
-      console.log('📋 Usuários retornados do RPC:', usersData?.length);
       
       // Filtrar manualmente se não for super admin
       let filteredUsers = usersData || [];
@@ -128,13 +126,9 @@ export const UserManagement = () => {
         
         if (userTenantId) {
           filteredUsers = usersData.filter((u: any) => u.tenant_id === userTenantId);
-          console.log('🔍 Filtrando por tenant:', userTenantId, 'Resultados:', filteredUsers.length);
         }
-      } else {
-        console.log('✅ Super Admin - Mostrando TODOS os', filteredUsers.length, 'usuários do sistema');
       }
       
-      console.log('✅ Usuários finais a exibir:', filteredUsers.length);
 
       // Buscar roles para cada usuário
       const usersWithRoles = await Promise.all(
@@ -164,7 +158,6 @@ export const UserManagement = () => {
         })
       );
 
-      console.log('👥 Usuários com roles processados:', usersWithRoles.length);
       setUsers(usersWithRoles);
     } catch (error: any) {
       console.error('❌ Erro completo ao carregar usuários:', error);

@@ -18,7 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { db } from "@/lib/db";
+import { db, engine } from "@/lib/db";
 import { 
   ArrowLeft, Send, Users, Search, MessageSquare, 
   Phone, Mail, Loader2, CheckCircle2, XCircle, Clock, 
@@ -131,6 +131,19 @@ export default function BroadcastMessages() {
     const timer = setInterval(tick, 4000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCampaign]);
+
+  // Motor em Go no ar: números da campanha chegam na hora, a cada envio
+  useEffect(() => {
+    return engine.subscribe((ev) => {
+      if (ev.type !== "campaign" || !ev.payload?.id) return;
+      const p = ev.payload;
+      setCampaigns((prev) => prev.map((c) => (c.id === p.id ? { ...c, status: p.status, sent_count: p.sent_count, failed_count: p.failed_count } : c)));
+      if (p.id === activeCampaign) {
+        const total = Number(p.total_contacts) || 0;
+        setBroadcastStatus({ total, sent: p.sent_count, failed: p.failed_count, pending: Math.max(0, total - p.sent_count - p.failed_count) });
+      }
+    });
   }, [activeCampaign]);
 
   // Histórico se atualiza sozinho enquanto houver campanha em envio

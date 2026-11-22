@@ -153,6 +153,18 @@ return [
             'persistent' => env('REDIS_PERSISTENT', false),
         ],
 
+        // Motor em Go: sem prefixo, os nomes dos canais e filas são os mesmos dos dois lados
+        'engine' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+            'read_timeout' => 60,
+            'options' => ['prefix' => ''],
+        ],
+
         'default' => [
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),

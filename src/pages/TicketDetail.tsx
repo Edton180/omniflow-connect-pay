@@ -186,7 +186,6 @@ export default function TicketDetail() {
   useEffect(() => {
     if (!id) return;
 
-    console.log('🔌 Configurando subscrição realtime para ticket:', id);
 
     const messagesChannel = db
       .channel(`messages-${id}`, {
@@ -203,7 +202,6 @@ export default function TicketDetail() {
           filter: `ticket_id=eq.${id}`,
         },
         (payload) => {
-          console.log('✅ Nova mensagem recebida:', payload.new);
           // Só adicionar se for de contato (mensagens próprias são carregadas via reload)
           if (payload.new.is_from_contact) {
             setMessages((prev) => {
@@ -226,14 +224,12 @@ export default function TicketDetail() {
           filter: `ticket_id=eq.${id}`,
         },
         (payload) => {
-          console.log('🔄 Mensagem atualizada:', payload.new);
           setMessages((prev) =>
             prev.map((msg) => (msg.id === payload.new.id ? payload.new : msg))
           );
         }
       )
       .subscribe((status) => {
-        console.log('📡 Status da subscrição de mensagens:', status);
       });
 
     const ticketChannel = db
@@ -247,16 +243,13 @@ export default function TicketDetail() {
           filter: `id=eq.${id}`,
         },
         (payload) => {
-          console.log('🎫 Ticket atualizado:', payload.new);
           setTicket((prev: any) => ({ ...prev, ...payload.new }));
         }
       )
       .subscribe((status) => {
-        console.log('📡 Status da subscrição de ticket:', status);
       });
 
     return () => {
-      console.log('🔌 Removendo subscrições realtime');
       db.removeChannel(messagesChannel);
       db.removeChannel(ticketChannel);
     };
@@ -271,13 +264,6 @@ export default function TicketDetail() {
       // Adicionar assinatura do agente se habilitado
       let finalMessage = messageText.trim();
       
-      console.log('🔍 Debug assinatura:', {
-        isSignatureEnabled,
-        profileName: profile?.full_name,
-        canToggle: canToggleSignature,
-        allowSignature: tenant?.allow_agent_signature,
-        forceSignature: tenant?.force_agent_signature
-      });
       
       if (isSignatureEnabled && profile?.full_name) {
         finalMessage = finalMessage ? `[${profile.full_name}]\n${finalMessage}` : `[${profile.full_name}]`;
@@ -363,9 +349,6 @@ export default function TicketDetail() {
 
   const handleStatusChange = async (newStatus: string) => {
     try {
-      console.log("🔄 Iniciando mudança de status para:", newStatus);
-      console.log("📊 Profile tenant_id:", profile?.tenant_id);
-      console.log("🎫 Ticket atual:", ticket);
       
       const updates: any = { 
         status: newStatus,

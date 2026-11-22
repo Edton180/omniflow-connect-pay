@@ -28,4 +28,18 @@ return [
     'update_asset' => env('OMNIFLOW_UPDATE_ASSET', 'omniflow.zip'),
     // Release fixa com o pacote do último código (montada pelo GitHub Actions a cada push na main)
     'update_package_tag' => env('OMNIFLOW_UPDATE_PACKAGE_TAG', 'codigo-atual'),
+
+    // Motor em Go (infra/omniflow-engine): tempo real por WebSocket, webhooks em fila, disparos e
+    // proxy de IA. Desligado (ou sem Redis) o sistema segue como antes: consulta periódica,
+    // webhooks direto no Laravel e disparos pelo agendador (ex.: cPanel básico).
+    'engine' => [
+        'enabled' => (bool) env('OMNIFLOW_ENGINE_ENABLED', false),
+        // Endereço interno do motor visto pelo Laravel (rotas /internal/*)
+        'url' => env('OMNIFLOW_ENGINE_URL', 'http://127.0.0.1:8090'),
+        // Endereço do WebSocket visto pelo navegador (vazio = mesmo domínio, caminho /ws)
+        'ws_url' => env('OMNIFLOW_ENGINE_WS_URL', ''),
+        'token_ttl' => (int) env('OMNIFLOW_ENGINE_TOKEN_TTL', 3600),
+        // Conexão do Redis (config/database.php › redis) usada para falar com o motor
+        'redis_connection' => env('OMNIFLOW_ENGINE_REDIS', 'engine'),
+    ],
 ];

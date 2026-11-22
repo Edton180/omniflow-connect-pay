@@ -7,7 +7,8 @@
  *   db.storage.from("bucket").upload(...)   → /api/storage/{bucket}
  *   db.functions.invoke("nome", {body})     → POST /api/functions/{nome}
  *   db.rpc("nome", args)                    → POST /api/rpc/{nome}
- *   db.channel(...).on("postgres_changes")  → GET /api/realtime (consulta periódica)
+ *   db.channel(...).on("postgres_changes")  → GET /api/realtime (consulta periódica; aviso na hora pelo
+ *                                            WebSocket do motor em Go quando ele está no ar)
  *
  * A API de consulta segue o padrão PostgREST (select, eq, in, order, single...),
  * então as telas montam consultas encadeadas e recebem {data, error, count}.
@@ -678,12 +679,117 @@ class RealtimeChannel {
   }
 }
 
+/**
+ * Motor em Go (opcional): WebSocket em /ws. Quando está no ar, avisa na hora que algo mudou
+ * (a tela busca o evento em /realtime, com as regras de leitura de sempre) e entrega eventos
+ * de campanhas e chamadas. Sem o motor (ex.: cPanel), fica só a consulta periódica.
+ */
+export type EngineEvent = { type: string; tenant_id?: string; payload: any };
+
+export const engine = (() => {
+  const listeners = new Set<(ev: EngineEvent) => void>();
+  let socket: WebSocket | null = null;
+  let connecting = false;
+  let disabledUntil = 0;
+  let retry = 0;
+  let wanted = 0;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const emit = (ev: EngineEvent) => {
+    listeners.forEach((fn) => {
+      try {
+        fn(ev);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("omniflow:engine", { detail: ev }));
+  };
+
+  const schedule = () => {
+    if (reconnectTimer || !wanted) return;
+    const delay = Math.min(30000, 1000 * 2 ** retry) + Math.floor(Math.random() * 500);
+    retry = Math.min(retry + 1, 5);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, delay);
+  };
+
+  const connect = async () => {
+    if (socket || connecting || !wanted || typeof WebSocket === "undefined") return;
+    if (Date.now() < disabledUntil) return;
+    connecting = true;
+    try {
+      const { ok, json } = await request("/realtime/token");
+      if (!ok || !json?.enabled || !json.token) {
+        // Motor desligado: pergunta de novo daqui a 5 minutos
+        disabledUntil = Date.now() + 5 * 60_000;
+        return;
+      }
+      const base =
+        json.url || `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws`;
+      const ws = new WebSocket(`${base}${base.includes("?") ? "&" : "?"}token=${encodeURIComponent(json.token)}`);
+      socket = ws;
+      ws.onopen = () => {
+        retry = 0;
+        emit({ type: "engine.connected", payload: {} });
+      };
+      ws.onmessage = (m) => {
+        try {
+          const ev = JSON.parse(String(m.data));
+          if (ev && typeof ev.type === "string" && ev.type !== "hello") emit(ev);
+        } catch {
+          /* mensagem inválida: ignora */
+        }
+      };
+      ws.onclose = () => {
+        if (socket === ws) socket = null;
+        emit({ type: "engine.disconnected", payload: {} });
+        schedule();
+      };
+      ws.onerror = () => ws.close();
+    } catch {
+      schedule();
+    } finally {
+      connecting = false;
+    }
+  };
+
+  return {
+    /** Recebe os eventos do motor. Devolve a função que cancela. */
+    subscribe(fn: (ev: EngineEvent) => void) {
+      listeners.add(fn);
+      wanted++;
+      connect();
+      return () => {
+        listeners.delete(fn);
+        wanted = Math.max(0, wanted - 1);
+        if (!wanted) {
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+          socket?.close();
+          socket = null;
+        }
+      };
+    },
+    get connected() {
+      return socket?.readyState === 1;
+    },
+  };
+})();
+
 const realtime = (() => {
   const channels = new Set<RealtimeChannel>();
   let cursor = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running = false;
+  let inFlight = false;
+  let again = false;
+  let unsubscribeEngine: (() => void) | null = null;
   const INTERVAL = 2500;
+  // Com o WebSocket do motor aberto, a consulta periódica vira só uma rede de segurança
+  const SAFETY_INTERVAL = 30000;
 
   const tables = () => Array.from(new Set(Array.from(channels).flatMap((c) => c.bindings.map((b) => b.table))));
 
@@ -712,30 +818,56 @@ const realtime = (() => {
   };
 
   const poll = async () => {
+    if (timer) clearTimeout(timer);
     timer = null;
     if (!channels.size) {
       running = false;
       return;
     }
-    if (typeof document !== "undefined" && document.hidden) {
+    if (inFlight) {
+      again = true;
+      return;
+    }
+    if (typeof document !== "undefined" && document.hidden && !engine.connected) {
       timer = setTimeout(poll, INTERVAL * 4);
       return;
     }
+    inFlight = true;
     try {
       const { ok, json } = await request(`/realtime?since=${cursor}&tables=${encodeURIComponent(tables().join(","))}`);
       if (ok && json) {
-        if (cursor > 0) (json.events || []).forEach(dispatch);
-        cursor = json.cursor ?? cursor;
+        // Eventos sempre em ordem de id: o cursor impede entregar o mesmo evento duas vezes
+        if (cursor > 0) (json.events || []).filter((e: any) => e.id > cursor || !e.id).forEach(dispatch);
+        cursor = Math.max(cursor, json.cursor ?? cursor);
       }
     } catch {
       /* tenta de novo no próximo ciclo */
+    } finally {
+      inFlight = false;
     }
-    timer = setTimeout(poll, INTERVAL);
+    if (!channels.size) {
+      running = false;
+      return;
+    }
+    if (again) {
+      again = false;
+      poll();
+      return;
+    }
+    timer = setTimeout(poll, engine.connected ? SAFETY_INTERVAL : INTERVAL);
+  };
+
+  const onEngine = (ev: EngineEvent) => {
+    // Aviso de mudança numa tabela acompanhada: busca agora
+    if (ev.type === "db" && ev.payload && tables().includes(ev.payload.table) && (ev.payload.id ?? 0) > cursor) poll();
+    // Reconectou: busca o que pode ter passado enquanto estava fora
+    if (ev.type === "engine.connected") poll();
   };
 
   return {
     add(ch: RealtimeChannel) {
       channels.add(ch);
+      if (!unsubscribeEngine) unsubscribeEngine = engine.subscribe(onEngine);
       if (!running) {
         running = true;
         poll();
@@ -743,10 +875,12 @@ const realtime = (() => {
     },
     remove(ch: RealtimeChannel) {
       channels.delete(ch);
-      if (!channels.size && timer) {
-        clearTimeout(timer);
+      if (!channels.size) {
+        if (timer) clearTimeout(timer);
         timer = null;
         running = false;
+        unsubscribeEngine?.();
+        unsubscribeEngine = null;
       }
     },
     channels,

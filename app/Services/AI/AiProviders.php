@@ -6,6 +6,7 @@
 
 namespace App\Services\AI;
 
+use App\Services\GoEngineBridge;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Crypt;
@@ -206,6 +207,16 @@ class AiProviders
         if (! $chain) {
             throw new RuntimeException('Nenhum provedor de IA configurado. Cadastre uma chave em Chatbot › Provedores de IA.');
         }
+        // Motor em Go no ar: ele tenta os provedores (tempo limite por tentativa) sem prender o PHP
+        $viaEngine = GoEngineBridge::aiComplete($chain, $system, $user, $maxTokens, $temperature, 30000);
+        if (is_array($viaEngine)) {
+            $this->logEngineAttempts($chain, (array) ($viaEngine['attempts'] ?? []));
+            if (empty($viaEngine['error']) && isset($viaEngine['text'], $viaEngine['provider'])) {
+                return ['text' => (string) $viaEngine['text'], 'provider' => (string) $viaEngine['provider'], 'model' => (string) ($viaEngine['model'] ?? '')];
+            }
+            throw new RuntimeException((string) ($viaEngine['error'] ?? 'Nenhum provedor de IA respondeu.'));
+        }
+
         $errors = [];
         foreach ($chain as $c) {
             try {
@@ -217,5 +228,26 @@ class AiProviders
             }
         }
         throw new RuntimeException(implode(' | ', $errors));
+    }
+
+    /** Registra em ai_usage_logs cada tentativa feita pelo motor em Go (mesmo formato de call()). */
+    private function logEngineAttempts(array $chain, array $attempts): void
+    {
+        foreach ($attempts as $i => $a) {
+            $meta = $chain[$i] ?? (collect($chain)->firstWhere('provider', $a['provider'] ?? null) ?? []);
+            try {
+                \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
+                    'tenant_id' => $meta['tenant_id'] ?? null,
+                    'provider' => mb_substr((string) ($a['provider'] ?? ''), 0, 40),
+                    'model' => ! empty($a['model']) ? mb_substr((string) $a['model'], 0, 120) : null,
+                    'success' => empty($a['error']),
+                    'duration_ms' => (int) ($a['duration_ms'] ?? 0),
+                    'error' => ! empty($a['error']) ? mb_substr((string) $a['error'], 0, 500) : null,
+                    'created_at' => now()->utc(),
+                ]);
+            } catch (\Throwable) {
+                // o registro de uso nunca impede a resposta
+            }
+        }
     }
 }

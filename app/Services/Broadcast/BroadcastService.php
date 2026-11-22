@@ -15,6 +15,7 @@ use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Drivers\EmailDriver;
 use App\Services\Channels\Drivers\WabaDriver;
 use App\Services\Channels\MetaCosts;
+use App\Services\GoEngineBridge;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -111,6 +112,9 @@ class BroadcastService
                 ], $chunk));
             }
         });
+        if (! $scheduled) {
+            GoEngineBridge::campaignControl($id, $tenant, 'start');
+        }
 
         return $this->campaign($id);
     }
@@ -301,6 +305,9 @@ class BroadcastService
             default:
                 throw new InvalidArgumentException('Ação inválida.');
         }
+        // Com o motor em Go ligado, a pausa e o cancelamento valem na hora (sem esperar o próximo minuto)
+        GoEngineBridge::campaignControl($id, $c['tenant_id'] ?? null, $action);
+        $this->progress($c['tenant_id'] ?? null, $id);
 
         return $this->campaign($id);
     }
@@ -331,91 +338,139 @@ class BroadcastService
 
     private function runCampaign(string $id, float $deadline, ?callable $log): int
     {
+        $sent = 0;
+        while (microtime(true) < $deadline) {
+            $r = $this->step($id, $log);
+            if ($r['state'] === 'sent') {
+                $sent++;
+            }
+            if (in_array($r['state'], ['done', 'stopped'], true)) {
+                return $sent;
+            }
+            if ($r['wait'] <= 0) {
+                continue;
+            }
+            if (microtime(true) + $r['wait'] >= $deadline) {
+                return $sent;
+            }
+            usleep((int) ($r['wait'] * 1_000_000));
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Um envio da campanha: reserva o próximo destinatário, envia e diz quanto esperar.
+     * Usado pelo agendador (runCampaign) e pelo motor em Go, que cuida do tempo entre envios.
+     *
+     * @return array{state: string, wait: float, error?: string} state: sent, failed, skipped, done ou stopped
+     */
+    public function step(string $id, ?callable $log = null): array
+    {
         $campaign = (array) DB::table('broadcast_campaigns')->where('id', $id)->first();
+        // O usuário pode ter pausado ou cancelado no meio
+        if (! $campaign || ($campaign['status'] ?? null) !== 'running') {
+            return ['state' => 'stopped', 'wait' => 0];
+        }
         $channel = Store::system()->find('channels', $campaign['channel_id']);
         if (! $channel || ! ChannelManager::supports($channel['type'] ?? null)) {
             $this->finish($id, 'failed', 'O canal da campanha foi excluído ou não envia mensagens.');
 
-            return 0;
+            return ['state' => 'done', 'wait' => 0, 'error' => 'canal indisponível'];
         }
-        $driver = $this->channels->driver($channel['type']);
         $interval = max(1, (int) ($campaign['interval_seconds'] ?? 5));
-        $sent = 0;
 
-        while (microtime(true) < $deadline) {
-            // O usuário pode ter pausado ou cancelado no meio
-            if (DB::table('broadcast_campaigns')->where('id', $id)->value('status') !== 'running') {
-                return $sent;
-            }
-            $recipient = DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->orderBy('created_at')->orderBy('id')->first();
-            if (! $recipient) {
-                $this->finish($id, 'completed');
+        $recipient = DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->orderBy('created_at')->orderBy('id')->first();
+        if (! $recipient) {
+            $this->finish($id, 'completed');
 
-                return $sent;
-            }
-            // Reserva o destinatário antes de enviar: nunca manda duas vezes
-            if (DB::table('broadcast_recipients')->where('id', $recipient->id)->where('status', 'pending')->update(['status' => 'sending']) === 0) {
-                continue;
-            }
-
-            $contact = Store::system()->find('contacts', $recipient->contact_id);
-            try {
-                if (! $contact) {
-                    throw new InvalidArgumentException('Contato excluído.');
-                }
-                // Pode ter pedido para sair depois que a campanha começou
-                if (! empty($contact['marketing_opt_out'])) {
-                    throw new InvalidArgumentException('Contato pediu para não receber divulgação.');
-                }
-                [$external, $mode] = ($campaign['kind'] ?? 'message') === 'group_add'
-                    ? $this->addToGroup($driver, $channel, $contact, $campaign)
-                    : $this->send($driver, $channel, $contact, $campaign);
-                DB::table('broadcast_recipients')->where('id', $recipient->id)->update([
-                    'status' => 'sent', 'send_mode' => $mode, 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
-                ]);
-                DB::table('broadcast_campaigns')->where('id', $id)->increment('sent_count', 1, ['updated_at' => now()]);
-                $sent++;
-            } catch (BudgetReached $e) {
-                // Limite de gastos do mês: devolve o contato para a fila e pausa a campanha
-                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
-                DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
-                if ($log) {
-                    $log($e->getMessage());
-                }
-
-                return $sent;
-            } catch (RateLimited $e) {
-                // O WhatsApp pediu para ir mais devagar: devolve o contato para a fila e pausa
-                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
-                DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
-                if ($log) {
-                    $log($e->getMessage());
-                }
-
-                return $sent;
-            } catch (OutsideWindow $e) {
-                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'skipped', 'error_message' => $e->getMessage()]);
-                DB::table('broadcast_campaigns')->where('id', $id)->increment('failed_count', 1, ['last_error' => $e->getMessage(), 'updated_at' => now()]);
-
-                continue; // nada saiu: não espera o intervalo
-            } catch (Throwable $e) {
-                $error = mb_substr($e->getMessage(), 0, 500);
-                DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'failed', 'error_message' => $error]);
-                DB::table('broadcast_campaigns')->where('id', $id)->increment('failed_count', 1, ['last_error' => $error, 'updated_at' => now()]);
-                if ($log) {
-                    $log("Falha para {$recipient->contact_id}: {$error}");
-                }
-            }
-
-            // Intervalo com variação de até 30% (envio mais natural, menos risco de bloqueio)
-            $wait = $interval * (1 + mt_rand(-30, 30) / 100);
-            if (microtime(true) + $wait >= $deadline) {
-                return $sent;
-            }
-            usleep((int) ($wait * 1_000_000));
+            return ['state' => 'done', 'wait' => 0];
+        }
+        // Reserva o destinatário antes de enviar: nunca manda duas vezes
+        if (DB::table('broadcast_recipients')->where('id', $recipient->id)->where('status', 'pending')->update(['status' => 'sending']) === 0) {
+            return ['state' => 'skipped', 'wait' => 0];
         }
 
-        return $sent;
+        $driver = $this->channels->driver($channel['type']);
+        $contact = Store::system()->find('contacts', $recipient->contact_id);
+        try {
+            if (! $contact) {
+                throw new InvalidArgumentException('Contato excluído.');
+            }
+            // Pode ter pedido para sair depois que a campanha começou
+            if (! empty($contact['marketing_opt_out'])) {
+                throw new InvalidArgumentException('Contato pediu para não receber divulgação.');
+            }
+            [$external, $mode] = ($campaign['kind'] ?? 'message') === 'group_add'
+                ? $this->addToGroup($driver, $channel, $contact, $campaign)
+                : $this->send($driver, $channel, $contact, $campaign);
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update([
+                'status' => 'sent', 'send_mode' => $mode, 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
+            ]);
+            DB::table('broadcast_campaigns')->where('id', $id)->increment('sent_count', 1, ['updated_at' => now()]);
+            $result = ['state' => 'sent'];
+        } catch (BudgetReached $e) {
+            // Limite de gastos do mês: devolve o contato para a fila e pausa a campanha
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
+            DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
+            if ($log) {
+                $log($e->getMessage());
+            }
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'stopped', 'wait' => 0, 'error' => $e->getMessage()];
+        } catch (RateLimited $e) {
+            // O WhatsApp pediu para ir mais devagar: devolve o contato para a fila e pausa
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
+            DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
+            if ($log) {
+                $log($e->getMessage());
+            }
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'stopped', 'wait' => 0, 'error' => $e->getMessage()];
+        } catch (OutsideWindow $e) {
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'skipped', 'error_message' => $e->getMessage()]);
+            DB::table('broadcast_campaigns')->where('id', $id)->increment('failed_count', 1, ['last_error' => $e->getMessage(), 'updated_at' => now()]);
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'skipped', 'wait' => 0, 'error' => $e->getMessage()]; // nada saiu: não espera o intervalo
+        } catch (Throwable $e) {
+            $error = mb_substr($e->getMessage(), 0, 500);
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'failed', 'error_message' => $error]);
+            DB::table('broadcast_campaigns')->where('id', $id)->increment('failed_count', 1, ['last_error' => $error, 'updated_at' => now()]);
+            if ($log) {
+                $log("Falha para {$recipient->contact_id}: {$error}");
+            }
+            $result = ['state' => 'failed', 'error' => $error];
+        }
+        $this->progress($campaign['tenant_id'] ?? null, $id);
+
+        // Intervalo com variação de até 30% (envio mais natural, menos risco de bloqueio)
+        return $result + ['wait' => round($interval * (1 + mt_rand(-30, 30) / 100), 3)];
+    }
+
+    /** Campanhas que o motor em Go deve tocar agora (as agendadas que venceram passam a enviar). */
+    public function active(): array
+    {
+        $now = now();
+        DB::table('broadcast_campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', $now)
+            ->update(['status' => 'running', 'started_at' => $now, 'updated_at' => $now]);
+
+        return DB::table('broadcast_campaigns')->where('status', 'running')->orderBy('started_at')->get(['id', 'tenant_id'])
+            ->map(fn ($c) => ['id' => (string) $c->id, 'tenant_id' => (string) $c->tenant_id])->all();
+    }
+
+    /** Avisa a tela da campanha (pelo motor em Go, quando ligado) que os números mudaram. */
+    private function progress(?string $tenantId, string $id): void
+    {
+        if (! GoEngineBridge::enabled()) {
+            return;
+        }
+        $c = DB::table('broadcast_campaigns')->where('id', $id)->first(['status', 'sent_count', 'failed_count', 'total_contacts']);
+        if ($c) {
+            GoEngineBridge::publish($tenantId, 'campaign', ['id' => $id] + (array) $c);
+        }
     }
 
     /** @return array{0: ?string, 1: string} id da mensagem no canal e como foi (text, media, template) */

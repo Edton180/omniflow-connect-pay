@@ -46,7 +46,6 @@ export function TicketNotifications() {
           filter: `tenant_id=eq.${tenantId}`,
         },
         (payload) => {
-          console.log("🔔 Novo ticket:", payload.new);
 
           // Show toast notification
           toast({
@@ -59,9 +58,8 @@ export function TicketNotifications() {
             try {
               const audio = new Audio("/notification.mp3");
               audio.volume = 0.5;
-              audio.play().catch((e) => console.log("Erro ao reproduzir som:", e));
+              audio.play().catch(() => undefined);
             } catch (e) {
-              console.log("Erro ao criar audio:", e);
             }
           }
 

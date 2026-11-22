@@ -123,7 +123,6 @@ export default function TicketsImproved() {
   useNotifications();
 
   useEffect(() => {
-    console.log("TicketsImproved montado, user:", user?.id, "tenantId:", tenantId);
     if (user?.id && tenantId) {
       loadTickets();
       loadQueues();
@@ -164,7 +163,6 @@ export default function TicketsImproved() {
   }, [location.state, tickets, loadingTickets]);
 
   useEffect(() => {
-    console.log("Filtros mudaram - tickets:", tickets.length, "filter:", statusFilter, "queueFilter:", queueFilter, "search:", searchTerm);
     filterTickets();
   }, [tickets, searchTerm, statusFilter, queueFilter]);
 
@@ -178,7 +176,6 @@ export default function TicketsImproved() {
   useEffect(() => {
     if (!user?.id) return;
     
-    console.log('🔌 Configurando subscrição realtime de tickets');
     
     const channel = db
       .channel('tickets-changes')
@@ -193,11 +190,6 @@ export default function TicketsImproved() {
           const newData = payload.new as any;
           const oldData = payload.old as any;
           
-          console.log('🔄 Ticket change detectado:', {
-            event: payload.eventType,
-            ticketId: newData?.id || oldData?.id,
-            status: newData?.status || oldData?.status,
-          });
           
           // Update local state instead of full reload to keep UI stable
           if (payload.eventType === 'INSERT' && newData) {
@@ -224,11 +216,9 @@ export default function TicketsImproved() {
         }
       )
       .subscribe((status) => {
-        console.log('📡 Status da subscrição de tickets:', status);
       });
 
     return () => {
-      console.log('🔌 Removendo subscrição de tickets');
       db.removeChannel(channel);
     };
   }, [user?.id, statusFilter, queueFilter, searchTerm]);
@@ -237,7 +227,6 @@ export default function TicketsImproved() {
   useEffect(() => {
     if (!selectedTicket?.id) return;
 
-    console.log('🔌 Configurando subscrição realtime para ticket:', selectedTicket.id);
 
     const channel = db
       .channel(`messages-${selectedTicket.id}`, {
@@ -254,7 +243,6 @@ export default function TicketsImproved() {
           filter: `ticket_id=eq.${selectedTicket.id}`
         },
         (payload) => {
-          console.log('✅ Nova mensagem recebida:', payload.new);
           // Só adicionar se for de contato (mensagens próprias são carregadas via reload)
           if (payload.new.is_from_contact) {
             setMessages((prev) => {
@@ -283,7 +271,6 @@ export default function TicketsImproved() {
           filter: `ticket_id=eq.${selectedTicket.id}`
         },
         (payload) => {
-          console.log('🔄 Mensagem atualizada:', payload.new);
           setMessages((prev) => 
             prev.map((msg) => msg.id === payload.new.id ? payload.new : msg)
           );
@@ -298,18 +285,15 @@ export default function TicketsImproved() {
           filter: `ticket_id=eq.${selectedTicket.id}`
         },
         (payload) => {
-          console.log('🗑️ Mensagem deletada:', payload.old);
           setMessages((prev) => 
             prev.filter((msg) => msg.id !== payload.old.id)
           );
         }
       )
       .subscribe((status) => {
-        console.log('📡 Status da subscrição:', status);
       });
 
     return () => {
-      console.log('🔌 Removendo subscrição realtime');
       db.removeChannel(channel);
     };
   }, [selectedTicket?.id]);
@@ -318,11 +302,9 @@ export default function TicketsImproved() {
     setLoadingTickets(true);
     try {
       if (!user?.id) {
-        console.log("Usuário não autenticado");
         return;
       }
 
-      console.log("Carregando tickets para user:", user.id);
 
       const { data: userRole, error: roleError } = await db
         .from("user_roles")
@@ -332,13 +314,11 @@ export default function TicketsImproved() {
         .limit(1)
         .maybeSingle();
 
-      console.log("User role:", userRole, "Error:", roleError);
 
       // Usar tenantId do hook useTenantAccess (já inclui lógica de Super Admin)
       const effectiveTenantId = tenantId || userRole?.tenant_id;
 
       if (!effectiveTenantId) {
-        console.log("Sem tenant_id");
         return;
       }
 
@@ -354,13 +334,10 @@ export default function TicketsImproved() {
         .eq("tenant_id", effectiveTenantId)
         .order("updated_at", { ascending: false });
 
-      console.log("Tickets carregados:", data?.length, "Error:", error);
-      console.log("Exemplo de ticket com fila:", data?.find(t => t.queue_id)?.queue);
 
       if (error) throw error;
       
       setTickets(data || []);
-      console.log("Estado tickets atualizado:", data?.length);
       
       if (data && data.length > 0 && !selectedTicket) {
         setSelectedTicket(data[0]);
@@ -378,24 +355,16 @@ export default function TicketsImproved() {
   };
 
   const filterTickets = () => {
-    console.log("🔍 Filtrando tickets:", {
-      totalTickets: tickets.length,
-      statusFilter,
-      queueFilter,
-      searchTerm
-    });
 
     // Criar nova array para forçar re-render
     let filtered = [...tickets];
 
     if (statusFilter !== "all") {
       filtered = filtered.filter(t => t.status === statusFilter);
-      console.log(`✅ Filtrados por status ${statusFilter}:`, filtered.length);
     }
 
     if (queueFilter !== "all") {
       filtered = filtered.filter(t => t.queue_id === queueFilter);
-      console.log(`✅ Filtrados por fila ${queueFilter}:`, filtered.length);
     }
 
     if (searchTerm) {
@@ -405,7 +374,6 @@ export default function TicketsImproved() {
       );
     }
 
-    console.log("📋 Tickets filtrados finais:", filtered.length);
     setFilteredTickets(filtered);
   };
 

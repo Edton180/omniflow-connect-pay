@@ -46,6 +46,7 @@
 #                            evolution. + o domínio; "nao" = sem endereço próprio.
 #   --sem-evolution-go       (modo vps) Não instala a Evolution Go.                (SEM_EVOLUTION_GO=1)
 #   --sem-bob                Não instala a API WhatsApp BOB.                       (SEM_BOB=1)
+#   --sem-motor              Não instala o motor em Go (tempo real por consulta).  (SEM_MOTOR=1)
 #   --destino PASTA          Onde instalar ao baixar o sistema (padrão /opt/omniflow). (DESTINO)
 #   --token TOKEN            Token do GitHub (repositório privado).                (GITHUB_TOKEN)
 #   --atualizar              Atualiza pelo último código do GitHub, sem perguntas (volta
@@ -304,7 +305,7 @@ esac
 MODO="${MODO:-}"; DOMINIO="${DOMINIO:-}"; EMPRESA="${EMPRESA:-}"; ADMIN_NOME="${ADMIN_NOME:-}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"; ADMIN_SENHA="${ADMIN_SENHA:-}"; EMAIL_SSL="${EMAIL_SSL:-}"; PORTA="${PORTA:-}"
 EVOLUTION_EMAIL="${EVOLUTION_EMAIL:-}"; SEM_EVOLUTION_GO="${SEM_EVOLUTION_GO:-0}"; GITHUB_TOKEN="${GITHUB_TOKEN:-}"
-DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"; SEM_BOB="${SEM_BOB:-0}"
+DOMINIO_EVOLUTION="${DOMINIO_EVOLUTION:-}"; SEM_BOB="${SEM_BOB:-0}"; SEM_MOTOR="${SEM_MOTOR:-0}"
 UPDATE=0; LOCAL="${LOCAL:-0}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -322,6 +323,7 @@ while [[ $# -gt 0 ]]; do
     --destino)           shift 2 ;;                           --destino=*)         shift ;;
     --sem-evolution-go)  SEM_EVOLUTION_GO=1; shift ;;
     --sem-bob)           SEM_BOB=1; shift ;;
+    --sem-motor)         SEM_MOTOR=1; shift ;;
     --docker)            LOCAL=1; shift ;;
     --atualizar)         UPDATE=1; ASSUME_YES=1; shift ;;
     --tempo-limite)      OMNIFLOW_TEMPO_LIMITE="${2:-600}"; shift 2 ;; --tempo-limite=*) OMNIFLOW_TEMPO_LIMITE="${1#*=}"; shift ;;
@@ -895,7 +897,8 @@ ensure_admin() { # ensure_admin comando-artisan...
 garantir_arquivos_docker() { # a imagem é montada do código: o omniflow.zip (cPanel) não traz Dockerfile, docker/ nem src/
   local faltam=() f
   for f in Dockerfile docker/entrypoint.sh docker/apache.conf docker/php.ini package.json package-lock.json src index.html \
-    vite.config.ts composer.json composer.lock infra/evolution-go/docker-compose.yml infra/evolution-go/postgres/init-databases.sh; do
+    vite.config.ts composer.json composer.lock infra/evolution-go/docker-compose.yml infra/evolution-go/postgres/init-databases.sh \
+    infra/omniflow-engine/Dockerfile infra/omniflow-engine/go.mod; do
     [[ -e "${ROOT}/${f}" ]] || faltam+=("$f")
   done
   [[ ${#faltam[@]} -gt 0 ]] || return 0
@@ -1029,10 +1032,18 @@ install_docker_mode() {
     EVO_OK=0
     warn "A Evolution Go fica parada até o PostgreSQL dela funcionar. O restante do sistema sobe normalmente."
   fi
+  if [[ "$SEM_MOTOR" == "1" ]]; then
+    env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false
+  else
+    etapa "Subindo o Redis (tempo real e fila de webhooks do motor)"
+    subir_servico redis omniflow-redis 90 opcional "Redis" \
+      || { env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false; warn "Sem Redis o motor em Go fica desligado; a tela usa a consulta periódica."; }
+  fi
   etapa "Subindo o OmniFlow (migrações e caches; na primeira vez pode levar alguns minutos)"
   subir_servico omniflow omniflow-app "$OMNIFLOW_TEMPO_LIMITE" critico "OmniFlow (aplicação)" || fail "O OmniFlow não ficou saudável (veja acima)."
   etapa "Subindo a fila, o agendador$([[ -n "$DOMINIO" ]] && echo ' e o HTTPS')"
   local extras=(worker scheduler) nomes_extras=(omniflow-worker omniflow-scheduler) s_extra
+  [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED)" == "false" ]] || { extras+=(engine); nomes_extras+=(omniflow-engine); }
   [[ -z "$DOMINIO" ]] || { extras+=(caddy); nomes_extras+=(omniflow-caddy); }
   compose up -d --no-deps --remove-orphans "${extras[@]}"
   for s_extra in "${nomes_extras[@]}"; do
@@ -1183,6 +1194,29 @@ ${ipv6}
         try_files \$uri =404;
     }
 
+    # Motor em Go (scripts/motor.sh): WebSocket da tela e entrada rápida de webhooks.
+    # Sem o motor, a tela usa a consulta periódica e /ws apenas falha (sem efeito para o usuário).
+    location = /ws {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location /go-webhooks/ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        client_max_body_size 20M;
+    }
+
     location / {
         try_files \$uri \$uri/ /index.php?\$query_string;
     }
@@ -1245,6 +1279,12 @@ UNIT
   echo "* * * * * www-data cd ${ROOT} && php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/omniflow
   chmod 644 /etc/cron.d/omniflow
   ok "omniflow-worker ativo e agendador a cada minuto"
+
+  if [[ "$SEM_MOTOR" != "1" ]]; then
+    etapa "Motor em Go (tempo real, webhooks, disparos e IA)"
+    bash "${ROOT}/scripts/motor.sh" instalar \
+      || warn "O motor em Go não subiu agora; o sistema segue com a consulta periódica. Depois: sudo bash ${ROOT}/scripts/motor.sh instalar"
+  fi
 
   if [[ "$SEM_EVOLUTION_GO" != "1" ]]; then
     etapa "Instalando a Evolution Go (WhatsApp)"

@@ -178,6 +178,7 @@ if [[ "$DOCKER_OK" == "1" ]]; then
   secao "4. Contêineres e healthchecks"
   ESPERADOS=()
   [[ "$MODO" != "docker" ]] || ESPERADOS+=(omniflow-app omniflow-worker omniflow-scheduler omniflow-mysql)
+  [[ "$MODO" != "docker" || "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED)" == "false" ]] || ESPERADOS+=(omniflow-redis omniflow-engine)
   [[ "$MODO" != "docker" || "$(env_get "$OMNIFLOW_ENV" COMPOSE_PROFILES)" != *https* ]] || ESPERADOS+=(omniflow-caddy)
   [[ "$EVO_LIGADA" != "true" ]] || ESPERADOS+=("$(evo_container)-postgres" "$(evo_container)")
   for c in "${ESPERADOS[@]}"; do
@@ -377,6 +378,11 @@ elif [[ "$MODO" == "vps" ]]; then
   systemctl is-active --quiet omniflow-worker 2>/dev/null && item ok "Fila (omniflow-worker)" "rodando" || item falha "Fila (omniflow-worker)" "parada" "" "sudo systemctl restart omniflow-worker"
   [[ -f /etc/cron.d/omniflow ]] && item ok "Agendador" "/etc/cron.d/omniflow" || item falha "Agendador" "sem cron" "" "$(sudo_txt)bash ${ROOT}/instalar.sh"
   systemctl is-active --quiet nginx 2>/dev/null && item ok "Nginx" "rodando" || item falha "Nginx" "parado" "" "sudo nginx -t && sudo systemctl restart nginx"
+  if [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED)" == "true" ]]; then
+    systemctl is-active --quiet omniflow-engine 2>/dev/null && item ok "Motor em Go (omniflow-engine)" "rodando" \
+      || item falha "Motor em Go (omniflow-engine)" "parado" "Sem ele a tela volta à consulta periódica." "sudo bash ${ROOT}/scripts/motor.sh status"
+    systemctl is-active --quiet redis-server 2>/dev/null && item ok "Redis" "rodando" || item falha "Redis" "parado" "" "sudo systemctl restart redis-server"
+  fi
 elif [[ "$MODO" == "hospedagem" ]]; then
   crontab -l 2>/dev/null | grep -q 'artisan schedule:run' && item ok "Agendador" "no cron da conta" || item alerta "Agendador" "sem cron" "" "Painel › Trabalhos Cron: * * * * * cd ${ROOT} && php artisan schedule:run"
 fi

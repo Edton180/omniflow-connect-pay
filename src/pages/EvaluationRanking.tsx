@@ -37,7 +37,6 @@ export default function EvaluationRanking() {
 
     setLoading(true);
     try {
-      console.log('📊 Buscando avaliações para tenant:', tenantRole.tenant_id);
       
       // Buscar avaliações (incluindo as sem agente para contagem)
       const { data: evaluations, error } = await db
@@ -55,21 +54,16 @@ export default function EvaluationRanking() {
         throw error;
       }
 
-      console.log('📊 Avaliações carregadas:', evaluations?.length, evaluations);
 
       // Separar avaliações com e sem agente
       const evaluationsWithAgent = evaluations?.filter(e => e.agent_id) || [];
       const withoutAgent = evaluations?.filter(e => !e.agent_id).length || 0;
       setUnassignedCount(withoutAgent);
-      console.log('⚠️ Avaliações sem agente:', withoutAgent);
-      console.log('✅ Avaliações com agente:', evaluationsWithAgent.length);
 
       // Buscar perfis dos agentes (apenas avaliações COM agente)
       const agentIds = [...new Set(evaluationsWithAgent.map(e => e.agent_id).filter(Boolean))];
-      console.log('👥 Agent IDs encontrados:', agentIds);
       
       if (agentIds.length === 0) {
-        console.log('⚠️ Nenhum agente encontrado nas avaliações');
         setRankings([]);
         return;
       }
@@ -84,7 +78,6 @@ export default function EvaluationRanking() {
         throw profilesError;
       }
 
-      console.log('👥 Perfis carregados:', profiles);
 
       // Agrupar por agente (apenas avaliações com agente)
       const statsMap = new Map<string, AgentStats>();
@@ -140,7 +133,6 @@ export default function EvaluationRanking() {
       // Ordenar por média decrescente
       rankings.sort((a, b) => b.average_score - a.average_score);
       
-      console.log('📊 Rankings processados:', rankings);
       setRankings(rankings);
     } catch (error) {
       console.error('Error fetching rankings:', error);

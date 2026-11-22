@@ -63,6 +63,14 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
         Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
     });
 
+// ------------------------------------------------------------------ motor em Go (interno)
+// Assinadas com a chave derivada do APP_KEY (X-Engine-Signature); desligadas sem OMNIFLOW_ENGINE_ENABLED.
+Route::prefix('engine')->middleware(\App\Http\Middleware\VerifyEngineSignature::class)
+    ->controller(\App\Http\Controllers\Engine\EngineCampaignController::class)->group(function () {
+        Route::post('campaigns/active', 'active');
+        Route::post('campaigns/{id}/step', 'step')->whereUuid('id');
+    });
+
 // ------------------------------------------------------------------ sessão e dados
 // Grupo "web": cookie de sessão + CSRF. Visitantes só alcançam o que as regras
 // de acesso liberam como público (ex.: página inicial, planos).
@@ -101,6 +109,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+')->middleware(MaintenanceMode::class);
     Route::get('realtime', RealtimeController::class);
+    Route::get('realtime/token', \App\Http\Controllers\Api\RealtimeTokenController::class);
     Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
     Route::post('backups/upload', [\App\Http\Controllers\Admin\BackupController::class, 'upload']);
     Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);

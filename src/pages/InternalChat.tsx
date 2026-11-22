@@ -155,7 +155,6 @@ export default function InternalChat() {
   // Main initialization effect - depends on user being loaded
   useEffect(() => {
     if (!user?.id) {
-      console.log("Waiting for user authentication...");
       return;
     }
 
@@ -393,7 +392,6 @@ export default function InternalChat() {
 
   const loadUsers = async () => {
     if (!user?.id) {
-      console.log("No user found, cannot load users");
       setLoading(false);
       return;
     }
@@ -410,7 +408,6 @@ export default function InternalChat() {
       if (profileError) throw profileError;
 
       if (!profile?.tenant_id) {
-        console.log("User has no tenant_id");
         setLoading(false);
         return;
       }

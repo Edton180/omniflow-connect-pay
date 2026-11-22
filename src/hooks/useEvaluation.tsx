@@ -34,7 +34,6 @@ export function useEvaluation() {
       }
 
       if (!evalSettings || !evalSettings.enabled) {
-        console.log("⚠️ Sistema de avaliação desabilitado");
         return {
           success: false,
           message: "Sistema de avaliação não está habilitado",
@@ -69,12 +68,6 @@ export function useEvaluation() {
         throw new Error(`Identificador do contato não encontrado para o canal ${channel}`);
       }
 
-      console.log("📤 Enviando avaliação...", {
-        ticketId,
-        channel,
-        contactId,
-        contactIdentifier,
-      });
 
       // Enviar avaliação
       const { data: response, error: sendError } = await db.functions.invoke(
@@ -97,7 +90,6 @@ export function useEvaluation() {
         throw new Error(response.error);
       }
 
-      console.log("✅ Avaliação enviada com sucesso");
 
       toast({
         title: "Avaliação enviada ✓",

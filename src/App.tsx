@@ -204,7 +204,7 @@ const App = () => (
             <Route path="/internal-chat" element={<AuthGuard requireAuth><InternalChat /></AuthGuard>} />
             <Route path="/broadcast" element={<AuthGuard requireAuth><BroadcastMessages /></AuthGuard>} />
             <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />
-            <Route path="/api-tokens" element={<AuthGuard requireAuth><ApiTokens /></AuthGuard>} />
+            <Route path="/api-tokens" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ApiTokens /></AuthGuard>} />
             <Route path="/whatsapp-templates" element={<AuthGuard requireAuth><WhatsAppTemplates /></AuthGuard>} />
             <Route path="/whatsapp-costs" element={<AuthGuard requireAuth><WhatsAppCosts /></AuthGuard>} />
             <Route path="/whatsapp-flows" element={<AuthGuard requireAuth><WhatsAppFlows /></AuthGuard>} />
