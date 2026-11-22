@@ -79,7 +79,7 @@ const ATTENDANCE_FIELDS: { key: keyof ChatbotConfig; label: string; placeholder:
     key: "birthday_message",
     label: "Aniversário do contato",
     placeholder: "Feliz aniversário, {primeiro_nome}! 🎉 Que seu dia seja incrível.",
-    hint: "Enviada às 9h no dia do aniversário (campo Aniversário do contato), uma vez por ano. Marcas extras: {primeiro_nome}, {idade}. Quem pediu para sair da divulgação não recebe.",
+    hint: "Enviada a partir das 9h no dia do aniversário (campo Aniversário do contato), uma vez por ano. Marcas extras: {primeiro_nome}, {idade}. Quem pediu para sair da divulgação não recebe.",
   },
 ];
 

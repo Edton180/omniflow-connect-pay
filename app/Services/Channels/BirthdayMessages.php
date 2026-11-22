@@ -17,12 +17,16 @@ use Throwable;
 /**
  * Parabéns no aniversário do contato (Canais › Configurar › Atendimento › birthday_message).
  *
- * Roda uma vez por dia. Cada contato recebe no máximo uma mensagem por ano, pelo canal em que
- * já conversou com a empresa. Contatos que pediram para sair da divulgação não recebem.
+ * Roda de hora em hora durante o dia (9h às 20h): cada rodada continua de onde a anterior parou
+ * e tenta de novo os envios que falharam. Cada contato recebe no máximo uma mensagem por ano,
+ * pelo canal em que já conversou com a empresa. Contatos que pediram para sair da divulgação não recebem.
  * Marcas: {nome}, {primeiro_nome}, {idade}.
  */
 class BirthdayMessages
 {
+    /** Tentativas por ano quando o envio falha. */
+    public const MAX_ATTEMPTS = 3;
+
     public function __construct(private OutboundService $outbound) {}
 
     /** Envia os parabéns do dia. Devolve quantos foram enviados. */
@@ -46,26 +50,32 @@ class BirthdayMessages
                 ->where(fn ($q) => $q->whereNull('marketing_opt_out')->orWhere('marketing_opt_out', false))
                 ->whereNull('anonymized_at')
                 ->whereExists(fn ($q) => $q->from('tickets')->whereColumn('tickets.contact_id', 'contacts.id')->where('tickets.channel_id', $row->id))
-                ->limit($limit - $sent)
-                ->pluck('id');
+                ->orderBy('id')
+                ->pluck('id'); // sem limite aqui: quem já recebeu é pulado abaixo e o lote continua
             if ($contacts->isEmpty()) {
                 continue;
             }
             $db = Store::system();
             $channel = $db->find('channels', (string) $row->id);
             foreach ($contacts as $id) {
+                if ($sent >= $limit) {
+                    break;
+                }
                 $contact = $db->find('contacts', (string) $id);
                 if (! $contact) {
                     continue;
                 }
                 $meta = is_array($contact['metadata'] ?? null) ? $contact['metadata'] : (json_decode((string) ($contact['metadata'] ?? ''), true) ?: []);
-                if ((int) ($meta['birthday_sent_year'] ?? 0) === $year) {
+                if (! $this->due($meta, $year)) {
                     continue;
                 }
+                $attempts = (int) ($meta['birthday_year'] ?? 0) === $year ? (int) ($meta['birthday_attempts'] ?? 0) : 0;
                 // Marca antes de enviar: nunca sai duas vezes no mesmo ano, nem por outro canal
-                $db->update('contacts', $contact['id'], ['metadata' => array_merge($meta, ['birthday_sent_year' => $year])]);
+                $meta = array_merge($meta, ['birthday_year' => $year, 'birthday_attempts' => $attempts + 1, 'birthday_message_id' => null]);
+                $db->update('contacts', $contact['id'], ['metadata' => $meta]);
                 try {
-                    $this->outbound->send($channel, $contact, $this->fill($template, $contact, $year));
+                    $result = $this->outbound->send($channel, $contact, $this->fill($template, $contact, $year));
+                    $db->update('contacts', $contact['id'], ['metadata' => array_merge($meta, ['birthday_message_id' => $result['message']['id'] ?? null])]);
                     $sent++;
                 } catch (Throwable $e) {
                     Log::warning('Mensagem de aniversário falhou', ['contact_id' => $contact['id'], 'error' => $e->getMessage()]);
@@ -77,6 +87,24 @@ class BirthdayMessages
         }
 
         return $sent;
+    }
+
+    /**
+     * Ainda precisa mandar os parabéns deste ano? Sim quando não saiu nenhum, ou quando o envio
+     * anterior falhou (ex.: canal fora do ar), até MAX_ATTEMPTS tentativas.
+     */
+    private function due(array $meta, int $year): bool
+    {
+        if ((int) ($meta['birthday_year'] ?? 0) !== $year) {
+            return true;
+        }
+        if ((int) ($meta['birthday_attempts'] ?? 0) >= self::MAX_ATTEMPTS) {
+            return false;
+        }
+        $id = $meta['birthday_message_id'] ?? null;
+        $status = $id ? DB::table('messages')->where('id', $id)->value('status') : 'failed';
+
+        return $status === 'failed';
     }
 
     public function fill(string $template, array $contact, int $year): string

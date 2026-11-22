@@ -220,5 +220,26 @@ class AttendanceMessagesTest extends TestCase
         $all = DB::table('messages')->where('is_from_contact', false)->pluck('content')->all();
         $this->assertSame(1, count(array_keys($all, 'Feliz aniversário, Bruno! 30 anos!', true)));
         $this->assertCount(1, array_filter($all, fn ($m) => str_starts_with((string) $m, 'Feliz aniversário')));
+
+        // O envio falhou (canal fora do ar): a rodada seguinte tenta de novo, até o limite de tentativas
+        DB::table('messages')->where('content', 'Feliz aniversário, Bruno! 30 anos!')->update(['status' => 'failed']);
+        $this->artisan('contacts:birthdays')->assertSuccessful();
+        $this->assertSame(2, DB::table('messages')->where('content', 'Feliz aniversário, Bruno! 30 anos!')->count());
+    }
+
+    public function test_aniversarios_alem_do_limite_saem_na_rodada_seguinte(): void
+    {
+        $this->configure(['birthday_message' => 'Parabéns, {nome}!']);
+        $today = now()->setTimezone((string) config('app.business_timezone'))->subYears(25)->format('Y-m-d');
+        foreach (['Ana', 'Bia', 'Caio'] as $i => $name) {
+            $t = $this->inbound('wamid.'.$i, '551199999000'.$i, $name);
+            DB::table('contacts')->where('id', $t['contact_id'])->update(['birth_date' => $today]);
+        }
+
+        $this->artisan('contacts:birthdays', ['--limite' => 2])->assertSuccessful();
+        $this->artisan('contacts:birthdays', ['--limite' => 2])->assertSuccessful();
+
+        $sent = DB::table('messages')->where('content', 'like', 'Parabéns, %')->pluck('content')->sort()->values()->all();
+        $this->assertSame(['Parabéns, Ana!', 'Parabéns, Bia!', 'Parabéns, Caio!'], $sent);
     }
 }

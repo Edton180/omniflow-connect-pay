@@ -88,7 +88,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Resposta padrão** por canal quando o cliente escreve, o robô não entende e ainda não há atendente, com um texto
   próprio para quando ele manda só um arquivo; no máximo uma a cada 30 minutos por conversa.
 - **Parabéns no aniversário do contato**: novo campo Aniversário no cadastro do contato e mensagem por canal
-  (`contacts:birthdays`, às 9h no fuso da empresa), uma vez por ano, com `{primeiro_nome}` e `{idade}`. Quem pediu
+  (`contacts:birthdays`, de hora em hora das 9h às 20h no fuso da empresa, tentando de novo o que falhar), uma vez por ano, com `{primeiro_nome}` e `{idade}`. Quem pediu
   para sair da divulgação não recebe.
 - **Exigir etiqueta para encerrar** (por canal): o atendente só encerra a conversa com o contato etiquetado; o
   encerramento automático não é afetado.
