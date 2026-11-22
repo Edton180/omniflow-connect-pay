@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -29,6 +31,15 @@ const QueueKey = "omniflow:webhooks:queue"
 
 // MaxBody: mídias chegam por URL, o corpo é só JSON/form.
 const MaxBody = 10 << 20
+
+// MaxQueuedBody: corpos maiores vão direto ao Laravel (não ocupam a memória do Redis).
+const MaxQueuedBody = 1 << 20
+
+// Limites padrão (iguais ao throttle:webhooks do Laravel): por IP e por minuto, e itens na fila.
+const (
+	DefaultPerMinute = 1200
+	DefaultMaxQueue  = 20000
+)
 
 // Envelope é o que vai para a fila.
 type Envelope struct {
@@ -45,6 +56,7 @@ type Envelope struct {
 // Queue é o pedaço do Redis que o gateway usa (fácil de trocar nos testes).
 type Queue interface {
 	LPush(ctx context.Context, key string, value []byte) error
+	LLen(ctx context.Context, key string) (int64, error)
 }
 
 var (
@@ -79,14 +91,24 @@ type Gateway struct {
 	laravel *url.URL // ex.: http://omniflow (repasse direto)
 	proxy   *httputil.ReverseProxy
 
-	Received atomic.Int64
-	Queued   atomic.Int64
-	Proxied  atomic.Int64
-	Rejected atomic.Int64
+	// PerMinute: pedidos por IP por minuto (0 = sem limite). MaxQueue: itens na fila antes de
+	// repassar direto ao Laravel, que aplica o throttle:webhooks (0 = sem limite).
+	PerMinute int
+	MaxQueue  int64
+
+	mu      sync.Mutex
+	window  int64
+	counter map[string]int
+
+	Received  atomic.Int64
+	Queued    atomic.Int64
+	Proxied   atomic.Int64
+	Rejected  atomic.Int64
+	Throttled atomic.Int64
 }
 
 func New(q Queue, laravelURL string) *Gateway {
-	g := &Gateway{queue: q}
+	g := &Gateway{queue: q, PerMinute: DefaultPerMinute, MaxQueue: DefaultMaxQueue, counter: map[string]int{}}
 	if u, err := url.Parse(strings.TrimRight(laravelURL, "/")); err == nil && u.Host != "" {
 		g.laravel = u
 		g.proxy = &httputil.ReverseProxy{
@@ -107,6 +129,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ValidPath(path) {
 		g.Rejected.Add(1)
 		http.Error(w, `{"error":"webhook desconhecido"}`, http.StatusNotFound)
+		return
+	}
+	if !g.allow(clientIP(r)) {
+		g.Throttled.Add(1)
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, `{"error":"muitos pedidos"}`, http.StatusTooManyRequests)
 		return
 	}
 	if path == "n8n" && r.Header.Get("x-n8n-api-key") == "" {
@@ -144,9 +172,18 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := json.Marshal(env)
 
-	if g.queue != nil {
+	if g.queue != nil && len(body) <= MaxQueuedBody {
 		ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
-		err = g.queue.LPush(ctx, QueueKey, raw)
+		err = nil
+		if g.MaxQueue > 0 {
+			var n int64
+			if n, err = g.queue.LLen(ctx, QueueKey); err == nil && n >= g.MaxQueue {
+				err = errQueueFull
+			}
+		}
+		if err == nil {
+			err = g.queue.LPush(ctx, QueueKey, raw)
+		}
 		cancel()
 		if err == nil {
 			g.Queued.Add(1)
@@ -155,7 +192,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"status":"queued","id":"` + env.ID + `"}`))
 			return
 		}
-		slog.Warn("Redis indisponível, repassando o webhook direto ao Laravel", "erro", err)
+		slog.Warn("fila de webhooks indisponível, repassando direto ao Laravel", "erro", err)
 	}
 	r.Body = io.NopCloser(strings.NewReader(string(body)))
 	r.ContentLength = int64(len(body))
@@ -171,9 +208,30 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request) {
 	g.proxy.ServeHTTP(w, r)
 }
 
+var errQueueFull = errors.New("fila de webhooks cheia")
+
+// allow conta os pedidos do IP na janela do minuto atual.
+func (g *Gateway) allow(ip string) bool {
+	if g.PerMinute <= 0 {
+		return true
+	}
+	now := time.Now().Unix() / 60
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if now != g.window {
+		g.window = now
+		g.counter = map[string]int{}
+	}
+	g.counter[ip]++
+	return g.counter[ip] <= g.PerMinute
+}
+
+// clientIP: o motor fica atrás do Nginx/Apache do próprio servidor, que ACRESCENTA o IP real no fim
+// do X-Forwarded-For. O começo da lista vem do visitante e pode ser forjado, por isso vale o último.
 func clientIP(r *http.Request) string {
 	if f := r.Header.Get("X-Forwarded-For"); f != "" {
-		return strings.TrimSpace(strings.Split(f, ",")[0])
+		parts := strings.Split(f, ",")
+		return strings.TrimSpace(parts[len(parts)-1])
 	}
 	if ip := r.Header.Get("X-Real-IP"); ip != "" {
 		return ip

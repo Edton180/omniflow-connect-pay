@@ -175,4 +175,27 @@ class GoEngineBridgeTest extends TestCase
         $this->artisan('engine:webhooks --segundos=2 --max=1')->expectsOutputToContain('1 webhook(s) processado(s).')->assertSuccessful();
         $this->assertSame(0, (int) $redis->llen(GoEngineBridge::WEBHOOKS));
     }
+
+    public function test_webhook_com_falha_passageira_volta_para_a_fila_e_depois_vai_para_falhas(): void
+    {
+        $this->redisOrSkip();
+        $redis = GoEngineBridge::redis();
+        $redis->del(GoEngineBridge::WEBHOOKS, EngineWebhooks::FAILED);
+        // Rota que derruba o processamento: simula erro 500 no Laravel
+        \Illuminate\Support\Facades\Route::post('api/webhooks/n8n', fn () => abort(500));
+        $cmd = app(EngineWebhooks::class);
+        $kernel = app(Kernel::class);
+        $raw = json_encode(['path' => 'n8n', 'method' => 'POST', 'headers' => ['Content-Type' => ['application/json']], 'body' => base64_encode('{}')]);
+
+        $this->assertSame(500, $cmd->process($kernel, $raw));
+        $this->assertSame(1, (int) $redis->llen(GoEngineBridge::WEBHOOKS));
+        $again = json_decode($redis->rpop(GoEngineBridge::WEBHOOKS), true);
+        $this->assertSame(1, $again['attempts']);
+
+        $again['attempts'] = EngineWebhooks::MAX_ATTEMPTS - 1;
+        $cmd->process($kernel, json_encode($again));
+        $this->assertSame(0, (int) $redis->llen(GoEngineBridge::WEBHOOKS));
+        $this->assertSame(1, (int) $redis->llen(EngineWebhooks::FAILED));
+        $redis->del(EngineWebhooks::FAILED);
+    }
 }

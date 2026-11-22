@@ -29,6 +29,15 @@ func (m *memQueue) LPush(_ context.Context, _ string, v []byte) error {
 	return nil
 }
 
+func (m *memQueue) LLen(_ context.Context, _ string) (int64, error) {
+	if m.fail {
+		return 0, errors.New("redis fora")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return int64(len(m.items)), nil
+}
+
 const ch = "/go-webhooks/whatsapp-bob/0b9f6d2e-5c3a-4f1e-9a7b-1234567890ab/abcdefghijklmnop1234"
 
 func TestQueuesValidWebhook(t *testing.T) {
@@ -118,5 +127,47 @@ func BenchmarkWebhook(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		rec := httptest.NewRecorder()
 		g.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, ch, strings.NewReader(body)))
+	}
+}
+
+func TestThrottlesPerIP(t *testing.T) {
+	q := &memQueue{}
+	g := New(q, "")
+	g.PerMinute = 2
+	codes := []int{}
+	for i := 0; i < 3; i++ {
+		req := httptest.NewRequest(http.MethodPost, ch, strings.NewReader(`{}`))
+		// O primeiro IP da lista é forjável: vale o último, acrescentado pelo proxy do servidor
+		req.Header.Set("X-Forwarded-For", "10.0.0."+string(rune('1'+i))+", 203.0.113.7")
+		rec := httptest.NewRecorder()
+		g.ServeHTTP(rec, req)
+		codes = append(codes, rec.Code)
+	}
+	if codes[0] != 200 || codes[1] != 200 || codes[2] != http.StatusTooManyRequests {
+		t.Fatalf("esperava 200, 200, 429; veio %v", codes)
+	}
+	if len(q.items) != 2 {
+		t.Fatalf("esperava 2 na fila, veio %d", len(q.items))
+	}
+}
+
+func TestFullQueueGoesStraightToLaravel(t *testing.T) {
+	var hits int
+	laravel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if r.URL.Path != "/api/webhooks/whatsapp-bob/0b9f6d2e-5c3a-4f1e-9a7b-1234567890ab/abcdefghijklmnop1234" {
+			t.Errorf("caminho repassado errado: %s", r.URL.Path)
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer laravel.Close()
+	q := &memQueue{items: [][]byte{[]byte("a"), []byte("b")}}
+	g := New(q, laravel.URL)
+	g.MaxQueue = 2
+	req := httptest.NewRequest(http.MethodPost, ch, strings.NewReader(`{}`))
+	rec := httptest.NewRecorder()
+	g.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted || hits != 1 || len(q.items) != 2 {
+		t.Fatalf("fila cheia deveria repassar: code=%d hits=%d fila=%d", rec.Code, hits, len(q.items))
 	}
 }

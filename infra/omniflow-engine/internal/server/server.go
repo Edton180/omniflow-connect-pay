@@ -36,6 +36,10 @@ func (q redisQueue) LPush(ctx context.Context, key string, v []byte) error {
 	return q.r.LPush(ctx, key, v).Err()
 }
 
+func (q redisQueue) LLen(ctx context.Context, key string) (int64, error) {
+	return q.r.LLen(ctx, key).Result()
+}
+
 type Server struct {
 	cfg       config.Config
 	key       []byte
