@@ -541,7 +541,7 @@ class UpdateService
             Cache::forget($key);
         }
 
-        return Cache::remember($key, 1800, fn () => $this->release("https://api.github.com/repos/{$repo}/releases/latest"));
+        return Cache::remember($key, 1800, fn () => $this->release("https://api.github.com/repos/{$repo}/releases/latest", $repo, null));
     }
 
     /** Release fixa com o pacote do último código (montada a cada push na main). */
@@ -552,17 +552,32 @@ class UpdateService
             return null;
         }
 
-        return $this->release("https://api.github.com/repos/{$repo}/releases/tags/".rawurlencode((string) config('omniflow.update_package_tag', 'codigo-atual')));
+        $tag = (string) config('omniflow.update_package_tag', 'codigo-atual');
+
+        return $this->release("https://api.github.com/repos/{$repo}/releases/tags/".rawurlencode($tag), $repo, $tag);
     }
 
-    private function release(string $url): ?array
+    /** $tag null = última versão publicada. */
+    private function release(string $url, string $repo, ?string $tag): ?array
     {
-        $res = $this->github()->get($url);
-        if ($res->status() === 404) {
+        try {
+            $res = $this->github()->get($url);
+        } catch (Throwable) {
+            $res = null;
+        }
+        if ($res && $res->status() === 404 && ! config('omniflow.update_token')) {
             return null;
         }
-        if (! $res->successful()) {
-            throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar o pacote.');
+        if (! $res || ! $res->successful()) {
+            // API no limite (403) ou fora: repositório público baixa pelo link direto da release, sem a API
+            $direct = $this->directRelease($repo, $tag);
+            if ($direct !== false) {
+                return $direct;
+            }
+            if ($res && $res->status() === 404) {
+                return null;
+            }
+            throw new RuntimeException($this->githubError($res, $repo));
         }
         $r = $res->json();
         $asset = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset'));
@@ -578,6 +593,41 @@ class UpdateService
             'url' => $r['html_url'] ?? null,
             'asset' => $asset ? ['api_url' => $asset['url'], 'download_url' => $asset['browser_download_url'], 'size' => $asset['size']] : null,
             'sha256_asset' => $sum ? ['api_url' => $sum['url'], 'download_url' => $sum['browser_download_url']] : null,
+        ];
+    }
+
+    /**
+     * Pacote pelo link público da release (github.com/DONO/REPO/releases/download/TAG/ARQUIVO), sem a API.
+     * false = não deu para ver (privado ou sem internet); null = a release não tem o pacote.
+     *
+     * @return array<string,mixed>|null|false
+     */
+    private function directRelease(string $repo, ?string $tag): array|null|false
+    {
+        $name = (string) config('omniflow.update_asset');
+        $base = $tag === null ? "https://github.com/{$repo}/releases/latest/download" : "https://github.com/{$repo}/releases/download/".rawurlencode($tag);
+        try {
+            $head = Http::withHeaders(['User-Agent' => 'OmniFlow-Updater'])->timeout(20)->head("{$base}/{$name}");
+        } catch (Throwable) {
+            return false;
+        }
+        if ($head->status() === 404) {
+            return $this->gitHead($repo, (string) config('omniflow.update_branch', 'main')) !== null ? null : false;
+        }
+        if (! $head->successful()) {
+            return false;
+        }
+
+        return [
+            'version' => $tag ?? 'latest',
+            'commit' => null,
+            'name' => $tag ?? 'latest',
+            'notes' => '',
+            'published_at' => null,
+            'url' => "https://github.com/{$repo}/releases",
+            'asset' => ['api_url' => "{$base}/{$name}", 'download_url' => "{$base}/{$name}", 'size' => null],
+            'sha256_asset' => ['api_url' => "{$base}/{$name}.sha256", 'download_url' => "{$base}/{$name}.sha256"],
+            'direct' => true,
         ];
     }
 
@@ -611,7 +661,7 @@ class UpdateService
             throw new RuntimeException('Ainda não há pacote '.config('omniflow.update_asset').' publicado no GitHub (aba Actions › "Pacote para instalação").');
         }
         $file = $this->dir().'/omniflow-'.$r['version'].'.zip';
-        $private = (bool) config('omniflow.update_token');
+        $private = (bool) config('omniflow.update_token') && empty($r['direct']); // link direto: público, sem token
         $res = $private
             ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->withOptions(['sink' => $file])->timeout(900)->get($r['asset']['api_url'])
             : Http::withOptions(['sink' => $file])->timeout(900)->get($r['asset']['download_url']);
@@ -624,7 +674,9 @@ class UpdateService
                 ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->get($r['sha256_asset']['api_url'])
                 : Http::timeout(30)->get($r['sha256_asset']['download_url']);
             $expected = strtolower(substr(trim((string) $sumRes->body()), 0, 64));
-            if (! hash_equals($expected, hash_file('sha256', $file))) {
+            // Pelo link direto não dá para saber antes se a release tem o .sha256: só confere quando ele existe
+            $skip = ! empty($r['direct']) && $sumRes->status() === 404;
+            if (! $skip && ! hash_equals($expected, hash_file('sha256', $file))) {
                 @unlink($file);
                 throw new RuntimeException('O pacote baixado não confere com o SHA-256 publicado. Nada foi alterado.');
             }

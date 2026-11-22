@@ -182,4 +182,25 @@ class UpdateByCommitTest extends TestCase
         $this->assertNull($s['error']);
         $this->assertSame($this->new, $s['latest']['sha']);
     }
+
+    public function test_baixa_o_pacote_pelo_link_direto_quando_a_api_esta_no_limite(): void
+    {
+        $zip = str_repeat('Z', 2048);
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0']),
+            'github.com/dono/repo/releases/download/codigo-atual/omniflow.zip.sha256' => Http::response(hash('sha256', $zip)."  omniflow.zip\n"),
+            'github.com/dono/repo/releases/download/codigo-atual/omniflow.zip' => Http::response($zip),
+            'github.com/dono/repo.git/info/refs*' => Http::response("003f{$this->new} refs/heads/main\n0000"),
+            'raw.githubusercontent.com/*' => Http::response('', 404),
+            '*' => Http::response('', 404),
+        ]);
+        config(['omniflow.update_asset' => 'omniflow.zip', 'omniflow.update_package_tag' => 'codigo-atual']);
+        $this->updates->target = $this->root;
+
+        $r = $this->updates->download();
+
+        $this->assertFileExists($r['file']);
+        $this->assertSame($zip, file_get_contents($r['file']));
+        @unlink($r['file']);
+    }
 }
