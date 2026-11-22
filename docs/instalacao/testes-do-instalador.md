@@ -11,7 +11,7 @@ mentira para provocar cada falha). Os cenários de instalação completa rodam n
 | 4 | `.env` como pasta | `env-pasta` (2 testes) + CI: recuperação da pasta |
 | 5 | `.env` ausente | `env-ausente`, `env-link` |
 | 6 | `.env` sem permissão | `env-permissao` (como usuário sem acesso) |
-| 7 | Volume PostgreSQL existente | `banco-senha` + teste manual com volume real (relatório técnico) |
+| 7 | Volume PostgreSQL existente | `banco-senha` (Evolution Go e API WhatsApp BOB) + teste manual com volume real (relatório técnico) |
 | 8 | Senha divergente | `banco-senha`, `banco-fora` |
 | 9 | Porta ocupada | `porta` |
 | 10 | Docker ausente | `docker: Docker ausente` |
@@ -24,6 +24,9 @@ mentira para provocar cada falha). Os cenários de instalação completa rodam n
 | 17 | Desinstalação mantendo dados | `desinstalar: simulação` + CI: nível 1 e reinstala com os mesmos dados |
 | 18 | Desinstalação completa autorizada | `desinstalar: apagar dados exige confirmação` + teste manual (relatório) |
 | 19 | Atualização mantendo configuração | CI: compara `APP_KEY` e `DB_PASSWORD` antes e depois do `--atualizar` |
-| 20 | Pasta que não é Git | `atualizar` (3 testes: pasta fantasma, pasta errada, Git x pacote) |
+| 20 | Pasta que não é Git | `atualizar` (4 testes: pasta fantasma, pasta errada, Git x pacote e isolamento da instalação real) |
+
+Os testes nunca enxergam a instalação real da máquina (`/opt/omniflow` e o cron ficam desviados), então podem rodar
+num servidor em produção sem tocar nele.
 
 Também: `seguranca` (registro e relatório sem segredos) e `compose` (nenhuma montagem de arquivo cria pasta).
