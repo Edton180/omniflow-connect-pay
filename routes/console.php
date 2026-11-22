@@ -55,6 +55,8 @@ Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
 
 // Atendimento: encerra as conversas paradas (Canais › Configurar › Atendimento)
 Schedule::command('tickets:auto-close')->everyFiveMinutes()->withoutOverlapping(10);
+// Parabéns no aniversário do contato: de hora em hora das 9h às 20h no fuso da empresa (continua o lote e tenta de novo o que falhou)
+Schedule::command('contacts:birthdays')->hourly()->between('9:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(60);
 
 // Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
 Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);

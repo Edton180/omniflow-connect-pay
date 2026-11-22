@@ -151,6 +151,9 @@ class InboundMessageService
                 }
                 // Posição na fila de espera (Canais › Configurar › Atendimento)
                 app(AttendanceMessages::class)->onTicketOpened($ticket);
+            } elseif (! $handled) {
+                // Ninguém respondeu (sem robô que entenda e sem atendente): resposta padrão
+                app(AttendanceMessages::class)->defaultReply($ticket, $in->text === '' && $in->mediaUrl !== null);
             }
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);

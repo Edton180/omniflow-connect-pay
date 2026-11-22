@@ -864,6 +864,7 @@ return [
             'marketing_opt_out' => 'bool',
             'opt_out_at' => 'datetime',
             'anonymized_at' => 'datetime',
+            'birth_date' => 'date',
         ],
         'uuid_pk' => true,
         'fks' => [
