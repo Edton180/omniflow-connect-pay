@@ -40,3 +40,57 @@ e continua por lá. Se não houver nenhuma, ele para e **não baixa nada**.
   para recuperar e onde está o backup.
 - Falha **antes** de trocar o código (ex.: sem backup): "atualização não iniciada"; nada mudou.
 - Em todos os casos: `bash instalar.sh --diagnostico` mostra a causa. Veja [recuperação](recuperacao.md).
+
+## "Não foi possível consultar o GitHub" ou "O repositório é privado" com o repositório público
+
+Até a 12.17 o painel e o instalador perguntavam ao GitHub pela **API** (`api.github.com`). Sem token, a API
+aceita só **60 consultas por hora** por endereço de internet. Cada clique em **Procurar atualização** gasta
+umas 8 (sistema, Evolution Go e API WhatsApp BOB), então em poucos cliques o GitHub passava a responder
+`HTTP 403`. O painel mostrava "GitHub respondeu HTTP 403" e o instalador entendia esse 403 como
+"repositório privado", mesmo com o repositório público.
+
+Agora o painel, o `instalar.sh` e o `scripts/whatsapp-bob.sh` leem o commit mais novo pelo mesmo endereço
+que o `git fetch` usa (`github.com/DONO/REPO.git`), que não tem esse limite. A API fica só para os detalhes
+(mensagem do commit e lista de mudanças). Se ela estiver no limite, a atualização segue sem esses detalhes.
+
+O instalador também passou a separar os casos:
+
+| Mensagem | O que fazer |
+|---|---|
+| "Não consegui falar com o GitHub" | Internet ou DNS da máquina. |
+| "O repositório está privado (o GitHub respondeu 401 sem token)" | Deixe o repositório público ou use um token ([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)). |
+| "O GitHub recusou o token salvo, mas o repositório é público" | Só um aviso: segue sem token. Troque ou apague `OMNIFLOW_UPDATE_TOKEN` no `.env`. |
+
+### Atualizar com o repositório privado (sem deixá-lo público)
+
+Crie um token de leitura com acesso a **omniflow-connect-pay** e **API-Whatsapp-BOB-** (Contents:
+Read-only) e grave no `.env` do OmniFlow. O painel, o instalador e a atualização da BOB passam a usá-lo:
+
+```bash
+cd ~/omniflow            # ou /opt/omniflow na VPS
+sudo sed -i '/^OMNIFLOW_UPDATE_TOKEN=/d' .env
+read -rsp "Cole o token do GitHub e aperte Enter: " T; echo; echo "OMNIFLOW_UPDATE_TOKEN=$T" | sudo tee -a .env >/dev/null; unset T
+docker compose up -d --force-recreate omniflow worker scheduler   # o painel relê o .env (só Docker)
+```
+
+Ou passe o token só para uma vez: `sudo bash instalar.sh --atualizar --token SEU_TOKEN_AQUI`.
+
+### Comandos manuais (sem o painel)
+
+```bash
+cd ~/omniflow                                   # pasta da instalação (VPS: /opt/omniflow)
+sudo bash instalar.sh --atualizar               # OmniFlow: backup, código novo, migrações e reinício
+sudo bash scripts/whatsapp-bob.sh atualizar     # API WhatsApp BOB: código mais novo (volta sozinha se falhar)
+sudo bash scripts/whatsapp-bob.sh versao        # BOB: commit instalado e o mais novo do repositório
+```
+
+Conferir se esta máquina enxerga o repositório (deve mostrar um código e `refs/heads/main`):
+
+```bash
+git ls-remote https://github.com/Edton180/omniflow-connect-pay.git refs/heads/main
+git ls-remote https://github.com/Edton180/API-Whatsapp-BOB-.git refs/heads/main
+```
+
+Se ele pedir usuário e senha, o repositório está privado para quem não tem token. `git pull` sozinho
+**não** basta no Docker: ele troca os arquivos mas não monta a imagem nem roda as migrações. Use sempre o
+`instalar.sh --atualizar`.

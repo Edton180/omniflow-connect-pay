@@ -37,8 +37,25 @@ bob_url()       { printf 'http://127.0.0.1:%s' "$(bob_port)"; }
 bob_git()       { local g; g="$(env_get "$BOB_ENV" WHATSAPP_BOB_GIT)"; printf '%s' "${g:-https://github.com/Edton180/API-Whatsapp-BOB-.git}"; }
 bob_branch()    { local b; b="$(env_get "$BOB_ENV" WHATSAPP_BOB_BRANCH)"; printf '%s' "${b:-main}"; }
 
-# Commit mais novo do ramo do repositório da BOB (sem baixar o código)
-bob_head() { git ls-remote "$(bob_git)" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
+# Repositório da BOB privado: usa o mesmo token de leitura do OmniFlow (OMNIFLOW_UPDATE_TOKEN no .env),
+# só na linha de comando (não fica gravado em nenhum arquivo). Público: não precisa de token.
+bob_token()   { env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN; }
+bob_git_token() { local g t; g="$(bob_git)"; t="$(bob_token)"; [[ -n "$t" && "$g" == https://* ]] && printf '%s' "${g/https:\/\//https://x-access-token:${t}@}"; }
+bob_ls_remote() { GIT_TERMINAL_PROMPT=0 git ls-remote "$1" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
+bob_publico() { [[ -n "$(bob_ls_remote "$(bob_git)")" ]]; }
+
+# Commit mais novo do ramo do repositório da BOB (sem baixar o código; sem token e, se privado, com o token)
+bob_head() {
+  local sha auth; sha="$(bob_ls_remote "$(bob_git)")"
+  if [[ -z "$sha" ]]; then auth="$(bob_git_token)"; [[ -z "$auth" ]] || sha="$(bob_ls_remote "$auth")"; fi
+  printf '%s' "$sha"
+}
+bob_sem_acesso() { # explica por que não deu para ler o repositório
+  if [[ -z "$(bob_token)" ]]; then
+    fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor. Se ele estiver privado, deixe-o público ou coloque um token de leitura em OMNIFLOW_UPDATE_TOKEN no .env do OmniFlow."
+  fi
+  fail "Não consegui ler o repositório $(bob_git) nem com o token OMNIFLOW_UPDATE_TOKEN do .env (vencido ou sem acesso à BOB?). Confira a internet do servidor."
+}
 
 bob_health() {
   local timeout="${1:-300}" start; start="$(date +%s)"
@@ -99,7 +116,19 @@ build_and_up() {
   env_set "$BOB_ENV" WHATSAPP_BOB_COMMIT "$sha"
   env_set "$BOB_ENV" WHATSAPP_BOB_TAG "${sha:0:12}"
   info "Compilando a API WhatsApp BOB (${sha:0:7}); só o que mudou é recompilado"
-  DOCKER_BUILDKIT=1 bob_compose build whatsapp-bob
+  if bob_publico; then
+    DOCKER_BUILDKIT=1 bob_compose build whatsapp-bob || return 1
+  else
+    # Privado: baixa o commit com o token numa pasta temporária e compila dela (mesma imagem e argumentos)
+    local tmp rc=0; tmp="$(mktemp -d)"
+    if ! ( cd "$tmp" && git init -q && GIT_TERMINAL_PROMPT=0 git fetch -q --depth 1 "$(bob_git_token)" "$sha" && git checkout -q FETCH_HEAD ); then
+      rm -rf "$tmp"; warn "Não deu para baixar o código da BOB com o token do .env."; return 1
+    fi
+    DOCKER_BUILDKIT=1 docker build -t "omniflow/whatsapp-bob:${sha:0:12}" \
+      --build-arg "VERSION=$(env_get "$BOB_ENV" WHATSAPP_BOB_VERSION)" --build-arg "COMMIT=${sha}" "$tmp" || rc=1
+    rm -rf "$tmp"
+    [[ "$rc" == 0 ]] || return 1
+  fi
   remove_old_postgres
   bob_subir
 }
@@ -186,7 +215,7 @@ cmd_instalar() {
   need_docker
   prepare_env
   local sha; sha="$(bob_head)"
-  [[ -n "$sha" ]] || fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor."
+  [[ -n "$sha" ]] || bob_sem_acesso
   build_and_up "$sha" || fail "A API WhatsApp BOB não subiu (veja acima). Os dados existentes foram preservados."
   bob_health 300 || fail "A API WhatsApp BOB não respondeu em $(bob_url)/server/ok. Veja: bash scripts/whatsapp-bob.sh logs"
   ok "API WhatsApp BOB no ar em $(bob_url) (commit ${sha:0:7})"
@@ -222,7 +251,7 @@ cmd_atualizar() {
   local atual novo tag_atual
   atual="$(env_get "$BOB_ENV" WHATSAPP_BOB_COMMIT)"
   novo="$(bob_head)"
-  [[ -n "$novo" ]] || fail "Não consegui ler o repositório $(bob_git)."
+  [[ -n "$novo" ]] || bob_sem_acesso
   if [[ "$novo" == "$atual" ]]; then
     ok "nada-novo: a API WhatsApp BOB já está no commit mais novo (${novo:0:7})"
     return 0

@@ -208,12 +208,30 @@ class UpdateService
         }
 
         return Cache::remember($key, 300, function () use ($repo, $branch) {
-            $res = $this->github()->get("https://api.github.com/repos/{$repo}/commits/".rawurlencode($branch));
-            if ($res->status() === 404 || $res->status() === 401) {
-                throw new RuntimeException('O GitHub não mostrou o repositório '.$repo.' (privado? confira o token OMNIFLOW_UPDATE_TOKEN no .env).');
+            try {
+                $res = $this->github()->get("https://api.github.com/repos/{$repo}/commits/".rawurlencode($branch));
+            } catch (Throwable) {
+                $res = null;
             }
-            if (! $res->successful()) {
-                throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar o código mais novo.');
+            if (! $res || ! $res->successful()) {
+                // A API do GitHub falhou (limite de 60 consultas por hora sem token, token vencido ou rede).
+                // O mesmo endereço que o "git fetch" usa não tem esse limite: lê o commit do ramo por ele.
+                $sha = $this->gitHead($repo, $branch);
+                if ($sha === null) {
+                    throw new RuntimeException($this->githubError($res, $repo));
+                }
+
+                return [
+                    'sha' => $sha,
+                    'short' => substr($sha, 0, 7),
+                    'message' => '',
+                    'notes' => '',
+                    'date' => null,
+                    'published_at' => null,
+                    'author' => null,
+                    'url' => "https://github.com/{$repo}/commit/{$sha}",
+                    'version' => $this->rawVersion($repo, $sha),
+                ];
             }
             $c = $res->json();
             $sha = (string) ($c['sha'] ?? '');
@@ -229,6 +247,7 @@ class UpdateService
                 }
             } catch (Throwable) {
             }
+            $version ??= $this->rawVersion($repo, $sha);
 
             return [
                 'sha' => $sha,
@@ -242,6 +261,70 @@ class UpdateService
                 'version' => $version,
             ];
         });
+    }
+
+    /**
+     * Commit mais novo do ramo pelo endereço do git (github.com/DONO/REPO.git/info/refs, o mesmo do
+     * "git fetch"). Não gasta o limite da API do GitHub. Tenta com o token (repositório privado) e sem
+     * ele (repositório público, ou token vencido guardado no .env).
+     */
+    public function gitHead(string $repo, string $branch): ?string
+    {
+        $token = (string) config('omniflow.update_token');
+        foreach (array_unique([$token, '']) as $t) {
+            try {
+                $h = Http::withHeaders(['User-Agent' => 'git/2.43.0 (OmniFlow-Updater)'])->timeout(20);
+                if ($t !== '') {
+                    $h = $h->withBasicAuth('x-access-token', $t);
+                }
+                $res = $h->get("https://github.com/{$repo}.git/info/refs", ['service' => 'git-upload-pack']);
+                if ($res->successful()
+                    && preg_match('/([0-9a-f]{40}) refs\/heads\/'.preg_quote($branch, '/').'[\x00\n]/', (string) $res->body(), $m)) {
+                    return $m[1];
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        return null;
+    }
+
+    /** Versão (config/app.php) de um commit, lida pelo raw.githubusercontent.com (sem a API). */
+    private function rawVersion(string $repo, string $sha): ?string
+    {
+        try {
+            $h = Http::withHeaders(['User-Agent' => 'OmniFlow-Updater'])->timeout(15);
+            if ($token = (string) config('omniflow.update_token')) {
+                $h = $h->withToken($token, 'token');
+            }
+            $raw = $h->get("https://raw.githubusercontent.com/{$repo}/{$sha}/config/app.php");
+            if ($raw->successful() && preg_match("/'version'\s*=>\s*'([^']+)'/", (string) $raw->body(), $m)) {
+                return $m[1];
+            }
+        } catch (Throwable) {
+        }
+
+        return null;
+    }
+
+    /** Explica por que o GitHub não respondeu, em vez de só mostrar o código HTTP. */
+    private function githubError($res, string $repo): string
+    {
+        if (! $res) {
+            return 'Sem resposta do GitHub (internet do servidor ou DNS). Confira a conexão e tente de novo.';
+        }
+        $status = $res->status();
+        if (($status === 403 || $status === 429) && ($res->header('X-RateLimit-Remaining') === '0' || str_contains(strtolower((string) $res->body()), 'rate limit'))) {
+            return 'O GitHub limitou as consultas deste servidor (60 por hora sem token) e o repositório '.$repo
+                .' não respondeu pelo git. Se ele for privado, coloque um token de leitura em OMNIFLOW_UPDATE_TOKEN no .env.';
+        }
+        if ($status === 401 || $status === 403 || $status === 404) {
+            return (config('omniflow.update_token') ? 'O GitHub recusou o token OMNIFLOW_UPDATE_TOKEN do .env (vencido ou sem acesso a '.$repo.')'
+                : 'O repositório '.$repo.' está privado e o .env não tem token (OMNIFLOW_UPDATE_TOKEN)')
+                .'. Deixe o repositório público ou crie um token de leitura (docs/instalacao/antes-de-comecar.md, seção "Token do GitHub").';
+        }
+
+        return 'GitHub respondeu HTTP '.$status.' ao consultar o código mais novo.';
     }
 
     /** O que mudou entre o commit instalado e o mais novo (até 30 commits). */
@@ -373,8 +456,16 @@ class UpdateService
         }
         $latest = preg_match('#^[\w.-]+/[\w.-]+$#', $repo) ? Cache::remember($key, 600, function () use ($repo, $branch) {
             try {
-                $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
-                    ->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
+                // Com o token do .env (vale para a BOB se ele tiver acesso a ela) e, se a API falhar,
+                // pelo endereço do git, que não tem o limite de 60 consultas por hora.
+                $r = $this->github()->timeout(15)->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
+                if (! $r->successful() && config('omniflow.update_token')) {
+                    $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
+                        ->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
+                }
+                if (! $r->successful() && ($sha = $this->gitHead($repo, $branch))) {
+                    return ['sha' => $sha, 'short' => substr($sha, 0, 7), 'message' => '', 'date' => null, 'url' => "https://github.com/{$repo}/commit/{$sha}"];
+                }
                 if ($r->successful()) {
                     $c = $r->json();
 
@@ -450,7 +541,7 @@ class UpdateService
             Cache::forget($key);
         }
 
-        return Cache::remember($key, 1800, fn () => $this->release("https://api.github.com/repos/{$repo}/releases/latest"));
+        return Cache::remember($key, 1800, fn () => $this->release("https://api.github.com/repos/{$repo}/releases/latest", $repo, null));
     }
 
     /** Release fixa com o pacote do último código (montada a cada push na main). */
@@ -461,17 +552,32 @@ class UpdateService
             return null;
         }
 
-        return $this->release("https://api.github.com/repos/{$repo}/releases/tags/".rawurlencode((string) config('omniflow.update_package_tag', 'codigo-atual')));
+        $tag = (string) config('omniflow.update_package_tag', 'codigo-atual');
+
+        return $this->release("https://api.github.com/repos/{$repo}/releases/tags/".rawurlencode($tag), $repo, $tag);
     }
 
-    private function release(string $url): ?array
+    /** $tag null = última versão publicada. */
+    private function release(string $url, string $repo, ?string $tag): ?array
     {
-        $res = $this->github()->get($url);
-        if ($res->status() === 404) {
+        try {
+            $res = $this->github()->get($url);
+        } catch (Throwable) {
+            $res = null;
+        }
+        if ($res && $res->status() === 404 && ! config('omniflow.update_token')) {
             return null;
         }
-        if (! $res->successful()) {
-            throw new RuntimeException('GitHub respondeu HTTP '.$res->status().' ao consultar o pacote.');
+        if (! $res || ! $res->successful()) {
+            // API no limite (403) ou fora: repositório público baixa pelo link direto da release, sem a API
+            $direct = $this->directRelease($repo, $tag);
+            if ($direct !== false) {
+                return $direct;
+            }
+            if ($res && $res->status() === 404) {
+                return null;
+            }
+            throw new RuntimeException($this->githubError($res, $repo));
         }
         $r = $res->json();
         $asset = collect($r['assets'] ?? [])->firstWhere('name', config('omniflow.update_asset'));
@@ -487,6 +593,41 @@ class UpdateService
             'url' => $r['html_url'] ?? null,
             'asset' => $asset ? ['api_url' => $asset['url'], 'download_url' => $asset['browser_download_url'], 'size' => $asset['size']] : null,
             'sha256_asset' => $sum ? ['api_url' => $sum['url'], 'download_url' => $sum['browser_download_url']] : null,
+        ];
+    }
+
+    /**
+     * Pacote pelo link público da release (github.com/DONO/REPO/releases/download/TAG/ARQUIVO), sem a API.
+     * false = não deu para ver (privado ou sem internet); null = a release não tem o pacote.
+     *
+     * @return array<string,mixed>|null|false
+     */
+    private function directRelease(string $repo, ?string $tag): array|null|false
+    {
+        $name = (string) config('omniflow.update_asset');
+        $base = $tag === null ? "https://github.com/{$repo}/releases/latest/download" : "https://github.com/{$repo}/releases/download/".rawurlencode($tag);
+        try {
+            $head = Http::withHeaders(['User-Agent' => 'OmniFlow-Updater'])->timeout(20)->head("{$base}/{$name}");
+        } catch (Throwable) {
+            return false;
+        }
+        if ($head->status() === 404) {
+            return $this->gitHead($repo, (string) config('omniflow.update_branch', 'main')) !== null ? null : false;
+        }
+        if (! $head->successful()) {
+            return false;
+        }
+
+        return [
+            'version' => $tag ?? 'latest',
+            'commit' => null,
+            'name' => $tag ?? 'latest',
+            'notes' => '',
+            'published_at' => null,
+            'url' => "https://github.com/{$repo}/releases",
+            'asset' => ['api_url' => "{$base}/{$name}", 'download_url' => "{$base}/{$name}", 'size' => null],
+            'sha256_asset' => ['api_url' => "{$base}/{$name}.sha256", 'download_url' => "{$base}/{$name}.sha256"],
+            'direct' => true,
         ];
     }
 
@@ -520,7 +661,7 @@ class UpdateService
             throw new RuntimeException('Ainda não há pacote '.config('omniflow.update_asset').' publicado no GitHub (aba Actions › "Pacote para instalação").');
         }
         $file = $this->dir().'/omniflow-'.$r['version'].'.zip';
-        $private = (bool) config('omniflow.update_token');
+        $private = (bool) config('omniflow.update_token') && empty($r['direct']); // link direto: público, sem token
         $res = $private
             ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->withOptions(['sink' => $file])->timeout(900)->get($r['asset']['api_url'])
             : Http::withOptions(['sink' => $file])->timeout(900)->get($r['asset']['download_url']);
@@ -533,7 +674,9 @@ class UpdateService
                 ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->get($r['sha256_asset']['api_url'])
                 : Http::timeout(30)->get($r['sha256_asset']['download_url']);
             $expected = strtolower(substr(trim((string) $sumRes->body()), 0, 64));
-            if (! hash_equals($expected, hash_file('sha256', $file))) {
+            // Pelo link direto não dá para saber antes se a release tem o .sha256: só confere quando ele existe
+            $skip = ! empty($r['direct']) && $sumRes->status() === 404;
+            if (! $skip && ! hash_equals($expected, hash_file('sha256', $file))) {
                 @unlink($file);
                 throw new RuntimeException('O pacote baixado não confere com o SHA-256 publicado. Nada foi alterado.');
             }

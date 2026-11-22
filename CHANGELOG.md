@@ -49,6 +49,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   do mês, dois Flows com respostas e um agente de IA (tudo fictício, sem falar com a Meta).
 
 ### Corrigido
+- **Atualização pelo painel e pelo `instalar.sh --atualizar` com o repositório público**: o painel
+  mostrava "GitHub respondeu HTTP 403" e o instalador dizia "O repositório é privado" mesmo com o
+  repositório público. Era o limite da API do GitHub (60 consultas por hora sem token). Agora o commit
+  mais novo é lido pelo endereço do `git fetch`, sem esse limite, e a API fica só para os detalhes. O
+  instalador separa "sem internet", "repositório privado" e "token salvo vencido" (com o repositório
+  público ele segue sem token), e a API WhatsApp BOB atualiza também com o repositório privado usando
+  o token `OMNIFLOW_UPDATE_TOKEN`. Comandos manuais em `docs/instalacao/atualizacao.md`.
 - **Margem das telas**: Custos do WhatsApp, WhatsApp Flows, Agentes de IA, Analytics e N8N mostravam o
   conteúdo colado na borda da tela.
 - **Senha do PostgreSQL da API WhatsApp BOB**: depois de uma reinstalação, o banco da BOB guardava a senha
