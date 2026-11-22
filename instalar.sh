@@ -167,7 +167,7 @@ baixar_pacote() { # baixar_pacote PASTA: baixa e extrai o omniflow.zip da últim
 instalacao_existente() { # imprime a pasta de uma instalação do OmniFlow já feita nesta máquina (ou nada)
   local c d
   for c in "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' omniflow-app 2>/dev/null || true)" \
-    "$DESTINO" /opt/omniflow "$PWD/omniflow" "${HOME:-/root}/omniflow" "$PWD"; do
+    "$DESTINO" "${OMNIFLOW_PASTA_PADRAO:-/opt/omniflow}" "$PWD/omniflow" "${HOME:-/root}/omniflow" "$PWD"; do
     [[ -n "$c" && -f "$c/instalar.sh" && -f "$c/scripts/lib/evolution-go-common.sh" && -f "$c/.env" ]] || continue
     d="$(cd "$c" && pwd -P)"
     [[ "$d" != "$SCRIPT_DIR" ]] || continue

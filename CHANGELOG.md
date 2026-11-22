@@ -13,6 +13,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
   no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
   essas cobranças. O dinheiro cai direto na conta da empresa.
+- **Extrair membros de grupos e tarefas em massa pela API BOB** (canal → Conta e API, só administradores):
+  extrai os participantes de um ou mais grupos e salva em Contatos sem repetir quem está em mais de um,
+  com etiqueta opcional; confere quais números têm WhatsApp; e inicia tarefas que a própria API BOB
+  executa um item por vez: adicionar uma lista a um grupo ou comunidade (quem não aceita ser adicionado
+  recebe o link de convite), mandar a mesma mensagem para a lista (`{{numero}}`) e criar vários grupos.
+  Pausar, retomar, cancelar e relatório item a item; a tarefa pausa sozinha se o WhatsApp limitar o
+  número. Extrair contatos e iniciar tarefas fica na auditoria (LGPD). Requer a API BOB 2.6.0.
+- **Campanha de adicionar contatos a um grupo** na mesma fila dos disparos (intervalo mínimo de 10 s,
+  até 1.000 contatos), feita pela rota nativa da API BOB; se o WhatsApp limitar o número, o contato volta
+  para a fila e a campanha pausa. A lista de grupos passa a indicar as comunidades.
+- **Fotos do WhatsApp em Contatos**: o botão "Fotos do WhatsApp" busca a foto de perfil de quem ainda não
+  tem (contatos importados, da agenda ou extraídos de grupos); quem manda mensagem já tinha a foto buscada
+  sozinha. Foto com link quebrado volta para o ícone.
 - **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
   pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
   dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
@@ -28,6 +41,22 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Removido
 - `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
   automaticamente para os gateways da empresa na migração.
+
+### Documentação
+- **Manual com as telas novas**: seções e capturas de **Chamadas**, **Custos do WhatsApp oficial**,
+  **WhatsApp Flows**, **Agentes de IA**, **API WhatsApp BOB**, **Saúde do sistema** e **Atualização do
+  sistema**. Todas as capturas foram refeitas. O banco de demonstração ganhou um WhatsApp oficial com custos
+  do mês, dois Flows com respostas e um agente de IA (tudo fictício, sem falar com a Meta).
+
+### Corrigido
+- **Margem das telas**: Custos do WhatsApp, WhatsApp Flows, Agentes de IA, Analytics e N8N mostravam o
+  conteúdo colado na borda da tela.
+- **Senha do PostgreSQL da API WhatsApp BOB**: depois de uma reinstalação, o banco da BOB guardava a senha
+  antiga e recusava a nova. O instalador agora sincroniza a senha (sem apagar o volume), como já fazia na
+  Evolution Go. Comando manual: `sudo bash scripts/whatsapp-bob.sh sincronizar-senha`.
+- **Testes do instalador isolados**: rodar `bash tests/instalador/executar.sh` num servidor com
+  `/opt/omniflow` podia disparar uma atualização de verdade nessa instalação. Os testes agora nunca
+  enxergam a instalação real (25 testes).
 
 ## [12.17.0] - 2026-11-21
 

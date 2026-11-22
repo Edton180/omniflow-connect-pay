@@ -230,7 +230,7 @@ export default function AdvancedAnalytics() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 p-4 md:p-6">
         <div className="page-head flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold">Analytics Avançado</h1>

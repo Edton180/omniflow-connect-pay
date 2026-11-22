@@ -310,9 +310,11 @@ pasta_dos_conteineres() {
 # localizar_instalacoes -> pastas candidatas com uma instalação válida (uma por linha, sem repetir)
 localizar_instalacoes() {
   local c vistos=" " d
-  for c in "${OMNIFLOW_ROOT:-}" "$(pasta_dos_conteineres)" "${DESTINO:-/opt/omniflow}" /opt/omniflow \
+  # OMNIFLOW_PASTA_PADRAO e OMNIFLOW_CRON_ARQUIVO existem para os testes nunca acharem a instalação real da máquina
+  local padrao="${OMNIFLOW_PASTA_PADRAO:-/opt/omniflow}" cron="${OMNIFLOW_CRON_ARQUIVO:-/etc/cron.d/omniflow}"
+  for c in "${OMNIFLOW_ROOT:-}" "$(pasta_dos_conteineres)" "${DESTINO:-$padrao}" "$padrao" \
     "${HOME:-/root}/omniflow" "${SUDO_USER:+$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)/omniflow}" \
-    "$(sed -n 's#.*cd \([^ ]*\) && php artisan schedule:run.*#\1#p' /etc/cron.d/omniflow 2>/dev/null | head -n 1)"; do
+    "$(sed -n 's#.*cd \([^ ]*\) && php artisan schedule:run.*#\1#p' "$cron" 2>/dev/null | head -n 1)"; do
     [[ -n "$c" && -d "$c" ]] || continue
     d="$(cd "$c" && pwd -P)"
     [[ "$vistos" != *" $d "* ]] || continue
@@ -464,23 +466,24 @@ evo_pg_testar_senha() {
   esac
 }
 
-# evo_pg_sincronizar -> deixa a senha do PostgreSQL igual à do infra/evolution-go/.env e cria os bancos
-#   que faltarem. Volume criado por outra instalação (outra senha): troca a senha do usuário pelo socket
-#   local do contêiner (confiável por padrão na imagem oficial). Nenhum dado é apagado.
-evo_pg_sincronizar() {
-  local pg user senha r sql
-  pg="$(evo_container)-postgres"
-  user="$(env_get "$EVO_ENV" POSTGRES_USER)"; user="${user:-evolution}"
-  senha="$(env_get "$EVO_ENV" POSTGRES_PASSWORD)"
-  [[ -n "$senha" ]] || { warn "POSTGRES_PASSWORD vazia em infra/evolution-go/.env"; return 1; }
-  esperar_saudavel "$pg" "$OMNIFLOW_TEMPO_BANCO" || {
-    relatorio_etapa FALHA "PostgreSQL da Evolution Go não ficou pronto"
-    explicar_conteiner "$pg" "O PostgreSQL da Evolution Go não ficou pronto."
+# pg_sincronizar CONTEINER ARQUIVO_ENV NOME USUARIO_PADRAO BANCO_AUTH_PADRAO BANCO_USERS_PADRAO
+#   Deixa a senha do PostgreSQL igual à do .env informado e cria os bancos que faltarem. Volume criado por
+#   outra instalação (outra senha): troca a senha do usuário pelo socket local do contêiner (confiável por
+#   padrão na imagem oficial). Nenhum dado é apagado. Vale para a Evolution Go e para a API WhatsApp BOB.
+pg_sincronizar() {
+  local pg="$1" arquivo="$2" nome="$3" user senha r sql rotulo
+  rotulo="${arquivo#"${OMNIFLOW_ROOT:-}"/}"
+  user="$(env_get "$arquivo" POSTGRES_USER)"; user="${user:-$4}"
+  senha="$(env_get "$arquivo" POSTGRES_PASSWORD)"
+  [[ -n "$senha" ]] || { warn "POSTGRES_PASSWORD vazia em ${rotulo}"; return 1; }
+  esperar_saudavel "$pg" "${OMNIFLOW_TEMPO_BANCO:-180}" || {
+    relatorio_etapa FALHA "PostgreSQL da ${nome} não ficou pronto"
+    explicar_conteiner "$pg" "O PostgreSQL da ${nome} não ficou pronto."
     return 1
   }
   evo_pg_testar_senha "$pg" "$user" "$senha" && r=0 || r=$?
   if [[ "$r" == "1" ]]; then
-    warn "O PostgreSQL recusou a senha do infra/evolution-go/.env: o volume é de uma instalação anterior."
+    warn "O PostgreSQL da ${nome} recusou a senha do ${rotulo}: o volume é de uma instalação anterior."
     info "Sincronizando a senha do usuário ${user} com o banco existente (os dados são mantidos)"
     sql="DO \$\$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$(sql_texto "$user")') THEN
@@ -490,36 +493,39 @@ evo_pg_sincronizar() {
   END IF;
 END \$\$;"
     local super
-    for super in "$user" "$(docker exec "$pg" sh -c 'echo "$POSTGRES_USER"' 2>/dev/null)" evolution postgres; do
+    for super in "$user" "$(docker exec "$pg" sh -c 'echo "$POSTGRES_USER"' 2>/dev/null)" "$4" evolution bob postgres; do
       [[ -n "$super" ]] || continue
       if printf '%s\n' "$sql" | docker exec -i "$pg" psql -v ON_ERROR_STOP=1 -U "$super" -d postgres -q >/dev/null 2>&1; then
         r=0; break
       fi
     done
     if [[ "$r" != "0" ]] || ! evo_pg_testar_senha "$pg" "$user" "$senha"; then
-      relatorio_etapa FALHA "Senha do PostgreSQL divergente e não sincronizada"
-      erro_explicado "Não foi possível iniciar a Evolution Go." \
+      relatorio_etapa FALHA "Senha do PostgreSQL da ${nome} divergente e não sincronizada"
+      erro_explicado "Não foi possível iniciar a ${nome}." \
         "O PostgreSQL não aceitou as credenciais configuradas e a troca automática da senha não foi permitida (o banco não confia no acesso local)." \
-        "Coloque em infra/evolution-go/.env (POSTGRES_PASSWORD) a senha da instalação anterior, guardada no backup do .env ou no arquivo de credenciais, e rode o instalador de novo. Não apague o volume: ele guarda as sessões do WhatsApp."
+        "Coloque em ${rotulo} (POSTGRES_PASSWORD) a senha da instalação anterior, guardada no backup do .env ou no arquivo de credenciais, e rode o instalador de novo. Não apague o volume: ele guarda as sessões do WhatsApp."
       return 1
     fi
-    ok "Senha do PostgreSQL sincronizada com o volume existente (nenhum dado apagado)"
-    relatorio_etapa OK "Senha do PostgreSQL sincronizada com o volume existente"
+    ok "Senha do PostgreSQL da ${nome} sincronizada com o volume existente (nenhum dado apagado)"
+    relatorio_etapa OK "Senha do PostgreSQL da ${nome} sincronizada com o volume existente"
   elif [[ "$r" == "2" ]]; then
-    warn "Não deu para testar a senha do PostgreSQL agora (seguindo; o diagnóstico confere depois)"
+    warn "Não deu para testar a senha do PostgreSQL da ${nome} agora (seguindo; o diagnóstico confere depois)"
   else
-    ok "PostgreSQL aceita a senha configurada"
+    ok "PostgreSQL da ${nome} aceita a senha configurada"
   fi
-  # Bancos da Evolution Go (o script de criação só roda com o volume vazio): cria os que faltarem
+  # Bancos (o script de criação só roda com o volume vazio): cria os que faltarem
   local db
-  for db in "$(env_get "$EVO_ENV" EVOGO_AUTH_DB | grep . || echo evogo_auth)" "$(env_get "$EVO_ENV" EVOGO_USERS_DB | grep . || echo evogo_users)"; do
+  for db in "$(env_get "$arquivo" EVOGO_AUTH_DB | grep . || echo "$5")" "$(env_get "$arquivo" EVOGO_USERS_DB | grep . || echo "$6")"; do
     if [[ "$(docker exec "$pg" psql -U "$user" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(sql_texto "$db")'" 2>/dev/null | tr -d '[:space:]')" != "1" ]]; then
       docker exec "$pg" psql -U "$user" -d postgres -q -c "CREATE DATABASE \"${db//\"/}\" OWNER \"${user//\"/}\"" >/dev/null 2>&1 \
-        && ok "Banco ${db} criado no PostgreSQL" || warn "Não deu para criar o banco ${db} no PostgreSQL"
+        && ok "Banco ${db} criado no PostgreSQL da ${nome}" || warn "Não deu para criar o banco ${db} no PostgreSQL da ${nome}"
     fi
   done
   return 0
 }
+
+# evo_pg_sincronizar -> pg_sincronizar da Evolution Go (infra/evolution-go/.env)
+evo_pg_sincronizar() { pg_sincronizar "$(evo_container)-postgres" "$EVO_ENV" "Evolution Go" evolution evogo_auth evogo_users; }
 
 # mysql_testar_senha USUARIO SENHA -> 0 aceita · 1 recusada · 2 sem conexão (senha pela entrada padrão)
 mysql_testar_senha() {
