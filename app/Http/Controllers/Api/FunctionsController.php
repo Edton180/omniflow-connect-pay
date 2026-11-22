@@ -87,6 +87,7 @@ class FunctionsController extends Controller
         'manual-payment-webhook' => Functions\PaymentFunctions::class,
         'test-gateway' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
+        'customer-charges' => Functions\CustomerChargesFunction::class,
         'billing-status' => Functions\BillingStatus::class,
         'contacts-sync' => Functions\ContactsSync::class,
         'group-members-import' => Functions\GroupMembersImport::class,

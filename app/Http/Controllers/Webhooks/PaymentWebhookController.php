@@ -7,7 +7,6 @@
 namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
-use App\Services\Payments\Drivers\PayPalDriver;
 use App\Services\Payments\PaymentManager;
 use App\Services\Payments\PaymentWebhooks;
 use Illuminate\Http\JsonResponse;
@@ -18,13 +17,14 @@ use Throwable;
 
 /**
  * POST /api/webhooks/pagamentos/{gateway}[/{extra}]  avisos dos gateways
+ *      ({extra} = id da empresa nas cobranças que ela faz aos seus clientes)
  * GET  /api/pagamentos/paypal/retorno                volta do PayPal (captura)
  */
 class PaymentWebhookController extends Controller
 {
-    public function webhook(Request $request, PaymentWebhooks $webhooks, string $gateway): JsonResponse
+    public function webhook(Request $request, PaymentWebhooks $webhooks, string $gateway, ?string $extra = null): JsonResponse
     {
-        $result = $webhooks->receive($gateway, $request);
+        $result = $webhooks->receive($gateway, $request, $extra);
 
         return response()->json(['ok' => $result['ok'], 'message' => $result['message']], $result['status']);
     }

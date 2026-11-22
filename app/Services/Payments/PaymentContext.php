@@ -6,7 +6,7 @@
 
 namespace App\Services\Payments;
 
-/** Dados da fatura e do pagador entregues ao driver. */
+/** Dados da cobrança e do pagador entregues ao driver. */
 final class PaymentContext
 {
     public function __construct(
@@ -25,6 +25,8 @@ final class PaymentContext
         public readonly string $returnUrl,
         public readonly string $dueDate,
         public readonly array $address = [],
+        /** Empresa dona da cobrança (nas cobranças de clientes não existe fatura) */
+        public readonly ?string $tenantId = null,
     ) {}
 
     public function cents(): int

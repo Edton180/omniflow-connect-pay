@@ -16,6 +16,13 @@ interface PaymentGatewayDialogProps {
   onOpenChange: (open: boolean) => void;
   gateway: any;
   onSave: () => void;
+  /**
+   * "platform": gateways da plataforma (faturas das assinaturas, Super Admin).
+   * "tenant": gateway da própria empresa, usado para cobrar os clientes dela.
+   * Os campos, a cifragem e os drivers são os mesmos; muda só de quem são as
+   * credenciais e qual função do servidor atende.
+   */
+  scope?: "platform" | "tenant";
 }
 
 type Field = {
@@ -99,7 +106,7 @@ const DOCS: Record<string, { instructions: string; links: Array<{ label: string;
   cakto: { instructions: "O cliente paga no link do produto na Cakto. Cadastre o webhook (evento Compra aprovada) com a URL abaixo e o mesmo secret.", links: [{ label: "Painel Cakto", url: "https://app.cakto.com.br" }] },
 };
 
-export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: PaymentGatewayDialogProps) {
+export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave, scope = "platform" }: PaymentGatewayDialogProps) {
   const { toast } = useToast();
   const [values, setValues] = useState<Record<string, string>>({});
   const [secretsSet, setSecretsSet] = useState<string[]>([]);
@@ -109,6 +116,7 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string; details?: Record<string, unknown> } | null>(null);
 
+  const tenantScope = scope === "tenant";
   const id: string = gateway?.id;
   const fields = FIELDS[id] || [];
   const docs = DOCS[id];
@@ -117,7 +125,10 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
     if (!open || !id || id === "manual") return;
     setTestResult(null);
     setLoading(true);
-    db.functions.invoke("payment-gateways", { body: { action: "get", gateway: id } }).then(({ data, error }) => {
+    const ask = tenantScope
+      ? db.functions.invoke("customer-charges", { body: { action: "gateway-get", gateway: id } })
+      : db.functions.invoke("payment-gateways", { body: { action: "get", gateway: id } });
+    ask.then(({ data, error }) => {
       setLoading(false);
       if (error) {
         toast({ title: "Erro ao carregar", description: error.message, variant: "destructive" });
@@ -156,7 +167,9 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
     }
     setTesting(true);
     setTestResult(null);
-    const { data, error } = await db.functions.invoke("test-gateway", { body: { gateway: id, credentials: values } });
+    const { data, error } = tenantScope
+      ? await db.functions.invoke("customer-charges", { body: { action: "gateway-test", gateway: id, credentials: values } })
+      : await db.functions.invoke("test-gateway", { body: { gateway: id, credentials: values } });
     setTesting(false);
     if (error) {
       setTestResult({ success: false, message: error.message });
@@ -172,9 +185,9 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
       return;
     }
     setSaving(true);
-    const { data, error } = await db.functions.invoke("payment-gateways", {
-      body: { action: "save", gateway: id, credentials: values, is_active: true },
-    });
+    const { data, error } = tenantScope
+      ? await db.functions.invoke("customer-charges", { body: { action: "gateway-save", gateway: id, credentials: values, is_active: true } })
+      : await db.functions.invoke("payment-gateways", { body: { action: "save", gateway: id, credentials: values, is_active: true } });
     setSaving(false);
     if (error) {
       toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
@@ -195,10 +208,13 @@ export function PaymentGatewayDialog({ open, onOpenChange, gateway, onSave }: Pa
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Configurar {gateway?.name}</DialogTitle>
-          <DialogDescription>As chaves ficam cifradas no servidor e nunca são exibidas novamente.</DialogDescription>
+          <DialogDescription>
+            As chaves ficam cifradas no servidor e nunca são exibidas novamente.
+            {tenantScope && " O dinheiro cai direto na conta da sua empresa."}
+          </DialogDescription>
         </DialogHeader>
 
-        {id === "manual" ? (
+        {id === "manual" && !tenantScope ? (
           <ManualPaymentConfig gatewayId={id} onClose={() => { onSave(); onOpenChange(false); }} />
         ) : loading ? (
           <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>

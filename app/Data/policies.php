@@ -28,6 +28,8 @@ return [
     'evaluation_rankings' => ['select' => ['tenant']],
     'payment_statistics' => ['select' => ['tenant_admin']],
     'accounts_receivable' => ['all' => ['tenant']],
+    // Gateways: os da plataforma (tenant_id nulo) só o administrador do sistema vê;
+    // os da empresa são lidos e salvos pela ação customer-charges, nunca pela API de dados.
     'ai_configs' => ['all' => ['tenant_admin']],
     'ai_knowledge_base' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'appointments' => ['all' => ['tenant']],
@@ -91,7 +93,6 @@ return [
     'teams' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'telegram_qr_sessions' => ['all' => ['tenant_admin']],
     'tenant_feature_overrides' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
-    'tenant_payment_connections' => ['all' => ['tenant']],
     'tenants' => ['select' => ['my_tenants'], 'update' => ['my_admin_tenants'], 'insert' => [], 'delete' => []],
     'ticket_ai_sessions' => ['all' => ['tenant']],
     'ticket_metrics' => ['all' => ['tenant']],

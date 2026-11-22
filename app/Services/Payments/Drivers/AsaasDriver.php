@@ -6,6 +6,7 @@
 
 namespace App\Services\Payments\Drivers;
 
+use App\Data\Schema;
 use App\Services\Payments\Charge;
 use App\Services\Payments\PaymentContext;
 use Illuminate\Http\Request;
@@ -27,6 +28,12 @@ class AsaasDriver extends PaymentDriver
     private function customer(array $c, PaymentContext $ctx, string $tenantId): string
     {
         $env = $this->sandbox($c) ? 'asaas_sandbox' : 'asaas';
+        if ($ctx->tenantId) {
+            // Cobrança da empresa ao cliente dela: um cadastro por pagador e por conta Asaas
+            // (a conta é da empresa, não da plataforma)
+            $payer = $ctx->payerDocument ?: ($ctx->payerEmail.'|'.$ctx->payerName);
+            $env .= ':cli:'.substr(hash('sha256', ($c['api_key'] ?? '').'|'.$payer), 0, 32);
+        }
         $saved = DB::table('gateway_customers')->where('tenant_id', $tenantId)->where('gateway', $env)->value('gateway_customer_id');
         if ($saved) {
             return $saved;
@@ -36,18 +43,18 @@ class AsaasDriver extends PaymentDriver
             'cpfCnpj' => $ctx->document('Asaas'),
             'email' => $ctx->payerEmail,
             'mobilePhone' => $ctx->payerPhone,
-            'externalReference' => $tenantId,
+            'externalReference' => $ctx->tenantId ? null : $tenantId,
             'notificationDisabled' => true,
         ])));
         $now = now()->utc()->format('Y-m-d H:i:s.u');
-        DB::table('gateway_customers')->insert(['id' => \App\Data\Schema::newId(), 'tenant_id' => $tenantId, 'gateway' => $env, 'gateway_customer_id' => $res['id'], 'customer_data' => json_encode(['name' => $ctx->payerName]), 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('gateway_customers')->insert(['id' => Schema::newId(), 'tenant_id' => $tenantId, 'gateway' => $env, 'gateway_customer_id' => $res['id'], 'customer_data' => json_encode(['name' => $ctx->payerName]), 'created_at' => $now, 'updated_at' => $now]);
 
         return $res['id'];
     }
 
     public function charge(array $c, PaymentContext $ctx): Charge
     {
-        $tenantId = (string) DB::table('invoices')->where('id', $ctx->invoiceId)->value('tenant_id');
+        $tenantId = (string) ($ctx->tenantId ?: DB::table('invoices')->where('id', $ctx->invoiceId)->value('tenant_id'));
         $billing = ['pix' => 'PIX', 'boleto' => 'BOLETO', 'card' => 'CREDIT_CARD'][$ctx->method] ?? 'UNDEFINED';
         $p = $this->call(fn () => $this->api($c)->post('/payments', [
             'customer' => $this->customer($c, $ctx, $tenantId),

@@ -2,9 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não lançado]
+## [12.18.0] - 2026-11-21
 
 ### Adicionado
+- **A empresa cobra os seus clientes pelo gateway dela**: em Configurações › Pagamentos cada empresa conecta o
+  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix e Cryptomus),
+  com as credenciais cifradas e a mesma tela do Super Admin. Em Contas a Receber, o botão **Cobrar** gera Pix,
+  boleto, cartão ou link na conta da empresa e envia a cobrança no WhatsApp do cliente (pela cobrança nativa da
+  API WhatsApp BOB 2.7.0 quando o canal é BOB), com reenviar, conferir pagamento, copiar Pix e linha digitável.
+  O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
+  no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
+  essas cobranças. O dinheiro cai direto na conta da empresa.
 - **Extrair membros de grupos e tarefas em massa pela API BOB** (canal → Conta e API, só administradores):
   extrai os participantes de um ou mais grupos e salva em Contatos sem repetir quem está em mais de um,
   com etiqueta opcional; confere quais números têm WhatsApp; e inicia tarefas que a própria API BOB
@@ -29,6 +37,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   **Meus dados** (baixar os próprios dados e pedir a exclusão da conta). Rotina diária opcional
   anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
   `docs/sistema/modelo-politica-privacidade.md`.
+
+### Removido
+- `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
+  automaticamente para os gateways da empresa na migração.
 
 ### Documentação
 - **Manual com as telas novas**: seções e capturas de **Chamadas**, **Custos do WhatsApp oficial**,
