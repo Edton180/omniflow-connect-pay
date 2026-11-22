@@ -200,7 +200,6 @@ export const th = {
     allChannels: 'ช่องทางทั้งหมด',
     allTickets: 'ตั๋วทั้งหมด',
     allCRM: 'CRM Leads ทั้งหมด',
-    globalAI: 'การกำหนดค่า AI ทั่วโลก',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

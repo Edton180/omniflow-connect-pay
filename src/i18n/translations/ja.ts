@@ -260,7 +260,6 @@ export const ja = {
     allChannels: 'すべてのチャネル',
     allTickets: 'すべてのチケット',
     allCRM: 'すべてのCRMリード',
-    globalAI: 'グローバルAI設定',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

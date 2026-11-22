@@ -17,6 +17,19 @@ export type Database = {
       accounts_receivable: {
         Row: {
           amount: number
+          boleto_line: string | null
+          boleto_url: string | null
+          charge_expires_at: string | null
+          description: string | null
+          gateway: string | null
+          gateway_charge_id: string | null
+          metadata: Json | null
+          payment_method_requested: string | null
+          payment_url: string | null
+          pix_code: string | null
+          pix_image: string | null
+          sent_at: string | null
+          sent_count: number | null
           contact_id: string | null
           created_at: string | null
           due_date: string
@@ -33,6 +46,19 @@ export type Database = {
         }
         Insert: {
           amount: number
+          boleto_line?: string | null
+          boleto_url?: string | null
+          charge_expires_at?: string | null
+          description?: string | null
+          gateway?: string | null
+          gateway_charge_id?: string | null
+          metadata?: Json | null
+          payment_method_requested?: string | null
+          payment_url?: string | null
+          pix_code?: string | null
+          pix_image?: string | null
+          sent_at?: string | null
+          sent_count?: number | null
           contact_id?: string | null
           created_at?: string | null
           due_date: string
@@ -49,6 +75,19 @@ export type Database = {
         }
         Update: {
           amount?: number
+          boleto_line?: string | null
+          boleto_url?: string | null
+          charge_expires_at?: string | null
+          description?: string | null
+          gateway?: string | null
+          gateway_charge_id?: string | null
+          metadata?: Json | null
+          payment_method_requested?: string | null
+          payment_url?: string | null
+          pix_code?: string | null
+          pix_image?: string | null
+          sent_at?: string | null
+          sent_count?: number | null
           contact_id?: string | null
           created_at?: string | null
           due_date?: string
@@ -3773,47 +3812,6 @@ export type Database = {
           },
         ]
       }
-      tenant_payment_connections: {
-        Row: {
-          api_key_encrypted: string | null
-          config: Json | null
-          created_at: string | null
-          gateway_name: string
-          id: string
-          is_active: boolean | null
-          tenant_id: string
-          updated_at: string | null
-        }
-        Insert: {
-          api_key_encrypted?: string | null
-          config?: Json | null
-          created_at?: string | null
-          gateway_name: string
-          id?: string
-          is_active?: boolean | null
-          tenant_id: string
-          updated_at?: string | null
-        }
-        Update: {
-          api_key_encrypted?: string | null
-          config?: Json | null
-          created_at?: string | null
-          gateway_name?: string
-          id?: string
-          is_active?: boolean | null
-          tenant_id?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "tenant_payment_connections_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       tenants: {
         Row: {
           accent_color: string | null
@@ -4549,6 +4547,7 @@ export type Database = {
       }
       webhook_logs: {
         Row: {
+          tenant_id: string | null
           created_at: string
           error_message: string | null
           event_id: string | null
@@ -4568,6 +4567,7 @@ export type Database = {
           event_id?: string | null
           event_type: string
           gateway: string
+          tenant_id?: string | null
           id?: string
           last_retry_at?: string | null
           payload: Json
@@ -4582,6 +4582,7 @@ export type Database = {
           event_id?: string | null
           event_type?: string
           gateway?: string
+          tenant_id?: string | null
           id?: string
           last_retry_at?: string | null
           payload?: Json

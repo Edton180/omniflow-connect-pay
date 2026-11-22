@@ -138,7 +138,6 @@ const superAdminSections = [
   {
     label: "Sistema",
     items: [
-      { titleKey: "navigation.globalAI", href: "/admin/ai-config", icon: Bot, roles: ["super_admin"] },
       { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: ["super_admin"] },
       { titleKey: "navigation.whatsappBob", href: "/admin/whatsapp-bob", icon: Smartphone, roles: ["super_admin"] },
       { titleKey: "navigation.systemHealth", href: "/admin/saude", icon: HeartPulse, roles: ["super_admin"] },

@@ -40,9 +40,10 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     Route::match(['get', 'post'], 'canais/{channel}/{secret}', ChannelWebhookController::class)
         ->where(['channel' => '[0-9a-fA-F-]{36}', 'secret' => '[A-Za-z0-9]{16,128}']);
 
-    // Gateways de pagamento (a Efí acrescenta /pix ao endereço)
+    // Gateways de pagamento (a Efí acrescenta /pix ao endereço; nas cobranças
+    // de clientes o final é o id da empresa dona do gateway)
     Route::post('pagamentos/{gateway}/{extra?}', [PaymentWebhookController::class, 'webhook'])
-        ->where(['gateway' => '[a-z]{3,20}', 'extra' => '[a-z]{1,10}']);
+        ->where(['gateway' => '[a-z]{3,20}', 'extra' => '[a-z]{1,10}|[0-9a-fA-F-]{36}']);
 });
 
 // Volta do cliente após aprovar no PayPal (captura o pagamento)

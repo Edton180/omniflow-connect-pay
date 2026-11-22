@@ -18,6 +18,34 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
     `instalar.sh` e conferência no `--diagnostico`.
 - Nova rota `GET /api/realtime/token` e rotas internas assinadas `/api/engine/campaigns/*`.
 - Testes do motor (`go test -race`) e da ponte com o Laravel no CI.
+
+### Corrigido
+- Auditoria: `console.log` retirados das telas e a tela de tokens de API restrita a administradores.
+
+## [12.18.0] - 2026-11-21
+
+### Adicionado
+- **A empresa cobra os seus clientes pelo gateway dela**: em Configurações › Pagamentos cada empresa conecta o
+  próprio gateway (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi/OpenPix e Cryptomus),
+  com as credenciais cifradas e a mesma tela do Super Admin. Em Contas a Receber, o botão **Cobrar** gera Pix,
+  boleto, cartão ou link na conta da empresa e envia a cobrança no WhatsApp do cliente (pela cobrança nativa da
+  API WhatsApp BOB 2.7.0 quando o canal é BOB), com reenviar, conferir pagamento, copiar Pix e linha digitável.
+  O aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{empresa}`, a situação é sempre reconsultada
+  no gateway e a baixa acontece uma única vez; a conferência agendada (`payments:check-pending`) também cobre
+  essas cobranças. O dinheiro cai direto na conta da empresa.
+- **Extrair membros de grupos e tarefas em massa pela API BOB** (canal → Conta e API, só administradores):
+  extrai os participantes de um ou mais grupos e salva em Contatos sem repetir quem está em mais de um,
+  com etiqueta opcional; confere quais números têm WhatsApp; e inicia tarefas que a própria API BOB
+  executa um item por vez: adicionar uma lista a um grupo ou comunidade (quem não aceita ser adicionado
+  recebe o link de convite), mandar a mesma mensagem para a lista (`{{numero}}`) e criar vários grupos.
+  Pausar, retomar, cancelar e relatório item a item; a tarefa pausa sozinha se o WhatsApp limitar o
+  número. Extrair contatos e iniciar tarefas fica na auditoria (LGPD). Requer a API BOB 2.6.0.
+- **Campanha de adicionar contatos a um grupo** na mesma fila dos disparos (intervalo mínimo de 10 s,
+  até 1.000 contatos), feita pela rota nativa da API BOB; se o WhatsApp limitar o número, o contato volta
+  para a fila e a campanha pausa. A lista de grupos passa a indicar as comunidades.
+- **Fotos do WhatsApp em Contatos**: o botão "Fotos do WhatsApp" busca a foto de perfil de quem ainda não
+  tem (contatos importados, da agenda ou extraídos de grupos); quem manda mensagem já tinha a foto buscada
+  sozinha. Foto com link quebrado volta para o ícone.
 - **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
   pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
   dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
@@ -30,8 +58,32 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   anonimiza contatos parados. Ver `docs/sistema/privacidade-lgpd-gdpr.md` e o modelo de política em
   `docs/sistema/modelo-politica-privacidade.md`.
 
+### Removido
+- `tenant_payment_connections`: as conexões antigas (que guardavam a chave sem cifrar e só a tela usava) passam
+  automaticamente para os gateways da empresa na migração.
+
+### Documentação
+- **Manual com as telas novas**: seções e capturas de **Chamadas**, **Custos do WhatsApp oficial**,
+  **WhatsApp Flows**, **Agentes de IA**, **API WhatsApp BOB**, **Saúde do sistema** e **Atualização do
+  sistema**. Todas as capturas foram refeitas. O banco de demonstração ganhou um WhatsApp oficial com custos
+  do mês, dois Flows com respostas e um agente de IA (tudo fictício, sem falar com a Meta).
+
 ### Corrigido
-- Auditoria: `console.log` retirados das telas e a tela de tokens de API restrita a administradores.
+- **Atualização pelo painel e pelo `instalar.sh --atualizar` com o repositório público**: o painel
+  mostrava "GitHub respondeu HTTP 403" e o instalador dizia "O repositório é privado" mesmo com o
+  repositório público. Era o limite da API do GitHub (60 consultas por hora sem token). Agora o commit
+  mais novo é lido pelo endereço do `git fetch`, sem esse limite, e a API fica só para os detalhes. O
+  instalador separa "sem internet", "repositório privado" e "token salvo vencido" (com o repositório
+  público ele segue sem token), e a API WhatsApp BOB atualiza também com o repositório privado usando
+  o token `OMNIFLOW_UPDATE_TOKEN`. Comandos manuais em `docs/instalacao/atualizacao.md`.
+- **Margem das telas**: Custos do WhatsApp, WhatsApp Flows, Agentes de IA, Analytics e N8N mostravam o
+  conteúdo colado na borda da tela.
+- **Senha do PostgreSQL da API WhatsApp BOB**: depois de uma reinstalação, o banco da BOB guardava a senha
+  antiga e recusava a nova. O instalador agora sincroniza a senha (sem apagar o volume), como já fazia na
+  Evolution Go. Comando manual: `sudo bash scripts/whatsapp-bob.sh sincronizar-senha`.
+- **Testes do instalador isolados**: rodar `bash tests/instalador/executar.sh` num servidor com
+  `/opt/omniflow` podia disparar uma atualização de verdade nessa instalação. Os testes agora nunca
+  enxergam a instalação real (25 testes).
 
 ## [12.17.0] - 2026-11-21
 
@@ -50,6 +102,27 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
   as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
   publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
+- **Boas-vindas da empresa nova** (Super admin › Empresas): ao cadastrar uma empresa, o administrador dela recebe as
+  credenciais de acesso por WhatsApp, pelo número do super admin e nativamente pela API WhatsApp BOB, e por e-mail.
+  Textos, assunto, canal que envia e liga/desliga em Configurações › Boas-vindas, com as marcas `{nome}`,
+  `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e `{sistema}`. Uma falha de envio não impede o
+  cadastro: fica no log e volta na resposta da tela.
+- **Mensagens do atendimento por canal** (Canais › Configurar › Comportamento): saudação quando o atendente assume a
+  conversa, aviso de transferência para outro atendente ou fila, posição na fila de espera e despedida ao encerrar,
+  com as marcas `{nome}`, `{atendente}`, `{fila}`, `{posicao}` e `{protocolo}`.
+- **Encerramento automático** das conversas sem resposta (`tickets:auto-close`, a cada 5 minutos), com o tempo e a
+  mensagem escolhidos em cada canal.
+- **Resposta padrão** por canal quando o cliente escreve, o robô não entende e ainda não há atendente, com um texto
+  próprio para quando ele manda só um arquivo; no máximo uma a cada 30 minutos por conversa.
+- **Parabéns no aniversário do contato**: novo campo Aniversário no cadastro do contato e mensagem por canal
+  (`contacts:birthdays`, de hora em hora das 9h às 20h no fuso da empresa, tentando de novo o que falhar), uma vez por ano, com `{primeiro_nome}` e `{idade}`. Quem pediu
+  para sair da divulgação não recebe.
+- **Exigir etiqueta para encerrar** (por canal): o atendente só encerra a conversa com o contato etiquetado; o
+  encerramento automático não é afetado.
+
+### Corrigido
+- Salvar o Comportamento do canal apagava as outras opções guardadas no chatbot do canal; agora só muda o que
+  está na tela.
 
 ### Corrigido
 - **Chamadas ligadas no canal sumiam**: uma consulta de status rodando ao mesmo tempo gravava a configuração
@@ -84,6 +157,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   identificador da instância para injetar mensagens).
 - Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+
+### Removido
+- **IA global do super admin** (Sistema › IA global): a tela, a configuração global de modelos e personalidade e as
+  chaves de IA do sistema compartilhadas entre empresas saíram. Cada empresa usa a própria chave em Chatbot ›
+  Provedores de IA, com o modelo padrão de Chatbot › Configurações ou o modelo de cada agente. Empresas que usavam
+  a chave do sistema precisam cadastrar a própria chave.
 
 ### Alterado
 - **Evolution Go 0.7.3** (antes 0.7.2). Se a versão nova não subir, o instalador volta para a anterior.

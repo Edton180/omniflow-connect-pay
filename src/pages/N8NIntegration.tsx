@@ -214,7 +214,7 @@ export default function N8NIntegration() {
   if (isLoading) {
     return (
       <AppLayout>
-        <div className="space-y-6">
+        <div className="space-y-6 p-4 md:p-6">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-64 w-full" />
         </div>

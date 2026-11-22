@@ -75,9 +75,7 @@ class FunctionsController extends Controller
         'test-ai-provider' => Functions\AiFunctions::class,
         'ai-suggestions' => Functions\AiFunctions::class,
         'ai-chatbot' => Functions\AiFunctions::class,
-        'ai-stats' => Functions\AiFunctions::class,
         'ai-agents' => Functions\AiAgentsFunction::class,
-        'ai-shared' => Functions\AiAgentsFunction::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
 
         // Pagamentos
@@ -87,8 +85,11 @@ class FunctionsController extends Controller
         'manual-payment-webhook' => Functions\PaymentFunctions::class,
         'test-gateway' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
+        'customer-charges' => Functions\CustomerChargesFunction::class,
         'billing-status' => Functions\BillingStatus::class,
         'contacts-sync' => Functions\ContactsSync::class,
+        'group-members-import' => Functions\GroupMembersImport::class,
+        'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

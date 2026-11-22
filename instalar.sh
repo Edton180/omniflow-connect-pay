@@ -108,21 +108,42 @@ url_com_token() { # o token só vai na URL do comando, nunca fica gravado no .gi
   else printf '%s' "$REPOSITORIO"; fi
 }
 
+# github_acesso [TOKEN] -> imprime o código HTTP do endereço do git do repositório (200 = dá para baixar).
+# Usa o mesmo endereço do "git fetch", não a API: a API do GitHub responde 403 depois de 60 consultas
+# por hora sem token (o painel e o instalador somam consultas), o que parecia "repositório privado".
+github_acesso() {
+  local url="${REPOSITORIO%.git}.git/info/refs?service=git-upload-pack" auth=()
+  [[ -z "${1:-}" ]] || auth=(-u "x-access-token:$1")
+  curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -A 'git/2 (OmniFlow)' ${auth[@]+"${auth[@]}"} "$url" 2>/dev/null || true
+}
+
 pedir_token() { # repositório privado sem token: pede (e confere) o token antes de baixar
   [[ "${GITHUB_TOKEN:-}" != "SEU_TOKEN" ]] || GITHUB_TOKEN="" # texto de exemplo dos guias, não é um token
-  local api="https://api.github.com/repos/Edton180/omniflow-connect-pay" tentativa
-  if [[ -z "${GITHUB_TOKEN:-}" ]]; then
-    curl -fsS -o /dev/null "$api" 2>/dev/null && return 0 # repositório público
-    echo "  O repositório é privado: é preciso um token de acesso do GitHub (somente leitura)."
-    echo "  Como criar: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
+  local tentativa codigo
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    [[ "$(github_acesso "$GITHUB_TOKEN")" == "200" ]] && return 0
+    if [[ "$(github_acesso)" == "200" ]]; then # token salvo vencido, mas o repositório é público
+      echo "  ! O GitHub recusou o token salvo (vencido?), mas o repositório é público: seguindo sem token." >&2
+      GITHUB_TOKEN=""; return 0
+    fi
+  else
+    codigo="$(github_acesso)"
+    [[ "$codigo" == "200" ]] && return 0 # repositório público
+    if [[ "$codigo" == "000" || "$codigo" == 5* ]]; then
+      echo "  ✗ Não consegui falar com o GitHub (${REPOSITORIO}). Confira a internet e o DNS desta máquina e tente de novo." >&2
+      exit 1
+    fi
+    echo "  O repositório está privado (o GitHub respondeu ${codigo} sem token): é preciso um token de acesso do GitHub (somente leitura)."
+    echo "  Ou deixe o repositório público no GitHub (Settings › General › Change visibility) e rode de novo."
+    echo "  Como criar o token: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
   fi
   for tentativa in 1 2 3; do
     if [[ -z "${GITHUB_TOKEN:-}" ]]; then
       perguntar_senha GITHUB_TOKEN "Cole o token do GitHub (começa com github_pat_ ou ghp_)"
       [[ -n "${GITHUB_TOKEN:-}" ]] || { echo "  ✗ Sem o token não dá para baixar o sistema. Ou baixe o omniflow.zip pelo navegador (GitHub › Releases)." >&2; exit 1; }
     fi
-    curl -fsS -o /dev/null -H "Authorization: Bearer ${GITHUB_TOKEN}" "$api" 2>/dev/null && return 0
-    echo "  ✗ O GitHub recusou este token (errado, vencido ou sem acesso ao omniflow-connect-pay). Tente de novo." >&2
+    [[ "$(github_acesso "$GITHUB_TOKEN")" == "200" ]] && return 0
+    echo "  ✗ O GitHub recusou este token (errado, vencido ou sem acesso ao repositório). Tente de novo." >&2
     GITHUB_TOKEN=""
     [[ "$tentativa" -lt 3 ]] || exit 1
   done
@@ -143,6 +164,8 @@ baixar_codigo() { # baixar_codigo PASTA: baixa (ou atualiza) o código do GitHub
     GIT_TERMINAL_PROMPT=0 git fetch -q --depth 1 "$(url_com_token)" "$RAMO" \
       || { echo "  ✗ Não deu para baixar o sistema do GitHub. Confira o token (precisa de Contents: Read-only) e a internet." >&2; exit 1; }
     git checkout -q -f -B "$RAMO" FETCH_HEAD
+    # Deixa o "git pull"/"git status" da pasta funcionando (o token não fica gravado no .git)
+    git update-ref "refs/remotes/origin/$RAMO" FETCH_HEAD 2>/dev/null && git branch -q --set-upstream-to="origin/$RAMO" "$RAMO" 2>/dev/null || true
     git rev-parse HEAD > COMMIT # commit instalado: o painel compara com o GitHub para saber se há código novo
   )
   [[ -f "$pasta/artisan" ]] || { echo "  ✗ O download não trouxe o sistema completo ($pasta/artisan não existe)." >&2; exit 1; }
@@ -168,7 +191,7 @@ baixar_pacote() { # baixar_pacote PASTA: baixa e extrai o omniflow.zip da últim
 instalacao_existente() { # imprime a pasta de uma instalação do OmniFlow já feita nesta máquina (ou nada)
   local c d
   for c in "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' omniflow-app 2>/dev/null || true)" \
-    "$DESTINO" /opt/omniflow "$PWD/omniflow" "${HOME:-/root}/omniflow" "$PWD"; do
+    "$DESTINO" "${OMNIFLOW_PASTA_PADRAO:-/opt/omniflow}" "$PWD/omniflow" "${HOME:-/root}/omniflow" "$PWD"; do
     [[ -n "$c" && -f "$c/instalar.sh" && -f "$c/scripts/lib/evolution-go-common.sh" && -f "$c/.env" ]] || continue
     d="$(cd "$c" && pwd -P)"
     [[ "$d" != "$SCRIPT_DIR" ]] || continue

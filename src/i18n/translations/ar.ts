@@ -194,7 +194,6 @@ export const ar = {
     allChannels: 'جميع القنوات',
     allTickets: 'جميع التذاكر',
     allCRM: 'جميع عملاء CRM',
-    globalAI: 'إعدادات AI العامة',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

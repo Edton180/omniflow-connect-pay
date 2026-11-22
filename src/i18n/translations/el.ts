@@ -200,7 +200,6 @@ export const el = {
     allChannels: 'Όλα τα Κανάλια',
     allTickets: 'Όλα τα Αιτήματα',
     allCRM: 'Όλα τα CRM Leads',
-    globalAI: 'Καθολική διαμόρφωση AI',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

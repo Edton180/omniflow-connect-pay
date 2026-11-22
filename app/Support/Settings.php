@@ -41,6 +41,12 @@ class Settings
         'guardian_alert_percent' => ['int', 80],
         'guardian_emergency_percent' => ['int', 90],
         'hardware_auto_tune' => ['bool', true],
+        // Boas-vindas da empresa nova (Super admin › Empresas): credenciais por WhatsApp e e-mail
+        'welcome_enabled' => ['bool', true],
+        'welcome_channel_id' => ['string', ''],   // canal do super admin que envia; vazio = o primeiro conectado
+        'welcome_whatsapp_text' => ['text', ''],  // vazio = texto padrão (WelcomeMessage::WHATSAPP_TEXT)
+        'welcome_email_subject' => ['string', ''],
+        'welcome_email_text' => ['text', ''],
     ];
 
     private const CACHE = 'omniflow.system_settings';
@@ -92,6 +98,7 @@ class Settings
             'int' => is_numeric($v) ? max(0, min(43200, (int) $v)) : $default,
             'array' => is_array($v) ? array_values($v) : $default,
             'array_assoc' => is_array($v) ? $v : $default,
+            'text' => is_scalar($v) ? mb_substr(trim((string) $v), 0, 4000) : $default,
             default => is_scalar($v) ? mb_substr(trim((string) $v), 0, 500) : $default,
         };
     }

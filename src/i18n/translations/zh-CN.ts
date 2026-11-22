@@ -302,7 +302,6 @@ export const zhCN = {
     allChannels: '所有渠道',
     allTickets: '所有工单',
     allCRM: '所有CRM线索',
-    globalAI: '全局AI配置',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

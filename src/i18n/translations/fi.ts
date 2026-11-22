@@ -200,7 +200,6 @@ export const fi = {
     allChannels: 'Kaikki Kanavat',
     allTickets: 'Kaikki Tiketit',
     allCRM: 'Kaikki CRM Liidit',
-    globalAI: 'Globaali AI Config',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

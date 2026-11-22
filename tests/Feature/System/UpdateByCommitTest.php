@@ -124,4 +124,83 @@ class UpdateByCommitTest extends TestCase
         $this->expectExceptionMessage('ainda está montando o pacote');
         $this->updates->download();
     }
+
+    public function test_limite_da_api_do_github_nao_impede_ver_o_codigo_novo(): void
+    {
+        // Sem token o GitHub deixa só 60 consultas por hora na API: depois responde 403. O painel
+        // passa a ler o commit pelo endereço do git (sem esse limite) e a atualização continua.
+        file_put_contents($this->root.'/COMMIT', $this->old);
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'API rate limit exceeded for 1.2.3.4.'], 403, ['X-RateLimit-Remaining' => '0']),
+            'github.com/dono/repo.git/info/refs*' => Http::response("001e# service=git-upload-pack\n0000"
+                ."0155{$this->new} HEAD\0multi_ack side-band-64k\n003f{$this->new} refs/heads/main\n0000"),
+            'raw.githubusercontent.com/dono/repo/*' => Http::response("<?php return ['version' => '12.16.0'];"),
+            '*' => Http::response('', 404),
+        ]);
+
+        $s = $this->updates->status(true);
+
+        $this->assertNull($s['error']);
+        $this->assertTrue($s['available']);
+        $this->assertSame($this->new, $s['latest']['sha']);
+        $this->assertSame('12.16.0', $s['latest']['version']);
+    }
+
+    public function test_repositorio_privado_sem_token_explica_o_que_fazer(): void
+    {
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'Not Found'], 404),
+            'github.com/*' => Http::response('', 401),
+            '*' => Http::response('', 404),
+        ]);
+
+        $s = $this->updates->status(true);
+
+        $this->assertNull($s['latest']);
+        $this->assertStringContainsString('privado', (string) $s['error']);
+        $this->assertStringContainsString('OMNIFLOW_UPDATE_TOKEN', (string) $s['error']);
+    }
+
+    public function test_token_vencido_no_env_nao_trava_repositorio_publico(): void
+    {
+        config(['omniflow.update_token' => 'ghp_vencido']);
+        file_put_contents($this->root.'/COMMIT', $this->old);
+        Http::fake(function ($request) {
+            $auth = $request->header('Authorization')[0] ?? '';
+            if (str_contains($request->url(), 'api.github.com') || $auth !== '') {
+                return Http::response(['message' => 'Bad credentials'], 401);
+            }
+            if (str_contains($request->url(), '.git/info/refs')) {
+                return Http::response("003f{$this->new} refs/heads/main\n0000");
+            }
+
+            return Http::response('', 404);
+        });
+
+        $s = $this->updates->status(true);
+
+        $this->assertNull($s['error']);
+        $this->assertSame($this->new, $s['latest']['sha']);
+    }
+
+    public function test_baixa_o_pacote_pelo_link_direto_quando_a_api_esta_no_limite(): void
+    {
+        $zip = str_repeat('Z', 2048);
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0']),
+            'github.com/dono/repo/releases/download/codigo-atual/omniflow.zip.sha256' => Http::response(hash('sha256', $zip)."  omniflow.zip\n"),
+            'github.com/dono/repo/releases/download/codigo-atual/omniflow.zip' => Http::response($zip),
+            'github.com/dono/repo.git/info/refs*' => Http::response("003f{$this->new} refs/heads/main\n0000"),
+            'raw.githubusercontent.com/*' => Http::response('', 404),
+            '*' => Http::response('', 404),
+        ]);
+        config(['omniflow.update_asset' => 'omniflow.zip', 'omniflow.update_package_tag' => 'codigo-atual']);
+        $this->updates->target = $this->root;
+
+        $r = $this->updates->download();
+
+        $this->assertFileExists($r['file']);
+        $this->assertSame($zip, file_get_contents($r['file']));
+        @unlink($r['file']);
+    }
 }

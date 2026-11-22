@@ -128,6 +128,62 @@ class DemoSeeder extends Seeder
             $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $this->now->copy()->subDay()]);
         }
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
+
+        $this->wabaDemo($tenant, $contacts, $queues['Vendas']);
+    }
+
+    /**
+     * WhatsApp oficial de demonstração: custos do mês, WhatsApp Flows com respostas e um agente de IA.
+     * Nada aqui fala com a Meta: o número e os IDs são fictícios.
+     *
+     * @param  list<string>  $contacts
+     */
+    private function wabaDemo(string $tenant, array $contacts, string $queue): void
+    {
+        $channel = $this->row('channels', ['tenant_id' => $tenant, 'name' => 'WhatsApp oficial', 'type' => 'waba', 'status' => 'active', 'config' => json_encode(['demo' => true, 'phone_number_id' => '000000000000000', 'display_phone_number' => '+55 11 90000-0000']), 'is_default' => false, 'queue_id' => $queue]);
+
+        $start = $this->now->copy()->startOfMonth();
+        $days = max(1, (int) $start->diffInDays($this->now));
+        foreach (['service' => 412, 'marketing' => 186, 'utility' => 94, 'authentication' => 27] as $category => $total) {
+            for ($k = 0; $k < $total; $k++) {
+                DB::table('waba_message_costs')->insert([
+                    'id' => Schema::newId(),
+                    'tenant_id' => $tenant,
+                    'channel_id' => $channel,
+                    'external_message_id' => 'wamid.demo.'.$category.'.'.$k,
+                    'category' => $category,
+                    'billable' => $category !== 'service' && ! ($category === 'utility' && $k % 3 === 0),
+                    'pricing_type' => $category === 'service' ? 'free_customer_service' : 'regular',
+                    'pricing_model' => 'PMP',
+                    'created_at' => $start->copy()->addMinutes(($k * 997) % ($days * 1440)),
+                ]);
+            }
+        }
+        $this->row('waba_cost_settings', ['tenant_id' => $tenant, 'channel_id' => $channel, 'currency' => 'USD', 'monthly_budget' => 25, 'free_service_limit' => 1000, 'block_on_budget' => false]);
+
+        $flow = $this->row('waba_flows', ['tenant_id' => $tenant, 'channel_id' => $channel, 'meta_flow_id' => '0000000000000001', 'name' => 'Agendar prova de roupa', 'categories' => json_encode(['APPOINTMENT_BOOKING']), 'status' => 'PUBLISHED', 'cta' => 'Agendar', 'body' => 'Escolha o dia e o horário da sua prova na loja.', 'synced_at' => $this->now, 'definition' => json_encode(['screens' => [
+            ['title' => 'Seus dados', 'button' => 'Continuar', 'fields' => [
+                ['type' => 'heading', 'text' => 'Agende sua prova'],
+                ['type' => 'input', 'label' => 'Nome', 'name' => 'nome', 'required' => true, 'input_type' => 'text'],
+                ['type' => 'input', 'label' => 'Telefone', 'name' => 'telefone', 'required' => true, 'input_type' => 'phone'],
+            ]],
+            ['title' => 'Dia e horário', 'button' => 'Agendar', 'fields' => [
+                ['type' => 'date', 'label' => 'Dia', 'name' => 'dia', 'required' => true],
+                ['type' => 'radio', 'label' => 'Horário', 'name' => 'horario', 'required' => true, 'options' => ['10h', '14h', '17h']],
+                ['type' => 'optin', 'label' => 'Quero receber novidades da loja', 'name' => 'novidades'],
+            ]],
+        ]])]);
+        $this->row('waba_flows', ['tenant_id' => $tenant, 'channel_id' => $channel, 'name' => 'Pesquisa de satisfação', 'categories' => json_encode(['SURVEY']), 'status' => 'DRAFT', 'cta' => 'Responder', 'body' => 'Conte como foi a sua compra.', 'definition' => json_encode(['screens' => [
+            ['title' => 'Sua opinião', 'button' => 'Enviar', 'fields' => [
+                ['type' => 'radio', 'label' => 'Como foi o atendimento?', 'name' => 'nota', 'required' => true, 'options' => ['Ótimo', 'Bom', 'Regular', 'Ruim']],
+                ['type' => 'textarea', 'label' => 'Quer deixar um comentário?', 'name' => 'comentario'],
+            ]],
+        ]])]);
+        foreach (array_slice($contacts, 0, 3) as $k => $contact) {
+            $this->row('waba_flow_responses', ['tenant_id' => $tenant, 'flow_id' => $flow, 'channel_id' => $channel, 'contact_id' => $contact, 'flow_token' => 'demo-'.$k, 'created_at' => $this->now->copy()->subHours(3 + $k * 7), 'response' => json_encode(['nome' => ['Ana Carolina', 'Bruno', 'Camila'][$k], 'dia' => $this->now->copy()->addDays($k + 1)->format('Y-m-d'), 'horario' => ['10h', '14h', '17h'][$k], 'novidades' => $k !== 1])]);
+        }
+
+        $this->row('ai_agents', ['tenant_id' => $tenant, 'name' => 'Assistente de vendas', 'instructions' => "Você é a assistente da Bella Moda Atacado. Responda dúvidas sobre tamanhos, trocas, pedido mínimo do atacado e prazos de entrega, sempre com educação e em mensagens curtas.\nQuando o cliente quiser fechar um pedido, passe para um atendente.", 'channel_ids' => json_encode([$channel]), 'handoff_queue_id' => $queue, 'handoff_message' => 'Vou chamar uma pessoa da equipe para continuar com você.', 'handoff_keywords' => 'atendente, humano, pessoa, fechar pedido', 'max_replies' => 8, 'use_knowledge' => true, 'temperature' => 0.4, 'is_active' => true]);
     }
 
     private function user(string $email, string $name, string $tenant, string $role): string

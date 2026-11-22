@@ -194,7 +194,6 @@ export const ru = {
     allChannels: 'Все каналы',
     allTickets: 'Все заявки',
     allCRM: 'Все CRM-лиды',
-    globalAI: 'Глобальная конфиг ИИ',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

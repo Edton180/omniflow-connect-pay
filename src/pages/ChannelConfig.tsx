@@ -23,7 +23,65 @@ interface ChatbotConfig {
   offline_message: string;
   timeout_seconds: number;
   is_active: boolean;
+  // Mensagens do atendimento (vazias = não envia)
+  accept_message?: string;
+  transfer_message?: string;
+  queue_position_message?: string;
+  close_message?: string;
+  auto_close_minutes?: number;
+  auto_close_message?: string;
+  default_reply_message?: string;
+  default_media_reply_message?: string;
+  birthday_message?: string;
+  require_tag_to_close?: boolean;
+  [key: string]: unknown;
 }
+
+/** Campos de texto das mensagens do atendimento, com exemplo e quando são enviados. */
+const ATTENDANCE_FIELDS: { key: keyof ChatbotConfig; label: string; placeholder: string; hint: string }[] = [
+  {
+    key: "accept_message",
+    label: "Ao assumir a conversa",
+    placeholder: "Olá, {nome}! Sou {atendente} e vou continuar seu atendimento.",
+    hint: "Enviada quando um atendente assume a conversa.",
+  },
+  {
+    key: "transfer_message",
+    label: "Ao transferir",
+    placeholder: "{nome}, sua conversa foi transferida para {fila}. Já já alguém te responde.",
+    hint: "Enviada quando a conversa passa para outro atendente ou outra fila.",
+  },
+  {
+    key: "queue_position_message",
+    label: "Posição na fila",
+    placeholder: "Você é o {posicao}º da fila. Protocolo: {protocolo}.",
+    hint: "Enviada quando o cliente abre uma conversa e ainda não há atendente.",
+  },
+  {
+    key: "close_message",
+    label: "Despedida ao encerrar",
+    placeholder: "Obrigado pelo contato, {nome}! Seu protocolo é {protocolo}.",
+    hint: "Enviada quando o atendimento é encerrado (antes da pesquisa de satisfação).",
+  },
+  {
+    key: "default_reply_message",
+    label: "Resposta padrão",
+    placeholder: "Recebemos sua mensagem, {nome}! Em instantes um atendente vai te responder.",
+    hint: "Enviada quando o cliente escreve, o robô não entende e ainda não há atendente (no máximo uma a cada 30 minutos).",
+  },
+  {
+    key: "default_media_reply_message",
+    label: "Resposta padrão para arquivos",
+    placeholder: "Recebemos seu arquivo! Um atendente vai olhar e já te responde.",
+    hint: "Usada no lugar da resposta padrão quando o cliente manda só foto, áudio, vídeo ou documento.",
+  },
+  {
+    key: "birthday_message",
+    label: "Aniversário do contato",
+    placeholder: "Feliz aniversário, {primeiro_nome}! 🎉 Que seu dia seja incrível.",
+    hint: "Enviada a partir das 9h no dia do aniversário (campo Aniversário do contato), uma vez por ano. Marcas extras: {primeiro_nome}, {idade}. Quem pediu para sair da divulgação não recebe.",
+  },
+];
 
 export default function ChannelConfig() {
   const { id } = useParams();
@@ -70,6 +128,7 @@ export default function ChannelConfig() {
       if (data?.chatbot_config && typeof data.chatbot_config === 'object') {
         const config = data.chatbot_config as any;
         setChatbotConfig({
+          ...config,
           greeting_message: config.greeting_message || chatbotConfig.greeting_message,
           timeout_message: config.timeout_message || chatbotConfig.timeout_message,
           offline_message: config.offline_message || chatbotConfig.offline_message,
@@ -236,6 +295,77 @@ export default function ChannelConfig() {
                     }
                   />
                   <Label htmlFor="chatbot_active">Chatbot Ativo</Label>
+                </div>
+
+                <Button onClick={saveChatbotConfig} disabled={loading} className="w-full">
+                  <Save className="mr-2 h-4 w-4" />
+                  {loading ? "Salvando..." : "Salvar Configurações"}
+                </Button>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Mensagens do atendimento</CardTitle>
+                <CardDescription>
+                  Avisos automáticos ao cliente durante o atendimento. Deixe em branco para não enviar.
+                  Marcas: {"{nome}"}, {"{atendente}"}, {"{fila}"}, {"{posicao}"}, {"{protocolo}"}.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {ATTENDANCE_FIELDS.map((f) => (
+                  <div className="space-y-2" key={String(f.key)}>
+                    <Label htmlFor={String(f.key)}>{f.label}</Label>
+                    <Textarea
+                      id={String(f.key)}
+                      placeholder={f.placeholder}
+                      value={String(chatbotConfig[f.key] ?? "")}
+                      onChange={(e) => setChatbotConfig({ ...chatbotConfig, [f.key]: e.target.value })}
+                      rows={2}
+                    />
+                    <p className="text-xs text-muted-foreground">{f.hint}</p>
+                  </div>
+                ))}
+
+                <div className="space-y-2">
+                  <Label htmlFor="auto_close_minutes">Encerrar sozinho após (minutos sem resposta)</Label>
+                  <Input
+                    id="auto_close_minutes"
+                    type="number"
+                    min="0"
+                    value={chatbotConfig.auto_close_minutes ?? 0}
+                    onChange={(e) =>
+                      setChatbotConfig({ ...chatbotConfig, auto_close_minutes: Math.max(0, parseInt(e.target.value) || 0) })
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    0 = nunca. A conversa aberta sem nenhuma mensagem nesse tempo é encerrada pelo sistema.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="auto_close_message">Mensagem ao encerrar sozinho</Label>
+                  <Textarea
+                    id="auto_close_message"
+                    placeholder="Como não tivemos retorno, encerramos este atendimento. É só mandar uma mensagem para voltar a falar com a gente."
+                    value={String(chatbotConfig.auto_close_message ?? "")}
+                    onChange={(e) => setChatbotConfig({ ...chatbotConfig, auto_close_message: e.target.value })}
+                    rows={2}
+                  />
+                  <p className="text-xs text-muted-foreground">Em branco, vale a despedida ao encerrar.</p>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="require_tag_to_close">Exigir etiqueta para encerrar</Label>
+                    <p className="text-xs text-muted-foreground">
+                      O atendente só encerra a conversa depois de etiquetar o contato. O encerramento automático não é afetado.
+                    </p>
+                  </div>
+                  <Switch
+                    id="require_tag_to_close"
+                    checked={Boolean(chatbotConfig.require_tag_to_close)}
+                    onCheckedChange={(v) => setChatbotConfig({ ...chatbotConfig, require_tag_to_close: v })}
+                  />
                 </div>
 
                 <Button onClick={saveChatbotConfig} disabled={loading} className="w-full">

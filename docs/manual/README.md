@@ -12,23 +12,25 @@ seletor do topo das telas.
 
 ## Sumário
 
-- **Atendimento:** [Painel](#painel) · [Atendimentos](#atendimentos) · [Contatos](#contatos) ·
+- **Atendimento:** [Painel](#painel) · [Atendimentos](#atendimentos) · [Chamadas](#chamadas) · [Contatos](#contatos) ·
   [Filas](#filas) · [Canais](#canais) · [Chat interno](#chat-interno)
 - **Vendas e CRM:** [CRM / Kanban](#crm--kanban) · [Funil de vendas](#funil-de-vendas) ·
   [Produtos](#produtos) · [Ordens de serviço e PDV](#ordens-de-serviço-e-pdv) ·
   [Contas a receber](#contas-a-receber)
 - **Ferramentas:** [Disparo em massa](#disparo-em-massa) · [Mensagens agendadas](#mensagens-agendadas) ·
-  [Modelos do WhatsApp](#modelos-do-whatsapp) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
+  [Modelos do WhatsApp](#modelos-do-whatsapp) · [Custos do WhatsApp oficial](#custos-do-whatsapp-oficial) ·
+  [WhatsApp Flows](#whatsapp-flows) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
   [Central de suporte](#central-de-suporte)
 - **Empresa:** [Configurações da empresa](#configurações-da-empresa) · [Departamentos](#departamentos) ·
-  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Central de ajuda](#central-de-ajuda)
+  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Central de ajuda](#central-de-ajuda)
 - **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
   [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
 - **Relatórios:** [Relatórios de agentes](#relatórios-de-agentes) · [Analytics](#analytics) ·
   [Exportar relatórios](#exportar-relatórios) · [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
 - **Administração do sistema:** [Empresas, usuários e visões gerais](#empresas-usuários-e-visões-gerais) ·
   [Pagamentos e faturas](#pagamentos-e-faturas) · [Marca branca, página inicial e temas](#marca-branca-página-inicial-e-temas) ·
-  [IA global](#ia-global) · [Evolution Go](#evolution-go) · [Domínios e SSL](#domínios-e-ssl) ·
+  [Evolution Go](#evolution-go) · [API WhatsApp BOB](#api-whatsapp-bob) ·
+  [Saúde do sistema](#saúde-do-sistema) · [Atualização do sistema](#atualização-do-sistema) · [Domínios e SSL](#domínios-e-ssl) ·
   [Auditoria](#auditoria) · [Backup](#backup)
 - [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
   [Capturas de tela](#capturas-de-tela)
@@ -89,6 +91,27 @@ tickets (lista e kanban) na mesma tela.
 
 **Quem vê:** todos. O atendente vê os tickets das filas em que está.
 
+### Chamadas
+
+![Chamadas](../screenshots/barra-lateral/chamadas.png)
+
+**Para que serve:** ligações de voz e vídeo do WhatsApp pelo navegador, nos canais da API WhatsApp BOB.
+
+- **Fazer uma ligação:** escolha o canal e o contato e ligue por voz ou vídeo. Se nenhum canal aparecer,
+  ligue as chamadas em **Canais › API WhatsApp BOB › Conectar › Chamadas de voz e vídeo**.
+- **Histórico:** chamadas atendidas, perdidas e recusadas, com filtro.
+- A chamada recebida toca para todos os atendentes da empresa; o primeiro que atender leva. Durante a
+  chamada dá para ligar a câmera, **Transferir** para outro atendente e **Desligar**.
+- Só o registro fica salvo: o áudio e o vídeo não são gravados.
+
+| Tocando | Em andamento | Na conversa |
+|---|---|---|
+| ![Tocando](../screenshots/barra-lateral/chamada-tocando.png) | ![Em andamento](../screenshots/barra-lateral/chamada-em-andamento.png) | ![Na conversa](../screenshots/barra-lateral/chamada-na-conversa.png) |
+
+Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e-vídeo-bob-24).
+
+**Quem vê:** todos.
+
 ### Contatos
 
 ![Contatos](../screenshots/barra-lateral/contatos.png)
@@ -135,6 +158,14 @@ tickets (lista e kanban) na mesma tela.
 
 - Em cada canal: **Testar conexão**, horário de atendimento, menu de opções (URA), fila de entrada e
   chatbot.
+- **Mensagens do atendimento** (em Configurar › Comportamento): avisos automáticos ao cliente quando um
+  atendente assume a conversa, quando ela é transferida para outro atendente ou fila, com a posição na
+  fila de espera ao abrir a conversa e na despedida ao encerrar. Marcas: `{nome}`, `{atendente}`, `{fila}`,
+  `{posicao}` e `{protocolo}`; em branco, nada é enviado. **Encerrar sozinho** fecha a conversa aberta sem
+  nenhuma mensagem há o tempo escolhido (rotina a cada 5 minutos), com uma mensagem própria. A **resposta
+  padrão** (e a de arquivos) vai quando o robô não entende e ainda não há atendente, no máximo uma a cada
+  30 minutos. A mensagem de **aniversário** sai a partir das 9h no dia marcado no cadastro do contato, uma vez por
+  ano. **Exigir etiqueta para encerrar** impede o atendente de encerrar sem etiquetar o contato.
 - **Conta e API** (em Configurar): perfil da conta (nome, recado, foto), verificar números, lista de
   bloqueados, etiquetas do WhatsApp Business, grupos (criar, adicionar e remover participantes,
   promover, link de convite, sair), comandos do bot do Telegram, saudação e menu fixo do Messenger e
@@ -269,6 +300,46 @@ Atendimentos. As abas mostram as próximas, as enviadas e as que falharam, com o
 **Para que serve:** criar e consultar os modelos aprovados pela Meta (WhatsApp oficial) e pela Twilio,
 usados para iniciar conversas fora da janela de 24 horas.
 
+### Custos do WhatsApp oficial
+
+![Custos do WhatsApp oficial](../screenshots/barra-lateral/custos-do-whatsapp.png)
+
+**Para que serve:** quanto a Meta cobra por número do WhatsApp oficial no mês, antes da fatura chegar.
+
+- **Respostas grátis no mês:** quantas das 1.000 respostas de atendimento (janela de 24 h) já foram usadas.
+- **Mensagens cobradas** e **Gasto do mês**, estimados pela tabela de preços do número. O botão
+  **Buscar custo real na Meta** troca a estimativa pelo valor informado pela Meta (o sistema também busca
+  sozinho a cada 3 horas).
+- **Limite de gastos** do mês, com aviso por e-mail em 80% e 100% e a opção de pausar os disparos com
+  modelo quando o limite é atingido.
+- **Por categoria:** atendimento, marketing, utilidade e autenticação, com preço e valor estimado.
+
+Os outros canais não têm cobrança por mensagem. Guia completo em
+[custos do WhatsApp oficial](../canais/custos-whatsapp-oficial.md).
+
+**Quem vê:** administrador da empresa.
+
+### WhatsApp Flows
+
+![WhatsApp Flows](../screenshots/barra-lateral/whatsapp-flows.png)
+
+**Para que serve:** formulários que o cliente preenche dentro do WhatsApp oficial (agendamento,
+cadastro, pesquisa, orçamento).
+
+- **Novo Flow:** monte as telas e os campos (texto, lista, opções, data, aceite) com a prévia do celular
+  ao lado. O sistema gera o Flow, envia para a Meta e mostra os avisos de validação.
+- **Situação:** um Flow em **Rascunho** já pode ser enviado para teste; para os clientes, **publique**.
+  Um Flow publicado não pode ser editado: use **Duplicar**.
+- **Respostas:** o número na coluna abre o que cada cliente preencheu. As respostas também chegam na
+  conversa.
+- **Enviar:** no atendimento (botão Flow) ou no chatbot, dentro da janela de 24 h. Para disparos e para
+  quem está fora da janela, o ícone de megafone cria um modelo com o botão do Flow.
+- **Importar da Meta** traz os Flows criados direto no gerenciador da Meta.
+
+Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
+
+**Quem vê:** administrador da empresa.
+
 ### Tarefas
 
 ![Tarefas](../screenshots/barra-lateral/tarefas.png)
@@ -380,6 +451,27 @@ comprovante quando o pagamento é manual.
 
 ---
 
+### Agentes de IA
+
+![Agentes de IA](../screenshots/barra-lateral/agentes-de-ia.png)
+
+**Para que serve:** robôs que conversam com o cliente pelos canais, usando a base de conhecimento, e
+passam a conversa para um atendente quando preciso.
+
+- **Novo agente:** nome, instruções (o que a empresa faz e como falar), canais, fila de passagem e o
+  máximo de respostas por conversa. O chat **Testar conversa** ao lado simula o cliente sem enviar nada.
+- **Quando responde:** num canal sem menu, o primeiro agente ativo do canal responde os atendimentos sem
+  atendente. Num canal com menu, responde depois que o cliente escolhe a opção **Encaminhar para o chatbot**.
+- **Quando passa para um atendente:** o cliente pede (palavras como "atendente"), a IA não sabe
+  responder, o limite de respostas acaba ou o provedor de IA falha. No atendimento, o botão de IA devolve
+  a conversa para o agente.
+- O aviso **Nenhuma chave de IA** aparece enquanto a empresa não cadastrar a chave de um provedor em
+  **Chatbot › Provedores de IA** (ou enquanto o sistema não liberar a IA global para ela).
+
+Guia completo em [agentes de IA e IA global](../ia/agentes-e-ia-global.md).
+
+**Quem vê:** administrador da empresa e super admin.
+
 ## Integrações
 
 ### N8N
@@ -483,6 +575,11 @@ Itens do super admin.
 | ![Todos os leads](../screenshots/barra-lateral/todos-leads-crm.png) | ![Todas as ordens de serviço](../screenshots/barra-lateral/todas-ordens-de-servico.png) |
 
 - **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio.
+- **Boas-vindas:** ao criar a empresa, o administrador dela recebe as credenciais de acesso por WhatsApp (pelo
+  número do super admin, pela API WhatsApp BOB) e por e-mail. Os textos, o canal que envia e o liga/desliga ficam
+  em Configurações › Boas-vindas; as marcas `{nome}`, `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e
+  `{sistema}` são trocadas pelos dados da empresa. Sem canal de WhatsApp vai só o e-mail, e sem SMTP vai só o
+  WhatsApp; nada disso impede o cadastro.
 - **Usuários:** criar, mudar perfil e empresa, desativar.
 - As visões gerais mostram canais, tickets, leads, ordens e produtos de todas as empresas.
 
@@ -517,12 +614,6 @@ Itens do super admin.
 | ![Marca branca](../screenshots/barra-lateral/marca-branca.png) | ![Página inicial](../screenshots/barra-lateral/landing-page.png) |
 | ![Temas](../screenshots/barra-lateral/temas-globais.png) | ![Página inicial pública](../screenshots/02-pagina-inicial.png) |
 
-### IA global
-
-![IA global](../screenshots/barra-lateral/config-ia-global.png)
-
-**Para que serve:** provedores e modelos de IA oferecidos às empresas e o uso de cada uma.
-
 ### Evolution Go
 
 ![Evolution Go](../screenshots/barra-lateral/evolution-go.png)
@@ -536,7 +627,46 @@ Guia completo em [docs/evolution-go](../evolution-go/README.md).
   executa é o agente de atualização do servidor (veja abaixo); a tela mostra o andamento.
 - Cada empresa pode ter vários números: em **Canais → Novo canal → WhatsApp (Evolution Go)**.
 
+### API WhatsApp BOB
+
+![API WhatsApp BOB](../screenshots/barra-lateral/api-whatsapp-bob.png)
+
+**Para que serve:** a API de WhatsApp própria (livre, sem licença), que roda ao lado da Evolution Go.
+
+- **Serviço, Painel da BOB e Canal padrão:** se a API está no ar, o painel web da BOB (instâncias, QR Code,
+  webhooks e eventos) e o canal criado para a empresa.
+- Se a BOB ainda não estiver instalada, a tela mostra o comando para instalar no servidor
+  (`sudo bash scripts/whatsapp-bob.sh instalar`). Hospedagens compartilhadas não rodam Docker: nelas use um
+  servidor próprio da BOB na tela de canais.
+- **Atualizar a API WhatsApp BOB:** puxa o código mais novo do repositório oficial, faz backup antes e volta
+  sozinha para a versão anterior se a nova não subir. Os números continuam conectados.
+- Se o banco da BOB recusar a senha depois de uma reinstalação, `sudo bash scripts/whatsapp-bob.sh sincronizar-senha`
+  iguala a senha ao `.env` sem apagar nada (o instalador já faz isso sozinho).
+
+Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md).
+
+### Saúde do sistema
+
+![Saúde do sistema](../screenshots/barra-lateral/saude-do-sistema.png)
+
+**Para que serve:** recursos do servidor, guardião do disco, retenção dos dados e afinação para o hardware.
+
+- **Disco, memória, CPU e fila de envios**, com a barra vermelha quando passa do limite.
+- **Banco e arquivos:** tamanho do banco, as maiores tabelas e o espaço das mídias, logs e backups.
+- **Afinação para o hardware:** valores recomendados de PHP, banco e fila para a memória e os núcleos do
+  servidor, e o botão **Aplicar afinação** (com a opção de reajustar sozinho depois de um upgrade da VPS).
+- **Retenção dos dados:** por quantos dias guardar mídias, mensagens e registros. O padrão é guardar tudo.
+
+Guia completo em [saúde e retenção](../sistema/saude-e-retencao.md). No servidor, o comando
+`bash instalar.sh --diagnostico` confere a instalação inteira (veja o
+[guia do diagnóstico](../instalacao/diagnostico.md)).
+
 ### Atualização do sistema
+
+![Atualização do sistema](../screenshots/barra-lateral/atualizacao.png)
+
+**Para que serve:** atualizar o sistema pelo último código do GitHub, com backup antes e volta automática
+se algo falhar. O `.env`, as conversas, os arquivos enviados e as sessões do WhatsApp não são tocados.
 
 Os botões **Atualizar agora** (sistema) e **Atualizar a Evolution Go** funcionam em qualquer forma de
 instalação. Em VPS e Docker, quem aplica é o agente `scripts/atualizador.sh`, que o instalador deixa
@@ -545,6 +675,9 @@ rodando a cada minuto. Se a tela disser que o agente não respondeu, rode uma ve
 ```bash
 sudo bash scripts/atualizador.sh --instalar-cron
 ```
+
+Pelo terminal, o mesmo resultado sai de `sudo bash /opt/omniflow/instalar.sh --atualizar`, que encontra a
+instalação sozinho. Veja o [guia de atualização](../instalacao/atualizacao.md).
 
 ### Domínios e SSL
 

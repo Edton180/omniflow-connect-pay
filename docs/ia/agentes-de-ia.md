@@ -1,4 +1,4 @@
-# Agentes de IA e configuração global de IA
+# Agentes de IA
 
 ## Agentes de IA (Chatbot › Agentes de IA)
 
@@ -30,7 +30,7 @@ mensagens), usa a base de conhecimento da empresa e chama um atendente quando pr
 - O cliente escreve uma das **palavras de atendimento humano** ("atendente", "humano", "falar com alguém"...).
 - A IA decide que não sabe responder ou que o assunto precisa de uma pessoa.
 - O agente chegou ao **máximo de respostas** da conversa.
-- O provedor de IA falhou ou o limite mensal da IA do sistema acabou.
+- O provedor de IA falhou ou a empresa não tem chave de IA cadastrada (Chatbot › Provedores de IA).
 
 O cliente recebe a mensagem de passagem, o atendimento vai para a fila escolhida e a IA para de responder
 naquele atendimento. No atendimento, o botão de IA permite **devolver para a IA** (o contador de respostas
@@ -44,25 +44,16 @@ recomeça).
   atendente.
 - Criatividade baixa (0,2 a 0,4) deixa as respostas mais previsíveis.
 
-## Configuração global de IA (Super admin › IA global)
+## Chaves de IA
 
-- **Geral, Modelos, Canais × IA, Personalidade, Limites:** modelo padrão, modelo de reserva, modelo por tipo
-  de canal, personalidade comum a todas as empresas e limites de tokens e temperatura.
-- **Chaves do sistema:** chaves de API dos provedores (OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere,
-  Groq) que as empresas **sem chave própria** podem usar.
-  - Ligue **Liberar as chaves do sistema** e defina o **limite de respostas por empresa no mês** (0 = sem
-    limite). Cada empresa pode ter um limite próprio na tabela de uso.
-  - As chaves ficam criptografadas e nunca aparecem para as empresas (a tela mostra só os 4 últimos
-    caracteres).
-  - A chave própria da empresa (Chatbot › Provedores de IA) sempre tem prioridade e não conta no limite.
-  - O uso conta as respostas da IA (agentes, chatbot e sugestões do atendimento) feitas com as chaves do
-    sistema. A empresa vê o próprio uso na tela de Agentes de IA.
+Cada empresa usa a própria chave de API, cadastrada em **Chatbot › Provedores de IA** (OpenAI, Gemini, Claude,
+Grok, DeepSeek, Mistral, Cohere ou Groq). O modelo padrão e a personalidade ficam em **Chatbot › Configurações**
+e cada agente pode escolher o próprio modelo. A antiga tela **IA global** do super admin (modelos globais e
+chaves do sistema compartilhadas) foi removida na versão 12.16.0.
 
 ## Detalhes técnicos
 
-- Funções: `ai-agents` (`list`, `save`, `delete`, `test`) e `ai-shared` (`status`, `save`, só super admin).
-- Tabela `ai_agents`; `ticket_ai_sessions` ganhou `agent_id` e `ai_replies`; `ai_usage_logs` ganhou
-  `tenant_id` e `shared_key`.
-- Segredos `global_ai_keys` (chaves) e `global_ai_shared` (liberação e limites) em `system_secrets`.
-- Ordem das chaves: modelo escolhido, provedor preferido, modelo de reserva e os demais provedores com chave;
-  as chaves do sistema só entram para provedores sem chave da empresa.
+- Função `ai-agents` (`list`, `save`, `delete`, `test`).
+- Tabela `ai_agents`; `ticket_ai_sessions` tem `agent_id` e `ai_replies`; `ai_usage_logs` registra o uso por
+  empresa (`tenant_id`).
+- Ordem das chaves: modelo escolhido, provedor preferido e os demais provedores com chave ativa da empresa.

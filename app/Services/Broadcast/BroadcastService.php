@@ -10,6 +10,7 @@ namespace App\Services\Broadcast;
 
 use App\Data\Store;
 use App\Data\Viewer;
+use App\Services\Channels\ChannelAdmin;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Drivers\EmailDriver;
 use App\Services\Channels\Drivers\WabaDriver;
@@ -31,6 +32,14 @@ class BroadcastService
     public const MAX_RECIPIENTS = 50000;
 
     public const INTERVALS = [3, 5, 10, 20, 30, 60];
+
+    /** Adição a grupos: o WhatsApp aceita pouco mais de mil participantes e pune quem adiciona rápido. */
+    public const GROUP_ADD_MAX = 1000;
+
+    public const GROUP_ADD_MIN_INTERVAL = 10;
+
+    /** Link de convite já buscado, por campanha. */
+    private array $inviteLinks = [];
 
     public function __construct(private readonly ChannelManager $channels, private readonly MetaCosts $costs) {}
 
@@ -62,24 +71,7 @@ class BroadcastService
                 : 'Escreva a mensagem ou anexe um arquivo.');
         }
 
-        $ids = array_values(array_unique(array_filter(array_map('strval', (array) ($data['contact_ids'] ?? [])))));
-        if ($ids === []) {
-            throw new InvalidArgumentException('Selecione pelo menos um contato.');
-        }
-        if (count($ids) > self::MAX_RECIPIENTS) {
-            throw new InvalidArgumentException('Limite de '.self::MAX_RECIPIENTS.' contatos por campanha.');
-        }
-        // Só contatos da própria empresa
-        $valid = [];
-        foreach (array_chunk($ids, 1000) as $chunk) {
-            // Quem pediu para sair da divulgação não entra na campanha (LGPD art. 18, IX; GDPR art. 21)
-            $valid = array_merge($valid, DB::table('contacts')->where('tenant_id', $tenant)->whereIn('id', $chunk)
-                ->where(fn ($q) => $q->where('marketing_opt_out', false)->orWhereNull('marketing_opt_out'))
-                ->pluck('id')->all());
-        }
-        if ($valid === []) {
-            throw new InvalidArgumentException('Nenhum contato disponível: eles não são desta empresa ou pediram para não receber divulgação.');
-        }
+        $valid = $this->tenantContacts($tenant, (array) ($data['contact_ids'] ?? []), self::MAX_RECIPIENTS);
 
         $when = ! empty($data['scheduled_at']) ? Carbon::parse((string) $data['scheduled_at']) : null;
         $scheduled = $when !== null && $when->isFuture();
@@ -123,6 +115,101 @@ class BroadcastService
         if (! $scheduled) {
             GoEngineBridge::campaignControl($id, $tenant, 'start');
         }
+
+        return $this->campaign($id);
+    }
+
+    /**
+     * Contatos da própria empresa entre os IDs enviados pela tela.
+     *
+     * @return list<string>
+     */
+    private function tenantContacts(string $tenant, array $ids, int $max): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids))));
+        if ($ids === []) {
+            throw new InvalidArgumentException('Selecione pelo menos um contato.');
+        }
+        if (count($ids) > $max) {
+            throw new InvalidArgumentException("Limite de {$max} contatos por campanha.");
+        }
+        $valid = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            // Quem pediu para sair da divulgação não entra na campanha (LGPD art. 18, IX; GDPR art. 21)
+            $valid = array_merge($valid, DB::table('contacts')->where('tenant_id', $tenant)->whereIn('id', $chunk)
+                ->where(fn ($q) => $q->where('marketing_opt_out', false)->orWhereNull('marketing_opt_out'))
+                ->pluck('id')->all());
+        }
+        if ($valid === []) {
+            throw new InvalidArgumentException('Nenhum contato disponível: eles não são desta empresa ou pediram para não receber divulgação.');
+        }
+
+        return $valid;
+    }
+
+    /**
+     * Cria a fila que adiciona contatos a um grupo ou comunidade do WhatsApp, um por vez, com
+     * intervalo (mínimo de 10 s). Usa a mesma fila dos disparos: pausar, continuar e cancelar
+     * funcionam igual.
+     *
+     * @param  array{tenant_id: string, channel_id: string, group_id: string, group_name?: ?string, name?: ?string,
+     *               contact_ids: list<string>, interval_seconds?: int, invite_fallback?: bool, message?: ?string}  $data
+     */
+    public function createGroupAdd(Viewer $viewer, array $data): array
+    {
+        $tenant = (string) ($data['tenant_id'] ?? '');
+        if (! $viewer->canAccessTenant($tenant)) {
+            throw new InvalidArgumentException('Empresa não encontrada.');
+        }
+        $channel = Store::system()->find('channels', (string) ($data['channel_id'] ?? ''));
+        if (! $channel || $channel['tenant_id'] !== $tenant) {
+            throw new InvalidArgumentException('Canal não encontrado.');
+        }
+        $driver = ChannelManager::supports($channel['type']) ? $this->channels->driver($channel['type']) : null;
+        if (! $driver instanceof ChannelAdmin || ! in_array('group_participants', $driver->adminActions($channel), true)) {
+            throw new InvalidArgumentException('Este canal não gerencia grupos pela API.');
+        }
+        $group = trim((string) ($data['group_id'] ?? ''));
+        if ($group === '') {
+            throw new InvalidArgumentException('Escolha o grupo ou a comunidade de destino.');
+        }
+        $valid = $this->tenantContacts($tenant, (array) ($data['contact_ids'] ?? []), self::GROUP_ADD_MAX);
+        $interval = max(self::GROUP_ADD_MIN_INTERVAL, min(300, (int) ($data['interval_seconds'] ?? 30)));
+        $groupName = trim((string) ($data['group_name'] ?? '')) ?: $group;
+        $now = now();
+
+        $id = (string) Str::uuid();
+        DB::transaction(function () use ($id, $tenant, $channel, $data, $group, $groupName, $valid, $interval, $viewer, $now) {
+            DB::table('broadcast_campaigns')->insert([
+                'id' => $id,
+                'tenant_id' => $tenant,
+                'channel_id' => $channel['id'],
+                'kind' => 'group_add',
+                'target_group_id' => $group,
+                'target_group_name' => mb_substr($groupName, 0, 255),
+                'invite_fallback' => ! empty($data['invite_fallback']),
+                'name' => trim((string) ($data['name'] ?? '')) ?: 'Adicionar ao grupo '.$groupName,
+                'message' => trim((string) ($data['message'] ?? '')),
+                'status' => 'running',
+                'interval_seconds' => $interval,
+                'started_at' => $now,
+                'total_contacts' => count($valid),
+                'sent_count' => 0,
+                'failed_count' => 0,
+                'created_by' => $viewer->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            foreach (array_chunk($valid, 500) as $chunk) {
+                DB::table('broadcast_recipients')->insert(array_map(fn ($contact) => [
+                    'id' => (string) Str::uuid(),
+                    'campaign_id' => $id,
+                    'contact_id' => $contact,
+                    'status' => 'pending',
+                    'created_at' => $now,
+                ], $chunk));
+            }
+        });
 
         return $this->campaign($id);
     }
@@ -314,7 +401,9 @@ class BroadcastService
             if (! empty($contact['marketing_opt_out'])) {
                 throw new InvalidArgumentException('Contato pediu para não receber divulgação.');
             }
-            [$external, $mode] = $this->send($driver, $channel, $contact, $campaign);
+            [$external, $mode] = ($campaign['kind'] ?? 'message') === 'group_add'
+                ? $this->addToGroup($driver, $channel, $contact, $campaign)
+                : $this->send($driver, $channel, $contact, $campaign);
             DB::table('broadcast_recipients')->where('id', $recipient->id)->update([
                 'status' => 'sent', 'send_mode' => $mode, 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
             ]);
@@ -322,6 +411,16 @@ class BroadcastService
             $result = ['state' => 'sent'];
         } catch (BudgetReached $e) {
             // Limite de gastos do mês: devolve o contato para a fila e pausa a campanha
+            DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
+            DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
+            if ($log) {
+                $log($e->getMessage());
+            }
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'stopped', 'wait' => 0, 'error' => $e->getMessage()];
+        } catch (RateLimited $e) {
+            // O WhatsApp pediu para ir mais devagar: devolve o contato para a fila e pausa
             DB::table('broadcast_recipients')->where('id', $recipient->id)->update(['status' => 'pending']);
             DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'last_error' => $e->getMessage(), 'updated_at' => now()]);
             if ($log) {
@@ -391,6 +490,93 @@ class BroadcastService
         }
 
         return [$driver->sendText($channel, $contact, $text), 'text'];
+    }
+
+    /**
+     * Adiciona um contato ao grupo da campanha. Quem não aceita ser adicionado por desconhecidos
+     * recebe o link de convite, quando a campanha permite; quem já está no grupo conta como feito.
+     *
+     * @return array{0: ?string, 1: string} id da mensagem de convite (se houve) e como foi (added, member, invite)
+     */
+    private function addToGroup(object $driver, array $channel, array $contact, array $campaign): array
+    {
+        if (! $driver instanceof ChannelAdmin) {
+            throw new InvalidArgumentException('Este canal não gerencia grupos pela API.');
+        }
+        $phone = preg_replace('/\D+/', '', (string) ($contact['phone'] ?? ''));
+        if ($phone === '') {
+            throw new InvalidArgumentException('Contato sem telefone.');
+        }
+        $group = (string) $campaign['target_group_id'];
+        if (in_array('group_add', $driver->adminActions($channel), true)) {
+            return $this->addToGroupNative($driver, $channel, $contact, $campaign, $phone, $group);
+        }
+        try {
+            $res = $driver->admin($channel, 'group_participants', ['group_id' => $group, 'op' => 'add', 'phones' => [$phone]]);
+        } catch (Throwable $e) {
+            if (preg_match('/rate-overlimit|too many|\b429\b/i', $e->getMessage())) {
+                throw new RateLimited('O WhatsApp limitou as adições deste número: campanha pausada. Espere algumas horas antes de continuar.');
+            }
+            throw $e;
+        }
+        $error = (int) ($res['results'][0]['error'] ?? 0);
+        if ($error === 0) {
+            return [null, 'added'];
+        }
+        if ($error === 409) {
+            return [null, 'member'];
+        }
+        if ($error === 403 && ! empty($campaign['invite_fallback'])) {
+            $link = $this->inviteLinks[$campaign['id']] ??= (string) ($driver->admin($channel, 'group_invite', ['group_id' => $group])['link'] ?? '');
+            if ($link === '') {
+                throw new InvalidArgumentException('A pessoa não aceita ser adicionada e não foi possível gerar o link de convite.');
+            }
+            $text = trim((string) ($campaign['message'] ?? '')) ?: 'Olá! Este é o convite para entrar no grupo '.$campaign['target_group_name'].':';
+
+            return [$driver->sendText($channel, $contact, self::personalize($text, $contact)."\n".$link), 'invite'];
+        }
+
+        throw new InvalidArgumentException(match ($error) {
+            403 => 'A pessoa não aceita ser adicionada a grupos por quem não está na agenda dela.',
+            401 => 'A pessoa bloqueou este número.',
+            404 => 'O número não tem WhatsApp.',
+            408 => 'A pessoa saiu do grupo há pouco tempo e ainda não pode ser adicionada de novo.',
+            default => "O WhatsApp recusou a adição (código {$error}).",
+        });
+    }
+
+    /**
+     * Adição feita pela própria API BOB (rota /tools/group/add): ela adiciona, manda o link de
+     * convite para quem recusa e devolve o que aconteceu com a pessoa.
+     *
+     * @return array{0: null, 1: string}
+     */
+    private function addToGroupNative(ChannelAdmin $driver, array $channel, array $contact, array $campaign, string $phone, string $group): array
+    {
+        $text = trim((string) ($campaign['message'] ?? '')) ?: 'Olá! Este é o convite para entrar no grupo '.$campaign['target_group_name'].':';
+        try {
+            $res = $driver->admin($channel, 'group_add', [
+                'group_id' => $group,
+                'phone' => $phone,
+                'invite_fallback' => ! empty($campaign['invite_fallback']),
+                'invite_text' => self::personalize($text, $contact),
+            ]);
+        } catch (Throwable $e) {
+            if (preg_match('/rate-overlimit|too many|\b429\b/i', $e->getMessage())) {
+                throw new RateLimited('O WhatsApp limitou as adições deste número: campanha pausada. Espere algumas horas antes de continuar.');
+            }
+            throw $e;
+        }
+        $status = (string) ($res['status'] ?? 'failed');
+        if (in_array($status, ['added', 'member'], true)) {
+            return [null, $status];
+        }
+        if ($status === 'invited') {
+            return [null, 'invite'];
+        }
+        $detail = trim((string) ($res['detail'] ?? ''));
+
+        throw new InvalidArgumentException($detail !== '' ? mb_strtoupper(mb_substr($detail, 0, 1)).mb_substr($detail, 1).'.' : 'O WhatsApp recusou a adição.');
     }
 
     /**

@@ -1,157 +1,159 @@
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { Loader2, CreditCard, Plus, Trash2 } from "lucide-react";
+import { Loader2, CreditCard, Plus, Trash2, Settings2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaymentGatewayDialog } from "@/components/payments/PaymentGatewayDialog";
 
-const SUPPORTED_GATEWAYS = [
-  { value: "asaas", label: "Asaas", description: "PIX, Boleto, Cartão" },
-  { value: "mercadopago", label: "Mercado Pago", description: "PIX, Cartão, Boleto" },
-  { value: "stripe", label: "Stripe", description: "Cartão, PIX" },
-  { value: "paypal", label: "PayPal", description: "PayPal, Cartão" },
-  { value: "banco_inter", label: "Banco Inter", description: "PIX, Boleto" },
-  { value: "efi_bank", label: "EFI Bank", description: "PIX" },
-  { value: "cakto", label: "Cakto", description: "PIX, Cartão, Boleto" },
-  { value: "cryptomus", label: "Cryptomus", description: "Criptomoedas (USDT, BTC, ETH)" },
-];
+type TenantGateway = {
+  gateway_name: string;
+  name: string;
+  is_active: boolean;
+  methods: string[];
+  webhook_url: string;
+};
 
+type Supported = { gateway_name: string; name: string; methods: string[] };
+
+const METHODS: Record<string, string> = { pix: "Pix", boleto: "Boleto", card: "Cartão", crypto: "Cripto" };
+
+const methodList = (methods: string[] = []) => methods.map((m) => METHODS[m] || m).join(", ");
+
+/**
+ * Gateways de pagamento da própria empresa: é com eles que ela cobra os seus
+ * clientes (Contas a Receber › Cobrar). As credenciais só passam pela função
+ * customer-charges, que as guarda cifradas — a tela nunca as recebe de volta.
+ */
 export function TenantPaymentConnections() {
   const { toast } = useToast();
   const { tenantId } = useTenantAccess();
   const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedGateway, setSelectedGateway] = useState("");
-  const [apiKey, setApiKey] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
-  const { data: connections = [], isLoading } = useQuery({
-    queryKey: ["tenant_payment_connections", tenantId],
+  const { data, isLoading } = useQuery({
+    queryKey: ["customer-charges-gateways", tenantId],
     queryFn: async () => {
-      if (!tenantId) return [];
-      const { data, error } = await db.from("tenant_payment_connections").select("*").eq("tenant_id", tenantId).order("created_at");
+      const { data, error } = await db.functions.invoke("customer-charges", { body: { action: "gateways" } });
       if (error) throw error;
-      return data || [];
+      return data as { gateways: TenantGateway[]; supported: Supported[] };
     },
     enabled: !!tenantId,
   });
 
-  const addMutation = useMutation({
-    mutationFn: async () => {
-      if (!tenantId || !selectedGateway || !apiKey) throw new Error("Preencha todos os campos");
-      const { error } = await db.from("tenant_payment_connections").upsert({
-        tenant_id: tenantId,
-        gateway_name: selectedGateway,
-        api_key_encrypted: apiKey,
-        is_active: true,
-      }, { onConflict: "tenant_id,gateway_name" });
+  const gateways = data?.gateways ?? [];
+  const supported = data?.supported ?? [];
+  const reload = () => queryClient.invalidateQueries({ queryKey: ["customer-charges-gateways"] });
+
+  const toggleMutation = useMutation({
+    mutationFn: async ({ gateway, is_active }: { gateway: string; is_active: boolean }) => {
+      const { error } = await db.functions.invoke("customer-charges", {
+        body: { action: "gateway-save", gateway, credentials: {}, is_active },
+      });
+      if (error) throw error;
+    },
+    onSuccess: reload,
+    onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (gateway: string) => {
+      const { error } = await db.functions.invoke("customer-charges", { body: { action: "gateway-delete", gateway } });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast({ title: "Gateway conectado", description: "Configuração salva com sucesso." });
-      queryClient.invalidateQueries({ queryKey: ["tenant_payment_connections"] });
-      setDialogOpen(false);
-      setSelectedGateway("");
-      setApiKey("");
+      toast({ title: "Removido", description: "Gateway removido da sua empresa." });
+      reload();
     },
     onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
   });
 
-  const toggleMutation = useMutation({
-    mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await db.from("tenant_payment_connections").update({ is_active }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tenant_payment_connections"] }),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await db.from("tenant_payment_connections").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast({ title: "Removido", description: "Gateway removido com sucesso." });
-      queryClient.invalidateQueries({ queryKey: ["tenant_payment_connections"] });
-    },
-  });
+  const faltando = supported.filter((s) => !gateways.some((g) => g.gateway_name === s.gateway_name));
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5" /> Conexões de Pagamento (PDV)</h3>
-          <p className="text-sm text-muted-foreground">Conecte seus gateways para receber pagamentos PIX diretamente na sua conta</p>
+          <h3 className="text-lg font-semibold flex items-center gap-2"><CreditCard className="h-5 w-5" /> Gateways de pagamento da empresa</h3>
+          <p className="text-sm text-muted-foreground">
+            Com eles você cobra os seus clientes (Pix, boleto, cartão ou link) no PDV e nas contas a receber. O dinheiro cai direto na conta da sua empresa.
+          </p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} size="sm"><Plus className="h-4 w-4 mr-1" /> Conectar Gateway</Button>
+        <Button onClick={() => setPickerOpen(true)} size="sm" disabled={faltando.length === 0}>
+          <Plus className="h-4 w-4 mr-1" /> Conectar gateway
+        </Button>
       </div>
 
       {isLoading ? (
         <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
-      ) : connections.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhum gateway conectado. Conecte um para receber pagamentos no PDV.</CardContent></Card>
+      ) : gateways.length === 0 ? (
+        <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhum gateway conectado. Conecte um para cobrar os seus clientes.</CardContent></Card>
       ) : (
         <div className="grid gap-3">
-          {connections.map((conn: any) => {
-            const gateway = SUPPORTED_GATEWAYS.find((g) => g.value === conn.gateway_name);
-            return (
-              <Card key={conn.id}>
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center"><CreditCard className="h-5 w-5 text-primary" /></div>
-                    <div>
-                      <p className="font-medium">{gateway?.label || conn.gateway_name}</p>
-                      <p className="text-xs text-muted-foreground">{gateway?.description}</p>
-                    </div>
-                    <Badge variant={conn.is_active ? "default" : "secondary"}>{conn.is_active ? "Ativo" : "Inativo"}</Badge>
+          {gateways.map((g) => (
+            <Card key={g.gateway_name}>
+              <CardContent className="p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><CreditCard className="h-5 w-5 text-primary" /></div>
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{g.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{methodList(g.methods)}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Switch checked={conn.is_active} onCheckedChange={(v) => toggleMutation.mutate({ id: conn.id, is_active: v })} />
-                    <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(conn.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                  <Badge variant={g.is_active ? "default" : "secondary"}>{g.is_active ? "Ativo" : "Inativo"}</Badge>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Switch checked={g.is_active} onCheckedChange={(v) => toggleMutation.mutate({ gateway: g.gateway_name, is_active: v })} />
+                  <Button variant="ghost" size="icon" title="Credenciais" onClick={() => setEditing({ id: g.gateway_name, name: g.name })}>
+                    <Settings2 className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" title="Remover" onClick={() => deleteMutation.mutate(g.gateway_name)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Conectar Gateway de Pagamento</DialogTitle>
-            <DialogDescription>Configure seu gateway para receber pagamentos PIX no PDV</DialogDescription>
+            <DialogTitle>Conectar gateway de pagamento</DialogTitle>
+            <DialogDescription>Escolha o gateway em que a sua empresa já tem conta. As credenciais ficam cifradas no servidor.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Gateway</Label>
-              <Select value={selectedGateway} onValueChange={setSelectedGateway}>
-                <SelectTrigger><SelectValue placeholder="Selecione o gateway..." /></SelectTrigger>
-                <SelectContent>{SUPPORTED_GATEWAYS.map((g) => <SelectItem key={g.value} value={g.value}>{g.label} - {g.description}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>API Key / Token</Label>
-              <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Cole sua chave de API aqui..." />
-              <p className="text-xs text-muted-foreground">A chave será armazenada de forma criptografada</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-              <Button onClick={() => addMutation.mutate()} disabled={addMutation.isPending || !selectedGateway || !apiKey}>
-                {addMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Conectar
+          <div className="grid gap-2">
+            {faltando.map((s) => (
+              <Button
+                key={s.gateway_name}
+                variant="outline"
+                className="justify-between h-auto py-3"
+                onClick={() => {
+                  setPickerOpen(false);
+                  setEditing({ id: s.gateway_name, name: s.name });
+                }}
+              >
+                <span className="font-medium">{s.name}</span>
+                <span className="text-xs text-muted-foreground">{methodList(s.methods)}</span>
               </Button>
-            </div>
+            ))}
           </div>
         </DialogContent>
       </Dialog>
+
+      <PaymentGatewayDialog
+        open={!!editing}
+        onOpenChange={(open) => !open && setEditing(null)}
+        gateway={editing}
+        scope="tenant"
+        onSave={reload}
+      />
     </div>
   );
 }

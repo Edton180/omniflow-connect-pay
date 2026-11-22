@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
-import { availableModels } from "@/hooks/useGlobalAIConfig";
+import { availableModels } from "@/lib/aiModels";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -79,7 +78,7 @@ export default function AiAgents() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["ai-agents", tenantId],
-    queryFn: () => call<{ agents: AiAgent[]; own_keys: string[]; shared: { enabled: boolean; limit: number; used: number } }>({ action: "list", tenant_id: tenantId }),
+    queryFn: () => call<{ agents: AiAgent[]; own_keys: string[] }>({ action: "list", tenant_id: tenantId }),
     enabled: !!tenantId,
   });
 
@@ -104,7 +103,7 @@ export default function AiAgents() {
   useEffect(() => chatEnd.current?.scrollIntoView({ behavior: "smooth" }), [chat]);
 
   const agents = data?.agents ?? [];
-  const noKey = data && data.own_keys.length === 0 && !data.shared.enabled;
+  const noKey = data && data.own_keys.length === 0;
   const channelName = (id: string) => channels.find((c) => c.id === id)?.name ?? "Canal removido";
 
   const open = (a?: AiAgent) => {
@@ -177,7 +176,7 @@ export default function AiAgents() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 p-4 md:p-6">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2"><Bot className="h-6 w-6" /> Agentes de IA</h1>
@@ -205,16 +204,6 @@ export default function AiAgents() {
             <AlertDescription>Cadastre a chave de um provedor em Chatbot › Provedores de IA para o agente responder.</AlertDescription>
           </Alert>
         )}
-        {data && data.own_keys.length === 0 && data.shared.enabled && (
-          <Card>
-            <CardContent className="pt-6 space-y-2">
-              <p className="text-sm">Usando a IA do sistema: <strong>{data.shared.used}</strong>{data.shared.limit ? ` de ${data.shared.limit}` : ""} respostas neste mês.</p>
-              {data.shared.limit > 0 && <Progress value={Math.min(100, (data.shared.used / data.shared.limit) * 100)} className="h-2" />}
-              <p className="text-xs text-muted-foreground">Com a chave própria (Chatbot › Provedores de IA) não há esse limite.</p>
-            </CardContent>
-          </Card>
-        )}
-
         {tenantLoading || isLoading ? (
           <Skeleton className="h-40 w-full" />
         ) : agents.length === 0 ? (
