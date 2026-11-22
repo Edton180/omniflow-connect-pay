@@ -123,7 +123,30 @@ abstract class EvolutionGoTestCase extends TestCase
                 return Http::response(['error' => 'no QR code available. Please wait a moment and try again'], 400);
             }
 
+            if (preg_match('#^/bulk/([a-f0-9]+)(?:/(pause|resume|cancel))?$#', $path, $m) && $m[1] !== '') {
+                return Http::response(['message' => 'success', 'data' => ['id' => $m[1], 'status' => match ($m[2] ?? '') {
+                    'pause' => 'paused', 'cancel' => 'cancelled', default => 'running'
+                }, 'total' => 2]]);
+            }
+            if ($path === '/tools/group/add') {
+                $number = (string) ($request->data()['number'] ?? '');
+
+                return Http::response(['message' => 'success', 'data' => str_ends_with($number, '0000')
+                    ? ['number' => $number, 'status' => 'added', 'code' => 0]
+                    : ['number' => $number, 'status' => 'refused', 'code' => 403, 'detail' => 'a pessoa não aceita ser adicionada a grupos por quem não está na agenda dela']]);
+            }
+
             return match ($path) {
+                '/tools/group/members' => Http::response(['message' => 'success', 'data' => [
+                    'groups' => [['jid' => '120363000@g.us', 'name' => 'Equipe', 'total' => 3, 'hidden' => 1]],
+                    'members' => [
+                        ['phone' => '5511977776666', 'jid' => '5511977776666@s.whatsapp.net', 'name' => 'Carla', 'admin' => false, 'groups' => ['120363000@g.us']],
+                        ['phone' => '5511999990000', 'jid' => '5511999990000@s.whatsapp.net', 'name' => 'Ana', 'admin' => true, 'groups' => ['120363000@g.us']],
+                    ],
+                    'total' => 2, 'hidden' => 1,
+                ]]),
+                '/bulk/list' => Http::response(['message' => 'success', 'data' => ['jobs' => []]]),
+                '/bulk/group/add', '/bulk/send', '/bulk/group/create' => Http::response(['message' => 'success', 'data' => ['id' => 'abc123', 'status' => 'running', 'total' => count((array) ($request->data()['numbers'] ?? $request->data()['names'] ?? []))]]),
                 '/user/contacts' => Http::response(['message' => 'success', 'data' => [['Jid' => '5511911112222@s.whatsapp.net', 'FullName' => 'Ana Agenda'], ['Jid' => '5511933334444@s.whatsapp.net', 'PushName' => 'Bruno'], ['Jid' => '120363@g.us', 'FullName' => 'Grupo']]]),
                 '/user/check' => Http::response(['message' => 'success', 'data' => ['Users' => [['Query' => '5511999990000', 'IsInWhatsapp' => true, 'JID' => '5511999990000@s.whatsapp.net']]]]),
                 '/label/list' => Http::response(['message' => 'success', 'data' => [['LabelID' => '3', 'Name' => 'VIP', 'Color' => 2]]]),

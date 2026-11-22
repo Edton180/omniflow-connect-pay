@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal } from "lucide-react";
+import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal, ImageDown } from "lucide-react";
 import { ContactDialog } from "./ContactDialog";
 import { ContactImportDialog } from "./ContactImportDialog";
 import { ContactFieldsManager } from "./customFields";
@@ -39,6 +39,22 @@ export const ContactList = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<any>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [photosBusy, setPhotosBusy] = useState(false);
+  const [brokenAvatars, setBrokenAvatars] = useState<Set<string>>(new Set());
+
+  // Busca a foto do WhatsApp de quem ainda não tem (importados, agenda, extraídos de grupos).
+  // Quem manda mensagem já tem a foto buscada sozinha.
+  const refreshPhotos = async () => {
+    setPhotosBusy(true);
+    const { data, error } = await db.functions.invoke("contact-photos-refresh", { body: {} });
+    setPhotosBusy(false);
+    if (error || data?.success === false) {
+      toast({ title: "Fotos do WhatsApp", description: error?.message || data?.error || "Não foi possível buscar as fotos.", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Fotos do WhatsApp", description: data.queued ? `Buscando a foto de ${data.queued} contatos. Elas aparecem em alguns instantes.` : "Todos os contatos já têm foto." });
+    if (data.queued) window.setTimeout(fetchContacts, 8000);
+  };
 
   const fetchContacts = async () => {
     setLoading(true);
@@ -379,6 +395,11 @@ export const ContactList = () => {
           <Upload className="mr-2 h-4 w-4" />
           Importar
         </Button>
+
+        <Button variant="outline" onClick={refreshPhotos} disabled={photosBusy} title="Busca a foto de perfil do WhatsApp de quem ainda não tem">
+          {photosBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageDown className="mr-2 h-4 w-4" />}
+          Fotos do WhatsApp
+        </Button>
         
         <Button variant="outline" onClick={exportContacts} disabled={filteredContacts.length === 0}>
           <Download className="mr-2 h-4 w-4" />
@@ -418,11 +439,13 @@ export const ContactList = () => {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    {contact.avatar_url ? (
+                    {contact.avatar_url && !brokenAvatars.has(contact.id) ? (
                       <img
                         src={contact.avatar_url}
                         alt={contact.name}
+                        loading="lazy"
                         className="h-10 w-10 rounded-full object-cover"
+                        onError={() => setBrokenAvatars((b) => new Set(b).add(contact.id))}
                       />
                     ) : (
                       <div className="h-10 w-10 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground">

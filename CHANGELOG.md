@@ -5,6 +5,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Não lançado]
 
 ### Adicionado
+- **Extrair membros de grupos e tarefas em massa pela API BOB** (canal → Conta e API, só administradores):
+  extrai os participantes de um ou mais grupos e salva em Contatos sem repetir quem está em mais de um,
+  com etiqueta opcional; confere quais números têm WhatsApp; e inicia tarefas que a própria API BOB
+  executa um item por vez: adicionar uma lista a um grupo ou comunidade (quem não aceita ser adicionado
+  recebe o link de convite), mandar a mesma mensagem para a lista (`{{numero}}`) e criar vários grupos.
+  Pausar, retomar, cancelar e relatório item a item; a tarefa pausa sozinha se o WhatsApp limitar o
+  número. Extrair contatos e iniciar tarefas fica na auditoria (LGPD). Requer a API BOB 2.6.0.
+- **Campanha de adicionar contatos a um grupo** na mesma fila dos disparos (intervalo mínimo de 10 s,
+  até 1.000 contatos), feita pela rota nativa da API BOB; se o WhatsApp limitar o número, o contato volta
+  para a fila e a campanha pausa. A lista de grupos passa a indicar as comunidades.
+- **Fotos do WhatsApp em Contatos**: o botão "Fotos do WhatsApp" busca a foto de perfil de quem ainda não
+  tem (contatos importados, da agenda ou extraídos de grupos); quem manda mensagem já tinha a foto buscada
+  sozinha. Foto com link quebrado volta para o ícone.
 - **Privacidade (LGPD e GDPR)**: nova tela **Privacidade** para o administrador da empresa, com os
   pedidos dos titulares (acesso, portabilidade, correção, exclusão, descadastro) e prazo de 15 ou 30
   dias, busca de uma pessoa para **baixar todos os dados dela** ou **apagá-los** (o atendimento segue
