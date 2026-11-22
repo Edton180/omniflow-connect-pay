@@ -1009,10 +1009,18 @@ install_docker_mode() {
     EVO_OK=0
     warn "A Evolution Go fica parada até o PostgreSQL dela funcionar. O restante do sistema sobe normalmente."
   fi
+  if [[ "$SEM_MOTOR" == "1" ]]; then
+    env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false
+  else
+    etapa "Subindo o Redis (tempo real e fila de webhooks do motor)"
+    subir_servico redis omniflow-redis 90 opcional "Redis" \
+      || { env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false; warn "Sem Redis o motor em Go fica desligado; a tela usa a consulta periódica."; }
+  fi
   etapa "Subindo o OmniFlow (migrações e caches; na primeira vez pode levar alguns minutos)"
   subir_servico omniflow omniflow-app "$OMNIFLOW_TEMPO_LIMITE" critico "OmniFlow (aplicação)" || fail "O OmniFlow não ficou saudável (veja acima)."
   etapa "Subindo a fila, o agendador$([[ -n "$DOMINIO" ]] && echo ' e o HTTPS')"
   local extras=(worker scheduler) nomes_extras=(omniflow-worker omniflow-scheduler) s_extra
+  [[ "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED)" == "false" ]] || { extras+=(engine); nomes_extras+=(omniflow-engine); }
   [[ -z "$DOMINIO" ]] || { extras+=(caddy); nomes_extras+=(omniflow-caddy); }
   compose up -d --no-deps --remove-orphans "${extras[@]}"
   for s_extra in "${nomes_extras[@]}"; do
