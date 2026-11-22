@@ -51,12 +51,7 @@ class AiAssistant
 
     private function chainFor(string $tenantId, array $settings, ?string $channel = null): array
     {
-        $global = AiProviders::globalConfig();
-        $model = ($channel ? ($global['channelModelMapping'][$channel] ?? null) : null) ?: ($settings['default_model'] ?? null) ?: ($global['defaultModel'] ?? null);
-        $provider = ($settings['ai_provider'] ?? null) ?: null;
-        $fallback = ($global['fallbackEnabled'] ?? true) === false ? null : ($global['fallbackModel'] ?? null);
-
-        return $this->ai->chain($tenantId, $model, $provider, $fallback);
+        return $this->ai->chain($tenantId, ($settings['default_model'] ?? null) ?: null, ($settings['ai_provider'] ?? null) ?: null);
     }
 
     /** @return array{suggestion: string, action: string} */
@@ -109,10 +104,9 @@ class AiAssistant
         if ($channel && $enabled && ! in_array($channel, $enabled, true)) {
             return ['transferToAgent' => true, 'reason' => 'channel_disabled'] + $none;
         }
-        $global = AiProviders::globalConfig();
         $intents = DB::table('chatbot_intents')->where('tenant_id', $tenantId)->where('is_active', true)->get();
         $kb = $this->knowledge($tenantId, 20);
-        $personality = $global['globalPersonality'] ?? $s['personality_prompt'] ?? '';
+        $personality = $s['personality_prompt'] ?? '';
         $intentList = $intents->map(fn ($i) => ['name' => $i->name, 'examples' => json_decode((string) $i->examples, true) ?: [], 'description' => mb_substr((string) $i->response, 0, 100)])->values();
 
         $system = trim($personality)."\nVocê é um assistente virtual de atendimento ao cliente, em português do Brasil.\n"
@@ -121,7 +115,7 @@ class AiAssistant
             .'Responda SEMPRE só com JSON: {"intent": "nome ou null", "confidence": 0.0 a 1.0, "direct_answer": "resposta ou null"}';
         try {
             $res = $this->ai->withFallback($this->chainFor($tenantId, $s, $channel), $system, "Mensagem do cliente: \"{$message}\"",
-                (int) ($global['maxTokens'] ?? $s['max_tokens'] ?? 800), (float) ($global['temperature'] ?? $s['temperature'] ?? 0.4));
+                (int) ($s['max_tokens'] ?? 800), (float) ($s['temperature'] ?? 0.4));
         } catch (RuntimeException $e) {
             return ['shouldRespond' => (bool) ($s['fallback_message'] ?? null), 'response' => $s['fallback_message'] ?? null, 'transferToAgent' => true, 'intent' => null, 'confidence' => 0.0, 'error' => $e->getMessage()];
         }

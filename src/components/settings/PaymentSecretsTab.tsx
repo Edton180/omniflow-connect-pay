@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { Loader2, Eye, EyeOff, Key, Save, Shield, CreditCard, Mail, CheckCircle, XCircle, Info, Sparkles, Bot, ExternalLink } from "lucide-react";
+import { Loader2, Eye, EyeOff, Key, Save, Shield, CreditCard, Mail, CheckCircle, XCircle, Info, Sparkles } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useNavigate } from "react-router-dom";
 
@@ -179,27 +179,6 @@ export const PaymentSecretsTab = () => {
 
   return (
     <div className="space-y-6">
-      {/* Inteligência Artificial */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-primary" />
-            Inteligência Artificial
-          </CardTitle>
-          <CardDescription>
-            O chatbot e as sugestões de resposta usam a chave de API de cada provedor (OpenAI, Google Gemini,
-            Anthropic Claude, xAI, DeepSeek, Mistral, Cohere ou Groq), cadastrada pela empresa.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" className="w-full" onClick={() => navigate('/admin/ai-config')}>
-            <Bot className="mr-2 h-4 w-4" />
-            Configurações de IA
-            <ExternalLink className="ml-auto h-4 w-4" />
-          </Button>
-        </CardContent>
-      </Card>
-
       {/* Resumo de Status */}
       <Card>
         <CardContent className="pt-6">

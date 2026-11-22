@@ -75,6 +75,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (`noindex`). O `/robots.txt` agora é gerado pelo sistema (bloqueando `/api/`, `/files/`, `/admin/` e
   as demais áreas internas) e há `/sitemap.xml` com as páginas públicas e os artigos de ajuda
   publicados, sempre com o domínio por onde o sistema foi aberto. Ver `docs/sistema/seo-google.md`.
+- **Boas-vindas da empresa nova** (Super admin › Empresas): ao cadastrar uma empresa, o administrador dela recebe as
+  credenciais de acesso por WhatsApp, pelo número do super admin e nativamente pela API WhatsApp BOB, e por e-mail.
+  Textos, assunto, canal que envia e liga/desliga em Configurações › Boas-vindas, com as marcas `{nome}`,
+  `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e `{sistema}`. Uma falha de envio não impede o
+  cadastro: fica no log e volta na resposta da tela.
+- **Mensagens do atendimento por canal** (Canais › Configurar › Comportamento): saudação quando o atendente assume a
+  conversa, aviso de transferência para outro atendente ou fila, posição na fila de espera e despedida ao encerrar,
+  com as marcas `{nome}`, `{atendente}`, `{fila}`, `{posicao}` e `{protocolo}`.
+- **Encerramento automático** das conversas sem resposta (`tickets:auto-close`, a cada 5 minutos), com o tempo e a
+  mensagem escolhidos em cada canal.
+
+### Corrigido
+- Salvar o Comportamento do canal apagava as outras opções guardadas no chatbot do canal; agora só muda o que
+  está na tela.
 
 ### Corrigido
 - **Chamadas ligadas no canal sumiam**: uma consulta de status rodando ao mesmo tempo gravava a configuração
@@ -109,6 +123,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   identificador da instância para injetar mensagens).
 - Mensagens internas em tempo real chegam só a quem enviou, recebeu ou é da equipe; o painel da Evolution Go
   aberto pelo OmniFlow recusa chamadas vindas de outros sites.
+
+### Removido
+- **IA global do super admin** (Sistema › IA global): a tela, a configuração global de modelos e personalidade e as
+  chaves de IA do sistema compartilhadas entre empresas saíram. Cada empresa usa a própria chave em Chatbot ›
+  Provedores de IA, com o modelo padrão de Chatbot › Configurações ou o modelo de cada agente. Empresas que usavam
+  a chave do sistema precisam cadastrar a própria chave.
 
 ### Alterado
 - **Evolution Go 0.7.3** (antes 0.7.2). Se a versão nova não subir, o instalador volta para a anterior.

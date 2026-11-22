@@ -200,7 +200,6 @@ export const id = {
     allChannels: 'Semua Saluran',
     allTickets: 'Semua Tiket',
     allCRM: 'Semua CRM Leads',
-    globalAI: 'Konfigurasi AI global',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

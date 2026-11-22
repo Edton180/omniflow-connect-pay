@@ -110,41 +110,7 @@ class AiAgentsTest extends TestCase
         $this->inbound('wamid.3', 'Alô?');
         $this->assertCount(2, $this->botMessages());
         $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), 'api.openai.com')));
-        $this->assertSame(1, DB::table('ai_usage_logs')->where('tenant_id', $this->tenant)->where('shared_key', false)->count());
-    }
-
-    public function test_chaves_do_sistema_com_limite_mensal(): void
-    {
-        $super = new Viewer(Schema::newId());
-        $super->isSuperAdmin = true;
-        DB::table('users')->insert(['id' => $super->id, 'name' => 'Root', 'email' => 'root@sistema.test', 'password' => 'x']);
-        $this->expectFail(fn () => $this->fn('ai-shared', ['action' => 'status']), 'super');
-
-        $status = $this->fn('ai-shared', ['action' => 'save', 'enabled' => true, 'monthly_limit' => 5, 'keys' => ['openai' => 'sk-sistema-1234'],
-            'tenant_limits' => [$this->tenant => 1]], $super);
-        $this->assertSame(['openai' => '••••1234'], $status['keys']);
-
-        Http::fake([
-            'api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => '{"reply": "Temos pizza de calabresa.", "handoff": false}']]]]),
-            '*' => Http::response(['messages' => [['id' => 'wamid.OUT']]]),
-        ]);
-        $this->agent();
-        $this->inbound('wamid.1', 'Quais sabores tem?');
-        $this->assertSame(['Temos pizza de calabresa.'], $this->botMessages());
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.openai.com') && $r->hasHeader('Authorization', 'Bearer sk-sistema-1234'));
-
-        $list = $this->fn('ai-agents', ['action' => 'list', 'tenant_id' => $this->tenant]);
-        $this->assertSame(['enabled' => true, 'limit' => 1, 'used' => 1], $list['shared']);
-
-        // Limite do mês atingido: o agente passa para um atendente em vez de ficar sem resposta
-        $this->inbound('wamid.2', 'E de frango?');
-        $this->assertCount(2, $this->botMessages());
-        $this->assertSame('ai_error', DB::table('ticket_ai_sessions')->value('reason'));
-
-        $status = $this->fn('ai-shared', ['action' => 'status'], $super);
-        $row = collect($status['tenants'])->firstWhere('id', $this->tenant);
-        $this->assertSame(1, $row['used']);
-        $this->assertSame(1, $row['limit']);
+        $this->assertSame(1, DB::table('ai_usage_logs')->where('tenant_id', $this->tenant)->count());
     }
 
     public function test_teste_do_agente_e_so_admin_gerencia(): void

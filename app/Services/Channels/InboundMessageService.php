@@ -149,6 +149,8 @@ class InboundMessageService
                 if ($greeting) {
                     $reply(str_replace('{name}', (string) ($contact['name'] ?? ''), $greeting));
                 }
+                // Posição na fila de espera (Canais › Configurar › Atendimento)
+                app(AttendanceMessages::class)->onTicketOpened($ticket);
             }
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);

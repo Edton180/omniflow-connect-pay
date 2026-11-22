@@ -200,7 +200,6 @@ export const vi = {
     allChannels: 'Tất cả kênh',
     allTickets: 'Tất cả yêu cầu',
     allCRM: 'Tất cả CRM Leads',
-    globalAI: 'Cấu hình AI toàn cầu',
     evolutionGo: 'Evolution Go',
     whatsappBob: 'API WhatsApp BOB',
     systemHealth: 'System health',

@@ -84,7 +84,6 @@ class AiProviders
             try {
                 \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
                     'tenant_id' => $meta['tenant_id'] ?? null,
-                    'shared_key' => ! empty($meta['shared']),
                     'provider' => mb_substr($provider, 0, 40),
                     'model' => $model ? mb_substr($model, 0, 120) : null,
                     'success' => $error === null,
@@ -175,18 +174,8 @@ class AiProviders
                 $keys[$row->provider] = $k;
             }
         }
-        // Chaves do sistema (Super admin › IA global): só para os provedores sem chave própria da empresa
-        $shared = [];
-        if (self::sharedAvailable($tenantId)) {
-            foreach (self::sharedKeys() as $provider => $k) {
-                if (empty($keys[$provider])) {
-                    $keys[$provider] = $k;
-                    $shared[$provider] = true;
-                }
-            }
-        }
         $chain = [];
-        $add = function (?string $provider, ?string $model) use (&$chain, $keys, $shared, $tenantId) {
+        $add = function (?string $provider, ?string $model) use (&$chain, $keys, $tenantId) {
             if (! $provider || empty($keys[$provider])) {
                 return;
             }
@@ -195,7 +184,7 @@ class AiProviders
                     return;
                 }
             }
-            $chain[] = ['provider' => $provider, 'key' => $keys[$provider], 'model' => $model, 'shared' => ! empty($shared[$provider]), 'tenant_id' => $tenantId];
+            $chain[] = ['provider' => $provider, 'key' => $keys[$provider], 'model' => $model, 'tenant_id' => $tenantId];
         };
         [$p, $m] = self::parseModel($preferredModel);
         $add($p, $m);
@@ -215,81 +204,18 @@ class AiProviders
     public function withFallback(array $chain, string $system, string $user, int $maxTokens = 1000, float $temperature = 0.7): array
     {
         if (! $chain) {
-            throw new RuntimeException(self::sharedEnabled() && self::sharedKeys() && ! self::sharedAvailable($chain[0]['tenant_id'] ?? null)
-                ? 'O limite mensal de uso da IA do sistema foi atingido. Cadastre a chave própria em Chatbot › Provedores de IA.'
-                : 'Nenhum provedor de IA configurado. Cadastre uma chave em Chatbot › Provedores de IA.');
+            throw new RuntimeException('Nenhum provedor de IA configurado. Cadastre uma chave em Chatbot › Provedores de IA.');
         }
         $errors = [];
         foreach ($chain as $c) {
             try {
                 $text = $this->call($c['provider'], $c['key'], $c['model'], $system, $user, $maxTokens, $temperature, 30, $c);
 
-                return ['text' => $text, 'provider' => $c['provider'], 'model' => $c['model'] ?: self::DEFAULT_MODELS[$c['provider']], 'shared' => ! empty($c['shared'])];
+                return ['text' => $text, 'provider' => $c['provider'], 'model' => $c['model'] ?: self::DEFAULT_MODELS[$c['provider']]];
             } catch (RuntimeException $e) {
                 $errors[] = $e->getMessage();
             }
         }
         throw new RuntimeException(implode(' | ', $errors));
-    }
-
-    /** Configuração global definida pelo administrador do sistema. */
-    public static function globalConfig(): array
-    {
-        $raw = \App\Support\SystemSecrets::get('global_ai_config');
-        $data = $raw ? json_decode($raw, true) : null;
-
-        return is_array($data) ? $data : [];
-    }
-
-    /** Chaves de IA do sistema, cadastradas pelo super admin (nunca voltam para a tela). */
-    public static function sharedKeys(): array
-    {
-        $raw = \App\Support\SystemSecrets::get('global_ai_keys');
-        $data = $raw ? json_decode($raw, true) : null;
-
-        return is_array($data) ? array_filter(array_intersect_key($data, array_flip(self::PROVIDERS)), fn ($v) => is_string($v) && trim($v) !== '') : [];
-    }
-
-    /** Uso das chaves do sistema: {enabled, monthlyLimit, tenantLimits}. Separado da configuração global da tela de modelos. */
-    public static function sharedConfig(): array
-    {
-        $raw = \App\Support\SystemSecrets::get('global_ai_shared');
-        $data = $raw ? json_decode($raw, true) : null;
-
-        return (is_array($data) ? $data : []) + ['enabled' => false, 'monthlyLimit' => 0, 'tenantLimits' => []];
-    }
-
-    public static function sharedEnabled(): bool
-    {
-        return ! empty(self::sharedConfig()['enabled']);
-    }
-
-    /** Limite mensal de respostas com as chaves do sistema (0 = sem limite), com valor próprio por empresa. */
-    public static function sharedLimit(?string $tenantId): int
-    {
-        $cfg = self::sharedConfig();
-        $custom = $tenantId ? ($cfg['tenantLimits'][$tenantId] ?? null) : null;
-
-        return max(0, (int) ($custom ?? $cfg['monthlyLimit'] ?? 0));
-    }
-
-    public static function sharedUsage(?string $tenantId): int
-    {
-        if (! $tenantId) {
-            return 0;
-        }
-
-        return DB::table('ai_usage_logs')->where('tenant_id', $tenantId)->where('shared_key', true)->where('success', true)
-            ->where('created_at', '>=', now()->utc()->startOfMonth())->count();
-    }
-
-    public static function sharedAvailable(?string $tenantId): bool
-    {
-        if (! $tenantId || ! self::sharedEnabled()) {
-            return false;
-        }
-        $limit = self::sharedLimit($tenantId);
-
-        return $limit === 0 || self::sharedUsage($tenantId) < $limit;
     }
 }

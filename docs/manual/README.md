@@ -29,7 +29,7 @@ seletor do topo das telas.
   [Exportar relatórios](#exportar-relatórios) · [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
 - **Administração do sistema:** [Empresas, usuários e visões gerais](#empresas-usuários-e-visões-gerais) ·
   [Pagamentos e faturas](#pagamentos-e-faturas) · [Marca branca, página inicial e temas](#marca-branca-página-inicial-e-temas) ·
-  [IA global](#ia-global) · [Evolution Go](#evolution-go) · [API WhatsApp BOB](#api-whatsapp-bob) ·
+  [Evolution Go](#evolution-go) · [API WhatsApp BOB](#api-whatsapp-bob) ·
   [Saúde do sistema](#saúde-do-sistema) · [Atualização do sistema](#atualização-do-sistema) · [Domínios e SSL](#domínios-e-ssl) ·
   [Auditoria](#auditoria) · [Backup](#backup)
 - [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
@@ -158,6 +158,11 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
 
 - Em cada canal: **Testar conexão**, horário de atendimento, menu de opções (URA), fila de entrada e
   chatbot.
+- **Mensagens do atendimento** (em Configurar › Comportamento): avisos automáticos ao cliente quando um
+  atendente assume a conversa, quando ela é transferida para outro atendente ou fila, com a posição na
+  fila de espera ao abrir a conversa e na despedida ao encerrar. Marcas: `{nome}`, `{atendente}`, `{fila}`,
+  `{posicao}` e `{protocolo}`; em branco, nada é enviado. **Encerrar sozinho** fecha a conversa aberta sem
+  nenhuma mensagem há o tempo escolhido (rotina a cada 5 minutos), com uma mensagem própria.
 - **Conta e API** (em Configurar): perfil da conta (nome, recado, foto), verificar números, lista de
   bloqueados, etiquetas do WhatsApp Business, grupos (criar, adicionar e remover participantes,
   promover, link de convite, sair), comandos do bot do Telegram, saudação e menu fixo do Messenger e
@@ -567,6 +572,11 @@ Itens do super admin.
 | ![Todos os leads](../screenshots/barra-lateral/todos-leads-crm.png) | ![Todas as ordens de serviço](../screenshots/barra-lateral/todas-ordens-de-servico.png) |
 
 - **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio.
+- **Boas-vindas:** ao criar a empresa, o administrador dela recebe as credenciais de acesso por WhatsApp (pelo
+  número do super admin, pela API WhatsApp BOB) e por e-mail. Os textos, o canal que envia e o liga/desliga ficam
+  em Configurações › Boas-vindas; as marcas `{nome}`, `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e
+  `{sistema}` são trocadas pelos dados da empresa. Sem canal de WhatsApp vai só o e-mail, e sem SMTP vai só o
+  WhatsApp; nada disso impede o cadastro.
 - **Usuários:** criar, mudar perfil e empresa, desativar.
 - As visões gerais mostram canais, tickets, leads, ordens e produtos de todas as empresas.
 
@@ -600,12 +610,6 @@ Itens do super admin.
 |---|---|
 | ![Marca branca](../screenshots/barra-lateral/marca-branca.png) | ![Página inicial](../screenshots/barra-lateral/landing-page.png) |
 | ![Temas](../screenshots/barra-lateral/temas-globais.png) | ![Página inicial pública](../screenshots/02-pagina-inicial.png) |
-
-### IA global
-
-![IA global](../screenshots/barra-lateral/config-ia-global.png)
-
-**Para que serve:** provedores e modelos de IA oferecidos às empresas e o uso de cada uma.
 
 ### Evolution Go
 
