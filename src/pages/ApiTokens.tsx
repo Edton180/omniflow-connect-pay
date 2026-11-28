@@ -1,7 +1,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Integrações › API: tokens da API externa da empresa e exemplos de uso.
+ * Integrações › API: tokens da API externa da empresa, exemplos de uso e teste das chamadas.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
+import { ApiTester } from "@/components/api/ApiTester";
 
 type Token = { id: string; name: string; last_four: string; last_used_at: string | null; created_at: string };
 
@@ -169,6 +170,8 @@ export default function ApiTokens() {
             <p className="text-xs text-muted-foreground">As respostas são JSON com <code>data</code> (e <code>meta</code> nas listas). Erros voltam com <code>error</code> e o código HTTP 401, 404 ou 422.</p>
           </CardContent>
         </Card>
+
+        <ApiTester key={created || "tester"} baseUrl={baseUrl} initialToken={created} />
       </div>
 
       <AlertDialog open={!!revoke} onOpenChange={(o) => !o && setRevoke(null)}>

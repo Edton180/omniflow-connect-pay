@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useVoltar } from "@/hooks/useVoltar";
@@ -15,6 +16,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { useServerDetection } from "@/hooks/useServerDetection";
+
+type FieldMode = "off" | "optional" | "required";
+
+const FIELD_MODES: { value: FieldMode; label: string }[] = [
+  { value: "off", label: "Não pedir" },
+  { value: "optional", label: "Opcional" },
+  { value: "required", label: "Obrigatório" },
+];
 
 export default function WebChatSetup() {
   const navigate = useNavigate();
@@ -34,6 +43,11 @@ export default function WebChatSetup() {
     show_agent_name: true,
     auto_open: false,
     pre_chat_enabled: true,
+    header_title: "Suporte",
+    pre_chat_title: "Olá! 👋",
+    pre_chat_text: "Preencha seus dados para iniciar o atendimento",
+    pre_chat_email: "optional" as FieldMode,
+    pre_chat_phone: "off" as FieldMode,
   });
 
   useEffect(() => {
@@ -61,6 +75,11 @@ export default function WebChatSetup() {
           show_agent_name: config.show_agent_name ?? settings.show_agent_name,
           auto_open: config.auto_open ?? settings.auto_open,
           pre_chat_enabled: config.pre_chat_enabled ?? settings.pre_chat_enabled,
+          header_title: config.header_title || settings.header_title,
+          pre_chat_title: config.pre_chat_title || settings.pre_chat_title,
+          pre_chat_text: config.pre_chat_text || settings.pre_chat_text,
+          pre_chat_email: config.pre_chat_email || settings.pre_chat_email,
+          pre_chat_phone: config.pre_chat_phone || settings.pre_chat_phone,
         });
       }
     } catch (error: any) {
@@ -84,7 +103,12 @@ export default function WebChatSetup() {
       position: '${settings.position}',
       showAgentName: ${settings.show_agent_name},
       autoOpen: ${settings.auto_open},
-      preChatEnabled: ${settings.pre_chat_enabled}
+      preChatEnabled: ${settings.pre_chat_enabled},
+      headerTitle: ${JSON.stringify(settings.header_title)},
+      preChatTitle: ${JSON.stringify(settings.pre_chat_title)},
+      preChatText: ${JSON.stringify(settings.pre_chat_text)},
+      preChatEmail: '${settings.pre_chat_email}',
+      preChatPhone: '${settings.pre_chat_phone}'
     };
     
     var script = document.createElement('script');
@@ -186,9 +210,41 @@ export default function WebChatSetup() {
                   <Switch checked={settings.show_agent_name} onCheckedChange={(checked) => setSettings({ ...settings, show_agent_name: checked })} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <div><Label>Formulário Pré-Chat</Label><p className="text-xs text-muted-foreground">Solicitar nome/email antes de iniciar</p></div>
+                  <div><Label>Formulário Pré-Chat</Label><p className="text-xs text-muted-foreground">Pedir nome, e-mail e WhatsApp antes de iniciar</p></div>
                   <Switch checked={settings.pre_chat_enabled} onCheckedChange={(checked) => setSettings({ ...settings, pre_chat_enabled: checked })} />
                 </div>
+                {settings.pre_chat_enabled && (
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <Label>Título do formulário</Label>
+                        <Input value={settings.pre_chat_title} maxLength={80} onChange={(e) => setSettings({ ...settings, pre_chat_title: e.target.value })} />
+                      </div>
+                      <div>
+                        <Label>Título do chat</Label>
+                        <Input value={settings.header_title} maxLength={60} onChange={(e) => setSettings({ ...settings, header_title: e.target.value })} />
+                      </div>
+                    </div>
+                    <div>
+                      <Label>Texto do formulário</Label>
+                      <Input value={settings.pre_chat_text} maxLength={200} onChange={(e) => setSettings({ ...settings, pre_chat_text: e.target.value })} />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {([["pre_chat_email", "E-mail"], ["pre_chat_phone", "WhatsApp"]] as const).map(([key, label]) => (
+                        <div key={key}>
+                          <Label>{label}</Label>
+                          <Select value={settings[key]} onValueChange={(v) => setSettings({ ...settings, [key]: v as FieldMode })}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {FIELD_MODES.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">O nome é sempre pedido. Com o WhatsApp, o visitante cai no mesmo contato quando falar pelo WhatsApp depois. Salve e copie o código de novo.</p>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <div><Label>Abrir Automaticamente</Label><p className="text-xs text-muted-foreground">Chat abre ao carregar a página</p></div>
                   <Switch checked={settings.auto_open} onCheckedChange={(checked) => setSettings({ ...settings, auto_open: checked })} />

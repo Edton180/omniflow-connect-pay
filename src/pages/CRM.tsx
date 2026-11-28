@@ -18,9 +18,10 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus
+  Percent, Award, Filter, UserPlus, AlarmClock
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { RecordTasks } from "@/components/tasks/TicketTasks";
 
 const DEFAULT_COLUMNS = [
   { name: "Prospecção", color: "#6366F1", position: 0 },
@@ -68,6 +69,26 @@ export default function CRM() {
     },
     enabled: !!tenantId,
   });
+
+  // Lembretes (tarefas abertas) de cada lead: o próximo prazo aparece no cartão
+  const { data: leadTasks = {} } = useQuery({
+    queryKey: ["crm_lead_tasks", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return {};
+      const { data } = await db.from("tasks").select("id, lead_id, due_at").eq("tenant_id", tenantId)
+        .not("lead_id", "is", null).neq("status", "done").order("due_at", { ascending: true, nullsFirst: false }).limit(1000);
+      const byLead: Record<string, { count: number; next: string | null }> = {};
+      for (const t of (data as { lead_id: string; due_at: string | null }[]) || []) {
+        const cur = byLead[t.lead_id] || { count: 0, next: null };
+        cur.count += 1;
+        if (t.due_at && (!cur.next || t.due_at < cur.next)) cur.next = t.due_at;
+        byLead[t.lead_id] = cur;
+      }
+      return byLead;
+    },
+    enabled: !!tenantId,
+  });
+  const refreshLeadTasks = useCallback(() => queryClient.invalidateQueries({ queryKey: ["crm_lead_tasks", tenantId] }), [queryClient, tenantId]);
 
   const { data: contacts = [] } = useQuery({
     queryKey: ["contacts_crm", tenantId],
@@ -529,6 +550,23 @@ export default function CRM() {
                           </div>
                         )}
 
+                        {leadTasks[lead.id] && (() => {
+                          const info = leadTasks[lead.id];
+                          const late = !!info.next && new Date(info.next).getTime() < Date.now();
+                          return (
+                            <button
+                              type="button"
+                              className={`mt-1.5 flex w-full items-center gap-1 text-[10px] ${late ? "text-destructive" : "text-muted-foreground"}`}
+                              onClick={(e) => { e.stopPropagation(); openEditLead(lead); }}
+                              title="Lembretes deste lead"
+                            >
+                              <AlarmClock className="h-3 w-3" />
+                              {info.count} lembrete{info.count > 1 ? "s" : ""}
+                              {info.next && ` · ${new Date(info.next).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
+                            </button>
+                          );
+                        })()}
+
                         {lead.notes && (
                           <p className="text-[10px] text-muted-foreground line-clamp-2 pt-1 italic">
                             {lead.notes}
@@ -587,7 +625,7 @@ export default function CRM() {
 
         {/* Lead Dialog */}
         <Dialog open={leadDialog} onOpenChange={setLeadDialog}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingLead ? "Editar Lead" : "Novo Lead"}</DialogTitle>
               <DialogDescription>Preencha os dados do lead ou vincule a um contato existente</DialogDescription>
@@ -651,6 +689,15 @@ export default function CRM() {
                 <Label>Observações</Label>
                 <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={2} placeholder="Notas sobre o lead..." />
               </div>
+              {editingLead && (
+                <RecordTasks
+                  title="Lembretes"
+                  leadId={editingLead.id}
+                  contactId={editingLead.contact_id || null}
+                  contactName={editingLead.name}
+                  onChanged={refreshLeadTasks}
+                />
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={resetLeadForm}>Cancelar</Button>
                 <Button onClick={() => saveLeadMutation.mutate()} disabled={!formData.name.trim() || !selectedColumnId || saveLeadMutation.isPending}>

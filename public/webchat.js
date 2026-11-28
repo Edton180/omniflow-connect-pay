@@ -16,6 +16,14 @@
   var preChatEnabled = config.preChatEnabled !== false;
   var offlineMessage = config.offlineMessage || "";
   var anonKey = config.anonKey || "";
+  // Formulário antes do chat: campos "off" | "optional" | "required" e textos próprios
+  function omfEsc(v) { return String(v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var fieldMode = function (v, def) { return v === "off" || v === "optional" || v === "required" ? v : def; };
+  var preChatEmail = fieldMode(config.preChatEmail, "optional");
+  var preChatPhone = fieldMode(config.preChatPhone, "off");
+  var headerTitle = omfEsc(config.headerTitle || "Suporte");
+  var preChatTitle = omfEsc(config.preChatTitle || "Olá! \uD83D\uDC4B");
+  var preChatText = omfEsc(config.preChatText || "Preencha seus dados para iniciar o atendimento");
 
   if (!apiUrl || !tenantId) {
     console.error("OmniFlow WebChat: apiUrl and tenantId are required");
@@ -115,12 +123,13 @@
   el.id = "omf-wc";
   el.innerHTML = '\
 <div id="omf-win">\
-  <div id="omf-hdr"><div><h3>\uD83D\uDCAC Suporte</h3><p>Online agora</p></div><button id="omf-close">\u2715</button></div>\
+  <div id="omf-hdr"><div><h3>\uD83D\uDCAC ' + headerTitle + '</h3><p>Online agora</p></div><button id="omf-close">\u2715</button></div>\
   <div id="omf-prechat">\
-    <h4>Olá! \uD83D\uDC4B</h4>\
-    <p>Preencha seus dados para iniciar o atendimento</p>\
+    <h4>' + preChatTitle + '</h4>\
+    <p>' + preChatText + '</p>\
     <input id="omf-name" placeholder="Seu nome *" />\
-    <input id="omf-email" placeholder="Seu e-mail" type="email" />\
+    ' + (preChatEmail !== "off" ? '<input id="omf-email" placeholder="Seu e-mail' + (preChatEmail === "required" ? " *" : "") + '" type="email" />' : '') + '\
+    ' + (preChatPhone !== "off" ? '<input id="omf-phone" placeholder="Seu WhatsApp com DDD' + (preChatPhone === "required" ? " *" : "") + '" type="tel" />' : '') + '\
     <p id="omf-privacy" style="font-size:12px">Ao iniciar, você concorda que seus dados sejam usados para este atendimento.' + (config.privacyPolicyUrl ? ' <a href="' + String(config.privacyPolicyUrl).replace(/"/g, "") + '" target="_blank" rel="noopener">Política de Privacidade</a>' : '') + '</p>\
     <button id="omf-start">Iniciar Conversa</button>\
   </div>\
@@ -144,6 +153,7 @@
   var startBtn = document.getElementById("omf-start");
   var nameInput = document.getElementById("omf-name");
   var emailInput = document.getElementById("omf-email");
+  var phoneInput = document.getElementById("omf-phone");
 
   /* ============================
      OPEN / CLOSE
@@ -179,7 +189,13 @@
   ============================ */
   startBtn.onclick = function () {
     var name = nameInput.value.trim();
-    if (!name) { nameInput.style.borderColor = "#ef4444"; return; }
+    var email = emailInput ? emailInput.value.trim() : "";
+    var phone = phoneInput ? phoneInput.value.replace(/\D+/g, "") : "";
+    var bad = false;
+    if (!name) { nameInput.style.borderColor = "#ef4444"; bad = true; }
+    if (emailInput && (preChatEmail === "required" || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { emailInput.style.borderColor = "#ef4444"; bad = true; }
+    if (phoneInput && (preChatPhone === "required" || phone) && (phone.length < 10 || phone.length > 15)) { phoneInput.style.borderColor = "#ef4444"; bad = true; }
+    if (bad) return;
     hasIdentified = true;
     localStorage.setItem(storageKey + "_identified", "1");
 
@@ -190,7 +206,8 @@
         sessionId: sessionId,
         tenantId: tenantId,
         visitorName: name,
-        visitorEmail: emailInput.value.trim() || null,
+        visitorEmail: email || null,
+        visitorPhone: phone ? (phone.length <= 11 ? "55" + phone : phone) : null,
         // O aviso de privacidade estava à vista quando o visitante clicou em Iniciar
         privacyNoticeShown: true,
       }),
