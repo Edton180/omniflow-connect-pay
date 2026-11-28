@@ -157,6 +157,7 @@ pelo GitHub Actions a cada versão publicada.
 | [WhatsApp Flows](docs/canais/whatsapp-flows.md) | Formulários dentro do WhatsApp oficial: construtor de telas, publicação na Meta, envio no atendimento e no chatbot, respostas em CSV |
 | [Agentes de IA](docs/ia/agentes-de-ia.md) | Agentes de IA no chatbot dos canais, passagem para atendente e chaves de IA de cada empresa |
 | [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, com motor e painel próprios): instalar, atualizar e conectar |
+| [TEF do PDV e nota fiscal](docs/pdv/tef.md) | Plano do pagamento na maquininha: provedores, modo simulado, venda, cancelamento, estorno, conciliação e notas |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |
 
