@@ -1,0 +1,258 @@
+# Plano do TEF do PDV (maquininha / pinpad) e da nota fiscal
+
+Este documento é o plano técnico aprovado antes do código. Ele descreve como o PDV do OmniFlow vai
+capturar pagamentos de cartão e Pix **na maquininha**, como cancelar e estornar, como conciliar com a
+adquirente e o que falta na parte fiscal. Quem só quer usar o PDV deve ler
+[o manual](../manual/README.md#ordens-de-serviço-e-pdv).
+
+## 1. Como o PDV está hoje
+
+| Parte | Onde está | Situação |
+| --- | --- | --- |
+| Tela de venda, caixa, devolução | `src/pages/ServiceOrders.tsx`, `src/components/serviceOrders/` | Pronta |
+| Venda, caixa, estoque, crediário | `app/Services/Pdv/PdvService.php`, função `pdv` | Pronto |
+| NFC-e pela Focus NFe | `app/Services/Pdv/FiscalService.php` | Pronto (NFC-e síncrona) |
+| Comprovante impresso | `src/components/serviceOrders/ReceiptPrinter.tsx` | Pronto |
+| Cartão de crédito/débito | Formas de pagamento `credit_card`, `debit_card` | **Só anotação.** O operador digita o valor; nada fala com a maquininha, não há NSU, autorização nem bandeira |
+| Pix no PDV | `pix_gateway` (cobrança pelo gateway) e `pix_manual` | Pronto, mas fora da maquininha |
+
+O problema: a venda é registrada como paga sem prova da transação. Não há NSU, código de autorização,
+bandeira, parcelas confirmadas pela adquirente nem como estornar pelo sistema. É isso que o TEF resolve.
+
+## 2. Os quatro caminhos de integração no Brasil
+
+Não existe um "padrão TEF" único. Há quatro arranjos, e o OmniFlow vai suportar os três que fazem
+sentido para um PDV que roda no navegador.
+
+### 2.1 TEF dedicado com servidor e pinpad (SiTef, PayGo, Stone TEF)
+
+O arranjo clássico do varejo. Um **servidor TEF** (SiTef da Software Express, PayGo da Setis/Elgin, ou
+o TEF House usado pelo [TEF Stone](https://tefdoc.stone.com.br/reference/vis%C3%A3o-geral)) concentra as
+transações e fala com as adquirentes; um **pinpad** ligado por USB ao caixa captura o cartão; e uma
+**biblioteca nativa** (DLL no Windows, `.so` no Linux) é chamada pelo PDV.
+
+- Vantagens: multiadquirência, bandeiras regionais, voucher, cartão frota, é o que a contabilidade e a
+  conciliação do varejo esperam.
+- Custo: exige credenciamento com a TEF House/adquirente, pinpad homologado com chave ABECS, e
+  **não pode ser chamado de dentro do navegador** — nenhuma página web abre uma DLL nem uma porta USB.
+- Conclusão: só funciona com um **agente local** (seção 3.3).
+
+### 2.2 Maquininha na nuvem (terminal remoto)
+
+A adquirente expõe uma API de internet que **manda a cobrança para a maquininha** do lojista: o PDV
+cria uma intenção de pagamento, o aparelho acorda com o valor na tela, o cliente passa o cartão e o
+resultado volta por webhook. Mercado Pago (Point), PagBank/PagSeguro (Pedido na maquininha), Cielo
+(LIO Order) e SumUp têm esse modelo.
+
+- Vantagens: **o PDV web fala direto com a API**, sem instalar nada no caixa; funciona em qualquer
+  sistema operacional, inclusive tablet e celular; é o caminho mais rápido de entregar.
+- Limites: uma adquirente por terminal, parcelamento conforme o contrato do lojista, e o aparelho
+  precisa estar ligado e na internet.
+- Conclusão: **este é o caminho padrão do OmniFlow.**
+
+### 2.3 PDV dentro da maquininha (smart POS)
+
+O navegador roda na própria maquininha Android (Stone, Cielo LIO, PagBank, Mercado Pago). A cobrança
+é disparada por *deeplink*/intent do aparelho.
+
+- Vantagens: um aparelho só; nenhuma infra.
+- Limites: a tela é pequena, e cada fabricante tem seu deeplink.
+- Conclusão: suportado como **modo deeplink** do agente, de baixo custo (é só montar uma URL).
+
+### 2.4 Pix e link de pagamento (já existe)
+
+Cobrança Pix pelo gateway já configurado (`pix_gateway`) ou link enviado ao cliente pelo WhatsApp.
+Continua como está, e passa a aceitar **Pix pela maquininha** quando o terminal suportar.
+
+## 3. Arquitetura escolhida
+
+Espelha o que já existe em `app/Services/Payments` (interface + drivers + webhooks), para não inventar
+um segundo padrão no mesmo sistema.
+
+```
+Tela de venda (React)
+        │  POST /api/functions/tef   {action: start, ...}
+        ▼
+app/Functions/Tef.php  ──►  app/Services/Tef/TefManager.php
+                                     │
+        ┌────────────────────────────┼──────────────────────────────┐
+        ▼                            ▼                              ▼
+ SimuladoDriver            Nuvem (2.2)                      AgenteLocalDriver (2.1/2.3)
+ (sem hardware)       MercadoPagoPointDriver                 HTTP em 127.0.0.1
+                      PagBankTerminalDriver            (SiTef / PayGo / Stone / deeplink)
+                      CieloLioDriver
+```
+
+### 3.1 Tabelas novas
+
+`tef_terminals` — um registro por maquininha ou pinpad.
+
+| Coluna | Para quê |
+| --- | --- |
+| `id`, `tenant_id`, `store_id` | A maquininha pertence a uma empresa e a uma loja |
+| `name` | "Caixa 1", o que o operador vê |
+| `provider` | `simulado`, `mercadopago_point`, `pagbank_terminal`, `cielo_lio`, `agente_local` |
+| `external_id` | Id do aparelho na adquirente (ou número de série) |
+| `credentials` | JSON cifrado (token, chave, Stone Code). Nunca aparece na API |
+| `settings` | JSON: parcelamento máximo, quem paga os juros, impressão no aparelho |
+| `is_active`, `last_seen_at`, `last_error` | Estado para a tela mostrar verde/vermelho |
+
+`tef_transactions` — uma linha por tentativa, nunca apagada (é prova fiscal e contábil).
+
+| Coluna | Para quê |
+| --- | --- |
+| `id`, `tenant_id`, `terminal_id`, `service_order_id`, `cash_register_id` | Ligações |
+| `kind` | `sale`, `cancel`, `refund`, `undo` |
+| `status` | `pending`, `approved`, `declined`, `cancelled`, `undone`, `error`, `expired` |
+| `amount`, `installments`, `method` | O que foi cobrado (`credit`, `debit`, `pix`, `voucher`) |
+| `nsu`, `authorization_code`, `brand`, `card_last4`, `acquirer`, `terminal_serial` | Prova da transação, usada no comprovante e na NFC-e |
+| `receipt_customer`, `receipt_merchant` | Cupons via de cliente e via do estabelecimento |
+| `provider_payload` | Resposta crua, para auditoria |
+| `idempotency_key` | Impede cobrar duas vezes se a rede cair |
+| `started_at`, `finished_at`, `settled_at` | Prazos e conciliação |
+
+A forma de pagamento da venda ganha o campo `tef_transaction_id`: a venda só fecha em cartão com TEF
+ativo se houver transação aprovada amarrada a ela.
+
+### 3.2 Função `tef`
+
+`POST /api/functions/tef` com `action`, no padrão da função `pdv`:
+
+| Ação | O que faz |
+| --- | --- |
+| `terminals` | Lista as maquininhas da loja com estado e provedor |
+| `save_terminal`, `delete_terminal`, `test_terminal` | Cadastro (só admin) e teste de comunicação |
+| `start` | Inicia a cobrança: valor, forma, parcelas, venda e caixa. Devolve o id da transação |
+| `status` | Consulta o andamento (a tela faz *polling* de 2 s enquanto o cliente passa o cartão) |
+| `confirm` / `undo` | Confirmação e **desfazimento**: se o PDV cair depois do cartão aprovado, a próxima abertura desfaz a transação pendente, como manda o fluxo TEF |
+| `cancel` | Cancela a transação do dia (mesma maquininha, antes do fechamento) |
+| `refund` | Estorno de venda já liquidada, amarrado à devolução do PDV |
+| `reprint` | Reimprime a via do cliente ou do estabelecimento |
+| `admin` | Funções administrativas do pinpad (reimpressão de resumo, atualização de tabelas) |
+| `reconcile` | Importa a liquidação do dia e marca `settled_at` |
+
+### 3.3 O agente local (para SiTef, PayGo, Stone TEF e deeplink)
+
+Programa pequeno instalado no computador do caixa, que ouve em `127.0.0.1:4120` e expõe
+`POST /tef/venda`, `/tef/cancelamento`, `/tef/status`, `/tef/desfazimento`, `/tef/admin`. Ele é quem
+chama a DLL do SiTef/PayGo/Stone ou abre o deeplink da maquininha Android. O driver
+`agente_local` do Laravel conversa com ele.
+
+- O agente é um **projeto separado** (Go, um binário por sistema, como já fazemos na API WhatsApp BOB),
+  para não prender o PDV a Windows.
+- Autenticação por token gerado no cadastro do terminal; o agente só aceita chamadas de `localhost`.
+- Enquanto o agente não existir, o provedor aparece na tela como "em breve" e **não** fica selecionável.
+
+### 3.4 Modo simulado (sem maquininha)
+
+Obrigatório, e é o que será implementado primeiro: permite usar, demonstrar, treinar e testar o PDV
+inteiro sem hardware nenhum.
+
+- Provedor `simulado`, marcado na tela com o selo **Simulado — não movimenta dinheiro**.
+- Gera NSU e código de autorização fictícios com prefixo `SIM`, bandeira e 4 últimos dígitos
+  fictícios, e um cupom com o aviso em destaque.
+- Tem atrasos e resultados configuráveis: aprovar, recusar, cliente cancelou, sem comunicação,
+  demorar 20 s. Serve para testar cada caminho do fluxo.
+- A venda feita em modo simulado fica marcada no banco e nos relatórios, e **não** emite NFC-e de
+  produção: na emissão o sistema avisa e exige ambiente de homologação.
+
+## 4. Fluxos
+
+### 4.1 Venda
+
+1. O operador escolhe **Cartão de crédito** ou **débito** e, se houver maquininha ativa na loja, o
+   PDV mostra o seletor de terminal em vez do campo livre de valor.
+2. `tef start` cria a transação `pending` com `idempotency_key` e manda para o provedor.
+3. A tela mostra "Siga na maquininha", com o valor e um botão **Cancelar na maquininha**.
+4. `tef status` a cada 2 s, por até 3 minutos. O tempo limite é configurável.
+5. Aprovado: a forma de pagamento recebe `tef_transaction_id`, NSU, autorização, bandeira e parcelas
+   reais, e a venda segue o fluxo que já existe (estoque, caixa, comprovante, NFC-e).
+6. Recusado ou expirado: a forma de pagamento não entra na venda; o operador tenta de novo ou troca de
+   forma. Nada é gravado como pago.
+7. O comprovante do PDV passa a imprimir a via do cliente do TEF (NSU, autorização, bandeira,
+   parcelas), e a via do estabelecimento sai como segunda cópia quando o terminal pedir assinatura.
+
+### 4.2 Queda no meio da transação (desfazimento)
+
+Se o navegador fechar, o caixa cair ou a rede sumir entre o "aprovado" na maquininha e o registro no
+sistema, fica uma transação `pending` com `started_at` antigo. Então:
+
+- Ao abrir o PDV, a tela pergunta o que fazer com a transação pendente (consultar ou desfazer).
+- O comando `tef:sweep`, a cada 5 minutos, desfaz automaticamente as `pending` com mais de 10 minutos
+  que a adquirente confirma como não confirmadas, e registra tudo no log de auditoria.
+- Nenhuma venda é fechada com transação `pending`.
+
+### 4.3 Cancelamento e estorno
+
+| Situação | Caminho |
+| --- | --- |
+| Mesmo dia, caixa aberto, venda inteira | **Cancelamento** (`tef cancel`): a adquirente desfaz; o valor nem entra na liquidação |
+| Dia seguinte, ou venda já liquidada | **Estorno** (`tef refund`), total ou parcial, ligado à devolução do PDV |
+| Devolução de parte dos itens | A devolução do PDV calcula o valor e oferece "estornar no cartão" ao lado de "crédito na loja" e "dinheiro do caixa" |
+| Provedor que não aceita estorno por API | O sistema avisa, registra como pendente manual e manda fazer no portal da adquirente |
+
+O cancelamento e o estorno exigem a permissão de devolução que o PDV já tem, e aparecem no log de
+auditoria com usuário, motivo e NSU.
+
+### 4.4 Conciliação
+
+- `tef:reconcile` roda de madrugada, busca a liquidação de cada terminal (taxa, valor líquido, data de
+  crédito) e preenche `settled_at`, `fee_amount`, `net_amount`.
+- A tela **PDV › Conciliação** mostra, por dia e por terminal: vendas do sistema, transações da
+  adquirente, divergências (no sistema e não na adquirente, e o contrário) e o total de taxas.
+- O fechamento de caixa passa a comparar o contado por forma de pagamento com o aprovado no TEF, e
+  aponta a diferença antes de fechar.
+
+## 5. Parte fiscal
+
+A NFC-e pela Focus NFe já funciona. O TEF melhora e completa:
+
+1. **Dados do cartão na nota**: a NFC-e aceita, em cada pagamento, a bandeira (`tBand`), o CNPJ da
+   credenciadora e o número de autorização (`cAut`). Hoje mandamos só o `tPag`. Com o TEF esses campos
+   passam a ir preenchidos, que é o que a SEFAZ espera de venda com cartão.
+2. **Pix na maquininha**: `tPag` 17 com os dados da transação.
+3. **Contingência**: se a SEFAZ não responder, a venda não pode travar. Entra a emissão em contingência
+   offline e o reenvio automático, com a venda já concluída e a nota pendente visível na tela.
+4. **NF-e (modelo 55)** para venda a outra empresa (com CNPJ, transporte e duplicatas) e **NFS-e** para
+   serviço da ordem de serviço: hoje só existe NFC-e. Entram como etapa própria, porque a NFS-e muda de
+   prefeitura para prefeitura (o padrão nacional ajuda, mas não cobre todas).
+5. **Segundo provedor fiscal** (além da Focus NFe) atrás da mesma interface, para o lojista não ficar
+   preso a um fornecedor.
+
+## 6. Etapas de entrega
+
+Cada etapa é um PR com teste e documentação, e vai para a `main` ao terminar.
+
+| Etapa | Conteúdo | Depende de hardware? |
+| --- | --- | --- |
+| **T1** | Tabelas, `TefManager`, interface dos drivers, função `tef`, driver **simulado** completo, tela de cadastro de maquininhas, fluxo de venda com TEF na tela do PDV, desfazimento, cancelamento, estorno, comprovante com NSU, permissões e auditoria | Não |
+| **T2** | Comando `tef:sweep`, tela de conciliação, fechamento de caixa conferindo o TEF, relatório de taxas | Não |
+| **T3** | Dados do cartão na NFC-e (bandeira, credenciadora, autorização) e contingência offline | Não |
+| **T4** | Driver de maquininha na nuvem da adquirente escolhida pelo Kaik (Mercado Pago Point, PagBank, Cielo LIO ou SumUp) | **Sim**: exige conta, credenciamento e um aparelho para testar |
+| **T5** | Agente local (projeto novo em Go) com SiTef, PayGo, Stone TEF e deeplink de smart POS | **Sim**: exige pinpad e credenciamento na TEF House |
+| **T6** | NF-e modelo 55, NFS-e e segundo provedor fiscal | Não, mas exige certificado digital para testar de verdade |
+
+T1, T2 e T3 saem sem depender de ninguém. T4 e T5 precisam de duas decisões que só o lojista pode
+tomar: **qual adquirente** e **se vai usar pinpad com servidor TEF ou maquininha na nuvem**. Até essa
+resposta, o código fica pronto com o driver simulado, e o provedor real entra depois sem mudar a tela
+nem o banco.
+
+## 7. Riscos e decisões já tomadas
+
+- **Nunca cobrar duas vezes.** Toda chamada ao provedor leva `idempotency_key`; repetir o `start` com a
+  mesma chave devolve a transação existente, não uma nova cobrança.
+- **Nunca guardar dado de cartão.** Só os 4 últimos dígitos, bandeira, NSU e autorização. Trilha,
+  número completo, CVV e senha não passam pelo OmniFlow — quem captura é o pinpad ou a maquininha.
+- **A venda não fecha sem prova.** Com TEF ativo na loja, cartão só é aceito com transação aprovada.
+  Existe uma permissão separada, com auditoria, para lançar cartão manualmente quando a maquininha
+  estiver fora do ar.
+- **Credenciais cifradas** em `tef_terminals.credentials`, como já é feito nos gateways de pagamento, e
+  nunca devolvidas pela API.
+- **Nada de dado pessoal ou de localização** nos exemplos, nos testes e nas capturas de tela.
+
+## Fontes
+
+- [TEF Stone — visão geral](https://tefdoc.stone.com.br/reference/vis%C3%A3o-geral) (servidor TEF House, pinpad com chave ABECS, Stone Code)
+- [e-SiTef / Software Express — fluxo de pagamento REST](https://esitef-homologacao.softwareexpress.com.br/api/docs/pagamento-rest-fluxo)
+- [PayGo — documentação para desenvolvedores](https://paygodev.readme.io/)
+- [Cielo — API de gateway](https://docs.cielo.com.br/gateway/v1.0-en/docs/)
