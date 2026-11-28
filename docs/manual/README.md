@@ -356,6 +356,8 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
   navegador, se tiver permitido), com o botão **Ver**. Mudar o prazo faz o lembrete valer de novo.
 - **Na conversa:** o cartão **Tarefas** na lateral do atendimento mostra as tarefas abertas do contato
   e cria uma nova já ligada à conversa e ao contato ("Retornar para ...").
+- **No CRM:** ao abrir um lead, o bloco **Lembretes** mostra e cria as tarefas do lead e do contato; o
+  cartão do funil mostra quantos lembretes há e o próximo prazo (em vermelho quando atrasado).
 
 ### Agenda
 
@@ -495,6 +497,8 @@ ações dele.
 
 - **Criar token:** dê um nome; o token aparece uma única vez. **Revogar** desliga na hora.
 - Endereço: `https://SEU-DOMINIO/api/v1`, com o cabeçalho `Authorization: Bearer SEU_TOKEN`.
+- **Testar a API:** cole um token, confira os canais e envie uma mensagem de teste; a tela mostra o código
+  HTTP, o tempo e a resposta, e o botão **Ver status do envio** consulta `/mensagens/{id}`.
 
 | Método | Endereço | O que faz |
 |---|---|---|
@@ -530,7 +534,8 @@ reprocessamento, e os endereços para cadastrar em cada provedor.
 ![Chat do site](../screenshots/10-chat-do-site.png)
 
 **Para que serve:** o balão de conversa para o site da empresa. Escolha cor, posição, mensagens e o
-formulário inicial (nome e e-mail) e copie o código para o site. As conversas chegam em Atendimentos.
+formulário inicial (títulos e texto, nome sempre, e-mail e WhatsApp como não pedir, opcional ou
+obrigatório) e copie o código para o site. As conversas chegam em Atendimentos.
 
 ---
 

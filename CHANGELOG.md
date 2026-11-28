@@ -5,6 +5,18 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Não lançado]
 
 ### Adicionado
+- **Lembretes no CRM**: o lead ganhou o bloco Lembretes (as tarefas do lead e do contato, com prazo, responsável e
+  aviso na tela na hora marcada), e o cartão do funil mostra quantos lembretes há e o próximo prazo, em vermelho
+  quando atrasado.
+- **Testar a API** (Integrações › API): com um token, confere o token e os canais, envia uma mensagem de teste
+  (texto ou arquivo) e mostra o status do envio, com o código HTTP, o tempo e a resposta em JSON.
+- **Formulário antes do chat do site** mais completo: título do chat, título e texto do formulário, e e-mail e
+  WhatsApp como "não pedir", "opcional" ou "obrigatório", com validação no próprio chat. O WhatsApp informado
+  liga o visitante ao mesmo contato do WhatsApp.
+
+## [Não lançado]
+
+### Adicionado
 - **Motor em Go** (`infra/omniflow-engine`), opcional e ligado por padrão no Docker e na VPS:
   - **Tempo real por WebSocket** (`/ws`): as telas recebem o aviso na hora, separado por empresa e usuário, com
     token curto assinado pela `APP_KEY`. Sem o motor (ex.: cPanel), continua a consulta periódica.
