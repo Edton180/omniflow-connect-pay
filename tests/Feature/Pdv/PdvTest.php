@@ -12,6 +12,7 @@ use App\Data\Viewer;
 use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\PdvService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -172,6 +173,41 @@ class PdvTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         app(FiscalService::class)->cancel($sale['id'], 'curto');
+    }
+
+    public function test_nfce_sem_comunicacao_fica_pendente_e_o_retry_autoriza(): void
+    {
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        $sefazNoAr = false;
+        Http::fake(['homologacao.focusnfe.com.br/*' => function () use (&$sefazNoAr) {
+            if (! $sefazNoAr) {
+                throw new ConnectionException('timeout');
+            }
+
+            return Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'chave_nfe' => 'NFe1', 'numero' => '1', 'serie' => '1'], 201);
+        }]);
+
+        // SEFAZ fora do ar: a venda não trava e a nota fica pendente
+        $f = app(FiscalService::class)->issue($sale['id']);
+        $this->assertSame('pendente_comunicacao', $f['status']);
+        $this->assertSame(1, $f['tentativas']);
+        $this->assertSame('completed', DB::table('service_orders')->where('id', $sale['id'])->value('status'));
+
+        // Ainda fora do ar: o reenvio conta a nota como pendente, sem autorizar
+        $this->assertSame(['tentadas' => 1, 'autorizadas' => 0, 'pendentes' => 1, 'erros' => 0], app(FiscalService::class)->retryPending());
+
+        // Voltou: o reenvio automático autoriza
+        $sefazNoAr = true;
+        $r = app(FiscalService::class)->retryPending();
+        $this->assertSame(1, $r['tentadas']);
+        $this->assertSame(1, $r['autorizadas']);
+        $fiscal = json_decode((string) DB::table('service_orders')->where('id', $sale['id'])->value('fiscal_data'), true);
+        $this->assertSame('autorizado', $fiscal['status']);
+
+        // Nota já autorizada não é tentada de novo
+        $this->assertSame(0, app(FiscalService::class)->retryPending()['tentadas']);
     }
 
     public function test_nfce_exige_ncm_e_configuracao(): void

@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.21.0] - 2026-11-29
+
+### Adicionado
+- **Dados do cartão na NFC-e**: a nota passa a levar o tipo de integração (maquininha ou lançamento na mão),
+  a bandeira no código da SEFAZ, o número de autorização e o CNPJ da credenciadora, que é um campo novo no
+  cadastro da maquininha.
+- **Contingência da nota**: se a SEFAZ ou a internet caírem, a venda não trava; a nota fica como
+  **Pendente (contingência)** e o comando `fiscal:retry`, a cada 10 minutos, reenvia e consulta sozinho.
+
 ## [12.20.0] - 2026-11-29
 
 ### Adicionado
