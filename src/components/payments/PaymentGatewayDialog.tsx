@@ -80,6 +80,10 @@ const FIELDS: Record<string, Field[]> = {
     { key: "certificate", label: "Certificado (.p12)", secret: true, required: true, file: ".p12,.pem", hint: "Arquivo gerado em API › Meus certificados (do mesmo ambiente)" },
     { key: "certificate_password", label: "Senha do certificado", secret: true, hint: "Deixe em branco se o certificado não tiver senha" },
   ],
+  sumup: [
+    { key: "api_key", label: "Chave de API", secret: true, required: true, hint: "Painel SumUp › Developers › API keys" },
+    { key: "merchant_code", label: "Código do comerciante", required: true, hint: "O merchant code da conta SumUp" },
+  ],
   openpix: [
     { key: "app_id", label: "AppID", secret: false, required: true, hint: "Woovi › API/Plugins › Nova API › AppID" },
   ],
@@ -102,6 +106,7 @@ const DOCS: Record<string, { instructions: string; links: Array<{ label: string;
   pagarme: { instructions: "Pix, boleto e link de pagamento (API v5). Cadastre o webhook com os eventos order.paid e charge.paid.", links: [{ label: "Documentação", url: "https://docs.pagar.me" }] },
   efi: { instructions: "Pix com QR Code dinâmico (API Pix da Efí). O webhook da chave Pix é cadastrado automaticamente ao salvar.", links: [{ label: "API Pix", url: "https://dev.efipay.com.br/docs/api-pix/credenciais" }] },
   openpix: { instructions: "Pix com QR Code. Cadastre o webhook de cobrança paga (OPENPIX:CHARGE_COMPLETED) com a URL abaixo.", links: [{ label: "Documentação", url: "https://developers.woovi.com" }] },
+  sumup: { instructions: "O cliente paga na página hospedada da SumUp, então o sistema nunca toca em dado de cartão. As formas que aparecem lá são as habilitadas na conta. O aviso de pagamento chega pela URL abaixo, enviada em cada cobrança.", links: [{ label: "Documentação", url: "https://developer.sumup.com/online-payments" }] },
   cryptomus: { instructions: "Pagamento em criptomoedas. A URL de notificação é enviada em cada cobrança.", links: [{ label: "Documentação", url: "https://doc.cryptomus.com" }] },
   cakto: { instructions: "O cliente paga no link do produto na Cakto. Cadastre o webhook (evento Compra aprovada) com a URL abaixo e o mesmo secret.", links: [{ label: "Painel Cakto", url: "https://app.cakto.com.br" }] },
 };
