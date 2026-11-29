@@ -228,6 +228,14 @@ export function TefTerminalsDialog({
                     </div>
                   )}
                   <div className="space-y-1">
+                    <Label className="text-xs">CNPJ da credenciadora (vai na NFC-e)</Label>
+                    <Input
+                      value={form.settings?.cnpj_credenciadora || ""}
+                      placeholder="Só números"
+                      onChange={(e) => setForm({ ...form, settings: { ...form.settings, cnpj_credenciadora: e.target.value } })}
+                    />
+                  </div>
+                  <div className="space-y-1">
                     <Label className="text-xs">Tempo limite da cobrança (segundos)</Label>
                     <Input
                       type="number" min={30} max={600}

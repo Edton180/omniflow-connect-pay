@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace App\Services\Pdv;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -22,6 +23,16 @@ use InvalidArgumentException;
 class FiscalService
 {
     public const PROVIDERS = ['focus_nfe'];
+
+    /** Bandeira do cartão → código tBand da NFC-e. 99 é "outros". */
+    private const TBAND = [
+        'visa' => '01', 'mastercard' => '02', 'master' => '02', 'amex' => '03', 'american express' => '03',
+        'sorocred' => '04', 'diners' => '05', 'diners club' => '05', 'elo' => '06', 'hipercard' => '07',
+        'hiper' => '07', 'aura' => '08', 'cabal' => '09',
+    ];
+
+    /** Situações em que a nota ainda pode ser reenviada (contingência). */
+    public const RETRY_STATUSES = ['pendente_comunicacao', 'processando_autorizacao'];
 
     /** Forma de pagamento do PDV → código tPag da NFC-e. */
     private const TPAG = [
@@ -78,7 +89,13 @@ class FiscalService
         }
         $c = $this->config($order->tenant_id);
         $body = $this->payload($order, $c, $document);
-        $res = $this->http($c)->post($this->base($c).'/v2/nfce?ref='.urlencode($this->ref($order)), $body);
+        try {
+            $res = $this->http($c)->post($this->base($c).'/v2/nfce?ref='.urlencode($this->ref($order)), $body);
+        } catch (ConnectionException $e) {
+            // Contingência: a venda já está fechada e não pode travar porque a SEFAZ (ou a
+            // internet) caiu. A nota fica pendente e o fiscal:retry reenvia sozinho.
+            return $this->pending($order, $c, $document, 'Sem comunicação com a SEFAZ. A nota fica pendente e o sistema tenta de novo sozinho.');
+        }
 
         return $this->store($order, $c, $res, $document);
     }
@@ -91,7 +108,11 @@ class FiscalService
             throw new InvalidArgumentException('Venda não encontrada.');
         }
         $c = $this->config($order->tenant_id);
-        $res = $this->http($c)->get($this->base($c).'/v2/nfce/'.urlencode($this->ref($order)));
+        try {
+            $res = $this->http($c)->get($this->base($c).'/v2/nfce/'.urlencode($this->ref($order)));
+        } catch (ConnectionException) {
+            return $this->pending($order, $c, null, 'Sem comunicação com a SEFAZ. A consulta será repetida sozinha.');
+        }
 
         return $this->store($order, $c, $res, null);
     }
@@ -168,7 +189,23 @@ class FiscalService
 
         $pays = [];
         foreach (json_decode((string) $order->payment_details, true) ?: [] as $p) {
-            $pays[] = ['forma_pagamento' => self::TPAG[$p['method'] ?? ''] ?? '99', 'valor_pagamento' => (float) ($p['received'] ?? $p['amount'] ?? 0)];
+            $pay = ['forma_pagamento' => self::TPAG[$p['method'] ?? ''] ?? '99', 'valor_pagamento' => (float) ($p['received'] ?? $p['amount'] ?? 0)];
+            // Cartão: a SEFAZ espera a bandeira, o número de autorização e se a cobrança
+            // foi integrada à maquininha (TEF). Ver docs/pdv/tef.md.
+            if (in_array($p['method'] ?? '', PdvService::CARD_METHODS, true)) {
+                $pay['tipo_integracao'] = ! empty($p['tef_transaction_id']) ? '1' : '2';
+                if (! empty($p['tef_brand'])) {
+                    $pay['bandeira_operadora'] = self::TBAND[mb_strtolower(trim((string) $p['tef_brand']))] ?? '99';
+                }
+                if (! empty($p['tef_authorization'])) {
+                    $pay['numero_autorizacao'] = mb_substr((string) $p['tef_authorization'], 0, 20);
+                }
+                $acquirerCnpj = preg_replace('/\D/', '', (string) ($p['tef_acquirer_cnpj'] ?? ''));
+                if (strlen($acquirerCnpj) === 14) {
+                    $pay['cnpj_credenciadora'] = $acquirerCnpj;
+                }
+            }
+            $pays[] = $pay;
         }
         if (! $pays) {
             $pays[] = ['forma_pagamento' => '01', 'valor_pagamento' => (float) $order->total_value];
@@ -199,6 +236,71 @@ class FiscalService
         }
 
         return $body;
+    }
+
+    /** Marca a nota como pendente de comunicação, sem travar a venda. */
+    private function pending(object $order, object $c, ?string $document, string $message): array
+    {
+        $previous = json_decode((string) $order->fiscal_data, true) ?: [];
+        $data = array_replace($previous, array_filter([
+            'provider' => 'focus_nfe',
+            'ambiente' => $c->ambiente,
+            'ref' => $this->ref($order),
+            'status' => 'pendente_comunicacao',
+            'mensagem' => $message,
+            'tentativas' => (int) ($previous['tentativas'] ?? 0) + 1,
+            'documento' => $document ? preg_replace('/\D/', '', $document) : ($previous['documento'] ?? null),
+            'atualizado_em' => now()->utc()->toIso8601String(),
+        ], fn ($v) => $v !== null));
+        DB::table('service_orders')->where('id', $order->id)->update([
+            'fiscal_data' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'receipt_type' => 'nfce',
+        ]);
+
+        return $data;
+    }
+
+    /**
+     * Reenvia as notas pendentes (comando fiscal:retry). A nota que já foi enviada é
+     * consultada, e a que não saiu é emitida de novo. Devolve o que aconteceu.
+     */
+    public function retryPending(int $limit = 50, ?string $tenantId = null): array
+    {
+        $rows = DB::table('service_orders')->where('receipt_type', 'nfce')
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->where('status', '!=', 'cancelled')
+            ->whereNotNull('fiscal_data')
+            ->orderBy('created_at')->limit(max(1, $limit) * 4)->get(['id', 'tenant_id', 'fiscal_data']);
+        $out = ['tentadas' => 0, 'autorizadas' => 0, 'pendentes' => 0, 'erros' => 0];
+        foreach ($rows as $row) {
+            $fiscal = json_decode((string) $row->fiscal_data, true) ?: [];
+            if (! in_array($fiscal['status'] ?? '', self::RETRY_STATUSES, true)) {
+                continue;
+            }
+            if ($out['tentadas'] >= $limit) {
+                break;
+            }
+            $out['tentadas']++;
+            try {
+                $result = ($fiscal['status'] ?? '') === 'processando_autorizacao'
+                    ? $this->refresh((string) $row->id)
+                    : $this->issue((string) $row->id, $fiscal['documento'] ?? null);
+                $status = $result['status'] ?? '';
+                if ($status === 'autorizado') {
+                    $out['autorizadas']++;
+                } elseif (in_array($status, self::RETRY_STATUSES, true)) {
+                    $out['pendentes']++;
+                } else {
+                    $out['erros']++;
+                }
+            } catch (ConnectionException) {
+                $out['pendentes']++;
+            } catch (InvalidArgumentException) {
+                $out['erros']++;
+            }
+        }
+
+        return $out;
     }
 
     private function store(object $order, object $c, Response $res, ?string $document): array

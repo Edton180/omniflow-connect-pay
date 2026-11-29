@@ -20,7 +20,7 @@ export function printDanfe(url: string) {
 
 type Fiscal = {
   status?: string; mensagem?: string; chave?: string; numero?: string; serie?: string; danfe_url?: string;
-  qrcode_url?: string; ambiente?: string; erros?: { mensagem?: string }[];
+  qrcode_url?: string; ambiente?: string; tentativas?: number; erros?: { mensagem?: string }[];
 };
 
 const LABEL: Record<string, [string, string]> = {
@@ -29,6 +29,7 @@ const LABEL: Record<string, [string, string]> = {
   erro_autorizacao: ["Rejeitada", "bg-red-600"],
   erro: ["Erro", "bg-red-600"],
   processando_autorizacao: ["Processando", "bg-amber-500"],
+  pendente_comunicacao: ["Pendente (contingência)", "bg-amber-600"],
   denegado: ["Denegada", "bg-red-700"],
 };
 
@@ -46,6 +47,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
     onChange(f);
     if (f.status === "autorizado") toast.success("NFC-e autorizada.");
     else if (f.status === "cancelado") toast.success("NFC-e cancelada.");
+    else if (f.status === "pendente_comunicacao") toast.warning("A venda está fechada. A nota ficou pendente e o sistema reenvia sozinho a cada 10 minutos.");
     else toast.error(f.mensagem || "A SEFAZ não autorizou a nota.");
   };
 

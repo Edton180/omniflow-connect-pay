@@ -385,3 +385,37 @@ O mesmo bloco sai no **relatório impresso do caixa**.
 Nem toda adquirente devolve a liquidação por API. Nesse caso a conciliação não quebra: a linha da
 maquininha vem com o aviso de que a liquidação precisa ser conferida no portal da adquirente, e as
 transações continuam marcadas como "a liquidar".
+
+---
+
+# Etapa T3 entregue: cartão na NFC-e e contingência (12.21.0)
+
+## Dados do cartão na nota
+
+Antes, a NFC-e levava só o código da forma de pagamento (`tPag`). Agora, quando o pagamento é cartão, ela
+leva também o que a SEFAZ espera de venda com cartão:
+
+| Campo da NFC-e | De onde vem |
+| --- | --- |
+| `tipo_integracao` (tpIntegra) | `1` quando a cobrança passou pela maquininha, `2` quando o cartão foi lançado na mão |
+| `bandeira_operadora` (tBand) | Bandeira que a maquininha informou, convertida para o código da SEFAZ (Visa 01, Mastercard 02, Amex 03, Sorocred 04, Diners 05, Elo 06, Hipercard 07, Aura 08, Cabal 09). Bandeira que não está na lista vai como `99` (outros) |
+| `numero_autorizacao` (cAut) | Código de autorização da transação |
+| `cnpj_credenciadora` | Campo **CNPJ da credenciadora** no cadastro da maquininha |
+
+O CNPJ da credenciadora é o único desses dados que o sistema não tem como adivinhar: preencha no cadastro
+da maquininha, em **PDV › Maquininhas**. Sem ele a nota continua saindo, só sem esse campo.
+
+## Contingência: a venda nunca trava por causa da nota
+
+Se a SEFAZ ou a internet caírem no meio da emissão, a venda já está fechada e não pode ficar presa. Então:
+
+- A nota fica com a situação **Pendente (contingência)**, com a mensagem do que aconteceu e quantas
+  tentativas já houve. A tela avisa o operador em vez de mostrar erro de nota rejeitada.
+- `php artisan fiscal:retry` roda a cada 10 minutos e reenvia sozinho: emite de novo o que não saiu e
+  consulta o que ficou em processamento. Aceita `--limite` e `--empresa`.
+- Nota já autorizada nunca é reenviada.
+
+Isso cobre a queda de comunicação, que é o caso comum. A **contingência offline de verdade** da NFC-e
+(tpEmis 9, em que a nota é impressa na hora e transmitida depois) depende do provedor aceitar esse modo de
+emissão: a Focus NFe decide isso pelo painel dela, e não há campo na API para o sistema forçar. Quando
+houver um segundo provedor fiscal (etapa T6), o modo de emissão entra na interface comum.

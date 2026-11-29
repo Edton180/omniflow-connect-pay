@@ -8,6 +8,7 @@ namespace Tests\Feature\Tef;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\PdvService;
 use App\Services\Tef\TefException;
 use App\Services\Tef\TefManager;
@@ -346,6 +347,53 @@ class TefTest extends TestCase
         $line = $this->tef->reconcile($this->tenant, now()->toDateString())['terminals'][0];
         $this->assertNotNull($line['error']);
         $this->assertSame(0, $line['settled']);
+    }
+
+    public function test_nfce_leva_bandeira_autorizacao_e_integracao_do_tef(): void
+    {
+        $terminal = $this->terminal(['cnpj_credenciadora' => '12.345.678/0001-95', 'bandeira' => 'Visa']);
+        $tx = $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 45, 'method' => 'credit', 'installments' => 2]);
+        $sale = $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 3, 'unit_price' => 15]],
+            'payments' => [['method' => 'credit_card', 'amount' => 45, 'installments' => 2, 'tef_transaction_id' => $tx['id']]],
+        ]);
+        DB::table('products')->where('id', $this->product)->update(['ncm' => '6109.10.00']);
+
+        $order = DB::table('service_orders')->where('id', $sale['id'])->first();
+        $config = (object) ['cnpj' => '12345678000195', 'ambiente' => 'homologacao', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'x', 'is_active' => true];
+        $payload = app(FiscalService::class)->payload($order, $config, null);
+        $pay = $payload['formas_pagamento'][0];
+        $this->assertSame('03', $pay['forma_pagamento']);
+        $this->assertSame('1', $pay['tipo_integracao']);
+        $this->assertSame('01', $pay['bandeira_operadora']);
+        $this->assertSame($tx['authorization_code'], $pay['numero_autorizacao']);
+        $this->assertSame('12345678000195', $pay['cnpj_credenciadora']);
+
+        // Cartão lançado na mão: integração "não integrado" e nenhum dado de maquininha
+        $manual = $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 1, 'unit_price' => 15]],
+            'payments' => [['method' => 'debit_card', 'amount' => 15]],
+        ]);
+        $manualPay = app(FiscalService::class)->payload(DB::table('service_orders')->where('id', $manual['id'])->first(), $config, null)['formas_pagamento'][0];
+        $this->assertSame('2', $manualPay['tipo_integracao']);
+        $this->assertArrayNotHasKey('bandeira_operadora', $manualPay);
+    }
+
+    public function test_bandeira_desconhecida_vira_outros(): void
+    {
+        $terminal = $this->terminal(['bandeira' => 'Bandeira Regional']);
+        $tx = $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 15, 'method' => 'debit']);
+        $sale = $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 1, 'unit_price' => 15]],
+            'payments' => [['method' => 'debit_card', 'amount' => 15, 'tef_transaction_id' => $tx['id']]],
+        ]);
+        DB::table('products')->where('id', $this->product)->update(['ncm' => '6109.10.00']);
+        $config = (object) ['cnpj' => '12345678000195', 'ambiente' => 'homologacao', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'x', 'is_active' => true];
+        $pay = app(FiscalService::class)->payload(DB::table('service_orders')->where('id', $sale['id'])->first(), $config, null)['formas_pagamento'][0];
+        $this->assertSame('99', $pay['bandeira_operadora']);
     }
 
     public function test_sem_comunicacao_marca_erro_na_maquininha(): void

@@ -860,8 +860,12 @@ class PdvService
             throw new InvalidArgumentException('A maquininha capturou '.$tx->method.', e a venda está lançada em outra forma.');
         }
 
+        // CNPJ da credenciadora, para a NFC-e: fica no cadastro da maquininha
+        $acquirerCnpj = (string) (($this->decode(DB::table('tef_terminals')->where('id', $tx->terminal_id)->value('settings')))['cnpj_credenciadora'] ?? '');
+
         return array_filter([
             'tef_transaction_id' => (string) $tx->id,
+            'tef_acquirer_cnpj' => preg_replace('/\D/', '', $acquirerCnpj) ?: null,
             'tef_nsu' => $tx->nsu,
             'tef_authorization' => $tx->authorization_code,
             'tef_brand' => $tx->brand,

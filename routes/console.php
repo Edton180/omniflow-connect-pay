@@ -75,6 +75,7 @@ Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping(120)->runI
 Schedule::command('privacy:anonymize-inactive')->dailyAt('03:50')->withoutOverlapping(120)->runInBackground();
 Schedule::command('tef:sweep')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('tef:reconcile')->dailyAt('05:10')->withoutOverlapping(60);
+Schedule::command('fiscal:retry')->everyTenMinutes()->withoutOverlapping(15);
 
 Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
 
