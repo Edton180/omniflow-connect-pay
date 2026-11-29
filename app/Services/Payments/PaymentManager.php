@@ -20,6 +20,7 @@ use App\Services\Payments\Drivers\PagBankDriver;
 use App\Services\Payments\Drivers\PayPalDriver;
 use App\Services\Payments\Drivers\PaymentDriver;
 use App\Services\Payments\Drivers\StripeDriver;
+use App\Services\Payments\Drivers\SumUpDriver;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +42,7 @@ class PaymentManager
         'efi' => EfiDriver::class,
         'openpix' => OpenPixDriver::class,
         'cryptomus' => CryptomusDriver::class,
+        'sumup' => SumUpDriver::class,
         'cakto' => CaktoDriver::class,
         'manual' => ManualDriver::class,
     ];
@@ -48,7 +50,7 @@ class PaymentManager
     public const LABELS = [
         'asaas' => 'Asaas', 'mercadopago' => 'Mercado Pago', 'stripe' => 'Stripe', 'paypal' => 'PayPal',
         'pagbank' => 'PagBank', 'pagarme' => 'Pagar.me', 'efi' => 'Efí', 'openpix' => 'OpenPix / Woovi',
-        'cryptomus' => 'Cryptomus', 'cakto' => 'Cakto', 'manual' => 'Pagamento manual',
+        'cryptomus' => 'Cryptomus', 'sumup' => 'SumUp', 'cakto' => 'Cakto', 'manual' => 'Pagamento manual',
     ];
 
     public function driver(string $gateway): PaymentDriver

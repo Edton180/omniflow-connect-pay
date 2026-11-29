@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.23.0] - 2026-11-29
+
+### Adicionado
+- **Gateway SumUp**: o cliente paga na página hospedada da SumUp, então o servidor nunca toca em dado de
+  cartão. Serve nos dois lugares: no super admin, para cobrar as assinaturas das empresas, e dentro da
+  empresa, para ela cobrar os clientes dela.
+- **Quadro "marcas de maquininha e os gateways"** na tela de gateways do super admin, dizendo com qual
+  gateway cobrar à distância em cada marca, e quais marcas atendem só no balcão.
+- Documentação nova: [docs/pagamentos/gateways-e-maquininhas.md](docs/pagamentos/gateways-e-maquininhas.md).
+
+### Observação
+- Cielo, Rede, Getnet, InfinitePay, Bin, SafraPay, Azulzinha, Sicredi, Sipag e Vero não entraram como
+  gateway porque não publicam cobrança on-line integrável: a da Cielo exige receber o número do cartão no
+  servidor de quem integra, o que este sistema não faz em nenhum gateway. Stone e Ton cobram on-line pelo
+  Pagar.me, que já é um gateway; Mercado Pago e PagBank também já eram.
+
 ## [12.22.0] - 2026-11-29
 
 ### Adicionado

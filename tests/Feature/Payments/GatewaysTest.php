@@ -147,6 +147,36 @@ class GatewaysTest extends TestCase
         $this->assertPaidOnce('pagbank', $body, ['x-authenticity-token' => hash('sha256', 'TK-'.json_encode($body))]);
     }
 
+    public function test_sumup_pagina_hospedada_e_baixa_pelo_aviso(): void
+    {
+        $this->gateway('sumup', ['api_key' => 'sup_sk_1', 'merchant_code' => 'MCODE']);
+        Http::fake([
+            'api.sumup.com/v0.1/checkouts' => Http::response([
+                'id' => 'CHK-1', 'status' => 'PENDING', 'hosted_checkout_url' => 'https://pay.sumup.com/b2c/CHK1',
+            ], 201),
+            'api.sumup.com/v0.1/checkouts/CHK-1' => Http::response(['id' => 'CHK-1', 'status' => 'PAID']),
+        ]);
+
+        $c = $this->checkout('sumup', 'card');
+        $this->assertSame('https://pay.sumup.com/b2c/CHK1', $c['checkout_url']);
+
+        // O cartão nunca passa pelo servidor: a cobrança só cria a página hospedada.
+        Http::assertSent(function (Request $r) {
+            if (! str_ends_with($r->url(), '/v0.1/checkouts')) {
+                return true;
+            }
+
+            return $r['amount'] === 49.9
+                && $r['currency'] === 'BRL'
+                && $r['merchant_code'] === 'MCODE'
+                && $r['hosted_checkout']['enabled'] === true
+                && str_contains((string) $r['return_url'], '/api/webhooks/pagamentos/sumup')
+                && ! isset($r['card']);
+        });
+
+        $this->assertPaidOnce('sumup', ['event_type' => 'CHECKOUT_STATUS_CHANGED', 'id' => 'CHK-1']);
+    }
+
     public function test_paypal_captures_approved_order(): void
     {
         $this->gateway('paypal', ['client_id' => 'cid', 'client_secret' => 'sec']);
