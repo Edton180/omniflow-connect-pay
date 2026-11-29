@@ -114,8 +114,9 @@ class DemoSeeder extends Seeder
             $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão']);
         }
 
+        $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {
-            $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.45, 2), 'stock_quantity' => $stock, 'stock_min' => 5, 'sku' => 'BM-'.(1001 + $i), 'is_active' => true, 'product_type' => 'product']);
+            $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.45, 2), 'stock_quantity' => $stock, 'stock_min' => 5, 'sku' => 'BM-'.(1001 + $i), 'is_active' => true, 'product_type' => 'product', 'ncm' => '61091000', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);
         }
 
         foreach ([[0, 2, 'Prova do vestido de festa'], [1, 26, 'Reunião com fornecedor'], [2, 50, 'Entrega de pedido atacado']] as [$k, $hours, $title]) {
@@ -130,6 +131,110 @@ class DemoSeeder extends Seeder
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
 
         $this->wabaDemo($tenant, $contacts, $queues['Vendas']);
+        $this->pdvDemo($tenant, $admin, $agents, $contacts, $products);
+    }
+
+    /**
+     * PDV de demonstração: loja, caixa aberto, vendas fechadas (dinheiro, cartão
+     * capturado na maquininha e Pix) e a nota fiscal de duas delas.
+     *
+     * A maquininha é a **simulada**, para a demonstração não falar com adquirente
+     * nenhuma, e a emissão fiscal fica **desativada**, com o provedor já escolhido:
+     * assim as telas aparecem preenchidas sem o sistema chamar a API de ninguém.
+     *
+     * @param  list<string>  $agents
+     * @param  list<string>  $contacts
+     * @param  array<string, string>  $products
+     */
+    private function pdvDemo(string $tenant, string $admin, array $agents, array $contacts, array $products): void
+    {
+        $store = $this->row('stores', ['tenant_id' => $tenant, 'name' => 'Loja Matriz', 'address' => 'Avenida Principal, 1200', 'phone' => '1133334444', 'manager_id' => $admin, 'is_active' => true]);
+        foreach (array_slice($agents, 0, 3) as $i => $user) {
+            $this->row('pdv_permissions', ['tenant_id' => $tenant, 'user_id' => $user, 'can_create_sale' => true,
+                'can_cancel_sale' => $i === 0, 'can_give_discount' => $i < 2, 'can_view_reports' => $i === 0,
+                'can_change_payment' => true, 'can_change_price' => $i === 0, 'can_card_without_tef' => false]);
+        }
+        $register = $this->row('cash_registers', ['tenant_id' => $tenant, 'store_id' => $store, 'opened_by' => $admin,
+            'opened_at' => $this->now->copy()->startOfDay()->addHours(8), 'opening_balance' => 200, 'status' => 'open']);
+
+        $terminal = $this->row('tef_terminals', ['tenant_id' => $tenant, 'store_id' => $store, 'name' => 'Maquininha do caixa 1',
+            'provider' => 'simulado', 'external_id' => 'DEMO-0001', 'is_active' => true, 'created_by' => $admin,
+            'last_seen_at' => $this->now->copy()->subMinutes(4),
+            'settings' => json_encode(['cnpj_credenciadora' => '01027058000191', 'comportamento' => 'aprovar'])]);
+
+        // Venda 1: dinheiro, com NFC-e autorizada
+        $this->demoSale($tenant, $store, $register, $admin, $contacts[0], 1001, [[$products['Camisa social slim'], 'Camisa social slim', 2, 129.9]],
+            [['method' => 'cash', 'amount' => 300, 'received' => 259.8]], 259.8, $this->nota('nfce', '12', '3525011234567800012365001000000012150000000121'), $this->now->copy()->subHours(5));
+
+        // Venda 2: crédito em 2x capturado na maquininha, com NFC-e autorizada e os dados do cartão na nota
+        $tx = $this->row('tef_transactions', ['tenant_id' => $tenant, 'terminal_id' => $terminal, 'cash_register_id' => $register,
+            'kind' => 'sale', 'status' => 'approved', 'method' => 'credit', 'amount' => 189.9, 'installments' => 2,
+            'nsu' => '000123456', 'host_nsu' => '557788', 'authorization_code' => 'A1B2C3', 'brand' => 'Visa', 'card_last4' => '4321',
+            'acquirer' => 'Maquininha simulada', 'terminal_serial' => 'DEMO-0001', 'simulated' => true,
+            'message' => 'Aprovada na maquininha simulada', 'idempotency_key' => 'demo-'.substr(md5('tx1'), 0, 20),
+            'started_at' => $this->now->copy()->subHours(3), 'finished_at' => $this->now->copy()->subHours(3)->addSeconds(22),
+            'created_at' => $this->now->copy()->subHours(3), 'created_by' => $admin]);
+        $this->demoSale($tenant, $store, $register, $admin, $contacts[1], 1002, [[$products['Vestido midi azul'], 'Vestido midi azul', 1, 189.9]],
+            [['method' => 'credit_installments', 'amount' => 189.9, 'installments' => 2, 'tef_transaction_id' => $tx,
+                'tef_acquirer_cnpj' => '01027058000191', 'tef_nsu' => '000123456', 'tef_authorization' => 'A1B2C3',
+                'tef_brand' => 'Visa', 'tef_last4' => '4321', 'tef_acquirer' => 'Maquininha simulada', 'tef_simulated' => true]],
+            189.9, $this->nota('nfce', '13', '3525011234567800012365001000000013150000000132'), $this->now->copy()->subHours(3));
+
+        // Venda 3: Pix, ainda sem nota (para a tela mostrar o botão de emitir)
+        $this->demoSale($tenant, $store, $register, $admin, $contacts[2], 1003, [[$products['Conjunto de linho'], 'Conjunto de linho', 1, 249.9]],
+            [['method' => 'pix_manual', 'amount' => 249.9]], 249.9, null, $this->now->copy()->subHours(1));
+
+        // Débito do dia, já conciliado com taxa e data de repasse (tela de conciliação)
+        $this->row('tef_transactions', ['tenant_id' => $tenant, 'terminal_id' => $terminal, 'kind' => 'sale', 'status' => 'approved',
+            'method' => 'debit', 'amount' => 119.9, 'installments' => 1, 'nsu' => '000123400', 'authorization_code' => 'Z9Y8X7',
+            'brand' => 'Mastercard', 'card_last4' => '9876', 'acquirer' => 'Maquininha simulada', 'terminal_serial' => 'DEMO-0001',
+            'simulated' => true, 'fee_amount' => 2.4, 'net_amount' => 117.5, 'settlement_date' => $this->now->copy()->addDay()->toDateString(),
+            'idempotency_key' => 'demo-'.substr(md5('tx2'), 0, 20), 'started_at' => $this->now->copy()->subHours(6),
+            'finished_at' => $this->now->copy()->subHours(6)->addSeconds(18), 'settled_at' => $this->now->copy()->subHours(5),
+            'created_at' => $this->now->copy()->subHours(6), 'created_by' => $admin]);
+
+        // Uma recusada, para a demonstração mostrar como a venda não fecha sem aprovação
+        $this->row('tef_transactions', ['tenant_id' => $tenant, 'terminal_id' => $terminal, 'kind' => 'sale', 'status' => 'declined',
+            'method' => 'credit', 'amount' => 99.9, 'installments' => 1, 'brand' => 'Elo', 'acquirer' => 'Maquininha simulada',
+            'terminal_serial' => 'DEMO-0001', 'simulated' => true, 'message' => 'Cartão recusado pelo emissor (saldo insuficiente)',
+            'idempotency_key' => 'demo-'.substr(md5('tx3'), 0, 20), 'started_at' => $this->now->copy()->subHours(2),
+            'finished_at' => $this->now->copy()->subHours(2)->addSeconds(15), 'created_at' => $this->now->copy()->subHours(2), 'created_by' => $admin]);
+
+        $this->row('fiscal_config', ['tenant_id' => $tenant, 'cnpj' => '00.000.000/0001-00', 'inscricao_estadual' => '110042490114',
+            'razao_social' => 'Bella Moda Atacado LTDA', 'nome_fantasia' => 'Bella Moda', 'nfe_provider' => 'webmania',
+            'webmania_classe_imposto' => 'REF000000', 'ambiente' => 'homologacao', 'serie_nfce' => 1, 'numero_nfce' => 14,
+            'endereco' => json_encode(['street' => 'Avenida Principal', 'number' => '1200', 'neighborhood' => 'Centro']),
+            'is_active' => false]);
+    }
+
+    /** Nota fiscal autorizada de demonstração (nenhuma chamada a provedor). */
+    private function nota(string $modelo, string $numero, string $chave): array
+    {
+        return ['provider' => 'webmania', 'modelo' => $modelo, 'ambiente' => 'homologacao', 'status' => 'autorizado',
+            'status_sefaz' => 'aprovado', 'numero' => $numero, 'serie' => '1', 'chave' => $chave,
+            'mensagem' => 'Autorizado o uso da nota (demonstração)', 'atualizado_em' => $this->now->toIso8601String()];
+    }
+
+    /**
+     * Venda fechada no PDV, com itens, pagamentos e nota.
+     *
+     * @param  list<array{0:string,1:string,2:float,3:float}>  $items
+     * @param  list<array<string, mixed>>  $payments
+     */
+    private function demoSale(string $tenant, string $store, string $register, string $user, string $contact, int $number, array $items, array $payments, float $total, ?array $fiscal, $at): void
+    {
+        $order = $this->row('service_orders', ['tenant_id' => $tenant, 'store_id' => $store, 'cash_register_id' => $register,
+            'contact_id' => $contact, 'created_by' => $user, 'assigned_to' => $user, 'title' => 'Venda '.$number,
+            'order_number' => (string) $number, 'status' => 'completed', 'priority' => 'medium', 'total_value' => $total,
+            'discount_value' => 0, 'payment_status' => 'paid', 'payment_method' => (string) $payments[0]['method'],
+            'payment_details' => json_encode($payments, JSON_UNESCAPED_UNICODE),
+            'receipt_type' => $fiscal ? (string) $fiscal['modelo'] : null,
+            'fiscal_data' => $fiscal ? json_encode($fiscal, JSON_UNESCAPED_UNICODE) : null,
+            'completed_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+        foreach ($items as [$productId, $name, $qty, $price]) {
+            $this->row('service_order_items', ['service_order_id' => $order, 'product_id' => $productId, 'description' => $name,
+                'quantity' => $qty, 'unit_price' => $price, 'total' => round($qty * $price, 2), 'discount' => 0, 'created_at' => $at]);
+        }
     }
 
     /**
