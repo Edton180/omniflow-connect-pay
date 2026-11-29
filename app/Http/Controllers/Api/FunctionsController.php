@@ -43,6 +43,7 @@ class FunctionsController extends Controller
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
+        'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,
         'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,

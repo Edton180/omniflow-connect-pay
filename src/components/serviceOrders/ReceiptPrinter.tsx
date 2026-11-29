@@ -81,6 +81,19 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
   const discountValue = Number(order?.discount_value) || 0;
   const finalTotal = Math.max(0, total - discountValue);
   const orderPayments = payments.length > 0 ? payments : (Array.isArray(order?.payment_details) ? order.payment_details : []);
+
+  // Dados da maquininha (TEF) que vão impressos na via do cliente: NSU, autorização e bandeira.
+  const tefLines = orderPayments
+    .filter((p: any) => p?.tef_transaction_id)
+    .map((p: any, idx: number) => (
+      <div key={`tef-${idx}`} className="small" style={{ paddingLeft: 6 }}>
+        NSU {p.tef_nsu || "—"}
+        {p.tef_authorization ? ` · AUT ${p.tef_authorization}` : ""}
+        {p.tef_brand ? ` · ${p.tef_brand}` : ""}
+        {p.tef_last4 ? ` ••••${p.tef_last4}` : ""}
+        {p.tef_simulated ? " · SIMULADO" : ""}
+      </div>
+    ));
   const totalPaid = orderPayments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0);
   // O servidor guarda o valor recebido e o troco em cada pagamento em dinheiro.
   const savedChange = orderPayments.reduce((s: number, p: any) => s + (Number(p.change) || 0), 0);
@@ -160,7 +173,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
                   <span>{PAY_LABELS[p.method]?.label || p.method} ({PAY_LABELS[p.method]?.code || "99"}){p.installments > 1 ? ` ${p.installments}x` : ""}</span>
                   <span>R$ {Number(p.amount).toFixed(2)}</span>
                 </div>
-              )) : (
+              )).concat(tefLines) : (
                 <p className="small">{PAY_LABELS[order?.payment_method]?.label || "Não informado"}: R$ {finalTotal.toFixed(2)}</p>
               )}
               {cashReceived > 0 && <div style={{ display: "flex", justifyContent: "space-between" }} className="small"><span>Valor recebido</span><span>R$ {cashReceived.toFixed(2)}</span></div>}
@@ -236,7 +249,7 @@ export function ReceiptPrinter({ open, onOpenChange, order, items, tenant, fisca
                   <span>{PAY_LABELS[p.method]?.label || p.method}{p.installments > 1 ? ` ${p.installments}x` : ""}</span>
                   <span>R$ {Number(p.amount).toFixed(2)}</span>
                 </div>
-              )) : (
+              )).concat(tefLines) : (
                 <p className="small">{PAY_LABELS[order?.payment_method]?.label || "Não informado"}: R$ {finalTotal.toFixed(2)}</p>
               )}
               {cashReceived > 0 && <div style={{ display: "flex", justifyContent: "space-between" }} className="small"><span>Recebido</span><span>R$ {cashReceived.toFixed(2)}</span></div>}

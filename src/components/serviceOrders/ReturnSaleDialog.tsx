@@ -41,10 +41,13 @@ export function ReturnSaleDialog({ open, onOpenChange, tenantId, registerId, ten
   const [number, setNumber] = useState("");
   const [sale, setSale] = useState<any>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
-  const [refund, setRefund] = useState<"store_credit" | "cash">("store_credit");
+  const [refund, setRefund] = useState<"store_credit" | "cash" | "card">("store_credit");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
+
+  // A venda tem pagamento na maquininha? Então o estorno no cartão fica disponível.
+  const paidOnTerminal = (Array.isArray(sale?.payment_details) ? sale.payment_details : []).some((p: any) => p?.tef_transaction_id);
 
   const reset = () => { setNumber(""); setSale(null); setQty({}); setReason(""); setResult(null); setRefund("store_credit"); };
 
@@ -117,7 +120,7 @@ export function ReturnSaleDialog({ open, onOpenChange, tenantId, registerId, ten
       <p>Venda Nº ${esc(sale?.order_number)}<br/>Data: ${format(new Date(), "dd/MM/yyyy HH:mm")}</p><div class="d"></div>
       <table><thead><tr><th>Item</th><th style="text-align:right">Qtd</th><th style="text-align:right">Valor</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="d"></div><p class="t c">TOTAL DEVOLVIDO R$ ${Number(r.total).toFixed(2)}</p>
-      <p class="c">${r.refund_method === "store_credit" ? `Crédito na loja. Saldo do cliente: R$ ${Number(result.credit_balance).toFixed(2)}` : "Devolvido em dinheiro"}</p>
+      <p class="c">${r.refund_method === "store_credit" ? `Crédito na loja. Saldo do cliente: R$ ${Number(result.credit_balance).toFixed(2)}` : r.refund_method === "card" ? (result.refund_error ? "Estorno no cartão NÃO concluído" : `Estornado no cartão${result.tef_refund?.nsu ? ` · NSU ${result.tef_refund.nsu}` : ""}`) : "Devolvido em dinheiro"}</p>
       ${r.reason ? `<div class="d"></div><p>Motivo: ${esc(r.reason)}</p>` : ""}
       <div class="d"></div><p class="c" style="margin-top:24px">______________________________<br/>Assinatura do cliente</p>
     </body></html>`);
@@ -140,10 +143,20 @@ export function ReturnSaleDialog({ open, onOpenChange, tenantId, registerId, ten
               <div>
                 <p className="font-semibold">Devolvido {money(Number(result.return.total))}</p>
                 <p className="text-sm text-muted-foreground">
-                  {result.return.refund_method === "store_credit" ? `Crédito do cliente na loja agora: ${money(Number(result.credit_balance))}` : "Valor devolvido em dinheiro e lançado no caixa."}
+                  {result.return.refund_method === "store_credit"
+                    ? `Crédito do cliente na loja agora: ${money(Number(result.credit_balance))}`
+                    : result.return.refund_method === "card"
+                      ? (result.refund_error ? "A devolução foi registrada, mas o estorno no cartão não passou." : "Estornado no cartão pela maquininha.")
+                      : "Valor devolvido em dinheiro e lançado no caixa."}
                 </p>
               </div>
             </div>
+            {result.refund_error && (
+              <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+                {result.refund_error} Estorne no portal da adquirente e anote o motivo na devolução.
+              </p>
+            )}
             {result.needs_return_invoice && (
               <p className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -207,12 +220,16 @@ export function ReturnSaleDialog({ open, onOpenChange, tenantId, registerId, ten
                       <RadioGroupItem value="cash" disabled={!registerId} className="mt-0.5" />
                       <span><b>Dinheiro do caixa</b><br /><span className="text-xs text-muted-foreground">{registerId ? "Sai da gaveta do caixa aberto." : "Abra o caixa para devolver em dinheiro."}</span></span>
                     </label>
+                    <label className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${!paidOnTerminal ? "opacity-50" : "cursor-pointer"}`}>
+                      <RadioGroupItem value="card" disabled={!paidOnTerminal} className="mt-0.5" />
+                      <span><b>Estorno no cartão</b><br /><span className="text-xs text-muted-foreground">{paidOnTerminal ? "Volta para o cartão usado na maquininha." : "Esta venda não foi paga na maquininha."}</span></span>
+                    </label>
                   </RadioGroup>
                 </div>
                 <Input placeholder="Motivo (opcional): tamanho, defeito, desistência..." value={reason} onChange={(e) => setReason(e.target.value)} />
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
                   <span className="text-sm">Valor a devolver <b className="text-lg">{money(Math.round(preview * 100) / 100)}</b></span>
-                  <Button onClick={confirm} disabled={busy || blocked || chosen.length === 0 || (refund === "store_credit" && !sale.contact_id) || (refund === "cash" && !registerId)}>
+                  <Button onClick={confirm} disabled={busy || blocked || chosen.length === 0 || (refund === "store_credit" && !sale.contact_id) || (refund === "cash" && !registerId) || (refund === "card" && !paidOnTerminal)}>
                     {busy && <Loader2 className="h-4 w-4 mr-1 animate-spin" />} Confirmar devolução
                   </Button>
                 </div>

@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.19.0] - 2026-11-29
+
+### Adicionado
+- **TEF no PDV** (`docs/pdv/tef.md`): cartão de crédito e débito passam na maquininha antes de a venda fechar,
+  com NSU, código de autorização, bandeira e parcelas confirmadas pela adquirente, impressos no comprovante.
+  - **Atendimentos › PDV › Maquininhas** (administrador): cadastro por loja, teste de comunicação e tempo limite.
+  - **Maquininha simulada**, que faz o PDV inteiro funcionar sem hardware: resultado configurável (aprovar,
+    recusar, cliente cancelou, sem comunicação, expirar), demora até responder e selo "Simulado — não movimenta
+    dinheiro" na tela e no cupom.
+  - **Desfazimento automático** (`tef:sweep`, a cada 5 minutos): se o caixa cair depois do cartão aprovado, o
+    sistema primeiro consulta a adquirente e, se ela não confirmou, desfaz, para o cliente não ser cobrado.
+  - **Cancelamento** no mesmo dia e **estorno** total ou parcial, com a opção "estorno no cartão" na devolução
+    do PDV, ao lado de crédito na loja e dinheiro do caixa.
+  - Nova permissão **Cartão sem maquininha**, desligada por padrão, para lançar cartão na mão com registro na
+    auditoria quando a maquininha estiver fora do ar.
+  - Chave de idempotência em toda cobrança (nunca cobra duas vezes) e nenhum dado de cartão guardado além dos
+    4 últimos dígitos, bandeira, NSU e autorização.
+
 ## [Não lançado]
 
 ### Adicionado

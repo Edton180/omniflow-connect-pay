@@ -256,3 +256,84 @@ nem o banco.
 - [e-SiTef / Software Express — fluxo de pagamento REST](https://esitef-homologacao.softwareexpress.com.br/api/docs/pagamento-rest-fluxo)
 - [PayGo — documentação para desenvolvedores](https://paygodev.readme.io/)
 - [Cielo — API de gateway](https://docs.cielo.com.br/gateway/v1.0-en/docs/)
+
+---
+
+# Etapa T1 entregue: TEF com maquininha simulada
+
+Esta parte descreve o que já está no sistema (versão 12.19.0).
+
+## Cadastrar a maquininha
+
+**Atendimentos › PDV › Maquininhas** (só administrador). Cada maquininha tem nome, provedor, loja e
+tempo limite da cobrança. Os provedores que ainda vão entrar aparecem na lista marcados
+**(em breve)** e não podem ser salvos, para ninguém cadastrar algo que não funciona.
+
+A **maquininha simulada** é a que já funciona hoje e não precisa de hardware. Ela tem três ajustes:
+
+| Ajuste | Para quê |
+| --- | --- |
+| O que a maquininha responde | `Aprovar`, `Recusar`, `Cliente cancelou`, `Sem comunicação` ou `Não responder (expirar)`. Serve para treinar o operador em cada caminho |
+| Demora até responder | Em segundos. Com demora, a venda fica "Siga na maquininha" e o PDV consulta a cada 2 s, como numa maquininha de verdade |
+| Bandeira no comprovante | Texto que sai no cupom simulado |
+
+Tudo que sai da maquininha simulada é marcado: o NSU começa com `SIM`, a tela mostra o selo
+**Simulado — não movimenta dinheiro** e o cupom traz o aviso na primeira e na última linha.
+
+O botão **Testar** confere a comunicação e guarda a data da última resposta e o último erro, que
+aparecem no cadastro.
+
+## Vender com a maquininha
+
+Com uma maquininha ativa na loja, clicar em **Cartão Crédito** ou **Cartão Débito** na venda abre a
+cobrança na maquininha em vez de só lançar o valor:
+
+1. Escolha a maquininha e toque em **Enviar para a maquininha**.
+2. A tela mostra "Siga na maquininha" e acompanha sozinha até o fim. Dá para **cancelar na maquininha**
+   enquanto o cliente não passou o cartão.
+3. Aprovado, a forma de pagamento entra na venda já com NSU, autorização, bandeira, 4 últimos dígitos e
+   as parcelas que a maquininha confirmou. O comprovante imprime esses dados.
+4. Recusado, cancelado ou sem resposta, nada entra na venda. O operador tenta de novo ou troca de forma.
+
+**A venda não fecha em cartão sem transação aprovada.** Quem precisa lançar cartão na mão (maquininha
+fora do ar, por exemplo) precisa da permissão **Cartão sem maquininha**, em
+**PDV › Permissões**, que fica desligada por padrão e registra quem usou na auditoria.
+
+## Devolução com estorno no cartão
+
+Na devolução, além de *crédito na loja* e *dinheiro do caixa*, existe **estorno no cartão**, disponível
+só quando a venda foi paga na maquininha. O valor estornado é o da devolução, total ou parcial, e o
+sistema não deixa estornar mais do que foi cobrado.
+
+Se o provedor recusar o estorno, **a devolução continua registrada** e a tela avisa, com o motivo, para
+estornar no portal da adquirente. O aviso também sai no comprovante da devolução.
+
+## Quando o caixa cai no meio da transação
+
+É o caso mais delicado do TEF: o cartão foi aprovado na maquininha e o PDV não soube. A transação fica
+`pendente`, e:
+
+- O comando `tef:sweep`, a cada 5 minutos, **primeiro consulta** a adquirente. Se ela confirma que
+  aprovou, a transação é gravada como aprovada (ninguém perde dinheiro). Se continua pendente, manda o
+  **desfazimento**, para o cliente não ser cobrado por uma venda que não existe.
+- Nenhuma venda fecha com transação pendente.
+- Para rodar na mão: `php artisan tef:sweep --minutos=10`.
+
+## O que fica guardado
+
+`tef_transactions` nunca é apagada: ela é a prova da transação. Guarda NSU, autorização, bandeira,
+4 últimos dígitos, adquirente, cupons das duas vias, a resposta crua do provedor e os horários.
+**Nunca** guarda número completo do cartão, trilha, CVV ou senha: quem captura isso é a maquininha.
+
+Apagar uma maquininha que já tem venda aprovada só a **desativa**, pelo mesmo motivo.
+
+As credenciais ficam cifradas na coluna `credentials` (prefixo `enc:`, igual aos gateways de pagamento)
+e nunca voltam para o navegador.
+
+## Testes
+
+`tests/Feature/Tef/TefTest.php` cobre venda aprovada com NSU na venda do PDV, idempotência (a mesma
+chave não cobra duas vezes), cartão barrado sem maquininha, permissão de cartão na mão, valor
+divergente, transação recusada, a mesma transação em duas vendas, pendência com `tef:sweep`, tempo
+limite, cancelamento, estorno total e parcial, estorno pela devolução do PDV, provedores sem driver,
+credenciais cifradas, maquininha desativada em vez de apagada e falha de comunicação.
