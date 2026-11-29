@@ -564,3 +564,22 @@ o aplicativo da maquininha depois do deeplink, o agente do caixa, ou o aviso do 
   e o sistema já fala com ele.
 - Deeplink pronto das marcas que não o publicam: o campo existe no cadastro, mas quem tem o manual da
   adquirente é que preenche.
+
+---
+
+# Etapa T6a entregue: provedor fiscal pluggável e contingência offline (12.24.0)
+
+A nota do PDV não depende mais de um provedor só. Cada provedor tem o seu driver em
+`app/Services/Fiscal` e devolve a nota no formato do sistema; o `FiscalService` orquestra. Com isso
+entrou a **Webmania** como segundo provedor, que é o que traz a **contingência offline de verdade da
+NFC-e**: com a SEFAZ fora do ar, a nota sai offline com DANFE para entregar ao cliente na hora e é
+transmitida sozinha depois.
+
+O que a etapa T3 tinha deixado em aberto fecha aqui: a nota em contingência (ou em processamento) é
+**consultada, nunca reemitida**, então a mesma venda não gera duas notas.
+
+Como configurar, as situações da nota, o aviso do provedor e o cancelamento estão em
+[docs/pdv/nota-fiscal.md](nota-fiscal.md).
+
+Fica para a T6b: **NF-e modelo 55** pela tela do PDV (precisa do destinatário com endereço completo na
+venda) e **NFS-e**, que na Webmania é outra API, com autenticação própria.

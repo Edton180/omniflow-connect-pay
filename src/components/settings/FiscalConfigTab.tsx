@@ -34,6 +34,8 @@ export function FiscalConfigTab() {
     street: "", number: "", complement: "", neighborhood: "", city: "", state: "", zip_code: "",
     csc_token: "", csc_id: "", ambiente: "homologacao", serie_nfce: "1", numero_nfce: "1",
     nfe_provider: "none", nfe_api_key: "", is_active: false,
+    webmania_consumer_key: "", webmania_consumer_secret: "", webmania_access_token: "",
+    webmania_access_token_secret: "", webmania_classe_imposto: "",
   });
 
   useEffect(() => {
@@ -49,6 +51,11 @@ export function FiscalConfigTab() {
         serie_nfce: config.serie_nfce?.toString() || "1", numero_nfce: config.numero_nfce?.toString() || "1",
         nfe_provider: (config as any).nfe_provider || "none", nfe_api_key: (config as any).nfe_api_key || "",
         is_active: config.is_active || false,
+        webmania_consumer_key: (config as any).webmania_consumer_key || "",
+        webmania_consumer_secret: (config as any).webmania_consumer_secret || "",
+        webmania_access_token: (config as any).webmania_access_token || "",
+        webmania_access_token_secret: (config as any).webmania_access_token_secret || "",
+        webmania_classe_imposto: (config as any).webmania_classe_imposto || "",
       });
     }
   }, [config]);
@@ -63,6 +70,11 @@ export function FiscalConfigTab() {
         csc_token: form.csc_token, csc_id: form.csc_id, ambiente: form.ambiente,
         serie_nfce: parseInt(form.serie_nfce), numero_nfce: parseInt(form.numero_nfce),
         nfe_provider: form.nfe_provider, nfe_api_key: form.nfe_api_key, is_active: form.is_active,
+        webmania_consumer_key: form.webmania_consumer_key,
+        webmania_consumer_secret: form.webmania_consumer_secret,
+        webmania_access_token: form.webmania_access_token,
+        webmania_access_token_secret: form.webmania_access_token_secret,
+        webmania_classe_imposto: form.webmania_classe_imposto,
       };
       if (config) {
         const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
@@ -140,7 +152,11 @@ export function FiscalConfigTab() {
           <CardDescription>{t("fiscal.nfeProviderDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Alert><Info className="h-4 w-4" /><AlertDescription>A NFC-e é emitida pela <a className="underline" href="https://focusnfe.com.br" target="_blank" rel="noreferrer">Focus NFe</a>. Crie a conta, cadastre a empresa e envie o certificado digital A1 e o CSC no painel deles; depois cole aqui o token da API. Use "Homologação" para testar (sem valor fiscal). Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.</AlertDescription></Alert>
+          <Alert><Info className="h-4 w-4" /><AlertDescription>
+            Escolha quem emite a nota. Nos dois casos a conta é criada no provedor, e o certificado digital A1 (e o CSC
+            da NFC-e) ficam no painel dele; aqui vão só as credenciais da API. Use "Homologação" para testar, sem valor
+            fiscal. Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.
+          </AlertDescription></Alert>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>{t("fiscal.nfeProvider")}</Label>
@@ -148,14 +164,40 @@ export function FiscalConfigTab() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{t("fiscal.nfeProviders.none")}</SelectItem>
-                  <SelectItem value="focus_nfe">{t("fiscal.nfeProviders.focusNfe")}</SelectItem>
+                  <SelectItem value="focus_nfe">Focus NFe (NFC-e)</SelectItem>
+                  <SelectItem value="webmania">Webmania (NFC-e e NF-e, com contingência offline)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            {form.nfe_provider !== "none" && (
-              <div className="space-y-2"><Label>Token da API (Focus NFe)</Label><Input type="password" value={form.nfe_api_key} onChange={(e) => setForm({ ...form, nfe_api_key: e.target.value })} /></div>
+            {form.nfe_provider === "focus_nfe" && (
+              <div className="space-y-2">
+                <Label>Token da API (Focus NFe)</Label>
+                <Input type="password" value={form.nfe_api_key} onChange={(e) => setForm({ ...form, nfe_api_key: e.target.value })} />
+                <p className="text-xs text-muted-foreground">Painel da Focus NFe › Empresas › Token, do mesmo ambiente escolhido acima.</p>
+              </div>
             )}
           </div>
+
+          {form.nfe_provider === "webmania" && (
+            <div className="space-y-4 border-t pt-4">
+              <p className="text-sm text-muted-foreground">
+                A Webmania emite NFC-e e NF-e e, quando a SEFAZ cai, emite a NFC-e em <strong>contingência offline</strong>:
+                o DANFE sai na hora para entregar ao cliente e a nota é transmitida sozinha quando a SEFAZ voltar.
+                As quatro credenciais ficam no painel da Webmania, em API › Credenciais.
+              </p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Consumer Key</Label><Input type="password" value={form.webmania_consumer_key} onChange={(e) => setForm({ ...form, webmania_consumer_key: e.target.value })} /></div>
+                <div className="space-y-2"><Label>Consumer Secret</Label><Input type="password" value={form.webmania_consumer_secret} onChange={(e) => setForm({ ...form, webmania_consumer_secret: e.target.value })} /></div>
+                <div className="space-y-2"><Label>Access Token</Label><Input type="password" value={form.webmania_access_token} onChange={(e) => setForm({ ...form, webmania_access_token: e.target.value })} /></div>
+                <div className="space-y-2"><Label>Access Token Secret</Label><Input type="password" value={form.webmania_access_token_secret} onChange={(e) => setForm({ ...form, webmania_access_token_secret: e.target.value })} /></div>
+                <div className="space-y-2">
+                  <Label>Classe de imposto</Label>
+                  <Input value={form.webmania_classe_imposto} onChange={(e) => setForm({ ...form, webmania_classe_imposto: e.target.value })} />
+                  <p className="text-xs text-muted-foreground">O código da classe cadastrada no painel da Webmania: é ela que carrega CFOP, CST/CSOSN e alíquotas.</p>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
