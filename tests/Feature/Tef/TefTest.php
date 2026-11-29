@@ -242,14 +242,253 @@ class TefTest extends TestCase
         $this->pdv->returnSale($this->admin, $sale['id'], [['item_id' => $item->id, 'quantity' => 1]], 'card', null, null);
     }
 
-    public function test_provedores_sem_driver_nao_podem_ser_salvos_e_aparecem_como_em_breve(): void
+    public function test_provedor_invalido_nao_pode_ser_salvo(): void
     {
-        $providers = collect($this->tef->providers())->keyBy('provider');
-        $this->assertTrue($providers['simulado']['available']);
-        $this->assertFalse($providers['agente_local']['available']);
-
         $this->expectException(TefException::class);
-        $this->terminal(extra: ['provider' => 'agente_local', 'name' => 'Pinpad']);
+        $this->terminal(extra: ['provider' => 'marca_que_nao_existe.nuvem', 'name' => 'Qualquer']);
+    }
+
+    public function test_as_quinze_marcas_estao_no_catalogo_com_pelo_menos_um_caminho_pronto(): void
+    {
+        $esperadas = ['stone', 'pagbank', 'cielo', 'rede', 'getnet', 'mercadopago', 'ton', 'infinitepay',
+            'sumup', 'bin', 'safrapay', 'azulzinha', 'sicredi', 'sipag', 'vero'];
+        $providers = collect($this->tef->providers());
+
+        foreach ($esperadas as $brand) {
+            $daMarca = $providers->where('brand', $brand);
+            $this->assertTrue($daMarca->isNotEmpty(), $brand.' não está no catálogo.');
+            $this->assertTrue($daMarca->where('available', true)->isNotEmpty(), $brand.' não tem caminho pronto.');
+            $this->assertNotSame('', (string) $daMarca->first()['limits'], $brand.' não diz o que a API dela não permite.');
+        }
+
+        // Só entram em "nuvem" as marcas que publicam API de cobrança remota.
+        $this->assertSame(
+            ['mercadopago', 'sumup'],
+            $providers->where('path', 'nuvem')->pluck('brand')->sort()->values()->all(),
+        );
+    }
+
+    public function test_nome_antigo_de_provedor_continua_funcionando(): void
+    {
+        $this->assertSame('mercadopago.nuvem', TefManager::normalize('mercadopago_point'));
+        $terminal = $this->terminal(extra: [
+            'provider' => 'agente_local', 'name' => 'Pinpad antigo',
+            'credentials' => ['agente_token' => 'senha-do-agente'],
+        ]);
+        $this->assertSame('stone.agente', DB::table('tef_terminals')->where('id', $terminal['id'])->value('provider'));
+    }
+
+    public function test_smart_pos_da_stone_monta_o_deeplink_com_valor_em_centavos(): void
+    {
+        $terminal = $this->terminal(extra: ['provider' => 'stone.smartpos', 'name' => 'Maquininha Stone']);
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 123.45, 'method' => 'debit',
+        ]);
+
+        $this->assertSame('pending', $tx['status']);
+        $deeplink = $tx['acao']['deeplink'] ?? '';
+        $this->assertStringStartsWith('payment-app://pay?', $deeplink);
+        $this->assertStringContainsString('amount=12345', $deeplink);
+        $this->assertStringContainsString('transaction_type=DEBIT', $deeplink);
+        $this->assertStringContainsString('/api/tef/retorno/'.$tx['id'].'/', $tx['acao']['retorno_url']);
+    }
+
+    public function test_marca_sem_deeplink_publicado_avisa_em_vez_de_cobrar(): void
+    {
+        $terminal = $this->terminal(extra: ['provider' => 'getnet.smartpos', 'name' => 'Getnet']);
+
+        try {
+            $this->tef->start($this->admin, $this->tenant, [
+                'terminal_id' => $terminal['id'], 'amount' => 10, 'method' => 'credit',
+            ]);
+            $this->fail('Devia avisar que falta o endereço do deeplink.');
+        } catch (TefException $e) {
+            $this->assertStringContainsString('deeplink', $e->getMessage());
+        }
+        // A transação fica registrada como erro, nunca como aprovada.
+        $row = DB::table('tef_transactions')->where('tenant_id', $this->tenant)->latest('created_at')->first();
+        $this->assertSame('error', $row->status);
+    }
+
+    public function test_deeplink_preenchido_na_mao_funciona_para_qualquer_marca(): void
+    {
+        $terminal = $this->terminal(
+            settings: ['deeplink_receita' => 'manual', 'deeplink_pagar' => 'vero-pay://cobrar', 'deeplink_valor_em' => 'reais'],
+            extra: ['provider' => 'vero.smartpos', 'name' => 'Vero'],
+        );
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 20, 'method' => 'credit',
+        ]);
+        $this->assertStringStartsWith('vero-pay://cobrar?', $tx['acao']['deeplink']);
+        $this->assertStringContainsString('amount=20.00', $tx['acao']['deeplink']);
+    }
+
+    public function test_retorno_da_maquininha_aprova_a_transacao_uma_vez_so(): void
+    {
+        $terminal = $this->terminal(extra: ['provider' => 'stone.smartpos', 'name' => 'Stone']);
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 30, 'method' => 'credit',
+        ]);
+        $secret = $this->tef->callbackSecret($tx['id']);
+
+        $aprovada = $this->tef->callback($tx['id'], $secret, [
+            'code' => '0', 'atk' => '39031080354321', 'authorization_code' => '187607',
+            'brand' => 'MASTERCARD', 'pan' => '627303****2166', 'type' => 'Crédito', 'installment_count' => '0',
+        ]);
+        $this->assertSame('approved', $aprovada['status']);
+        $this->assertSame('39031080354321', $aprovada['nsu']);
+        $this->assertSame('2166', $aprovada['card_last4']);
+        $this->assertSame('MASTERCARD', $aprovada['brand']);
+
+        // Retorno repetido não muda nada.
+        $repetido = $this->tef->callback($tx['id'], $secret, ['code' => '2', 'message' => 'recusado']);
+        $this->assertSame('approved', $repetido['status']);
+        $this->assertSame('39031080354321', $repetido['nsu']);
+    }
+
+    public function test_retorno_recusado_e_retorno_com_segredo_errado(): void
+    {
+        $terminal = $this->terminal(extra: ['provider' => 'stone.smartpos', 'name' => 'Stone']);
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 30, 'method' => 'credit',
+        ]);
+
+        $recusada = $this->tef->callback($tx['id'], $this->tef->callbackSecret($tx['id']), ['code' => '2', 'message' => 'Cartão sem saldo']);
+        $this->assertSame('declined', $recusada['status']);
+        $this->assertStringContainsString('Cartão sem saldo', (string) $recusada['message']);
+
+        $outra = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 30, 'method' => 'credit',
+        ]);
+        $this->expectException(TefException::class);
+        $this->tef->callback($outra['id'], str_repeat('0', 32), ['code' => '0']);
+    }
+
+    public function test_agente_local_no_modo_navegador_devolve_o_que_o_caixa_deve_chamar(): void
+    {
+        $terminal = $this->terminal(
+            settings: ['acesso' => 'navegador', 'servidor_tef' => 'sitef'],
+            extra: ['provider' => 'sicredi.agente', 'name' => 'Pinpad do caixa', 'credentials' => ['agente_token' => 'senha-do-agente']],
+        );
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 50, 'method' => 'debit',
+        ]);
+
+        $this->assertSame('pending', $tx['status']);
+        $this->assertSame('http://127.0.0.1:7890/venda', $tx['acao']['agente']['url']);
+        $this->assertSame('50.00', $tx['acao']['agente']['body']['valor']);
+        $this->assertSame('debit', $tx['acao']['agente']['body']['forma']);
+        // A senha do agente nunca vai para a tela.
+        $this->assertStringNotContainsString('senha-do-agente', json_encode($tx));
+
+        // O caixa traz a resposta do agente pelo endereço de retorno.
+        $pronta = $this->tef->callback($tx['id'], $this->tef->callbackSecret($tx['id']), [
+            'situacao' => 'aprovada', 'nsu' => '998877', 'autorizacao' => '445566',
+            'bandeira' => 'ELO', 'final_cartao' => '1234', 'adquirente' => 'Sicredi', 'via_cliente' => 'VIA CLIENTE',
+        ]);
+        $this->assertSame('approved', $pronta['status']);
+        $this->assertSame('998877', $pronta['nsu']);
+        $this->assertSame('1234', $pronta['card_last4']);
+        $this->assertSame('VIA CLIENTE', $pronta['receipt_customer']);
+    }
+
+    public function test_sem_retorno_o_sweep_nao_diz_que_desfez_o_que_nao_desfez(): void
+    {
+        $terminal = $this->terminal(extra: ['provider' => 'stone.smartpos', 'name' => 'Stone']);
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 30, 'method' => 'credit',
+        ]);
+        DB::table('tef_transactions')->where('id', $tx['id'])->update(['created_at' => now()->subHour(), 'started_at' => now()->subHour()]);
+
+        $this->tef->sweep(10);
+        $row = DB::table('tef_transactions')->where('id', $tx['id'])->first();
+        $this->assertSame('error', $row->status);
+        $this->assertStringContainsString('não pode garantir o desfazimento', (string) $row->message);
+    }
+
+    public function test_mercado_pago_point_cria_o_pedido_e_le_a_aprovacao(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'api.mercadopago.com/v1/orders' => \Illuminate\Support\Facades\Http::response([
+                'id' => 'ORD-1', 'status' => 'at_terminal',
+            ], 201),
+            'api.mercadopago.com/v1/orders/ORD-1' => \Illuminate\Support\Facades\Http::response([
+                'id' => 'ORD-1', 'status' => 'processed',
+                'transactions' => ['payments' => [[
+                    'id' => 'PAY-9', 'authorization_code' => '123456', 'installments' => 2,
+                    'payment_method' => ['type' => 'credit_card', 'card' => ['brand' => 'visa', 'last_four_digits' => '4321']],
+                ]]],
+            ], 200),
+        ]);
+
+        $terminal = $this->terminal(extra: [
+            'provider' => 'mercadopago.nuvem', 'name' => 'Point do caixa', 'external_id' => 'NEWLAND_N950__N950X',
+            'credentials' => ['access_token' => 'token-mp'],
+        ]);
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 24, 'method' => 'credit', 'installments' => 2,
+        ]);
+        $this->assertSame('pending', $tx['status']);
+        $this->assertSame('ORD-1', DB::table('tef_transactions')->where('id', $tx['id'])->value('provider_reference'));
+
+        $pronta = $this->tef->status($this->tenant, $tx['id']);
+        $this->assertSame('approved', $pronta['status']);
+        $this->assertSame('123456', $pronta['authorization_code']);
+        $this->assertSame('4321', $pronta['card_last4']);
+        $this->assertSame('Mercado Pago', $pronta['acquirer']);
+
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) {
+            if (! str_ends_with($request->url(), '/v1/orders')) {
+                return true;
+            }
+            $body = $request->data();
+
+            return $body['type'] === 'point'
+                && $body['transactions']['payments'][0]['amount'] === '24.00'
+                && $body['config']['point']['terminal_id'] === 'NEWLAND_N950__N950X'
+                && $request->hasHeader('X-Idempotency-Key');
+        });
+    }
+
+    public function test_sumup_manda_o_valor_em_centavos_e_le_a_aprovacao(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            '*/readers/READER-1/checkout' => \Illuminate\Support\Facades\Http::response([
+                'data' => ['client_transaction_id' => 'CLI-1', 'checkout_id' => 'CHK-1'],
+            ], 201),
+            '*/transactions*' => \Illuminate\Support\Facades\Http::response([
+                'items' => [[
+                    'client_transaction_id' => 'CLI-1', 'status' => 'successful', 'transaction_code' => 'TX77',
+                    'card' => ['type' => 'VISA', 'last_4_digits' => '9876'], 'card_type' => 'credit',
+                ]],
+            ], 200),
+        ]);
+
+        $terminal = $this->terminal(
+            settings: ['merchant_code' => 'MCODE'],
+            extra: ['provider' => 'sumup.nuvem', 'name' => 'Solo', 'external_id' => 'READER-1', 'credentials' => ['api_key' => 'chave-sumup']],
+        );
+        $tx = $this->tef->start($this->admin, $this->tenant, [
+            'terminal_id' => $terminal['id'], 'amount' => 12.34, 'method' => 'credit',
+        ]);
+        $this->assertSame('pending', $tx['status']);
+
+        $pronta = $this->tef->status($this->tenant, $tx['id']);
+        $this->assertSame('approved', $pronta['status']);
+        $this->assertSame('TX77', $pronta['nsu']);
+        $this->assertSame('9876', $pronta['card_last4']);
+
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/checkout')) {
+                return true;
+            }
+            $body = $request->data();
+
+            return $body['total_amount']['value'] === 1234
+                && $body['total_amount']['currency'] === 'BRL'
+                && $body['card_type'] === 'credit'
+                && str_contains((string) $body['return_url'], '/api/tef/retorno/');
+        });
     }
 
     public function test_credenciais_ficam_cifradas_e_nunca_voltam_para_a_tela(): void

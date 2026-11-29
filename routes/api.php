@@ -19,6 +19,7 @@ use App\Http\Controllers\Webhooks\ChannelWebhookController;
 use App\Http\Controllers\Webhooks\EvolutionWebhookController;
 use App\Http\Controllers\Webhooks\N8nController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
+use App\Http\Controllers\Webhooks\TefCallbackController;
 use App\Http\Controllers\Webhooks\WebchatController;
 use App\Http\Middleware\MaintenanceMode;
 use App\Http\Middleware\SubscriptionGate;
@@ -45,6 +46,11 @@ Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     Route::post('pagamentos/{gateway}/{extra?}', [PaymentWebhookController::class, 'webhook'])
         ->where(['gateway' => '[a-z]{3,20}', 'extra' => '[a-z]{1,10}|[0-9a-fA-F-]{36}']);
 });
+
+// Volta da maquininha: deeplink do smart POS, agente do caixa ou aviso do provedor
+Route::match(['get', 'post'], 'tef/retorno/{transaction}/{secret}', TefCallbackController::class)
+    ->middleware('throttle:webhooks')
+    ->where(['transaction' => '[0-9a-fA-F-]{36}', 'secret' => '[a-f0-9]{32}']);
 
 // Volta do cliente após aprovar no PayPal (captura o pagamento)
 Route::get('pagamentos/paypal/retorno', [PaymentWebhookController::class, 'paypalReturn'])->middleware('throttle:webhooks');

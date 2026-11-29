@@ -91,7 +91,7 @@ app/Functions/Tef.php  ──►  app/Services/Tef/TefManager.php
 | --- | --- |
 | `id`, `tenant_id`, `store_id` | A maquininha pertence a uma empresa e a uma loja |
 | `name` | "Caixa 1", o que o operador vê |
-| `provider` | `simulado`, `mercadopago_point`, `pagbank_terminal`, `cielo_lio`, `agente_local` |
+| `provider` | `simulado` ou `marca.caminho` (ex.: `stone.smartpos`, `mercadopago.nuvem`, `sicredi.agente`) |
 | `external_id` | Id do aparelho na adquirente (ou número de série) |
 | `credentials` | JSON cifrado (token, chave, Stone Code). Nunca aparece na API |
 | `settings` | JSON: parcelamento máximo, quem paga os juros, impressão no aparelho |
@@ -136,7 +136,7 @@ ativo se houver transação aprovada amarrada a ela.
 Programa pequeno instalado no computador do caixa, que ouve em `127.0.0.1:4120` e expõe
 `POST /tef/venda`, `/tef/cancelamento`, `/tef/status`, `/tef/desfazimento`, `/tef/admin`. Ele é quem
 chama a DLL do SiTef/PayGo/Stone ou abre o deeplink da maquininha Android. O driver
-`agente_local` do Laravel conversa com ele.
+`AgenteLocalDriver` do Laravel conversa com ele.
 
 - O agente é um **projeto separado** (Go, um binário por sistema, como já fazemos na API WhatsApp BOB),
   para não prender o PDV a Windows.
@@ -419,3 +419,148 @@ Isso cobre a queda de comunicação, que é o caso comum. A **contingência offl
 (tpEmis 9, em que a nota é impressa na hora e transmitida depois) depende do provedor aceitar esse modo de
 emissão: a Focus NFe decide isso pelo painel dela, e não há campo na API para o sistema forçar. Quando
 houver um segundo provedor fiscal (etapa T6), o modo de emissão entra na interface comum.
+
+
+---
+
+# Etapa T4 entregue: as 15 marcas de maquininha
+
+O pedido era claro: o PDV tem de ser compatível com Stone, PagBank, Cielo, Rede, Getnet, Mercado Pago,
+Ton, InfinitePay, SumUp, Bin, SafraPay, Azulzinha, Sicredi, Sipag e Vero. As 15 estão no sistema, cada uma
+pelo caminho que a **API pública dela** permite. Onde a marca não publica um caminho, está escrito aqui e
+aparece na tela: o sistema avisa em vez de fingir que cobrou.
+
+## Os três caminhos
+
+| Caminho | Como funciona | O que o lojista precisa |
+| --- | --- | --- |
+| **Nuvem** | O sistema manda a cobrança pela internet e a maquininha do lojista acende sozinha | Só a conta e o aparelho. Nada instalado no caixa |
+| **Smart POS** | O PDV abre na tela da própria maquininha Android e chama o aplicativo de pagamento por deeplink | A maquininha Android da marca |
+| **Agente local** | Pinpad ligado ao computador do caixa, com servidor TEF (SiTef, PayGo, Stone TEF) | O agente OmniFlow TEF instalado naquele computador |
+
+O provedor gravado no banco é `marca.caminho`. Trocar de caminho é trocar o cadastro da maquininha, sem
+mexer no resto do PDV: venda, conciliação, fechamento de caixa e NFC-e são os mesmos para todos.
+
+## Marca por marca
+
+| Marca | Caminho recomendado | Também aceita | O que a API pública **não** permite |
+| --- | --- | --- | --- |
+| Stone | Smart POS (deeplink documentado) | Agente local | Não há API para acender a maquininha de fora |
+| Ton | Smart POS (mesma plataforma da Stone) | Agente local | Idem Stone |
+| PagBank (PagSeguro) | Smart POS | Agente local | A API pública (`/orders`) é venda on-line; o mundo físico é SmartPOS, PlugPag e TEF, todos no aparelho ou no caixa |
+| Cielo (LIO e Smart) | Smart POS (a própria Cielo recomenda deeplink) | Agente local | A API remota (Order Manager) cria e consulta pedido, mas não escolhe a maquininha, não estorna e não tem webhook. O SDK Android antigo foi descontinuado |
+| Rede | Smart POS | Agente local | Sem API de cobrança remota; o e-Rede público é on-line |
+| Getnet | Smart POS | Agente local | Sem API de cobrança remota; o portal público é on-line |
+| Mercado Pago Point | **Nuvem** (Orders API) | Smart POS | Estorno só por 90 dias; o parcelamento é escolhido na maquininha |
+| InfinitePay | Smart POS | — | Sem API de cobrança remota |
+| SumUp | **Nuvem** (Cloud API) | Smart POS | O token de comerciante vence em 15 minutos; parcelado até 12x |
+| Bin (Fiserv) | Agente local (SiTef) | — | Sem API de cobrança remota |
+| SafraPay | Smart POS | Agente local | Sem API de cobrança remota |
+| Azulzinha (Caixa) | Agente local | Smart POS | A Caixa não publica integração; o caminho é o servidor TEF homologado |
+| Sicredi | Agente local | Smart POS | Sem API de cobrança remota; TEF pedido à cooperativa |
+| Sipag (Sicoob) | Agente local | Smart POS | Sem API de cobrança remota; TEF pedido à cooperativa |
+| Vero (Banrisul) | Agente local | Smart POS | Sem API de cobrança remota |
+
+Esse quadro é o que a documentação pública de cada marca dizia quando esta etapa foi feita. O catálogo
+vive em `app/Services/Tef/Brands.php`: entrar uma marca nova, ou uma marca abrir uma API nova, é mexer
+só nesse arquivo e, se for um caminho de nuvem, acrescentar um driver.
+
+## Nuvem: Mercado Pago Point
+
+`MercadoPagoPointDriver`, pela Orders API.
+
+- Cobrança: `POST /v1/orders` com `type: "point"`, o valor como texto decimal em reais (`"24.00"`),
+  `config.point.terminal_id` e `X-Idempotency-Key`. A chave é a mesma da transação: repetir o pedido
+  não cobra duas vezes.
+- Consulta: `GET /v1/orders/{id}`. `processed` é aprovado, `failed` recusado, `expired` sem resposta.
+- Cancelamento: `POST /v1/orders/{id}/cancel` com `x-allow-cancelable-status: at_terminal`, para
+  cancelar mesmo depois que o pedido chegou à maquininha.
+- Estorno: `POST /v1/orders/{id}/refund`, total ou parcial, dentro de 90 dias.
+- O botão **Testar** lista os aparelhos da conta (`GET /terminals/v1/list`) e avisa se o Terminal ID
+  cadastrado não está nela.
+- O número de parcelas é escolhido pelo cliente na maquininha; o sistema lê de volta quantas foram.
+
+## Nuvem: SumUp
+
+`SumUpCloudDriver`, pela Cloud API.
+
+- Cobrança: `POST /v0.1/merchants/{merchant}/readers/{reader}/checkout` (ou `/go-checkout` no terminal
+  Go), com o valor **em centavos**, `card_type` crédito ou débito (obrigatório no Brasil), parcelas
+  até 12 e `return_url` apontando para o endereço de retorno do sistema.
+- Consulta: `GET /v2.1/merchants/{merchant}/transactions` pela referência do integrador.
+- Cancelamento: `POST .../readers/{reader}/terminate`, que só funciona enquanto o leitor espera o
+  cartão e **não confirma nada na resposta**: quem confirma é a consulta seguinte.
+- Estorno: `POST /v1.0/merchants/{merchant}/payments/{id}/refunds`.
+- O botão **Testar** lista os leitores pareados da conta.
+
+## Smart POS: deeplink na própria maquininha
+
+`SmartPosDriver`. O PDV roda na tela do aparelho, o sistema monta o endereço do deeplink e o navegador
+abre o aplicativo de pagamento da marca. O resultado volta para o endereço de retorno da transação.
+
+A Stone (e a Ton) publica o deeplink, então já vem pronto: `payment-app://pay` para pagar e
+`cancel-app://cancel` para cancelar, valor em centavos, `transaction_type` com CREDIT, DEBIT, PIX ou
+VOUCHER, `installment_count` e `installment_type`. Na volta o sistema lê `code` (0 é aprovado), `atk`,
+`authorization_code`, `brand`, `pan` (de onde saem os 4 últimos dígitos) e `installment_count`.
+
+As outras marcas não publicam o deeplink abertamente. Para elas o cadastro da maquininha tem os campos
+do deeplink: endereço de pagamento, endereço de cancelamento, se o valor vai em centavos ou reais, o nome
+de cada parâmetro e o nome de cada campo na volta. Quem tem o manual de integração da adquirente preenche
+uma vez e aquela maquininha passa a funcionar, sem mexer no sistema. Enquanto não estiver preenchido, a
+cobrança não é enviada: o sistema avisa que falta o endereço do deeplink.
+
+## Agente local: pinpad com servidor TEF
+
+`AgenteLocalDriver`, para as marcas que só certificam pinpad. O agente OmniFlow TEF é um programa
+instalado no computador do caixa, que fala com o servidor TEF da adquirente (SiTef, PayGo, Stone TEF).
+
+Como o agente mora na rede do lojista, há dois modos:
+
+- **navegador** (padrão): o sistema devolve ao PDV o que chamar, e o navegador do caixa chama o agente
+  em `127.0.0.1:7890`, devolvendo o resultado ao sistema. Funciona com o sistema hospedado em qualquer
+  lugar, inclusive na nuvem.
+- **servidor**: o próprio sistema chama o agente pela rede. Só serve quando o sistema roda na rede da loja.
+
+### Protocolo do agente OmniFlow TEF
+
+O agente é um projeto separado (um binário por sistema operacional, como a API WhatsApp BOB) e expõe:
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /status` | Versão do agente e se o pinpad está conectado |
+| `POST /venda` | `referencia`, `valor`, `forma`, `parcelas`, `parcelamento`, `empresa`, `terminal`, `servidor_tef` |
+| `GET /transacao/{referencia}` | Situação da transação |
+| `POST /transacao/{referencia}/cancelar` | Cancelamento do dia |
+| `POST /transacao/{referencia}/desfazer` | Desfazimento |
+| `POST /transacao/{referencia}/estornar` | Estorno, com `valor` |
+| `POST /administrativo` | `operacao`: reimpressao, relatorio, reabertura, teste_pinpad, instalacao |
+
+A resposta é sempre no mesmo formato: `situacao` (aprovada, recusada, pendente, cancelada, desfeita,
+erro), `nsu`, `nsu_host`, `autorizacao`, `bandeira`, `final_cartao`, `adquirente`, `terminal`, `forma`,
+`parcelas`, `mensagem`, `via_cliente` e `via_loja`.
+
+Chamada do servidor vai com o cabeçalho `X-OmniFlow-Agente` e a senha do cadastro. Chamada do navegador
+do caixa é autorizada pela origem liberada na instalação do agente, para a senha nunca ir para a tela.
+
+## O retorno da maquininha
+
+`GET|POST /api/tef/retorno/{transacao}/{segredo}` é por onde o resultado chega quando não vem da nuvem:
+o aplicativo da maquininha depois do deeplink, o agente do caixa, ou o aviso do provedor.
+
+- A rota é pública, porque quem chama não tem login. O que a protege é o segredo do endereço, calculado
+  a partir do id da transação e da chave do sistema.
+- O retorno **nunca** cria nem repete cobrança: ele só fecha uma transação que o sistema já tinha aberto.
+- Retorno repetido devolve o que já está gravado, sem mudar nada.
+- Transação que não recebe retorno dentro do tempo limite expira, e o `tef:sweep` fecha o que ficou para
+  trás. Nos caminhos em que o sistema não pode garantir o desfazimento (smart POS e agente), ela fica
+  como **erro** com a mensagem para conferir na maquininha, em vez de o sistema dizer que desfez algo que
+  não desfez.
+
+## O que ainda não existe
+
+- Driver de nuvem para Cielo, PagBank, Rede, Getnet e as cooperativas: elas não publicam API de cobrança
+  remota. Se publicarem, entra um driver novo e o caminho `nuvem` aparece para aquela marca.
+- O agente OmniFlow TEF em si (o binário do caixa) é a etapa seguinte; o protocolo acima já está fechado
+  e o sistema já fala com ele.
+- Deeplink pronto das marcas que não o publicam: o campo existe no cadastro, mas quem tem o manual da
+  adquirente é que preenche.

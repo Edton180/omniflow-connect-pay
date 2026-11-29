@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -29,18 +30,43 @@ export interface TefTerminal {
   available: boolean;
   methods: string[];
   capabilities: string[];
+  brand?: string;
+  brand_name?: string;
+  path?: string;
+  needs_agent?: boolean;
+  fields?: TefField[];
   last_seen_at: string | null;
   last_error: string | null;
 }
 
+export interface TefField {
+  key: string;
+  label: string;
+  type: "text" | "password" | "bool" | "select" | "map";
+  secret?: boolean;
+  required?: boolean;
+  help?: string;
+  options?: Record<string, string>;
+  default?: unknown;
+}
+
 interface Provider {
   provider: string;
+  brand: string;
+  brand_name: string;
+  path: string;
+  path_name: string;
   name: string;
   kind: string;
   note: string;
+  limits?: string;
+  docs?: string;
+  recommended?: boolean;
   available: boolean;
   methods: string[];
   capabilities: string[];
+  fields: TefField[];
+  needs_agent?: boolean;
 }
 
 const RESULTS = [
@@ -50,6 +76,70 @@ const RESULTS = [
   { value: "sem_comunicacao", label: "Sem comunicação" },
   { value: "expirar", label: "Não responder (expirar)" },
 ];
+
+/**
+ * O que a tela do caixa precisa fazer para a transação andar, quando o resultado
+ * não vem pela nuvem: abrir o deeplink do aplicativo da maquininha, ou chamar o
+ * agente instalado no computador do caixa.
+ */
+export interface TefAcao {
+  deeplink?: string;
+  agente?: { url: string; method: string; body?: Record<string, unknown>; timeout?: number };
+  retorno_url: string;
+}
+
+/**
+ * Executa a ação pendente. O deeplink sai do navegador da própria maquininha; a
+ * chamada ao agente sai do navegador do caixa, porque o agente mora lá e o
+ * servidor não alcança a rede da loja. O resultado volta ao sistema pelo
+ * endereço de retorno, inclusive quando dá erro: assim a venda nunca fica presa.
+ */
+export async function runTefAcao(acao: TefAcao): Promise<"deeplink" | "agente" | null> {
+  if (acao.deeplink) {
+    window.location.href = acao.deeplink;
+    return "deeplink";
+  }
+  if (!acao.agente) return null;
+  const { url, method, body, timeout } = acao.agente;
+  let result: Record<string, unknown>;
+  try {
+    const res = await fetch(url, {
+      method: method || "POST",
+      headers: { "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+      signal: AbortSignal.timeout((timeout || 180) * 1000),
+    });
+    result = await res.json();
+  } catch (e: any) {
+    result = {
+      situacao: "erro",
+      mensagem: `Não foi possível falar com o agente TEF neste computador (${url}). Veja se ele está instalado e aberto.`,
+      detalhe: String(e?.message || e),
+    };
+  }
+  await fetch(acao.retorno_url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(result),
+  });
+  return "agente";
+}
+
+/**
+ * Campo declarado pelo driver: o secreto vai para credentials (guardado
+ * cifrado), o resto para settings. O id do aparelho tem coluna própria.
+ */
+function fieldValue(form: any, f: TefField): unknown {
+  if (f.secret) return form.credentials?.[f.key];
+  if (f.key === "external_id") return form.external_id;
+  return form.settings?.[f.key] ?? f.default;
+}
+
+function setField(form: any, setForm: (f: any) => void, f: TefField, value: unknown) {
+  if (f.secret) setForm({ ...form, credentials: { ...(form.credentials || {}), [f.key]: value } });
+  else if (f.key === "external_id") setForm({ ...form, external_id: value });
+  else setForm({ ...form, settings: { ...(form.settings || {}), [f.key]: value } });
+}
 
 export async function tef<T = any>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.functions.invoke("tef", { body });
@@ -98,12 +188,16 @@ export function TefTerminalsDialog({
     if (!tenantId || !form) return;
     setLoading(true);
     try {
+      // Campo secreto vazio significa "mantenha o que já está salvo".
+      const credentials: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(form.credentials || {})) {
+        if (v !== "" && v !== undefined && v !== null) credentials[k] = v;
+      }
       await tef({
         action: "save_terminal", tenant_id: tenantId, id: form.id || undefined,
         name: form.name, provider: form.provider, store_id: form.store_id || null,
         external_id: form.external_id || null, is_active: form.is_active,
-        settings: form.settings || {},
-        credentials: form.credentials?.access_token ? { access_token: form.credentials.access_token } : {},
+        settings: form.settings || {}, credentials,
       });
       toast({ title: "Maquininha salva" });
       setForm(null);
@@ -149,6 +243,8 @@ export function TefTerminalsDialog({
   });
 
   const selected = providers.find((p) => p.provider === form?.provider);
+  const brands = providers.filter((p, i) => providers.findIndex((o) => o.brand === p.brand) === i);
+  const paths = providers.filter((p) => p.brand === selected?.brand);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -203,18 +299,35 @@ export function TefTerminalsDialog({
                     <Input value={form.name} placeholder="Caixa 1" onChange={(e) => setForm({ ...form, name: e.target.value })} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Provedor</Label>
-                    <Select value={form.provider} onValueChange={(v) => setForm({ ...form, provider: v })}>
+                    <Label className="text-xs">Marca da maquininha</Label>
+                    <Select
+                      value={selected?.brand || "simulado"}
+                      onValueChange={(b) => {
+                        const first = providers.find((p) => p.brand === b && p.recommended) || providers.find((p) => p.brand === b);
+                        setForm({ ...form, provider: first?.provider || b, credentials: {} });
+                      }}
+                    >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        {providers.map((p) => (
-                          <SelectItem key={p.provider} value={p.provider} disabled={!p.available}>
-                            {p.name}{p.available ? "" : " (em breve)"}
-                          </SelectItem>
-                        ))}
+                        {brands.map((b) => <SelectItem key={b.brand} value={b.brand}>{b.brand_name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
+                  {paths.length > 1 && (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Como o sistema fala com ela</Label>
+                      <Select value={form.provider} onValueChange={(v) => setForm({ ...form, provider: v, credentials: {} })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {paths.map((p) => (
+                            <SelectItem key={p.provider} value={p.provider} disabled={!p.available}>
+                              {p.path_name}{p.recommended ? " (recomendado)" : ""}{p.available ? "" : " (em breve)"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                   {!!stores?.length && (
                     <div className="space-y-1">
                       <Label className="text-xs">Loja</Label>
@@ -246,6 +359,22 @@ export function TefTerminalsDialog({
                 </div>
 
                 {selected?.note && <p className="text-xs text-muted-foreground">{selected.note}</p>}
+                {selected?.limits && (
+                  <p className="text-xs text-amber-600 dark:text-amber-500">
+                    O que a marca não permite: {selected.limits}
+                    {selected.docs && (
+                      <>
+                        {" "}
+                        <a href={selected.docs} target="_blank" rel="noreferrer" className="underline">Documentação da adquirente</a>
+                      </>
+                    )}
+                  </p>
+                )}
+                {selected?.needs_agent && (
+                  <p className="text-xs text-muted-foreground">
+                    Este caminho precisa do agente OmniFlow TEF instalado no computador do caixa.
+                  </p>
+                )}
 
                 {form.provider === "simulado" && (
                   <div className="grid gap-3 md:grid-cols-3 border-t pt-3">
@@ -278,19 +407,42 @@ export function TefTerminalsDialog({
                   </div>
                 )}
 
-                {form.provider !== "simulado" && (
+                {!!selected?.fields?.length && (
                   <div className="grid gap-3 md:grid-cols-2 border-t pt-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs">Identificação do aparelho na adquirente</Label>
-                      <Input value={form.external_id || ""} onChange={(e) => setForm({ ...form, external_id: e.target.value })} />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Token de acesso</Label>
-                      <Input
-                        type="password" placeholder={form.id ? "Deixe vazio para manter o atual" : ""}
-                        onChange={(e) => setForm({ ...form, credentials: { access_token: e.target.value } })}
-                      />
-                    </div>
+                    {selected.fields.map((f) => (
+                      <div key={f.key} className={`space-y-1 ${f.type === "map" ? "md:col-span-2" : ""}`}>
+                        <Label className="text-xs">
+                          {f.label}{f.required ? " *" : ""}
+                        </Label>
+                        {f.type === "bool" ? (
+                          <Label className="flex items-center gap-2 text-sm">
+                            <Switch checked={!!fieldValue(form, f)} onCheckedChange={(v) => setField(form, setForm, f, v)} />
+                            {fieldValue(form, f) ? "Sim" : "Não"}
+                          </Label>
+                        ) : f.type === "select" ? (
+                          <Select value={String(fieldValue(form, f) ?? "")} onValueChange={(v) => setField(form, setForm, f, v)}>
+                            <SelectTrigger><SelectValue placeholder="Escolha" /></SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(f.options || {}).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        ) : f.type === "map" ? (
+                          <Textarea
+                            rows={2} placeholder='{"amount": "valor"}'
+                            value={typeof fieldValue(form, f) === "string" ? String(fieldValue(form, f)) : JSON.stringify(fieldValue(form, f) ?? {}, null, 0)}
+                            onChange={(e) => setField(form, setForm, f, e.target.value)}
+                          />
+                        ) : (
+                          <Input
+                            type={f.secret ? "password" : "text"}
+                            value={f.secret ? undefined : String(fieldValue(form, f) ?? "")}
+                            placeholder={f.secret && form.id ? "Deixe vazio para manter o atual" : ""}
+                            onChange={(e) => setField(form, setForm, f, e.target.value)}
+                          />
+                        )}
+                        {f.help && <p className="text-[11px] text-muted-foreground">{f.help}</p>}
+                      </div>
+                    ))}
                   </div>
                 )}
 

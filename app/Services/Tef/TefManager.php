@@ -11,7 +11,11 @@ namespace App\Services\Tef;
 use App\Data\Schema;
 use App\Data\Viewer;
 use App\Services\Payments\GatewayConfig;
+use App\Services\Tef\Drivers\AgenteLocalDriver;
+use App\Services\Tef\Drivers\MercadoPagoPointDriver;
 use App\Services\Tef\Drivers\SimuladoDriver;
+use App\Services\Tef\Drivers\SmartPosDriver;
+use App\Services\Tef\Drivers\SumUpCloudDriver;
 use App\Services\Tef\Drivers\TefDriver;
 use App\Support\Audit;
 use Illuminate\Support\Carbon;
@@ -31,18 +35,35 @@ use Illuminate\Support\Facades\DB;
  */
 class TefManager
 {
-    /** @var array<string, class-string<TefDriver>> */
-    public const DRIVERS = [
+    /**
+     * O driver de cada caminho. O provedor gravado no banco é "marca.caminho"
+     * (por exemplo stone.smartpos), e "simulado" para a maquininha simulada.
+     *
+     * @var array<string, class-string<TefDriver>>
+     */
+    public const PATH_DRIVERS = [
         'simulado' => SimuladoDriver::class,
+        'smartpos' => SmartPosDriver::class,
+        'agente' => AgenteLocalDriver::class,
     ];
 
-    /** Catálogo mostrado na tela, inclusive os provedores que ainda vão entrar. */
-    public const CATALOG = [
-        'simulado' => ['name' => 'Maquininha simulada', 'kind' => 'simulado', 'note' => 'Sem hardware. Para demonstrar, treinar e testar: nenhum dinheiro se move.'],
-        'mercadopago_point' => ['name' => 'Mercado Pago Point', 'kind' => 'nuvem', 'note' => 'A cobrança vai pela internet até a maquininha. Precisa da conta e do aparelho.'],
-        'pagbank_terminal' => ['name' => 'PagBank / PagSeguro', 'kind' => 'nuvem', 'note' => 'Pedido na maquininha pela API. Precisa da conta e do aparelho.'],
-        'cielo_lio' => ['name' => 'Cielo LIO', 'kind' => 'nuvem', 'note' => 'Ordem na maquininha LIO pela API. Precisa do credenciamento Cielo.'],
-        'agente_local' => ['name' => 'Pinpad com servidor TEF (SiTef, PayGo, Stone)', 'kind' => 'agente', 'note' => 'Exige o agente OmniFlow TEF instalado no computador do caixa.'],
+    /**
+     * O caminho de nuvem depende da marca, porque cada API é a sua. Só entram
+     * aqui as marcas que publicam API de cobrança remota de verdade.
+     *
+     * @var array<string, class-string<TefDriver>>
+     */
+    public const CLOUD_DRIVERS = [
+        'mercadopago' => MercadoPagoPointDriver::class,
+        'sumup' => SumUpCloudDriver::class,
+    ];
+
+    /** Nomes antigos de provedor, de antes do catálogo por marca. */
+    public const LEGACY = [
+        'mercadopago_point' => 'mercadopago.nuvem',
+        'pagbank_terminal' => 'pagbank.smartpos',
+        'cielo_lio' => 'cielo.smartpos',
+        'agente_local' => 'stone.agente',
     ];
 
     /** Transação pendente por mais tempo que isto é desfeita pelo tef:sweep. */
@@ -53,29 +74,88 @@ class TefManager
 
     public const STATUSES = ['pending', 'approved', 'declined', 'cancelled', 'undone', 'error', 'expired'];
 
+    /** Nome do provedor normalizado: aceita os nomes antigos. */
+    public static function normalize(string $provider): string
+    {
+        return self::LEGACY[$provider] ?? $provider;
+    }
+
     public function driver(string $provider): TefDriver
     {
-        $class = self::DRIVERS[$provider] ?? null;
+        $provider = self::normalize($provider);
+        [$brand, $path] = Brands::split($provider);
+        $class = $path === 'nuvem' ? (self::CLOUD_DRIVERS[$brand] ?? null) : (self::PATH_DRIVERS[$path] ?? null);
         if (! $class) {
-            $name = self::CATALOG[$provider]['name'] ?? $provider;
-            throw new TefException($name.' ainda não está disponível neste sistema. Use a maquininha simulada ou escolha outro provedor.');
+            throw new TefException(
+                $this->providerName($provider).' não tem caminho pronto neste sistema. '
+                .'Escolha outro caminho para essa marca ou use a maquininha simulada. Ver docs/pdv/tef.md.'
+            );
         }
 
         return app($class);
     }
 
-    /** Provedores para a tela de cadastro, com o que cada um sabe fazer. */
+    /** Nome do provedor para a tela: "Marca — caminho". */
+    public function providerName(string $provider): string
+    {
+        $provider = self::normalize($provider);
+        if ($provider === 'simulado') {
+            return 'Maquininha simulada';
+        }
+        [$brand, $path] = Brands::split($provider);
+
+        return Brands::name($brand).' — '.(Brands::PATHS[$path]['short'] ?? $path);
+    }
+
+    /** Provedores para a tela de cadastro: cada marca com cada caminho que ela aceita. */
     public function providers(): array
     {
-        $out = [];
-        foreach (self::CATALOG as $key => $meta) {
-            $driver = isset(self::DRIVERS[$key]) ? $this->driver($key) : null;
-            $out[] = $meta + [
-                'provider' => $key,
-                'available' => (bool) $driver,
-                'methods' => $driver?->methods ?? ['credit', 'debit'],
-                'capabilities' => $driver?->capabilities ?? [],
-            ];
+        $out = [[
+            'provider' => 'simulado',
+            'brand' => 'simulado',
+            'brand_name' => 'Maquininha simulada',
+            'path' => 'simulado',
+            'path_name' => 'Simulada',
+            'name' => 'Maquininha simulada',
+            'kind' => 'simulado',
+            'note' => 'Sem hardware. Para demonstrar, treinar e testar: nenhum dinheiro se move.',
+            'limits' => '',
+            'docs' => '',
+            'available' => true,
+            'methods' => app(SimuladoDriver::class)->methods,
+            'capabilities' => app(SimuladoDriver::class)->capabilities,
+            'fields' => [],
+            'needs_agent' => false,
+        ]];
+
+        foreach (Brands::BRANDS as $brand => $meta) {
+            foreach ($meta['paths'] as $i => $path) {
+                $provider = $brand.'.'.$path;
+                $driver = null;
+                try {
+                    $driver = $this->driver($provider);
+                } catch (TefException) {
+                    // marca sem caminho pronto: ainda aparece na tela, desativada
+                }
+                $out[] = [
+                    'provider' => $provider,
+                    'brand' => $brand,
+                    'brand_name' => $meta['name'],
+                    'path' => $path,
+                    'path_name' => Brands::PATHS[$path]['name'],
+                    'name' => $meta['name'].' — '.Brands::PATHS[$path]['short'],
+                    'kind' => $path,
+                    'recommended' => $i === 0,
+                    'note' => $meta['note'].' '.Brands::PATHS[$path]['note'],
+                    'limits' => $meta['limits'],
+                    'docs' => $meta['docs'],
+                    'available' => (bool) $driver,
+                    'methods' => $driver?->methods ?? [],
+                    'capabilities' => $driver?->capabilities ?? [],
+                    'fields' => $driver?->fields ?? [],
+                    'needs_agent' => (bool) $driver?->needsAgent,
+                ];
+            }
         }
 
         return $out;
@@ -92,14 +172,25 @@ class TefManager
             ->orderBy('name')->get();
 
         return $rows->map(function ($r) {
-            $driver = isset(self::DRIVERS[$r->provider]) ? $this->driver($r->provider) : null;
+            $driver = null;
+            try {
+                $driver = $this->driver($r->provider);
+            } catch (TefException) {
+                // caminho sem driver pronto: a maquininha aparece, mas não cobra
+            }
+            [$brand, $path] = Brands::split(self::normalize($r->provider));
 
             return [
                 'id' => $r->id,
                 'name' => $r->name,
                 'store_id' => $r->store_id,
                 'provider' => $r->provider,
-                'provider_name' => self::CATALOG[$r->provider]['name'] ?? $r->provider,
+                'provider_name' => $this->providerName($r->provider),
+                'brand' => $brand,
+                'brand_name' => Brands::name($brand),
+                'path' => $path,
+                'needs_agent' => (bool) $driver?->needsAgent,
+                'fields' => $driver?->fields ?? [],
                 'simulated' => $r->provider === 'simulado',
                 'external_id' => $r->external_id,
                 'settings' => $this->decode($r->settings),
@@ -120,13 +211,11 @@ class TefManager
         if ($id && ! $existing) {
             throw new TefException('Maquininha não encontrada.');
         }
-        $provider = (string) ($d['provider'] ?? ($existing->provider ?? ''));
-        if (! isset(self::CATALOG[$provider])) {
-            throw new TefException('Provedor inválido.');
+        $provider = self::normalize((string) ($d['provider'] ?? ($existing->provider ?? '')));
+        if (! Brands::exists($provider)) {
+            throw new TefException('Marca ou caminho de maquininha inválido.');
         }
-        if (! isset(self::DRIVERS[$provider])) {
-            throw new TefException(self::CATALOG[$provider]['name'].' ainda não está disponível. Ela aparece no cadastro para você saber que vem, mas só os provedores prontos podem ser salvos.');
-        }
+        $driver = $this->driver($provider); // avisa aqui se o caminho não está pronto
         $name = trim((string) ($d['name'] ?? ''));
         if ($name === '') {
             throw new TefException('Dê um nome à maquininha (por exemplo, Caixa 1).');
@@ -245,7 +334,7 @@ class TefManager
             description: isset($d['description']) ? mb_substr((string) $d['description'], 0, 120) : null,
         );
         try {
-            $result = $driver->start($this->credentials($terminal), $request);
+            $result = $driver->start($this->credentials($terminal, $id), $request);
         } catch (TefException $e) {
             $this->apply($id, new TefResult(status: 'error', message: $e->getMessage()));
             DB::table('tef_terminals')->where('id', $terminal->id)->update(['last_error' => mb_substr($e->getMessage(), 0, 500), 'updated_at' => $this->now()]);
@@ -270,7 +359,7 @@ class TefManager
             return $this->apply($id, new TefResult(status: 'expired', message: 'A maquininha não respondeu no tempo limite.'));
         }
         try {
-            $result = $this->driver($terminal->provider)->status($this->credentials($terminal), $tx);
+            $result = $this->driver($terminal->provider)->status($this->credentials($terminal, $id), $tx);
         } catch (TefException $e) {
             return $this->publicRow($tx) + ['warning' => $e->getMessage()];
         }
@@ -292,7 +381,7 @@ class TefManager
             throw new TefException('Esta transação já foi liquidada. Use o estorno.');
         }
         $terminal = $this->terminalRow($tenantId, (string) $tx->terminal_id);
-        $result = $this->driver($terminal->provider)->cancel($this->credentials($terminal), $tx);
+        $result = $this->driver($terminal->provider)->cancel($this->credentials($terminal, $id), $tx);
         Audit::log('tef.cancel', ['reason' => $reason, 'nsu' => $tx->nsu, 'amount' => (float) $tx->amount], 'tef_transactions', $id, $tenantId);
 
         return $this->apply($id, $result, ['message' => mb_substr(trim($reason.' '.($result->message ?? '')), 0, 500) ?: null]);
@@ -311,7 +400,7 @@ class TefManager
             throw new TefException('O estorno passa do valor da transação. Já estornado: '.number_format($refunded, 2, ',', '.').'.');
         }
         $terminal = $this->terminalRow($tenantId, (string) $tx->terminal_id);
-        $result = $this->driver($terminal->provider)->refund($this->credentials($terminal), $tx, $amount);
+        $result = $this->driver($terminal->provider)->refund($this->credentials($terminal, $id), $tx, $amount);
 
         $child = Schema::newId();
         DB::table('tef_transactions')->insert([
@@ -338,7 +427,7 @@ class TefManager
         }
         $terminal = $this->terminalRow($tenantId, (string) $tx->terminal_id);
         try {
-            $result = $this->driver($terminal->provider)->undo($this->credentials($terminal), $tx);
+            $result = $this->driver($terminal->provider)->undo($this->credentials($terminal, $id), $tx);
         } catch (TefException $e) {
             $result = new TefResult(status: 'error', message: 'Não foi possível desfazer: '.$e->getMessage().' Confira no portal da adquirente.');
         }
@@ -352,7 +441,7 @@ class TefManager
         $tx = $this->transaction($tenantId, $id);
         $terminal = $this->terminalRow($tenantId, (string) $tx->terminal_id);
 
-        return $this->driver($terminal->provider)->reprint($this->credentials($terminal), $tx);
+        return $this->driver($terminal->provider)->reprint($this->credentials($terminal, $id), $tx);
     }
 
     public function admin(string $tenantId, string $terminalId, string $operation): array
@@ -515,9 +604,20 @@ class TefManager
             }
             try {
                 // Primeiro consulta: pode ter sido aprovada e o PDV não ter sabido.
-                $result = $this->driver($terminal->provider)->status($this->credentials($terminal), $tx);
+                $config = $this->credentials($terminal, (string) $tx->id);
+                $driver = $this->driver($terminal->provider);
+                $result = $driver->status($config, $tx);
                 if ($result->status === 'pending') {
-                    $result = $this->driver($terminal->provider)->undo($this->credentials($terminal), $tx);
+                    $result = $driver->undo($config, $tx);
+                }
+                if ($result->status === 'pending') {
+                    // Caminhos em que o resultado vem de fora (smart POS, agente do caixa):
+                    // sem retorno, o sistema não garante o desfazimento e não pode dizer que desfez.
+                    $result = new TefResult(
+                        status: 'error',
+                        message: 'A maquininha não devolveu o resultado e o sistema não pode garantir o desfazimento. '
+                            .'Confira na maquininha ou no portal da adquirente antes de cobrar de novo.',
+                    );
                 }
                 $this->apply((string) $tx->id, $result);
                 $done++;
@@ -573,7 +673,26 @@ class TefManager
             'finished_at' => $r->finished_at,
             'settled_at' => $r->settled_at,
             'created_at' => $r->created_at,
+            'acao' => $this->action($r),
         ];
+    }
+
+    /**
+     * O que a tela do caixa tem de fazer para essa transação andar: abrir o
+     * deeplink da maquininha ou chamar o agente local. Vale só enquanto pendente.
+     */
+    private function action(object $r): ?array
+    {
+        if ($r->status !== 'pending') {
+            return null;
+        }
+        $payload = $this->decode($r->provider_payload);
+        $acao = array_filter([
+            'deeplink' => $payload['deeplink'] ?? null,
+            'agente' => $payload['agente'] ?? null,
+        ]);
+
+        return $acao ? $acao + ['retorno_url' => $this->callbackUrl((string) $r->id)] : null;
     }
 
     private function terminal(string $tenantId, string $id): array
@@ -606,10 +725,65 @@ class TefManager
         return $row;
     }
 
-    /** Credenciais em texto claro + ajustes. Só no servidor. */
-    private function credentials(object $terminal): array
+    /** Credenciais em texto claro + ajustes + a marca. Só no servidor. */
+    private function credentials(object $terminal, ?string $txId = null): array
     {
-        return GatewayConfig::reveal($this->decode($terminal->credentials)) + $this->decode($terminal->settings) + ['external_id' => $terminal->external_id];
+        [$brand, $path] = Brands::split(self::normalize($terminal->provider));
+
+        return GatewayConfig::reveal($this->decode($terminal->credentials))
+            + $this->decode($terminal->settings)
+            + array_filter([
+                'external_id' => $terminal->external_id,
+                'brand' => $brand,
+                'brand_name' => Brands::name($brand),
+                'path' => $path,
+                'callback_url' => $txId ? $this->callbackUrl($txId) : null,
+            ], fn ($v) => $v !== null);
+    }
+
+    /** Endereço público que a maquininha (ou o agente do caixa) usa para devolver o resultado. */
+    public function callbackUrl(string $txId): string
+    {
+        return rtrim((string) config('app.url'), '/').'/api/tef/retorno/'.$txId.'/'.$this->callbackSecret($txId);
+    }
+
+    public function callbackSecret(string $txId): string
+    {
+        return substr(hash_hmac('sha256', 'tef-retorno:'.$txId, (string) config('app.key')), 0, 32);
+    }
+
+    /**
+     * Resultado trazido de fora: o aplicativo da maquininha no smart POS, o
+     * agente do caixa ou o webhook do provedor de nuvem.
+     *
+     * A transação só é fechada uma vez: um retorno repetido devolve o que já está
+     * gravado, sem cobrar nem alterar nada.
+     */
+    public function callback(string $txId, string $secret, array $data): array
+    {
+        if (! hash_equals($this->callbackSecret($txId), $secret)) {
+            throw new TefException('Retorno inválido.');
+        }
+        $tx = DB::table('tef_transactions')->where('id', $txId)->first();
+        if (! $tx) {
+            throw new TefException('Transação não encontrada.');
+        }
+        if ($tx->status !== 'pending') {
+            return $this->publicRow($tx);
+        }
+        $terminal = DB::table('tef_terminals')->where('id', $tx->terminal_id)->first();
+        if (! $terminal) {
+            throw new TefException('Maquininha não encontrada.');
+        }
+        $driver = $this->driver($terminal->provider);
+        if (! method_exists($driver, 'callback')) {
+            // Provedor de nuvem: o retorno só avisa que mudou, quem decide é a consulta.
+            return $this->status((string) $tx->tenant_id, $txId);
+        }
+        $result = $driver->callback($this->credentials($terminal, $txId), $tx, $data);
+        Audit::log('tef.callback', ['status' => $result->status], 'tef_transactions', $txId, (string) $tx->tenant_id);
+
+        return $this->apply($txId, $result);
     }
 
     private function decode(mixed $v): array

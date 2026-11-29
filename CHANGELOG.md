@@ -2,6 +2,33 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.22.0] - 2026-11-29
+
+### Adicionado
+- **As 15 marcas de maquininha no PDV**: Stone, PagBank (PagSeguro), Cielo, Rede, Getnet, Mercado Pago, Ton,
+  InfinitePay, SumUp, Bin (Fiserv), SafraPay, Azulzinha (Caixa), Sicredi, Sipag (Sicoob) e Vero (Banrisul).
+  Cada marca entra pelo caminho que a API pública dela permite, e o cadastro mostra, marca por marca, o que
+  aquela API **não** permite.
+- **Maquininha na nuvem de verdade** para as duas marcas que publicam API de cobrança remota: Mercado Pago
+  Point (Orders API, com cancelamento na maquininha e estorno) e SumUp (Cloud API, leitor Solo e terminal Go).
+  O botão Testar lista os aparelhos da conta e avisa se o cadastrado não está nela.
+- **PDV na própria maquininha (smart POS)**: o PDV chama o aplicativo de pagamento por deeplink e recebe o
+  resultado de volta. A Stone e a Ton já vêm prontas, porque a Stone publica o deeplink; para as outras
+  marcas o endereço e os parâmetros do deeplink são campos do cadastro, para quem tem o manual da adquirente
+  preencher uma vez.
+- **Pinpad com servidor TEF pelo agente local** (SiTef, PayGo, Stone TEF), com o protocolo do agente fechado
+  e dois modos de acesso: pelo navegador do caixa (padrão, funciona com o sistema na nuvem) ou pelo próprio
+  sistema, quando ele roda na rede da loja.
+- **Retorno da maquininha** em `GET|POST /api/tef/retorno/{transacao}/{segredo}`: fecha uma transação já
+  aberta, uma vez só, e nunca cria nem repete cobrança.
+
+### Mudado
+- O cadastro da maquininha agora é por **marca e caminho** (`stone.smartpos`, `mercadopago.nuvem`,
+  `sicredi.agente`), com os campos de credencial que cada caminho pede. Os nomes antigos de provedor
+  continuam funcionando.
+- Transação sem retorno nos caminhos em que o sistema não pode garantir o desfazimento fica como **erro**,
+  com a mensagem para conferir na maquininha, em vez de o sistema dizer que desfez o que não desfez.
+
 ## [12.21.0] - 2026-11-29
 
 ### Adicionado
