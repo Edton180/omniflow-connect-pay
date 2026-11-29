@@ -270,6 +270,84 @@ class TefTest extends TestCase
         $this->assertFalse((bool) $row->is_active);
     }
 
+    public function test_conciliacao_grava_taxa_liquido_e_data_do_credito(): void
+    {
+        $terminal = $this->terminal();
+        $credito = $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 100, 'method' => 'credit']);
+        $debito = $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 200, 'method' => 'debit']);
+
+        $hoje = now()->toDateString();
+        $report = $this->tef->reconcile($this->tenant, $hoje);
+        $line = $report['terminals'][0];
+        $this->assertSame(2, $line['count']);
+        $this->assertSame(2, $line['settled']);
+        $this->assertSame([], $line['missing']);
+        // 2,5% no crédito e 1,5% no débito, como a maquininha simulada informa
+        $this->assertSame(5.5, $line['fees']);
+        $this->assertSame(294.5, $line['net']);
+
+        $row = DB::table('tef_transactions')->where('id', $credito['id'])->first();
+        $this->assertSame(2.5, (float) $row->fee_amount);
+        $this->assertSame(97.5, (float) $row->net_amount);
+        $this->assertSame(now()->addDays(30)->toDateString(), $row->settlement_date);
+        $this->assertNotNull($row->settled_at);
+        $this->assertSame(now()->addDay()->toDateString(), DB::table('tef_transactions')->where('id', $debito['id'])->value('settlement_date'));
+
+        $saved = $this->tef->reconciliation($this->tenant, $hoje);
+        $this->assertSame(300.0, $saved['totals']['sales']);
+        $this->assertSame(5.5, $saved['totals']['fees']);
+        $this->assertSame(2, $saved['totals']['settled']);
+        $this->assertCount(2, $saved['transactions']);
+    }
+
+    public function test_conciliacao_aponta_cartao_lancado_sem_maquininha(): void
+    {
+        $this->terminal();
+        $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 2, 'unit_price' => 15]],
+            'payments' => [['method' => 'credit_card', 'amount' => 30]],
+        ]);
+        $report = $this->tef->reconciliation($this->tenant, now()->toDateString());
+        $this->assertCount(1, $report['cards_without_tef']);
+        $this->assertSame(30.0, $report['cards_without_tef'][0]['amount']);
+    }
+
+    public function test_fechamento_de_caixa_confere_o_cartao_com_a_maquininha(): void
+    {
+        $terminal = $this->terminal();
+        $reg = $this->pdv->openRegister($this->admin, $this->tenant, $this->store, 0);
+        $tx = $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 45, 'method' => 'credit', 'cash_register_id' => $reg['id']]);
+        $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store, 'cash_register_id' => $reg['id'],
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 3, 'unit_price' => 15]],
+            'payments' => [['method' => 'credit_card', 'amount' => 45, 'tef_transaction_id' => $tx['id']]],
+        ]);
+        $s = $this->pdv->summary($reg['id']);
+        $this->assertSame(45.0, $s['tef']['sales']);
+        $this->assertSame(45.0, $s['tef']['pdv_card_total']);
+        $this->assertSame(0.0, $s['tef']['difference']);
+
+        // Cartão lançado na mão, sem maquininha: a diferença aparece no fechamento
+        $this->pdv->saveSale($this->admin, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store, 'cash_register_id' => $reg['id'],
+            'items' => [['product_id' => $this->product, 'description' => 'Camiseta', 'quantity' => 1, 'unit_price' => 15]],
+            'payments' => [['method' => 'debit_card', 'amount' => 15]],
+        ]);
+        $this->assertSame(15.0, $this->pdv->summary($reg['id'])['tef']['difference']);
+    }
+
+    public function test_conciliacao_de_provedor_sem_liquidacao_devolve_o_aviso(): void
+    {
+        // Um provedor que não informa liquidação cai no erro da interface, sem quebrar a tela
+        $terminal = $this->terminal();
+        $this->tef->start($this->admin, $this->tenant, ['terminal_id' => $terminal['id'], 'amount' => 10, 'method' => 'debit']);
+        DB::table('tef_terminals')->where('id', $terminal['id'])->update(['provider' => 'sem_driver']);
+        $line = $this->tef->reconcile($this->tenant, now()->toDateString())['terminals'][0];
+        $this->assertNotNull($line['error']);
+        $this->assertSame(0, $line['settled']);
+    }
+
     public function test_sem_comunicacao_marca_erro_na_maquininha(): void
     {
         $terminal = $this->terminal(['resultado' => 'sem_comunicacao']);

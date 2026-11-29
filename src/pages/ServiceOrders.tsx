@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale } from "lucide-react";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
@@ -29,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
 import { TefTerminalsDialog, tef, type TefTerminal } from "@/components/serviceOrders/TefTerminalsDialog";
 import { TefPaymentDialog, type TefTransaction } from "@/components/serviceOrders/TefPaymentDialog";
+import { TefReconciliationDialog } from "@/components/serviceOrders/TefReconciliationDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
@@ -144,6 +145,7 @@ export default function ServiceOrders() {
   const [listView, setListView] = useState<"register" | "open_os">("register");
   const [storesTodayOpen, setStoresTodayOpen] = useState(false);
   const [terminalsOpen, setTerminalsOpen] = useState(false);
+  const [reconciliationOpen, setReconciliationOpen] = useState(false);
   const [tefTerminals, setTefTerminals] = useState<TefTerminal[]>([]);
   const [tefAsk, setTefAsk] = useState<{ method: string; tefMethod: string; amount: number; installments: number } | null>(null);
   const barcodeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -772,6 +774,9 @@ export default function ServiceOrders() {
             </Button>
             <Button size="sm" variant="outline" onClick={() => setTerminalsOpen(true)} className="gap-1" title="Maquininhas do PDV">
               <CreditCard className="h-4 w-4" /> Maquininhas
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setReconciliationOpen(true)} className="gap-1" title="Conciliação da maquininha">
+              <Scale className="h-4 w-4" /> Conciliação
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -1690,6 +1695,26 @@ export default function ServiceOrders() {
                   ))}
                 </div>
               )}
+              {cashSummary?.tef && (
+                <div className="space-y-1 border-t pt-3">
+                  <h4 className="font-medium text-sm">Cartão conferido pela maquininha</h4>
+                  <div className="flex justify-between text-sm"><span>Aprovado na maquininha ({cashSummary.tef.count})</span><span>R$ {Number(cashSummary.tef.sales).toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span>Lançado em cartão na venda</span><span>R$ {Number(cashSummary.tef.pdv_card_total).toFixed(2)}</span></div>
+                  {Number(cashSummary.tef.refunds) > 0 && (
+                    <div className="flex justify-between text-sm"><span>Estornos na maquininha</span><span>- R$ {Number(cashSummary.tef.refunds).toFixed(2)}</span></div>
+                  )}
+                  {Math.abs(Number(cashSummary.tef.difference)) < 0.005 ? (
+                    <p className="text-xs text-green-600 dark:text-green-400">O cartão do caixa bate com a maquininha.</p>
+                  ) : (
+                    <p className="text-xs text-red-600 dark:text-red-400">
+                      Diferença de R$ {Number(cashSummary.tef.difference).toFixed(2)}
+                      {Number(cashSummary.tef.difference) > 0
+                        ? " lançado em cartão além do que passou na maquininha."
+                        : " passou na maquininha e não entrou em nenhuma venda. Veja a conciliação."}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="space-y-2 border-t pt-3">
                 <h4 className="font-medium text-sm">Conferência por forma de pagamento</h4>
                 <p className="text-xs text-muted-foreground">Informe o que você contou na gaveta e o que fechou na maquininha e no extrato de cada forma.</p>
@@ -1739,6 +1764,7 @@ export default function ServiceOrders() {
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
+      <TefReconciliationDialog open={reconciliationOpen} onOpenChange={setReconciliationOpen} tenantId={tenantId} />
       <TefTerminalsDialog
         open={terminalsOpen}
         onOpenChange={setTerminalsOpen}

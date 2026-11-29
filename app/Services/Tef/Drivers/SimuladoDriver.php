@@ -117,6 +117,30 @@ final class SimuladoDriver extends TefDriver
         return ['operation' => $operation, 'receipt' => self::AVISO."\nFUNCAO ADMINISTRATIVA SIMULADA: ".$operation];
     }
 
+    /**
+     * Liquidação simulada: taxa de 2,5% no crédito, 1,5% no débito e 0,99% no Pix,
+     * com crédito em D+1 no débito e no Pix e D+30 no crédito. Serve para a tela de
+     * conciliação ter dados coerentes sem adquirente nenhuma.
+     */
+    public function settlement(array $config, string $date, array $transactions): array
+    {
+        $rates = ['credit' => 0.025, 'debit' => 0.015, 'pix' => 0.0099, 'voucher' => 0.02];
+        $out = [];
+        foreach ($transactions as $tx) {
+            $rate = $rates[(string) $tx->method] ?? 0.02;
+            $gross = (float) $tx->amount;
+            $fee = round($gross * $rate, 2);
+            $days = (string) $tx->method === 'credit' ? 30 : 1;
+            $out[(string) $tx->id] = [
+                'fee' => $fee,
+                'net' => round($gross - $fee, 2),
+                'settlement_date' => Carbon::parse($date)->addDays($days)->toDateString(),
+            ];
+        }
+
+        return $out;
+    }
+
     public function test(array $config): array
     {
         $resultado = (string) ($config['resultado'] ?? 'aprovar');

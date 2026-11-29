@@ -214,6 +214,30 @@ class PdvService
             'counted_by_method' => $this->decode($reg->counted_by_method ?? null),
             // Só o dinheiro vivo fica na gaveta: cartão, Pix e crediário não entram no esperado.
             'expected_cash' => round((float) $reg->opening_balance + $cash + $supplements - $withdrawals - $refunds, 2),
+            // Conferência do cartão pela maquininha: o que o TEF aprovou neste caixa e a diferença
+            // em relação ao que foi lançado na venda. Ver docs/pdv/tef.md.
+            'tef' => $this->tefSummary($registerId, $byMethod),
+        ];
+    }
+
+    /**
+     * Confere o cartão do caixa com o que a maquininha aprovou. Diferença positiva
+     * significa cartão lançado na venda além do que passou na maquininha.
+     */
+    private function tefSummary(string $registerId, array $byMethod): ?array
+    {
+        $tef = app(TefManager::class)->registerTotals($registerId);
+        $pdvCard = 0.0;
+        foreach (self::CARD_METHODS as $m) {
+            $pdvCard = round($pdvCard + (float) ($byMethod[$m] ?? 0), 2);
+        }
+        if ($tef['count'] === 0 && $pdvCard <= 0) {
+            return null;
+        }
+
+        return $tef + [
+            'pdv_card_total' => $pdvCard,
+            'difference' => round($pdvCard - $tef['sales'], 2),
         ];
     }
 

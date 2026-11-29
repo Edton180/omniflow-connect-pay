@@ -81,10 +81,20 @@ abstract class TefDriver
         throw new TefException($this->label.' não tem funções administrativas pelo sistema.');
     }
 
-    /** Liquidação do dia, para a conciliação. */
-    public function settlement(array $config, string $date): array
+    /**
+     * Liquidação do dia na adquirente, para a conciliação.
+     *
+     * Recebe as transações que o sistema tem como aprovadas naquele dia e devolve,
+     * por id, o que a adquirente diz: ['fee' => taxa, 'net' => líquido,
+     * 'settlement_date' => data do crédito]. Um id ausente da resposta é uma
+     * divergência: o sistema aprovou e a adquirente não confirmou.
+     *
+     * @param  list<object>  $transactions
+     * @return array<string, array{fee?: float, net?: float, settlement_date?: string}>
+     */
+    public function settlement(array $config, string $date, array $transactions): array
     {
-        return [];
+        throw new TefException($this->label.' não informa a liquidação pelo sistema. Confira no portal da adquirente.');
     }
 
     protected function http(int $timeout = 60): PendingRequest

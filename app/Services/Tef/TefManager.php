@@ -377,6 +377,131 @@ class TefManager
             ->orderBy('created_at')->get()->map(fn ($r) => $this->publicRow($r))->all();
     }
 
+    // ------------------------------------------------------------ conciliação
+
+    /**
+     * Conciliação de um dia: busca a liquidação de cada maquininha na adquirente,
+     * grava taxa, líquido e data do crédito, e aponta as divergências.
+     *
+     * Divergência que importa: o sistema aprovou e a adquirente não confirmou.
+     */
+    public function reconcile(string $tenantId, string $date, ?string $terminalId = null): array
+    {
+        $day = Carbon::parse($date)->toDateString();
+        $terminals = DB::table('tef_terminals')->where('tenant_id', $tenantId)
+            ->when($terminalId, fn ($q) => $q->where('id', $terminalId))->get();
+        $report = [];
+        foreach ($terminals as $terminal) {
+            $rows = DB::table('tef_transactions')->where('terminal_id', $terminal->id)
+                ->where('status', 'approved')->whereIn('kind', ['sale', 'refund'])
+                ->whereBetween('created_at', [$day.' 00:00:00', $day.' 23:59:59.999999'])->get();
+            $line = [
+                'terminal_id' => $terminal->id, 'terminal' => $terminal->name,
+                'provider' => $terminal->provider, 'simulated' => $terminal->provider === 'simulado',
+                'count' => $rows->count(),
+                'sales' => round((float) $rows->where('kind', 'sale')->sum('amount'), 2),
+                'refunds' => round((float) $rows->where('kind', 'refund')->sum('amount'), 2),
+                'fees' => 0.0, 'net' => 0.0, 'settled' => 0, 'missing' => [], 'error' => null,
+            ];
+            if ($rows->isEmpty()) {
+                $report[] = $line;
+
+                continue;
+            }
+            try {
+                $answer = $this->driver($terminal->provider)->settlement($this->credentials($terminal), $day, $rows->all());
+            } catch (TefException $e) {
+                $line['error'] = $e->getMessage();
+                $report[] = $line;
+
+                continue;
+            }
+            foreach ($rows as $tx) {
+                $found = $answer[(string) $tx->id] ?? null;
+                if (! $found) {
+                    $line['missing'][] = ['id' => $tx->id, 'nsu' => $tx->nsu, 'amount' => (float) $tx->amount, 'kind' => $tx->kind];
+
+                    continue;
+                }
+                $fee = round((float) ($found['fee'] ?? 0), 2);
+                $net = round((float) ($found['net'] ?? ((float) $tx->amount - $fee)), 2);
+                DB::table('tef_transactions')->where('id', $tx->id)->update([
+                    'fee_amount' => $fee, 'net_amount' => $net,
+                    'settlement_date' => ! empty($found['settlement_date']) ? Carbon::parse($found['settlement_date'])->toDateString() : null,
+                    'settled_at' => $this->now(), 'updated_at' => $this->now(),
+                ]);
+                $line['fees'] = round($line['fees'] + $fee, 2);
+                $line['net'] = round($line['net'] + ($tx->kind === 'refund' ? -$net : $net), 2);
+                $line['settled']++;
+            }
+            $report[] = $line;
+        }
+
+        return ['date' => $day, 'terminals' => $report];
+    }
+
+    /**
+     * O que a conciliação já gravou para um dia, sem falar com a adquirente,
+     * mais as vendas de cartão do PDV que não têm transação de maquininha.
+     */
+    public function reconciliation(string $tenantId, string $date): array
+    {
+        $day = Carbon::parse($date)->toDateString();
+        $rows = DB::table('tef_transactions as t')->leftJoin('tef_terminals as m', 'm.id', '=', 't.terminal_id')
+            ->where('t.tenant_id', $tenantId)->whereIn('t.kind', ['sale', 'refund'])
+            ->whereBetween('t.created_at', [$day.' 00:00:00', $day.' 23:59:59.999999'])
+            ->orderBy('t.created_at')
+            ->get(['t.id', 't.terminal_id', 't.kind', 't.status', 't.method', 't.amount', 't.installments', 't.nsu',
+                't.authorization_code', 't.brand', 't.simulated', 't.fee_amount', 't.net_amount', 't.settlement_date',
+                't.settled_at', 't.service_order_id', 't.created_at', 'm.name as terminal']);
+
+        $cardsWithoutTef = [];
+        $orders = DB::table('service_orders')->where('tenant_id', $tenantId)->where('status', '!=', 'cancelled')
+            ->whereBetween('created_at', [$day.' 00:00:00', $day.' 23:59:59.999999'])->get(['id', 'order_number', 'payment_details']);
+        foreach ($orders as $o) {
+            foreach ($this->decode($o->payment_details) as $p) {
+                if (isset(self::PDV_METHODS[$p['method'] ?? '']) && in_array($p['method'], ['credit_card', 'credit_installments', 'debit_card'], true) && empty($p['tef_transaction_id'])) {
+                    $cardsWithoutTef[] = ['order_id' => $o->id, 'order_number' => $o->order_number, 'method' => $p['method'], 'amount' => (float) ($p['amount'] ?? 0)];
+                }
+            }
+        }
+
+        $approved = $rows->where('status', 'approved');
+
+        return [
+            'date' => $day,
+            'transactions' => $rows->map(fn ($r) => (array) $r)->all(),
+            'totals' => [
+                'sales' => round((float) $approved->where('kind', 'sale')->sum('amount'), 2),
+                'refunds' => round((float) $approved->where('kind', 'refund')->sum('amount'), 2),
+                'fees' => round((float) $approved->sum('fee_amount'), 2),
+                'net' => round((float) $approved->where('kind', 'sale')->sum('net_amount') - (float) $approved->where('kind', 'refund')->sum('net_amount'), 2),
+                'settled' => $approved->whereNotNull('settled_at')->count(),
+                'approved' => $approved->count(),
+                'declined' => $rows->whereIn('status', ['declined', 'error', 'expired'])->count(),
+            ],
+            'cards_without_tef' => $cardsWithoutTef,
+        ];
+    }
+
+    /** Totais aprovados na maquininha de um caixa, para o fechamento conferir. */
+    public function registerTotals(string $registerId): array
+    {
+        $rows = DB::table('tef_transactions')->where('cash_register_id', $registerId)->where('status', 'approved')->get();
+        $byMethod = [];
+        foreach ($rows->where('kind', 'sale') as $tx) {
+            $m = (string) $tx->method;
+            $byMethod[$m] = round(($byMethod[$m] ?? 0) + (float) $tx->amount, 2);
+        }
+
+        return [
+            'by_method' => $byMethod,
+            'sales' => round((float) $rows->where('kind', 'sale')->sum('amount'), 2),
+            'refunds' => round((float) $rows->where('kind', 'refund')->sum('amount'), 2),
+            'count' => $rows->where('kind', 'sale')->count(),
+        ];
+    }
+
     /** Desfaz as pendentes antigas (comando tef:sweep). Devolve quantas foram tratadas. */
     public function sweep(int $minutes = self::UNDO_AFTER_MINUTES): int
     {
