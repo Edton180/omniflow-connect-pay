@@ -12,20 +12,25 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Focus NFe: NFC-e (modelo 65) pela API v2, com autenticação básica no token.
- * O certificado A1 e o CSC ficam no painel da Focus NFe.
+ * Focus NFe: NFC-e (modelo 65) e NF-e (modelo 55) pela API v2, com autenticação
+ * básica no token. O certificado A1 e o CSC ficam no painel da Focus NFe.
  *
  * Documentação: https://doc.focusnfe.com.br/reference/introducao
  *
- * A emissão pode voltar já autorizada (síncrona) ou em processamento, e a
- * consulta resolve o resto. Contingência offline não é oferecida pela API: se a
- * SEFAZ cair, a nota fica pendente e o sistema reenvia.
+ * Cada modelo tem o seu caminho (/v2/nfce e /v2/nfe) e o corpo é plano: o
+ * destinatário são campos da raiz, não um objeto. A emissão pode voltar já
+ * autorizada (síncrona) ou em processamento, e a consulta resolve o resto.
+ * Contingência offline não é oferecida pela API: se a SEFAZ cair, a nota fica
+ * pendente e o sistema reenvia.
+ *
+ * A Focus NFe também emite NFS-e, mas por município, com campos próprios de cada
+ * prefeitura: isso não entrou aqui, e a nota de serviço sai pela Webmania.
  */
 final class FocusNfeDriver extends FiscalDriver
 {
     public string $label = 'Focus NFe';
 
-    public array $models = ['nfce'];
+    public array $models = ['nfce', 'nfe'];
 
     public bool $offlineContingency = false;
 
@@ -38,16 +43,17 @@ final class FocusNfeDriver extends FiscalDriver
     {
         $this->supports($model);
         $c = $sale->config;
-        $res = $this->api($c)->post($this->base($c).'/v2/nfce?ref='.urlencode($this->ref($sale->order, $model)), $this->payload($sale));
+        $ref = $this->ref($sale->order, $model);
+        $res = $this->api($c)->post($this->base($c).'/v2/'.$this->path($model).'?ref='.urlencode($ref), $this->payload($sale, $model));
 
-        return $this->read($res, $c, $model, $this->ref($sale->order, $model));
+        return $this->read($res, $c, $model, $ref);
     }
 
     public function refresh(object $order, object $config, array $fiscal): array
     {
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
         $ref = (string) ($fiscal['ref'] ?? $this->ref($order, $model));
-        $res = $this->api($config)->get($this->base($config).'/v2/nfce/'.urlencode($ref));
+        $res = $this->api($config)->get($this->base($config).'/v2/'.$this->path($model).'/'.urlencode($ref));
 
         return $this->read($res, $config, $model, $ref);
     }
@@ -56,7 +62,7 @@ final class FocusNfeDriver extends FiscalDriver
     {
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
         $ref = (string) ($fiscal['ref'] ?? $this->ref($order, $model));
-        $res = $this->api($config)->send('DELETE', $this->base($config).'/v2/nfce/'.urlencode($ref), [
+        $res = $this->api($config)->send('DELETE', $this->base($config).'/v2/'.$this->path($model).'/'.urlencode($ref), [
             'json' => ['justificativa' => $reason],
         ]);
 
@@ -78,6 +84,12 @@ final class FocusNfeDriver extends FiscalDriver
         return ['ok' => true, 'message' => 'Token aceito pela Focus NFe ('.($config->ambiente === 'producao' ? 'produção' : 'homologação').').'];
     }
 
+    /** Caminho do modelo na API v2. */
+    private function path(string $model): string
+    {
+        return $model === 'nfe' ? 'nfe' : 'nfce';
+    }
+
     public function base(object $c): string
     {
         return $c->ambiente === 'producao' ? 'https://api.focusnfe.com.br' : 'https://homologacao.focusnfe.com.br';
@@ -88,8 +100,8 @@ final class FocusNfeDriver extends FiscalDriver
         return Http::withBasicAuth((string) $c->nfe_api_key, '')->acceptJson()->timeout(60);
     }
 
-    /** Corpo da NFC-e no formato da Focus NFe. */
-    public function payload(FiscalSale $sale): array
+    /** Corpo da nota no formato da Focus NFe (campos planos, inclusive o destinatário). */
+    public function payload(FiscalSale $sale, string $model = 'nfce'): array
     {
         $items = [];
         foreach ($sale->items as $i) {
@@ -140,22 +152,66 @@ final class FocusNfeDriver extends FiscalDriver
         $body = [
             'cnpj_emitente' => FiscalCodes::digits((string) $sale->config->cnpj),
             'data_emissao' => now()->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i:sP'),
-            'natureza_operacao' => 'VENDA AO CONSUMIDOR',
-            'presenca_comprador' => '1',
+            'natureza_operacao' => $model === 'nfe' ? 'VENDA DE MERCADORIA' : 'VENDA AO CONSUMIDOR',
+            'tipo_documento' => '1', // saída
+            'finalidade_emissao' => '1', // normal
+            'consumidor_final' => '1',
+            'presenca_comprador' => '1', // operação presencial
             'modalidade_frete' => '9',
             'local_destino' => '1',
             'indicador_inscricao_estadual_destinatario' => '9',
             'items' => $items,
             'formas_pagamento' => $pays,
         ];
-        if ($sale->document) {
-            $body[$sale->isCompany() ? 'cnpj_destinatario' : 'cpf_destinatario'] = $sale->document;
-            if ($sale->name) {
-                $body['nome_destinatario'] = mb_substr($sale->name, 0, 60);
-            }
+
+        return $body + $this->destinatario($sale, $model);
+    }
+
+    /**
+     * Destinatário, em campos da raiz. Na NFC-e ele é opcional; na NF-e a SEFAZ
+     * exige nome e endereço, então o que falta é dito campo por campo.
+     */
+    private function destinatario(FiscalSale $sale, string $model): array
+    {
+        $a = $sale->customer;
+        $doc = $sale->document ? [($sale->isCompany() ? 'cnpj_destinatario' : 'cpf_destinatario') => $sale->document] : [];
+        if ($model !== 'nfe') {
+            return $doc + array_filter([
+                'nome_destinatario' => $sale->name ? mb_substr($sale->name, 0, 60) : null,
+            ], fn ($v) => $v !== null);
         }
 
-        return $body;
+        $faltando = [];
+        if (! $sale->document) {
+            $faltando[] = 'CPF ou CNPJ';
+        }
+        if (! trim((string) $sale->name)) {
+            $faltando[] = 'nome ou razão social';
+        }
+        foreach (['logradouro' => 'endereço', 'numero' => 'número', 'bairro' => 'bairro', 'municipio' => 'cidade', 'uf' => 'UF', 'cep' => 'CEP'] as $key => $label) {
+            if (trim((string) ($a[$key] ?? '')) === '') {
+                $faltando[] = $label;
+            }
+        }
+        if ($faltando) {
+            $this->misconfigured('a NF-e exige o destinatário completo. Falta: '.implode(', ', $faltando).'.');
+        }
+
+        return $doc + array_filter([
+            'nome_destinatario' => mb_substr((string) $sale->name, 0, 60),
+            'inscricao_estadual_destinatario' => $a['ie'] ?? null,
+            'indicador_inscricao_estadual_destinatario' => ! empty($a['ie']) ? '1' : '9',
+            'logradouro_destinatario' => mb_substr((string) $a['logradouro'], 0, 60),
+            'numero_destinatario' => (string) $a['numero'],
+            'complemento_destinatario' => $a['complemento'] ?? null,
+            'bairro_destinatario' => mb_substr((string) $a['bairro'], 0, 60),
+            'municipio_destinatario' => mb_substr((string) $a['municipio'], 0, 60),
+            'uf_destinatario' => mb_strtoupper(mb_substr((string) $a['uf'], 0, 2)),
+            'cep_destinatario' => FiscalCodes::digits((string) $a['cep']),
+            'pais_destinatario' => 'Brasil',
+            'telefone_destinatario' => $a['telefone'] ?? null,
+            'email_destinatario' => $a['email'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
     }
 
     /** Resposta da Focus NFe no formato normalizado do sistema. */

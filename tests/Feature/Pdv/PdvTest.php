@@ -345,13 +345,178 @@ class PdvTest extends TestCase
         $this->assertFalse(app(FiscalService::class)->webhook($this->tenant, FiscalService::webhookSecret($this->tenant), ['uuid' => 'uuid-X'])['ok']);
     }
 
+    /** Destinatário completo que a NF-e e a NFS-e de empresa exigem. */
+    private function destinatario(array $extra = []): array
+    {
+        return array_merge(['nome' => 'Mercado Central ME', 'logradouro' => 'Rua das Flores', 'numero' => '100',
+            'bairro' => 'Centro', 'municipio' => 'Cidade', 'uf' => 'sp', 'cep' => '01001-000'], $extra);
+    }
+
+    public function test_nfe_modelo_55_exige_destinatario_completo_e_guarda_o_endereco(): void
+    {
+        $this->webmania();
+        Http::fake(['webmania.com.br/api/1/nfe/emissao/' => Http::response([
+            'uuid' => 'uuid-55', 'status' => 'aprovado', 'chave' => '3525000000000000000000000000000000000055',
+            'nfe' => 20, 'serie' => 1, 'danfe' => 'https://webmania.com.br/danfe/uuid-55.pdf',
+        ])]);
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Mercado', 'phone' => '5511933334444']);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]], extra: ['contact_id' => $contact['id']]);
+
+        // sem endereço a NF-e não sai, e a mensagem diz o que falta
+        try {
+            app(FiscalService::class)->issue($sale['id'], '12.345.678/0001-23', 'nfe');
+            $this->fail('NF-e sem destinatário deveria falhar');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('endereço', $e->getMessage());
+            $this->assertStringContainsString('CEP', $e->getMessage());
+        }
+        Http::assertNothingSent();
+
+        $f = app(FiscalService::class)->issue($sale['id'], '12.345.678/0001-23', 'nfe', $this->destinatario(['ie' => '1234567']));
+        $this->assertSame('autorizado', $f['status']);
+        $this->assertSame('nfe', $f['modelo']);
+        $this->assertSame('nfe', DB::table('service_orders')->where('id', $sale['id'])->value('receipt_type'));
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return $b['modelo'] === 'nfe' && $b['operacao'] === 1 && $b['natureza_operacao'] === 'VENDA DE MERCADORIA'
+                && $b['pedido']['presenca'] === 1 && $b['pedido']['modalidade_frete'] === 9
+                && $b['cliente'] === ['cnpj' => '12345678000123', 'razao_social' => 'Mercado Central ME', 'ie' => '1234567',
+                    'endereco' => 'Rua das Flores', 'numero' => '100', 'bairro' => 'Centro', 'cidade' => 'Cidade',
+                    'uf' => 'SP', 'cep' => '01001000'];
+        });
+
+        // o endereço fica no contato, para a próxima nota não ser digitada de novo
+        $meta = json_decode((string) DB::table('contacts')->where('id', $contact['id'])->value('metadata'), true);
+        $this->assertSame('Rua das Flores', $meta['endereco']['logradouro']);
+        $this->assertSame('01001-000', $meta['endereco']['cep']);
+    }
+
+    public function test_nfce_continua_sem_exigir_destinatario_e_manda_os_campos_da_sefaz(): void
+    {
+        $this->webmania();
+        Http::fake(['webmania.com.br/*' => Http::response(['uuid' => 'u', 'status' => 'aprovado', 'nfe' => 1, 'serie' => 1])]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        $this->assertSame('autorizado', app(FiscalService::class)->issue($sale['id'])['status']);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return $b['modelo'] === 'nfce' && $b['operacao'] === 1 && $b['natureza_operacao'] === 'VENDA AO CONSUMIDOR'
+                && $b['pedido']['presenca'] === 1 && $b['pedido']['modalidade_frete'] === 9 && ! isset($b['cliente']);
+        });
+    }
+
+    public function test_nfse_sai_pela_api_2_da_webmania_com_token_proprio(): void
+    {
+        $this->webmania();
+        $sale = $this->sale([['method' => 'pix_manual', 'amount' => 45]]);
+
+        // sem o token da API 2.0 a NFS-e não sai, e a tela diz o porquê
+        try {
+            app(FiscalService::class)->issue($sale['id'], null, 'nfse');
+            $this->fail('NFS-e sem token deveria falhar');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('API 2.0', $e->getMessage());
+        }
+
+        DB::table('fiscal_config')->where('tenant_id', $this->tenant)->update(['webmania_nfse_token' => 'tok-nfse', 'webmania_nfse_classe_imposto' => 'SERV1']);
+        Http::fake([
+            'api.webmania.com.br/2/nfse/emissao' => Http::response(['uuid' => 'uuid-s1', 'status' => 'agendado']),
+            'api.webmania.com.br/2/nfse/consulta/*' => Http::response(['uuid' => 'uuid-s1', 'status' => 'aprovado',
+                'numero' => '7', 'codigo_verificacao' => 'ABC123', 'pdf_nfse' => 'https://api.webmania.com.br/nfse/uuid-s1',
+                'xml' => 'https://api.webmania.com.br/xmlnfse/uuid-s1']),
+            'api.webmania.com.br/2/nfse/cancelar' => Http::response(['uuid' => 'uuid-s1', 'status' => 'cancelado']),
+        ]);
+
+        $f = app(FiscalService::class)->issue($sale['id'], null, 'nfse');
+        $this->assertSame('processando_autorizacao', $f['status']);
+        $this->assertSame('nfse', $f['modelo']);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return str_contains($r->url(), 'api.webmania.com.br/2/nfse/emissao')
+                && $r->hasHeader('Authorization', 'Bearer tok-nfse')
+                && $b['ambiente'] === 2
+                && $b['rps'][0]['servico']['valor_servicos'] === '45.00'
+                && $b['rps'][0]['servico']['classe_imposto'] === 'SERV1'
+                && str_contains($b['rps'][0]['servico']['discriminacao'], 'Camiseta')
+                && ! isset($b['rps'][0]['tomador']);
+        });
+
+        // em processamento, nova emissão só consulta
+        $f = app(FiscalService::class)->issue($sale['id'], null, 'nfse');
+        $this->assertSame('autorizado', $f['status']);
+        $this->assertSame('7', $f['numero']);
+        $this->assertSame('ABC123', $f['codigo_verificacao']);
+        $this->assertSame('https://api.webmania.com.br/nfse/uuid-s1', $f['danfe_url']);
+
+        $c = app(FiscalService::class)->cancel($sale['id'], 'Servico nao prestado ao cliente');
+        $this->assertSame('cancelado', $c['status']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/2/nfse/cancelar')
+            && $r->data() === ['uuid' => 'uuid-s1', 'motivo' => 1, 'justificativa' => 'Servico nao prestado ao cliente']);
+    }
+
+    public function test_nfse_para_empresa_exige_o_tomador_completo(): void
+    {
+        $this->webmania();
+        DB::table('fiscal_config')->where('tenant_id', $this->tenant)->update(['webmania_nfse_token' => 'tok-nfse']);
+        Http::fake(['api.webmania.com.br/*' => Http::response(['uuid' => 'u', 'status' => 'agendado'])]);
+        $sale = $this->sale([['method' => 'pix_manual', 'amount' => 45]]);
+
+        try {
+            app(FiscalService::class)->issue($sale['id'], '12.345.678/0001-23', 'nfse');
+            $this->fail('NFS-e de empresa sem endereço deveria falhar');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('tomador', $e->getMessage());
+        }
+
+        $f = app(FiscalService::class)->issue($sale['id'], '12.345.678/0001-23', 'nfse', $this->destinatario());
+        $this->assertSame('processando_autorizacao', $f['status']);
+        Http::assertSent(fn (Request $r) => ($r->data()['rps'][0]['tomador']['cnpj'] ?? null) === '12345678000123'
+            && ($r->data()['rps'][0]['tomador']['cidade'] ?? null) === 'Cidade');
+
+        // pessoa física precisa só de CPF e nome
+        $outra = $this->sale([['method' => 'pix_manual', 'amount' => 45]]);
+        app(FiscalService::class)->issue($outra['id'], '123.456.789-09', 'nfse', ['nome' => 'Ana']);
+        Http::assertSent(fn (Request $r) => ($r->data()['rps'][0]['tomador'] ?? null) === ['cpf' => '12345678909', 'nome_completo' => 'Ana']);
+    }
+
+    public function test_nfe_pela_focus_nfe_usa_o_caminho_e_os_campos_do_modelo_55(): void
+    {
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12.345.678/0001-23',
+            'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true]);
+        Http::fake(['homologacao.focusnfe.com.br/v2/nfe*' => Http::response(['status' => 'autorizado', 'chave_nfe' => 'NFe55', 'numero' => '9', 'serie' => '1'], 201)]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        $f = app(FiscalService::class)->issue($sale['id'], '12.345.678/0001-23', 'nfe', $this->destinatario());
+        $this->assertSame('autorizado', $f['status']);
+        $this->assertSame('nfe', $f['modelo']);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return str_contains($r->url(), '/v2/nfe?ref=ofnfe-')
+                && $b['tipo_documento'] === '1' && $b['finalidade_emissao'] === '1'
+                && $b['natureza_operacao'] === 'VENDA DE MERCADORIA'
+                && $b['cnpj_destinatario'] === '12345678000123' && $b['nome_destinatario'] === 'Mercado Central ME'
+                && $b['logradouro_destinatario'] === 'Rua das Flores' && $b['uf_destinatario'] === 'SP'
+                && $b['cep_destinatario'] === '01001000' && $b['indicador_inscricao_estadual_destinatario'] === '9';
+        });
+
+        // a Focus NFe não emite NFS-e neste sistema: a tela diz, em vez de tentar
+        $outra = $this->sale([['method' => 'cash', 'amount' => 45]]);
+        $this->expectExceptionMessage('não emite NFSE');
+        app(FiscalService::class)->issue($outra['id'], null, 'nfse');
+    }
+
     public function test_a_tela_lista_os_provedores_e_quem_tem_contingencia_offline(): void
     {
         $p = collect(app(FiscalService::class)->providers())->keyBy('provider');
         $this->assertSame(['focus_nfe', 'webmania'], $p->keys()->all());
         $this->assertFalse($p['focus_nfe']['offline_contingency']);
         $this->assertTrue($p['webmania']['offline_contingency']);
-        $this->assertSame(['nfce', 'nfe'], $p['webmania']['models']);
+        $this->assertSame(['nfce', 'nfe', 'nfse'], $p['webmania']['models']);
+        $this->assertSame(['nfce', 'nfe'], $p['focus_nfe']['models']);
         $this->assertNotEmpty($p['webmania']['fields']);
     }
 

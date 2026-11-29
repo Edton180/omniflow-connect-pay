@@ -16,7 +16,8 @@ use InvalidArgumentException;
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance,
- * adjust_stock, transfer_stock, save_store, delete_store, nfce_issue, nfce_refresh, nfce_cancel.
+ * adjust_stock, transfer_stock, save_store, delete_store, fiscal_issue (nfce_issue),
+ * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_providers.
  */
 class Pdv extends ServerFunction
 {
@@ -45,14 +46,23 @@ class Pdv extends ServerFunction
                 'transfer_stock' => ['done' => $this->pdv->transferStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['from_store_id'] ?? ''), (string) ($in['to_store_id'] ?? ''), (float) ($in['quantity'] ?? 0)) ?? true],
                 'save_store' => ['store' => $this->pdv->saveStore($this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'delete_store' => ['done' => $this->pdv->deleteStore($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
-                'nfce_issue' => ['fiscal' => $this->fiscal->issue($this->order($viewer, $in), $in['document'] ?? null)],
-                'nfce_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
-                'nfce_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
+                // Os nomes nfce_* ficaram por compatibilidade; o modelo da nota vai no campo "model".
+                'nfce_issue', 'fiscal_issue' => ['fiscal' => $this->fiscal->issue($this->order($viewer, $in), $in['document'] ?? null, (string) ($in['model'] ?? 'nfce'), (array) ($in['destinatario'] ?? []))],
+                'nfce_refresh', 'fiscal_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
+                'nfce_cancel', 'fiscal_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
+                'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
                 default => $this->fail('Ação inválida.'),
             } + ['success' => true];
         } catch (InvalidArgumentException $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    /** Provedor fiscal escolhido pela empresa, para a tela saber quais modelos oferecer. */
+    private function providerOf(Viewer $viewer, array $in): ?string
+    {
+        return DB::table('fiscal_config')->where('tenant_id', $this->tenant($viewer, $in['tenant_id'] ?? null))
+            ->where('is_active', true)->value('nfe_provider');
     }
 
     private function tenant(Viewer $viewer, ?string $tenantId): string
