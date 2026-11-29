@@ -53,6 +53,52 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
 
   test("ordens de serviço e PDV abrem", async ({ page }) => {
     await open(page, "/service-orders");
+    await expect(page.getByText("Venda 1002").first()).toBeVisible();
+  });
+
+  test("maquininhas do PDV listam a maquininha da loja", async ({ page }) => {
+    await open(page, "/service-orders");
+    await page.getByRole("button", { name: "Maquininhas" }).click();
+    const dialog = page.locator("[role=dialog]").first();
+    await expect(dialog.getByText("Maquininha do caixa 1")).toBeVisible();
+    // A simulada avisa, na própria tela, que não movimenta dinheiro
+    await expect(dialog.getByText(/não movimenta dinheiro/i)).toBeVisible();
+  });
+
+  test("conciliação mostra o que passou na maquininha", async ({ page }) => {
+    await open(page, "/service-orders");
+    await page.getByRole("button", { name: "Conciliação" }).click();
+    const dialog = page.locator("[role=dialog]").first();
+    await expect(dialog.getByText("Vendas aprovadas")).toBeVisible();
+    await expect(dialog.getByText("Líquido a receber")).toBeVisible();
+  });
+
+  test("venda no cartão guarda NSU e autorização, e a nota aparece na venda", async ({ page }) => {
+    await open(page, "/service-orders");
+    const pagas = await select(page, "service_orders", [{ column: "order_number", op: "eq", value: "1002" }], 1);
+    expect(pagas).toHaveLength(1);
+    const pagamento = (typeof pagas[0].payment_details === "string" ? JSON.parse(pagas[0].payment_details) : pagas[0].payment_details)[0];
+    expect(pagamento.tef_nsu).toBeTruthy();
+    expect(pagamento.tef_authorization).toBeTruthy();
+    const fiscal = typeof pagas[0].fiscal_data === "string" ? JSON.parse(pagas[0].fiscal_data) : pagas[0].fiscal_data;
+    expect(fiscal.status).toBe("autorizado");
+    await page.getByText("Venda 1002").first().click({ force: true });
+    await expect(page.getByText("Autorizada").first()).toBeVisible();
+  });
+
+  test("não lê a maquininha de outra empresa", async ({ page }) => {
+    await open(page, "/service-orders");
+    const r = await api(page, "/functions/tef", { action: "terminals", tenant_id: "00000000-0000-0000-0000-000000000000" });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(r.status).toBeLessThan(500);
+  });
+
+  test("a tela da nota oferece os modelos do provedor da empresa", async ({ page }) => {
+    await open(page, "/service-orders");
+    const r = await api(page, "/functions/pdv", { action: "fiscal_providers" });
+    expect(r.status).toBe(200);
+    const atual = (r.json.providers as any[]).find((p) => p.provider === r.json.provider);
+    expect(atual?.models).toContain("nfce");
   });
 
   for (const path of ["/accounts-receivable", "/invoices", "/tenant/invoices", "/transactions", "/fiscal-reports", "/export-reports"]) {

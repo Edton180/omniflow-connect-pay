@@ -58,11 +58,14 @@ class Pdv extends ServerFunction
         }
     }
 
-    /** Provedor fiscal escolhido pela empresa, para a tela saber quais modelos oferecer. */
+    /**
+     * Provedor fiscal escolhido pela empresa, para a tela saber quais modelos
+     * oferecer. Vale mesmo com a emissão desativada: aí a tela mostra os modelos
+     * e a emissão é que avisa para ativar em Configurações › Fiscal.
+     */
     private function providerOf(Viewer $viewer, array $in): ?string
     {
-        return DB::table('fiscal_config')->where('tenant_id', $this->tenant($viewer, $in['tenant_id'] ?? null))
-            ->where('is_active', true)->value('nfe_provider');
+        return DB::table('fiscal_config')->where('tenant_id', $this->tenant($viewer, $in['tenant_id'] ?? null))->value('nfe_provider');
     }
 
     private function tenant(Viewer $viewer, ?string $tenantId): string

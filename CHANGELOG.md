@@ -2,6 +2,21 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.26.0] - 2026-11-29
+
+### Adicionado
+- **PDV na demonstração**: loja, caixa aberto, vendas fechadas em dinheiro, cartão e Pix, maquininha
+  simulada com transação aprovada, recusada e liquidada, e notas fiscais autorizadas. Serve à demonstração,
+  ao treinamento e aos testes de ponta a ponta, sem falar com adquirente nem com provedor fiscal nenhum.
+- **Manual do sistema**: três seções novas no PDV, com imagens — maquininha de cartão (TEF), conciliação do
+  cartão e nota fiscal da venda (escolha do modelo, nota autorizada, DANFE e cancelamento).
+- **Testes de ponta a ponta** das telas novas: maquininhas, conciliação, venda com NSU e autorização, nota na
+  venda, modelos oferecidos pelo provedor e recusa de leitura da maquininha de outra empresa.
+
+### Alterado
+- O painel da nota passa a listar os modelos do provedor mesmo com a emissão desativada: a tela mostra o que
+  dá para emitir e a emissão é que avisa para ativar em Configurações › Fiscal.
+
 ## [12.25.0] - 2026-11-29
 
 ### Adicionado

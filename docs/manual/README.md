@@ -256,6 +256,56 @@ como administrador, **reabra** um caixa para corrigir lançamentos.
 |---|---|
 | ![Fechamento](../screenshots/barra-lateral/pdv-fechamento-caixa.png) | ![Relatório](../screenshots/barra-lateral/pdv-relatorio-caixa.png) |
 
+#### Maquininha de cartão (TEF)
+
+**Maquininhas** (botão no alto do PDV) é onde cada caixa cadastra a sua. Escolha a **marca** e o **caminho**
+que ela usa: *na nuvem* (o sistema manda a cobrança pela internet e a maquininha apita sozinha), *na própria
+maquininha* (o PDV abre o aplicativo de pagamento dela) ou *pinpad com agente no caixa*. A tela mostra, marca
+por marca, o que a API daquela adquirente permite e o que não permite. Existe também a **maquininha
+simulada**, sem hardware, para demonstrar, treinar e testar: nenhum dinheiro se move e tudo que sai dela fica
+marcado como simulado.
+
+| Maquininhas cadastradas | Cadastro da maquininha |
+|---|---|
+| ![Maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png) | ![Nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png) |
+
+Com uma maquininha ativa, **o cartão só entra na venda depois de aprovado nela**: o caixa lança o valor, segue
+na maquininha e a venda recebe o **NSU, a autorização, a bandeira, os últimos quatro dígitos e as parcelas**,
+que vão para o comprovante e para a nota. Se a maquininha não responder, o sistema **desfaz** a cobrança
+sozinha, para o cliente não ser cobrado por uma venda que não fechou. Estorno é feito dentro da **devolução**,
+e o **CNPJ da credenciadora**, cadastrado na maquininha, é o que vai na NFC-e.
+
+![Pagamento na maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)
+
+#### Conciliação do cartão
+
+**Conciliação** mostra, por dia, o que passou na maquininha, o que a adquirente liquidou, as **taxas**, o
+**líquido a receber**, a **data do crédito** e as divergências. **Buscar liquidação na adquirente** atualiza o
+que a API da marca informa. Transação recusada aparece na lista, para o caixa entender o que aconteceu, e não
+entra no total aprovado.
+
+![Conciliação](../screenshots/barra-lateral/pdv-conciliacao.png)
+
+#### Nota fiscal da venda
+
+Com a emissão fiscal configurada em **Configurações › Fiscal**, cada venda ganha o painel da nota. Quando o
+provedor emite mais de um documento, o caixa escolhe o **modelo**:
+
+- **NFC-e** — cupom da venda no balcão; CPF/CNPJ é opcional.
+- **NF-e** — nota de mercadoria; exige o destinatário com endereço completo, que fica guardado no cadastro do
+  cliente para a próxima nota.
+- **NFS-e** — nota de serviço; pessoa física precisa só de CPF e nome.
+
+O que falta para a nota sair é dito campo por campo, antes do envio. A nota autorizada mostra número, série e
+chave, imprime o **DANFE** e pode ser **cancelada** dentro do prazo da SEFAZ. Se a internet cair, a venda fecha
+do mesmo jeito e a nota fica pendente, com reenvio automático; com provedor que faz **contingência offline**, o
+cupom sai na hora para entregar ao cliente e é transmitido quando a SEFAZ volta. Detalhes em
+[Nota fiscal do PDV](../pdv/nota-fiscal.md).
+
+| Escolha do modelo | Nota autorizada |
+|---|---|
+| ![Nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png) | ![Nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png) |
+
 ### Contas a receber
 
 ![Contas a receber](../screenshots/barra-lateral/contas-a-receber.png)
