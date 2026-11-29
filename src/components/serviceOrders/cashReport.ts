@@ -37,6 +37,16 @@ export function printCashReport(summary: any, opts: { company?: string; store?: 
     const label = mv.type === "withdrawal" ? "Sangria" : mv.type === "supplement" ? "Suprimento" : mv.type === "refund" ? "Devolução" : mv.type;
     return `<tr><td>${esc(label)}${mv.reason ? ` - ${esc(mv.reason)}` : ""}</td><td class="r">${mv.type === "supplement" ? "" : "-"}${brl(mv.amount)}</td></tr>`;
   }).join("");
+  // Conferência do cartão pela maquininha (TEF), quando a loja usa uma
+  const tef = summary?.tef;
+  const tefBlock = tef
+    ? `<div class="d"></div><p class="b">Cartão na maquininha</p><table><tbody>`
+      + `<tr><td>Aprovado na maquininha (${tef.count})</td><td class="r">${brl(tef.sales)}</td></tr>`
+      + `<tr><td>Lançado em cartão na venda</td><td class="r">${brl(tef.pdv_card_total)}</td></tr>`
+      + (Number(tef.refunds) > 0 ? `<tr><td>Estornos na maquininha</td><td class="r">-${brl(tef.refunds)}</td></tr>` : "")
+      + `<tr><td class="b">Diferença</td><td class="r b">${n2(tef.difference)}</td></tr>`
+      + `</tbody></table>`
+    : "";
   const sellers = (summary?.by_seller || []).map((s: any) => `<tr><td>${esc(s.name)} (${s.count})</td><td class="r">${brl(s.total)}</td></tr>`).join("");
 
   const win = window.open("", "", "width=420,height=800");
@@ -64,6 +74,7 @@ export function printCashReport(summary: any, opts: { company?: string; store?: 
     <div class="d"></div><p class="b">Conferência (R$)</p>
     <table><thead><tr><th>Forma</th><th class="r">Esperado</th><th class="r">Conferido</th><th class="r">Dif.</th></tr></thead><tbody>${rows}</tbody></table>
     ${other.length ? `<p style="font-size:9px;margin-top:3px">${other.map((m) => esc(PAYMENT_LABELS[m] || m)).join(", ")}: a receber ou crédito, sem conferência.</p>` : ""}
+    ${tefBlock}
     ${moves ? `<div class="d"></div><p class="b">Movimentações</p><table><tbody>${moves}</tbody></table>` : ""}
     ${sellers ? `<div class="d"></div><p class="b">Vendas por vendedor</p><table><tbody>${sellers}</tbody></table>` : ""}
     ${reg.notes ? `<div class="d"></div><p>Obs.: ${esc(reg.notes)}</p>` : ""}

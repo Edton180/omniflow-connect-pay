@@ -15,7 +15,7 @@ use InvalidArgumentException;
 
 /**
  * tef {action}: providers, terminals, save_terminal, delete_terminal, test_terminal,
- * start, status, cancel, refund, undo, reprint, admin, pending, by_order.
+ * start, status, cancel, refund, undo, reprint, admin, pending, by_order, reconcile, reconciliation.
  * Ver docs/pdv/tef.md.
  */
 class Tef extends ServerFunction
@@ -44,6 +44,8 @@ class Tef extends ServerFunction
                 'admin' => ['result' => $this->tef->admin($tenant(), (string) ($in['terminal_id'] ?? ''), (string) ($in['operation'] ?? ''))],
                 'pending' => ['transactions' => $this->tef->pending($tenant(), $in['register_id'] ?? null)],
                 'by_order' => ['transactions' => $this->tef->byOrder($tenant(), $this->order($viewer, $in))],
+                'reconcile' => $this->tef->reconcile($this->adminTenant($viewer, $in), (string) ($in['date'] ?? ''), $in['terminal_id'] ?? null),
+                'reconciliation' => ['report' => $this->tef->reconciliation($tenant(), (string) ($in['date'] ?? ''))],
                 default => $this->fail('Ação inválida.'),
             } + ['success' => true];
         } catch (TefException|InvalidArgumentException $e) {

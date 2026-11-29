@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.20.0] - 2026-11-29
+
+### Adicionado
+- **Conciliação da maquininha** (Atendimentos › PDV › Conciliação): transação por transação do dia com NSU,
+  taxa, líquido, data do crédito e situação, mais os totais de vendas, estornos, taxas e líquido a receber.
+  Aponta as duas divergências que importam: transação que o sistema aprovou e a adquirente não confirmou, e
+  cartão lançado na mão sem passar na maquininha.
+- **`tef:reconcile`**, todo dia às 05:10 (e na mão com `--data`): busca a liquidação de cada maquininha e
+  grava taxa, valor líquido e data do crédito.
+- **Fechamento de caixa conferido pela maquininha**: bloco novo comparando o que a maquininha aprovou com o
+  que foi lançado em cartão nas vendas, com a diferença explicada, também no relatório impresso do caixa.
+
 ## [12.19.0] - 2026-11-29
 
 ### Adicionado

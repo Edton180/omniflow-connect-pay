@@ -337,3 +337,51 @@ chave não cobra duas vezes), cartão barrado sem maquininha, permissão de cart
 divergente, transação recusada, a mesma transação em duas vendas, pendência com `tef:sweep`, tempo
 limite, cancelamento, estorno total e parcial, estorno pela devolução do PDV, provedores sem driver,
 credenciais cifradas, maquininha desativada em vez de apagada e falha de comunicação.
+
+---
+
+# Etapa T2 entregue: conciliação e fechamento conferido (12.20.0)
+
+## Conciliação da maquininha
+
+**Atendimentos › PDV › Conciliação.** Escolha o dia e a tela mostra, transação por transação: hora,
+maquininha, tipo, NSU, valor, taxa, líquido, data do crédito e situação (liquidada, a liquidar, recusada).
+No topo ficam os totais do dia: vendas aprovadas, estornos, taxas, líquido a receber e quantas já
+liquidaram.
+
+O botão **Buscar liquidação na adquirente** pede a liquidação agora, sem esperar a rotina da madrugada.
+O que a adquirente informa é gravado na transação: taxa (`fee_amount`), líquido (`net_amount`), data do
+crédito (`settlement_date`) e o momento da conciliação (`settled_at`).
+
+Duas divergências aparecem em destaque:
+
+| Divergência | O que significa |
+| --- | --- |
+| **Transação aprovada que a adquirente não confirmou** | O sistema tem a venda, a adquirente não tem a transação. É a que mais importa: some dinheiro |
+| **Cartão lançado sem maquininha** | Alguém usou a permissão de cartão na mão. A tela lista as vendas pelo número |
+
+`php artisan tef:reconcile` roda todo dia às 05:10 e concilia o dia anterior. Na mão:
+`php artisan tef:reconcile --data=2026-11-28` (opcionalmente `--empresa=ID`).
+
+Na maquininha simulada a liquidação também é simulada, com taxas coerentes para a tela ter dados de
+verdade: 2,5% no crédito (crédito em D+30), 1,5% no débito e 0,99% no Pix (ambos em D+1).
+
+## Fechamento de caixa conferido pela maquininha
+
+O fechamento ganhou o bloco **Cartão conferido pela maquininha**, que compara:
+
+- o que a maquininha aprovou neste caixa, e quantas transações foram;
+- o que foi lançado em cartão nas vendas do caixa;
+- os estornos feitos na maquininha.
+
+Se bater, a tela diz que bate. Se não bater, mostra a diferença e o que ela quer dizer: valor positivo é
+cartão lançado além do que passou na maquininha (o caso do lançamento na mão); valor negativo é transação
+aprovada na maquininha que não entrou em venda nenhuma, e aí o caminho é a tela de conciliação.
+
+O mesmo bloco sai no **relatório impresso do caixa**.
+
+## Provedor que não informa liquidação
+
+Nem toda adquirente devolve a liquidação por API. Nesse caso a conciliação não quebra: a linha da
+maquininha vem com o aviso de que a liquidação precisa ser conferida no portal da adquirente, e as
+transações continuam marcadas como "a liquidar".
