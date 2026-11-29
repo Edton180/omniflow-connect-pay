@@ -2141,6 +2141,7 @@ return [
             'can_view_reports' => 'bool',
             'can_change_payment' => 'bool',
             'can_change_price' => 'bool',
+            'can_card_without_tef' => 'bool',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],

@@ -73,6 +73,8 @@ Schedule::command('audit:prune')->dailyAt('04:00')->withoutOverlapping(30);
 Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping(120)->runInBackground();
 // Privacidade (LGPD/GDPR): anonimiza contatos parados além do prazo de cada empresa
 Schedule::command('privacy:anonymize-inactive')->dailyAt('03:50')->withoutOverlapping(120)->runInBackground();
+Schedule::command('tef:sweep')->everyFiveMinutes()->withoutOverlapping(10);
+
 Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo

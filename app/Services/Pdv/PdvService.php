@@ -13,6 +13,8 @@ use App\Data\Viewer;
 use App\Data\Store;
 use App\Services\Events\EventBus;
 use App\Services\Outbound\OutboundService;
+use App\Services\Tef\TefException;
+use App\Services\Tef\TefManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -29,10 +31,16 @@ class PdvService
 
     public const METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'debit_card', 'cash', 'carne', 'boleto', 'transfer', 'credit_installments', 'internal_credit', 'store_credit'];
 
-    /** Como devolver o dinheiro numa devolução: crédito do cliente na loja ou dinheiro do caixa. */
-    public const REFUNDS = ['store_credit', 'cash'];
+    /** Como devolver o dinheiro numa devolução: crédito na loja, dinheiro do caixa ou estorno no cartão. */
+    public const REFUNDS = ['store_credit', 'cash', 'card'];
 
-    private const PERMISSIONS = ['can_create_sale', 'can_cancel_sale', 'can_give_discount', 'can_view_reports', 'can_change_payment', 'can_change_price'];
+    private const PERMISSIONS = ['can_create_sale', 'can_cancel_sale', 'can_give_discount', 'can_view_reports', 'can_change_payment', 'can_change_price', 'can_card_without_tef'];
+
+    /** Formas capturadas pela maquininha (TEF). */
+    public const CARD_METHODS = ['credit_card', 'credit_installments', 'debit_card'];
+
+    /** Forma do PDV → forma que a maquininha captura. */
+    public const CARD_TEF = ['credit_card' => 'credit', 'credit_installments' => 'credit', 'debit_card' => 'debit'];
 
     /** Permissões do operador. Administradores e quem não tem regra cadastrada podem tudo. */
     public function permissions(Viewer $viewer, string $tenantId): array
@@ -43,7 +51,7 @@ class PdvService
         }
         $row = DB::table('pdv_permissions')->where('user_id', $viewer->id)->where('tenant_id', $tenantId)->first();
 
-        return $row ? array_map(fn ($k) => (bool) $row->{$k}, array_combine(self::PERMISSIONS, self::PERMISSIONS)) : $all;
+        return $row ? array_map(fn ($k) => (bool) ($row->{$k} ?? false), array_combine(self::PERMISSIONS, self::PERMISSIONS)) : $all;
     }
 
     private function need(Viewer $viewer, string $tenantId, string $perm, string $message): void
@@ -257,7 +265,7 @@ class PdvService
             throw new InvalidArgumentException('O desconto é maior que o total da venda.');
         }
         $total = round($subtotal - $discount, 2);
-        $payments = $this->payments((array) ($d['payments'] ?? []));
+        $payments = $this->payments((array) ($d['payments'] ?? []), $tenantId, $perms, $existing->id ?? null);
         // OS em andamento pode ficar sem pagamento; venda concluída/entregue precisa estar coberta
         $closing = in_array($status, ['completed', 'delivered'], true);
         if (! in_array($status, self::STATUSES, true)) {
@@ -270,7 +278,7 @@ class PdvService
         if (($closing || $payments) && $paid + 0.009 < $total && $items) {
             throw new InvalidArgumentException('Os pagamentos ('.number_format($paid, 2, ',', '.').') não cobrem o total ('.number_format($total, 2, ',', '.').').');
         }
-        if ($existing && ! $perms['can_change_payment'] && json_encode($payments) !== json_encode($this->payments($this->decode($existing->payment_details)))) {
+        if ($existing && ! $perms['can_change_payment'] && json_encode($payments) !== json_encode($this->payments($this->decode($existing->payment_details), $tenantId))) {
             throw new InvalidArgumentException('Você não tem permissão para alterar a forma de pagamento.');
         }
         // Troco: o excedente só pode vir do dinheiro
@@ -382,6 +390,13 @@ class PdvService
                 }
             }
 
+            // Amarra as transações da maquininha à venda e ao caixa
+            $tefIds = array_values(array_filter(array_column($payments, 'tef_transaction_id')));
+            if ($tefIds) {
+                DB::table('tef_transactions')->whereIn('id', $tefIds)->where('tenant_id', $tenantId)
+                    ->update(['service_order_id' => $id, 'cash_register_id' => $registerId, 'updated_at' => $now]);
+            }
+
             return $id;
         });
 
@@ -490,6 +505,7 @@ class PdvService
         if ($refund === 'cash' && ! $registerId) {
             throw new InvalidArgumentException('Abra o caixa para devolver em dinheiro.');
         }
+        $tefSale = $refund === 'card' ? $this->refundableTransaction((string) $order->tenant_id, (string) $order->id) : null;
         if ($registerId && $this->openRegisterRow($registerId)->tenant_id !== $order->tenant_id) {
             throw new InvalidArgumentException('Caixa não encontrado.');
         }
@@ -560,7 +576,7 @@ class PdvService
                     'service_order_id' => $order->id, 'sale_return_id' => $id, 'description' => 'Devolução da venda Nº '.$order->order_number,
                     'created_by' => $viewer->id, 'created_at' => $now,
                 ]);
-            } else {
+            } elseif ($refund === 'cash') {
                 DB::table('cash_movements')->insert([
                     'id' => Schema::newId(), 'cash_register_id' => $registerId, 'type' => 'refund', 'amount' => $total,
                     'reason' => 'Devolução da venda Nº '.$order->order_number, 'created_by' => $viewer->id, 'created_at' => $now,
@@ -571,6 +587,19 @@ class PdvService
         });
         $out = $this->decode(DB::table('sale_returns')->where('id', $id)->value('items'));
 
+        // Estorno no cartão: a devolução já está registrada, então a falha do provedor
+        // não desfaz nada; ela volta como aviso para o operador estornar no portal.
+        $refundError = null;
+        $refundTransaction = null;
+        if ($refund === 'card' && $tefSale) {
+            try {
+                $refundTransaction = app(TefManager::class)->refund($viewer, (string) $order->tenant_id, (string) $tefSale->id, $total, 'Devolução da venda Nº '.$order->order_number);
+            } catch (TefException $e) {
+                $refundError = $e->getMessage();
+                DB::table('sale_returns')->where('id', $id)->update(['reason' => mb_substr(trim(($reason ? $reason.' — ' : '').'Estorno não concluído: '.$refundError), 0, 1000)]);
+            }
+        }
+
         $fiscal = $this->decode($order->fiscal_data);
         $sale = $this->sale($order->id);
         EventBus::emit($order->tenant_id, 'sale.returned', ['return_id' => $id, 'total' => $total, 'refund_method' => $refund, 'sale' => $sale]);
@@ -579,9 +608,28 @@ class PdvService
             'return' => ['items' => $out] + (array) DB::table('sale_returns')->find($id),
             'sale' => $sale,
             'credit_balance' => $order->contact_id ? $this->creditBalance($order->tenant_id, $order->contact_id) : 0,
+            'tef_refund' => $refundTransaction,
+            'refund_error' => $refundError,
             // NFC-e autorizada: a devolução precisa de nota de devolução (NF-e) emitida pelo contador/emissor.
             'needs_return_invoice' => ($fiscal['status'] ?? null) === 'autorizado',
         ];
+    }
+
+    /** A transação da maquininha desta venda que ainda pode ser estornada. */
+    private function refundableTransaction(string $tenantId, string $orderId): object
+    {
+        $rows = DB::table('tef_transactions')->where('tenant_id', $tenantId)->where('service_order_id', $orderId)
+            ->where('kind', 'sale')->where('status', 'approved')->orderByDesc('amount')->get();
+        if ($rows->isEmpty()) {
+            throw new InvalidArgumentException('Esta venda não tem pagamento na maquininha para estornar. Use crédito na loja ou dinheiro.');
+        }
+        foreach ($rows as $tx) {
+            $done = (float) DB::table('tef_transactions')->where('parent_id', $tx->id)->where('kind', 'refund')->where('status', 'approved')->sum('amount');
+            if ($done + 0.009 < (float) $tx->amount) {
+                return $tx;
+            }
+        }
+        throw new InvalidArgumentException('O pagamento na maquininha já foi estornado por inteiro.');
     }
 
     /** Saldo de crédito do cliente na loja (devoluções menos o que já usou). */
@@ -748,9 +796,61 @@ class PdvService
         return $out;
     }
 
-    private function payments(array $raw): array
+    /** A empresa tem maquininha ativa? Então cartão só entra com transação aprovada. */
+    private function hasActiveTerminal(string $tenantId): bool
+    {
+        return DB::table('tef_terminals')->where('tenant_id', $tenantId)->where('is_active', true)->exists();
+    }
+
+    /**
+     * Confere a transação da maquininha informada no pagamento e devolve os dados
+     * que vão para o comprovante e para a NFC-e (NSU, autorização, bandeira).
+     */
+    private function tefPayment(string $tenantId, array $p, string $method, float $amount, ?string $orderId): ?array
+    {
+        $id = (string) ($p['tef_transaction_id'] ?? '');
+        if ($id === '') {
+            return null;
+        }
+        $tx = DB::table('tef_transactions')->where('id', $id)->where('tenant_id', $tenantId)->first();
+        if (! $tx) {
+            throw new InvalidArgumentException('Transação da maquininha não encontrada.');
+        }
+        if ($tx->kind !== 'sale' || $tx->status !== 'approved') {
+            throw new InvalidArgumentException('A transação da maquininha não foi aprovada.');
+        }
+        if (abs((float) $tx->amount - $amount) > 0.009) {
+            throw new InvalidArgumentException('O valor do pagamento não é o mesmo que passou na maquininha (R$ '.number_format((float) $tx->amount, 2, ',', '.').').');
+        }
+        if ($tx->service_order_id && $orderId && $tx->service_order_id !== $orderId) {
+            throw new InvalidArgumentException('Esta transação da maquininha já está em outra venda.');
+        }
+        $other = DB::table('service_orders')->where('tenant_id', $tenantId)
+            ->when($orderId, fn ($q) => $q->where('id', '!=', $orderId))
+            ->where('payment_details', 'like', '%'.$id.'%')->exists();
+        if ($other) {
+            throw new InvalidArgumentException('Esta transação da maquininha já está em outra venda.');
+        }
+        $expected = self::CARD_TEF[$method] ?? null;
+        if ($expected && $tx->method !== $expected) {
+            throw new InvalidArgumentException('A maquininha capturou '.$tx->method.', e a venda está lançada em outra forma.');
+        }
+
+        return array_filter([
+            'tef_transaction_id' => (string) $tx->id,
+            'tef_nsu' => $tx->nsu,
+            'tef_authorization' => $tx->authorization_code,
+            'tef_brand' => $tx->brand,
+            'tef_last4' => $tx->card_last4,
+            'tef_acquirer' => $tx->acquirer,
+            'tef_simulated' => (bool) $tx->simulated ?: null,
+        ], fn ($v) => $v !== null);
+    }
+
+    private function payments(array $raw, ?string $tenantId = null, ?array $perms = null, ?string $orderId = null): array
     {
         $out = [];
+        $requiresTef = $tenantId && $perms !== null && ! $perms['can_card_without_tef'] && $this->hasActiveTerminal($tenantId);
         foreach ($raw as $p) {
             $m = (string) ($p['method'] ?? '');
             $amount = round((float) ($p['amount'] ?? 0), 2);
@@ -761,6 +861,16 @@ class PdvService
                 throw new InvalidArgumentException('Forma de pagamento inválida: '.$m);
             }
             $row = ['method' => $m, 'amount' => $amount];
+            if (in_array($m, self::CARD_METHODS, true) && $tenantId) {
+                $tef = $this->tefPayment($tenantId, $p, $m, $amount, $orderId);
+                if ($tef) {
+                    $row += $tef;
+                } elseif ($requiresTef) {
+                    throw new InvalidArgumentException('Esta loja cobra cartão pela maquininha. Passe o cartão na maquininha antes de concluir a venda.');
+                }
+            } elseif (isset($p['tef_transaction_id'])) {
+                throw new InvalidArgumentException('Só cartão de crédito e débito usam a maquininha.');
+            }
             if (in_array($m, ['credit_card', 'credit_installments', 'carne', 'boleto', 'internal_credit'], true)) {
                 $row['installments'] = max(1, min(48, (int) ($p['installments'] ?? 1)));
             }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,8 @@ import { printCashReport } from "@/components/serviceOrders/cashReport";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StoresTodayDialog } from "@/components/serviceOrders/StoresTodayDialog";
+import { TefTerminalsDialog, tef, type TefTerminal } from "@/components/serviceOrders/TefTerminalsDialog";
+import { TefPaymentDialog, type TefTransaction } from "@/components/serviceOrders/TefPaymentDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
@@ -53,7 +55,16 @@ interface PaymentSplit {
   amount: number;
   installments?: number;
   first_due?: string;
+  /** Transação da maquininha (TEF) que pagou esta parte. Ver docs/pdv/tef.md. */
+  tef_transaction_id?: string;
+  tef_nsu?: string | null;
+  tef_brand?: string | null;
+  tef_last4?: string | null;
+  tef_simulated?: boolean;
 }
+
+/** Formas do PDV capturadas pela maquininha → forma do TEF. */
+const CARD_TEF: Record<string, string> = { credit_card: "credit", credit_installments: "credit", debit_card: "debit" };
 
 const ON_ACCOUNT = ["carne", "boleto", "internal_credit"];
 
@@ -132,6 +143,9 @@ export default function ServiceOrders() {
   const [notifyCustomer, setNotifyCustomer] = useState(false);
   const [listView, setListView] = useState<"register" | "open_os">("register");
   const [storesTodayOpen, setStoresTodayOpen] = useState(false);
+  const [terminalsOpen, setTerminalsOpen] = useState(false);
+  const [tefTerminals, setTefTerminals] = useState<TefTerminal[]>([]);
+  const [tefAsk, setTefAsk] = useState<{ method: string; tefMethod: string; amount: number; installments: number } | null>(null);
   const barcodeTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const paymentMethods = [
@@ -480,6 +494,11 @@ export default function ServiceOrders() {
   const addPayment = (method: string) => {
     const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
     if (remaining <= 0) return;
+    // Cartão com maquininha ativa: a cobrança passa nela antes de entrar na venda.
+    if (CARD_TEF[method] && tefReady) {
+      setTefAsk({ method, tefMethod: CARD_TEF[method], amount: Math.round(remaining * 100) / 100, installments: 1 });
+      return;
+    }
     const installments = (method === "credit_card" || method === "credit_installments" || ON_ACCOUNT.includes(method)) ? 1 : undefined;
     const first_due = ON_ACCOUNT.includes(method) ? new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0] : undefined;
     setPayments([...payments, { method, amount: remaining, installments, first_due }]);
@@ -635,6 +654,19 @@ export default function ServiceOrders() {
 
   const currentStore = stores.find((s: any) => s.id === selectedStoreId);
 
+  // Maquininhas (TEF) da loja: com uma ativa, cartão passa na maquininha antes de fechar a venda.
+  const loadTerminals = useCallback(async () => {
+    if (!tenantId) { setTefTerminals([]); return; }
+    try {
+      const { terminals } = await tef({ action: "terminals", tenant_id: tenantId, store_id: selectedStoreId || undefined, only_active: true });
+      setTefTerminals(terminals || []);
+    } catch {
+      setTefTerminals([]);
+    }
+  }, [tenantId, selectedStoreId]);
+  useEffect(() => { loadTerminals(); }, [loadTerminals]);
+  const tefReady = tefTerminals.some((t) => t.is_active && t.available);
+
   // Export closed register CSV
   const exportClosedRegisterCSV = (register: any) => {
     const rows = [
@@ -737,6 +769,9 @@ export default function ServiceOrders() {
             </Select>
             <Button size="sm" variant="outline" onClick={() => setStoresTodayOpen(true)} className="gap-1">
               <Store className="h-4 w-4" /> Caixas das lojas
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setTerminalsOpen(true)} className="gap-1" title="Maquininhas do PDV">
+              <CreditCard className="h-4 w-4" /> Maquininhas
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -1329,6 +1364,12 @@ export default function ServiceOrders() {
                         {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
                       </div>
                     )}
+                    {p.tef_transaction_id && (
+                      <div className="text-[11px] text-green-700 dark:text-green-400">
+                        Maquininha: NSU {p.tef_nsu}{p.tef_brand ? ` · ${p.tef_brand}` : ""}{p.tef_last4 ? ` ••••${p.tef_last4}` : ""}
+                        {p.tef_simulated && <span className="text-amber-600"> · simulado</span>}
+                      </div>
+                    )}
                   </div>
                   );
                 })}
@@ -1698,6 +1739,33 @@ export default function ServiceOrders() {
 
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
+      <TefTerminalsDialog
+        open={terminalsOpen}
+        onOpenChange={setTerminalsOpen}
+        tenantId={tenantId}
+        stores={stores as { id: string; name: string }[]}
+        onChanged={loadTerminals}
+      />
+      <TefPaymentDialog
+        open={!!tefAsk}
+        onOpenChange={(o) => { if (!o) setTefAsk(null); }}
+        tenantId={tenantId}
+        terminals={tefTerminals}
+        amount={tefAsk?.amount || 0}
+        method={tefAsk?.tefMethod || "credit"}
+        installments={tefAsk?.installments || 1}
+        registerId={currentCashRegister?.id}
+        serviceOrderId={editingOrder?.id}
+        onApproved={(tx: TefTransaction) => {
+          if (!tefAsk) return;
+          setPayments((prev) => [...prev, {
+            method: tefAsk.method, amount: tx.amount, installments: tx.installments || 1,
+            tef_transaction_id: tx.id, tef_nsu: tx.nsu, tef_brand: tx.brand, tef_last4: tx.card_last4,
+            tef_simulated: tx.simulated,
+          }]);
+          setTefAsk(null);
+        }}
+      />
       <ReturnSaleDialog
         open={returnOpen}
         onOpenChange={setReturnOpen}

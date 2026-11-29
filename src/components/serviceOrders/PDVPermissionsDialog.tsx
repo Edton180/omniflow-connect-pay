@@ -21,6 +21,7 @@ const PDV_PERMISSIONS = [
   { id: "can_view_reports", label: "Ver Relatórios", description: "Acesso a relatórios de vendas" },
   { id: "can_change_payment", label: "Alterar Pagamento", description: "Permite alterar forma de pagamento" },
   { id: "can_change_price", label: "Alterar Preço", description: "Permite alterar preços de itens" },
+  { id: "can_card_without_tef", label: "Cartão sem maquininha", description: "Permite lançar cartão na mão quando a maquininha está fora do ar" },
   { id: "can_edit_closed_sale", label: "Editar Venda Fechada", description: "Permite editar vendas já finalizadas" },
   { id: "can_view_cash_history", label: "Ver Histórico Caixa", description: "Acesso ao histórico de caixas fechados" },
   { id: "can_export_reports", label: "Exportar Relatórios", description: "Permite exportar relatórios em CSV" },
@@ -54,6 +55,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_view_reports: p.can_view_reports,
           can_change_payment: p.can_change_payment,
           can_change_price: p.can_change_price,
+          can_card_without_tef: p.can_card_without_tef,
         };
       }
       setPermissions(permMap);
@@ -86,6 +88,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_view_reports: userPerms.can_view_reports ?? false,
           can_change_payment: userPerms.can_change_payment ?? false,
           can_change_price: userPerms.can_change_price ?? false,
+          can_card_without_tef: userPerms.can_card_without_tef ?? false,
         }, { onConflict: "user_id,tenant_id" });
       }
       toast({ title: "Permissões salvas", description: "Permissões do PDV atualizadas com sucesso." });
