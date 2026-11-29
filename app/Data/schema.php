@@ -2167,6 +2167,8 @@ return [
             'webmania_access_token' => 'string',
             'webmania_access_token_secret' => 'string',
             'webmania_classe_imposto' => 'string',
+            'webmania_nfse_token' => 'string',
+            'webmania_nfse_classe_imposto' => 'string',
             'ambiente' => 'string',
             'serie_nfce' => 'int',
             'numero_nfce' => 'int',

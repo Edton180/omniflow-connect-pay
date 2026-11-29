@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { FileText, Loader2, Printer, RefreshCw, XCircle } from "lucide-react";
@@ -41,11 +42,37 @@ const LABEL: Record<string, [string, string]> = {
 /** Nome do documento conforme o modelo que o provedor emitiu. */
 const MODELO: Record<string, string> = { nfce: "NFC-e", nfe: "NF-e", nfse: "NFS-e" };
 
+/** O que cada modelo é, em uma linha, para o caixa escolher sem precisar saber de SEFAZ. */
+const MODELO_AJUDA: Record<string, string> = {
+  nfce: "Cupom da venda no balcão. CPF/CNPJ é opcional.",
+  nfe: "Nota de mercadoria. Exige o destinatário com endereço completo.",
+  nfse: "Nota de serviço. Pessoa física precisa só de CPF e nome.",
+};
+
+/** Endereço do destinatário, pedido pela NF-e e pela NFS-e de empresa. */
+type Endereco = { nome: string; logradouro: string; numero: string; bairro: string; municipio: string; uf: string; cep: string; ie: string };
+const ENDERECO_VAZIO: Endereco = { nome: "", logradouro: "", numero: "", bairro: "", municipio: "", uf: "", cep: "", ie: "" };
+
 export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false, onAutoIssueDone }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean; onAutoIssueDone?: () => void }) {
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
   const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
-  const nome = MODELO[fiscal.modelo || "nfce"] || "nota fiscal";
+  const [model, setModel] = useState<string>(fiscal.modelo || "nfce");
+  const [models, setModels] = useState<string[]>(["nfce"]);
+  const [dest, setDest] = useState<Endereco>({ ...ENDERECO_VAZIO });
+  const nome = MODELO[fiscal.modelo || model] || "nota fiscal";
+
+  // Quais modelos o provedor da empresa emite: a tela só oferece o que existe.
+  useEffect(() => {
+    if (fiscal.status || !order?.tenant_id) return;
+    let vivo = true;
+    db.functions.invoke("pdv", { body: { action: "fiscal_providers", tenant_id: order.tenant_id } }).then(({ data }) => {
+      const atual = (data?.providers || []).find((p: any) => p.provider === data?.provider);
+      if (vivo && atual?.models?.length) { setModels(atual.models); setModel((m) => (atual.models.includes(m) ? m : atual.models[0])); }
+    }).catch(() => { /* sem provedor configurado: a emissão avisa */ });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.tenant_id]);
 
   const run = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(action);
@@ -68,7 +95,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
   useEffect(() => {
     if (autoIssue && !autoDone.current && !fiscal.status && order?.id) {
       autoDone.current = true;
-      run("nfce_issue", { document: doc }).finally(() => onAutoIssueDone?.());
+      run("fiscal_issue", { document: doc, model: "nfce" }).finally(() => onAutoIssueDone?.());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoIssue, order?.id]);
@@ -79,7 +106,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
   const emitida = fiscal.status === "autorizado" || fiscal.status === "contingencia";
   const cancelar = () => {
     const reason = prompt(`Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita até 30 minutos após a emissão da ${nome}:`);
-    if (reason) run("nfce_cancel", { reason });
+    if (reason) run("fiscal_cancel", { reason });
   };
 
   return (
@@ -94,8 +121,8 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
           <p className="text-muted-foreground break-all">{fiscal.numero ? <>Nº {fiscal.numero} série {fiscal.serie}{fiscal.ambiente === "homologacao" ? " (homologação, sem valor fiscal)" : ""}<br /></> : null}{fiscal.chave ? <>Chave {fiscal.chave}</> : null}</p>
           <div className="grid grid-cols-2 gap-1">
             {fiscal.danfe_url && <Button size="sm" variant={large ? "default" : "outline"} className="text-xs" onClick={() => printDanfe(fiscal.danfe_url!)}><Printer className="h-3 w-3 mr-1" />Imprimir DANFE</Button>}
-            {fiscal.status === "contingencia" && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy} onClick={() => run("nfce_refresh")}>{busy === "nfce_refresh" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <RefreshCw className="h-3 w-3 mr-1" />}Consultar</Button>}
-            <Button size="sm" variant="outline" className="text-xs text-destructive" disabled={!!busy} onClick={cancelar}>{busy === "nfce_cancel" ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />}Cancelar {nome}</Button>
+            {fiscal.status === "contingencia" && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy} onClick={() => run("fiscal_refresh")}>{busy === "fiscal_refresh" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <RefreshCw className="h-3 w-3 mr-1" />}Consultar</Button>}
+            <Button size="sm" variant="outline" className="text-xs text-destructive" disabled={!!busy} onClick={cancelar}>{busy === "fiscal_cancel" ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />}Cancelar {nome}</Button>
           </div>
         </>
       ) : fiscal.status === "cancelado" ? (
@@ -103,12 +130,46 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
       ) : (
         <>
           {fiscal.mensagem && <p className={fiscal.status === "processando_autorizacao" ? "text-muted-foreground" : "text-destructive"}>{fiscal.mensagem}{fiscal.erros?.map((e) => ` ${e.mensagem}`).join("")}</p>}
-          <Input className="h-7 text-xs" placeholder="CPF/CNPJ na nota (opcional)" value={doc} onChange={(e) => setDoc(e.target.value)} />
+          {models.length > 1 && (
+            <div className="space-y-1">
+              <Select value={model} onValueChange={setModel}>
+                <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {models.map((m) => <SelectItem key={m} value={m} className="text-xs">{MODELO[m] || m}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground">{MODELO_AJUDA[model]}</p>
+            </div>
+          )}
+          <Input className="h-7 text-xs" placeholder={model === "nfce" ? "CPF/CNPJ na nota (opcional)" : "CPF/CNPJ do destinatário"} value={doc} onChange={(e) => setDoc(e.target.value)} />
+          {model !== "nfce" && (
+            <div className="space-y-1">
+              <Input className="h-7 text-xs" placeholder="Nome ou razão social" value={dest.nome} onChange={(e) => setDest({ ...dest, nome: e.target.value })} />
+              {(model === "nfe" || doc.replace(/\D/g, "").length === 14) && (
+                <>
+                  <div className="grid grid-cols-3 gap-1">
+                    <Input className="h-7 text-xs col-span-2" placeholder="Endereço" value={dest.logradouro} onChange={(e) => setDest({ ...dest, logradouro: e.target.value })} />
+                    <Input className="h-7 text-xs" placeholder="Número" value={dest.numero} onChange={(e) => setDest({ ...dest, numero: e.target.value })} />
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    <Input className="h-7 text-xs" placeholder="Bairro" value={dest.bairro} onChange={(e) => setDest({ ...dest, bairro: e.target.value })} />
+                    <Input className="h-7 text-xs" placeholder="Cidade" value={dest.municipio} onChange={(e) => setDest({ ...dest, municipio: e.target.value })} />
+                    <div className="grid grid-cols-2 gap-1">
+                      <Input className="h-7 text-xs" placeholder="UF" maxLength={2} value={dest.uf} onChange={(e) => setDest({ ...dest, uf: e.target.value.toUpperCase() })} />
+                      <Input className="h-7 text-xs" placeholder="CEP" value={dest.cep} onChange={(e) => setDest({ ...dest, cep: e.target.value })} />
+                    </div>
+                  </div>
+                  {model === "nfe" && <Input className="h-7 text-xs" placeholder="Inscrição estadual (se tiver)" value={dest.ie} onChange={(e) => setDest({ ...dest, ie: e.target.value })} />}
+                  <p className="text-muted-foreground">O endereço fica guardado no cadastro do cliente para a próxima nota.</p>
+                </>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-1">
-            <Button size="sm" className="text-xs" disabled={!!busy} onClick={() => run("nfce_issue", { document: doc })}>
-              {busy === "nfce_issue" && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}Emitir {nome}
+            <Button size="sm" className="text-xs" disabled={!!busy} onClick={() => run("fiscal_issue", { document: doc, model, destinatario: model === "nfce" ? undefined : dest })}>
+              {busy === "fiscal_issue" && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}Emitir {MODELO[model] || "nota"}
             </Button>
-            {fiscal.status && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy} onClick={() => run("nfce_refresh")}><RefreshCw className="h-3 w-3 mr-1" />Consultar</Button>}
+            {fiscal.status && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy} onClick={() => run("fiscal_refresh")}><RefreshCw className="h-3 w-3 mr-1" />Consultar</Button>}
           </div>
         </>
       )}

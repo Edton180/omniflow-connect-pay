@@ -12,10 +12,17 @@ use App\Services\Pdv\FiscalService;
 use Illuminate\Http\Client\Response;
 
 /**
- * Webmania: NFC-e (modelo 65) e NF-e (modelo 55) pela REST API, com quatro
- * cabeçalhos de autenticação. O certificado A1 fica no painel da Webmania.
+ * Webmania: NFC-e (modelo 65), NF-e (modelo 55) e NFS-e.
  *
- * Documentação: https://webmania.com.br/docs/rest-api-nfe/
+ * São duas APIs diferentes no mesmo provedor, e por isso dois conjuntos de
+ * credenciais no cadastro:
+ *
+ * - NFC-e e NF-e: REST API 1.0 em webmania.com.br/api/1/nfe/*, com quatro
+ *   cabeçalhos de autenticação. Documentação: https://webmania.com.br/docs/rest-api-nfe/
+ * - NFS-e: REST API 2.0 em api.webmania.com.br/2/nfse/*, com Bearer.
+ *   Documentação: https://webmania.com.br/docs/rest-api-nfse/
+ *
+ * O certificado A1 fica no painel da Webmania, nunca aqui.
  *
  * O motivo de ela existir aqui é a **contingência offline de verdade**: quando a
  * SEFAZ cai, a Webmania emite a NFC-e offline e devolve o XML e o DANFE na mesma
@@ -30,16 +37,23 @@ final class WebmaniaDriver extends FiscalDriver
 {
     public string $label = 'Webmania';
 
-    public array $models = ['nfce', 'nfe'];
+    public array $models = ['nfce', 'nfe', 'nfse'];
 
     public bool $offlineContingency = true;
 
+    /** API 1.0: NFC-e e NF-e. */
     public const BASE = 'https://webmania.com.br/api';
+
+    /** API 2.0: NFS-e, com base e autenticação próprias. */
+    public const NFSE_BASE = 'https://api.webmania.com.br/2';
 
     /** Situação da Webmania → situação do sistema. */
     public const STATUS = [
         'aprovado' => 'autorizado',
         'processamento' => 'processando_autorizacao',
+        'processando' => 'processando_autorizacao',
+        'processado' => 'processando_autorizacao',
+        'agendado' => 'processando_autorizacao',
         'contingencia' => 'contingencia',
         'reprovado' => 'erro_autorizacao',
         'denegado' => 'denegado',
@@ -49,18 +63,27 @@ final class WebmaniaDriver extends FiscalDriver
 
     public array $fields = [
         ['key' => 'webmania_consumer_key', 'label' => 'Consumer Key', 'type' => 'password', 'required' => true,
-            'help' => 'Painel da Webmania › API › Credenciais.'],
+            'help' => 'Painel da Webmania › API › Credenciais (API 1.0, da NFC-e e da NF-e).'],
         ['key' => 'webmania_consumer_secret', 'label' => 'Consumer Secret', 'type' => 'password', 'required' => true],
         ['key' => 'webmania_access_token', 'label' => 'Access Token', 'type' => 'password', 'required' => true],
         ['key' => 'webmania_access_token_secret', 'label' => 'Access Token Secret', 'type' => 'password', 'required' => true],
         ['key' => 'webmania_classe_imposto', 'label' => 'Classe de imposto', 'type' => 'text', 'required' => true,
             'help' => 'O código da classe de imposto cadastrada no painel da Webmania (ela carrega CFOP, CST/CSOSN e alíquotas).'],
+        ['key' => 'webmania_nfse_token', 'label' => 'Access Token da API 2.0 (NFS-e)', 'type' => 'password', 'required' => false,
+            'help' => 'Só para emitir nota de serviço. É outro token, da API 2.0 da Webmania.'],
+        ['key' => 'webmania_nfse_classe_imposto', 'label' => 'Classe de imposto da NFS-e', 'type' => 'text', 'required' => false,
+            'help' => 'Classe de imposto do serviço no painel da Webmania. Vazio usa a mesma da NFC-e.'],
     ];
 
     public function issue(FiscalSale $sale, string $model): array
     {
         $this->supports($model);
         $c = $sale->config;
+        if ($model === 'nfse') {
+            $res = $this->nfseApi($c)->post(self::NFSE_BASE.'/nfse/emissao', $this->nfsePayload($sale));
+
+            return $this->readNfse($res, $c, $this->ref($sale->order, $model));
+        }
         $res = $this->api($c)->post(self::BASE.'/1/nfe/emissao/', $this->payload($sale, $model));
 
         return $this->read($res, $c, $model, $this->ref($sale->order, $model));
@@ -69,25 +92,48 @@ final class WebmaniaDriver extends FiscalDriver
     public function refresh(object $order, object $config, array $fiscal): array
     {
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
+        $ref = (string) ($fiscal['ref'] ?? $this->ref($order, $model));
+        if ($model === 'nfse') {
+            $id = (string) ($fiscal['uuid'] ?? $fiscal['ref'] ?? '');
+            if ($id === '') {
+                $this->misconfigured('a nota de serviço não tem uuid para consultar.');
+            }
+            $res = $this->nfseApi($config)->get(self::NFSE_BASE.'/nfse/consulta/'.urlencode($id));
+
+            return $this->readNfse($res, $config, $ref, $fiscal);
+        }
         $key = $this->identify($fiscal);
         if (! $key) {
             $this->misconfigured('a nota não tem uuid nem chave para consultar.');
         }
         $res = $this->api($config)->get(self::BASE.'/1/nfe/consulta/', $key);
 
-        return $this->read($res, $config, $model, (string) ($fiscal['ref'] ?? $this->ref($order, $model)), $fiscal);
+        return $this->read($res, $config, $model, $ref, $fiscal);
     }
 
     public function cancel(object $order, object $config, array $fiscal, string $reason): array
     {
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
+        $ref = (string) ($fiscal['ref'] ?? $this->ref($order, $model));
+        if ($model === 'nfse') {
+            $id = (string) ($fiscal['uuid'] ?? '');
+            if ($id === '') {
+                $this->misconfigured('a nota de serviço não tem uuid para cancelar.');
+            }
+            // motivo 1 = erro na emissão, que é o caso de cancelamento pelo PDV.
+            $res = $this->nfseApi($config)->put(self::NFSE_BASE.'/nfse/cancelar', [
+                'uuid' => $id, 'motivo' => 1, 'justificativa' => $reason,
+            ]);
+
+            return $this->readNfse($res, $config, $ref, $fiscal);
+        }
         $key = $this->identify($fiscal);
         if (! $key) {
             $this->misconfigured('a nota não tem uuid nem chave para cancelar.');
         }
         $res = $this->api($config)->put(self::BASE.'/1/nfe/cancelar/', $key + ['motivo' => $reason]);
 
-        return $this->read($res, $config, $model, (string) ($fiscal['ref'] ?? $this->ref($order, $model)), $fiscal);
+        return $this->read($res, $config, $model, $ref, $fiscal);
     }
 
     public function test(object $config): array
@@ -103,10 +149,17 @@ final class WebmaniaDriver extends FiscalDriver
         }
         $j = $res->json() ?: [];
         $validade = $j['vencimento'] ?? $j['validade'] ?? null;
+        $nfse = '';
+        if (! empty($config->webmania_nfse_token)) {
+            $s = $this->nfseApi($config)->get(self::NFSE_BASE.'/nfse/status');
+            $nfse = $s->status() === 401
+                ? ' O token da NFS-e foi recusado.'
+                : ' Token da NFS-e aceito'.(isset($s->json()['status']) ? ($s->json()['status'] ? ' e o município está homologado.' : ', mas o município ainda não está homologado para NFS-e.') : '.');
+        }
 
         return [
             'ok' => true,
-            'message' => 'Credenciais aceitas pela Webmania.'.($validade ? ' Certificado A1 válido até '.$validade.'.' : ''),
+            'message' => 'Credenciais aceitas pela Webmania.'.($validade ? ' Certificado A1 válido até '.$validade.'.' : '').$nfse,
         ];
     }
 
@@ -118,6 +171,17 @@ final class WebmaniaDriver extends FiscalDriver
             'X-Access-Token' => (string) $c->webmania_access_token,
             'X-Access-Token-Secret' => (string) $c->webmania_access_token_secret,
         ])->asJson();
+    }
+
+    /** A API 2.0 (NFS-e) tem token próprio: Bearer, não os quatro cabeçalhos. */
+    private function nfseApi(object $c)
+    {
+        $token = trim((string) ($c->webmania_nfse_token ?? ''));
+        if ($token === '') {
+            $this->misconfigured('falta o Access Token da API 2.0, que é o que emite a nota de serviço.');
+        }
+
+        return $this->http()->withToken($token)->asJson();
     }
 
     /** Como identificar a nota nas chamadas seguintes: a chave tem prioridade sobre o uuid. */
@@ -155,6 +219,8 @@ final class WebmaniaDriver extends FiscalDriver
 
         // Os pagamentos vão em arrays paralelos: um índice por pagamento.
         $pedido = [
+            'presenca' => 1, // operação presencial: a venda é no balcão
+            'modalidade_frete' => 9, // sem ocorrência de transporte
             'pagamento' => [],
             'forma_pagamento' => [],
             'valor_pagamento' => [],
@@ -182,30 +248,162 @@ final class WebmaniaDriver extends FiscalDriver
 
         $body = [
             'ID' => mb_substr((string) $sale->order->id, 0, 15),
-            'ambiente' => ($sale->config->ambiente ?? 'homologacao') === 'producao' ? 1 : 2,
+            'ambiente' => $this->ambiente($sale->config),
             'modelo' => $model === 'nfe' ? 'nfe' : 'nfce',
+            'operacao' => 1, // saída
+            'natureza_operacao' => $model === 'nfe' ? 'VENDA DE MERCADORIA' : 'VENDA AO CONSUMIDOR',
             'finalidade' => 1,
             'produtos' => $produtos,
             'pedido' => $pedido,
         ];
-        if ($sale->document) {
-            $cliente = $sale->isCompany()
-                ? ['cnpj' => $sale->document, 'razao_social' => mb_substr((string) ($sale->name ?: 'CONSUMIDOR'), 0, 60)]
-                : ['cpf' => $sale->document, 'nome_completo' => mb_substr((string) ($sale->name ?: 'CONSUMIDOR'), 0, 60)];
-            $body['cliente'] = $cliente + array_filter([
-                'endereco' => $sale->customer['logradouro'] ?? null,
-                'numero' => $sale->customer['numero'] ?? null,
-                'bairro' => $sale->customer['bairro'] ?? null,
-                'cidade' => $sale->customer['municipio'] ?? null,
-                'uf' => $sale->customer['uf'] ?? null,
-                'cep' => $sale->customer['cep'] ?? null,
-            ], fn ($v) => $v !== null && $v !== '');
+        $cliente = $this->cliente($sale, $model);
+        if ($cliente) {
+            $body['cliente'] = $cliente;
         }
         if (! empty($sale->config->tenant_id)) {
             $body['url_notificacao'] = FiscalService::webhookUrl((string) $sale->config->tenant_id);
         }
 
         return $body;
+    }
+
+    /**
+     * Destinatário. Na NFC-e ele é opcional; na NF-e a Webmania exige o
+     * endereço completo, então o que falta é dito em português, campo por campo.
+     */
+    private function cliente(FiscalSale $sale, string $model): array
+    {
+        $a = $sale->customer;
+        if ($model !== 'nfe') {
+            if (! $sale->document) {
+                return [];
+            }
+            $base = $sale->isCompany()
+                ? ['cnpj' => $sale->document, 'razao_social' => mb_substr((string) ($sale->name ?: 'CONSUMIDOR'), 0, 60)]
+                : ['cpf' => $sale->document, 'nome_completo' => mb_substr((string) ($sale->name ?: 'CONSUMIDOR'), 0, 60)];
+
+            return $base + array_filter([
+                'endereco' => $a['logradouro'] ?? null,
+                'numero' => $a['numero'] ?? null,
+                'bairro' => $a['bairro'] ?? null,
+                'cidade' => $a['municipio'] ?? null,
+                'uf' => $a['uf'] ?? null,
+                'cep' => $a['cep'] ?? null,
+            ], fn ($v) => $v !== null && $v !== '');
+        }
+
+        $faltando = [];
+        if (! $sale->document) {
+            $faltando[] = 'CPF ou CNPJ';
+        }
+        if (! trim((string) $sale->name)) {
+            $faltando[] = 'nome ou razão social';
+        }
+        foreach (['logradouro' => 'endereço', 'bairro' => 'bairro', 'municipio' => 'cidade', 'uf' => 'UF', 'cep' => 'CEP'] as $key => $label) {
+            if (trim((string) ($a[$key] ?? '')) === '') {
+                $faltando[] = $label;
+            }
+        }
+        if ($faltando) {
+            $this->misconfigured('a NF-e exige o destinatário completo. Falta: '.implode(', ', $faltando).'.');
+        }
+        $base = $sale->isCompany()
+            ? ['cnpj' => $sale->document, 'razao_social' => mb_substr((string) $sale->name, 0, 60)]
+            : ['cpf' => $sale->document, 'nome_completo' => mb_substr((string) $sale->name, 0, 60)];
+
+        return $base + array_filter([
+            'ie' => $a['ie'] ?? null,
+            'endereco' => mb_substr((string) $a['logradouro'], 0, 60),
+            'numero' => (string) ($a['numero'] ?? 'S/N'),
+            'complemento' => $a['complemento'] ?? null,
+            'bairro' => mb_substr((string) $a['bairro'], 0, 60),
+            'cidade' => mb_substr((string) $a['municipio'], 0, 60),
+            'uf' => mb_strtoupper(mb_substr((string) $a['uf'], 0, 2)),
+            'cep' => FiscalCodes::digits((string) $a['cep']),
+            'email' => $a['email'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Corpo da NFS-e (API 2.0): um RPS com o serviço e o tomador. */
+    public function nfsePayload(FiscalSale $sale): array
+    {
+        $c = $sale->config;
+        $classe = trim((string) ($c->webmania_nfse_classe_imposto ?: ($c->webmania_classe_imposto ?? '')));
+        if ($classe === '') {
+            $this->misconfigured('falta a classe de imposto do serviço, cadastrada no painel da Webmania.');
+        }
+        // A discriminação é o que o tomador lê na nota: os itens da venda, um por linha.
+        $linhas = [];
+        foreach ($sale->items as $i) {
+            $linhas[] = $sale->money($i['quantidade']).' x '.$i['descricao'].' - R$ '.$sale->money($i['valor_bruto'] - $i['desconto']);
+        }
+        $rps = ['servico' => array_filter([
+            'discriminacao' => mb_substr(implode("\n", $linhas) ?: 'Prestação de serviço', 0, 2000),
+            'valor_servicos' => $sale->money($sale->total),
+            'classe_imposto' => $classe,
+        ], fn ($v) => $v !== null && $v !== '')];
+
+        $tomador = $this->tomador($sale);
+        if ($tomador) {
+            $rps['tomador'] = $tomador;
+        }
+        $body = [
+            'ID' => mb_substr((string) $sale->order->id, 0, 15),
+            'ambiente' => $this->ambiente($c),
+            'rps' => [$rps],
+        ];
+        if (! empty($c->tenant_id)) {
+            $body['url_notificacao'] = FiscalService::webhookUrl((string) $c->tenant_id);
+        }
+
+        return $body;
+    }
+
+    /** Tomador da NFS-e: pessoa jurídica exige endereço, pessoa física não. */
+    private function tomador(FiscalSale $sale): array
+    {
+        if (! $sale->document) {
+            return [];
+        }
+        $a = $sale->customer;
+        if (! $sale->isCompany()) {
+            return array_filter([
+                'cpf' => $sale->document,
+                'nome_completo' => mb_substr((string) ($sale->name ?: 'CONSUMIDOR'), 0, 150),
+                'email' => $a['email'] ?? null,
+            ], fn ($v) => $v !== null && $v !== '');
+        }
+        $faltando = [];
+        if (! trim((string) $sale->name)) {
+            $faltando[] = 'razão social';
+        }
+        foreach (['logradouro' => 'endereço', 'numero' => 'número', 'bairro' => 'bairro', 'municipio' => 'cidade', 'uf' => 'UF', 'cep' => 'CEP'] as $key => $label) {
+            if (trim((string) ($a[$key] ?? '')) === '') {
+                $faltando[] = $label;
+            }
+        }
+        if ($faltando) {
+            $this->misconfigured('a NFS-e para empresa exige o tomador completo. Falta: '.implode(', ', $faltando).'.');
+        }
+
+        return array_filter([
+            'cnpj' => $sale->document,
+            'razao_social' => mb_substr((string) $sale->name, 0, 150),
+            'im' => $a['im'] ?? null,
+            'endereco' => mb_substr((string) $a['logradouro'], 0, 125),
+            'numero' => (string) $a['numero'],
+            'complemento' => $a['complemento'] ?? null,
+            'bairro' => mb_substr((string) $a['bairro'], 0, 60),
+            'cidade' => mb_substr((string) $a['municipio'], 0, 60),
+            'uf' => mb_strtoupper(mb_substr((string) $a['uf'], 0, 2)),
+            'cep' => FiscalCodes::digits((string) $a['cep']),
+            'email' => $a['email'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    private function ambiente(object $c): int
+    {
+        return ($c->ambiente ?? 'homologacao') === 'producao' ? 1 : 2;
     }
 
     /**
@@ -241,6 +439,38 @@ final class WebmaniaDriver extends FiscalDriver
         ], fn ($v) => $v !== null);
     }
 
+    /** Resposta da API 2.0 (NFS-e), que tem nomes próprios de campo. */
+    private function readNfse(Response $res, object $c, string $ref, array $previous = []): array
+    {
+        $j = $res->json() ?: [];
+        $row = isset($j[0]) && is_array($j[0]) ? $j[0] : $j;
+        // No lote, a situação de cada nota vem em info_nfse[].
+        if (isset($row['info_nfse'][0]) && is_array($row['info_nfse'][0])) {
+            $row = $row['info_nfse'][0] + $row;
+        }
+        $raw = mb_strtolower((string) ($row['status'] ?? ''));
+        $error = $row['error'] ?? $j['error'] ?? null;
+        $status = self::STATUS[$raw] ?? ($error || ! $res->successful() ? 'erro' : 'processando_autorizacao');
+
+        return array_filter([
+            'provider' => 'webmania',
+            'modelo' => 'nfse',
+            'ambiente' => $c->ambiente,
+            'ref' => $ref,
+            'uuid' => $row['uuid'] ?? ($previous['uuid'] ?? null),
+            'status' => $status,
+            'status_sefaz' => $row['status'] ?? null,
+            'mensagem' => $this->message($status, $row, $error, $res->status()),
+            'chave' => $row['chave'] ?? ($previous['chave'] ?? null),
+            'codigo_verificacao' => $row['codigo_verificacao'] ?? ($previous['codigo_verificacao'] ?? null),
+            'numero' => isset($row['numero']) ? (string) $row['numero'] : null,
+            'serie' => isset($row['serie_rps']) ? (string) $row['serie_rps'] : null,
+            'danfe_url' => $row['pdf_nfse'] ?? ($row['pdf_rps'] ?? null),
+            'xml_url' => $row['xml'] ?? null,
+            'contingencia' => $status === 'contingencia',
+        ], fn ($v) => $v !== null);
+    }
+
     private function message(string $status, array $row, mixed $error, int $httpStatus): ?string
     {
         if (is_string($error) && $error !== '') {
@@ -252,8 +482,10 @@ final class WebmaniaDriver extends FiscalDriver
         if ($status === 'contingencia') {
             return 'Nota emitida em contingência offline: entregue o DANFE ao cliente. A Webmania transmite à SEFAZ sozinha quando ela voltar.';
         }
-        if (! empty($row['motivo'])) {
-            return mb_substr((string) $row['motivo'], 0, 400);
+        foreach (['motivo', 'log'] as $field) {
+            if (! empty($row[$field]) && is_string($row[$field])) {
+                return mb_substr((string) $row[$field], 0, 400);
+            }
         }
 
         return $httpStatus >= 400 ? 'HTTP '.$httpStatus : null;

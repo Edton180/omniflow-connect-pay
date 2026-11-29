@@ -91,8 +91,15 @@ class FiscalService
         return $out;
     }
 
-    /** Emite a nota da venda. CPF/CNPJ do consumidor é opcional na NFC-e. */
-    public function issue(string $orderId, ?string $document = null, string $model = 'nfce'): array
+    /** Campos do destinatário que a NF-e e a NFS-e pedem, guardados no contato. */
+    public const ADDRESS_FIELDS = ['logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'uf', 'cep', 'ie', 'im', 'email', 'telefone'];
+
+    /**
+     * Emite a nota da venda. CPF/CNPJ do consumidor é opcional na NFC-e e
+     * obrigatório na NF-e, junto com o endereço, que vem em $destinatario e é
+     * guardado no contato para a próxima venda.
+     */
+    public function issue(string $orderId, ?string $document = null, string $model = 'nfce', array $destinatario = []): array
     {
         $order = $this->order($orderId);
         if ($order->status === 'cancelled') {
@@ -108,15 +115,18 @@ class FiscalService
         }
         $c = $this->config((string) $order->tenant_id);
         $driver = $this->driver((string) $c->nfe_provider);
-        $sale = $this->sale($order, $c, $document);
+        if (! in_array($model, $driver->models, true)) {
+            throw new InvalidArgumentException($driver->label.' não emite '.mb_strtoupper($model).' neste sistema. Escolha outro provedor em Configurações › Fiscal.');
+        }
+        $sale = $this->sale($order, $c, $document, $destinatario);
         try {
             $result = $driver->issue($sale, $model);
         } catch (ConnectionException) {
             // A venda já está fechada e não pode esperar a SEFAZ nem a internet.
-            return $this->pending($order, $c, $document, $model, 'Sem comunicação com o provedor da nota. Ela fica pendente e o sistema tenta de novo sozinho.');
+            return $this->pending($order, $c, $document, $model, 'Sem comunicação com o provedor da nota. Ela fica pendente e o sistema tenta de novo sozinho.', $destinatario);
         }
 
-        return $this->store($order, $result, $document);
+        return $this->store($order, $result, $document, destinatario: $destinatario);
     }
 
     /** Consulta a nota no provedor e atualiza a venda. */
@@ -158,7 +168,7 @@ class FiscalService
     // ------------------------------------------------------------------ venda
 
     /** Monta a venda no formato que os drivers entendem (itens, desconto rateado, pagamentos). */
-    public function sale(object $order, object $config, ?string $document): FiscalSale
+    public function sale(object $order, object $config, ?string $document, array $destinatario = []): FiscalSale
     {
         $items = DB::table('service_order_items as i')
             ->leftJoin('products as p', 'p.id', '=', 'i.product_id')
@@ -228,11 +238,18 @@ class FiscalService
         $doc = in_array(strlen($doc), [11, 14], true) ? $doc : null;
         $name = null;
         $customer = [];
-        if ($doc && $order->contact_id) {
+        if ($order->contact_id) {
             $contact = DB::table('contacts')->where('id', $order->contact_id)->first(['name', 'metadata']);
             $name = $contact?->name;
             $meta = json_decode((string) ($contact->metadata ?? ''), true) ?: [];
             $customer = is_array($meta['endereco'] ?? null) ? $meta['endereco'] : [];
+        }
+        // O que o caixa digitou agora vale mais do que o que estava guardado.
+        $informado = $this->address($destinatario);
+        $customer = array_replace($customer, $informado);
+        $name = trim((string) ($destinatario['nome'] ?? '')) ?: $name;
+        if ($informado && $order->contact_id) {
+            $this->saveAddress((string) $order->contact_id, $customer);
         }
 
         return new FiscalSale(
@@ -246,6 +263,32 @@ class FiscalService
             name: $name,
             customer: $customer,
         );
+    }
+
+    /** Só os campos de endereço conhecidos, sem vazio. */
+    private function address(array $in): array
+    {
+        $out = [];
+        foreach (self::ADDRESS_FIELDS as $f) {
+            $v = trim((string) ($in[$f] ?? ''));
+            if ($v !== '') {
+                $out[$f] = $v;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Guarda o endereço no contato, para a próxima NF-e não ser digitada de novo. */
+    private function saveAddress(string $contactId, array $address): void
+    {
+        $contact = DB::table('contacts')->where('id', $contactId)->first(['metadata']);
+        if (! $contact) {
+            return;
+        }
+        $meta = json_decode((string) ($contact->metadata ?? ''), true) ?: [];
+        $meta['endereco'] = $address;
+        DB::table('contacts')->where('id', $contactId)->update(['metadata' => json_encode($meta, JSON_UNESCAPED_UNICODE)]);
     }
 
     /** Mantido para compatibilidade: o corpo da NFC-e no formato da Focus NFe. */
@@ -309,7 +352,7 @@ class FiscalService
      */
     public function retryPending(int $limit = 50, ?string $tenantId = null): array
     {
-        $rows = DB::table('service_orders')->whereIn('receipt_type', ['nfce', 'nfe'])
+        $rows = DB::table('service_orders')->whereIn('receipt_type', ['nfce', 'nfe', 'nfse'])
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
             ->where('status', '!=', 'cancelled')
             ->whereNotNull('fiscal_data')
@@ -327,7 +370,7 @@ class FiscalService
             try {
                 $result = in_array($fiscal['status'] ?? '', self::QUERY_ONLY, true)
                     ? $this->refresh((string) $row->id)
-                    : $this->issue((string) $row->id, $fiscal['documento'] ?? null, (string) ($fiscal['modelo'] ?? 'nfce'));
+                    : $this->issue((string) $row->id, $fiscal['documento'] ?? null, (string) ($fiscal['modelo'] ?? 'nfce'), (array) ($fiscal['destinatario'] ?? []));
                 $status = $result['status'] ?? '';
                 if ($status === 'autorizado') {
                     $out['autorizadas']++;
@@ -362,7 +405,7 @@ class FiscalService
     }
 
     /** Marca a nota como pendente de comunicação, sem travar a venda. */
-    private function pending(object $order, object $c, ?string $document, string $model, string $message): array
+    private function pending(object $order, object $c, ?string $document, string $model, string $message, array $destinatario = []): array
     {
         return $this->store($order, array_filter([
             'provider' => (string) $c->nfe_provider,
@@ -371,15 +414,17 @@ class FiscalService
             'ref' => $this->driver((string) $c->nfe_provider)->ref($order, $model),
             'status' => 'pendente_comunicacao',
             'mensagem' => $message,
-        ]), $document, true);
+        ]), $document, true, $destinatario);
     }
 
     /** Grava a nota na venda, somando ao que já estava lá. */
-    private function store(object $order, array $result, ?string $document, bool $countAttempt = false): array
+    private function store(object $order, array $result, ?string $document, bool $countAttempt = false, array $destinatario = []): array
     {
         $previous = $this->fiscal($order);
         $data = array_replace($previous, $result, array_filter([
             'documento' => $document ? FiscalCodes::digits($document) : ($previous['documento'] ?? null),
+            // Guardado para o reenvio automático repetir a nota com o mesmo destinatário.
+            'destinatario' => $destinatario ?: ($previous['destinatario'] ?? null),
             'atualizado_em' => now()->utc()->toIso8601String(),
             'tentativas' => $countAttempt ? (int) ($previous['tentativas'] ?? 0) + 1 : ($previous['tentativas'] ?? null),
         ], fn ($v) => $v !== null));

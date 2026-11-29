@@ -2,6 +2,27 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.25.0] - 2026-11-29
+
+### Adicionado
+- **NF-e modelo 55 pelo PDV**, nos dois provedores: Focus NFe (`/v2/nfe`) e Webmania (`modelo: nfe`). O
+  caixa escolhe o modelo da nota no painel fiscal da venda quando o provedor emite mais de um.
+- **NFS-e (nota de serviço)** pela Webmania, que é outra API dela (2.0, com Bearer): token próprio e
+  classe de imposto própria no cadastro. Sem o token, a NFS-e nem aparece como opção no PDV. A
+  discriminação do serviço é a lista dos itens da venda e o valor é o total.
+- **Destinatário da nota na tela**: nome, endereço, número, bairro, cidade, UF, CEP e inscrição estadual,
+  pedidos só nos modelos que exigem. O que falta é dito campo por campo, em português, antes de a nota ser
+  enviada, e o endereço digitado fica guardado no cadastro do cliente para a próxima nota.
+
+### Corrigido
+- O corpo da Webmania estava sem `operacao`, `natureza_operacao`, `pedido.presenca` e
+  `pedido.modalidade_frete`, que a API exige tanto na NFC-e quanto na NF-e.
+
+### Observação
+- NFS-e pela Focus NFe não entrou: a API dela é por município, com campos de cada prefeitura. Quem emite
+  serviço usa a Webmania. Lote de RPS, carta de correção e inutilização de numeração também não entraram,
+  porque nenhuma delas nasce do PDV.
+
 ## [12.24.0] - 2026-11-29
 
 ### Adicionado

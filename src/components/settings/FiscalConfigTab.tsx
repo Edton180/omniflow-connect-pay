@@ -36,6 +36,7 @@ export function FiscalConfigTab() {
     nfe_provider: "none", nfe_api_key: "", is_active: false,
     webmania_consumer_key: "", webmania_consumer_secret: "", webmania_access_token: "",
     webmania_access_token_secret: "", webmania_classe_imposto: "",
+    webmania_nfse_token: "", webmania_nfse_classe_imposto: "",
   });
 
   useEffect(() => {
@@ -56,6 +57,8 @@ export function FiscalConfigTab() {
         webmania_access_token: (config as any).webmania_access_token || "",
         webmania_access_token_secret: (config as any).webmania_access_token_secret || "",
         webmania_classe_imposto: (config as any).webmania_classe_imposto || "",
+        webmania_nfse_token: (config as any).webmania_nfse_token || "",
+        webmania_nfse_classe_imposto: (config as any).webmania_nfse_classe_imposto || "",
       });
     }
   }, [config]);
@@ -75,6 +78,8 @@ export function FiscalConfigTab() {
         webmania_access_token: form.webmania_access_token,
         webmania_access_token_secret: form.webmania_access_token_secret,
         webmania_classe_imposto: form.webmania_classe_imposto,
+        webmania_nfse_token: form.webmania_nfse_token,
+        webmania_nfse_classe_imposto: form.webmania_nfse_classe_imposto,
       };
       if (config) {
         const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
@@ -164,8 +169,8 @@ export function FiscalConfigTab() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{t("fiscal.nfeProviders.none")}</SelectItem>
-                  <SelectItem value="focus_nfe">Focus NFe (NFC-e)</SelectItem>
-                  <SelectItem value="webmania">Webmania (NFC-e e NF-e, com contingência offline)</SelectItem>
+                  <SelectItem value="focus_nfe">Focus NFe (NFC-e e NF-e)</SelectItem>
+                  <SelectItem value="webmania">Webmania (NFC-e, NF-e e NFS-e, com contingência offline)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -181,7 +186,7 @@ export function FiscalConfigTab() {
           {form.nfe_provider === "webmania" && (
             <div className="space-y-4 border-t pt-4">
               <p className="text-sm text-muted-foreground">
-                A Webmania emite NFC-e e NF-e e, quando a SEFAZ cai, emite a NFC-e em <strong>contingência offline</strong>:
+                A Webmania emite NFC-e, NF-e e NFS-e e, quando a SEFAZ cai, emite a NFC-e em <strong>contingência offline</strong>:
                 o DANFE sai na hora para entregar ao cliente e a nota é transmitida sozinha quando a SEFAZ voltar.
                 As quatro credenciais ficam no painel da Webmania, em API › Credenciais.
               </p>
@@ -194,6 +199,21 @@ export function FiscalConfigTab() {
                   <Label>Classe de imposto</Label>
                   <Input value={form.webmania_classe_imposto} onChange={(e) => setForm({ ...form, webmania_classe_imposto: e.target.value })} />
                   <p className="text-xs text-muted-foreground">O código da classe cadastrada no painel da Webmania: é ela que carrega CFOP, CST/CSOSN e alíquotas.</p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                A <strong>nota de serviço (NFS-e)</strong> é outra API da Webmania, com token próprio. Preencha abaixo só
+                se a loja também emite serviço. Sem isso, a NFS-e nem aparece no PDV.
+              </p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Access Token da API 2.0 (NFS-e)</Label>
+                  <Input type="password" value={form.webmania_nfse_token} onChange={(e) => setForm({ ...form, webmania_nfse_token: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Classe de imposto da NFS-e</Label>
+                  <Input value={form.webmania_nfse_classe_imposto} onChange={(e) => setForm({ ...form, webmania_nfse_classe_imposto: e.target.value })} />
+                  <p className="text-xs text-muted-foreground">Vazio usa a mesma classe da NFC-e.</p>
                 </div>
               </div>
             </div>

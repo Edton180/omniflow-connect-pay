@@ -581,5 +581,20 @@ O que a etapa T3 tinha deixado em aberto fecha aqui: a nota em contingência (ou
 Como configurar, as situações da nota, o aviso do provedor e o cancelamento estão em
 [docs/pdv/nota-fiscal.md](nota-fiscal.md).
 
-Fica para a T6b: **NF-e modelo 55** pela tela do PDV (precisa do destinatário com endereço completo na
-venda) e **NFS-e**, que na Webmania é outra API, com autenticação própria.
+---
+
+# Etapa T6b entregue: NF-e modelo 55 e NFS-e (12.25.0)
+
+O caixa escolhe o modelo da nota no painel fiscal da venda, quando o provedor emite mais de um:
+
+- **NF-e modelo 55** nos dois provedores: Focus NFe (`/v2/nfe`, campos planos de destinatário) e Webmania
+  (`modelo: nfe`, bloco `cliente`). O destinatário completo é pedido na tela e **guardado no cadastro do
+  cliente**, então a próxima nota já vem preenchida.
+- **NFS-e** pela Webmania, que é outra API dela (a 2.0, com Bearer e token próprio no cadastro). A
+  discriminação do serviço é a lista dos itens da venda e o valor é o total.
+- O que falta para a nota sair é dito campo por campo, em português, **antes** do envio. Nada é inventado
+  para a nota "passar".
+- Correção da T6a: o corpo da Webmania estava sem `operacao`, `natureza_operacao`, `pedido.presenca` e
+  `pedido.modalidade_frete`, que a API exige nos dois modelos.
+
+Detalhes em [docs/pdv/nota-fiscal.md](nota-fiscal.md).

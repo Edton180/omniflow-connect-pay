@@ -11,8 +11,8 @@ a tela, o relatório e o reenvio automático não sabem de quem é a nota.
 
 | Provedor | Emite | Contingência offline | Credenciais |
 | --- | --- | --- | --- |
-| **Focus NFe** | NFC-e (modelo 65) | Não | Token da API |
-| **Webmania** | NFC-e (modelo 65) e NF-e (modelo 55) | **Sim, automática** | Consumer Key, Consumer Secret, Access Token, Access Token Secret e a classe de imposto |
+| **Focus NFe** | NFC-e (modelo 65) e NF-e (modelo 55) | Não | Token da API |
+| **Webmania** | NFC-e (65), NF-e (55) e NFS-e | **Sim, automática** | Consumer Key, Consumer Secret, Access Token, Access Token Secret e a classe de imposto; a NFS-e tem token próprio |
 
 O certificado A1 fica sempre no painel do provedor, nunca neste sistema.
 
@@ -22,6 +22,10 @@ Um campo só: o token da empresa, do mesmo ambiente escolhido na tela
 (homologação ou produção). A emissão pode voltar já autorizada ou em
 processamento, e a consulta resolve o resto. Se a SEFAZ cair, a nota fica
 pendente e o sistema reenvia.
+
+A Focus NFe também emite NFS-e, mas por município, com campos próprios de cada
+prefeitura. Isso não entrou aqui: no OmniFlow a nota de serviço sai pela
+Webmania.
 
 ### Webmania
 
@@ -36,7 +40,33 @@ cliente na hora, e transmite sozinha depois (ela consulta a SEFAZ a cada minuto,
 por até 24 horas). Não existe campo para o sistema forçar esse modo, e isso é
 melhor: quem decide é o estado da SEFAZ.
 
-O botão **Testar** consulta o certificado da conta e mostra até quando ele vale.
+A **NFS-e é outra API da Webmania** (a 2.0, com Bearer), então ela tem campos
+próprios no cadastro: o *Access Token da API 2.0* e, se quiser, uma classe de
+imposto só do serviço (vazio usa a mesma da NFC-e). Sem esse token, a NFS-e nem
+aparece como opção no PDV.
+
+O botão **Testar** consulta o certificado da conta, mostra até quando ele vale e,
+quando há token de NFS-e, diz se o município da loja já está homologado para nota
+de serviço.
+
+## Qual nota emitir
+
+No painel fiscal da venda, quando o provedor emite mais de um documento, o caixa
+escolhe o modelo:
+
+| Modelo | Quando | O que o sistema pede |
+| --- | --- | --- |
+| **NFC-e** | Venda de mercadoria no balcão | Nada. CPF/CNPJ é opcional |
+| **NF-e** | Venda de mercadoria com destinatário identificado (empresa, entrega, outro estado) | CPF/CNPJ, nome ou razão social e endereço completo (rua, número, bairro, cidade, UF, CEP), mais a inscrição estadual quando o destinatário tiver |
+| **NFS-e** | Venda de serviço | Pessoa física: CPF e nome. Empresa: também o endereço completo |
+
+Quem falta é dito campo por campo na tela, em português, antes de a nota ser
+enviada: nada é inventado para a nota "passar".
+
+O endereço digitado fica guardado no cadastro do cliente da venda, então a nota
+seguinte para o mesmo cliente já vem preenchida. Na NFS-e, a discriminação do
+serviço é a lista dos itens da venda, uma linha por item, e o valor do serviço é
+o total da venda.
 
 ## Situações da nota
 
@@ -87,7 +117,10 @@ cancelamento continuam indo para o lugar certo.
 
 ## O que ainda não entrou
 
-- **NF-e modelo 55** pela tela do PDV (a Webmania já aceita, falta o cadastro do
-  destinatário com endereço completo na venda).
-- **NFS-e** (nota de serviço), que na Webmania é outra API, com autenticação
-  própria.
+- **NFS-e pela Focus NFe**: a API dela é por município, com campos de cada
+  prefeitura. Quem emite serviço usa a Webmania.
+- **Lote de RPS** na NFS-e: o sistema emite uma nota por venda, que é o caso do
+  PDV. A Webmania aceita até 50 por requisição, e isso só valeria para emissão em
+  massa fora do PDV.
+- **Carta de correção (CC-e)** e **inutilização de numeração**: nenhuma das duas
+  nasce do PDV; o caminho hoje é cancelar e emitir de novo, ou a devolução.
