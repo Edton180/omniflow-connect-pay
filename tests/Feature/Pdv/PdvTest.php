@@ -225,6 +225,136 @@ class PdvTest extends TestCase
         app(FiscalService::class)->issue($sale['id']);
     }
 
+    /** Config da Webmania com as quatro credenciais e a classe de imposto. */
+    private function webmania(): void
+    {
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12.345.678/0001-23',
+            'nfe_provider' => 'webmania', 'ambiente' => 'homologacao', 'is_active' => true,
+            'webmania_consumer_key' => 'ck', 'webmania_consumer_secret' => 'cs', 'webmania_access_token' => 'at',
+            'webmania_access_token_secret' => 'ats', 'webmania_classe_imposto' => 'CLASSE1']);
+    }
+
+    public function test_nfce_pela_webmania(): void
+    {
+        $this->webmania();
+        Http::fake(['webmania.com.br/api/1/nfe/emissao/' => Http::response([
+            'uuid' => 'uuid-1', 'status' => 'aprovado', 'chave' => '3525000000000000000000000000000000000001',
+            'nfe' => 12, 'serie' => 1, 'danfe' => 'https://webmania.com.br/danfe/uuid-1.pdf', 'xml' => 'https://webmania.com.br/xml/uuid-1.xml',
+        ])]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 30], ['method' => 'pix_manual', 'amount' => 10]], 3, 5);
+
+        $f = app(FiscalService::class)->issue($sale['id'], '123.456.789-09');
+        $this->assertSame('autorizado', $f['status']);
+        $this->assertSame('webmania', $f['provider']);
+        $this->assertSame('uuid-1', $f['uuid']);
+        $this->assertSame('12', $f['numero']);
+        $this->assertSame('https://webmania.com.br/danfe/uuid-1.pdf', $f['danfe_url']);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+
+            return $r->hasHeader('X-Consumer-Key', 'ck') && $r->hasHeader('X-Access-Token-Secret', 'ats')
+                && $b['modelo'] === 'nfce' && $b['ambiente'] === 2
+                && $b['produtos'][0]['ncm'] === '61091000' && $b['produtos'][0]['classe_imposto'] === 'CLASSE1'
+                && $b['pedido']['forma_pagamento'] === ['01', '17']
+                && $b['pedido']['valor_pagamento'] === ['30.00', '10.00']
+                && ! isset($b['pedido']['bandeira']) // nenhum pagamento em cartão: o bloco não vai
+                && $b['cliente']['cpf'] === '12345678909'
+                && str_contains((string) $b['url_notificacao'], '/api/webhooks/fiscal/'.$this->tenant.'/');
+        });
+
+        // nota autorizada não é reenviada
+        app(FiscalService::class)->issue($sale['id']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_contingencia_offline_da_webmania_entrega_o_danfe_e_nao_reemite(): void
+    {
+        $this->webmania();
+        $sefazNoAr = false;
+        Http::fake([
+            'webmania.com.br/api/1/nfe/emissao/' => Http::response([
+                'uuid' => 'uuid-2', 'status' => 'contingencia', 'chave' => '3525000000000000000000000000000000000002',
+                'nfe' => 13, 'serie' => 1, 'danfe' => 'https://webmania.com.br/danfe/uuid-2.pdf',
+            ]),
+            'webmania.com.br/api/1/nfe/consulta/*' => function () use (&$sefazNoAr) {
+                return Http::response([['uuid' => 'uuid-2', 'status' => $sefazNoAr ? 'aprovado' : 'contingencia',
+                    'chave' => '3525000000000000000000000000000000000002', 'nfe' => 13, 'serie' => 1,
+                    'danfe' => 'https://webmania.com.br/danfe/uuid-2.pdf']]);
+            },
+        ]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        // SEFAZ fora do ar: a Webmania emite offline e já devolve o DANFE para entregar ao cliente
+        $f = app(FiscalService::class)->issue($sale['id']);
+        $this->assertSame('contingencia', $f['status']);
+        $this->assertTrue($f['contingencia']);
+        $this->assertSame('https://webmania.com.br/danfe/uuid-2.pdf', $f['danfe_url']);
+        $this->assertStringContainsString('DANFE', (string) $f['mensagem']);
+
+        // emitir de novo na contingência consultaria, nunca reemitiria: a nota sairia duplicada
+        app(FiscalService::class)->issue($sale['id']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/1/nfe/consulta/'));
+
+        // o reenvio automático também só consulta, e autoriza quando a SEFAZ volta
+        $this->assertSame(['tentadas' => 1, 'autorizadas' => 0, 'pendentes' => 1, 'erros' => 0], app(FiscalService::class)->retryPending());
+        $sefazNoAr = true;
+        $this->assertSame(1, app(FiscalService::class)->retryPending()['autorizadas']);
+        $fiscal = json_decode((string) DB::table('service_orders')->where('id', $sale['id'])->value('fiscal_data'), true);
+        $this->assertSame('autorizado', $fiscal['status']);
+        $this->assertFalse($fiscal['contingencia']);
+    }
+
+    public function test_webmania_recusada_vira_erro_mesmo_com_http_200(): void
+    {
+        $this->webmania();
+        // A Webmania devolve 200 com "error" em parte das validações.
+        Http::fake(['webmania.com.br/*' => Http::response(['error' => 'Classe de imposto não encontrada'])]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        $f = app(FiscalService::class)->issue($sale['id']);
+        $this->assertSame('erro', $f['status']);
+        $this->assertSame('Classe de imposto não encontrada', $f['mensagem']);
+    }
+
+    public function test_aviso_do_provedor_consulta_a_nota_de_novo_antes_de_gravar(): void
+    {
+        $this->webmania();
+        Http::fake([
+            'webmania.com.br/api/1/nfe/emissao/' => Http::response(['uuid' => 'uuid-3', 'status' => 'processamento']),
+            'webmania.com.br/api/1/nfe/consulta/*' => Http::response([['uuid' => 'uuid-3', 'status' => 'aprovado',
+                'chave' => '3525000000000000000000000000000000000003', 'nfe' => 14, 'serie' => 1]]),
+        ]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+        $this->assertSame('processando_autorizacao', app(FiscalService::class)->issue($sale['id'])['status']);
+
+        // segredo errado não move nada
+        try {
+            app(FiscalService::class)->webhook($this->tenant, str_repeat('0', 32), ['uuid' => 'uuid-3']);
+            $this->fail('aviso com segredo errado deveria falhar');
+        } catch (InvalidArgumentException) {
+        }
+
+        $r = app(FiscalService::class)->webhook($this->tenant, FiscalService::webhookSecret($this->tenant), ['uuid' => 'uuid-3']);
+        $this->assertSame(['ok' => true, 'status' => 'autorizado'], $r);
+        $fiscal = json_decode((string) DB::table('service_orders')->where('id', $sale['id'])->value('fiscal_data'), true);
+        $this->assertSame('autorizado', $fiscal['status']);
+        $this->assertSame('3525000000000000000000000000000000000003', $fiscal['chave']);
+
+        // aviso de nota que não é desta empresa não derruba nada
+        $this->assertFalse(app(FiscalService::class)->webhook($this->tenant, FiscalService::webhookSecret($this->tenant), ['uuid' => 'uuid-X'])['ok']);
+    }
+
+    public function test_a_tela_lista_os_provedores_e_quem_tem_contingencia_offline(): void
+    {
+        $p = collect(app(FiscalService::class)->providers())->keyBy('provider');
+        $this->assertSame(['focus_nfe', 'webmania'], $p->keys()->all());
+        $this->assertFalse($p['focus_nfe']['offline_contingency']);
+        $this->assertTrue($p['webmania']['offline_contingency']);
+        $this->assertSame(['nfce', 'nfe'], $p['webmania']['models']);
+        $this->assertNotEmpty($p['webmania']['fields']);
+    }
+
     public function test_eventos_vao_para_n8n_e_webhooks_de_saida(): void
     {
         Http::fake(['*' => Http::response(['ok' => true])]);

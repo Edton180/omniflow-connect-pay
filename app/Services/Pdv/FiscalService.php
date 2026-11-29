@@ -8,38 +8,44 @@ declare(strict_types=1);
 
 namespace App\Services\Pdv;
 
+use App\Services\Fiscal\FiscalCodes;
+use App\Services\Fiscal\FiscalDriver;
+use App\Services\Fiscal\FiscalSale;
+use App\Services\Fiscal\FocusNfeDriver;
+use App\Services\Fiscal\WebmaniaDriver;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 
 /**
- * Cupom fiscal eletrônico (NFC-e, modelo 65) da venda do PDV pela API da Focus NFe.
- * O certificado digital A1 e o CSC ficam cadastrados no painel da Focus NFe; aqui vão o
- * token da API (Configurações › Fiscal) e o ambiente (homologação ou produção).
- * A emissão é síncrona: a resposta já diz se a SEFAZ autorizou ou rejeitou.
+ * Nota fiscal da venda do PDV. O provedor é escolhido em Configurações › Fiscal e
+ * cada um tem o seu driver em app/Services/Fiscal; daqui para fora o formato da
+ * nota é sempre o mesmo, inclusive na tela e no relatório.
+ *
+ * Três regras valem para qualquer provedor:
+ * 1. A venda nunca trava por causa da nota. Se a comunicação cair, a nota fica
+ *    pendente e o fiscal:retry reenvia sozinho.
+ * 2. Nota autorizada nunca é reenviada.
+ * 3. Nota em processamento ou em contingência é **consultada**, nunca reemitida:
+ *    reemitir duplicaria a nota.
+ *
+ * Ver docs/pdv/tef.md e docs/pdv/nota-fiscal.md.
  */
 class FiscalService
 {
-    public const PROVIDERS = ['focus_nfe'];
-
-    /** Bandeira do cartão → código tBand da NFC-e. 99 é "outros". */
-    private const TBAND = [
-        'visa' => '01', 'mastercard' => '02', 'master' => '02', 'amex' => '03', 'american express' => '03',
-        'sorocred' => '04', 'diners' => '05', 'diners club' => '05', 'elo' => '06', 'hipercard' => '07',
-        'hiper' => '07', 'aura' => '08', 'cabal' => '09',
+    /** @var array<string, class-string<FiscalDriver>> */
+    public const DRIVERS = [
+        'focus_nfe' => FocusNfeDriver::class,
+        'webmania' => WebmaniaDriver::class,
     ];
 
-    /** Situações em que a nota ainda pode ser reenviada (contingência). */
-    public const RETRY_STATUSES = ['pendente_comunicacao', 'processando_autorizacao'];
+    public const PROVIDERS = ['focus_nfe', 'webmania'];
 
-    /** Forma de pagamento do PDV → código tPag da NFC-e. */
-    private const TPAG = [
-        'cash' => '01', 'credit_card' => '03', 'credit_installments' => '03', 'debit_card' => '04',
-        'internal_credit' => '05', 'carne' => '05', 'boleto' => '15', 'pix_gateway' => '17', 'pix_manual' => '17',
-        'transfer' => '18',
-    ];
+    /** Situações em que a nota ainda pode andar sozinha (contingência e reenvio). */
+    public const RETRY_STATUSES = ['pendente_comunicacao', 'processando_autorizacao', 'contingencia'];
+
+    /** Situações que são consultadas, nunca reemitidas. */
+    public const QUERY_ONLY = ['processando_autorizacao', 'contingencia', 'processando_cancelamento'];
 
     public function config(string $tenantId): object
     {
@@ -47,8 +53,8 @@ class FiscalService
         if (! $c || ! $c->is_active) {
             throw new InvalidArgumentException('Ative a emissão fiscal em Configurações › Fiscal.');
         }
-        if (! in_array($c->nfe_provider, self::PROVIDERS, true) || ! $c->nfe_api_key) {
-            throw new InvalidArgumentException('Escolha o provedor Focus NFe e informe o token da API em Configurações › Fiscal.');
+        if (! in_array($c->nfe_provider, self::PROVIDERS, true)) {
+            throw new InvalidArgumentException('Escolha o provedor da nota fiscal em Configurações › Fiscal.');
         }
         if (! $c->cnpj) {
             throw new InvalidArgumentException('Informe o CNPJ da empresa em Configurações › Fiscal.');
@@ -57,84 +63,102 @@ class FiscalService
         return $c;
     }
 
-    private function base(object $c): string
+    public function driver(string $provider): FiscalDriver
     {
-        return $c->ambiente === 'producao' ? 'https://api.focusnfe.com.br' : 'https://homologacao.focusnfe.com.br';
-    }
-
-    private function http(object $c)
-    {
-        return Http::withBasicAuth((string) $c->nfe_api_key, '')->acceptJson()->timeout(60);
-    }
-
-    /** Referência única da nota na Focus NFe (uma por venda). */
-    private function ref(object $order): string
-    {
-        return 'of-'.$order->id;
-    }
-
-    /** Emite a NFC-e da venda. CPF/CNPJ do consumidor é opcional. */
-    public function issue(string $orderId, ?string $document = null): array
-    {
-        $order = DB::table('service_orders')->where('id', $orderId)->first();
-        if (! $order) {
-            throw new InvalidArgumentException('Venda não encontrada.');
+        $class = self::DRIVERS[$provider] ?? null;
+        if (! $class) {
+            throw new InvalidArgumentException('Provedor de nota fiscal desconhecido: '.$provider.'.');
         }
+
+        return app($class);
+    }
+
+    /** Provedores para a tela, com o que cada um faz. */
+    public function providers(): array
+    {
+        $out = [];
+        foreach (self::DRIVERS as $key => $class) {
+            $d = app($class);
+            $out[] = [
+                'provider' => $key,
+                'name' => $d->label,
+                'models' => $d->models,
+                'fields' => $d->fields,
+                'offline_contingency' => $d->offlineContingency,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Emite a nota da venda. CPF/CNPJ do consumidor é opcional na NFC-e. */
+    public function issue(string $orderId, ?string $document = null, string $model = 'nfce'): array
+    {
+        $order = $this->order($orderId);
         if ($order->status === 'cancelled') {
             throw new InvalidArgumentException('Venda cancelada não pode ter nota emitida.');
         }
-        $current = json_decode((string) $order->fiscal_data, true) ?: [];
+        $current = $this->fiscal($order);
         if (($current['status'] ?? null) === 'autorizado') {
             return $current;
         }
-        $c = $this->config($order->tenant_id);
-        $body = $this->payload($order, $c, $document);
+        if (in_array($current['status'] ?? '', self::QUERY_ONLY, true)) {
+            // Já está no provedor: consultar, nunca emitir de novo.
+            return $this->refresh($orderId);
+        }
+        $c = $this->config((string) $order->tenant_id);
+        $driver = $this->driver((string) $c->nfe_provider);
+        $sale = $this->sale($order, $c, $document);
         try {
-            $res = $this->http($c)->post($this->base($c).'/v2/nfce?ref='.urlencode($this->ref($order)), $body);
-        } catch (ConnectionException $e) {
-            // Contingência: a venda já está fechada e não pode travar porque a SEFAZ (ou a
-            // internet) caiu. A nota fica pendente e o fiscal:retry reenvia sozinho.
-            return $this->pending($order, $c, $document, 'Sem comunicação com a SEFAZ. A nota fica pendente e o sistema tenta de novo sozinho.');
+            $result = $driver->issue($sale, $model);
+        } catch (ConnectionException) {
+            // A venda já está fechada e não pode esperar a SEFAZ nem a internet.
+            return $this->pending($order, $c, $document, $model, 'Sem comunicação com o provedor da nota. Ela fica pendente e o sistema tenta de novo sozinho.');
         }
 
-        return $this->store($order, $c, $res, $document);
+        return $this->store($order, $result, $document);
     }
 
-    /** Consulta a nota na Focus NFe e atualiza a venda. */
+    /** Consulta a nota no provedor e atualiza a venda. */
     public function refresh(string $orderId): array
     {
-        $order = DB::table('service_orders')->where('id', $orderId)->first();
-        if (! $order) {
-            throw new InvalidArgumentException('Venda não encontrada.');
-        }
-        $c = $this->config($order->tenant_id);
+        $order = $this->order($orderId);
+        $c = $this->config((string) $order->tenant_id);
+        $fiscal = $this->fiscal($order);
         try {
-            $res = $this->http($c)->get($this->base($c).'/v2/nfce/'.urlencode($this->ref($order)));
+            $result = $this->driver((string) $c->nfe_provider)->refresh($order, $c, $fiscal);
         } catch (ConnectionException) {
-            return $this->pending($order, $c, null, 'Sem comunicação com a SEFAZ. A consulta será repetida sozinha.');
+            return $this->pending($order, $c, null, (string) ($fiscal['modelo'] ?? 'nfce'), 'Sem comunicação com o provedor da nota. A consulta será repetida sozinha.');
         }
 
-        return $this->store($order, $c, $res, null);
+        return $this->store($order, $result, null);
     }
 
-    /** Cancela a NFC-e autorizada (a SEFAZ aceita até 30 minutos após a emissão). */
+    /** Cancela a nota autorizada. O prazo é da SEFAZ, não do sistema. */
     public function cancel(string $orderId, string $reason): array
     {
-        $order = DB::table('service_orders')->where('id', $orderId)->first();
-        if (! $order) {
-            throw new InvalidArgumentException('Venda não encontrada.');
-        }
+        $order = $this->order($orderId);
         $reason = trim($reason);
         if (mb_strlen($reason) < 15 || mb_strlen($reason) > 255) {
             throw new InvalidArgumentException('A justificativa do cancelamento precisa ter entre 15 e 255 caracteres.');
         }
-        $c = $this->config($order->tenant_id);
-        $res = $this->http($c)->send('DELETE', $this->base($c).'/v2/nfce/'.urlencode($this->ref($order)), ['json' => ['justificativa' => $reason]]);
+        $c = $this->config((string) $order->tenant_id);
+        $result = $this->driver((string) $c->nfe_provider)->cancel($order, $c, $this->fiscal($order), $reason);
 
-        return $this->store($order, $c, $res, null);
+        return $this->store($order, $result, null);
     }
 
-    public function payload(object $order, object $c, ?string $document): array
+    public function test(string $tenantId): array
+    {
+        $c = $this->config($tenantId);
+
+        return $this->driver((string) $c->nfe_provider)->test($c);
+    }
+
+    // ------------------------------------------------------------------ venda
+
+    /** Monta a venda no formato que os drivers entendem (itens, desconto rateado, pagamentos). */
+    public function sale(object $order, object $config, ?string $document): FiscalSale
     {
         $items = DB::table('service_order_items as i')
             ->leftJoin('products as p', 'p.id', '=', 'i.product_id')
@@ -147,7 +171,7 @@ class FiscalService
         $gross = (float) $items->sum(fn ($i) => round((float) $i->quantity * (float) $i->unit_price - (float) ($i->discount ?? 0), 2));
         $discount = (float) $order->discount_value;
         $left = round($discount, 2);
-        $out = [];
+        $rows = [];
         foreach ($items->values() as $n => $i) {
             $value = round((float) $i->quantity * (float) $i->unit_price, 2);
             $itemDiscount = round((float) ($i->discount ?? 0), 2);
@@ -156,117 +180,136 @@ class FiscalService
             $share = $n === $items->count() - 1 ? $left : ($gross > 0 ? round($discount * $net / $gross, 2) : 0);
             $left = round($left - $share, 2);
             $share = round($share + $itemDiscount, 2);
-            $ncm = preg_replace('/\D/', '', (string) $i->ncm);
+            $ncm = FiscalCodes::digits((string) $i->ncm);
             if (strlen($ncm) !== 8) {
                 throw new InvalidArgumentException('O item "'.$i->description.'" está sem NCM (8 dígitos). Preencha no cadastro do produto.');
             }
-            $gtin = preg_replace('/\D/', '', (string) ($i->gtin ?: $i->barcode));
-            $row = [
-                'numero_item' => (string) ($n + 1),
-                'codigo_produto' => (string) ($i->sku ?: $i->internal_code ?: substr((string) ($i->product_id ?: $i->id), 0, 20)),
+            $gtin = FiscalCodes::digits((string) ($i->gtin ?: $i->barcode));
+            $rows[] = [
+                'numero' => $n + 1,
+                'codigo' => (string) ($i->sku ?: $i->internal_code ?: substr((string) ($i->product_id ?: $i->id), 0, 20)),
                 'descricao' => mb_substr((string) $i->description, 0, 120),
-                'codigo_ncm' => $ncm,
-                'cfop' => preg_replace('/\D/', '', (string) ($i->cfop ?: '5102')),
-                'unidade_comercial' => 'UN',
-                'quantidade_comercial' => (float) $i->quantity,
-                'valor_unitario_comercial' => (float) $i->unit_price,
-                'unidade_tributavel' => 'UN',
-                'quantidade_tributavel' => (float) $i->quantity,
-                'valor_unitario_tributavel' => (float) $i->unit_price,
+                'ncm' => $ncm,
+                'cfop' => FiscalCodes::digits((string) ($i->cfop ?: '5102')),
+                'cest' => null,
+                'unidade' => 'UN',
+                'quantidade' => (float) $i->quantity,
+                'valor_unitario' => (float) $i->unit_price,
                 'valor_bruto' => $value,
-                'icms_origem' => preg_match('/^[0-8]$/', (string) $i->origin) ? (string) $i->origin : (in_array($i->origin, ['imported', 'foreign'], true) ? '1' : '0'),
-                'icms_situacao_tributaria' => (string) ($i->cst ?: '102'),
+                'desconto' => $share > 0 ? $share : 0.0,
+                'origem' => preg_match('/^[0-8]$/', (string) $i->origin) ? (string) $i->origin : (in_array($i->origin, ['imported', 'foreign'], true) ? '1' : '0'),
+                'cst' => (string) ($i->cst ?: '102'),
+                'gtin' => in_array(strlen($gtin), [8, 12, 13, 14], true) ? $gtin : null,
             ];
-            if (in_array(strlen($gtin), [8, 12, 13, 14], true)) {
-                $row['codigo_barras_comercial'] = $gtin;
-                $row['codigo_barras_tributavel'] = $gtin;
-            }
-            if ($share > 0) {
-                $row['valor_desconto'] = $share;
-            }
-            $out[] = $row;
         }
 
-        $pays = [];
+        $payments = [];
         foreach (json_decode((string) $order->payment_details, true) ?: [] as $p) {
-            $pay = ['forma_pagamento' => self::TPAG[$p['method'] ?? ''] ?? '99', 'valor_pagamento' => (float) ($p['received'] ?? $p['amount'] ?? 0)];
-            // Cartão: a SEFAZ espera a bandeira, o número de autorização e se a cobrança
-            // foi integrada à maquininha (TEF). Ver docs/pdv/tef.md.
-            if (in_array($p['method'] ?? '', PdvService::CARD_METHODS, true)) {
-                $pay['tipo_integracao'] = ! empty($p['tef_transaction_id']) ? '1' : '2';
-                if (! empty($p['tef_brand'])) {
-                    $pay['bandeira_operadora'] = self::TBAND[mb_strtolower(trim((string) $p['tef_brand']))] ?? '99';
-                }
-                if (! empty($p['tef_authorization'])) {
-                    $pay['numero_autorizacao'] = mb_substr((string) $p['tef_authorization'], 0, 20);
-                }
-                $acquirerCnpj = preg_replace('/\D/', '', (string) ($p['tef_acquirer_cnpj'] ?? ''));
-                if (strlen($acquirerCnpj) === 14) {
-                    $pay['cnpj_credenciadora'] = $acquirerCnpj;
-                }
-            }
-            $pays[] = $pay;
+            $tpag = FiscalCodes::tpag($p['method'] ?? null);
+            $card = in_array($p['method'] ?? '', PdvService::CARD_METHODS, true);
+            $cnpj = FiscalCodes::digits((string) ($p['tef_acquirer_cnpj'] ?? ''));
+            $payments[] = [
+                'tpag' => $tpag,
+                'valor' => (float) ($p['received'] ?? $p['amount'] ?? 0),
+                'integrado' => $card && ! empty($p['tef_transaction_id']),
+                'bandeira' => $card ? FiscalCodes::tband($p['tef_brand'] ?? null) : null,
+                'autorizacao' => ! empty($p['tef_authorization']) ? (string) $p['tef_authorization'] : null,
+                'credenciadora' => strlen($cnpj) === 14 ? $cnpj : null,
+                'terminal' => ! empty($p['tef_terminal_serial']) ? (string) $p['tef_terminal_serial'] : null,
+                'descricao' => $tpag === '99' ? mb_substr((string) ($p['method'] ?? 'Outros'), 0, 60) : null,
+            ];
         }
-        if (! $pays) {
-            $pays[] = ['forma_pagamento' => '01', 'valor_pagamento' => (float) $order->total_value];
+        if (! $payments) {
+            $payments[] = ['tpag' => '01', 'valor' => (float) $order->total_value, 'integrado' => false,
+                'bandeira' => null, 'autorizacao' => null, 'credenciadora' => null, 'terminal' => null, 'descricao' => null];
         }
 
-        $body = [
-            'cnpj_emitente' => preg_replace('/\D/', '', (string) $c->cnpj),
-            'data_emissao' => now()->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i:sP'),
-            'natureza_operacao' => 'VENDA AO CONSUMIDOR',
-            'presenca_comprador' => '1',
-            'modalidade_frete' => '9',
-            'local_destino' => '1',
-            'indicador_inscricao_estadual_destinatario' => '9',
-            'items' => $out,
-            'formas_pagamento' => $pays,
-        ];
-        $doc = preg_replace('/\D/', '', (string) $document);
-        if (strlen($doc) === 11) {
-            $body['cpf_destinatario'] = $doc;
-        } elseif (strlen($doc) === 14) {
-            $body['cnpj_destinatario'] = $doc;
-        }
-        if ($order->contact_id && (isset($body['cpf_destinatario']) || isset($body['cnpj_destinatario']))) {
-            $name = DB::table('contacts')->where('id', $order->contact_id)->value('name');
-            if ($name) {
-                $body['nome_destinatario'] = mb_substr($name, 0, 60);
-            }
+        $doc = FiscalCodes::digits((string) $document);
+        $doc = in_array(strlen($doc), [11, 14], true) ? $doc : null;
+        $name = null;
+        $customer = [];
+        if ($doc && $order->contact_id) {
+            $contact = DB::table('contacts')->where('id', $order->contact_id)->first(['name', 'metadata']);
+            $name = $contact?->name;
+            $meta = json_decode((string) ($contact->metadata ?? ''), true) ?: [];
+            $customer = is_array($meta['endereco'] ?? null) ? $meta['endereco'] : [];
         }
 
-        return $body;
+        return new FiscalSale(
+            order: $order,
+            config: $config,
+            items: $rows,
+            payments: $payments,
+            total: (float) $order->total_value,
+            discount: $discount,
+            document: $doc,
+            name: $name,
+            customer: $customer,
+        );
     }
 
-    /** Marca a nota como pendente de comunicação, sem travar a venda. */
-    private function pending(object $order, object $c, ?string $document, string $message): array
+    /** Mantido para compatibilidade: o corpo da NFC-e no formato da Focus NFe. */
+    public function payload(object $order, object $c, ?string $document): array
     {
-        $previous = json_decode((string) $order->fiscal_data, true) ?: [];
-        $data = array_replace($previous, array_filter([
-            'provider' => 'focus_nfe',
-            'ambiente' => $c->ambiente,
-            'ref' => $this->ref($order),
-            'status' => 'pendente_comunicacao',
-            'mensagem' => $message,
-            'tentativas' => (int) ($previous['tentativas'] ?? 0) + 1,
-            'documento' => $document ? preg_replace('/\D/', '', $document) : ($previous['documento'] ?? null),
-            'atualizado_em' => now()->utc()->toIso8601String(),
-        ], fn ($v) => $v !== null));
-        DB::table('service_orders')->where('id', $order->id)->update([
-            'fiscal_data' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'receipt_type' => 'nfce',
-        ]);
+        return app(FocusNfeDriver::class)->payload($this->sale($order, $c, $document));
+    }
 
-        return $data;
+    // --------------------------------------------------------------- webhook
+
+    /** Endereço que o provedor chama quando a nota muda de situação. */
+    public static function webhookUrl(string $tenantId): string
+    {
+        return rtrim((string) config('app.url'), '/').'/api/webhooks/fiscal/'.$tenantId.'/'.self::webhookSecret($tenantId);
+    }
+
+    public static function webhookSecret(string $tenantId): string
+    {
+        return substr(hash_hmac('sha256', 'fiscal-webhook:'.$tenantId, (string) config('app.key')), 0, 32);
     }
 
     /**
-     * Reenvia as notas pendentes (comando fiscal:retry). A nota que já foi enviada é
-     * consultada, e a que não saiu é emitida de novo. Devolve o que aconteceu.
+     * Aviso do provedor. Como em todo webhook do sistema, ele só diz QUAL nota
+     * mudou: a situação é consultada de novo na API antes de ser gravada.
+     */
+    public function webhook(string $tenantId, string $secret, array $data): array
+    {
+        if (! hash_equals(self::webhookSecret($tenantId), $secret)) {
+            throw new InvalidArgumentException('Aviso inválido.');
+        }
+        $keys = array_filter([
+            (string) ($data['uuid'] ?? ''),
+            (string) ($data['chave'] ?? ''),
+            (string) ($data['ID'] ?? $data['id'] ?? ''),
+        ]);
+        if (! $keys) {
+            return ['ok' => false, 'message' => 'Aviso sem identificação da nota.'];
+        }
+        $order = null;
+        foreach ($keys as $key) {
+            $order = DB::table('service_orders')->where('tenant_id', $tenantId)
+                ->where(fn ($q) => $q->where('id', $key)->orWhere('fiscal_data', 'like', '%'.$key.'%'))
+                ->first(['id']);
+            if ($order) {
+                break;
+            }
+        }
+        if (! $order) {
+            return ['ok' => false, 'message' => 'Nota não encontrada nesta empresa.'];
+        }
+        $fiscal = $this->refresh((string) $order->id);
+
+        return ['ok' => true, 'status' => $fiscal['status'] ?? null];
+    }
+
+    // ----------------------------------------------------------------- apoio
+
+    /**
+     * Reenvia ou consulta as notas que ficaram para trás (comando fiscal:retry).
+     * A que já está no provedor é consultada; a que não saiu é emitida de novo.
      */
     public function retryPending(int $limit = 50, ?string $tenantId = null): array
     {
-        $rows = DB::table('service_orders')->where('receipt_type', 'nfce')
+        $rows = DB::table('service_orders')->whereIn('receipt_type', ['nfce', 'nfe'])
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
             ->where('status', '!=', 'cancelled')
             ->whereNotNull('fiscal_data')
@@ -282,9 +325,9 @@ class FiscalService
             }
             $out['tentadas']++;
             try {
-                $result = ($fiscal['status'] ?? '') === 'processando_autorizacao'
+                $result = in_array($fiscal['status'] ?? '', self::QUERY_ONLY, true)
                     ? $this->refresh((string) $row->id)
-                    : $this->issue((string) $row->id, $fiscal['documento'] ?? null);
+                    : $this->issue((string) $row->id, $fiscal['documento'] ?? null, (string) ($fiscal['modelo'] ?? 'nfce'));
                 $status = $result['status'] ?? '';
                 if ($status === 'autorizado') {
                     $out['autorizadas']++;
@@ -303,33 +346,46 @@ class FiscalService
         return $out;
     }
 
-    private function store(object $order, object $c, Response $res, ?string $document): array
+    private function order(string $orderId): object
     {
-        $j = $res->json() ?: [];
-        $host = $this->base($c);
-        $data = array_filter([
-            'provider' => 'focus_nfe',
+        $order = DB::table('service_orders')->where('id', $orderId)->first();
+        if (! $order) {
+            throw new InvalidArgumentException('Venda não encontrada.');
+        }
+
+        return $order;
+    }
+
+    private function fiscal(object $order): array
+    {
+        return json_decode((string) $order->fiscal_data, true) ?: [];
+    }
+
+    /** Marca a nota como pendente de comunicação, sem travar a venda. */
+    private function pending(object $order, object $c, ?string $document, string $model, string $message): array
+    {
+        return $this->store($order, array_filter([
+            'provider' => (string) $c->nfe_provider,
+            'modelo' => $model,
             'ambiente' => $c->ambiente,
-            'ref' => $this->ref($order),
-            'status' => $j['status'] ?? ($res->successful() ? 'processando_autorizacao' : 'erro'),
-            'status_sefaz' => $j['status_sefaz'] ?? null,
-            'mensagem' => $j['mensagem_sefaz'] ?? $j['mensagem'] ?? (! $res->successful() ? 'HTTP '.$res->status() : null),
-            'erros' => $j['erros'] ?? null,
-            'chave' => $j['chave_nfe'] ?? null,
-            'numero' => $j['numero'] ?? null,
-            'serie' => $j['serie'] ?? null,
-            'danfe_url' => ! empty($j['caminho_danfe']) ? $host.$j['caminho_danfe'] : null,
-            'xml_url' => ! empty($j['caminho_xml_nota_fiscal']) ? $host.$j['caminho_xml_nota_fiscal'] : null,
-            'qrcode_url' => $j['qrcode_url'] ?? null,
-            'consulta_url' => $j['url_consulta_nf'] ?? null,
-            'documento' => $document ? preg_replace('/\D/', '', $document) : null,
+            'ref' => $this->driver((string) $c->nfe_provider)->ref($order, $model),
+            'status' => 'pendente_comunicacao',
+            'mensagem' => $message,
+        ]), $document, true);
+    }
+
+    /** Grava a nota na venda, somando ao que já estava lá. */
+    private function store(object $order, array $result, ?string $document, bool $countAttempt = false): array
+    {
+        $previous = $this->fiscal($order);
+        $data = array_replace($previous, $result, array_filter([
+            'documento' => $document ? FiscalCodes::digits($document) : ($previous['documento'] ?? null),
             'atualizado_em' => now()->utc()->toIso8601String(),
-        ], fn ($v) => $v !== null);
-        $previous = json_decode((string) $order->fiscal_data, true) ?: [];
-        $data = array_replace($previous, $data);
+            'tentativas' => $countAttempt ? (int) ($previous['tentativas'] ?? 0) + 1 : ($previous['tentativas'] ?? null),
+        ], fn ($v) => $v !== null));
         DB::table('service_orders')->where('id', $order->id)->update([
             'fiscal_data' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'receipt_type' => 'nfce',
+            'receipt_type' => (string) ($data['modelo'] ?? 'nfce'),
         ]);
 
         return $data;

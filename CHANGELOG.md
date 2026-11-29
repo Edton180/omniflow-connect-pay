@@ -2,6 +2,30 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.24.0] - 2026-11-29
+
+### Adicionado
+- **Provedor de nota fiscal pluggável**: a nota do PDV passou a sair por um driver
+  (`app/Services/Fiscal`), com a situação normalizada pelo sistema. A tela, o relatório e o reenvio
+  automático não dependem mais de um provedor específico.
+- **Webmania como segundo provedor**, com NFC-e (modelo 65) e NF-e (modelo 55), as quatro credenciais da
+  API e a classe de imposto do painel dela.
+- **Contingência offline de verdade na NFC-e**: com a SEFAZ fora do ar, a Webmania emite a nota offline e
+  devolve o DANFE na mesma resposta, para o caixa entregar ao cliente na hora; ela transmite à SEFAZ
+  sozinha quando a SEFAZ volta. Nota em contingência (ou em processamento) é **consultada, nunca
+  reemitida**, para a mesma venda não gerar duas notas.
+- **Aviso do provedor** em `GET|POST /api/webhooks/fiscal/{empresa}/{segredo}`: o aviso só diz qual nota
+  mudou e a situação é consultada de novo na API antes de ser gravada.
+- Documentação nova: [docs/pdv/nota-fiscal.md](docs/pdv/nota-fiscal.md).
+
+### Alterado
+- O painel fiscal da venda mostra o nome do documento conforme o modelo (NFC-e, NF-e ou NFS-e) e tem a
+  situação "Contingência offline", com o DANFE para imprimir e o botão Consultar.
+
+### Observação
+- NF-e pela tela do PDV e NFS-e ainda não entraram: a NF-e precisa do cadastro do destinatário com
+  endereço na venda e a NFS-e é outra API no provedor.
+
 ## [12.23.0] - 2026-11-29
 
 ### Adicionado
