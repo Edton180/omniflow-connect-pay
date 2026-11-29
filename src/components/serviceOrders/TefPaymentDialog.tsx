@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, CreditCard, CheckCircle2, XCircle } from "lucide-react";
-import { tef, type TefTerminal } from "./TefTerminalsDialog";
+import { tef, runTefAcao, type TefAcao, type TefTerminal } from "./TefTerminalsDialog";
 
 export interface TefTransaction {
   id: string;
@@ -27,6 +27,8 @@ export interface TefTransaction {
   message: string | null;
   receipt_customer: string | null;
   receipt_merchant: string | null;
+  /** Quando o resultado não vem pela nuvem: deeplink da maquininha ou chamada ao agente do caixa. */
+  acao?: TefAcao | null;
 }
 
 const brl = (n: number) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -61,6 +63,7 @@ export function TefPaymentDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keyRef = useRef<string>("");
+  const acaoRef = useRef<string>("");
   const pollRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -70,6 +73,7 @@ export function TefPaymentDialog({
       setError(null);
       setBusy(false);
       keyRef.current = "";
+      acaoRef.current = "";
       return;
     }
     setTerminalId((id) => id || usable[0]?.id || "");
@@ -107,10 +111,27 @@ export function TefPaymentDialog({
       });
       setTx(transaction);
       if (transaction.status === "approved") onApproved(transaction);
+      else await handleAcao(transaction);
     } catch (e: any) {
       setError(e.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Deeplink da maquininha ou agente do caixa: a ação sai daqui, do navegador.
+  const handleAcao = async (transaction: TefTransaction) => {
+    if (!transaction.acao || acaoRef.current === transaction.id) return;
+    acaoRef.current = transaction.id;
+    try {
+      const done = await runTefAcao(transaction.acao);
+      if (done === "agente") {
+        const { transaction: fresh } = await tef({ action: "status", tenant_id: tenantId, id: transaction.id });
+        setTx(fresh);
+        if (fresh.status === "approved") onApproved(fresh);
+      }
+    } catch (e: any) {
+      setError(e.message);
     }
   };
 
@@ -120,6 +141,10 @@ export function TefPaymentDialog({
     try {
       const { transaction } = await tef({ action: "undo", tenant_id: tenantId, id: tx.id, reason: "Cancelado pelo operador no PDV" });
       setTx(transaction);
+      if (transaction.acao) {
+        acaoRef.current = "";
+        await handleAcao(transaction);
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -129,6 +154,7 @@ export function TefPaymentDialog({
 
   const retry = () => {
     keyRef.current = "";
+    acaoRef.current = "";
     setTx(null);
     setError(null);
   };
@@ -173,6 +199,11 @@ export function TefPaymentDialog({
             <Loader2 className="h-10 w-10 animate-spin mx-auto text-primary" />
             <p className="font-semibold">Siga na maquininha</p>
             <p className="text-sm text-muted-foreground">{tx.message || "Peça ao cliente para passar o cartão."}</p>
+            {tx.acao?.deeplink && (
+              <Button variant="secondary" className="w-full" onClick={() => { acaoRef.current = ""; handleAcao(tx); }}>
+                Abrir o aplicativo da maquininha
+              </Button>
+            )}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button variant="outline" className="w-full" onClick={cancelOnTerminal} disabled={busy}>
               {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Cancelar na maquininha
