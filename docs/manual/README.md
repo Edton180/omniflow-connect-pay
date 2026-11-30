@@ -740,6 +740,15 @@ instalação sozinho. Veja o [guia de atualização](../instalacao/atualizacao.m
 
 **Para que serve:** o domínio do sistema e o da Evolution Go, com HTTPS automático (VPS).
 
+O card **Certificado HTTPS** mostra cada domínio com a data de vencimento, quantos dias faltam e quem
+emitiu. A renovação é automática: no Docker o Caddy renova sozinho; no modo direto o agente do servidor
+roda o certbot duas vezes por dia e recarrega o Nginx. O sistema confere a validade às 7h e às 19h e, se
+faltarem 14 dias ou menos (ou o certificado estiver inválido), avisa os super administradores por e-mail
+(com o e-mail do sistema configurado). **Conferir agora** refaz a conferência e **Renovar agora** pede ao
+servidor para renovar na hora (o Let's Encrypt só renova a partir de 30 dias antes de vencer). Instalou
+com o domínio antes de o DNS propagar? Assim que ele apontar para o servidor, o certificado é emitido
+sozinho na conferência seguinte. Na hospedagem (cPanel) quem renova é o AutoSSL da hospedagem.
+
 ### Auditoria
 
 ![Auditoria](../screenshots/barra-lateral/logs-de-auditoria.png)

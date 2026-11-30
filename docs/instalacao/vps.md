@@ -210,6 +210,15 @@ abra **Sistema › Domínios e SSL**. Informe o domínio do sistema (e, se quise
 ex.: `evolution.suaempresa.com.br`) e salve. Em até 1 minuto o servidor configura o proxy, emite os
 certificados, atualiza o endereço e recadastra os webhooks dos canais. O resultado aparece na mesma tela.
 
+### Renovação do certificado
+
+Não precisa fazer nada: o agente do servidor (`/etc/cron.d/omniflow-dominios`) confere duas vezes por
+dia. No Docker ele garante que o Caddy está no ar (o Caddy renova sozinho); no modo direto roda
+`certbot renew` e recarrega o Nginx. A validade de cada certificado aparece em **Sistema › Domínios e
+SSL**, com os botões **Conferir agora** e **Renovar agora**, e os super administradores recebem um e-mail
+quando faltam 14 dias ou menos. Para rodar à mão: `sudo bash /opt/omniflow/scripts/dominios.sh --renovar`
+(o registro fica em `/var/log/omniflow-dominios.log`).
+
 ## Atualizar
 
 ```bash

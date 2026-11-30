@@ -2,6 +2,21 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.27.0] - 2026-11-30
+
+### Adicionado
+- **Renovação automática do certificado HTTPS pelo agente do servidor**, duas vezes por dia
+  (`/etc/cron.d/omniflow-dominios`): no Docker garante que o Caddy está no ar e o faz conferir os
+  certificados; no modo direto roda `certbot renew`, liga o timer do certbot e deixa um gancho que recarrega
+  o Nginx depois de cada renovação. Servidores já instalados ganham a linha nova no cron sozinhos.
+- **Certificado HTTPS em Domínios e SSL**: validade, dias que faltam e emissor de cada domínio, quem renova
+  (Caddy, certbot ou AutoSSL da hospedagem), resultado da última renovação e os botões **Conferir agora** e
+  **Renovar agora**.
+- **Aviso de vencimento**: o sistema confere os certificados às 7h e às 19h e manda e-mail aos super
+  administradores quando faltam 14 dias ou menos ou o certificado está inválido (no máximo a cada 3 dias).
+- **Emissão quando o DNS propaga**: instalado com o domínio antes de o DNS apontar para o servidor, o
+  sistema pede a emissão sozinho assim que o domínio passa a apontar para cá.
+
 ## [12.26.0] - 2026-11-29
 
 ### Adicionado

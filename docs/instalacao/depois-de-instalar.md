@@ -74,7 +74,8 @@ Gmail: use uma **senha de app** (Conta Google › Segurança › Verificação e
 ## 4. Domínio e HTTPS (VPS)
 
 Confira em **Sistema › Domínios e SSL**: o domínio, o certificado e a data de validade. Instalou só com o
-IP? Aponte o domínio (registro A) e salve o domínio ali; o servidor faz o resto em até 1 minuto.
+IP? Aponte o domínio (registro A) e salve o domínio ali; o servidor faz o resto em até 1 minuto. A
+renovação do certificado é automática e o sistema avisa por e-mail se ele estiver perto de vencer.
 
 ## 5. Pagamentos e planos
 
