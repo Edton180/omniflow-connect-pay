@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { CheckCircle2, CircleAlert, Copy, Globe, Loader2, Lock, RefreshCw, Server, XCircle } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Globe, Loader2, Lock, RefreshCw, Server, ShieldCheck, XCircle } from "lucide-react";
 
 type Status = { state?: "pending" | "applying" | "applied" | "error"; message?: string; updated_at?: string };
 type Info = {
@@ -24,11 +24,25 @@ type Info = {
   current: { system_domain: string; system_url: string; evolution_domain: string; evolution_enabled: boolean; acme_email: string; evolution_url?: string | null; evolution_suggested?: string };
   request: { system_domain?: string; evolution_domain?: string; requested_at?: string };
   status: Status;
+  certificates?: Certs;
+};
+type Cert = { role: "system" | "evolution"; domain: string; state: "ok" | "expiring" | "expired" | "invalid"; valid: boolean; issuer?: string; expires_at?: string; days_left?: number; error?: string };
+type Certs = {
+  checked_at?: string;
+  https?: boolean;
+  certificates?: Cert[];
+  issue_requested_at?: string | null;
+  alert_days?: number;
+  method?: { by: string; label: string; detail: string };
+  renewal?: { state?: "pending" | "running" | "ok" | "error"; message?: string; updated_at?: string };
 };
 type Check = {
   dns: { records: string[]; cname: string | null; server_ip: string | null; points_here: boolean; resolves: boolean };
   ssl: { valid: boolean; issuer?: string; expires_at?: string; days_left?: number; error?: string };
 };
+
+const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
+const ROLE_LABEL: Record<string, string> = { system: "Sistema", evolution: "Evolution Go" };
 
 const MODE_LABEL: Record<string, string> = { docker: "Docker", vps: "VPS (Nginx)", hospedagem: "Hospedagem (cPanel)" };
 
@@ -40,6 +54,7 @@ export default function SuperAdminDomains() {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [checks, setChecks] = useState<Record<string, Check | "loading" | undefined>>({});
+  const [certBusy, setCertBusy] = useState<"check" | "renew" | null>(null);
 
   const load = useCallback(async (fill = false) => {
     const { data, error } = await db.functions.invoke("system-domain", { body: { action: "get" } });
@@ -60,12 +75,38 @@ export default function SuperAdminDomains() {
     load(true);
   }, [load]);
 
-  // Acompanha a aplicação pelo servidor
+  // Acompanha a aplicação (e a renovação do certificado) pelo servidor
+  const renewalState = info?.certificates?.renewal?.state;
   useEffect(() => {
-    if (info?.status?.state !== "pending" && info?.status?.state !== "applying") return;
+    const domainBusy = info?.status?.state === "pending" || info?.status?.state === "applying";
+    const renewBusy = renewalState === "pending" || renewalState === "running";
+    if (!domainBusy && !renewBusy) return;
     const t = window.setInterval(() => load(), 5000);
     return () => window.clearInterval(t);
-  }, [info?.status?.state, load]);
+  }, [info?.status?.state, renewalState, load]);
+
+  const checkCertificates = async () => {
+    setCertBusy("check");
+    const { data, error } = await db.functions.invoke("system-domain", { body: { action: "certificates" } });
+    setCertBusy(null);
+    if (error) {
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
+      return;
+    }
+    setInfo((i) => (i ? { ...i, certificates: data.certificates } : i));
+  };
+
+  const renew = async () => {
+    setCertBusy("renew");
+    const { data, error } = await db.functions.invoke("system-domain", { body: { action: "renew" } });
+    setCertBusy(null);
+    if (error) {
+      toast({ title: "Não foi possível pedir a renovação", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Renovação pedida", description: data.message });
+    load();
+  };
 
   const check = async (domain: string) => {
     if (!domain) return;
@@ -182,6 +223,14 @@ export default function SuperAdminDomains() {
           </Alert>
         )}
 
+        <CertificateCard
+          certs={info.certificates}
+          agent={info.agent}
+          busy={certBusy}
+          onCheck={checkCertificates}
+          onRenew={renew}
+        />
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base">1. Aponte o DNS</CardTitle>
@@ -253,5 +302,94 @@ export default function SuperAdminDomains() {
         </Card>
       </div>
     </AppLayout>
+  );
+}
+
+function CertBadge({ cert }: { cert: Cert }) {
+  if (cert.state === "ok") return <Badge className="bg-green-600"><CheckCircle2 className="mr-1 h-3 w-3" /> Válido · {cert.days_left} dias</Badge>;
+  if (cert.state === "expiring") return <Badge className="bg-amber-500 text-black"><CircleAlert className="mr-1 h-3 w-3" /> Vence em {cert.days_left} dias</Badge>;
+  if (cert.state === "expired") return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" /> Vencido</Badge>;
+  return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" /> Sem certificado válido</Badge>;
+}
+
+function CertificateCard({ certs, agent, busy, onCheck, onRenew }: {
+  certs?: Certs;
+  agent: boolean;
+  busy: "check" | "renew" | null;
+  onCheck: () => void;
+  onRenew: () => void;
+}) {
+  const list = certs?.certificates || [];
+  const renewal = certs?.renewal || {};
+  const renewing = renewal.state === "pending" || renewal.state === "running";
+  const problem = list.some((c) => c.state !== "ok");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Certificado HTTPS</CardTitle>
+        <CardDescription>
+          Renovação automática por <strong>{certs?.method?.label || "Let's Encrypt"}</strong>. {certs?.method?.detail}
+          {" "}O sistema confere a validade duas vezes por dia e avisa os super administradores por e-mail se faltarem{" "}
+          {certs?.alert_days ?? 14} dias ou menos.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        {list.length === 0 ? (
+          <p className="text-muted-foreground">
+            {certs?.checked_at ? "Nenhum domínio próprio em uso ainda: o sistema abre pelo IP, sem certificado." : "Ainda não conferido. Clique em Conferir agora."}
+          </p>
+        ) : (
+          <div className="divide-y rounded-lg border">
+            {list.map((c) => (
+              <div key={c.role + c.domain} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <div className="min-w-0">
+                  <div className="font-medium break-all">{c.domain}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {ROLE_LABEL[c.role] || c.role}
+                    {c.valid && c.expires_at && <> · vence em {fmtDate(c.expires_at)}{c.issuer ? ` · emitido por ${c.issuer}` : ""}</>}
+                    {!c.valid && c.error && <> · {c.error}</>}
+                  </div>
+                </div>
+                <CertBadge cert={c} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {certs?.issue_requested_at && certs.https === false && (
+          <Alert>
+            <CircleAlert className="h-4 w-4" />
+            <AlertDescription>O domínio já aponta para este servidor: a emissão do certificado foi pedida automaticamente em {fmtDate(certs.issue_requested_at)}.</AlertDescription>
+          </Alert>
+        )}
+
+        {renewal.state && (
+          <Alert variant={renewal.state === "error" ? "destructive" : "default"}>
+            {renewing ? <Loader2 className="h-4 w-4 animate-spin" /> : renewal.state === "ok" ? <CheckCircle2 className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+            <AlertTitle>
+              {renewal.state === "pending" && "Renovação aguardando o servidor"}
+              {renewal.state === "running" && "Renovando"}
+              {renewal.state === "ok" && `Última conferência da renovação${renewal.updated_at ? ` · ${fmtDate(renewal.updated_at)}` : ""}`}
+              {renewal.state === "error" && "A renovação falhou"}
+            </AlertTitle>
+            <AlertDescription>{renewal.message}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onCheck} disabled={busy !== null}>
+            {busy === "check" ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-2 h-3 w-3" />}
+            Conferir agora
+          </Button>
+          {agent && (
+            <Button type="button" variant={problem ? "default" : "outline"} size="sm" onClick={onRenew} disabled={busy !== null || renewing}>
+              {busy === "renew" || renewing ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Lock className="mr-2 h-3 w-3" />}
+              Renovar agora
+            </Button>
+          )}
+          {certs?.checked_at && <span className="text-xs text-muted-foreground">Conferido em {fmtDate(certs.checked_at)}</span>}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

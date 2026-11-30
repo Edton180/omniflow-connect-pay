@@ -77,6 +77,8 @@ Schedule::command('tef:sweep')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('tef:reconcile')->dailyAt('05:10')->withoutOverlapping(60);
 Schedule::command('fiscal:retry')->everyTenMinutes()->withoutOverlapping(15);
 
+// Certificado HTTPS: confere a validade, avisa o super admin perto de vencer e emite quando o DNS propagar
+Schedule::command('omniflow:dominios --certificados')->twiceDaily(7, 19)->withoutOverlapping(10);
 Schedule::command('system:guardian')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Disparos em massa: inicia os agendados e envia a fila respeitando o intervalo

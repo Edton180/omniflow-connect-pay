@@ -16,6 +16,8 @@ use InvalidArgumentException;
  *  {action: get}                       domínios atuais, modo e situação
  *  {action: check, domain}             DNS e certificado de um domínio
  *  {action: save, system_domain, evolution_domain, acme_email}
+ *  {action: certificates}              confere a validade dos certificados agora
+ *  {action: renew}                     pede ao servidor para renovar agora (Docker e VPS)
  */
 class SystemDomain extends ServerFunction
 {
@@ -33,6 +35,8 @@ class SystemDomain extends ServerFunction
                     (string) $request->input('acme_email', ''),
                     $viewer->id,
                 ),
+                'certificates' => ['success' => true, 'certificates' => $this->domains->checkCertificates(false) + $this->domains->certificates()],
+                'renew' => ['success' => true] + $this->domains->requestRenewal($viewer->id),
                 default => [
                     'success' => true,
                     'mode' => $this->domains->mode(),
@@ -41,6 +45,7 @@ class SystemDomain extends ServerFunction
                     'current' => $this->domains->current(),
                     'request' => $this->domains->read('pedido.json'),
                     'status' => $this->domains->read('status.json'),
+                    'certificates' => $this->domains->certificates(),
                 ],
             };
         } catch (InvalidArgumentException $e) {
