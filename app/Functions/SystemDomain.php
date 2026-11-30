@@ -16,6 +16,8 @@ use InvalidArgumentException;
  *  {action: get}                       domínios atuais, modo e situação
  *  {action: check, domain}             DNS e certificado de um domínio
  *  {action: save, system_domain, evolution_domain, acme_email}
+ *  {action: certificates}              validade dos certificados e situação da renovação
+ *  {action: renew}                     pede ao servidor a renovação agora
  */
 class SystemDomain extends ServerFunction
 {
@@ -27,6 +29,8 @@ class SystemDomain extends ServerFunction
         try {
             return match ((string) $request->input('action', 'get')) {
                 'check' => $this->check((string) $request->input('domain', '')),
+                'certificates' => $this->certificates(),
+                'renew' => ['success' => true] + $this->domains->requestRenewal(false, $viewer->id),
                 'save' => ['success' => true] + $this->domains->request(
                     (string) $request->input('system_domain', ''),
                     (string) $request->input('evolution_domain', ''),
@@ -41,11 +45,22 @@ class SystemDomain extends ServerFunction
                     'current' => $this->domains->current(),
                     'request' => $this->domains->read('pedido.json'),
                     'status' => $this->domains->read('status.json'),
+                    'renewal' => $this->domains->read('renovacao.json'),
                 ],
             };
         } catch (InvalidArgumentException $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    private function certificates(): array
+    {
+        return [
+            'success' => true,
+            'certificates' => $this->domains->certificates(),
+            'renewal' => $this->domains->read('renovacao.json'),
+            'renew_before_days' => DomainService::RENEW_BEFORE_DAYS,
+        ];
     }
 
     private function check(string $domain): array

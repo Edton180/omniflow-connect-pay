@@ -6,9 +6,11 @@
 
 namespace App\Services\System;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -236,7 +238,7 @@ class DomainService
         }
 
         $this->write('pedido.json', [
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'system_domain' => $system,
             'evolution_domain' => $evolution,
             'evolution_auto' => $auto,
@@ -266,6 +268,140 @@ class DomainService
     {
         $req = $this->read('pedido.json');
         $this->write('status.json', ['state' => $state, 'request_id' => $req['id'] ?? null, 'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()]);
+    }
+
+    // Renovação do certificado HTTPS ------------------------------------------------
+    //
+    // A renovação já é automática no servidor (Caddy no Docker; certbot.timer ou o cron
+    // /etc/cron.d/omniflow-ssl na VPS, instalados por scripts/dominios.sh). Além disso o
+    // agendador do OmniFlow confere a validade duas vezes por dia e, se faltar pouco, pede
+    // a renovação ao agente, que é o mesmo caminho do botão "Renovar agora" do painel.
+
+    /** Dias de validade abaixo dos quais o sistema pede a renovação sozinho. */
+    public const RENEW_BEFORE_DAYS = 20;
+
+    /** Domínios com certificado gerenciado por este servidor (sistema e Evolution Go). */
+    public function managedDomains(): array
+    {
+        $cur = $this->current();
+        $list = [];
+        foreach ([$cur['system_domain'], $cur['evolution_domain']] as $d) {
+            if ($d !== '' && $d !== 'localhost' && ! filter_var($d, FILTER_VALIDATE_IP) && str_contains($d, '.')) {
+                $list[] = $d;
+            }
+        }
+
+        return array_values(array_unique($list));
+    }
+
+    /** Certificado em uso em cada domínio gerenciado. */
+    public function certificates(): array
+    {
+        $out = [];
+        foreach ($this->managedDomains() as $d) {
+            $out[] = ['domain' => $d] + $this->ssl($d);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Pede ao agente do servidor que renove (ou emita, se faltar) os certificados.
+     *
+     * @return array{message:string}
+     */
+    public function requestRenewal(bool $auto, ?string $userId): array
+    {
+        if (! $this->usesAgent()) {
+            throw new InvalidArgumentException('Na hospedagem o certificado é renovado pelo AutoSSL do painel da hospedagem.');
+        }
+        if (! $this->managedDomains()) {
+            throw new InvalidArgumentException('Configure o domínio do sistema antes de renovar o certificado.');
+        }
+        $status = $this->read('renovacao.json');
+        if (in_array($status['state'] ?? '', ['pending', 'applying'], true)
+            && Carbon::parse($status['updated_at'] ?? now())->diffInMinutes(now()) < 15) {
+            return ['message' => 'Já existe uma renovação em andamento.'];
+        }
+        $id = (string) Str::uuid();
+        $this->write('renovar.json', ['id' => $id, 'auto' => $auto, 'requested_by' => $userId, 'requested_at' => now()->toIso8601String()]);
+        $this->write('renovacao.json', ['state' => 'pending', 'request_id' => $id, 'auto' => $auto, 'message' => 'Aguardando o servidor renovar (até 1 minuto).', 'updated_at' => now()->toIso8601String()] + $this->lastRenewal($status));
+
+        return ['message' => 'Pedido enviado. O servidor renova o certificado em até 1 minuto.'];
+    }
+
+    /** Usado pelo agente: devolve a renovação pendente e marca como em andamento. */
+    public function takeRenewal(): ?array
+    {
+        $req = $this->read('renovar.json');
+        $status = $this->read('renovacao.json');
+        if (! $req || (($status['request_id'] ?? null) === $req['id'] && ($status['state'] ?? '') !== 'pending')) {
+            return null;
+        }
+        $this->write('renovacao.json', ['state' => 'applying', 'request_id' => $req['id'], 'auto' => (bool) ($req['auto'] ?? false), 'message' => 'Renovando o certificado...', 'updated_at' => now()->toIso8601String()] + $this->lastRenewal($status));
+
+        return $req + ['domains' => $this->managedDomains()];
+    }
+
+    /**
+     * Resultado da renovação (do botão, do pedido automático ou do hook do certbot).
+     * O certificado em uso é lido de novo para o painel mostrar a validade atualizada.
+     */
+    public function reportRenewal(string $state, string $message, bool $fromHook = false): void
+    {
+        $status = $this->read('renovacao.json');
+        $req = $this->read('renovar.json');
+        $days = [];
+        foreach ($this->certificates() as $c) {
+            if ($c['valid'] ?? false) {
+                $days[] = "{$c['domain']}: válido por mais {$c['days_left']} dias";
+            }
+        }
+        $message = trim($message.($days ? ' '.implode('; ', $days).'.' : ''));
+        $data = $fromHook && in_array($status['state'] ?? '', ['pending', 'applying'], true)
+            ? $status // renovação do certbot no meio de um pedido: o pedido continua acompanhando
+            : ['state' => $state, 'request_id' => $fromHook ? ($status['request_id'] ?? null) : ($req['id'] ?? null), 'auto' => $fromHook || (bool) ($req['auto'] ?? false), 'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()];
+        if ($state === 'ok') {
+            $data['last_renewal_at'] = now()->toIso8601String();
+            $data['last_renewal_message'] = mb_substr($message, 0, 2000);
+        } else {
+            $data += $this->lastRenewal($status);
+        }
+        $this->write('renovacao.json', $data);
+    }
+
+    /**
+     * Agendador (duas vezes por dia): pede a renovação quando algum certificado está para
+     * vencer ou já não vale. Fica de rede de proteção caso o timer do certbot pare no servidor.
+     */
+    public function autoRenewIfNeeded(): ?string
+    {
+        if (! $this->usesAgent() || ! str_starts_with((string) config('app.url'), 'https://')) {
+            return null;
+        }
+        $status = $this->read('renovacao.json');
+        if (($status['auto'] ?? false) && isset($status['updated_at'])
+            && Carbon::parse($status['updated_at'])->diffInHours(now()) < 12) {
+            return null; // já tentou há pouco
+        }
+        foreach ($this->certificates() as $c) {
+            $expiring = ($c['valid'] ?? false) && ($c['days_left'] ?? 999) <= self::RENEW_BEFORE_DAYS;
+            if ($expiring || ! ($c['valid'] ?? false)) {
+                $this->requestRenewal(true, null);
+
+                return $c['domain'];
+            }
+        }
+
+        return null;
+    }
+
+    private function lastRenewal(array $status): array
+    {
+        return array_filter([
+            'last_renewal_at' => $status['last_renewal_at'] ?? null,
+            'last_renewal_message' => $status['last_renewal_message'] ?? null,
+        ]);
     }
 
     /** Grava chaves no .env (hospedagem) e recarrega a configuração. */

@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Super admin › Domínios e SSL: domínio do sistema e da Evolution Go, conferência
- * de DNS e certificado, e aplicação automática pelo servidor.
+ * de DNS e certificado, aplicação automática pelo servidor e renovação do HTTPS.
  */
 import { useCallback, useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -14,9 +14,18 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { CheckCircle2, CircleAlert, Copy, Globe, Loader2, Lock, RefreshCw, Server, XCircle } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Globe, Loader2, Lock, RefreshCw, Server, ShieldCheck, XCircle } from "lucide-react";
 
 type Status = { state?: "pending" | "applying" | "applied" | "error"; message?: string; updated_at?: string };
+type Renewal = {
+  state?: "pending" | "applying" | "ok" | "error";
+  auto?: boolean;
+  message?: string;
+  updated_at?: string;
+  last_renewal_at?: string;
+  last_renewal_message?: string;
+};
+type Cert = { domain: string; valid: boolean; issuer?: string; expires_at?: string; days_left?: number; error?: string };
 type Info = {
   mode: string;
   agent: boolean;
@@ -24,11 +33,15 @@ type Info = {
   current: { system_domain: string; system_url: string; evolution_domain: string; evolution_enabled: boolean; acme_email: string; evolution_url?: string | null; evolution_suggested?: string };
   request: { system_domain?: string; evolution_domain?: string; requested_at?: string };
   status: Status;
+  renewal?: Renewal;
 };
 type Check = {
   dns: { records: string[]; cname: string | null; server_ip: string | null; points_here: boolean; resolves: boolean };
   ssl: { valid: boolean; issuer?: string; expires_at?: string; days_left?: number; error?: string };
 };
+
+const fmtDate = (iso?: string) =>
+  iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
 
 const MODE_LABEL: Record<string, string> = { docker: "Docker", vps: "VPS (Nginx)", hospedagem: "Hospedagem (cPanel)" };
 
@@ -40,6 +53,9 @@ export default function SuperAdminDomains() {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [checks, setChecks] = useState<Record<string, Check | "loading" | undefined>>({});
+  const [certs, setCerts] = useState<Cert[] | null>(null);
+  const [renewBefore, setRenewBefore] = useState(20);
+  const [renewing, setRenewing] = useState(false);
 
   const load = useCallback(async (fill = false) => {
     const { data, error } = await db.functions.invoke("system-domain", { body: { action: "get" } });
@@ -56,9 +72,46 @@ export default function SuperAdminDomains() {
     }
   }, [toast]);
 
+  const loadCerts = useCallback(async () => {
+    const { data, error } = await db.functions.invoke("system-domain", { body: { action: "certificates" } });
+    if (error) {
+      setCerts([]);
+      return;
+    }
+    setCerts(data.certificates || []);
+    if (data.renew_before_days) setRenewBefore(data.renew_before_days);
+    setInfo((cur) => (cur ? { ...cur, renewal: data.renewal } : cur));
+  }, []);
+
   useEffect(() => {
     load(true);
-  }, [load]);
+    loadCerts();
+  }, [load, loadCerts]);
+
+  // Acompanha a renovação pelo servidor e relê a validade quando ela termina
+  const renewalState = info?.renewal?.state;
+  useEffect(() => {
+    if (renewalState !== "pending" && renewalState !== "applying") return;
+    const t = window.setInterval(async () => {
+      const { data } = await db.functions.invoke("system-domain", { body: { action: "get" } });
+      if (!data) return;
+      setInfo(data);
+      if (data.renewal?.state !== "pending" && data.renewal?.state !== "applying") loadCerts();
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [renewalState, loadCerts]);
+
+  const renew = async () => {
+    setRenewing(true);
+    const { data, error } = await db.functions.invoke("system-domain", { body: { action: "renew" } });
+    setRenewing(false);
+    if (error) {
+      toast({ title: "Não foi possível renovar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Renovação pedida", description: data.message });
+    load();
+  };
 
   // Acompanha a aplicação pelo servidor
   useEffect(() => {
@@ -108,6 +161,8 @@ export default function SuperAdminDomains() {
 
   const st = info.status || {};
   const busy = st.state === "pending" || st.state === "applying";
+  const rn = info.renewal || {};
+  const renewBusy = rn.state === "pending" || rn.state === "applying";
 
   const DomainCheck = ({ domain }: { domain: string }) => {
     const c = checks[domain];
@@ -249,6 +304,83 @@ export default function SuperAdminDomains() {
               {(saving || busy) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {info.agent ? "Salvar e aplicar" : "Salvar endereço"}
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> 3. Certificado HTTPS</CardTitle>
+            <CardDescription>
+              {info.agent
+                ? info.mode === "docker"
+                  ? "Renovação automática: o Caddy renova sozinho 30 dias antes de vencer, e o sistema confere duas vezes por dia."
+                  : `Renovação automática: o certbot do servidor confere duas vezes por dia e renova 30 dias antes de vencer. Se faltarem ${renewBefore} dias ou menos, o próprio sistema pede a renovação.`
+                : "Na hospedagem, o certificado é emitido e renovado pelo AutoSSL do painel da hospedagem."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {certs === null ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Lendo os certificados...</div>
+            ) : certs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum domínio com certificado ainda. Salve o domínio do sistema acima.</p>
+            ) : (
+              <div className="divide-y rounded-lg border">
+                {certs.map((c) => (
+                  <div key={c.domain} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                    <div>
+                      <div className="font-medium break-all">{c.domain}</div>
+                      <div className="text-muted-foreground">
+                        {c.valid
+                          ? `${c.issuer || "Certificado"} · vence em ${fmtDate(c.expires_at)}`
+                          : c.error || "Sem certificado válido"}
+                      </div>
+                    </div>
+                    {!c.valid ? (
+                      <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" /> Inválido ou ausente</Badge>
+                    ) : (c.days_left ?? 0) <= renewBefore ? (
+                      <Badge className="bg-amber-500"><CircleAlert className="mr-1 h-3 w-3" /> {c.days_left} dias</Badge>
+                    ) : (
+                      <Badge className="bg-green-600"><CheckCircle2 className="mr-1 h-3 w-3" /> {c.days_left} dias</Badge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {rn.state && (
+              <Alert variant={rn.state === "error" ? "destructive" : "default"}>
+                {renewBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : rn.state === "ok" ? <CheckCircle2 className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <AlertTitle>
+                  {rn.state === "pending" && "Aguardando o servidor renovar"}
+                  {rn.state === "applying" && "Renovando"}
+                  {rn.state === "ok" && (rn.auto ? "Renovação automática concluída" : "Renovação concluída")}
+                  {rn.state === "error" && "A renovação falhou"}
+                  {rn.updated_at && <span className="ml-2 font-normal text-muted-foreground">{fmtDate(rn.updated_at)}</span>}
+                </AlertTitle>
+                <AlertDescription>{rn.message}</AlertDescription>
+              </Alert>
+            )}
+            {rn.last_renewal_at && rn.state !== "ok" && (
+              <p className="text-xs text-muted-foreground">Última renovação: {fmtDate(rn.last_renewal_at)}</p>
+            )}
+
+            {info.agent && (
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={renew} disabled={renewing || renewBusy || !certs?.length}>
+                  {(renewing || renewBusy) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                  Renovar agora
+                </Button>
+                <Button variant="outline" onClick={() => { setCerts(null); loadCerts(); }} disabled={certs === null}>
+                  Conferir validade
+                </Button>
+              </div>
+            )}
+            {info.agent && (
+              <p className="text-xs text-muted-foreground">
+                O Let's Encrypt só troca o certificado quando faltam 30 dias ou menos. Antes disso, "Renovar agora" apenas confere
+                e emite o que estiver faltando.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

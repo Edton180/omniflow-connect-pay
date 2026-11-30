@@ -76,6 +76,11 @@ Gmail: use uma **senha de app** (Conta Google › Segurança › Verificação e
 Confira em **Sistema › Domínios e SSL**: o domínio, o certificado e a data de validade. Instalou só com o
 IP? Aponte o domínio (registro A) e salve o domínio ali; o servidor faz o resto em até 1 minuto.
 
+O certificado se renova sozinho: o Caddy (Docker) ou o certbot (modo direto) conferem duas vezes por dia e
+renovam 30 dias antes de vencer, e o próprio OmniFlow pede a renovação se faltarem 20 dias ou menos. No cartão
+**Certificado HTTPS** da mesma tela aparecem os dias que faltam, a última renovação e o botão
+**Renovar agora**. Pelo terminal: `sudo bash /opt/omniflow/scripts/dominios.sh --renovar`.
+
 ## 5. Pagamentos e planos
 
 Menu **Financeiro › Pagamentos**:

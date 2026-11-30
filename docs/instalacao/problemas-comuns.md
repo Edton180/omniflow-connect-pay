@@ -52,6 +52,7 @@ Guias: [diagnóstico](diagnostico.md) · [recuperação](recuperacao.md) · [atu
 | `Não foi possível entrar no banco como root` | Já havia um MySQL com senha de root. Crie `/root/.my.cnf` com `[client]`, `user=root` e `password=SENHA_DO_ROOT` e rode de novo |
 | `O Composer não instalou as bibliotecas` / `A interface não compilou` | Quase sempre falta de memória ou internet. O instalador cria 2 GB de swap; rode de novo. Com 512 MB de memória não dá: contrate 2 GB |
 | `O OmniFlow não ficou pronto em 10 minutos` | Veja os registros mostrados. Comum: VPS sem memória (`free -m`) ou disco cheio (`df -h`) |
+| Certificado vencido ou "Sua conexão não é particular" | Em **Sistema › Domínios e SSL › Certificado HTTPS**, clique em **Renovar agora** e leia a mensagem. Pelo terminal: `sudo bash /opt/omniflow/scripts/dominios.sh --renovar` (o registro fica em `/var/log/omniflow-dominios.log`). No modo direto, confira o timer: `systemctl status certbot.timer` |
 | Site abre em `http://` e não em `https://` | O certificado não saiu (veja acima). Enquanto isso o sistema fica em http para o login funcionar |
 
 ## Docker (VPS e computador)

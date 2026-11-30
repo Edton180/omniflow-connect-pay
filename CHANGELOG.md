@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.27.0] - 2026-11-30
+
+### Adicionado
+- **Renovação automática do certificado HTTPS** garantida nos dois modos. No modo direto (VPS), o agente de
+  domínios liga o `certbot.timer` (ou o `snap.certbot.renew.timer`) e, sem nenhum dos dois, cria
+  `/etc/cron.d/omniflow-ssl` com `certbot renew` duas vezes por dia. Um hook de deploy do certbot recarrega o
+  Nginx e registra a renovação no painel. No Docker, o Caddy continua renovando sozinho.
+- **Rede de proteção do sistema**: o agendador confere a validade dos certificados duas vezes por dia
+  (`omniflow:dominios --verificar-ssl`) e, quando faltam 20 dias ou menos ou o certificado já não vale, pede a
+  renovação ao servidor (no máximo uma tentativa a cada 12 horas).
+- **Super Admin › Domínios e SSL › Certificado HTTPS**: validade de cada domínio (sistema e Evolution Go),
+  dias restantes, última renovação, resultado da última tentativa e o botão **Renovar agora**.
+- `sudo bash scripts/dominios.sh --renovar` renova pelo terminal.
+
 ## [12.26.0] - 2026-11-29
 
 ### Adicionado

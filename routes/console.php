@@ -64,6 +64,10 @@ Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapp
 // Renovação das assinaturas: fatura antes do vencimento e bloqueio das telas de quem venceu (canais seguem conectados)
 Schedule::command('billing:check')->hourly()->withoutOverlapping(30);
 
+// Certificado HTTPS: confere a validade e pede a renovação ao servidor quando faltar pouco
+// (reforço ao timer do certbot e ao Caddy, que já renovam sozinhos)
+Schedule::command('omniflow:dominios --verificar-ssl')->twiceDaily(6, 18)->withoutOverlapping(30);
+
 // Backup diário do banco (e semanal dos arquivos), mantendo os 7 últimos de cada tipo
 Schedule::command('omniflow:backup')->dailyAt('02:00')->withoutOverlapping(60);
 Schedule::command('omniflow:backup --completo')->weeklyOn(0, '03:00')->withoutOverlapping(120);
