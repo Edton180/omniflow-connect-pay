@@ -7,10 +7,17 @@
 #   VPS:    ajusta o Nginx e emite os certificados com o certbot
 # Depois atualiza APP_URL, recadastra os webhooks dos canais e informa o painel.
 #
-# Roda pelo cron do root a cada minuto (instalado pelo instalar.sh):
+# Também cuida da renovação do certificado HTTPS (Let's Encrypt):
+#   Docker: o Caddy renova sozinho; o agente confere se ele está no ar e o religa
+#   VPS:    certbot renew (renova a partir de 30 dias antes de vencer) e recarga do Nginx
+# e devolve ao painel a validade de cada certificado (Super Admin › Domínios e SSL).
+#
+# Roda pelo cron do root (instalado pelo instalar.sh): a cada minuto para os pedidos do
+# painel e duas vezes por dia para a renovação:
 #   sudo bash scripts/dominios.sh --instalar-cron
 # Uso manual:
 #   sudo bash scripts/dominios.sh            aplica o pedido pendente, se houver
+#   sudo bash scripts/dominios.sh --renovar  confere e renova o certificado agora
 # =============================================================================
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,20 +26,100 @@ source "${ROOT}/scripts/lib/evolution-go-common.sh"
 
 [[ "$(id -u)" == "0" ]] || fail "Rode como root (sudo)."
 
+CRON_FILE=/etc/cron.d/omniflow-dominios
+instalar_cron() {
+  # Minuto da renovação sorteado por servidor, para não bater todos juntos no Let's Encrypt
+  local min=$(( RANDOM % 60 ))
+  {
+    echo "# OmniFlow: pedidos do painel (Domínios e SSL) e renovação do certificado HTTPS"
+    echo "* * * * * root /bin/bash ${ROOT}/scripts/dominios.sh >> /var/log/omniflow-dominios.log 2>&1"
+    echo "${min} 3,15 * * * root /bin/bash ${ROOT}/scripts/dominios.sh --renovar >> /var/log/omniflow-dominios.log 2>&1"
+  } > "${CRON_FILE}.tmp"
+  chmod 644 "${CRON_FILE}.tmp"
+  mv -f "${CRON_FILE}.tmp" "$CRON_FILE"
+}
+
 if [[ "${1:-}" == "--instalar-cron" ]]; then
-  echo "* * * * * root /bin/bash ${ROOT}/scripts/dominios.sh >> /var/log/omniflow-dominios.log 2>&1" > /etc/cron.d/omniflow-dominios
-  chmod 644 /etc/cron.d/omniflow-dominios
-  ok "Agente de domínios agendado (/etc/cron.d/omniflow-dominios)"
+  instalar_cron
+  ok "Agente de domínios e renovação do HTTPS agendados (${CRON_FILE})"
   exit 0
 fi
 
 exec 9>/var/lock/omniflow-dominios.lock
-flock -n 9 || exit 0
+if [[ "${1:-}" == "--renovar" ]]; then
+  flock -w 900 9 || exit 0 # espera o pedido do painel em andamento terminar (não pula a renovação)
+else
+  flock -n 9 || exit 0
+fi
 
 MODE="$(install_mode)"
 [[ "$MODE" == "docker" || "$MODE" == "vps" ]] || exit 0
 
-REQ="$(run_artisan omniflow:dominios --pendente 2>/dev/null | grep '^{' | tail -n 1 || true)"
+# Servidores instalados antes da renovação pelo agente: acrescenta a linha dela ao cron
+if [[ -f "$CRON_FILE" ]] && ! grep -q -- '--renovar' "$CRON_FILE"; then
+  instalar_cron
+  info "$(date '+%F %T') Renovação automática do HTTPS acrescentada ao cron"
+fi
+
+# renovar ORIGEM (cron|painel): mantém o certificado em dia e informa o painel
+renovar() {
+  local origem="$1" estado=ok msg="" saida erros rc=0
+  info "$(date '+%F %T') Renovação do certificado (${origem})"
+  if [[ "$MODE" == "docker" ]]; then
+    if [[ "$(env_get "$OMNIFLOW_ENV" COMPOSE_PROFILES)" != *https* ]]; then
+      msg="Sem domínio com HTTPS neste servidor. Informe o domínio em Domínios e SSL para emitir o certificado."
+    elif ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx omniflow-caddy; then
+      if compose up -d caddy >/dev/null 2>&1; then
+        msg="O Caddy (HTTPS) estava parado e foi religado. Ele confere e renova o certificado ao subir."
+      else
+        estado=error; msg="O Caddy (HTTPS) está parado e não subiu. Veja: docker logs omniflow-caddy"
+      fi
+    else
+      # Recarregar faz o Caddy conferir os certificados na hora (renova se faltar 1/3 da validade)
+      compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || compose restart caddy >/dev/null 2>&1 || true
+      msg="O Caddy está no ar e renova o certificado sozinho antes de vencer."
+    fi
+  else
+    if ! command -v certbot >/dev/null 2>&1; then
+      if [[ -n "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_DOMAIN)" ]]; then apt_install certbot python3-certbot-nginx >/dev/null 2>&1 || true; fi
+    fi
+    if ! command -v certbot >/dev/null 2>&1; then
+      msg="Sem certificado emitido neste servidor ainda. Informe o domínio em Domínios e SSL para emitir."
+    else
+      # Recarga do Nginx depois de cada renovação (também vale para o timer do próprio certbot)
+      mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+      printf '#!/bin/sh\n# OmniFlow: recarrega o Nginx com o certificado novo\nsystemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true\n' \
+        > /etc/letsencrypt/renewal-hooks/deploy/omniflow-nginx.sh
+      chmod 755 /etc/letsencrypt/renewal-hooks/deploy/omniflow-nginx.sh
+      systemctl enable --now certbot.timer >/dev/null 2>&1 || true
+      saida="$(certbot renew --non-interactive 2>&1)" || rc=$?
+      if [[ "$rc" != "0" ]]; then
+        estado=error
+        erros="$(printf '%s' "$saida" | grep -iE 'error|fail|problem' | head -n 3 | tr '\n' ' ' || true)"
+        msg="O certbot não conseguiu renovar: ${erros}Confira o DNS e se a porta 80 está liberada."
+      elif grep -qi 'Congratulations' <<<"$saida"; then
+        msg="Certificado renovado pelo certbot e Nginx recarregado."
+      else
+        msg="Conferido pelo certbot: ainda não está na hora de renovar (ele renova a partir de 30 dias antes de vencer)."
+      fi
+    fi
+  fi
+  run_artisan omniflow:dominios --certificados >/dev/null 2>&1 || true
+  run_artisan omniflow:dominios --renovacao="$estado" --mensagem="$msg" >/dev/null 2>&1 || true
+  info "$(date '+%F %T') ${msg}"
+  [[ "$estado" == "ok" ]]
+}
+
+if [[ "${1:-}" == "--renovar" ]]; then
+  renovar cron
+  exit $?
+fi
+
+SAIDA="$(run_artisan omniflow:dominios --pendente 2>/dev/null | grep '^{' || true)"
+if grep -q '"acao":"renovar"' <<<"$SAIDA"; then
+  renovar painel || true
+fi
+REQ="$(grep -v '"acao":"renovar"' <<<"$SAIDA" | tail -n 1 || true)"
 [[ -n "$REQ" ]] || exit 0
 
 json() { printf '%s' "$REQ" | grep -o "\"$1\":\"[^\"]*\"" | head -n 1 | cut -d'"' -f4; }
