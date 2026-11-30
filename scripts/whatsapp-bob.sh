@@ -37,9 +37,10 @@ bob_url()       { printf 'http://127.0.0.1:%s' "$(bob_port)"; }
 bob_git()       { local g; g="$(env_get "$BOB_ENV" WHATSAPP_BOB_GIT)"; printf '%s' "${g:-https://github.com/Edton180/API-Whatsapp-BOB-.git}"; }
 bob_branch()    { local b; b="$(env_get "$BOB_ENV" WHATSAPP_BOB_BRANCH)"; printf '%s' "${b:-main}"; }
 
-# Repositório da BOB privado: usa o mesmo token de leitura do OmniFlow (OMNIFLOW_UPDATE_TOKEN no .env),
+# Repositório da BOB privado: usa o mesmo token de leitura do OmniFlow (salvo no painel ou no .env),
 # só na linha de comando (não fica gravado em nenhum arquivo). Público: não precisa de token.
-bob_token()   { env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN; }
+BOB_TOKEN_CACHE=""
+bob_token()   { [[ -n "$BOB_TOKEN_CACHE" ]] || BOB_TOKEN_CACHE="$(token_github)"; printf '%s' "$BOB_TOKEN_CACHE"; }
 bob_git_token() { local g t; g="$(bob_git)"; t="$(bob_token)"; [[ -n "$t" && "$g" == https://* ]] && printf '%s' "${g/https:\/\//https://x-access-token:${t}@}"; }
 bob_ls_remote() { GIT_TERMINAL_PROMPT=0 git ls-remote "$1" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
 bob_publico() { [[ -n "$(bob_ls_remote "$(bob_git)")" ]]; }
@@ -52,9 +53,9 @@ bob_head() {
 }
 bob_sem_acesso() { # explica por que não deu para ler o repositório
   if [[ -z "$(bob_token)" ]]; then
-    fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor. Se ele estiver privado, deixe-o público ou coloque um token de leitura em OMNIFLOW_UPDATE_TOKEN no .env do OmniFlow."
+    fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor. Se ele estiver privado, deixe-o público ou salve um token de leitura no painel do OmniFlow (Super Admin › Atualização › Acesso ao GitHub)."
   fi
-  fail "Não consegui ler o repositório $(bob_git) nem com o token OMNIFLOW_UPDATE_TOKEN do .env (vencido ou sem acesso à BOB?). Confira a internet do servidor."
+  fail "Não consegui ler o repositório $(bob_git) nem com o token do GitHub salvo (vencido ou sem acesso à BOB? Troque em Super Admin › Atualização › Acesso ao GitHub). Confira a internet do servidor."
 }
 
 bob_health() {

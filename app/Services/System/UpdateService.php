@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace App\Services\System;
 
 use App\Support\Audit;
+use App\Support\SystemSecrets;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -134,6 +135,10 @@ class UpdateService
             'progress' => $this->progress(),
             'history' => $this->history(),
             'error' => $error,
+            'github' => [
+                'token' => self::panelToken() ? 'painel' : (config('omniflow.update_token') ? 'env' : null),
+                'access' => $this->access($refresh),
+            ],
         ];
     }
 
@@ -181,6 +186,127 @@ class UpdateService
         $env = (string) config('omniflow.commit', '');
 
         return preg_match('/^[0-9a-f]{40}$/', $env) ? $env : null;
+    }
+
+    /** Nome do segredo do token do GitHub salvo pelo painel (criptografado com a APP_KEY). */
+    public const TOKEN_SECRET = 'GITHUB_UPDATE_TOKEN';
+
+    /**
+     * Token de leitura do GitHub para repositório privado: o salvo no painel vale primeiro (é o mais
+     * recente), depois OMNIFLOW_UPDATE_TOKEN do .env. Repositório público não precisa de token.
+     */
+    public static function token(): ?string
+    {
+        $t = self::panelToken() ?? (string) config('omniflow.update_token');
+
+        return trim((string) $t) !== '' ? trim((string) $t) : null;
+    }
+
+    public static function panelToken(): ?string
+    {
+        try {
+            return SystemSecrets::get(self::TOKEN_SECRET);
+        } catch (Throwable) {
+            return null; // banco fora do ar ou tabela ainda não criada
+        }
+    }
+
+    /**
+     * Como o sistema enxerga cada repositório agora: público, privado com token aceito, privado sem
+     * token ou token recusado. Usa o endereço do git (sem o limite da API). Guardado por 5 minutos.
+     *
+     * @return array<string,mixed>
+     */
+    public function access(bool $refresh = false, ?string $token = null): array
+    {
+        $token ??= self::token();
+        $repos = array_values(array_filter([$this->repo(), preg_match('#^[\w.-]+/[\w.-]+$#', (string) config('whatsapp-bob.repo')) ? (string) config('whatsapp-bob.repo') : null]));
+        $key = 'omniflow:github-access:'.md5(implode('|', $repos).'|'.(string) $token);
+        if ($refresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, 300, function () use ($repos, $token) {
+            $out = [];
+            foreach ($repos as $repo) {
+                $public = $this->refsStatus($repo, null);
+                $withToken = $token ? $this->refsStatus($repo, $token) : null;
+                $state = match (true) {
+                    $public === 200 => 'publico',
+                    $withToken === 200 => 'privado_ok',
+                    $public === 0 && ($withToken === null || $withToken === 0) => 'sem_internet',
+                    $token !== null => 'token_recusado',
+                    default => 'privado_sem_token',
+                };
+                $out[] = [
+                    'repo' => $repo, 'state' => $state, 'ok' => in_array($state, ['publico', 'privado_ok'], true),
+                    'token_valid' => $withToken === null || $withToken === 0 ? null : $withToken === 200,
+                    'message' => self::accessMessage($state, $repo),
+                ];
+            }
+
+            return $out;
+        });
+    }
+
+    /** Código HTTP do endereço do git do repositório (0 = sem resposta). */
+    private function refsStatus(string $repo, ?string $token): int
+    {
+        try {
+            $h = Http::withHeaders(['User-Agent' => 'git/2.43.0 (OmniFlow-Updater)'])->timeout(20);
+            if ($token) {
+                $h = $h->withBasicAuth('x-access-token', $token);
+            }
+
+            return $h->get("https://github.com/{$repo}.git/info/refs", ['service' => 'git-upload-pack'])->status();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function accessMessage(string $state, string $repo): string
+    {
+        return match ($state) {
+            'publico' => "{$repo} está público: atualiza sem token.",
+            'privado_ok' => "{$repo} está privado e o token salvo tem acesso: atualiza normalmente.",
+            'sem_internet' => "Sem resposta do GitHub para {$repo}. Confira a internet e o DNS do servidor.",
+            'token_recusado' => "{$repo} está privado e o GitHub recusou o token salvo (vencido, digitado errado ou sem acesso a este repositório). Gere outro com Contents: Read-only e salve aqui.",
+            default => "{$repo} está privado e não há token salvo. Deixe-o público ou salve um token de leitura aqui.",
+        };
+    }
+
+    /** Salva (ou apaga, com texto vazio) o token do painel. Recusa um token que não abre nenhum repositório privado. */
+    public function saveToken(string $token, ?string $userId = null): array
+    {
+        $token = trim($token);
+        if ($token === '') {
+            SystemSecrets::set(self::TOKEN_SECRET, '', $userId);
+            $this->forgetGithubCache();
+
+            return $this->access(true);
+        }
+        if (! preg_match('/^(github_pat_|ghp_|gho_|ghs_)[A-Za-z0-9_]{20,}$/', $token)) {
+            throw new RuntimeException('Isso não parece um token do GitHub. Ele começa com github_pat_ ou ghp_.');
+        }
+        $check = $this->access(true, $token);
+        if ($bad = collect($check)->firstWhere('token_valid', false)) {
+            throw new RuntimeException('O GitHub recusou este token para '.$bad['repo'].' (vencido, digitado errado ou sem acesso a este repositório). Ele precisa de Contents: Read-only. O token não foi salvo.');
+        }
+        if (collect($check)->every(fn ($r) => $r['state'] === 'sem_internet')) {
+            throw new RuntimeException('Sem resposta do GitHub para conferir o token. Confira a internet do servidor. O token não foi salvo.');
+        }
+        SystemSecrets::set(self::TOKEN_SECRET, $token, $userId);
+        $this->forgetGithubCache();
+
+        return $this->access(true);
+    }
+
+    /** Esquece as consultas guardadas ao GitHub (depois de trocar o token). */
+    private function forgetGithubCache(): void
+    {
+        Cache::forget('omniflow:latest-code:'.$this->repo().':'.(string) config('omniflow.update_branch', 'main'));
+        Cache::forget('omniflow:bob-head');
+        Cache::forget('omniflow:latest-release');
     }
 
     private function repo(): ?string
@@ -270,7 +396,7 @@ class UpdateService
      */
     public function gitHead(string $repo, string $branch): ?string
     {
-        $token = (string) config('omniflow.update_token');
+        $token = (string) self::token();
         foreach (array_unique([$token, '']) as $t) {
             try {
                 $h = Http::withHeaders(['User-Agent' => 'git/2.43.0 (OmniFlow-Updater)'])->timeout(20);
@@ -294,7 +420,7 @@ class UpdateService
     {
         try {
             $h = Http::withHeaders(['User-Agent' => 'OmniFlow-Updater'])->timeout(15);
-            if ($token = (string) config('omniflow.update_token')) {
+            if ($token = (string) self::token()) {
                 $h = $h->withToken($token, 'token');
             }
             $raw = $h->get("https://raw.githubusercontent.com/{$repo}/{$sha}/config/app.php");
@@ -316,12 +442,12 @@ class UpdateService
         $status = $res->status();
         if (($status === 403 || $status === 429) && ($res->header('X-RateLimit-Remaining') === '0' || str_contains(strtolower((string) $res->body()), 'rate limit'))) {
             return 'O GitHub limitou as consultas deste servidor (60 por hora sem token) e o repositório '.$repo
-                .' não respondeu pelo git. Se ele for privado, coloque um token de leitura em OMNIFLOW_UPDATE_TOKEN no .env.';
+                .' não respondeu pelo git. Se ele for privado, salve um token de leitura em Super Admin › Atualização › Acesso ao GitHub.';
         }
         if ($status === 401 || $status === 403 || $status === 404) {
-            return (config('omniflow.update_token') ? 'O GitHub recusou o token OMNIFLOW_UPDATE_TOKEN do .env (vencido ou sem acesso a '.$repo.')'
-                : 'O repositório '.$repo.' está privado e o .env não tem token (OMNIFLOW_UPDATE_TOKEN)')
-                .'. Deixe o repositório público ou crie um token de leitura (docs/instalacao/antes-de-comecar.md, seção "Token do GitHub").';
+            return (self::token() ? 'O GitHub recusou o token salvo (vencido ou sem acesso a '.$repo.')'
+                : 'O repositório '.$repo.' está privado e não há token do GitHub salvo')
+                .'. Deixe o repositório público ou salve um token de leitura em Acesso ao GitHub, nesta tela.';
         }
 
         return 'GitHub respondeu HTTP '.$status.' ao consultar o código mais novo.';
@@ -459,7 +585,7 @@ class UpdateService
                 // Com o token do .env (vale para a BOB se ele tiver acesso a ela) e, se a API falhar,
                 // pelo endereço do git, que não tem o limite de 60 consultas por hora.
                 $r = $this->github()->timeout(15)->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
-                if (! $r->successful() && config('omniflow.update_token')) {
+                if (! $r->successful() && self::token()) {
                     $r = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(15)
                         ->get("https://api.github.com/repos/{$repo}/commits/{$branch}");
                 }
@@ -565,7 +691,7 @@ class UpdateService
         } catch (Throwable) {
             $res = null;
         }
-        if ($res && $res->status() === 404 && ! config('omniflow.update_token')) {
+        if ($res && $res->status() === 404 && ! self::token()) {
             return null;
         }
         if (! $res || ! $res->successful()) {
@@ -634,7 +760,7 @@ class UpdateService
     private function github()
     {
         $h = Http::withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'OmniFlow-Updater'])->timeout(30);
-        if ($token = config('omniflow.update_token')) {
+        if ($token = self::token()) {
             $h = $h->withToken((string) $token);
         }
 
@@ -661,7 +787,7 @@ class UpdateService
             throw new RuntimeException('Ainda não há pacote '.config('omniflow.update_asset').' publicado no GitHub (aba Actions › "Pacote para instalação").');
         }
         $file = $this->dir().'/omniflow-'.$r['version'].'.zip';
-        $private = (bool) config('omniflow.update_token') && empty($r['direct']); // link direto: público, sem token
+        $private = (bool) self::token() && empty($r['direct']); // link direto: público, sem token
         $res = $private
             ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->withOptions(['sink' => $file])->timeout(900)->get($r['asset']['api_url'])
             : Http::withOptions(['sink' => $file])->timeout(900)->get($r['asset']['download_url']);

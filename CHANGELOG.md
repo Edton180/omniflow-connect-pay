@@ -147,6 +147,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Não lançado]
 
 ### Adicionado
+- **Token do GitHub no painel**: Super Admin › Atualização ganhou o quadro "Acesso ao GitHub", que mostra se
+  cada repositório (sistema e API WhatsApp BOB) está público, privado com token, privado sem token ou com o
+  token recusado. O token de leitura é conferido antes de salvar, fica criptografado no banco e vale para o
+  botão de atualização, o `instalar.sh --atualizar` e a BOB, no lugar do `OMNIFLOW_UPDATE_TOKEN` do `.env`.
 - **Lembretes no CRM**: o lead ganhou o bloco Lembretes (as tarefas do lead e do contato, com prazo, responsável e
   aviso na tela na hora marcada), e o cartão do funil mostra quantos lembretes há e o próximo prazo, em vermelho
   quando atrasado.

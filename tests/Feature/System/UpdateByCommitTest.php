@@ -158,7 +158,7 @@ class UpdateByCommitTest extends TestCase
 
         $this->assertNull($s['latest']);
         $this->assertStringContainsString('privado', (string) $s['error']);
-        $this->assertStringContainsString('OMNIFLOW_UPDATE_TOKEN', (string) $s['error']);
+        $this->assertStringContainsString('token', (string) $s['error']);
     }
 
     public function test_token_vencido_no_env_nao_trava_repositorio_publico(): void
