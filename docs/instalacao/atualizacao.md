@@ -58,22 +58,23 @@ O instalador também passou a separar os casos:
 | Mensagem | O que fazer |
 |---|---|
 | "Não consegui falar com o GitHub" | Internet ou DNS da máquina. |
-| "O repositório está privado (o GitHub respondeu 401 sem token)" | Deixe o repositório público ou use um token ([como criar](antes-de-comecar.md#3-token-do-github-repositório-privado)). |
+| "O repositório está privado (o GitHub respondeu 401 sem token)" | Deixe o repositório público ou salve um token em Super Admin › Atualização › Acesso ao GitHub. |
 | "O GitHub recusou o token salvo, mas o repositório é público" | Só um aviso: segue sem token. Troque ou apague `OMNIFLOW_UPDATE_TOKEN` no `.env`. |
 
-### Atualizar com o repositório privado (sem deixá-lo público)
+### Repositório público ou privado
 
-Crie um token de leitura com acesso a **omniflow-connect-pay** e **API-Whatsapp-BOB-** (Contents:
-Read-only) e grave no `.env` do OmniFlow. O painel, o instalador e a atualização da BOB passam a usá-lo:
+Com o repositório **público**, a atualização funciona sem configurar nada.
 
-```bash
-cd ~/omniflow            # ou /opt/omniflow na VPS
-sudo sed -i '/^OMNIFLOW_UPDATE_TOKEN=/d' .env
-read -rsp "Cole o token do GitHub e aperte Enter: " T; echo; echo "OMNIFLOW_UPDATE_TOKEN=$T" | sudo tee -a .env >/dev/null; unset T
-docker compose up -d --force-recreate omniflow worker scheduler   # o painel relê o .env (só Docker)
-```
+Com o repositório **privado**, vá em **Super Admin › Atualização › Acesso ao GitHub**, cole um token de
+leitura e clique em **Conferir e salvar**. O painel testa o token no omniflow-connect-pay e no
+API-Whatsapp-BOB- antes de salvar e mostra a situação de cada repositório: público, privado com token,
+privado sem token, token recusado ou sem internet. Para criar o token, use GitHub › Settings ›
+Developer settings › Fine-grained tokens, com acesso aos dois repositórios e *Contents: Read-only*.
 
-Ou passe o token só para uma vez: `sudo bash instalar.sh --atualizar --token SEU_TOKEN_AQUI`.
+O token fica criptografado no banco e vale para o botão **Atualizar agora**, para o
+`instalar.sh --atualizar` (que lê o token por `php artisan omniflow:token-github`) e para a atualização
+da API WhatsApp BOB. Ele vale no lugar do `OMNIFLOW_UPDATE_TOKEN` do `.env`, que continua funcionando
+como reserva. Também é possível passar o token só para uma vez: `sudo bash instalar.sh --atualizar --token SEU_TOKEN_AQUI`.
 
 ### Comandos manuais (sem o painel)
 
