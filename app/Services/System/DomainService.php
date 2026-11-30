@@ -6,9 +6,15 @@
 
 namespace App\Services\System;
 
+use App\Support\MailSettings;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -179,12 +185,16 @@ class DomainService
         ];
     }
 
-    /** Certificado HTTPS em uso no domínio. */
-    public function ssl(string $domain): array
+    /**
+     * Certificado HTTPS em uso no domínio. $host troca só o endereço da conexão (ex.: o contêiner do
+     * Caddy na rede interna, quando o servidor não alcança o próprio IP público); o nome conferido
+     * no certificado continua sendo $domain.
+     */
+    public function ssl(string $domain, ?string $host = null): array
     {
         try {
             $ctx = stream_context_create(['ssl' => ['capture_peer_cert' => true, 'verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true, 'peer_name' => $domain]]);
-            $client = @stream_socket_client("ssl://{$domain}:443", $errno, $errstr, 6, STREAM_CLIENT_CONNECT, $ctx);
+            $client = @stream_socket_client('ssl://'.($host ?: $domain).':443', $errno, $errstr, 6, STREAM_CLIENT_CONNECT, $ctx);
             if (! $client) {
                 return ['valid' => false, 'error' => $errstr ?: 'sem HTTPS'];
             }
@@ -200,6 +210,203 @@ class DomainService
         } catch (Throwable $e) {
             return ['valid' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /** Dias antes do vencimento em que o painel e o e-mail passam a avisar (a renovação começa aos 30). */
+    public const CERT_ALERT_DAYS = 14;
+
+    /** Quem emite e renova o certificado em cada modo de instalação. */
+    public function renewalMethod(): array
+    {
+        return match ($this->mode()) {
+            'docker' => [
+                'by' => 'caddy',
+                'label' => "Caddy (Let's Encrypt)",
+                'detail' => 'O Caddy emite e renova sozinho cerca de 30 dias antes de vencer. O agente do servidor confere duas vezes por dia se ele está no ar e o religa se tiver parado.',
+            ],
+            'vps' => [
+                'by' => 'certbot',
+                'label' => "certbot (Let's Encrypt)",
+                'detail' => 'O agente do servidor roda o certbot duas vezes por dia: ele renova a partir de 30 dias antes de vencer e recarrega o Nginx com o certificado novo.',
+            ],
+            default => [
+                'by' => 'hospedagem',
+                'label' => 'AutoSSL da hospedagem',
+                'detail' => 'A hospedagem (cPanel) emite e renova o certificado. O sistema só confere a validade e avisa se estiver perto de vencer.',
+            ],
+        };
+    }
+
+    /** Domínio de verdade (não IP, não localhost), que pode receber certificado público. */
+    public static function isPublicDomain(string $domain): bool
+    {
+        try {
+            $domain = self::normalize($domain);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+
+        return $domain !== '' && ! filter_var($domain, FILTER_VALIDATE_IP) && $domain !== 'localhost';
+    }
+
+    /** Endereço interno do proxy HTTPS, para conferir o certificado quando o servidor não alcança o próprio IP público. */
+    private function internalTlsHost(): ?string
+    {
+        return match ($this->mode()) {
+            'docker' => 'caddy',
+            'vps' => '127.0.0.1',
+            default => null,
+        };
+    }
+
+    public static function certState(array $ssl): string
+    {
+        if (! ($ssl['valid'] ?? false)) {
+            return 'invalid';
+        }
+        $days = $ssl['days_left'] ?? null;
+
+        return $days === null ? 'ok' : ($days < 0 ? 'expired' : ($days <= self::CERT_ALERT_DAYS ? 'expiring' : 'ok'));
+    }
+
+    /**
+     * Confere os certificados dos domínios em uso, guarda para o painel e avisa por e-mail quando
+     * algum está perto de vencer ou inválido. Com o sistema ainda em http num domínio que já aponta
+     * para este servidor (o DNS não tinha propagado na instalação), pede ao agente para emitir.
+     */
+    public function checkCertificates(bool $notify = true): array
+    {
+        $appUrl = (string) config('app.url');
+        $domains = [];
+        $system = (string) (parse_url($appUrl, PHP_URL_HOST) ?: '');
+        if (self::isPublicDomain($system)) {
+            $domains['system'] = strtolower($system);
+        }
+        $evo = (string) config('evolution-go.public_domain');
+        if (config('evolution-go.enabled') && self::isPublicDomain($evo)) {
+            $domains['evolution'] = strtolower($evo);
+        }
+
+        $https = str_starts_with($appUrl, 'https://');
+        $items = [];
+        foreach ($domains as $role => $domain) {
+            if ($role === 'system' && ! $https) {
+                $items[] = ['role' => $role, 'domain' => $domain, 'state' => 'invalid', 'valid' => false, 'error' => 'O sistema ainda abre em http (sem certificado).'];
+
+                continue;
+            }
+            $ssl = $this->ssl($domain);
+            if (! $ssl['valid'] && ($internal = $this->internalTlsHost())) {
+                $inside = $this->ssl($domain, $internal);
+                $ssl = $inside['valid'] ? $inside : $ssl;
+            }
+            $items[] = ['role' => $role, 'domain' => $domain, 'state' => self::certState($ssl)] + $ssl;
+        }
+
+        $previous = $this->read('certificado.json');
+        $data = [
+            'checked_at' => now()->toIso8601String(),
+            'https' => $https,
+            'certificates' => $items,
+            'alerted_at' => $previous['alerted_at'] ?? null,
+            'issue_requested_at' => $previous['issue_requested_at'] ?? null,
+        ];
+
+        // Instalado com o domínio antes de o DNS propagar: emite assim que o domínio apontar para cá
+        if (! $https && isset($domains['system']) && $this->usesAgent() && $this->dns($domains['system'])['points_here']) {
+            $state = $this->read('status.json')['state'] ?? null;
+            if (! in_array($state, ['pending', 'applying'], true)) {
+                $this->request($domains['system'], (string) config('evolution-go.public_domain'), (string) config('app.acme_email'), null);
+                $data['issue_requested_at'] = now()->toIso8601String();
+            }
+        }
+
+        $problems = array_filter($items, fn ($c) => $c['state'] !== 'ok' && ! ($c['role'] === 'system' && ! $https));
+        $last = $data['alerted_at'] ? Carbon::parse($data['alerted_at']) : null;
+        if ($notify && $problems && (! $last || $last->lt(now()->subDays(3)))) {
+            if ($this->notifyCertificates($problems)) {
+                $data['alerted_at'] = now()->toIso8601String();
+            }
+        }
+        if ($problems) {
+            Log::warning('Certificado HTTPS precisa de atenção', ['certificados' => array_values($problems)]);
+        }
+
+        $this->write('certificado.json', $data);
+
+        return $data;
+    }
+
+    /** Última conferência dos certificados e da renovação, para o painel. */
+    public function certificates(): array
+    {
+        return $this->read('certificado.json') + [
+            'method' => $this->renewalMethod(),
+            'renewal' => $this->read('renovacao.json'),
+            'alert_days' => self::CERT_ALERT_DAYS,
+        ];
+    }
+
+    /** E-mail aos super administradores (só com o e-mail do sistema configurado). */
+    private function notifyCertificates(array $problems): bool
+    {
+        if (! MailSettings::configured()) {
+            return false;
+        }
+        $emails = DB::table('user_roles')->join('users', 'users.id', '=', 'user_roles.user_id')
+            ->where('user_roles.role', 'super_admin')->pluck('users.email')
+            ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values()->all();
+        if ($emails === []) {
+            return false;
+        }
+        $lines = array_map(fn ($c) => match ($c['state']) {
+            'expiring' => "- {$c['domain']}: vence em {$c['days_left']} dia(s).",
+            'expired' => "- {$c['domain']}: vencido.",
+            default => "- {$c['domain']}: sem certificado válido (".($c['error'] ?? 'erro na conexão').').',
+        }, $problems);
+        $link = rtrim((string) config('app.url'), '/').'/admin/dominios';
+        $body = "O certificado HTTPS do sistema precisa de atenção:\n\n".implode("\n", $lines)
+            ."\n\nA renovação é automática ({$this->renewalMethod()['label']}). Se o aviso continuar, abra Domínios e SSL e clique em Renovar agora: {$link}";
+        try {
+            MailSettings::apply();
+            Mail::raw($body, fn ($m) => $m->to($emails)->subject('Certificado HTTPS - atenção'));
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /** Pedido do painel para o agente rodar a renovação agora. */
+    public function requestRenewal(?string $userId): array
+    {
+        if (! $this->usesAgent()) {
+            throw new InvalidArgumentException('Na hospedagem o certificado é renovado pelo AutoSSL do painel da hospedagem.');
+        }
+        $this->write('renovar.json', ['id' => (string) Str::uuid(), 'requested_by' => $userId, 'requested_at' => now()->toIso8601String()]);
+        $this->write('renovacao.json', ['state' => 'pending', 'source' => 'panel', 'message' => 'Aguardando o servidor (até 1 minuto).', 'updated_at' => now()->toIso8601String()]);
+
+        return ['message' => 'Pedido enviado. O servidor confere e renova o certificado em até 1 minuto.'];
+    }
+
+    /** Usado pelo agente: devolve o pedido de renovação do painel (uma vez só). */
+    public function takeRenewal(): ?array
+    {
+        $req = $this->read('renovar.json');
+        if (! $req) {
+            return null;
+        }
+        @unlink($this->dir().'/renovar.json');
+        $this->write('renovacao.json', ['state' => 'running', 'source' => 'panel', 'message' => 'Conferindo e renovando o certificado...', 'updated_at' => now()->toIso8601String()]);
+
+        return $req;
+    }
+
+    public function reportRenewal(string $state, string $message): void
+    {
+        $this->write('renovacao.json', ['state' => $state, 'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()]);
     }
 
     /**
@@ -236,7 +443,7 @@ class DomainService
         }
 
         $this->write('pedido.json', [
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'system_domain' => $system,
             'evolution_domain' => $evolution,
             'evolution_auto' => $auto,
