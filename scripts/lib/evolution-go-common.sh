@@ -177,7 +177,7 @@ remote_pinned_version() {
   local repo branch token v auth=()
   repo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_REPO)"; repo="${repo:-Edton180/omniflow-connect-pay}"
   branch="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH)"; branch="${branch:-main}"
-  token="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
+  token="$(token_github)"
   [[ -z "$token" ]] || auth=(-H "Authorization: Bearer ${token}")
   v="$(curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' \
     "https://api.github.com/repos/${repo}/contents/infra/evolution-go/VERSION?ref=${branch}" 2>/dev/null | tr -d ' \n\r' || true)"
@@ -211,6 +211,15 @@ run_artisan() {
   else
     php "${OMNIFLOW_ROOT}/artisan" "$@"
   fi
+}
+
+# Token de leitura do GitHub (repositório privado): o salvo no painel (Super Admin › Atualização ›
+# Acesso ao GitHub) e, se não houver, OMNIFLOW_UPDATE_TOKEN do .env. Vazio = repositório público.
+token_github() {
+  local t=""
+  t="$(run_artisan omniflow:token-github 2>/dev/null | tr -d '\r' | grep -E '^(github_pat_|ghp_|gho_|ghs_)' | tail -n 1 || true)"
+  [[ -n "$t" ]] || t="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
+  printf '%s' "$t"
 }
 
 # Cria/atualiza infra/evolution-go/.env: copia o modelo, acrescenta variáveis

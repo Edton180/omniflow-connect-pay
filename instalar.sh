@@ -134,7 +134,8 @@ pedir_token() { # repositório privado sem token: pede (e confere) o token antes
       exit 1
     fi
     echo "  O repositório está privado (o GitHub respondeu ${codigo} sem token): é preciso um token de acesso do GitHub (somente leitura)."
-    echo "  Ou deixe o repositório público no GitHub (Settings › General › Change visibility) e rode de novo."
+    echo "  Ou deixe o repositório público no GitHub (Settings › General › Change visibility) e rode de novo,"
+    echo "  ou salve o token no painel: Super Admin › Atualização › Acesso ao GitHub."
     echo "  Como criar o token: docs/instalacao/antes-de-comecar.md, seção \"Token do GitHub\"."
   fi
   for tentativa in 1 2 3; do
@@ -532,6 +533,11 @@ fi
 
 PREV_MODE="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_INSTALL_MODE)"
 [[ "$PREV_MODE" == "docker" || "$PREV_MODE" == "vps" ]] || PREV_MODE=""
+# Token para repositório privado: o da linha de comando, o salvo no painel (Acesso ao GitHub) ou o do .env
+if [[ -z "$GITHUB_TOKEN" && -n "$PREV_MODE" ]]; then
+  GITHUB_TOKEN="$(token_github)"
+  [[ -z "$GITHUB_TOKEN" || "$GITHUB_TOKEN" == "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)" ]] || export OMNIFLOW_TOKEN_DO_PAINEL=1
+fi
 [[ -n "$GITHUB_TOKEN" ]] || GITHUB_TOKEN="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
 # Ramo que as atualizações acompanham (o mesmo do painel): OMNIFLOW_UPDATE_BRANCH no .env, padrão main
 if [[ "$RAMO" == "main" ]]; then RAMO="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH | grep . || echo main)"; fi
@@ -843,7 +849,8 @@ env_set "$OMNIFLOW_ENV" APP_DEBUG false
 [[ -n "$(env_get "$OMNIFLOW_ENV" DB_ROOT_PASSWORD)" ]] || env_set "$OMNIFLOW_ENV" DB_ROOT_PASSWORD "$(random_secret 20)"
 if [[ -n "$DOMINIO" ]]; then env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE true; else env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE ""; fi
 [[ -z "$EMAIL_SSL" ]] || env_set "$OMNIFLOW_ENV" ACME_EMAIL "$EMAIL_SSL"
-[[ -z "$GITHUB_TOKEN" ]] || env_set "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN "$GITHUB_TOKEN" # atualizações pelo painel e pelo --atualizar
+# atualizações pelo painel e pelo --atualizar (o token salvo no painel fica só no banco, criptografado)
+[[ -z "$GITHUB_TOKEN" || "${OMNIFLOW_TOKEN_DO_PAINEL:-0}" == "1" ]] || env_set "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN "$GITHUB_TOKEN"
 env_set "$OMNIFLOW_ENV" QUEUE_CONNECTION database
 env_set "$OMNIFLOW_ENV" QUEUE_WORKER_DAEMON true
 ok "Chave da aplicação e senhas do banco prontas"
