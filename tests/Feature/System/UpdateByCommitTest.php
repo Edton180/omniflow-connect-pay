@@ -203,4 +203,86 @@ class UpdateByCommitTest extends TestCase
         $this->assertSame($zip, file_get_contents($r['file']));
         @unlink($r['file']);
     }
+
+    private function bobConfig(array $extra = []): void
+    {
+        config($extra + ['whatsapp-bob.enabled' => false, 'whatsapp-bob.repo' => 'dono/bob', 'whatsapp-bob.branch' => 'main', 'whatsapp-bob.update_token' => null]);
+    }
+
+    public function test_bob_privada_sem_token_nao_diz_que_esta_em_dia(): void
+    {
+        $this->bobConfig();
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'Not Found'], 404),
+            'github.com/dono/bob.git/info/refs*' => Http::response('', 401),
+            '*' => Http::response('', 404),
+        ]);
+
+        $b = $this->updates->bobStatus(true);
+
+        $this->assertNull($b['latest']);
+        $this->assertFalse($b['update']);
+        $this->assertStringContainsString('privado', (string) $b['error']);
+        $this->assertStringContainsString('OMNIFLOW_UPDATE_TOKEN', (string) $b['error']);
+    }
+
+    public function test_bob_privada_usa_o_token_proprio_da_bob(): void
+    {
+        $this->bobConfig(['whatsapp-bob.update_token' => 'ghp_bob', 'omniflow.update_token' => 'ghp_omniflow']);
+        Http::fake(function ($request) {
+            if (($request->header('Authorization')[0] ?? '') !== 'Bearer ghp_bob') {
+                return Http::response(['message' => 'Not Found'], 404);
+            }
+
+            return Http::response(['sha' => $this->new, 'html_url' => 'u', 'commit' => ['message' => 'Nova', 'committer' => ['date' => null]]]);
+        });
+
+        $b = $this->updates->bobStatus(true);
+
+        $this->assertSame($this->new, $b['latest']['sha']);
+        $this->assertSame('token', $b['access']);
+        $this->assertNull($b['error']);
+    }
+
+    public function test_bob_publica_com_token_vencido_segue_sem_token(): void
+    {
+        $this->bobConfig(['omniflow.update_token' => 'ghp_vencido']);
+        Http::fake(function ($request) {
+            if (($request->header('Authorization')[0] ?? '') !== '') {
+                return Http::response(['message' => 'Bad credentials'], 401);
+            }
+
+            return Http::response(['sha' => $this->new, 'html_url' => 'u', 'commit' => ['message' => 'Nova', 'committer' => ['date' => null]]]);
+        });
+
+        $b = $this->updates->bobStatus(true);
+
+        $this->assertSame($this->new, $b['latest']['sha']);
+        $this->assertSame('publico', $b['access']);
+    }
+
+    public function test_ramo_inexistente_e_explicado(): void
+    {
+        $this->bobConfig(['whatsapp-bob.branch' => 'producao']);
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'No commit found for SHA: producao'], 422),
+            'github.com/dono/bob.git/info/refs*' => Http::response("003f{$this->new} refs/heads/main\n0000"),
+            '*' => Http::response('', 404),
+        ]);
+
+        $b = $this->updates->bobStatus(true);
+
+        $this->assertNull($b['latest']);
+        $this->assertStringContainsString('ramo "producao"', (string) $b['error']);
+    }
+
+    public function test_token_com_aspas_e_texto_de_exemplo_sao_ignorados(): void
+    {
+        config(['omniflow.update_token' => ' "ghp_abc" ']);
+        $this->assertSame('ghp_abc', $this->updates->token());
+        config(['omniflow.update_token' => 'SEU_TOKEN']);
+        $this->assertSame('', $this->updates->token());
+        config(['whatsapp-bob.update_token' => null, 'omniflow.update_token' => 'ghp_x']);
+        $this->assertSame('ghp_x', $this->updates->token('bob'));
+    }
 }

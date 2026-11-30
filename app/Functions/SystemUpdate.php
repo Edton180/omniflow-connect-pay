@@ -31,6 +31,10 @@ class SystemUpdate extends ServerFunction
                 if (! $bob['enabled']) {
                     $this->fail('A API WhatsApp BOB não está instalada. Rode no servidor: sudo bash scripts/whatsapp-bob.sh instalar');
                 }
+                if (! $bob['latest'] && ! $request->boolean('force')) {
+                    // Não é "já está em dia": o repositório não abriu (privado sem token, token recusado, rede...)
+                    $this->fail($bob['error'] ?: 'Não consegui ler o repositório da API WhatsApp BOB no GitHub.');
+                }
                 if (! $bob['update'] && ! $request->boolean('force')) {
                     $this->fail('A API WhatsApp BOB já está com o código mais novo do repositório.');
                 }

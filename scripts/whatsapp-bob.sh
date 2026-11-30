@@ -37,9 +37,15 @@ bob_url()       { printf 'http://127.0.0.1:%s' "$(bob_port)"; }
 bob_git()       { local g; g="$(env_get "$BOB_ENV" WHATSAPP_BOB_GIT)"; printf '%s' "${g:-https://github.com/Edton180/API-Whatsapp-BOB-.git}"; }
 bob_branch()    { local b; b="$(env_get "$BOB_ENV" WHATSAPP_BOB_BRANCH)"; printf '%s' "${b:-main}"; }
 
-# Repositório da BOB privado: usa o mesmo token de leitura do OmniFlow (OMNIFLOW_UPDATE_TOKEN no .env),
-# só na linha de comando (não fica gravado em nenhum arquivo). Público: não precisa de token.
-bob_token()   { env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN; }
+# Repositório da BOB privado: usa WHATSAPP_BOB_UPDATE_TOKEN e, sem ele, o token de leitura do OmniFlow
+# (OMNIFLOW_UPDATE_TOKEN), ambos no .env do OmniFlow, só na linha de comando (não fica gravado em nenhum
+# arquivo). Público: não precisa de token. Token vencido com o repositório público: segue sem token.
+bob_token_env() { [[ -n "$(env_get "$OMNIFLOW_ENV" WHATSAPP_BOB_UPDATE_TOKEN | tr -d " \"'")" ]] && echo WHATSAPP_BOB_UPDATE_TOKEN || echo OMNIFLOW_UPDATE_TOKEN; }
+bob_token()   {
+  local t; t="$(env_get "$OMNIFLOW_ENV" "$(bob_token_env)" | tr -d " \"'\r")"
+  [[ "$t" == "SEU_TOKEN" ]] && t="" # texto de exemplo dos guias, não é um token
+  printf '%s' "$t"
+}
 bob_git_token() { local g t; g="$(bob_git)"; t="$(bob_token)"; [[ -n "$t" && "$g" == https://* ]] && printf '%s' "${g/https:\/\//https://x-access-token:${t}@}"; }
 bob_ls_remote() { GIT_TERMINAL_PROMPT=0 git ls-remote "$1" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
 bob_publico() { [[ -n "$(bob_ls_remote "$(bob_git)")" ]]; }
@@ -51,10 +57,22 @@ bob_head() {
   printf '%s' "$sha"
 }
 bob_sem_acesso() { # explica por que não deu para ler o repositório
-  if [[ -z "$(bob_token)" ]]; then
-    fail "Não consegui ler o repositório $(bob_git). Confira a internet do servidor. Se ele estiver privado, deixe-o público ou coloque um token de leitura em OMNIFLOW_UPDATE_TOKEN no .env do OmniFlow."
+  local g env; g="$(bob_git)"; env="$(bob_token_env)"
+  # O repositório abre (sem ou com token), mas o ramo não existe
+  if GIT_TERMINAL_PROMPT=0 git ls-remote --heads "$g" >/dev/null 2>&1 \
+    || { [[ -n "$(bob_git_token)" ]] && GIT_TERMINAL_PROMPT=0 git ls-remote --heads "$(bob_git_token)" >/dev/null 2>&1; }; then
+    fail "O repositório ${g} abriu, mas não tem o ramo \"$(bob_branch)\". Confira WHATSAPP_BOB_BRANCH em ${BOB_ENV} (o normal é main)."
   fi
-  fail "Não consegui ler o repositório $(bob_git) nem com o token OMNIFLOW_UPDATE_TOKEN do .env (vencido ou sem acesso à BOB?). Confira a internet do servidor."
+  if ! curl -sS -o /dev/null --max-time 15 https://github.com 2>/dev/null; then
+    fail "Sem resposta do GitHub (internet ou DNS do servidor). Confira a conexão e rode de novo."
+  fi
+  if [[ "$g" != https://* ]]; then
+    fail "Não consegui ler ${g}. Endereço SSH usa a chave SSH do servidor (o token não vale para ele): troque WHATSAPP_BOB_GIT para https://github.com/DONO/REPO.git ou confira a chave."
+  fi
+  if [[ -z "$(bob_token)" ]]; then
+    fail "O repositório ${g} está privado (ou o endereço está errado) e não há token. Deixe-o público no GitHub ou coloque um token de leitura (Contents: Read-only) em ${env} no .env do OmniFlow."
+  fi
+  fail "O GitHub recusou o token ${env} do .env do OmniFlow para ${g} (vencido ou sem acesso a esse repositório). Gere um token novo ou deixe o repositório público."
 }
 
 bob_health() {

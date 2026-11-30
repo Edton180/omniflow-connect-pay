@@ -2,6 +2,26 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.27.0] - 2026-11-30
+
+### Corrigido
+- **Atualização com repositório público ou privado**: com o repositório da API WhatsApp BOB privado e sem
+  token (ou com o token recusado), o painel dizia "Em dia com o repositório da BOB" e o botão ficava
+  desligado. Agora mostra o motivo (privado sem token, token recusado, ramo que não existe, sem internet ou
+  limite do GitHub) e o botão Atualizar responde com a mesma explicação.
+- Token vencido ou sem acesso no `.env` não trava mais repositório público em nenhuma consulta do painel
+  (código novo, o que mudou, versão da Evolution Go fixada, pacote e lista de mudanças da BOB): o GitHub
+  recusou o token, a consulta é refeita sem ele. O pacote só é baixado com o token quando ele foi preciso.
+- Lista de mudanças da BOB com o repositório privado: usa o token (antes vinha vazia).
+- Versão da Evolution Go fixada no repositório: no limite de 60 consultas por hora, lida pelo
+  raw.githubusercontent.com (painel e `scripts/evolution-go.sh`).
+
+### Adicionado
+- `WHATSAPP_BOB_UPDATE_TOKEN` (opcional) no `.env` do OmniFlow: token só do repositório da BOB, para quando
+  ela é privada em outra conta. Sem ele vale o `OMNIFLOW_UPDATE_TOKEN`.
+- `scripts/whatsapp-bob.sh` explica a falha de leitura do repositório: ramo inexistente, sem internet,
+  endereço SSH, privado sem token ou token recusado.
+
 ## [12.26.0] - 2026-11-29
 
 ### Adicionado
