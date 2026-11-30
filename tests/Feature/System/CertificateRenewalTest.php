@@ -97,4 +97,65 @@ class CertificateRenewalTest extends TestCase
         $this->assertFalse($data['https']);
         $this->assertNotEmpty(app(DomainService::class)->certificates()['checked_at']);
     }
+
+    /** Serviço com a validade simulada (sem abrir conexão), notify sem e-mail configurado. */
+    private function withDays(?int $days): DomainService
+    {
+        config(['app.install_mode' => 'vps', 'app.url' => 'https://atendimento.empresa.com.br', 'evolution-go.enabled' => false]);
+        $svc = new class($days) extends DomainService
+        {
+            public function __construct(private ?int $days) {}
+
+            public function ssl(string $domain, ?string $host = null): array
+            {
+                return $this->days === null ? ['valid' => false, 'error' => 'sem HTTPS']
+                    : ['valid' => true, 'issuer' => "Let's Encrypt", 'days_left' => $this->days];
+            }
+        };
+        $this->app->instance(DomainService::class, $svc);
+
+        return $svc;
+    }
+
+    public function test_perto_de_vencer_a_conferencia_pede_a_renovacao_sozinha(): void
+    {
+        $this->assertNull($this->withDays(60)->checkCertificates()['auto_renew_requested_at']);
+        $this->assertNull($this->withDays(60)->takeRenewal());
+
+        $svc = $this->withDays(DomainService::RENEW_BEFORE_DAYS);
+        $this->assertNotNull($svc->checkCertificates()['auto_renew_requested_at']);
+        $this->assertSame('auto', $svc->certificates()['renewal']['source']);
+        $this->assertSame('auto', $svc->takeRenewal()['source']);
+
+        // Não insiste a cada conferência: no máximo a cada 12 horas
+        $svc->reportRenewal('error', 'porta 80 fechada');
+        $svc->checkCertificates();
+        $this->assertNull($svc->takeRenewal());
+        $this->travel(13)->hours();
+        $svc->checkCertificates();
+        $this->assertNotNull($svc->takeRenewal(), 'depois de 12 horas pede de novo');
+    }
+
+    public function test_conferencia_do_painel_nao_pede_renovacao(): void
+    {
+        $this->withDays(null)->checkCertificates(false);
+        $this->assertNull(app(DomainService::class)->takeRenewal());
+    }
+
+    public function test_hook_do_certbot_registra_a_troca_do_certificado(): void
+    {
+        $svc = $this->withDays(89);
+        $this->artisan('omniflow:dominios', ['--renovacao' => 'ok', '--renovado' => true, '--mensagem' => 'Renovado pelo certbot'])->assertSuccessful();
+        $renewal = $svc->certificates()['renewal'];
+        $this->assertSame('ok', $renewal['state']);
+        $this->assertNotEmpty($renewal['last_renewed_at']);
+
+        // Durante um pedido do painel, o hook só anota a data e o agente grava o resultado
+        $svc->requestRenewal('sa-1');
+        $svc->takeRenewal();
+        $svc->reportRenewal('ok', 'hook', true);
+        $this->assertSame('running', $svc->certificates()['renewal']['state']);
+        $svc->reportRenewal('ok', 'Certificado renovado pelo certbot e Nginx recarregado.');
+        $this->assertNotEmpty($svc->certificates()['renewal']['last_renewed_at'], 'a data da troca não se perde');
+    }
 }

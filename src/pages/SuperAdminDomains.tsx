@@ -34,7 +34,7 @@ type Certs = {
   issue_requested_at?: string | null;
   alert_days?: number;
   method?: { by: string; label: string; detail: string };
-  renewal?: { state?: "pending" | "running" | "ok" | "error"; message?: string; updated_at?: string };
+  renewal?: { state?: "pending" | "running" | "ok" | "error"; source?: "panel" | "auto" | null; message?: string; updated_at?: string; last_renewed_at?: string };
 };
 type Check = {
   dns: { records: string[]; cname: string | null; server_ip: string | null; points_here: boolean; resolves: boolean };
@@ -367,12 +367,15 @@ function CertificateCard({ certs, agent, busy, onCheck, onRenew }: {
           <Alert variant={renewal.state === "error" ? "destructive" : "default"}>
             {renewing ? <Loader2 className="h-4 w-4 animate-spin" /> : renewal.state === "ok" ? <CheckCircle2 className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
             <AlertTitle>
-              {renewal.state === "pending" && "Renovação aguardando o servidor"}
+              {renewal.state === "pending" && (renewal.source === "auto" ? "Renovação pedida automaticamente" : "Renovação aguardando o servidor")}
               {renewal.state === "running" && "Renovando"}
               {renewal.state === "ok" && `Última conferência da renovação${renewal.updated_at ? ` · ${fmtDate(renewal.updated_at)}` : ""}`}
               {renewal.state === "error" && "A renovação falhou"}
             </AlertTitle>
-            <AlertDescription>{renewal.message}</AlertDescription>
+            <AlertDescription>
+              {renewal.message}
+              {renewal.last_renewed_at && <span className="block text-xs text-muted-foreground mt-1">Certificado trocado pela última vez em {fmtDate(renewal.last_renewed_at)}.</span>}
+            </AlertDescription>
           </Alert>
         )}
 

@@ -14,12 +14,13 @@ use Illuminate\Console\Command;
  *   php artisan omniflow:dominios --pendente           pedido pendente em JSON (vazio = nada); um pedido de
  *                                                      "Renovar agora" do painel sai numa linha {"acao":"renovar"}
  *   php artisan omniflow:dominios --status=applied --mensagem="..."
- *   php artisan omniflow:dominios --renovacao=ok --mensagem="..."   resultado da renovação do certificado
+ *   php artisan omniflow:dominios --renovacao=ok --mensagem="..." [--renovado]   resultado da renovação
+ *                                                      (--renovado: o certificado foi trocado; usado pelo hook do certbot)
  *   php artisan omniflow:dominios --certificados                    confere a validade (agendado 2x ao dia)
  */
 class DomainsCommand extends Command
 {
-    protected $signature = 'omniflow:dominios {--pendente} {--status=} {--renovacao=} {--mensagem=} {--certificados} {--sem-aviso}';
+    protected $signature = 'omniflow:dominios {--pendente} {--status=} {--renovacao=} {--mensagem=} {--certificados} {--sem-aviso} {--renovado}';
 
     protected $description = 'Pedido de troca de domínio e renovação do certificado HTTPS (usado pelo agente do servidor)';
 
@@ -49,7 +50,7 @@ class DomainsCommand extends Command
 
                 return self::INVALID;
             }
-            $domains->reportRenewal($renewal, (string) $this->option('mensagem'));
+            $domains->reportRenewal($renewal, (string) $this->option('mensagem'), (bool) $this->option('renovado'));
 
             return self::SUCCESS;
         }

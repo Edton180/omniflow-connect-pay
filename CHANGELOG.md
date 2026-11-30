@@ -16,6 +16,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   administradores quando faltam 14 dias ou menos ou o certificado está inválido (no máximo a cada 3 dias).
 - **Emissão quando o DNS propaga**: instalado com o domínio antes de o DNS apontar para o servidor, o
   sistema pede a emissão sozinho assim que o domínio passa a apontar para cá.
+- **Renovação pedida pelo próprio sistema**: se na conferência agendada algum certificado estiver com 20 dias
+  ou menos (ou inválido com o sistema em https), o sistema pede a renovação ao agente, como o botão
+  **Renovar agora**, no máximo a cada 12 horas. É a rede de proteção caso a renovação do servidor pare.
+- **Renovações do certbot registradas no painel**: o gancho de deploy também grava a data da troca do
+  certificado, inclusive quando quem renovou foi o `certbot.timer` fora do agente.
 
 ## [12.26.0] - 2026-11-29
 

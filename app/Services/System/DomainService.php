@@ -215,6 +215,12 @@ class DomainService
     /** Dias antes do vencimento em que o painel e o e-mail passam a avisar (a renovação começa aos 30). */
     public const CERT_ALERT_DAYS = 14;
 
+    /**
+     * Com tão poucos dias (ou sem certificado válido), a conferência agendada pede sozinha a renovação ao
+     * agente, como o botão "Renovar agora". Rede de proteção caso a renovação do servidor tenha parado.
+     */
+    public const RENEW_BEFORE_DAYS = 20;
+
     /** Quem emite e renova o certificado em cada modo de instalação. */
     public function renewalMethod(): array
     {
@@ -310,6 +316,7 @@ class DomainService
             'certificates' => $items,
             'alerted_at' => $previous['alerted_at'] ?? null,
             'issue_requested_at' => $previous['issue_requested_at'] ?? null,
+            'auto_renew_requested_at' => $previous['auto_renew_requested_at'] ?? null,
         ];
 
         // Instalado com o domínio antes de o DNS propagar: emite assim que o domínio apontar para cá
@@ -323,6 +330,16 @@ class DomainService
                     Log::warning('Certificado HTTPS: emissão automática não pedida', ['erro' => $e->getMessage()]);
                 }
             }
+        }
+
+        // Perto de vencer (ou inválido com o sistema em https): pede a renovação ao agente, no máximo a cada 12 horas
+        $due = array_filter($items, fn ($c) => ! ($c['role'] === 'system' && ! $https)
+            && (! ($c['valid'] ?? false) || ($c['days_left'] ?? PHP_INT_MAX) <= self::RENEW_BEFORE_DAYS));
+        $lastAuto = $data['auto_renew_requested_at'] ? Carbon::parse($data['auto_renew_requested_at']) : null;
+        $running = in_array($this->read('renovacao.json')['state'] ?? null, ['pending', 'running'], true);
+        if ($notify && $due && $this->usesAgent() && ! $running && (! $lastAuto || $lastAuto->lt(now()->subHours(12)))) {
+            $this->requestRenewal(null, 'auto');
+            $data['auto_renew_requested_at'] = now()->toIso8601String();
         }
 
         $problems = array_filter($items, fn ($c) => $c['state'] !== 'ok' && ! ($c['role'] === 'system' && ! $https));
@@ -384,13 +401,15 @@ class DomainService
     }
 
     /** Pedido do painel para o agente rodar a renovação agora. */
-    public function requestRenewal(?string $userId): array
+    public function requestRenewal(?string $userId, string $source = 'panel'): array
     {
         if (! $this->usesAgent()) {
             throw new InvalidArgumentException('Na hospedagem o certificado é renovado pelo AutoSSL do painel da hospedagem.');
         }
-        $this->write('renovar.json', ['id' => (string) Str::uuid(), 'requested_by' => $userId, 'requested_at' => now()->toIso8601String()]);
-        $this->write('renovacao.json', ['state' => 'pending', 'source' => 'panel', 'message' => 'Aguardando o servidor (até 1 minuto).', 'updated_at' => now()->toIso8601String()]);
+        $this->write('renovar.json', ['id' => (string) Str::uuid(), 'source' => $source, 'requested_by' => $userId, 'requested_at' => now()->toIso8601String()]);
+        $this->write('renovacao.json', ['state' => 'pending', 'source' => $source, 'message' => $source === 'auto'
+            ? 'O certificado está perto de vencer: renovação pedida sozinha ao servidor (até 1 minuto).'
+            : 'Aguardando o servidor (até 1 minuto).', 'updated_at' => now()->toIso8601String()] + $this->lastRenewed());
 
         return ['message' => 'Pedido enviado. O servidor confere e renova o certificado em até 1 minuto.'];
     }
@@ -403,14 +422,33 @@ class DomainService
             return null;
         }
         @unlink($this->dir().'/renovar.json');
-        $this->write('renovacao.json', ['state' => 'running', 'source' => 'panel', 'message' => 'Conferindo e renovando o certificado...', 'updated_at' => now()->toIso8601String()]);
+        $this->write('renovacao.json', ['state' => 'running', 'source' => $req['source'] ?? 'panel', 'message' => 'Conferindo e renovando o certificado...', 'updated_at' => now()->toIso8601String()] + $this->lastRenewed());
 
         return $req;
     }
 
-    public function reportRenewal(string $state, string $message): void
+    /**
+     * Resultado da renovação. $renewed = o certificado foi trocado de fato (o hook de deploy do certbot
+     * chama com --renovado), o que vale também para as renovações do certbot.timer fora do agente.
+     */
+    public function reportRenewal(string $state, string $message, bool $renewed = false): void
     {
-        $this->write('renovacao.json', ['state' => $state, 'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()]);
+        $current = $this->read('renovacao.json');
+        $last = $renewed ? ['last_renewed_at' => now()->toIso8601String()] : $this->lastRenewed($current);
+        if ($renewed && in_array($current['state'] ?? null, ['pending', 'running'], true)) {
+            // O agente está no meio de um pedido: ele mesmo grava o resultado; aqui só a data da troca
+            $this->write('renovacao.json', $last + $current);
+
+            return;
+        }
+        $this->write('renovacao.json', ['state' => $state, 'source' => $current['source'] ?? null, 'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()] + $last);
+    }
+
+    private function lastRenewed(?array $status = null): array
+    {
+        $at = ($status ?? $this->read('renovacao.json'))['last_renewed_at'] ?? null;
+
+        return $at ? ['last_renewed_at' => $at] : [];
     }
 
     /**

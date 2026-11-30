@@ -88,8 +88,15 @@ renovar() {
     else
       # Recarga do Nginx depois de cada renovação (também vale para o timer do próprio certbot)
       mkdir -p /etc/letsencrypt/renewal-hooks/deploy
-      printf '#!/bin/sh\n# OmniFlow: recarrega o Nginx com o certificado novo\nsystemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true\n' \
-        > /etc/letsencrypt/renewal-hooks/deploy/omniflow-nginx.sh
+      # O hook também registra no painel a data da troca, inclusive quando quem renovou foi o certbot.timer
+      cat > /etc/letsencrypt/renewal-hooks/deploy/omniflow-nginx.sh <<HOOK
+#!/bin/sh
+# OmniFlow: recarrega o Nginx com o certificado novo e registra a renovação no painel
+systemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true
+dono="\$(stat -c '%U' '${ROOT}/artisan' 2>/dev/null || echo root)"
+runuser -u "\$dono" -- php '${ROOT}/artisan' omniflow:dominios --renovacao=ok --renovado \\
+  --mensagem="Certificado renovado pelo certbot (\${RENEWED_DOMAINS:-}) e Nginx recarregado." >/dev/null 2>&1 || true
+HOOK
       chmod 755 /etc/letsencrypt/renewal-hooks/deploy/omniflow-nginx.sh
       systemctl enable --now certbot.timer >/dev/null 2>&1 || true
       saida="$(certbot renew --non-interactive 2>&1)" || rc=$?
