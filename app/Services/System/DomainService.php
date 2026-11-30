@@ -316,8 +316,12 @@ class DomainService
         if (! $https && isset($domains['system']) && $this->usesAgent() && $this->dns($domains['system'])['points_here']) {
             $state = $this->read('status.json')['state'] ?? null;
             if (! in_array($state, ['pending', 'applying'], true)) {
-                $this->request($domains['system'], (string) config('evolution-go.public_domain'), (string) config('app.acme_email'), null);
-                $data['issue_requested_at'] = now()->toIso8601String();
+                try {
+                    $this->request($domains['system'], (string) config('evolution-go.public_domain'), (string) config('app.acme_email'), null);
+                    $data['issue_requested_at'] = now()->toIso8601String();
+                } catch (InvalidArgumentException $e) {
+                    Log::warning('Certificado HTTPS: emissão automática não pedida', ['erro' => $e->getMessage()]);
+                }
             }
         }
 
