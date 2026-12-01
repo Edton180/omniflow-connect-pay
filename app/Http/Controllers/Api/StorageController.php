@@ -92,6 +92,9 @@ class StorageController extends Controller
             if (($width * $height) > (self::MAX_IMAGE_DIMENSION * self::MAX_IMAGE_DIMENSION)) {
                 return DataController::error('Imagem com demasiados pixels.', 422, 'image_too_large');
             }
+
+            // Remove metadados EXIF/GPS (privacidade)
+            $this->stripImageMetadata($file, $realMime);
         }
 
         $disk = MediaStorage::disk();
@@ -112,6 +115,40 @@ class StorageController extends Controller
             'id' => sha1($relative),
             'publicUrl' => MediaStorage::url($bucket, $path),
         ]]);
+    }
+
+    /**
+     * Remove metadados EXIF (incluindo GPS) de JPEG e PNG usando GD.
+     * O arquivo no disco temporário é sobrescrito sem os metadados.
+     */
+    private function stripImageMetadata(UploadedFile $file, string $mime): void
+    {
+        $path = $file->getRealPath();
+        if (! $path || ! is_readable($path)) {
+            return;
+        }
+
+        try {
+            if ($mime === 'image/jpeg' && function_exists('imagecreatefromjpeg')) {
+                $img = @imagecreatefromjpeg($path);
+                if ($img !== false) {
+                    imagejpeg($img, $path, 90);
+                    imagedestroy($img);
+                }
+            } elseif ($mime === 'image/png' && function_exists('imagecreatefrompng')) {
+                $img = @imagecreatefrompng($path);
+                if ($img !== false) {
+                    // Preserva transparência
+                    imagealphablending($img, false);
+                    imagesavealpha($img, true);
+                    imagepng($img, $path, 6);
+                    imagedestroy($img);
+                }
+            }
+            // GIF e WebP ficam sem strip nativo (sem dependências extras)
+        } catch (\Throwable) {
+            // Falha silenciosa: melhor gravar o original do que quebrar o upload
+        }
     }
 
     public function remove(Request $request, string $bucket): JsonResponse
