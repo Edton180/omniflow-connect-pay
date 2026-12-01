@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Envio e exclusão de arquivos (logos, avatares, mídias das conversas,
@@ -21,24 +22,76 @@ class StorageController extends Controller
 {
     private const BLOCKED_EXTENSIONS = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'pht', 'html', 'htm', 'shtml', 'js', 'mjs', 'exe', 'sh', 'bat', 'cmd', 'com', 'cgi', 'pl', 'py', 'htaccess', 'xhtml', 'xht', 'xml', 'xsl', 'hta', 'jsp', 'asp', 'aspx', 'msi', 'dll', 'jar', 'vbs', 'ps1', 'scr', 'swf'];
 
+    /** MIME types seguros permitidos (verificados via magic bytes). */
+    private const ALLOWED_MIMES = [
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+        'image/svg+xml', // só em buckets de branding
+        'application/pdf',
+        'audio/mpeg',
+        'audio/ogg',
+        'audio/webm',
+        'video/mp4',
+        'video/webm',
+        'text/plain',
+        'application/json',
+    ];
+
+    /** Dimensão máxima para imagens (evita DoS de memória em thumbnails). */
+    private const MAX_IMAGE_DIMENSION = 4096;
+
     public function upload(Request $request, string $bucket): JsonResponse
     {
         $viewer = $this->authorizeBucket($bucket);
         $request->validate([
-            'file' => ['required', 'file', 'max:65536'],
+            'file' => ['required', 'file', 'max:65536'], // 64 MB
             'path' => ['required', 'string', 'max:500'],
             'upsert' => ['nullable'],
         ]);
         $path = $this->cleanPath((string) $request->input('path'));
         $this->authorizePath($viewer, $bucket, $path);
 
+        $file = $request->file('file');
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $clientExt = strtolower((string) $request->file('file')->getClientOriginalExtension());
+        $clientExt = strtolower((string) $file->getClientOriginalExtension());
+
         if (in_array($ext, self::BLOCKED_EXTENSIONS, true) || in_array($clientExt, self::BLOCKED_EXTENSIONS, true)) {
             return DataController::error('Tipo de arquivo não permitido.', 422, 'invalid_mime_type');
         }
-        if ($ext === 'svg' && ! in_array($bucket, ['branding', 'tenant-logos'], true)) {
-            return DataController::error('SVG só é aceito para logos.', 422, 'invalid_mime_type');
+
+        // Validação real de conteúdo (magic bytes)
+        $realMime = $file->getMimeType() ?: 'application/octet-stream';
+        if (! in_array($realMime, self::ALLOWED_MIMES, true)) {
+            return DataController::error('Tipo de conteúdo não permitido (MIME real: '.$realMime.').', 422, 'invalid_mime_type');
+        }
+
+        // SVG só em buckets de branding e com restrição extra
+        if ($realMime === 'image/svg+xml' || $ext === 'svg') {
+            if (! in_array($bucket, ['branding', 'tenant-logos'], true)) {
+                return DataController::error('SVG só é aceito para logos.', 422, 'invalid_mime_type');
+            }
+            // Rejeita SVGs com conteúdo ativo óbvio (script, onload, etc.)
+            $content = @file_get_contents($file->getRealPath(), false, null, 0, 8192);
+            if ($content !== false && preg_match('/<script|onload\s*=|onerror\s*=|javascript:/i', $content)) {
+                return DataController::error('SVG contém conteúdo potencialmente perigoso.', 422, 'invalid_mime_type');
+            }
+        }
+
+        // Para imagens raster: confirma que é imagem decodificável e limita dimensões
+        if (str_starts_with($realMime, 'image/') && $realMime !== 'image/svg+xml') {
+            $info = @getimagesize($file->getRealPath());
+            if ($info === false) {
+                return DataController::error('Arquivo de imagem inválido ou corrompido.', 422, 'invalid_mime_type');
+            }
+            [$width, $height] = $info;
+            if ($width > self::MAX_IMAGE_DIMENSION || $height > self::MAX_IMAGE_DIMENSION) {
+                return DataController::error('Imagem muito grande. Máximo '.self::MAX_IMAGE_DIMENSION.'px em cada lado.', 422, 'image_too_large');
+            }
+            if (($width * $height) > (self::MAX_IMAGE_DIMENSION * self::MAX_IMAGE_DIMENSION)) {
+                return DataController::error('Imagem com demasiados pixels.', 422, 'image_too_large');
+            }
         }
 
         $disk = MediaStorage::disk();
@@ -51,7 +104,7 @@ class StorageController extends Controller
             // Substituir um arquivo que já existe: só na própria pasta (empresa ou usuário)
             $this->authorizeOwnedPath($viewer, $path);
         }
-        $disk->putFileAs(dirname($relative), $request->file('file'), basename($relative));
+        $disk->putFileAs(dirname($relative), $file, basename($relative));
 
         return response()->json(['data' => [
             'path' => $path,
