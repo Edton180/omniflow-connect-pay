@@ -24,6 +24,17 @@ class SystemUpdate extends ServerFunction
     {
         $this->requireSuperAdmin($viewer);
         $action = (string) $request->input('action', 'status');
+        if ($action === 'token') {
+            // Token de leitura do GitHub para repositório privado (vazio = apagar). Conferido antes de salvar.
+            try {
+                $access = $this->updates->saveToken((string) $request->input('token', ''), $viewer->id);
+            } catch (\RuntimeException $e) {
+                $this->fail($e->getMessage());
+            }
+            \App\Support\Audit::log($request->input('token') ? 'system.github_token_saved' : 'system.github_token_removed', [], 'system', null, null, $viewer->id);
+
+            return ['success' => true, 'access' => $access];
+        }
         if ($action === 'evolution' || $action === 'whatsapp_bob') {
             // Evolution Go e API WhatsApp BOB: sempre pelo agente do servidor (são contêineres do Docker)
             if ($action === 'whatsapp_bob') {
