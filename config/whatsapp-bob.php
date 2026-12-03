@@ -40,6 +40,9 @@ return [
     // Repositório oficial: o botão Atualizar puxa o código mais novo daqui
     'repo' => (string) env('WHATSAPP_BOB_REPO', 'Edton180/API-Whatsapp-BOB-'),
     'branch' => (string) env('WHATSAPP_BOB_BRANCH', 'main'),
+    // Token de leitura do GitHub só para o repositório da BOB (se ele for privado e de outra conta). Vazio:
+    // usa o OMNIFLOW_UPDATE_TOKEN; e, se o repositório for público, nenhum token é preciso.
+    'update_token' => env('WHATSAPP_BOB_UPDATE_TOKEN'),
 
     'provision' => [
         // Desligado por padrão: a Evolution Go já cria o canal padrão; ligue para a BOB criar o dela

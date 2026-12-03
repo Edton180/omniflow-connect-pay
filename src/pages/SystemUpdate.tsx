@@ -35,6 +35,7 @@ type Status = {
   whatsapp_bob?: {
     enabled: boolean; online: boolean; repo: string; branch: string; version: string | null; installed_commit: string | null;
     latest: { short: string; message: string; date: string | null; url: string | null } | null; update: boolean;
+    error?: string | null; access?: "publico" | "token" | null;
     changes: { ahead_by: number; files: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   };
   pending_migrations: string[]; error: string | null;
@@ -312,9 +313,20 @@ export default function SystemUpdate() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <Badge variant={bob.update ? "default" : "secondary"}>
-                    {bob.update ? (bob.changes ? `${bob.changes.ahead_by} mudança(s), ${bob.changes.files} arquivo(s)` : "Há código novo") : "Em dia com o repositório da BOB"}
-                  </Badge>
+                  {bob.latest ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={bob.update ? "default" : "secondary"}>
+                        {bob.update ? (bob.changes ? `${bob.changes.ahead_by} mudança(s), ${bob.changes.files} arquivo(s)` : "Há código novo") : "Em dia com o repositório da BOB"}
+                      </Badge>
+                      {bob.access && <span className="text-xs text-muted-foreground">{bob.access === "token" ? "Repositório lido com o token do .env" : "Repositório público (sem token)"}</span>}
+                    </div>
+                  ) : (
+                    <Alert variant="destructive">
+                      <XCircle className="h-4 w-4" />
+                      <AlertTitle>Não consegui ler o repositório da BOB</AlertTitle>
+                      <AlertDescription>{bob.error || "O GitHub não respondeu. Tente de novo em alguns minutos."}</AlertDescription>
+                    </Alert>
+                  )}
                   {bob.changes && bob.changes.commits.length > 0 && (
                     <ul className="max-h-40 overflow-y-auto space-y-1 text-xs">
                       {bob.changes.commits.map((c) => (
