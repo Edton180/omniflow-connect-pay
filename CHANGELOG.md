@@ -4,6 +4,23 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [12.27.0] - 2026-11-30
 
+### Adicionado
+- **Renovação automática do certificado HTTPS pelo agente do servidor**, duas vezes por dia
+  (`/etc/cron.d/omniflow-dominios`): no Docker garante que o Caddy está no ar e o faz conferir os
+  certificados; no modo direto roda `certbot renew`, liga o timer do certbot e deixa um gancho que recarrega
+  o Nginx depois de cada renovação. Servidores já instalados ganham a linha nova no cron sozinhos.
+- **Certificado HTTPS em Domínios e SSL**: validade, dias que faltam e emissor de cada domínio, quem renova
+  (Caddy, certbot ou AutoSSL da hospedagem), resultado da última renovação e os botões **Conferir agora** e
+  **Renovar agora**.
+- **Aviso de vencimento**: o sistema confere os certificados às 7h e às 19h e manda e-mail aos super
+  administradores quando faltam 14 dias ou menos ou o certificado está inválido (no máximo a cada 3 dias).
+- **Emissão quando o DNS propaga**: instalado com o domínio antes de o DNS apontar para o servidor, o
+  sistema pede a emissão sozinho assim que o domínio passa a apontar para cá.
+- `WHATSAPP_BOB_UPDATE_TOKEN` (opcional) no `.env` do OmniFlow: token só do repositório da BOB, para quando
+  ela é privada em outra conta. Sem ele vale o `OMNIFLOW_UPDATE_TOKEN`.
+- `scripts/whatsapp-bob.sh` explica a falha de leitura do repositório: ramo inexistente, sem internet,
+  endereço SSH, privado sem token ou token recusado.
+
 ### Corrigido
 - **Atualização com repositório público ou privado**: com o repositório da API WhatsApp BOB privado e sem
   token (ou com o token recusado), o painel dizia "Em dia com o repositório da BOB" e o botão ficava
@@ -15,12 +32,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Lista de mudanças da BOB com o repositório privado: usa o token (antes vinha vazia).
 - Versão da Evolution Go fixada no repositório: no limite de 60 consultas por hora, lida pelo
   raw.githubusercontent.com (painel e `scripts/evolution-go.sh`).
-
-### Adicionado
-- `WHATSAPP_BOB_UPDATE_TOKEN` (opcional) no `.env` do OmniFlow: token só do repositório da BOB, para quando
-  ela é privada em outra conta. Sem ele vale o `OMNIFLOW_UPDATE_TOKEN`.
-- `scripts/whatsapp-bob.sh` explica a falha de leitura do repositório: ramo inexistente, sem internet,
-  endereço SSH, privado sem token ou token recusado.
 
 ## [12.26.0] - 2026-11-29
 
@@ -167,6 +178,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Não lançado]
 
 ### Adicionado
+- **Token do GitHub no painel**: Super Admin › Atualização ganhou o quadro "Acesso ao GitHub", que mostra se
+  cada repositório (sistema e API WhatsApp BOB) está público, privado com token, privado sem token ou com o
+  token recusado. O token de leitura é conferido antes de salvar, fica criptografado no banco e vale para o
+  botão de atualização, o `instalar.sh --atualizar` e a BOB, no lugar do `OMNIFLOW_UPDATE_TOKEN` do `.env`.
 - **Lembretes no CRM**: o lead ganhou o bloco Lembretes (as tarefas do lead e do contato, com prazo, responsável e
   aviso na tela na hora marcada), e o cartão do funil mostra quantos lembretes há e o próximo prazo, em vermelho
   quando atrasado.
