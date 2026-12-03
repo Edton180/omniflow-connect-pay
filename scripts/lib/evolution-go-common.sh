@@ -174,14 +174,21 @@ official_head() {
 # Versão da Evolution Go fixada no SEU repositório do OmniFlow, lida direto do GitHub (assim a
 # Evolution Go acompanha o repositório mesmo sem atualizar o sistema). Sem acesso: a da pasta local.
 remote_pinned_version() {
-  local repo branch token v auth=()
+  local repo branch token t v url auth
   repo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_REPO)"; repo="${repo:-Edton180/omniflow-connect-pay}"
   branch="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH)"; branch="${branch:-main}"
-  token="$(token_github)"
-  [[ -z "$token" ]] || auth=(-H "Authorization: Bearer ${token}")
-  v="$(curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' \
-    "https://api.github.com/repos/${repo}/contents/infra/evolution-go/VERSION?ref=${branch}" 2>/dev/null | tr -d ' \n\r' || true)"
-  if [[ "$v" =~ ^v?[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.-]+)?$ ]]; then printf '%s' "$v"; else pinned_version; fi
+  token="$(token_github | tr -d " \"'\r")"; [[ "$token" != "SEU_TOKEN" ]] || token=""
+  # Com o token (privado) e sem ele (público, ou token vencido); pela API e, no limite de 60 consultas
+  # por hora, pelo raw.githubusercontent.com
+  for t in ${token:+"$token"} ""; do
+    for url in "https://api.github.com/repos/${repo}/contents/infra/evolution-go/VERSION?ref=${branch}" \
+               "https://raw.githubusercontent.com/${repo}/${branch}/infra/evolution-go/VERSION"; do
+      auth=(); [[ -z "$t" ]] || auth=(-H "Authorization: Bearer ${t}")
+      v="$(curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' "$url" 2>/dev/null | tr -d ' \n\r' || true)"
+      if [[ "$v" =~ ^v?[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.-]+)?$ ]]; then printf '%s' "$v"; return 0; fi
+    done
+  done
+  pinned_version
 }
 
 # Confere se a imagem/tag existe no registro (Docker Hub).

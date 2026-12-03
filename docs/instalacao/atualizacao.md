@@ -76,6 +76,20 @@ O token fica criptografado no banco e vale para o botão **Atualizar agora**, pa
 da API WhatsApp BOB. Ele vale no lugar do `OMNIFLOW_UPDATE_TOKEN` do `.env`, que continua funcionando
 como reserva. Também é possível passar o token só para uma vez: `sudo bash instalar.sh --atualizar --token SEU_TOKEN_AQUI`.
 
+### Público, privado ou os dois
+
+| Situação | O que fazer |
+|---|---|
+| Os dois repositórios públicos | Nada. O painel e os scripts leem sem token (e sem o limite da API, pelo endereço do git). |
+| OmniFlow privado, BOB pública (ou o contrário) | Um token em `OMNIFLOW_UPDATE_TOKEN` com acesso ao que é privado. O que é público é lido sem token, mesmo que o token não tenha acesso a ele. |
+| BOB privada em **outra conta** do GitHub | Token só da BOB em `WHATSAPP_BOB_UPDATE_TOKEN` no `.env` do OmniFlow. Sem ele, vale o `OMNIFLOW_UPDATE_TOKEN`. |
+| Token vencido, mas o repositório ficou público | Segue sem token. Apague ou troque o token quando puder. |
+| Repositório mudou de público para privado | Crie o token e grave no `.env`; o painel mostra "privado e o .env não tem token" até lá. |
+
+Quando a BOB não abre, o card "Atualizar só a API WhatsApp BOB" mostra o motivo (privado sem token, token
+recusado, ramo que não existe, sem internet ou limite do GitHub) em vez de dizer que está em dia. O endereço
+SSH (`git@github.com:...` em `WHATSAPP_BOB_GIT`) usa a chave SSH do servidor, não o token.
+
 ### Comandos manuais (sem o painel)
 
 ```bash
