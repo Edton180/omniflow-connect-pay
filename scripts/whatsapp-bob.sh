@@ -38,13 +38,21 @@ bob_git()       { local g; g="$(env_get "$BOB_ENV" WHATSAPP_BOB_GIT)"; printf '%
 bob_branch()    { local b; b="$(env_get "$BOB_ENV" WHATSAPP_BOB_BRANCH)"; printf '%s' "${b:-main}"; }
 
 # Repositório da BOB privado: usa WHATSAPP_BOB_UPDATE_TOKEN e, sem ele, o token de leitura do OmniFlow
-# (OMNIFLOW_UPDATE_TOKEN), ambos no .env do OmniFlow, só na linha de comando (não fica gravado em nenhum
-# arquivo). Público: não precisa de token. Token vencido com o repositório público: segue sem token.
+# (salvo no painel ou em OMNIFLOW_UPDATE_TOKEN no .env), só na linha de comando (não fica gravado em
+# nenhum arquivo). Público: não precisa de token. Token vencido com o repositório público: segue sem token.
+BOB_TOKEN_CACHE=""
 bob_token_env() { [[ -n "$(env_get "$OMNIFLOW_ENV" WHATSAPP_BOB_UPDATE_TOKEN | tr -d " \"'")" ]] && echo WHATSAPP_BOB_UPDATE_TOKEN || echo OMNIFLOW_UPDATE_TOKEN; }
-bob_token()   {
-  local t; t="$(env_get "$OMNIFLOW_ENV" "$(bob_token_env)" | tr -d " \"'\r")"
+bob_token() {
+  local t
+  if [[ -n "$BOB_TOKEN_CACHE" ]]; then printf '%s' "$BOB_TOKEN_CACHE"; return 0; fi
+  t="$(env_get "$OMNIFLOW_ENV" WHATSAPP_BOB_UPDATE_TOKEN | tr -d " \"'\r")"
   [[ "$t" == "SEU_TOKEN" ]] && t="" # texto de exemplo dos guias, não é um token
-  printf '%s' "$t"
+  if [[ -z "$t" ]]; then
+  t="$(token_github | tr -d " \"'\r")"
+    [[ "$t" == "SEU_TOKEN" ]] && t="" # texto de exemplo dos guias, não é um token
+  fi
+  BOB_TOKEN_CACHE="$t"
+  printf '%s' "$BOB_TOKEN_CACHE"
 }
 bob_git_token() { local g t; g="$(bob_git)"; t="$(bob_token)"; [[ -n "$t" && "$g" == https://* ]] && printf '%s' "${g/https:\/\//https://x-access-token:${t}@}"; }
 bob_ls_remote() { GIT_TERMINAL_PROMPT=0 git ls-remote "$1" "refs/heads/$(bob_branch)" 2>/dev/null | awk '{print $1}' | head -n 1; }
@@ -70,9 +78,9 @@ bob_sem_acesso() { # explica por que não deu para ler o repositório
     fail "Não consegui ler ${g}. Endereço SSH usa a chave SSH do servidor (o token não vale para ele): troque WHATSAPP_BOB_GIT para https://github.com/DONO/REPO.git ou confira a chave."
   fi
   if [[ -z "$(bob_token)" ]]; then
-    fail "O repositório ${g} está privado (ou o endereço está errado) e não há token. Deixe-o público no GitHub ou coloque um token de leitura (Contents: Read-only) em ${env} no .env do OmniFlow."
+    fail "O repositório ${g} está privado (ou o endereço está errado) e não há token do GitHub salvo. Deixe-o público no GitHub ou salve um token de leitura (Contents: Read-only) no painel (Super Admin › Atualização › Acesso ao GitHub) ou em ${env} no .env do OmniFlow."
   fi
-  fail "O GitHub recusou o token ${env} do .env do OmniFlow para ${g} (vencido ou sem acesso a esse repositório). Gere um token novo ou deixe o repositório público."
+  fail "O GitHub recusou o token do GitHub salvo para ${g} (vencido ou sem acesso a esse repositório). Confira ${env} no .env do OmniFlow ou o token salvo no painel (Super Admin › Atualização › Acesso ao GitHub); gere um token novo ou deixe o repositório público."
 }
 
 bob_health() {
