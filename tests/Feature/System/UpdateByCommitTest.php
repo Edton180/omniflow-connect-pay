@@ -273,12 +273,12 @@ class UpdateByCommitTest extends TestCase
         $b = $this->updates->bobStatus(true);
 
         $this->assertNull($b['latest']);
-        $this->assertStringContainsString('ramo \"producao\"', (string) $b['error']);
+        $this->assertStringContainsString('ramo "producao"', (string) $b['error']);
     }
 
     public function test_token_com_aspas_e_texto_de_exemplo_sao_ignorados(): void
     {
-        config(['omniflow.update_token' => ' \"ghp_abc\" ']);
+        config(['omniflow.update_token' => ' "ghp_abc" ']);
         $this->assertSame('ghp_abc', $this->updates->token());
         config(['omniflow.update_token' => 'SEU_TOKEN']);
         $this->assertSame('', $this->updates->token());
