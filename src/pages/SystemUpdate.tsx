@@ -10,6 +10,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { CheckCircle2, CloudDownload, ExternalLink, GitCommit, History, Loader2, RefreshCw, ShieldCheck, Smartphone, Terminal, XCircle } from "lucide-react";
+import { CheckCircle2, CloudDownload, KeyRound, ExternalLink, GitCommit, History, Loader2, RefreshCw, ShieldCheck, Smartphone, Terminal, XCircle } from "lucide-react";
 
 type Status = {
   current: string; current_commit: string | null; available: boolean; install_type: "docker" | "git" | "pacote"; can_apply: boolean; how_to: string;
@@ -38,9 +39,16 @@ type Status = {
     changes: { ahead_by: number; files: number; url: string | null; commits: { short: string; message: string; date: string | null }[] } | null;
   };
   pending_migrations: string[]; error: string | null;
+  github?: { token: "painel" | "env" | null; access: GithubAccess[] };
   progress: { state: "running" | "done" | "error"; percent: number; message: string; at: string } | null;
   history: { at: string; from: string; to: string | null; status: "ok" | "erro"; error: string | null; backup: string | null }[];
   agent?: AgentStatus;
+};
+
+type GithubAccess = { repo: string; state: "publico" | "privado_ok" | "privado_sem_token" | "token_recusado" | "sem_internet"; ok: boolean; message: string };
+
+const ACCESS_LABEL: Record<GithubAccess["state"], string> = {
+  publico: "Público", privado_ok: "Privado, com token", privado_sem_token: "Privado, sem token", token_recusado: "Token recusado", sem_internet: "Sem resposta",
 };
 
 export type AgentStatus = {
@@ -57,6 +65,8 @@ export default function SystemUpdate() {
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
+  const [token, setToken] = useState("");
+  const [savingToken, setSavingToken] = useState(false);
 
   const load = useCallback(async (action: "status" | "check" = "status") => {
     const { data, error } = await db.functions.invoke("system-update", { body: { action } });
@@ -107,6 +117,16 @@ export default function SystemUpdate() {
     load();
   };
 
+  const saveToken = async (value: string) => {
+    setSavingToken(true);
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "token", token: value } });
+    setSavingToken(false);
+    if (error || data?.success === false) return toast.error(error?.message || data?.error);
+    setToken("");
+    toast.success(value ? "Token conferido e salvo. As atualizações já usam ele." : "Token removido.");
+    load("check");
+  };
+
   const p = s?.progress;
   const bob = s?.whatsapp_bob;
   const evo = s?.evolution;
@@ -134,6 +154,39 @@ export default function SystemUpdate() {
             </div>
 
             {s.error && <Alert variant="destructive"><XCircle className="h-4 w-4" /><AlertTitle>Não foi possível consultar o GitHub</AlertTitle><AlertDescription>{s.error}</AlertDescription></Alert>}
+
+            {s.github && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5" />Acesso ao GitHub</CardTitle>
+                  <CardDescription>
+                    Com o repositório público a atualização funciona sem nada. Com ele privado, salve um token de leitura (GitHub › Settings › Developer settings ›
+                    Fine-grained tokens, com acesso ao omniflow-connect-pay e ao API-Whatsapp-BOB-, Contents: Read-only). Ele fica criptografado no banco e vale
+                    para o botão, para o <code>instalar.sh --atualizar</code> e para a API WhatsApp BOB.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <ul className="space-y-2">
+                    {s.github.access.map((a) => (
+                      <li key={a.repo} className="flex items-start gap-2 text-sm">
+                        {a.ok ? <CheckCircle2 className="h-4 w-4 mt-0.5 text-green-600 shrink-0" /> : <XCircle className="h-4 w-4 mt-0.5 text-destructive shrink-0" />}
+                        <span><Badge variant={a.ok ? "secondary" : "destructive"} className="mr-2">{ACCESS_LABEL[a.state]}</Badge>{a.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">
+                    {s.github.token === "painel" ? "Token salvo neste painel." : s.github.token === "env" ? "Usando o token OMNIFLOW_UPDATE_TOKEN do .env (um token salvo aqui passa a valer no lugar dele)." : "Nenhum token salvo."}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    <Input type="password" autoComplete="off" placeholder="github_pat_… ou ghp_…" value={token} onChange={(e) => setToken(e.target.value)} className="max-w-sm" />
+                    <Button onClick={() => saveToken(token)} disabled={!token.trim() || savingToken}>
+                      {savingToken ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Conferir e salvar
+                    </Button>
+                    {s.github.token === "painel" && <Button variant="outline" onClick={() => saveToken("")} disabled={savingToken}>Remover token</Button>}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {job && (
               <Card>
