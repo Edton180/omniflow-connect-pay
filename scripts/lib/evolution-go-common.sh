@@ -177,7 +177,7 @@ remote_pinned_version() {
   local repo branch token t v url auth
   repo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_REPO)"; repo="${repo:-Edton180/omniflow-connect-pay}"
   branch="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH)"; branch="${branch:-main}"
-  token="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN | tr -d " \"'\r")"; [[ "$token" != "SEU_TOKEN" ]] || token=""
+  token="$(token_github | tr -d " \"'\r")"; [[ "$token" != "SEU_TOKEN" ]] || token=""
   # Com o token (privado) e sem ele (público, ou token vencido); pela API e, no limite de 60 consultas
   # por hora, pelo raw.githubusercontent.com
   for t in ${token:+"$token"} ""; do
@@ -218,6 +218,15 @@ run_artisan() {
   else
     php "${OMNIFLOW_ROOT}/artisan" "$@"
   fi
+}
+
+# Token de leitura do GitHub (repositório privado): o salvo no painel (Super Admin › Atualização ›
+# Acesso ao GitHub) e, se não houver, OMNIFLOW_UPDATE_TOKEN do .env. Vazio = repositório público.
+token_github() {
+  local t=""
+  t="$(run_artisan omniflow:token-github 2>/dev/null | tr -d '\r' | grep -E '^(github_pat_|ghp_|gho_|ghs_)' | tail -n 1 || true)"
+  [[ -n "$t" ]] || t="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN)"
+  printf '%s' "$t"
 }
 
 # Cria/atualiza infra/evolution-go/.env: copia o modelo, acrescenta variáveis
