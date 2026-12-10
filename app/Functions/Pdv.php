@@ -18,7 +18,7 @@ use InvalidArgumentException;
  * pdv {action}: permissions, open_register, movement, close_register, summary,
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance,
  * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report, save_store, delete_store, fiscal_issue (nfce_issue),
- * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_providers.
+ * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers.
  */
 class Pdv extends ServerFunction
 {
@@ -55,6 +55,9 @@ class Pdv extends ServerFunction
                 'nfce_issue', 'fiscal_issue' => ['fiscal' => $this->fiscal->issue($this->order($viewer, $in), $in['document'] ?? null, (string) ($in['model'] ?? 'nfce'), (array) ($in['destinatario'] ?? []))],
                 'nfce_refresh', 'fiscal_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
                 'nfce_cancel', 'fiscal_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
+                'fiscal_correct' => ['fiscal' => $this->fiscal->correct($this->order($viewer, $in), (string) ($in['text'] ?? ''))],
+                'fiscal_disable' => ['disablement' => $this->fiscal->disable($this->tenant($viewer, $in['tenant_id'] ?? null), $viewer->id ?: null, (string) ($in['model'] ?? ''), (string) ($in['serie'] ?? ''), (int) ($in['from'] ?? 0), (int) ($in['to'] ?? 0), (string) ($in['reason'] ?? ''))],
+                'fiscal_disablements' => ['disablements' => $this->fiscal->disablements($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
                 default => $this->fail('Ação inválida.'),
             } + ['success' => true];

@@ -42,6 +42,12 @@ abstract class FiscalDriver
     /** O provedor emite em contingência offline sozinho quando a SEFAZ cai? */
     public bool $offlineContingency = false;
 
+    /** Modelos que aceitam carta de correção (CC-e). Pela lei, só a NF-e. */
+    public array $correctionModels = [];
+
+    /** Modelos cuja numeração o provedor inutiliza. */
+    public array $disableModels = [];
+
     abstract public function issue(FiscalSale $sale, string $model): array;
 
     abstract public function refresh(object $order, object $config, array $fiscal): array;
@@ -50,6 +56,24 @@ abstract class FiscalDriver
 
     /** Confere as credenciais. */
     abstract public function test(object $config): array;
+
+    /**
+     * Carta de correção da nota autorizada. Devolve status (autorizado ou
+     * erro_autorizacao), mensagem, sequencia, xml_url e pdf_url.
+     */
+    public function correct(object $order, object $config, array $fiscal, string $text, int $sequence): array
+    {
+        throw new InvalidArgumentException($this->label.' não envia carta de correção neste sistema.');
+    }
+
+    /**
+     * Inutiliza uma faixa de numeração que não virou nota. Devolve status
+     * (autorizado ou erro_autorizacao), mensagem e xml_url.
+     */
+    public function disable(object $config, string $model, string $serie, int $from, int $to, string $reason): array
+    {
+        throw new InvalidArgumentException($this->label.' não inutiliza numeração neste sistema.');
+    }
 
     /** Referência única do documento no provedor (uma por venda e modelo). */
     public function ref(object $order, string $model): string

@@ -1,8 +1,18 @@
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ *
+ * Entrada de nota de compra pelo XML da NF-e do fornecedor. A tela só lê o XML e
+ * mostra o que vai entrar; quem grava é o servidor (pdv › purchase_entry), numa
+ * transação: soma o estoque, recalcula o custo médio, guarda o fornecedor e
+ * recusa a mesma nota duas vezes (pela chave de 44 números).
+ */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { Upload, FileText, Loader2, Check } from "lucide-react";
@@ -13,135 +23,117 @@ interface NFImportDialogProps {
   onOpenChange: (open: boolean) => void;
   tenantId: string;
   onSuccess: () => void;
+  products?: any[];
+  stores?: { id: string; name: string }[];
 }
 
-interface NFProduct {
+interface NFItem {
   code: string;
   name: string;
   quantity: number;
-  unitPrice: number;
+  unitCost: number;
   barcode: string;
   ncm: string;
-  cfop: string;
+  cest: string;
   unit: string;
+  productId: string; // "" = cadastrar produto novo
+  salePrice: string;
 }
 
-export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess }: NFImportDialogProps) {
+interface NFHeader { key: string; number: string; issuedAt: string; supplierName: string; supplierDoc: string }
+
+const text = (el: Element | null | undefined, tag: string) => el?.getElementsByTagName(tag)[0]?.textContent?.trim() || "";
+const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, products = [], stores = [] }: NFImportDialogProps) {
   const { toast } = useToast();
-  const [products, setProducts] = useState<NFProduct[]>([]);
+  const [items, setItems] = useState<NFItem[]>([]);
+  const [header, setHeader] = useState<NFHeader | null>(null);
+  const [storeId, setStoreId] = useState("none");
   const [importing, setImporting] = useState(false);
-  const [parsed, setParsed] = useState(false);
+
+  const reset = () => { setItems([]); setHeader(null); setStoreId("none"); };
+
+  // Liga o item da nota a um produto já cadastrado: código de barras, depois código do fornecedor/SKU
+  const match = (barcode: string, code: string) => {
+    const valid = barcode && !/^sem\s*gtin$/i.test(barcode);
+    return products.find((p) => valid && (p.barcode === barcode || p.gtin === barcode))
+      || products.find((p) => code && (p.supplier_code === code || p.sku === code));
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const text = ev.target?.result as string;
-        const parser = new DOMParser();
-        const xml = parser.parseFromString(text, "text/xml");
-        const dets = xml.querySelectorAll("det");
-        const parsed: NFProduct[] = [];
-
-        dets.forEach((det) => {
-          const prod = det.querySelector("prod");
-          if (!prod) return;
-          parsed.push({
-            code: prod.querySelector("cProd")?.textContent || "",
-            name: prod.querySelector("xProd")?.textContent || "",
-            quantity: parseFloat(prod.querySelector("qCom")?.textContent || "0"),
-            unitPrice: parseFloat(prod.querySelector("vUnCom")?.textContent || "0"),
-            barcode: prod.querySelector("cEAN")?.textContent || "",
-            ncm: prod.querySelector("NCM")?.textContent || "",
-            cfop: prod.querySelector("CFOP")?.textContent || "",
-            unit: prod.querySelector("uCom")?.textContent || "UN",
-          });
-        });
-
-        if (parsed.length === 0) {
-          toast({ title: "Erro", description: "Nenhum produto encontrado no XML", variant: "destructive" });
+        const xml = new DOMParser().parseFromString(ev.target?.result as string, "text/xml");
+        const inf = xml.getElementsByTagName("infNFe")[0];
+        const emit = xml.getElementsByTagName("emit")[0];
+        const ide = xml.getElementsByTagName("ide")[0];
+        const parsed: NFItem[] = Array.from(xml.getElementsByTagName("det")).map((det) => {
+          const prod = det.getElementsByTagName("prod")[0];
+          const barcode = text(prod, "cEAN");
+          const code = text(prod, "cProd");
+          const found = match(barcode, code);
+          return {
+            code, barcode, name: text(prod, "xProd"),
+            quantity: parseFloat(text(prod, "qCom") || "0"),
+            unitCost: parseFloat(text(prod, "vUnCom") || "0"),
+            ncm: text(prod, "NCM"), cest: text(prod, "CEST"), unit: text(prod, "uCom") || "UN",
+            productId: found?.id || "", salePrice: "",
+          };
+        }).filter((i) => i.name);
+        if (!parsed.length) {
+          toast({ title: "Erro", description: "Nenhum produto encontrado no XML.", variant: "destructive" });
           return;
         }
-
-        setProducts(parsed);
-        setParsed(true);
-        toast({ title: "XML processado", description: `${parsed.length} produtos encontrados` });
-      } catch (err) {
-        toast({ title: "Erro ao processar XML", description: "Verifique se o arquivo é um XML de NF-e válido", variant: "destructive" });
+        setHeader({
+          key: (inf?.getAttribute("Id") || "").replace(/\D/g, ""),
+          number: text(ide, "nNF"),
+          issuedAt: text(ide, "dhEmi") || text(ide, "dEmi"),
+          supplierName: text(emit, "xNome"),
+          supplierDoc: text(emit, "CNPJ") || text(emit, "CPF"),
+        });
+        setItems(parsed);
+      } catch {
+        toast({ title: "Erro ao ler o XML", description: "Confira se o arquivo é o XML de uma NF-e.", variant: "destructive" });
       }
     };
     reader.readAsText(file);
   };
 
+  const setItem = (idx: number, patch: Partial<NFItem>) => setItems(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+
   const handleImport = async () => {
     setImporting(true);
-    try {
-      for (const p of products) {
-        const productData: any = {
-          tenant_id: tenantId,
-          name: p.name,
-          sku: p.code || null,
-          barcode: p.barcode && p.barcode !== "SEM GTIN" ? p.barcode : null,
-          ncm: p.ncm || null,
-          cfop: p.cfop || null,
-          unit_price: p.unitPrice,
-          cost_price: p.unitPrice,
-          stock_quantity: p.quantity,
-          is_active: true,
-          origin: "national",
-        };
-
-        // Try upsert by barcode or sku
-        if (productData.barcode) {
-          const { data: existing } = await db.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("barcode", productData.barcode).maybeSingle();
-          if (existing) {
-            await db.from("products").update({
-              stock_quantity: (existing.stock_quantity || 0) + p.quantity,
-              cost_price: p.unitPrice,
-              ncm: p.ncm || undefined,
-              cfop: p.cfop || undefined,
-            }).eq("id", existing.id);
-            continue;
-          }
-        }
-
-        if (productData.sku) {
-          const { data: existing } = await db.from("products").select("id, stock_quantity").eq("tenant_id", tenantId).eq("sku", productData.sku).maybeSingle();
-          if (existing) {
-            await db.from("products").update({
-              stock_quantity: (existing.stock_quantity || 0) + p.quantity,
-              cost_price: p.unitPrice,
-            }).eq("id", existing.id);
-            continue;
-          }
-        }
-
-        await db.from("products").insert(productData);
-      }
-
-      toast({ title: "Importação concluída", description: `${products.length} produtos importados/atualizados` });
-      onSuccess();
-      onOpenChange(false);
-      setProducts([]);
-      setParsed(false);
-    } catch (err: any) {
-      toast({ title: "Erro na importação", description: err.message, variant: "destructive" });
-    } finally {
-      setImporting(false);
-    }
+    const { data, error } = await db.functions.invoke("pdv", { body: {
+      action: "purchase_entry", tenant_id: tenantId, store_id: storeId === "none" ? null : storeId,
+      supplier_name: header?.supplierName, supplier_document: header?.supplierDoc,
+      nf_key: header?.key || null, nf_number: header?.number, issued_at: header?.issuedAt || null,
+      items: items.map((i) => ({
+        product_id: i.productId || null, name: i.name, barcode: i.barcode, sku: i.code, supplier_code: i.code,
+        ncm: i.ncm, cest: i.cest, unit: i.unit, quantity: i.quantity, unit_cost: i.unitCost,
+        sale_price: i.salePrice ? Number(i.salePrice.replace(",", ".")) : null,
+      })),
+    } });
+    setImporting(false);
+    if (error) return toast({ title: "Entrada não feita", description: error.message, variant: "destructive" });
+    toast({ title: "Entrada concluída", description: `${items.length} itens, ${money(Number(data?.entry?.total || 0))}. O custo médio foi atualizado.` });
+    onSuccess();
+    onOpenChange(false);
+    reset();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh]">
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
+      <DialogContent className="max-w-4xl max-h-[85vh]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Importar NF-e (XML)</DialogTitle>
-          <DialogDescription>Faça upload do arquivo XML da Nota Fiscal para importar produtos e dar entrada no estoque automaticamente.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Entrada de nota de compra (XML)</DialogTitle>
+          <DialogDescription>Envie o XML da NF-e do fornecedor. O estoque entra, o custo médio é recalculado e o fornecedor fica no cadastro do produto.</DialogDescription>
         </DialogHeader>
 
-        {!parsed ? (
+        {!header ? (
           <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed rounded-lg">
             <Upload className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-sm text-muted-foreground mb-4">Selecione o arquivo XML da NF-e</p>
@@ -149,35 +141,57 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess }: NFIm
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 mb-2">
-              <Badge variant="default">{products.length} produtos</Badge>
-              <Badge variant="outline">R$ {products.reduce((s, p) => s + p.quantity * p.unitPrice, 0).toFixed(2)} total</Badge>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant="outline">NF {header.number || "—"}</Badge>
+              <span className="font-medium">{header.supplierName || "Fornecedor não informado"}</span>
+              <Badge variant="default">{items.length} itens</Badge>
+              <Badge variant="outline">{money(items.reduce((s, i) => s + i.quantity * i.unitCost, 0))}</Badge>
+              {stores.length > 0 && (
+                <div className="ml-auto flex items-center gap-2">
+                  <Label className="whitespace-nowrap">Entra na loja</Label>
+                  <Select value={storeId} onValueChange={setStoreId}>
+                    <SelectTrigger className="w-44 h-8"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Estoque geral</SelectItem>
+                      {stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
-            <ScrollArea className="max-h-[400px]">
+            <ScrollArea className="max-h-[50vh]">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
-                    <th className="p-2">Código</th><th className="p-2">Produto</th><th className="p-2 text-right">Qtd</th><th className="p-2 text-right">Vlr Unit</th><th className="p-2">NCM</th>
+                    <th className="p-2">Item da nota</th><th className="p-2">Produto no sistema</th><th className="p-2 text-right">Qtd</th><th className="p-2 text-right">Custo</th><th className="p-2 w-28">Novo preço de venda</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map((p, idx) => (
+                  {items.map((it, idx) => (
                     <tr key={idx} className="border-b">
-                      <td className="p-2 font-mono text-xs">{p.code}</td>
-                      <td className="p-2 max-w-[200px] truncate">{p.name}</td>
-                      <td className="p-2 text-right">{p.quantity}</td>
-                      <td className="p-2 text-right">R$ {p.unitPrice.toFixed(2)}</td>
-                      <td className="p-2 text-xs">{p.ncm}</td>
+                      <td className="p-2 max-w-[220px]"><div className="truncate">{it.name}</div><div className="text-xs text-muted-foreground font-mono">{it.code}{it.ncm && ` · NCM ${it.ncm}`}</div></td>
+                      <td className="p-2">
+                        <Select value={it.productId || "new"} onValueChange={(v) => setItem(idx, { productId: v === "new" ? "" : v })}>
+                          <SelectTrigger className="h-8 w-56"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="new">+ Cadastrar produto novo</SelectItem>
+                            {products.filter((p) => p.product_type !== "service").map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      <td className="p-2 text-right">{it.quantity} {it.unit}</td>
+                      <td className="p-2 text-right">{money(it.unitCost)}</td>
+                      <td className="p-2"><Input className="h-8" inputMode="decimal" placeholder="manter" value={it.salePrice} onChange={(e) => setItem(idx, { salePrice: e.target.value })} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </ScrollArea>
             <div className="flex justify-end gap-2 pt-4">
-              <Button variant="outline" onClick={() => { setProducts([]); setParsed(false); }}>Cancelar</Button>
+              <Button variant="outline" onClick={reset}>Cancelar</Button>
               <Button onClick={handleImport} disabled={importing}>
                 {importing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}
-                Importar {products.length} produtos
+                Dar entrada no estoque
               </Button>
             </div>
           </>

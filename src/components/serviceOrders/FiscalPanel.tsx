@@ -1,7 +1,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Nota fiscal da venda: emitir, consultar, abrir o DANFE e cancelar. O provedor
+ * Nota fiscal da venda: emitir, consultar, abrir o DANFE, carta de correção e cancelar. O provedor
  * é escolhido em Configurações › Fiscal, então o painel não fala o nome de
  * nenhum deles: ele mostra a situação que o sistema normaliza.
  */
@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileText, Loader2, Printer, RefreshCw, XCircle } from "lucide-react";
+import { FilePenLine, FileText, Loader2, Printer, RefreshCw, XCircle } from "lucide-react";
 
 /** Abre o DANFE da nota (página do provedor fiscal) e chama a impressão quando ele carregar. */
 export function printDanfe(url: string) {
@@ -25,6 +25,7 @@ type Fiscal = {
   status?: string; mensagem?: string; chave?: string; numero?: string; serie?: string; danfe_url?: string;
   qrcode_url?: string; xml_url?: string; ambiente?: string; modelo?: string; contingencia?: boolean;
   tentativas?: number; erros?: { mensagem?: string }[];
+  cartas_correcao?: { status?: string; sequencia?: number; texto?: string; pdf_url?: string; mensagem?: string; em?: string }[];
 };
 
 const LABEL: Record<string, [string, string]> = {
@@ -104,9 +105,26 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
   // A contingência já tem documento válido para entregar ao cliente, então a tela
   // dela é a mesma da nota autorizada: DANFE e cancelamento.
   const emitida = fiscal.status === "autorizado" || fiscal.status === "contingencia";
+  // Prazo de cancelamento da SEFAZ: NFC-e em 30 minutos; NF-e em 24 horas na maioria dos estados
+  const prazo = (fiscal.modelo || model) === "nfce" ? "até 30 minutos" : (fiscal.modelo || model) === "nfe" ? "em geral até 24 horas" : "no prazo da prefeitura";
   const cancelar = () => {
-    const reason = prompt(`Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita até 30 minutos após a emissão da ${nome}:`);
+    const reason = prompt(`Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita ${prazo} após a emissão da ${nome}:`);
     if (reason) run("fiscal_cancel", { reason });
+  };
+  const cartas = (fiscal.cartas_correcao || []).filter((c) => c.status === "autorizado");
+  const corrigir = async () => {
+    const text = prompt(
+      "Carta de correção da NF-e (15 a 1000 caracteres).\n\nServe para corrigir texto: endereço, dados de transporte, dados adicionais, descrição sem mudar o imposto. "
+      + "Não corrige valor, quantidade, imposto, quem vende ou quem compra (aí é cancelar ou devolver).\n\nA última carta substitui as anteriores: escreva todas as correções que valem.",
+      cartas.length ? cartas[cartas.length - 1].texto || "" : "",
+    );
+    if (!text) return;
+    setBusy("fiscal_correct");
+    const { data, error } = await db.functions.invoke("pdv", { body: { action: "fiscal_correct", id: order.id, text } });
+    setBusy(null);
+    if (error) return toast.error(error.message);
+    onChange(data.fiscal as Fiscal);
+    toast.success("Carta de correção registrada na SEFAZ.");
   };
 
   return (
@@ -122,8 +140,15 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
           <div className="grid grid-cols-2 gap-1">
             {fiscal.danfe_url && <Button size="sm" variant={large ? "default" : "outline"} className="text-xs" onClick={() => printDanfe(fiscal.danfe_url!)}><Printer className="h-3 w-3 mr-1" />Imprimir DANFE</Button>}
             {fiscal.status === "contingencia" && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy} onClick={() => run("fiscal_refresh")}>{busy === "fiscal_refresh" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <RefreshCw className="h-3 w-3 mr-1" />}Consultar</Button>}
+            {fiscal.status === "autorizado" && fiscal.modelo === "nfe" && <Button size="sm" variant="outline" className="text-xs" disabled={!!busy || cartas.length >= 20} onClick={corrigir}>{busy === "fiscal_correct" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <FilePenLine className="h-3 w-3 mr-1" />}Carta de correção</Button>}
             <Button size="sm" variant="outline" className="text-xs text-destructive" disabled={!!busy} onClick={cancelar}>{busy === "fiscal_cancel" ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3 mr-1" />}Cancelar {nome}</Button>
           </div>
+          {cartas.length > 0 && (
+            <p className="text-muted-foreground">
+              {cartas.length} carta(s) de correção. Última: “{cartas[cartas.length - 1].texto}”
+              {cartas[cartas.length - 1].pdf_url && <> · <a className="underline" href={cartas[cartas.length - 1].pdf_url} target="_blank" rel="noreferrer">abrir</a></>}
+            </p>
+          )}
         </>
       ) : fiscal.status === "cancelado" ? (
         <p className="text-muted-foreground">Nota cancelada na SEFAZ.</p>
