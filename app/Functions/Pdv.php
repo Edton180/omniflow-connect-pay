@@ -9,6 +9,7 @@ namespace App\Functions;
 use App\Data\Viewer;
 use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\PdvService;
+use App\Services\Pdv\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -16,12 +17,12 @@ use InvalidArgumentException;
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance,
- * adjust_stock, transfer_stock, save_store, delete_store, fiscal_issue (nfce_issue),
+ * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report, save_store, delete_store, fiscal_issue (nfce_issue),
  * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_providers.
  */
 class Pdv extends ServerFunction
 {
-    public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal) {}
+    public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -44,6 +45,10 @@ class Pdv extends ServerFunction
                 'cancel_sale' => ['sale' => $this->pdv->cancelSale($viewer, $this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
                 'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null, $in['store_id'] ?? null)],
                 'transfer_stock' => ['done' => $this->pdv->transferStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['from_store_id'] ?? ''), (string) ($in['to_store_id'] ?? ''), (float) ($in['quantity'] ?? 0)) ?? true],
+                'purchase_entry' => ['entry' => $this->stock->purchaseEntry($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'stock_entries' => ['entries' => $this->stock->entries($this->tenant($viewer, $in['tenant_id'] ?? null), (int) ($in['limit'] ?? 50))],
+                'inventory_count' => ['count' => $this->stock->inventoryCount($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null, (array) ($in['counts'] ?? []), $in['notes'] ?? null)],
+                'restock_report' => ['report' => $this->stock->restockReport($this->tenant($viewer, $in['tenant_id'] ?? null), (int) ($in['expiry_days'] ?? 30))],
                 'save_store' => ['store' => $this->pdv->saveStore($this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'delete_store' => ['done' => $this->pdv->deleteStore($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
                 // Os nomes nfce_* ficaram por compatibilidade; o modelo da nota vai no campo "model".

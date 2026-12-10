@@ -951,7 +951,8 @@ class PdvService
         }
     }
 
-    private function moveStock(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $orderId, ?string $storeId, ?string $reason = null): void
+    /** Toda mudança de estoque passa por aqui: saldo do produto, saldo da loja e o histórico. */
+    public function moveStock(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $orderId, ?string $storeId, ?string $reason = null, ?float $unitCost = null): void
     {
         $current = (float) DB::table('products')->where('id', $productId)->lockForUpdate()->value('stock_quantity');
         $balance = round($current + $delta, 3);
@@ -964,6 +965,7 @@ class PdvService
             'id' => Schema::newId(), 'tenant_id' => $tenantId, 'product_id' => $productId, 'store_id' => $storeId,
             'service_order_id' => $orderId, 'type' => $type, 'quantity' => round($delta, 3), 'balance_after' => $balance,
             'reason' => $reason, 'created_by' => $viewer->id ?: null, 'created_at' => $this->now(),
+            'unit_cost' => $unitCost !== null ? round($unitCost, 4) : null,
         ]);
     }
 
@@ -977,7 +979,7 @@ class PdvService
         }
     }
 
-    private function store(string $tenantId, string $storeId): object
+    public function store(string $tenantId, string $storeId): object
     {
         $s = DB::table('stores')->where('id', $storeId)->where('tenant_id', $tenantId)->where('is_active', true)->first();
         if (! $s) {
