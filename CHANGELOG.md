@@ -2,6 +2,34 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.28.0] - 2026-12-10
+
+### Adicionado
+- **WhatsApp oficial: clientes com nome de usuário.** Quem adotou nome de usuário no WhatsApp e chega sem
+  telefone vira contato pelo BSUID (`metadata.bsuid`), com o `@usuario` como nome, e recebe as respostas por
+  `recipient`. Quando aparece depois com o telefone, é o mesmo contato. Os avisos `user_changed_number` e
+  `user_changed_user_id` da Meta atualizam o contato. Erros 131062 e 131070 explicados na tela.
+- **Regras do grupo na criação** (API BOB 2.8.0+): em Canais › Conta, **Novo grupo** tem as opções só
+  administradores enviam, editam, adicionam ou compartilham o histórico recente, e aprovação de entrada.
+- **Evolution Go com WhatsApp Web mais novo**: `scripts/evolution-go.sh update --whatsmeow COMMIT` compila a
+  versão oficial com a biblioteca do WhatsApp Web atualizada (para quando o WhatsApp muda antes de sair uma
+  Evolution Go nova).
+- Modelos de IA atuais: GPT-6 Luna, GPT-6.2 Sol e GPT-6.2 Astra (OpenAI), Gemini 3.5 Flash, 3.1 Flash-Lite e
+  3.1 Pro (Google). Novo padrão: GPT-6 Luna e Gemini 3.5 Flash.
+
+### Alterado
+- **Graph API da Meta v27.0** (antes v24.0) no WhatsApp oficial, Messenger e Instagram. `META_GRAPH_VERSION`
+  no `.env` troca a versão sem mexer no código.
+- Robô de IA com modelo desligado pelo provedor (Gemini 2.5 saiu em 01/12/2026; GPT-4.1 e GPT-4o saem em
+  14/01/2027) passa a usar sozinho o modelo atual do mesmo provedor, sem parar o atendimento.
+
+### Corrigido
+- **Atalhos de teclado do menu** (G+D, G+T, G+C, G+S, / e ?) não funcionavam: a função existia mas não
+  estava ligada. Agora valem em todas as telas com o menu lateral, não disparam enquanto se digita e G+S só
+  leva às Configurações quem é administrador. A lista do botão **Atalhos** foi corrigida (Enter envia,
+  Shift+Enter quebra a linha). Veja `docs/sistema/atalhos-de-teclado.md`.
+- **Novo contato pela paleta de comandos** (Ctrl+K) abria a lista de contatos sem abrir o cadastro.
+
 ## [12.27.0] - 2026-11-30
 
 ### Adicionado

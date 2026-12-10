@@ -119,7 +119,7 @@ export const ChannelList = () => {
       type: "whatsapp",
       name: "WhatsApp Business API (WABA)",
       icon: "message-circle",
-      description: "WhatsApp Business API Oficial da Meta (v24.0)",
+      description: "WhatsApp Business API Oficial da Meta (v27.0)",
     },
     {
       type: "evolution_go",
@@ -155,7 +155,7 @@ export const ChannelList = () => {
       type: "facebook",
       name: "Facebook Messenger",
       icon: "facebook",
-      description: "Mensagens via Facebook Graph API v24.0",
+      description: "Mensagens via Facebook Graph API v27.0",
     },
     {
       type: "instagram",
