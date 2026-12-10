@@ -1043,8 +1043,12 @@ install_docker_mode() {
     env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false
   else
     etapa "Subindo o Redis (tempo real e fila de webhooks do motor)"
-    subir_servico redis omniflow-redis 90 opcional "Redis" \
-      || { env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false; warn "Sem Redis o motor em Go fica desligado; a tela usa a consulta periódica."; }
+    # Com o Redis no ar o motor em Go é ligado (o .env.example vem com ele desligado, para o cPanel)
+    if subir_servico redis omniflow-redis 90 opcional "Redis"; then
+      env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED true
+    else
+      env_set "$OMNIFLOW_ENV" OMNIFLOW_ENGINE_ENABLED false; warn "Sem Redis o motor em Go fica desligado; a tela usa a consulta periódica."
+    fi
   fi
   etapa "Subindo o OmniFlow (migrações e caches; na primeira vez pode levar alguns minutos)"
   subir_servico omniflow omniflow-app "$OMNIFLOW_TEMPO_LIMITE" critico "OmniFlow (aplicação)" || fail "O OmniFlow não ficou saudável (veja acima)."
