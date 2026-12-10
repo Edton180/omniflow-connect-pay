@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.28.0] - 2026-12-11
+
+### Adicionado
+- **Entrada de nota de compra pelo XML** (Produtos › Entrada de nota): agora feita pelo servidor numa
+  transação só. Soma o estoque (geral ou da loja escolhida), recalcula o **custo médio ponderado**, guarda o
+  fornecedor e o código dele no produto, permite novo preço de venda por item, liga os itens aos produtos pelo
+  código de barras ou código do fornecedor e **recusa a mesma nota duas vezes** (pela chave de 44 números).
+- **Inventário (balanço)**: contagem de vários produtos de uma vez, por loja ou estoque geral, com a
+  diferença de cada um e o valor da diferença a preço de custo.
+- **Repor e validade**: produtos no estoque mínimo com sugestão de compra (dobro do mínimo ou o vendido em
+  30 dias), lista de compras em planilha e produtos com validade nos próximos 30 dias.
+- **Carta de correção (CC-e)** da NF-e autorizada, pela Focus NFe e pela Webmania, com limite de 20 por nota
+  e histórico na venda.
+- **Inutilização de numeração** de NF-e e NFC-e em Configurações › Fiscal, com a lista do que foi
+  inutilizado.
+- Documentação: `docs/pdv/estoque.md` e as seções novas de `docs/pdv/nota-fiscal.md` (CC-e, inutilização e
+  prazos de cancelamento).
+
+### Corrigido
+- O saldo do produto não é mais editado direto no cadastro (passava por fora do histórico); o saldo inicial
+  do produto novo entra como movimentação.
+- A importação de XML somava estoque sem registrar movimentação e trocava o custo pelo da última nota.
+- O saldo de estoque aceita três casas decimais (venda por quilo, metro ou litro).
+- O aviso de cancelamento dizia "30 minutos" também para a NF-e; agora mostra o prazo de cada modelo.
+
 ## [12.27.0] - 2026-11-30
 
 ### Adicionado
