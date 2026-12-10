@@ -103,7 +103,7 @@ class ChannelDriversTest extends TestCase
     {
         $ch = $this->channel('whatsapp', ['phone_number_id' => 'PHONE1', 'access_token' => 'EAAG', 'verify_token' => 'vt']);
         $this->assertSends($ch, $this->contact(['phone' => '5511988887777']),
-            fn (Request $r) => str_ends_with($r->url(), '/v24.0/PHONE1/messages') && $r['messaging_product'] === 'whatsapp' && $r['to'] === '5511988887777' && $r['text']['body'] === 'Olá do OmniFlow' && $r->hasHeader('Authorization', 'Bearer EAAG'),
+            fn (Request $r) => str_ends_with($r->url(), '/v27.0/PHONE1/messages') && $r['messaging_product'] === 'whatsapp' && $r['to'] === '5511988887777' && $r['text']['body'] === 'Olá do OmniFlow' && $r->hasHeader('Authorization', 'Bearer EAAG'),
             fn (Request $r) => str_ends_with($r->url(), '/PHONE1/messages') && ($r['type'] ?? '') === 'image' && $r['image']['link'] === 'https://files.test/foto.png');
 
         // verificação do webhook pela Meta

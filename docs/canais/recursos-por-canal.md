@@ -58,12 +58,16 @@ administradores da empresa e são registradas na **Auditoria** (`channel.*`).
 
 ## WhatsApp oficial: mudanças da Meta em 2026
 
-- **Graph API v24.0** em todas as chamadas (antes v21.0).
+- **Graph API v27.0** em todas as chamadas (antes v24.0). A versão pode ser trocada sem mexer no código com `META_GRAPH_VERSION=v26.0` no `.env`.
 - **Cobrança por mensagem.** Desde 01/10/2026 as respostas dentro da janela de 24 h também são cobradas depois
   das 1.000 primeiras de cada número no mês; receber continua de graça. O status de cada mensagem enviada traz
   a categoria e se foi cobrada, e o OmniFlow guarda isso em `payload.meta_pricing` da mensagem.
-- **Usernames.** Quem fala com a empresa só pelo username chega com um identificador próprio (BSUID), salvo no
-  contato em `metadata.bsuid`.
+- **Nomes de usuário (BSUID).** Quem adotou nome de usuário no WhatsApp pode chegar sem o telefone (`from` e
+  `wa_id` vêm vazios). O OmniFlow cria o contato pelo BSUID (`metadata.bsuid`, ex.: `BR.1349...`), mostra o
+  `@usuario` como nome e responde por `recipient` em vez de `to`. Quando o mesmo cliente aparece depois com o
+  telefone, o contato é o mesmo (junta pelo BSUID). Os avisos de sistema `user_changed_number` e
+  `user_changed_user_id` atualizam o contato. Modelos de autenticação e de marketing com preço máximo ainda
+  exigem telefone (erro 131062, explicado na tela).
 - **WhatsApp Flows.** Envio de um Flow publicado no Gerenciador do WhatsApp com `sendRich`
   (`type: flow`, `flow.id`, `flow.cta`, `flow.screen`). A resposta do cliente chega como texto no atendimento
   (um campo por linha).

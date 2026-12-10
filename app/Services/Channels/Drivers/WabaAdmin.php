@@ -23,7 +23,7 @@ trait WabaAdmin
     {
         $c = $this->creds($channel);
         $req = fn () => $this->http()->withToken($c['access_token']);
-        $node = self::GRAPH.'/'.$c['phone_number_id'];
+        $node = self::graph().'/'.$c['phone_number_id'];
         $user = function () use ($args, $contact): string {
             $p = ! empty($args['phone']) ? self::digits((string) $args['phone']) : ($contact ? $this->to($contact) : '');
             if ($p === '') {
@@ -103,9 +103,9 @@ trait WabaAdmin
         $bytes = $img->body();
         $type = $img->header('Content-Type') ?: 'image/jpeg';
         $token = $s['access_token'];
-        $session = $this->call(fn () => $this->http()->withToken($token)->post(self::GRAPH."/{$appId}/uploads", ['file_length' => strlen($bytes), 'file_type' => $type]));
+        $session = $this->call(fn () => $this->http()->withToken($token)->post(self::graph()."/{$appId}/uploads", ['file_length' => strlen($bytes), 'file_type' => $type]));
         $res = $this->call(fn () => $this->http(60)->withHeaders(['Authorization' => 'OAuth '.$token, 'file_offset' => '0'])
-            ->withBody($bytes, $type)->post(self::GRAPH.'/'.($session['id'] ?? '')));
+            ->withBody($bytes, $type)->post(self::graph().'/'.($session['id'] ?? '')));
 
         return (string) ($res['h'] ?? '');
     }

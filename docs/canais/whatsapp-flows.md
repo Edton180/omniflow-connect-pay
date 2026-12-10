@@ -73,7 +73,7 @@ tudo (separado por `;`, abre direto no Excel).
 - Função `waba-flows` (`POST /api/functions/waba-flows`): `channels`, `list`, `get`, `preview`, `save`, `sync`,
   `publish`, `deprecate`, `delete`, `duplicate`, `import`, `responses`, `export`, `send`, `template`.
 - Tabelas `waba_flows` e `waba_flow_responses`.
-- Graph API v24.0: `POST /{waba}/flows`, `POST /{flow}/assets`, `POST /{flow}/publish`,
+- Graph API v27.0: `POST /{waba}/flows`, `POST /{flow}/assets`, `POST /{flow}/publish`,
   `POST /{flow}/deprecate`, `DELETE /{flow}`, `GET /{flow}`.
 - O `flow_token` de cada envio identifica o Flow (`of_{id}_{aleatório}`), por isso a resposta é ligada ao Flow
   certo mesmo que o cliente tenha vários formulários abertos.

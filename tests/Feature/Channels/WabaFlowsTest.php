@@ -62,10 +62,10 @@ class WabaFlowsTest extends TestCase
             'config' => ['phone_number_id' => 'PN1', 'access_token' => 'EAAG', 'business_account_id' => 'WABA1']]);
         $this->channel = Store::system()->find('channels', $ch['id']);
         Http::fake([
-            'graph.facebook.com/v24.0/WABA1/flows' => Http::response(['id' => 'FLOW1', 'success' => true, 'validation_errors' => []]),
-            'graph.facebook.com/v24.0/FLOW1?*' => Http::response(['id' => 'FLOW1', 'name' => 'Agendamento', 'status' => 'DRAFT', 'validation_errors' => [], 'preview' => ['preview_url' => 'https://business.facebook.com/wa/manage/flows/FLOW1/preview']]),
+            'graph.facebook.com/v27.0/WABA1/flows' => Http::response(['id' => 'FLOW1', 'success' => true, 'validation_errors' => []]),
+            'graph.facebook.com/v27.0/FLOW1?*' => Http::response(['id' => 'FLOW1', 'name' => 'Agendamento', 'status' => 'DRAFT', 'validation_errors' => [], 'preview' => ['preview_url' => 'https://business.facebook.com/wa/manage/flows/FLOW1/preview']]),
             'graph.facebook.com/*/messages' => Http::response(['messages' => [['id' => 'wamid.FLOWOUT']]]),
-            'graph.facebook.com/v24.0/WABA1/message_templates' => Http::response(['id' => 'TPL1', 'status' => 'PENDING', 'category' => 'UTILITY']),
+            'graph.facebook.com/v27.0/WABA1/message_templates' => Http::response(['id' => 'TPL1', 'status' => 'PENDING', 'category' => 'UTILITY']),
             '*' => Http::response(['success' => true]),
         ]);
     }
@@ -112,14 +112,14 @@ class WabaFlowsTest extends TestCase
         $this->assertSame('FLOW1', $flow['meta_flow_id']);
         $this->assertSame(['APPOINTMENT_BOOKING'], $flow['categories']);
         $this->assertStringContainsString('/preview', $flow['preview_url']);
-        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::GRAPH.'/WABA1/flows' && str_contains((string) $r['flow_json'], 'TELA_A'));
+        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::graph().'/WABA1/flows' && str_contains((string) $r['flow_json'], 'TELA_A'));
 
         // Editar em rascunho troca o JSON pela API de assets
         $this->fn(['action' => 'save', 'id' => $flow['id'], 'name' => 'Agendamento', 'definition' => $this->definition]);
-        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::GRAPH.'/FLOW1/assets');
+        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::graph().'/FLOW1/assets');
 
         $this->fn(['action' => 'publish', 'id' => $flow['id']]);
-        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::GRAPH.'/FLOW1/publish');
+        Http::assertSent(fn (Request $r) => $r->url() === WabaDriver::graph().'/FLOW1/publish');
 
         // Envio na conversa: mensagem com o botão do Flow e token que identifica o Flow
         $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Ana', 'phone' => '5511999990000']);
