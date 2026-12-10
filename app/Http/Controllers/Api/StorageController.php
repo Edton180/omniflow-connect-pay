@@ -53,6 +53,18 @@ class StorageController extends Controller
         $path = $this->cleanPath((string) $request->input('path'));
         $this->authorizePath($viewer, $bucket, $path);
 
+        // Permissão antes do conteúdo: substituir arquivo que já existe só na própria pasta
+        $disk = MediaStorage::disk();
+        $relative = $bucket.'/'.$path;
+        $upsert = filter_var($request->input('upsert', false), FILTER_VALIDATE_BOOL);
+        $exists = $disk->exists($relative);
+        if ($exists && ! $upsert) {
+            return DataController::error('Já existe um arquivo neste caminho.', 409, 'Duplicate');
+        }
+        if ($exists) {
+            $this->authorizeOwnedPath($viewer, $path);
+        }
+
         $file = $request->file('file');
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $clientExt = strtolower((string) $file->getClientOriginalExtension());
@@ -97,16 +109,6 @@ class StorageController extends Controller
             $this->stripImageMetadata($file, $realMime);
         }
 
-        $disk = MediaStorage::disk();
-        $relative = $bucket.'/'.$path;
-        $upsert = filter_var($request->input('upsert', false), FILTER_VALIDATE_BOOL);
-        if ($disk->exists($relative)) {
-            if (! $upsert) {
-                return DataController::error('Já existe um arquivo neste caminho.', 409, 'Duplicate');
-            }
-            // Substituir um arquivo que já existe: só na própria pasta (empresa ou usuário)
-            $this->authorizeOwnedPath($viewer, $path);
-        }
         $disk->putFileAs(dirname($relative), $file, basename($relative));
 
         return response()->json(['data' => [
