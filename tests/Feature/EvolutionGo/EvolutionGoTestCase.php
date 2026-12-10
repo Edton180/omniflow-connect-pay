@@ -150,6 +150,7 @@ abstract class EvolutionGoTestCase extends TestCase
                 '/user/contacts' => Http::response(['message' => 'success', 'data' => [['Jid' => '5511911112222@s.whatsapp.net', 'FullName' => 'Ana Agenda'], ['Jid' => '5511933334444@s.whatsapp.net', 'PushName' => 'Bruno'], ['Jid' => '120363@g.us', 'FullName' => 'Grupo']]]),
                 '/user/check' => Http::response(['message' => 'success', 'data' => ['Users' => [['Query' => '5511999990000', 'IsInWhatsapp' => true, 'JID' => '5511999990000@s.whatsapp.net']]]]),
                 '/label/list' => Http::response(['message' => 'success', 'data' => [['LabelID' => '3', 'Name' => 'VIP', 'Color' => 2]]]),
+                '/group/create' => Http::response(['message' => 'success', 'data' => ['JID' => '120363999@g.us']]),
                 '/group/myall' => Http::response(['message' => 'success', 'data' => [['JID' => '120363000@g.us', 'GroupName' => ['Name' => 'Equipe'], 'Participants' => [['JID' => 'a'], ['JID' => 'b']]]]]),
                 '/user/avatar' => Http::response(['message' => 'success', 'data' => ['url' => 'https://pps.whatsapp.net/v/foto.jpg', 'id' => '1']]),
                 '/user/block', '/user/unblock', '/chat/archive', '/chat/pin', '/label/chat', '/unlabel/chat', '/group/participant', '/user/profileName', '/user/profileStatus' => Http::response(['message' => 'success']),
