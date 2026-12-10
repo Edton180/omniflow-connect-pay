@@ -29,6 +29,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   leva às Configurações quem é administrador. A lista do botão **Atalhos** foi corrigida (Enter envia,
   Shift+Enter quebra a linha). Veja `docs/sistema/atalhos-de-teclado.md`.
 - **Novo contato pela paleta de comandos** (Ctrl+K) abria a lista de contatos sem abrir o cadastro.
+- **Instalação Docker sem o motor em Go:** o instalador nunca ligava o motor (o `.env.example` vem com `OMNIFLOW_ENGINE_ENABLED=false`); agora liga quando o Redis sobe.
+- **Teste de segurança de arquivos** vermelho na main: o upload confere a permissão de substituir antes do conteúdo.
 
 ## [12.27.0] - 2026-11-30
 
