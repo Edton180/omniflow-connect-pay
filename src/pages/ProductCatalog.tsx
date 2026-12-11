@@ -15,12 +15,14 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag } from "lucide-react";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
 import { StockDialog } from "@/components/products/StockDialog";
 import { InventoryCountDialog } from "@/components/products/InventoryCountDialog";
 import { RestockPanel } from "@/components/products/RestockPanel";
+import { PurchaseOrdersPanel } from "@/components/products/PurchaseOrdersPanel";
+import { LabelPrintDialog } from "@/components/products/LabelPrintDialog";
 export default function ProductCatalog() {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -32,6 +34,8 @@ export default function ProductCatalog() {
   const [stockProduct, setStockProduct] = useState<any>(null);
   const [nfImportOpen, setNfImportOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [labelProduct, setLabelProduct] = useState<any>(null);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
@@ -186,6 +190,7 @@ export default function ProductCatalog() {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Entrada de nota (XML)</Button>
             <Button variant="outline" onClick={() => setInventoryOpen(true)}><ClipboardCheck className="h-4 w-4 mr-2" /> Inventário</Button>
+            <Button variant="outline" onClick={() => { setLabelProduct(null); setLabelsOpen(true); }}><Tag className="h-4 w-4 mr-2" /> Etiquetas</Button>
             <Button variant="outline" onClick={() => {
               const header = "Nome,SKU,Categoria,Preço Venda,Preço Custo,Estoque,Barcode,NCM,CFOP,Ativo\n";
               const rows = products.map((p: any) => `"${p.name}",${p.sku || ""},${p.category || ""},${p.unit_price},${p.cost_price || 0},${p.stock_quantity || 0},${p.barcode || ""},${p.ncm || ""},${p.cfop || ""},${p.is_active}`).join("\n");
@@ -215,6 +220,7 @@ export default function ProductCatalog() {
             <TabsTrigger value="products"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
             <TabsTrigger value="stores"><Store className="h-4 w-4 mr-1" /> Lojas</TabsTrigger>
             <TabsTrigger value="restock"><ShoppingCart className="h-4 w-4 mr-1" /> Repor e validade</TabsTrigger>
+            <TabsTrigger value="purchases"><Truck className="h-4 w-4 mr-1" /> Pedidos de compra</TabsTrigger>
             {stores.length > 0 && <TabsTrigger value="inventory"><ArrowRightLeft className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
           </TabsList>
 
@@ -243,6 +249,7 @@ export default function ProductCatalog() {
                           {p.stock_quantity <= (p.stock_min || 0) && <AlertTriangle className="h-3 w-3 text-orange-500" />}
                           <span className="text-xs text-muted-foreground">{t("products.stock")}: {p.stock_quantity || 0}</span>
                           {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); setStockProduct(p); }}>Ajustar</Button>}
+                          {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 w-6 p-0" title="Imprimir etiquetas" onClick={(e) => { e.stopPropagation(); setLabelProduct(p); setLabelsOpen(true); }}><Tag className="h-3 w-3" /></Button>}
                         </div>
                       </div>
                     </CardContent>
@@ -255,6 +262,10 @@ export default function ProductCatalog() {
 
           <TabsContent value="restock" className="mt-4">
             {activeTab === "restock" && <RestockPanel tenantId={tenantId} />}
+          </TabsContent>
+
+          <TabsContent value="purchases" className="mt-4">
+            {activeTab === "purchases" && <PurchaseOrdersPanel tenantId={tenantId} products={products} stores={stores} />}
           </TabsContent>
 
           <TabsContent value="stores" className="mt-4 space-y-4">
@@ -506,6 +517,7 @@ export default function ProductCatalog() {
           </DialogContent>
         </Dialog>
         {tenantId && <NFImportDialog open={nfImportOpen} onOpenChange={setNfImportOpen} tenantId={tenantId} products={products} stores={stores} onSuccess={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); queryClient.invalidateQueries({ queryKey: ["restock_report"] }); }} />}
+        <LabelPrintDialog open={labelsOpen} onOpenChange={setLabelsOpen} products={products} initial={labelProduct} />
         <InventoryCountDialog open={inventoryOpen} onOpenChange={setInventoryOpen} tenantId={tenantId} products={products} stores={stores} storeInventory={storeInventory}
           onSaved={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); queryClient.invalidateQueries({ queryKey: ["restock_report"] }); }} />
       </div>

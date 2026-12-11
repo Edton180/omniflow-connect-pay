@@ -90,6 +90,7 @@ class StockService
                 'issued_at' => ! empty($d['issued_at']) ? Carbon::parse($d['issued_at'])->utc() : null,
                 'total' => round($total, 2), 'items' => json_encode($lines, JSON_UNESCAPED_UNICODE),
                 'notes' => $d['notes'] ?? null, 'created_by' => $viewer->id ?: null, 'created_at' => now()->utc(),
+                'purchase_order_id' => $d['purchase_order_id'] ?? null,
             ]);
 
             return ['id' => $id, 'total' => round($total, 2), 'items' => $lines];

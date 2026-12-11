@@ -15,7 +15,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard } from "lucide-react";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
@@ -23,6 +23,7 @@ import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsD
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
 import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
+import { PdvShortcutsDialog } from "@/components/serviceOrders/PdvShortcutsDialog";
 import { ReturnSaleDialog } from "@/components/serviceOrders/ReturnSaleDialog";
 import { printCashReport } from "@/components/serviceOrders/cashReport";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -93,6 +94,7 @@ export default function ServiceOrders() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [saleTab, setSaleTab] = useState("product");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [focusProduct, setFocusProduct] = useState<any>(null);
   const [focusQty, setFocusQty] = useState(1);
   const [focusPrice, setFocusPrice] = useState(0);
@@ -436,12 +438,7 @@ export default function ServiceOrders() {
   };
 
   useEffect(() => {
-    const handleShortcut = (e: KeyboardEvent) => {
-      if (e.key !== "F2" && (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) return;
-      if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); document.getElementById("product-search")?.focus(); }
-      if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); }
-      if (e.key === "F2") { e.preventDefault(); f2Ref.current(); }
-    };
+    const handleShortcut = (e: KeyboardEvent) => keysRef.current(e);
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
@@ -595,6 +592,36 @@ export default function ServiceOrders() {
   f2Ref.current = () => {
     if (paymentOpen) saveMutation.mutate();
     else if (dialogOpen) openPayment();
+  };
+
+  // Teclas de atalho do caixa (lista em PdvShortcutsDialog). As teclas F funcionam mesmo com o cursor num campo.
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keysRef.current = (e: KeyboardEvent) => {
+    const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    const isF = /^F([1-9]|10)$/.test(e.key);
+    if (!isF && inField) return;
+    const focusSoon = (fn: () => void) => setTimeout(fn, 50);
+    if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); setSaleTab("product"); focusSoon(() => document.getElementById("product-search")?.focus()); return; }
+    if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); return; }
+    if (!isF) return;
+    switch (e.key) {
+      case "F1": e.preventDefault(); setShortcutsOpen(true); return;
+      case "F2": e.preventDefault(); f2Ref.current(); return;
+      case "F6":
+      case "F7":
+        if (!currentCashRegister || dialogOpen) return;
+        e.preventDefault(); setMovementType(e.key === "F6" ? "withdrawal" : "supplement"); setMovementDialog(true); return;
+    }
+    if (!dialogOpen || paymentOpen) return;
+    e.preventDefault();
+    switch (e.key) {
+      case "F3": setSaleTab("customer"); return;
+      case "F4": focusSoon(() => (document.querySelector("#sale-discount input") as HTMLInputElement | null)?.focus()); return;
+      case "F5": setSaleTab("product"); focusSoon(() => document.getElementById("product-search")?.focus()); return;
+      case "F8": openPayment(); return;
+      case "F9": if (items.length) removeItem(items.length - 1); return;
+      case "F10": setSaleTab("details"); return;
+    }
   };
 
   // ========== SAVE MUTATION ==========
@@ -985,7 +1012,9 @@ export default function ServiceOrders() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
-              <Badge variant="secondary">F2 finalizar · Alt+P buscar</Badge>
+              <button type="button" onClick={() => setShortcutsOpen(true)} title="Ver todas as teclas de atalho">
+                <Badge variant="secondary" className="gap-1 cursor-pointer"><Keyboard className="h-3 w-3" />F1 atalhos · F2 finalizar</Badge>
+              </button>
             </div>
           </div>
 
@@ -1237,7 +1266,7 @@ export default function ServiceOrders() {
                   <span className="text-muted-foreground">Subtotal: <b className="text-foreground">R$ {subtotal.toFixed(2)}</b></span>
                   <div className="col-span-2 flex items-center gap-2 sm:justify-end">
                     <span className="text-muted-foreground">Desconto na venda</span>
-                    <DiscountInput className="w-32" value={discount} base={subtotal} onChange={setDiscount} disabled={!userPermissions?.can_give_discount} />
+                    <div id="sale-discount"><DiscountInput className="w-32" value={discount} base={subtotal} onChange={setDiscount} disabled={!userPermissions?.can_give_discount} /></div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-3">
@@ -1764,6 +1793,7 @@ export default function ServiceOrders() {
         </DialogContent>
       </Dialog>
 
+      <PdvShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
       <TefReconciliationDialog open={reconciliationOpen} onOpenChange={setReconciliationOpen} tenantId={tenantId} />

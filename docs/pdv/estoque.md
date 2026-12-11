@@ -72,6 +72,29 @@ de custo**. Cada produto com diferença vira uma movimentação "Inventário", e
   quantidade e custo estimado.
 - **Validade nos próximos 30 dias**: produtos com saldo e validade vencendo, com o lote.
 
+## Pedidos de compra
+
+**Produtos › Pedidos de compra** é o pedido que a loja manda ao fornecedor antes de a mercadoria chegar.
+
+1. **Novo pedido** (ou **Gerar pela reposição**, que cria um rascunho por fornecedor com a sugestão de compra
+   da tela Repor e validade).
+2. Preencha fornecedor, previsão de entrega, loja de destino e os itens com quantidade e custo.
+3. **Enviar**: o pedido passa a *Enviado* e o texto fica copiado para colar no WhatsApp do fornecedor. Também
+   dá para **imprimir**.
+4. **Receber**: quando a mercadoria chega, confira item por item. Pode receber só uma parte (o pedido fica
+   *Parcial*) e o resto depois. Cada recebimento entra no estoque como uma entrada de nota, com custo médio,
+   número e chave da nota (opcionais).
+
+O número do pedido segue a sequência da empresa. Só o rascunho pode ser editado; um pedido recebido não pode
+ser cancelado.
+
+## Etiquetas com código de barras
+
+**Produtos › Etiquetas** (ou o ícone de etiqueta em cada produto) imprime etiquetas com nome, preço e código
+de barras (Code 128, lido por qualquer leitor). O código usado é o código de barras do produto, ou o GTIN, o
+SKU ou o código interno, nessa ordem. Formatos: 50×30 mm, 40×25 mm, 60×40 mm, 33×22 mm (3 por linha) e folha
+A4 com 30 etiquetas (Pimaco 6180). A impressora térmica deve estar configurada com o mesmo tamanho de etiqueta.
+
 ## Para quem integra (função `pdv`)
 
 | Ação | O que faz |
@@ -82,13 +105,17 @@ de custo**. Cada produto com diferença vira uma movimentação "Inventário", e
 | `restock_report` | Repor e validade: `expiry_days` (padrão 30) |
 | `adjust_stock` | Entrada, saída ou acerto de um produto |
 | `transfer_stock` | Transferência entre lojas |
+| `purchase_orders` | Lista de pedidos de compra (`status` opcional) |
+| `purchase_order_get` | Um pedido (`id`) |
+| `purchase_order_save` | Cria ou edita o rascunho: `supplier_name`, `items[]` (`product_id`, `quantity`, `unit_cost`), `store_id`, `expected_at`, `notes` |
+| `purchase_order_send` / `purchase_order_cancel` | Marca como enviado / cancela (`id`) |
+| `purchase_order_receive` | Recebe: `id`, `items[]` (`product_id`, `quantity`, `unit_cost`; vazio recebe o que falta), `nf_key`, `nf_number` |
+| `purchase_orders_from_restock` | Gera rascunhos pela reposição (`product_ids` opcional) |
 
 ## O que ainda não entrou
 
 Ideias vistas em ERPs e PDVs de mercado que podem vir depois:
 
-- **Pedido de compra** ao fornecedor (gerado da lista de compras) e conferência do recebimento.
 - **Reserva de estoque** para pedido em aberto (vendas do WhatsApp/catálogo ainda não pagas).
 - **Lotes múltiplos** por produto (hoje é um lote e uma validade por cadastro).
-- **Etiquetas** com código de barras para imprimir.
 - **Produto com variação** (tamanho/cor) e **kit** (composição que baixa vários itens).

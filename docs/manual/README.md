@@ -215,6 +215,9 @@ dados fiscais (NCM, CFOP, CST), e o controle de estoque:
   reais.
 - **Repor e validade**: o que está no estoque mínimo, com sugestão de compra e lista de compras em planilha,
   e o que vence nos próximos 30 dias.
+- **Pedidos de compra**: monte o pedido ao fornecedor (ou gere pela reposição), envie pelo WhatsApp e
+  confira o recebimento, que pode ser em partes e já dá entrada no estoque.
+- **Etiquetas**: imprima etiquetas com nome, preço e código de barras em etiqueta térmica ou folha A4.
 - **Ajustar** (em cada produto): entrada, saída ou acerto, com o histórico de movimentações. O saldo não se
   edita direto no cadastro, para o histórico explicar cada número.
 
@@ -236,6 +239,17 @@ ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédi
 | Tela de venda | Finalizar venda |
 |---|---|
 | ![Tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png) | ![Finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png) |
+
+**Teclas de atalho.** Aperte **F1** na tela de venda para ver a lista:
+
+| Tecla | O que faz | Tecla | O que faz |
+|---|---|---|---|
+| F1 | Ajuda com as teclas | F6 | Sangria |
+| F2 | Finalizar / confirmar pagamento | F7 | Suprimento |
+| F3 | Cliente | F8 | Ir para o pagamento |
+| F4 | Desconto na venda | F9 | Tirar o último item |
+| F5 ou Alt+P | Buscar produto | F10 | Detalhes da venda |
+| Alt+N | Nova venda | Esc | Fechar a janela |
 
 **Finalizar (F2)** abre o resumo com as formas de pagamento. Em **Ao fechar a venda** marque **Imprimir
 comprovante** e **Gerar NFC-e**; a **forma de pagamento padrão** entra sozinha. **Fechar venda (F2)** grava.
