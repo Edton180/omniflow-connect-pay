@@ -41,6 +41,10 @@ final class WebmaniaDriver extends FiscalDriver
 
     public bool $offlineContingency = true;
 
+    public array $correctionModels = ['nfe'];
+
+    public array $disableModels = ['nfce', 'nfe'];
+
     /** API 1.0: NFC-e e NF-e. */
     public const BASE = 'https://webmania.com.br/api';
 
@@ -134,6 +138,59 @@ final class WebmaniaDriver extends FiscalDriver
         $res = $this->api($config)->put(self::BASE.'/1/nfe/cancelar/', $key + ['motivo' => $reason]);
 
         return $this->read($res, $config, $model, $ref, $fiscal);
+    }
+
+    /** POST /1/nfe/cartacorrecao/ com a chave (ou uuid), o texto e o número do evento. */
+    public function correct(object $order, object $config, array $fiscal, string $text, int $sequence): array
+    {
+        $key = $this->identify($fiscal);
+        if (! $key) {
+            $this->misconfigured('a nota não tem uuid nem chave para a carta de correção.');
+        }
+        $res = $this->api($config)->post(self::BASE.'/1/nfe/cartacorrecao/', $key + [
+            'correcao' => $text, 'evento' => $sequence, 'ambiente' => $this->ambiente($config),
+        ]);
+        $j = $res->json() ?: [];
+        $ok = empty($j['error']) && ($j['status'] ?? null) === 'aprovado';
+
+        return array_filter([
+            'status' => $ok ? 'autorizado' : 'erro_autorizacao',
+            'mensagem' => $this->plain($j['error'] ?? null) ?? (! $ok ? $this->plain($j['log'] ?? null) ?? 'HTTP '.$res->status() : null),
+            'sequencia' => (int) ($j['evento'] ?? $sequence),
+            'xml_url' => $j['xml'] ?? null,
+            'pdf_url' => $j['dacce'] ?? null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** PUT /1/nfe/inutilizar/: modelo 1 = NF-e, 2 = NFC-e; a faixa vai como "101-109". */
+    public function disable(object $config, string $model, string $serie, int $from, int $to, string $reason): array
+    {
+        $res = $this->api($config)->put(self::BASE.'/1/nfe/inutilizar/', [
+            'sequencia' => $from === $to ? (string) $from : $from.'-'.$to,
+            'motivo' => $reason,
+            'ambiente' => $this->ambiente($config),
+            'serie' => $serie,
+            'modelo' => $model === 'nfe' ? 1 : 2,
+        ]);
+        $j = $res->json() ?: [];
+        // A Webmania responde só com o XML do protocolo quando dá certo; erro vem em "error".
+        $ok = empty($j['error']) && ! empty($j['xml']);
+
+        return array_filter([
+            'status' => $ok ? 'autorizado' : 'erro_autorizacao',
+            'mensagem' => $this->plain($j['error'] ?? null) ?? (! $ok ? $this->plain($j['log'] ?? null) ?? 'HTTP '.$res->status() : null),
+            'xml_url' => $j['xml'] ?? null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** Texto de erro ou log da Webmania, que às vezes vem como objeto. */
+    private function plain(mixed $v): ?string
+    {
+        if ($v === null || $v === '' || $v === []) {
+            return null;
+        }
+
+        return mb_substr(is_string($v) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE), 0, 500);
     }
 
     public function test(object $config): array

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace App\Services\Pdv;
 
+use App\Data\Schema;
 use App\Services\Fiscal\FiscalCodes;
 use App\Services\Fiscal\FiscalDriver;
 use App\Services\Fiscal\FiscalSale;
@@ -85,6 +86,8 @@ class FiscalService
                 'models' => $d->models,
                 'fields' => $d->fields,
                 'offline_contingency' => $d->offlineContingency,
+                'correction_models' => $d->correctionModels,
+                'disable_models' => $d->disableModels,
             ];
         }
 
@@ -156,6 +159,98 @@ class FiscalService
         $result = $this->driver((string) $c->nfe_provider)->cancel($order, $c, $this->fiscal($order), $reason);
 
         return $this->store($order, $result, null);
+    }
+
+    /** Limite de cartas de correção por nota fixado pela SEFAZ. */
+    public const MAX_CORRECTIONS = 20;
+
+    /**
+     * Carta de correção (CC-e) da NF-e autorizada. Corrige texto (endereço,
+     * transporte, dados adicionais), nunca valor, imposto, quantidade ou quem
+     * vende e quem compra: nesses casos o caminho é cancelar ou devolver.
+     * A última carta substitui as anteriores, então o texto deve repetir tudo
+     * o que continua valendo.
+     */
+    public function correct(string $orderId, string $text): array
+    {
+        $order = $this->order($orderId);
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+        if (mb_strlen($text) < 15 || mb_strlen($text) > 1000) {
+            throw new InvalidArgumentException('O texto da carta de correção precisa ter entre 15 e 1000 caracteres.');
+        }
+        $fiscal = $this->fiscal($order);
+        if (($fiscal['status'] ?? null) !== 'autorizado') {
+            throw new InvalidArgumentException('Só nota autorizada recebe carta de correção.');
+        }
+        $model = (string) ($fiscal['modelo'] ?? 'nfce');
+        $c = $this->config((string) $order->tenant_id);
+        $driver = $this->driver((string) ($fiscal['provider'] ?? $c->nfe_provider));
+        if (! in_array($model, $driver->correctionModels, true)) {
+            throw new InvalidArgumentException($model === 'nfe'
+                ? $driver->label.' não envia carta de correção neste sistema.'
+                : 'Carta de correção só existe para NF-e. Na '.mb_strtoupper($model).', o caminho é cancelar (no prazo) ou fazer a devolução.');
+        }
+        $letters = array_values((array) ($fiscal['cartas_correcao'] ?? []));
+        $done = count(array_filter($letters, fn ($l) => ($l['status'] ?? null) === 'autorizado'));
+        if ($done >= self::MAX_CORRECTIONS) {
+            throw new InvalidArgumentException('Esta nota já tem as '.self::MAX_CORRECTIONS.' cartas de correção que a SEFAZ aceita.');
+        }
+        $result = $driver->correct($order, $c, $fiscal, $text, $done + 1);
+        $letters[] = $result + ['texto' => $text, 'em' => now()->utc()->toIso8601String()];
+        $data = $this->store($order, ['cartas_correcao' => $letters], null);
+        if (($result['status'] ?? null) !== 'autorizado') {
+            throw new InvalidArgumentException('A SEFAZ não aceitou a carta de correção: '.($result['mensagem'] ?? 'sem motivo informado').'.');
+        }
+
+        return $data;
+    }
+
+    /**
+     * Inutiliza uma faixa de numeração que pulou (nota rejeitada que não vai ser
+     * reemitida com o mesmo número, falha do sistema). Fica registrada para a
+     * tela e para o contador.
+     */
+    public function disable(string $tenantId, ?string $userId, string $model, string $serie, int $from, int $to, string $reason): array
+    {
+        $reason = trim($reason);
+        $serie = trim($serie);
+        if (! in_array($model, ['nfe', 'nfce'], true)) {
+            throw new InvalidArgumentException('Escolha NF-e ou NFC-e.');
+        }
+        if (! preg_match('/^\d{1,3}$/', $serie)) {
+            throw new InvalidArgumentException('A série tem de 1 a 3 números.');
+        }
+        if ($from < 1 || $to < $from) {
+            throw new InvalidArgumentException('O número final precisa ser igual ou maior que o inicial.');
+        }
+        if ($to - $from >= 10000) {
+            throw new InvalidArgumentException('Inutilize no máximo 10.000 números de cada vez.');
+        }
+        if (mb_strlen($reason) < 15 || mb_strlen($reason) > 255) {
+            throw new InvalidArgumentException('A justificativa precisa ter entre 15 e 255 caracteres.');
+        }
+        $c = $this->config($tenantId);
+        $driver = $this->driver((string) $c->nfe_provider);
+        if (! in_array($model, $driver->disableModels, true)) {
+            throw new InvalidArgumentException($driver->label.' não inutiliza numeração de '.mb_strtoupper($model).' neste sistema.');
+        }
+        $result = $driver->disable($c, $model, $serie, $from, $to, $reason);
+        $row = [
+            'id' => Schema::newId(), 'tenant_id' => $tenantId, 'provider' => (string) $c->nfe_provider, 'modelo' => $model,
+            'ambiente' => $c->ambiente, 'serie' => $serie, 'numero_inicial' => $from, 'numero_final' => $to, 'justificativa' => $reason,
+            'status' => (string) ($result['status'] ?? 'erro_autorizacao'), 'mensagem' => $result['mensagem'] ?? null,
+            'xml_url' => $result['xml_url'] ?? null, 'created_by' => $userId, 'created_at' => now()->utc(),
+        ];
+        DB::table('fiscal_disablements')->insert($row);
+
+        return $row;
+    }
+
+    /** Inutilizações já feitas pela empresa, da mais nova para a mais antiga. */
+    public function disablements(string $tenantId): array
+    {
+        return DB::table('fiscal_disablements')->where('tenant_id', $tenantId)->orderByDesc('created_at')->limit(100)->get()
+            ->map(fn ($r) => (array) $r)->all();
     }
 
     public function test(string $tenantId): array

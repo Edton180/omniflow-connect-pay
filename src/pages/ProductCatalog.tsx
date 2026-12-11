@@ -15,9 +15,11 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart } from "lucide-react";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
 import { StockDialog } from "@/components/products/StockDialog";
+import { InventoryCountDialog } from "@/components/products/InventoryCountDialog";
+import { RestockPanel } from "@/components/products/RestockPanel";
 export default function ProductCatalog() {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -28,6 +30,7 @@ export default function ProductCatalog() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [stockProduct, setStockProduct] = useState<any>(null);
   const [nfImportOpen, setNfImportOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
@@ -72,7 +75,7 @@ export default function ProductCatalog() {
       const { data } = await db.from("store_inventory").select("*").in("store_id", ids);
       return data || [];
     },
-    enabled: !!tenantId && stores.length > 0 && activeTab === "inventory",
+    enabled: !!tenantId && stores.length > 0 && (activeTab === "inventory" || inventoryOpen),
   });
 
   const storeAction = async (body: Record<string, unknown>, ok: string) => {
@@ -104,7 +107,7 @@ export default function ProductCatalog() {
         tenant_id: tenantId, name: formData.name, description: formData.description || null,
         sku: formData.sku || null, category: formData.category || null,
         unit_price: parseFloat(formData.unit_price) || 0, cost_price: parseFloat(formData.cost_price) || 0,
-        stock_quantity: parseInt(formData.stock_quantity) || 0, image_url: formData.image_url || null, is_active: formData.is_active,
+        stock_quantity: parseFloat(formData.stock_quantity) || 0, image_url: formData.image_url || null, is_active: formData.is_active,
         barcode: formData.barcode || null, gtin: formData.gtin || null, internal_code: formData.internal_code || null,
         product_type: formData.product_type, is_favorite: formData.is_favorite,
         stock_min: parseInt(formData.stock_min) || 0, stock_location: formData.stock_location || null,
@@ -112,12 +115,19 @@ export default function ProductCatalog() {
         cst: formData.cst || null, cest: formData.cest || null, origin: formData.origin,
         margin: parseFloat(formData.margin) || 0,
       };
+      // O saldo só muda por movimentação (entrada, venda, inventário...), para ficar no histórico
+      const initialStock = data.stock_quantity;
+      delete data.stock_quantity;
       if (editingProduct) {
         const { error } = await db.from("products").update(data).eq("id", editingProduct.id);
         if (error) throw error;
       } else {
-        const { error } = await db.from("products").insert(data);
+        const { data: created, error } = await db.from("products").insert({ ...data, stock_quantity: 0 }).select("id").single();
         if (error) throw error;
+        if (initialStock > 0 && data.product_type !== "service" && created?.id) {
+          const { error: e2 } = await db.functions.invoke("pdv", { body: { action: "adjust_stock", product_id: created.id, type: "entry", quantity: initialStock, reason: "Saldo inicial" } });
+          if (e2) throw new Error(e2.message);
+        }
       }
     },
     onSuccess: () => {
@@ -171,7 +181,8 @@ export default function ProductCatalog() {
             <p className="text-muted-foreground text-sm">{t("products.subtitle")}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Importar NF-e</Button>
+            <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Entrada de nota (XML)</Button>
+            <Button variant="outline" onClick={() => setInventoryOpen(true)}><ClipboardCheck className="h-4 w-4 mr-2" /> Inventário</Button>
             <Button variant="outline" onClick={() => {
               const header = "Nome,SKU,Categoria,Preço Venda,Preço Custo,Estoque,Barcode,NCM,CFOP,Ativo\n";
               const rows = products.map((p: any) => `"${p.name}",${p.sku || ""},${p.category || ""},${p.unit_price},${p.cost_price || 0},${p.stock_quantity || 0},${p.barcode || ""},${p.ncm || ""},${p.cfop || ""},${p.is_active}`).join("\n");
@@ -200,6 +211,7 @@ export default function ProductCatalog() {
           <TabsList>
             <TabsTrigger value="products"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
             <TabsTrigger value="stores"><Store className="h-4 w-4 mr-1" /> Lojas</TabsTrigger>
+            <TabsTrigger value="restock"><ShoppingCart className="h-4 w-4 mr-1" /> Repor e validade</TabsTrigger>
             {stores.length > 0 && <TabsTrigger value="inventory"><ArrowRightLeft className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
           </TabsList>
 
@@ -236,6 +248,10 @@ export default function ProductCatalog() {
               </div>
             )}
             <StockDialog product={stockProduct} stores={stores} onClose={() => setStockProduct(null)} onSaved={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); }} />
+          </TabsContent>
+
+          <TabsContent value="restock" className="mt-4">
+            {activeTab === "restock" && <RestockPanel tenantId={tenantId} />}
           </TabsContent>
 
           <TabsContent value="stores" className="mt-4 space-y-4">
@@ -407,7 +423,9 @@ export default function ProductCatalog() {
 
               <TabsContent value="stock" className="space-y-4">
                 <div className="grid grid-cols-3 gap-4">
-                  <div className="space-y-2"><Label>{t("products.stock")}</Label><Input type="number" value={formData.stock_quantity} onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>{editingProduct ? t("products.stock") : "Saldo inicial"}</Label>{editingProduct
+                    ? <Button type="button" variant="outline" className="w-full justify-between" onClick={() => { setStockProduct(editingProduct); setDialogOpen(false); }}>{Number(editingProduct.stock_quantity || 0)} <span className="text-xs text-primary">Movimentar</span></Button>
+                    : <Input type="number" min="0" step="0.001" value={formData.stock_quantity} onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })} />}</div>
                   <div className="space-y-2"><Label>Estoque Mínimo</Label><Input type="number" value={formData.stock_min} onChange={(e) => setFormData({ ...formData, stock_min: e.target.value })} /></div>
                   <div className="space-y-2"><Label>Localização</Label><Input value={formData.stock_location} onChange={(e) => setFormData({ ...formData, stock_location: e.target.value })} placeholder="Ex: Prateleira A3" /></div>
                 </div>
@@ -474,7 +492,9 @@ export default function ProductCatalog() {
             </div>
           </DialogContent>
         </Dialog>
-        {tenantId && <NFImportDialog open={nfImportOpen} onOpenChange={setNfImportOpen} tenantId={tenantId} onSuccess={() => queryClient.invalidateQueries({ queryKey: ["products"] })} />}
+        {tenantId && <NFImportDialog open={nfImportOpen} onOpenChange={setNfImportOpen} tenantId={tenantId} products={products} stores={stores} onSuccess={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); queryClient.invalidateQueries({ queryKey: ["restock_report"] }); }} />}
+        <InventoryCountDialog open={inventoryOpen} onOpenChange={setInventoryOpen} tenantId={tenantId} products={products} stores={stores} storeInventory={storeInventory}
+          onSaved={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); queryClient.invalidateQueries({ queryKey: ["restock_report"] }); }} />
       </div>
     </AppLayout>
   );

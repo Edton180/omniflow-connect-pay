@@ -34,6 +34,10 @@ final class FocusNfeDriver extends FiscalDriver
 
     public bool $offlineContingency = false;
 
+    public array $correctionModels = ['nfe'];
+
+    public array $disableModels = ['nfce', 'nfe'];
+
     public array $fields = [
         ['key' => 'nfe_api_key', 'label' => 'Token da API', 'type' => 'password', 'required' => true,
             'help' => 'Painel da Focus NFe › Empresas › Token. Use o token do mesmo ambiente escolhido acima.'],
@@ -67,6 +71,42 @@ final class FocusNfeDriver extends FiscalDriver
         ]);
 
         return $this->read($res, $config, $model, $ref);
+    }
+
+    /** POST /v2/nfe/{referencia}/carta_correcao, síncrono. A última carta vale. */
+    public function correct(object $order, object $config, array $fiscal, string $text, int $sequence): array
+    {
+        $ref = (string) ($fiscal['ref'] ?? $this->ref($order, 'nfe'));
+        $res = $this->api($config)->post($this->base($config).'/v2/nfe/'.urlencode($ref).'/carta_correcao', ['correcao' => $text]);
+        $j = $res->json() ?: [];
+        $host = $this->base($config);
+
+        return array_filter([
+            'status' => ($j['status'] ?? null) === 'autorizado' ? 'autorizado' : 'erro_autorizacao',
+            'mensagem' => $j['mensagem_sefaz'] ?? $j['mensagem'] ?? (! $res->successful() ? 'HTTP '.$res->status() : null),
+            'sequencia' => (int) ($j['numero_carta_correcao'] ?? $sequence),
+            'xml_url' => ! empty($j['caminho_xml_carta_correcao']) ? $host.$j['caminho_xml_carta_correcao'] : null,
+            'pdf_url' => ! empty($j['caminho_pdf_carta_correcao']) ? $host.$j['caminho_pdf_carta_correcao'] : null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** POST /v2/nfe/inutilizacao ou /v2/nfce/inutilizacao, síncrono. */
+    public function disable(object $config, string $model, string $serie, int $from, int $to, string $reason): array
+    {
+        $res = $this->api($config)->post($this->base($config).'/v2/'.$this->path($model).'/inutilizacao', [
+            'cnpj' => FiscalCodes::digits((string) $config->cnpj),
+            'serie' => $serie,
+            'numero_inicial' => (string) $from,
+            'numero_final' => (string) $to,
+            'justificativa' => $reason,
+        ]);
+        $j = $res->json() ?: [];
+
+        return array_filter([
+            'status' => ($j['status'] ?? null) === 'autorizado' ? 'autorizado' : 'erro_autorizacao',
+            'mensagem' => $j['mensagem_sefaz'] ?? $j['mensagem'] ?? (! $res->successful() ? 'HTTP '.$res->status() : null),
+            'xml_url' => ! empty($j['caminho_xml']) ? $this->base($config).$j['caminho_xml'] : null,
+        ], fn ($v) => $v !== null);
     }
 
     public function test(object $config): array

@@ -206,8 +206,19 @@ total de cada coluna.
 
 ![Produtos](../screenshots/barra-lateral/produtos.png)
 
-**Para que serve:** catálogo com preço, custo, margem, estoque mínimo, código de barras e dados fiscais
-(NCM, CFOP, CST). Alerta de estoque baixo.
+**Para que serve:** catálogo com preço, custo, margem, estoque mínimo, lote e validade, código de barras e
+dados fiscais (NCM, CFOP, CST), e o controle de estoque:
+
+- **Entrada de nota (XML)**: envie o XML da nota do fornecedor; o estoque entra, o **custo médio** é
+  recalculado, o fornecedor fica no produto e a mesma nota não entra duas vezes.
+- **Inventário**: conte a prateleira e acerte o saldo de vários produtos de uma vez, vendo a diferença em
+  reais.
+- **Repor e validade**: o que está no estoque mínimo, com sugestão de compra e lista de compras em planilha,
+  e o que vence nos próximos 30 dias.
+- **Ajustar** (em cada produto): entrada, saída ou acerto, com o histórico de movimentações. O saldo não se
+  edita direto no cadastro, para o histórico explicar cada número.
+
+Detalhes em [Estoque do PDV](../pdv/estoque.md).
 
 ### Ordens de serviço e PDV
 
@@ -297,7 +308,8 @@ provedor emite mais de um documento, o caixa escolhe o **modelo**:
 - **NFS-e** — nota de serviço; pessoa física precisa só de CPF e nome.
 
 O que falta para a nota sair é dito campo por campo, antes do envio. A nota autorizada mostra número, série e
-chave, imprime o **DANFE** e pode ser **cancelada** dentro do prazo da SEFAZ. Se a internet cair, a venda fecha
+chave, imprime o **DANFE**, pode ser **cancelada** dentro do prazo da SEFAZ e, se for NF-e, recebe **carta
+de correção**. Números que pularam na sequência são **inutilizados** em Configurações › Fiscal. Se a internet cair, a venda fecha
 do mesmo jeito e a nota fica pendente, com reenvio automático; com provedor que faz **contingência offline**, o
 cupom sai na hora para entregar ao cliente e é transmitido quando a SEFAZ volta. Detalhes em
 [Nota fiscal do PDV](../pdv/nota-fiscal.md).

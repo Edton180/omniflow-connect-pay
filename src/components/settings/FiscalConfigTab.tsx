@@ -12,6 +12,7 @@ import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { FiscalDisableCard } from "@/components/settings/FiscalDisableCard";
 
 export function FiscalConfigTab() {
   const { t } = useLanguage();
@@ -225,6 +226,8 @@ export function FiscalConfigTab() {
         {saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
         {t("common.save")}
       </Button>
+
+      {config?.is_active && ["focus_nfe", "webmania"].includes((config as any).nfe_provider) && <FiscalDisableCard tenantId={tenantId} />}
     </div>
   );
 }

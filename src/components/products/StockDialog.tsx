@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 
-const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução", transfer: "Transferência" };
+const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução", transfer: "Transferência", purchase: "Compra (nota)", inventory: "Inventário" };
 
 export function StockDialog({ product, stores = [], onClose, onSaved }: { product: any; stores?: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
   const [type, setType] = useState("entry");

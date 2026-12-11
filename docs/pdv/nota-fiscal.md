@@ -104,10 +104,60 @@ identificação, com segredo errado ou de nota de outra empresa não muda nada.
 
 ## Cancelamento
 
-O prazo é da SEFAZ, não do sistema: NFC-e aceita cancelamento em até 30 minutos
-da autorização, com justificativa de 15 a 255 caracteres. Fora do prazo, o
-caminho é a devolução (que no PDV já devolve o estoque e gera crédito ou
-estorno no cartão).
+O prazo é da SEFAZ, não do sistema: veja a tabela em "Prazos de cancelamento". A
+justificativa tem de 15 a 255 caracteres.
+
+## Carta de correção (CC-e)
+
+Só para **NF-e autorizada** (a NFC-e não tem carta de correção: o caminho é cancelar no prazo ou devolver).
+No painel da nota, botão **Carta de correção**.
+
+- **Serve para corrigir texto**: endereço e dados do destinatário que não mudam quem ele é, dados de
+  transporte (peso, volumes, transportadora), dados adicionais, data de saída, descrição do produto sem mudar
+  o imposto.
+- **Não corrige**: valor, quantidade, base de cálculo ou alíquota de imposto, quem vende, quem compra, nem a
+  data de emissão. Nesses casos, cancela (no prazo) ou faz a devolução.
+- Texto de **15 a 1000 caracteres**. A SEFAZ aceita **até 20 cartas por nota** e **a última substitui as
+  anteriores**: por isso a tela já abre com o texto da carta anterior, para a pessoa acrescentar o que falta.
+- Cada carta fica guardada na venda (`cartas_correcao` dentro da nota), com a situação, o texto, a data e o
+  link do PDF quando o provedor devolve. Carta recusada também fica registrada, com o motivo.
+
+| Provedor | Como envia |
+| --- | --- |
+| Focus NFe | `POST /v2/nfe/{referência}/carta_correcao` com `correcao`. Síncrono. |
+| Webmania | `POST /1/nfe/cartacorrecao/` com a `chave`, `correcao`, `evento` (nº da carta) e `ambiente`. Devolve `xml` e `dacce` (PDF). |
+
+## Inutilização de numeração
+
+**Configurações › Fiscal › Inutilizar numeração.** Use quando a sequência de NF-e ou NFC-e **pulou
+números que nunca viraram nota** (nota rejeitada que não vai ser reemitida com aquele número, falha do
+sistema). A SEFAZ pede para fechar o buraco na sequência. Nota **autorizada não se inutiliza**: cancela.
+
+- Escolha o modelo (NF-e ou NFC-e), a série, o número inicial e o final (um número só: deixe o final em
+  branco) e a justificativa (15 a 255 caracteres). No máximo 10.000 números por vez.
+- É definitivo: a tela pede confirmação.
+- Cada pedido fica na lista abaixo do formulário (tabela `fiscal_disablements`), inutilizado ou recusado, com o
+  link do XML do protocolo.
+- O prazo varia por estado (em São Paulo, por exemplo, até o dia 10 do mês seguinte ao do pulo). Na dúvida,
+  pergunte ao contador.
+
+| Provedor | Como envia |
+| --- | --- |
+| Focus NFe | `POST /v2/nfe/inutilizacao` ou `/v2/nfce/inutilizacao` com `cnpj`, `serie`, `numero_inicial`, `numero_final`, `justificativa` |
+| Webmania | `PUT /1/nfe/inutilizar/` com `sequencia` ("101-109"), `motivo`, `ambiente`, `serie`, `modelo` (1 = NF-e, 2 = NFC-e) |
+
+## Prazos de cancelamento
+
+O sistema não trava pelo relógio: quem recusa fora do prazo é a SEFAZ, e a tela mostra a mensagem dela.
+
+| Documento | Prazo |
+| --- | --- |
+| NFC-e | 30 minutos após a autorização |
+| NF-e | 24 horas na maioria dos estados (alguns dão mais, como PR e RS com 7 dias) e só se a mercadoria não saiu |
+| NFS-e | Prazo da prefeitura |
+
+Fora do prazo, o caminho é a **devolução** (no PDV ela devolve o estoque e gera crédito ou estorno) ou a nota
+de ajuste que o contador indicar.
 
 ## Troca de provedor
 
@@ -122,5 +172,8 @@ cancelamento continuam indo para o lugar certo.
 - **Lote de RPS** na NFS-e: o sistema emite uma nota por venda, que é o caso do
   PDV. A Webmania aceita até 50 por requisição, e isso só valeria para emissão em
   massa fora do PDV.
-- **Carta de correção (CC-e)** e **inutilização de numeração**: nenhuma das duas
-  nasce do PDV; o caminho hoje é cancelar e emitir de novo, ou a devolução.
+- **Nota de devolução de compra** (devolver mercadoria ao fornecedor) e **nota
+  complementar**: ainda não saem pelo sistema.
+- **Manifestação do destinatário (MD-e)** e download automático das notas de compra
+  emitidas contra o CNPJ da loja: hoje a entrada é pelo XML que o fornecedor manda.
+- **Cálculo de IBS/CBS** da reforma tributária: em análise à parte.
