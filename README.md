@@ -159,6 +159,7 @@ pelo GitHub Actions a cada versão publicada.
 | [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, com motor e painel próprios): instalar, atualizar e conectar |
 | [TEF do PDV e nota fiscal](docs/pdv/tef.md) | Pagamento na maquininha: as 15 marcas e o caminho de cada uma (nuvem, smart POS, agente local), modo simulado, venda, cancelamento, estorno, conciliação e notas |
 | [Nota fiscal do PDV](docs/pdv/nota-fiscal.md) | Provedores de nota (Focus NFe e Webmania), NFC-e, NF-e e NFS-e, contingência offline, situações da nota, aviso do provedor e cancelamento |
+| [Reforma tributária: CBS e IBS](docs/pdv/reforma-tributaria.md) | Estimativa de CBS e IBS nas vendas e ordens de serviço pela Calculadora de Tributos da Receita Federal, regime tributário, classificação tributária (cClassTrib) e NBS nos produtos |
 | [Gateways e maquininhas](docs/pagamentos/gateways-e-maquininhas.md) | Qual gateway atende cada marca de maquininha, o que serve para cobrar à distância e o que serve só no balcão |
 | [Segurança](SECURITY.md) | Como os dados são protegidos e boas práticas |
 | [Histórico de versões](CHANGELOG.md) | O que mudou em cada versão |

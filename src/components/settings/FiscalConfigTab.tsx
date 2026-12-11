@@ -13,6 +13,8 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FiscalDisableCard } from "@/components/settings/FiscalDisableCard";
+import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
+import { REGIMES, useRtcStatus } from "@/lib/rtc";
 
 export function FiscalConfigTab() {
   const { t } = useLanguage();
@@ -38,7 +40,12 @@ export function FiscalConfigTab() {
     webmania_consumer_key: "", webmania_consumer_secret: "", webmania_access_token: "",
     webmania_access_token_secret: "", webmania_classe_imposto: "",
     webmania_nfse_token: "", webmania_nfse_classe_imposto: "",
+    regime_tributario: "", codigo_municipio_ibge: "", cclass_trib_padrao: "",
+    aliquota_cbs: "", aliquota_ibs_uf: "", aliquota_ibs_mun: "",
   });
+  const { data: rtcStatus } = useRtcStatus();
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? "" : String(v));
+  const dec = (v: string) => (v.trim() === "" ? null : parseFloat(v.replace(",", ".")));
 
   useEffect(() => {
     if (config) {
@@ -60,6 +67,12 @@ export function FiscalConfigTab() {
         webmania_classe_imposto: (config as any).webmania_classe_imposto || "",
         webmania_nfse_token: (config as any).webmania_nfse_token || "",
         webmania_nfse_classe_imposto: (config as any).webmania_nfse_classe_imposto || "",
+        regime_tributario: (config as any).regime_tributario || "",
+        codigo_municipio_ibge: (config as any).codigo_municipio_ibge || "",
+        cclass_trib_padrao: (config as any).cclass_trib_padrao || "",
+        aliquota_cbs: num((config as any).aliquota_cbs),
+        aliquota_ibs_uf: num((config as any).aliquota_ibs_uf),
+        aliquota_ibs_mun: num((config as any).aliquota_ibs_mun),
       });
     }
   }, [config]);
@@ -81,6 +94,10 @@ export function FiscalConfigTab() {
         webmania_classe_imposto: form.webmania_classe_imposto,
         webmania_nfse_token: form.webmania_nfse_token,
         webmania_nfse_classe_imposto: form.webmania_nfse_classe_imposto,
+        regime_tributario: form.regime_tributario || null,
+        codigo_municipio_ibge: form.codigo_municipio_ibge || null,
+        cclass_trib_padrao: form.cclass_trib_padrao || null,
+        aliquota_cbs: dec(form.aliquota_cbs), aliquota_ibs_uf: dec(form.aliquota_ibs_uf), aliquota_ibs_mun: dec(form.aliquota_ibs_mun),
       };
       if (config) {
         const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
@@ -219,6 +236,55 @@ export function FiscalConfigTab() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Reforma tributária (CBS e IBS)</CardTitle>
+          <CardDescription>
+            Com isto o sistema estima a CBS e o IBS de cada venda e orçamento pela Calculadora de Tributos da Receita Federal.
+            É uma estimativa: o imposto da nota continua sendo calculado pelo provedor fiscal.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Alert variant={rtcStatus?.available ? "default" : "destructive"}><Info className="h-4 w-4" /><AlertDescription>
+            {rtcStatus?.available
+              ? `Calculadora da Receita conectada (versão ${rtcStatus.version || "?"}, tabelas ${rtcStatus.tables || "?"}).`
+              : `${rtcStatus?.message || "Calculadora da Receita não encontrada."} O administrador do servidor liga a calculadora com COMPOSE_PROFILES=fiscal.`}
+          </AlertDescription></Alert>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Regime tributário</Label>
+              <Select value={form.regime_tributario || "none"} onValueChange={(v) => setForm({ ...form, regime_tributario: v === "none" ? "" : v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Não informado</SelectItem>
+                  {REGIMES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{REGIMES.find((r) => r.value === form.regime_tributario)?.hint || "No Simples Nacional e no MEI a CBS e o IBS vão dentro do DAS, então a estimativa não aparece."}</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Código IBGE do município</Label>
+              <Input value={form.codigo_municipio_ibge} inputMode="numeric" maxLength={7} onChange={(e) => setForm({ ...form, codigo_municipio_ibge: e.target.value.replace(/\D+/g, "").slice(0, 7) })} placeholder="Ex.: 3550308 (São Paulo)" />
+              <p className="text-xs text-muted-foreground">7 números. Está no site do IBGE e na nota fiscal da loja (campo cMun). Junto com o estado do endereço acima.</p>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Classificação tributária padrão (cClassTrib)</Label>
+            <RtcCodePicker kind="classifications" value={form.cclass_trib_padrao} onChange={(v) => setForm({ ...form, cclass_trib_padrao: v })} placeholder="Ex.: 000001 (tributação integral)" />
+            <p className="text-xs text-muted-foreground">Usada nos produtos que não têm classificação própria no cadastro.</p>
+          </div>
+          <div className="space-y-2">
+            <Label>Alíquotas a partir de 2027 (%)</Label>
+            <div className="grid grid-cols-3 gap-4">
+              <Input value={form.aliquota_cbs} inputMode="decimal" onChange={(e) => setForm({ ...form, aliquota_cbs: e.target.value })} placeholder="CBS" />
+              <Input value={form.aliquota_ibs_uf} inputMode="decimal" onChange={(e) => setForm({ ...form, aliquota_ibs_uf: e.target.value })} placeholder="IBS estadual" />
+              <Input value={form.aliquota_ibs_mun} inputMode="decimal" onChange={(e) => setForm({ ...form, aliquota_ibs_mun: e.target.value })} placeholder="IBS municipal" />
+            </div>
+            <p className="text-xs text-muted-foreground">Em 2026 a calculadora usa as alíquotas de teste oficiais (CBS 0,9% e IBS 0,1%) e estes campos são ignorados. A partir de 2027 ela exige as alíquotas em vigor: confirme os valores com o contador.</p>
+          </div>
         </CardContent>
       </Card>
 

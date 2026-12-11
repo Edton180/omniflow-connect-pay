@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.30.0] - 2026-12-11
+
+### Adicionado
+- **Reforma tributária: estimativa de CBS e IBS** nas vendas do PDV, nas ordens de serviço e na venda
+  finalizada, item por item, feita pela **Calculadora de Tributos oficial da Receita Federal**
+  (código aberto, licença MIT). Mostra o motivo de cada item que ficou de fora e nunca trava a venda.
+- Serviço opcional **`calculadora-rtc`** no Docker (perfil `fiscal`), montado a partir do código oficial
+  da Receita (`infra/calculadora-rtc`, versão em `RTC_REF`), que funciona sem internet depois de construído.
+- **Configurações › Fiscal**: regime tributário da empresa, código IBGE do município, classificação
+  tributária padrão, alíquotas de CBS/IBS a partir de 2027 e a situação da calculadora (versão e tabelas).
+- **Produtos › Fiscal**: classificação tributária de CBS/IBS (cClassTrib) e NBS de serviço, com busca nas
+  tabelas oficiais da Receita por código ou texto.
+- Documentação: `docs/pdv/reforma-tributaria.md`.
+
 ## [12.29.0] - 2026-12-11
 
 ### Adicionado

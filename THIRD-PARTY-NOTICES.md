@@ -30,6 +30,7 @@ e `composer.lock`.
 |---|---|---|
 | Evolution Go (Evolution Foundation) | API de WhatsApp instalada junto com o OmniFlow (`infra/evolution-go`). A imagem oficial ou o código-fonte oficial são usados sem alterações; a documentação oficial está copiada em `docs/evolution-go/oficial/` com `LICENSE` e `NOTICE` originais. "Evolution Go" e "Evolution Foundation" são marcas da Evolution Foundation, citadas apenas para indicar compatibilidade. | Apache-2.0 |
 | PostgreSQL | banco interno da Evolution Go (contêiner oficial `postgres`) | PostgreSQL License |
+| Calculadora de Tributos da Receita Federal (calculadora-rtc-regime-regular) | estimativa de CBS e IBS da reforma tributária (`infra/calculadora-rtc`, opcional). O código oficial é baixado e compilado sem alterações; a licença MIT original vai dentro da imagem em `/app/LICENSE`. Fonte: https://github.com/ReceitaFederal/calculadora-rtc-regime-regular | MIT |
 | Laravel | backend do OmniFlow | MIT |
 
 ## Todas as dependências diretas

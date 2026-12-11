@@ -177,3 +177,9 @@ cancelamento continuam indo para o lugar certo.
 - **Manifestação do destinatário (MD-e)** e download automático das notas de compra
   emitidas contra o CNPJ da loja: hoje a entrada é pelo XML que o fornecedor manda.
 - **Cálculo de IBS/CBS** da reforma tributária: em análise à parte.
+
+## Reforma tributária (CBS e IBS)
+
+A estimativa de CBS e IBS de cada venda, feita pela calculadora oficial da
+Receita Federal, está em [reforma-tributaria.md](reforma-tributaria.md). Ela não
+muda a emissão: o imposto da nota continua sendo o que o provedor calcular.

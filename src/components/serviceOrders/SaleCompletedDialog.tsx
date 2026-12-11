@@ -5,6 +5,7 @@
  * e oferece a impressão do comprovante não fiscal, do recibo e do cupom fiscal (NFC-e).
  */
 import { useEffect, useState } from "react";
+import { RtcTaxEstimate } from "@/components/fiscal/RtcTaxEstimate";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, FileText, Plus, Printer, Receipt } from "lucide-react";
@@ -77,6 +78,8 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
               <p className={`text-xl font-bold ${change > 0 ? "text-orange-600" : ""}`}>{money(change)}</p>
             </div>
           </div>
+
+          {order.id && <RtcTaxEstimate orderId={order.id} />}
 
           <div className="grid grid-cols-2 gap-2">
             <Button className="h-14 flex-col gap-1" onClick={() => setReceiptType("cupom")} autoFocus>
