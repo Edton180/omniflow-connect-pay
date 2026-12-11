@@ -36,7 +36,9 @@ export function ChannelAccountPanel({ channelId }: { channelId: string }) {
   const [labels, setLabels] = useState<{ id: string; name: string }[] | null>(null);
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [group, setGroup] = useState<GroupInfo | null>(null);
-  const [newGroup, setNewGroup] = useState<{ name: string; phones: string } | null>(null);
+  type GroupRules = { announce: boolean; locked: boolean; approval: boolean; admins_add: boolean; admins_share_history: boolean };
+  const NO_RULES: GroupRules = { announce: false, locked: false, approval: false, admins_add: false, admins_share_history: false };
+  const [newGroup, setNewGroup] = useState<{ name: string; phones: string; rules: GroupRules } | null>(null);
   const [addPhones, setAddPhones] = useState("");
   const [commands, setCommands] = useState<Pair[]>([]);
   const [mp, setMp] = useState({ greeting: "", get_started: false, ice: [] as string[], menu: [] as Pair[] });
@@ -219,7 +221,7 @@ export function ChannelAccountPanel({ channelId }: { channelId: string }) {
               <div><CardTitle>Grupos</CardTitle><CardDescription>Grupos em que este número participa.</CardDescription></div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" disabled={!!busy} onClick={async () => { const r = await call("groups"); if (r) setGroups(r.items || []); }}>{spin("groups")}<RefreshCw className="h-4 w-4 mr-2" />Carregar</Button>
-                {has("group_create") && <Button size="sm" disabled={ro} onClick={() => setNewGroup({ name: "", phones: "" })}><Plus className="h-4 w-4 mr-1" />Novo grupo</Button>}
+                {has("group_create") && <Button size="sm" disabled={ro} onClick={() => setNewGroup({ name: "", phones: "", rules: NO_RULES })}><Plus className="h-4 w-4 mr-1" />Novo grupo</Button>}
               </div>
             </div>
           </CardHeader>
@@ -333,10 +335,24 @@ export function ChannelAccountPanel({ channelId }: { channelId: string }) {
           <div className="space-y-3">
             <div><Label>Nome</Label><Input value={newGroup?.name || ""} onChange={(e) => setNewGroup({ ...newGroup!, name: e.target.value })} /></div>
             <div><Label>Participantes (números com DDI, separados por vírgula)</Label><Textarea value={newGroup?.phones || ""} onChange={(e) => setNewGroup({ ...newGroup!, phones: e.target.value })} /></div>
+            {has("group_rules") && newGroup && (
+              <div className="space-y-2">
+                <Label>Regras do grupo</Label>
+                {([
+                  ["announce", "Só administradores enviam mensagens"],
+                  ["locked", "Só administradores editam nome, foto e descrição"],
+                  ["admins_add", "Só administradores adicionam pessoas"],
+                  ["approval", "Aprovar quem pede para entrar"],
+                  ["admins_share_history", "Só administradores compartilham o histórico recente com quem entra"],
+                ] as [keyof GroupRules, string][]).map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm"><Switch checked={newGroup.rules[k]} onCheckedChange={(v) => setNewGroup({ ...newGroup, rules: { ...newGroup.rules, [k]: v } })} />{label}</label>
+                ))}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button disabled={!!busy || !newGroup?.name.trim() || !splitPhones(newGroup?.phones || "").length} onClick={async () => {
-              if (await call("group_create", { name: newGroup!.name.trim(), phones: splitPhones(newGroup!.phones) }, "Grupo criado.")) { setNewGroup(null); const r = await call("groups"); if (r) setGroups(r.items || []); }
+              if (await call("group_create", { name: newGroup!.name.trim(), phones: splitPhones(newGroup!.phones), ...(has("group_rules") ? { rules: newGroup!.rules } : {}) }, "Grupo criado.")) { setNewGroup(null); const r = await call("groups"); if (r) setGroups(r.items || []); }
             }}>{spin("group_create")}Criar</Button>
           </DialogFooter>
         </DialogContent>

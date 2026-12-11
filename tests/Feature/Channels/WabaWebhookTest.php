@@ -62,9 +62,54 @@ class WabaWebhookTest extends TestCase
         $id = app(WabaDriver::class)->sendRich($channel, ['id' => 'k1', 'phone' => '5511999990000'], ['type' => 'flow', 'message' => 'Agende seu horário', 'flow' => ['id' => '123', 'cta' => 'Agendar', 'screen' => 'INICIO']]);
 
         $this->assertSame('wamid.F1', $id);
-        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->url(), '/v24.0/PN1/messages')
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->url(), '/v27.0/PN1/messages')
             && $r['interactive']['type'] === 'flow'
             && $r['interactive']['action']['parameters']['flow_id'] === '123'
             && $r['interactive']['action']['parameters']['flow_action_payload']['screen'] === 'INICIO');
+    }
+
+    public function test_cliente_so_com_nome_de_usuario_vira_contato_pelo_bsuid(): void
+    {
+        $r = $this->parse([
+            'contacts' => [['user_id' => 'BR.13491208655302741918', 'profile' => ['username' => 'bia.lojas']]],
+            'messages' => [['id' => 'wamid.4', 'from_user_id' => 'BR.13491208655302741918', 'type' => 'text', 'text' => ['body' => 'Oi']]],
+        ]);
+
+        $m = $r->messages[0];
+        $this->assertSame('BR.13491208655302741918', $m->from);
+        $this->assertSame('bsuid', $m->identityKey);
+        $this->assertSame('bia.lojas', $m->contactName);
+        $this->assertSame('bia.lojas', $m->contactMetadata['whatsapp_username']);
+        $this->assertArrayNotHasKey('wa_id', $m->contactMetadata);
+    }
+
+    public function test_envia_pelo_bsuid_quando_nao_ha_telefone(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['graph.facebook.com/*' => \Illuminate\Support\Facades\Http::response(['messages' => [['id' => 'wamid.B1']]])]);
+        $channel = ['id' => 'c1', 'tenant_id' => 't1', 'type' => 'waba', 'config' => ['phone_number_id' => 'PN1', 'access_token' => 'EAAG']];
+        $driver = app(WabaDriver::class);
+
+        $driver->sendText($channel, ['id' => 'k1', 'phone' => null, 'metadata' => ['bsuid' => 'BR.13491208655302741918']], 'Olá');
+        $driver->sendText($channel, ['id' => 'k2', 'phone' => '5511999990000', 'metadata' => ['bsuid' => 'BR.999']], 'Olá');
+
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => ($r['recipient'] ?? null) === 'BR.13491208655302741918' && ! isset($r['to']));
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => ($r['to'] ?? null) === '5511999990000' && ! isset($r['recipient']));
+    }
+
+    public function test_aviso_de_sistema_nao_vira_mensagem(): void
+    {
+        $r = $this->parse([
+            'messages' => [['id' => 'wamid.5', 'type' => 'system', 'system' => ['type' => 'user_changed_user_id', 'user_id' => 'BR.2', 'previous_user_id' => 'BR.1']]],
+        ]);
+
+        $this->assertCount(0, $r->messages);
+    }
+
+    public function test_reconhece_o_formato_do_bsuid(): void
+    {
+        $this->assertTrue(WabaDriver::isBsuid('US.13491208655302741918'));
+        $this->assertTrue(WabaDriver::isBsuid('US.ENT.11815799212886844830'));
+        $this->assertFalse(WabaDriver::isBsuid('5511999990000'));
+        $this->assertFalse(WabaDriver::isBsuid(''));
     }
 }

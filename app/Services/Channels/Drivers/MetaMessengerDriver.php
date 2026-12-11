@@ -56,7 +56,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
         if (! empty($options['reply_to'])) {
             $message['reply_to'] = ['mid' => (string) $options['reply_to']];
         }
-        $res = $this->call(fn () => $this->http()->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
+        $res = $this->call(fn () => $this->http()->withToken($s['token'])->post(WabaDriver::graph()."/{$node}/messages", [
             'recipient' => ['id' => $this->recipient($channel, $contact)],
             'message' => $message,
         ] + $type));
@@ -84,7 +84,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
     {
         $s = $this->creds($channel);
         $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
-        $this->http(10)->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
+        $this->http(10)->withToken($s['token'])->post(WabaDriver::graph()."/{$node}/messages", [
             'recipient' => ['id' => $this->recipient($channel, $contact)], 'sender_action' => 'mark_seen',
         ]);
     }
@@ -117,7 +117,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
         if ($type === 'action') {
             $s = $this->creds($channel);
             $node = $this->isInstagram($channel) ? ($s['instagram_account_id'] ?? $s['page_id'] ?? 'me') : ($s['page_id'] ?? 'me');
-            $this->call(fn () => $this->http(10)->withToken($s['token'])->post(WabaDriver::GRAPH."/{$node}/messages", [
+            $this->call(fn () => $this->http(10)->withToken($s['token'])->post(WabaDriver::graph()."/{$node}/messages", [
                 'recipient' => ['id' => $this->recipient($channel, $contact)],
                 'sender_action' => in_array($body['action'] ?? '', ['typing_on', 'typing_off', 'mark_seen'], true) ? $body['action'] : 'typing_on',
             ]));
@@ -158,11 +158,11 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
     {
         $s = $this->creds($channel);
         if ($this->isInstagram($channel) && ! empty($s['instagram_account_id'])) {
-            $res = $this->call(fn () => $this->http(15)->withToken($s['token'])->get(WabaDriver::GRAPH.'/'.$s['instagram_account_id'], ['fields' => 'id,username,name']));
+            $res = $this->call(fn () => $this->http(15)->withToken($s['token'])->get(WabaDriver::graph().'/'.$s['instagram_account_id'], ['fields' => 'id,username,name']));
 
             return ['connected' => true, 'name' => $res['name'] ?? null, 'username' => isset($res['username']) ? '@'.$res['username'] : null];
         }
-        $res = $this->call(fn () => $this->http(15)->withToken($s['token'])->get(WabaDriver::GRAPH.'/me', ['fields' => 'id,name']));
+        $res = $this->call(fn () => $this->http(15)->withToken($s['token'])->get(WabaDriver::graph().'/me', ['fields' => 'id,name']));
 
         return ['connected' => true, 'name' => $res['name'] ?? null, 'page_id' => $res['id'] ?? null];
     }
@@ -174,7 +174,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
         if (empty($s['page_id'])) {
             return null;
         }
-        $this->call(fn () => $this->http()->withToken($s['token'])->post(WabaDriver::GRAPH."/{$s['page_id']}/subscribed_apps", [
+        $this->call(fn () => $this->http()->withToken($s['token'])->post(WabaDriver::graph()."/{$s['page_id']}/subscribed_apps", [
             'subscribed_fields' => 'messages,messaging_postbacks,message_deliveries,message_reads,message_echoes',
         ]));
 
@@ -279,7 +279,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
         try {
             $s = $this->creds($channel);
             $fields = $this->isInstagram($channel) ? 'name,username,profile_pic' : 'first_name,last_name,profile_pic';
-            $res = $this->http(10)->withToken($s['token'])->get(WabaDriver::GRAPH.'/'.$userId, ['fields' => $fields]);
+            $res = $this->http(10)->withToken($s['token'])->get(WabaDriver::graph().'/'.$userId, ['fields' => $fields]);
             if ($res->failed()) {
                 return [];
             }

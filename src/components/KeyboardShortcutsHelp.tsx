@@ -13,16 +13,18 @@ interface KeyboardShortcutsHelpProps {
 }
 
 export function KeyboardShortcutsHelp({ open, onOpenChange }: KeyboardShortcutsHelpProps) {
+  // Mantida em dia com src/hooks/useKeyboardShortcuts.ts e src/components/CommandPalette.tsx
   const shortcuts = [
-    { keys: ["⌘/Ctrl", "K"], description: "Abrir Command Palette" },
-    { keys: ["G", "D"], description: "Ir para Dashboard" },
-    { keys: ["G", "T"], description: "Ir para Tickets" },
-    { keys: ["G", "C"], description: "Ir para Contatos" },
-    { keys: ["G", "S"], description: "Ir para Configurações" },
-    { keys: ["/"], description: "Focar na busca" },
+    { keys: ["⌘/Ctrl", "K"], description: "Abrir a paleta de comandos (ir a qualquer tela)" },
+    { keys: ["G", "D"], description: "Ir para o Painel" },
+    { keys: ["G", "T"], description: "Ir para os Atendimentos" },
+    { keys: ["G", "C"], description: "Ir para os Contatos" },
+    { keys: ["G", "S"], description: "Ir para as Configurações (administradores)" },
+    { keys: ["/"], description: "Ir para o campo de busca da tela" },
     { keys: ["?"], description: "Mostrar esta ajuda" },
-    { keys: ["Esc"], description: "Fechar dialogs" },
-    { keys: ["⌘/Ctrl", "Enter"], description: "Enviar mensagem" },
+    { keys: ["Esc"], description: "Fechar janelas" },
+    { keys: ["Enter"], description: "Enviar a mensagem no atendimento" },
+    { keys: ["Shift", "Enter"], description: "Nova linha na mensagem" },
   ];
 
   return (
@@ -34,7 +36,7 @@ export function KeyboardShortcutsHelp({ open, onOpenChange }: KeyboardShortcutsH
             Atalhos de Teclado
           </DialogTitle>
           <DialogDescription>
-            Use estes atalhos para navegar mais rapidamente
+            Aperte uma tecla depois da outra (ex.: G e depois D). Os atalhos não valem enquanto você digita num campo.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

@@ -1,15 +1,16 @@
 // Catálogo de modelos. Cada modelo usa a chave de API do próprio provedor,
 // cadastrada pelo administrador em Inteligência Artificial › Provedores.
 export const externalProviderModels = [
-  // OpenAI
-  { id: "ext:openai/gpt-4.1-mini", name: "GPT-4.1 Mini", provider: "OpenAI", providerKey: "openai", description: "Rápido e econômico, ótimo para atendimento", tier: "fast", type: "text", recommended: true },
-  { id: "ext:openai/gpt-4.1", name: "GPT-4.1", provider: "OpenAI", providerKey: "openai", description: "Alta qualidade para respostas detalhadas", tier: "premium", type: "text" },
-  { id: "ext:openai/gpt-4o", name: "GPT-4o", provider: "OpenAI", providerKey: "openai", description: "Multimodal rápido e eficiente", tier: "standard", type: "text" },
-  { id: "ext:openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI", providerKey: "openai", description: "Versão compacta do GPT-4o", tier: "fast", type: "text" },
+  // OpenAI (GPT-4.1 e GPT-4o saem da API em 14/01/2027)
+  { id: "ext:openai/gpt-6-luna", name: "GPT-6 Luna", provider: "OpenAI", providerKey: "openai", description: "Rápido e econômico, ótimo para atendimento", tier: "fast", type: "text", recommended: true },
+  { id: "ext:openai/gpt-6.2-sol", name: "GPT-6.2 Sol", provider: "OpenAI", providerKey: "openai", description: "Equilíbrio entre qualidade e custo", tier: "standard", type: "text" },
+  { id: "ext:openai/gpt-6.2-astra", name: "GPT-6.2 Astra", provider: "OpenAI", providerKey: "openai", description: "Máxima qualidade de raciocínio", tier: "premium", type: "text" },
+  { id: "ext:openai/gpt-4.1-mini", name: "GPT-4.1 Mini (sai em 14/01/2027)", provider: "OpenAI", providerKey: "openai", description: "Antigo: troque pelo GPT-6 Luna", tier: "fast", type: "text" },
+  { id: "ext:openai/gpt-4o-mini", name: "GPT-4o Mini (sai em 14/01/2027)", provider: "OpenAI", providerKey: "openai", description: "Antigo: troque pelo GPT-6 Luna", tier: "fast", type: "text" },
   // Google Gemini
-  { id: "ext:google/gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "Google", providerKey: "google", description: "Equilíbrio entre custo, velocidade e qualidade", tier: "standard", type: "text" },
-  { id: "ext:google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", provider: "Google", providerKey: "google", description: "O mais barato do Gemini, para alto volume", tier: "fast", type: "text" },
-  { id: "ext:google/gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "Google", providerKey: "google", description: "Raciocínio avançado e contexto longo", tier: "premium", type: "text" },
+  { id: "ext:google/gemini-3.5-flash", name: "Gemini 3.5 Flash", provider: "Google", providerKey: "google", description: "Equilíbrio entre custo, velocidade e qualidade", tier: "standard", type: "text" },
+  { id: "ext:google/gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite", provider: "Google", providerKey: "google", description: "O mais barato do Gemini, para alto volume", tier: "fast", type: "text" },
+  { id: "ext:google/gemini-3.1-pro-preview", name: "Gemini 3.1 Pro (prévia)", provider: "Google", providerKey: "google", description: "Raciocínio avançado e contexto longo", tier: "premium", type: "text" },
   // Anthropic Claude
   { id: "ext:anthropic/claude-haiku-5-5", name: "Claude Haiku 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Rápido e econômico", tier: "fast", type: "text" },
   { id: "ext:anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Equilíbrio entre qualidade e custo", tier: "standard", type: "text" },
@@ -34,4 +35,4 @@ export const externalProviderModels = [
 // Mantido com o mesmo nome para as telas que listam "todos os modelos".
 export const availableModels = externalProviderModels.map(m => ({ ...m, recommended: !!m.recommended, source: "external" }));
 
-export const DEFAULT_AI_MODEL = "ext:openai/gpt-4.1-mini";
+export const DEFAULT_AI_MODEL = "ext:openai/gpt-6-luna";

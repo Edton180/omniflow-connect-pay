@@ -282,10 +282,13 @@ class InboundMessageService
             // Pelo telefone (igual ou equivalente: com máscara, sem o 55, com ou sem o nono dígito).
             // Se não achar, pelo identificador oculto do WhatsApp (LID), para juntar com o contato
             // criado quando o WhatsApp ainda não tinha informado o número.
+            // Na API oficial, o mesmo vale para o BSUID (cliente que antes só mostrava o nome de usuário).
             $lid = $in->contactMetadata['whatsapp_lid'] ?? null;
+            $bsuid = $in->contactMetadata['bsuid'] ?? null;
 
             return ContactMatcher::findByPhone($tenantId, $in->from)
-                ?? ($lid ? $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>whatsapp_lid' => $lid]) : null);
+                ?? ($lid ? $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>whatsapp_lid' => $lid]) : null)
+                ?? ($bsuid ? $db->first('contacts', ['tenant_id' => $tenantId, 'metadata->>bsuid' => $bsuid]) : null);
         }
 
         return match (true) {

@@ -21,6 +21,9 @@
 #                              release do repositório da Evolution Foundation)
 #   --version X.Y.Z            Força uma versão específica
 #   --build                    Compila do código-fonte oficial em vez de baixar
+#   --whatsmeow REF            Compila com a biblioteca do WhatsApp Web neste commit
+#                              (ex.: c9d56b97bb4c) quando o WhatsApp muda antes de
+#                              sair Evolution Go nova; "oficial" volta à da versão
 #   --email EMAIL              E-mail da licença (EVOLUTION_OPERATOR_EMAIL)
 #   --port PORTA               Porta da API no servidor (padrão 4000)
 #   --bind IP                  IP publicado (padrão 127.0.0.1)
@@ -41,11 +44,14 @@ PORT_OVERRIDE=""
 BIND_OVERRIDE=""
 DATA_DIR_OVERRIDE=""
 DO_PROVISION=1
+WHATSMEOW_OVERRIDE=""
 
-usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --whatsmeow)    WHATSMEOW_OVERRIDE="${2:-}"; shift 2 ;;
+    --whatsmeow=*)  WHATSMEOW_OVERRIDE="${1#*=}"; shift ;;
     --source)       SOURCE="${2:-}"; shift 2 ;;
     --source=*)     SOURCE="${1#*=}"; shift ;;
     --version)      VERSION_OVERRIDE="${2:-}"; shift 2 ;;
@@ -64,6 +70,17 @@ while [[ $# -gt 0 ]]; do
     *) fail "Opção desconhecida: $1 (use --help)" ;;
   esac
 done
+if [[ "$WHATSMEOW_OVERRIDE" == "oficial" ]]; then
+  env_set "$EVO_ENV" EVOLUTION_GO_WHATSMEOW ""
+elif [[ -n "$WHATSMEOW_OVERRIDE" ]]; then
+  [[ "$WHATSMEOW_OVERRIDE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "--whatsmeow deve ser um commit ou versão do whatsmeow"
+  env_set "$EVO_ENV" EVOLUTION_GO_WHATSMEOW "$WHATSMEOW_OVERRIDE"
+fi
+# Com o WhatsApp Web atualizado à parte, a Evolution Go é compilada aqui
+if [[ -n "$(env_get "$EVO_ENV" EVOLUTION_GO_WHATSMEOW)" ]]; then
+  ok "Biblioteca do WhatsApp Web: whatsmeow $(env_get "$EVO_ENV" EVOLUTION_GO_WHATSMEOW)"
+  EVO_USE_BUILD=1
+fi
 export EVO_USE_BUILD
 
 [[ "$SOURCE" == "omniflow" || "$SOURCE" == "oficial" || "$SOURCE" == "oficial-versao" ]] || fail "--source deve ser omniflow, oficial ou oficial-versao"

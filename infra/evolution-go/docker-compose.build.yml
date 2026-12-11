@@ -16,3 +16,5 @@ services:
         EVOLUTION_GO_REPO: ${EVOLUTION_GO_REPO:-https://github.com/evolution-foundation/evolution-go.git}
         # Commit exato (atualização pelo último código oficial) ou a versão
         EVOLUTION_GO_REF: ${EVOLUTION_GO_REF:-${EVOLUTION_GO_VERSION:-0.7.3}}
+        # Vazio = whatsmeow da versão oficial; um commit = WhatsApp Web mais novo (--whatsmeow no instalador)
+        WHATSMEOW_REF: ${EVOLUTION_GO_WHATSMEOW:-}

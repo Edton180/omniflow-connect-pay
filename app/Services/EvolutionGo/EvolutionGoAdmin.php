@@ -19,7 +19,31 @@ trait EvolutionGoAdmin
     public const BOB_ACTIONS = [
         'group_members', 'group_active', 'group_add', 'chat_contacts', 'number_filter', 'invite_check',
         'bulk_start', 'bulk_list', 'bulk_job', 'bulk_control',
+        'group_rules', // regras do grupo na criação (BOB 2.8.0+)
     ];
+
+    /**
+     * Regras opcionais do grupo novo (BOB 2.8.0+): só admins enviam, editam, adicionam,
+     * compartilham o histórico; aprovação de entrada. Versões antigas ignoram os campos.
+     */
+    private static function groupRules(array $args): array
+    {
+        $r = is_array($args['rules'] ?? null) ? $args['rules'] : [];
+        $out = [];
+        foreach (['announce', 'locked', 'approval'] as $k) {
+            if (array_key_exists($k, $r)) {
+                $out[$k] = (bool) $r[$k];
+            }
+        }
+        if (array_key_exists('admins_add', $r)) {
+            $out['memberAddMode'] = $r['admins_add'] ? 'admin_add' : 'all_member_add';
+        }
+        if (array_key_exists('admins_share_history', $r)) {
+            $out['shareHistoryMode'] = $r['admins_share_history'] ? 'admin_share' : 'all_member_share';
+        }
+
+        return $out;
+    }
 
     public function adminActions(array $channel): array
     {
@@ -139,7 +163,7 @@ trait EvolutionGoAdmin
                     'invite_link' => null,
                 ];
             case 'group_create':
-                $g = $call('post', '/group/create', ['groupName' => (string) ($args['name'] ?? ''), 'participants' => $phones()])['data'] ?? [];
+                $g = $call('post', '/group/create', ['groupName' => (string) ($args['name'] ?? ''), 'participants' => $phones()] + self::groupRules($args))['data'] ?? [];
 
                 return ['id' => (string) ($g['JID'] ?? $g['jid'] ?? '')];
             case 'group_participants':
@@ -286,7 +310,7 @@ trait EvolutionGoAdmin
                     'description' => (string) ($args['description'] ?? ''),
                     'intervalSeconds' => $interval,
                     'label' => $label,
-                ])['data'] ?? [];
+                ] + self::groupRules($args))['data'] ?? [];
         }
 
         throw new ChannelException('Tipo de tarefa inválido: use group_add, send ou group_create.');

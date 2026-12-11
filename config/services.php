@@ -21,6 +21,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Graph API da Meta (WhatsApp oficial, Messenger e Instagram). Vazio = versão testada no código.
+    'meta' => [
+        'graph_version' => env('META_GRAPH_VERSION'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

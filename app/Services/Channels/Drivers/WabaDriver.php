@@ -24,7 +24,15 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 {
     use WabaAdmin;
 
-    public const GRAPH = 'https://graph.facebook.com/v24.0';
+    public const GRAPH_VERSION = 'v27.0';
+
+    /** Endereço da Graph API da Meta (versão trocável por META_GRAPH_VERSION, ex.: v26.0). */
+    public static function graph(): string
+    {
+        $v = (string) config('services.meta.graph_version', '');
+
+        return 'https://graph.facebook.com/'.(preg_match('/^v\d+\.\d+$/', $v) ? $v : self::GRAPH_VERSION);
+    }
 
     protected string $label = 'WhatsApp oficial';
 
@@ -72,7 +80,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     public function markRead(array $channel, array $contact, string $messageId): void
     {
         $c = $this->creds($channel);
-        $this->http(10)->withToken($c['access_token'])->post(self::GRAPH.'/'.$c['phone_number_id'].'/messages', [
+        $this->http(10)->withToken($c['access_token'])->post(self::graph().'/'.$c['phone_number_id'].'/messages', [
             'messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $messageId,
         ]);
     }
@@ -90,6 +98,8 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             131049 => 'A Meta não entregou para manter a qualidade (limite de mensagens de marketing para este cliente).',
             130472 => 'O número do cliente faz parte de um experimento da Meta e não recebeu a mensagem de marketing.',
             131056 => 'Muitas mensagens para o mesmo número em pouco tempo.',
+            131062 => 'Este tipo de mensagem (modelo de autenticação ou de marketing com preço máximo) exige o telefone do cliente; ele só tem nome de usuário.',
+            131070 => 'A conversa está com outro atendimento (controle da conversa com outro app).',
         ];
         $code = (int) ($e['code'] ?? 0);
 
@@ -130,7 +140,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             $template['components'] = $components;
         }
 
-        return $this->send($channel, self::digits($to), ['type' => 'template', 'template' => $template]);
+        return $this->send($channel, self::isBsuid($to) ? $to : self::digits($to), ['type' => 'template', 'template' => $template]);
     }
 
     public function sendRich(array $channel, array $contact, array $body): ?string
@@ -145,7 +155,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 ->where('created_at', '>=', now()->subHours(24))->orderByDesc('created_at')->value('external_message_id') : null;
             if ($last && str_starts_with((string) $last, 'wamid.')) {
                 $c = $this->creds($channel);
-                $this->http(10)->withToken($c['access_token'])->post(self::GRAPH.'/'.$c['phone_number_id'].'/messages', [
+                $this->http(10)->withToken($c['access_token'])->post(self::graph().'/'.$c['phone_number_id'].'/messages', [
                     'messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $last, 'typing_indicator' => ['type' => 'text'],
                 ]);
             }
@@ -233,22 +243,39 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     private function send(array $channel, string $to, array $payload): ?string
     {
         $c = $this->creds($channel);
+        // Telefone vai em "to"; cliente que só tem nome de usuário vai pelo BSUID em "recipient"
+        $target = self::isBsuid($to) ? ['recipient' => $to] : ['to' => $to];
         $res = $this->call(fn () => $this->http()->withToken($c['access_token'])
-            ->post(self::GRAPH.'/'.$c['phone_number_id'].'/messages', ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to] + $payload));
+            ->post(self::graph().'/'.$c['phone_number_id'].'/messages', ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual'] + $target + $payload));
 
         return $res['messages'][0]['id'] ?? null;
     }
 
+    /**
+     * Destino do contato: o telefone quando a Meta informou (wa_id ou telefone do cadastro);
+     * senão o BSUID, para clientes que adotaram nome de usuário e não mostram o número.
+     */
     private function to(array $contact): string
     {
+        $meta = is_array($contact['metadata'] ?? null) ? $contact['metadata'] : [];
+        if (empty($meta['wa_id']) && empty($contact['phone']) && self::isBsuid((string) ($meta['bsuid'] ?? ''))) {
+            return (string) $meta['bsuid'];
+        }
+
         return self::digits($this->recipientFrom($contact, ['wa_id']));
+    }
+
+    /** BSUID da Meta: país + ponto + até 128 letras/números (ex.: BR.13491208655302741918, US.ENT.118...). */
+    public static function isBsuid(string $id): bool
+    {
+        return (bool) preg_match('/^[A-Z]{2}\.[A-Za-z0-9.]{1,140}$/', $id);
     }
 
     public function test(array $channel): array
     {
         $c = $this->creds($channel);
         $res = $this->call(fn () => $this->http()->withToken($c['access_token'])
-            ->get(self::GRAPH.'/'.$c['phone_number_id'], ['fields' => 'display_phone_number,verified_name,quality_rating']));
+            ->get(self::graph().'/'.$c['phone_number_id'], ['fields' => 'display_phone_number,verified_name,quality_rating']));
 
         return ['connected' => true, 'phone' => $res['display_phone_number'] ?? null, 'name' => $res['verified_name'] ?? null, 'quality' => $res['quality_rating'] ?? null];
     }
@@ -269,7 +296,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     public function listTemplates(array $channel): array
     {
         [$id, $token] = $this->waba($channel);
-        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}/message_templates", ['limit' => 200]));
+        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::graph()."/{$id}/message_templates", ['limit' => 200]));
 
         return $res['data'] ?? [];
     }
@@ -278,7 +305,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [$id, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http()->withToken($token)->post(self::GRAPH."/{$id}/message_templates", $template));
+        return $this->call(fn () => $this->http()->withToken($token)->post(self::graph()."/{$id}/message_templates", $template));
     }
 
     // ---------- WhatsApp Flows (API de Flows da Meta) ----------
@@ -288,7 +315,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [$id, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}/flows", ['limit' => 100]))['data'] ?? [];
+        return $this->call(fn () => $this->http()->withToken($token)->get(self::graph()."/{$id}/flows", ['limit' => 100]))['data'] ?? [];
     }
 
     /** Cria o Flow (rascunho) já com o JSON. Devolve id e validation_errors. */
@@ -296,7 +323,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [$id, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http(60)->withToken($token)->asForm()->post(self::GRAPH."/{$id}/flows", [
+        return $this->call(fn () => $this->http(60)->withToken($token)->asForm()->post(self::graph()."/{$id}/flows", [
             'name' => $name,
             'categories' => json_encode(array_values($categories)),
             'flow_json' => json_encode($flowJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -308,7 +335,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http()->withToken($token)->asForm()->post(self::GRAPH.'/'.$flowId, [
+        return $this->call(fn () => $this->http()->withToken($token)->asForm()->post(self::graph().'/'.$flowId, [
             'name' => $name, 'categories' => json_encode(array_values($categories)),
         ]));
     }
@@ -321,7 +348,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
 
         return $this->call(fn () => $this->http(60)->withToken($token)
             ->attach('file', $json, 'flow.json', ['Content-Type' => 'application/json'])
-            ->post(self::GRAPH.'/'.$flowId.'/assets', ['name' => 'flow.json', 'asset_type' => 'FLOW_JSON']));
+            ->post(self::graph().'/'.$flowId.'/assets', ['name' => 'flow.json', 'asset_type' => 'FLOW_JSON']));
     }
 
     /** Situação, erros de validação e link de prévia. */
@@ -329,7 +356,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH.'/'.$flowId, [
+        return $this->call(fn () => $this->http()->withToken($token)->get(self::graph().'/'.$flowId, [
             'fields' => 'id,name,status,categories,validation_errors,json_version,preview.invalidate(false)',
         ]));
     }
@@ -340,9 +367,9 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         [, $token] = $this->waba($channel);
 
         return $this->call(fn () => match ($action) {
-            'publish' => $this->http()->withToken($token)->post(self::GRAPH.'/'.$flowId.'/publish'),
-            'deprecate' => $this->http()->withToken($token)->post(self::GRAPH.'/'.$flowId.'/deprecate'),
-            'delete' => $this->http()->withToken($token)->delete(self::GRAPH.'/'.$flowId),
+            'publish' => $this->http()->withToken($token)->post(self::graph().'/'.$flowId.'/publish'),
+            'deprecate' => $this->http()->withToken($token)->post(self::graph().'/'.$flowId.'/deprecate'),
+            'delete' => $this->http()->withToken($token)->delete(self::graph().'/'.$flowId),
         });
     }
 
@@ -350,7 +377,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [$id, $token] = $this->waba($channel);
 
-        return $this->call(fn () => $this->http()->withToken($token)->delete(self::GRAPH."/{$id}/message_templates?name=".rawurlencode($name)));
+        return $this->call(fn () => $this->http()->withToken($token)->delete(self::graph()."/{$id}/message_templates?name=".rawurlencode($name)));
     }
 
     /**
@@ -363,7 +390,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
     {
         [$id, $token] = $this->waba($channel);
         $field = 'pricing_analytics.start('.$start.').end('.$end.').granularity(DAILY).dimensions(["PRICING_CATEGORY","PHONE"])';
-        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::GRAPH."/{$id}", ['fields' => $field]));
+        $res = $this->call(fn () => $this->http()->withToken($token)->get(self::graph()."/{$id}", ['fields' => $field]));
 
         $rows = [];
         foreach ((array) ($res['pricing_analytics']['data'] ?? []) as $block) {
@@ -404,19 +431,30 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                     continue; // outro número do mesmo app
                 }
                 $names = [];
+                $usernames = [];
                 foreach ((array) ($value['contacts'] ?? []) as $c) {
-                    $names[$c['wa_id'] ?? ''] = $c['profile']['name'] ?? null;
+                    $name = $c['profile']['name'] ?? $c['profile']['username'] ?? null;
+                    $names[$c['wa_id'] ?? ''] = $name;
                     if (! empty($c['user_id'])) {
-                        $names[$c['user_id']] = $c['profile']['name'] ?? null; // username (BSUID), sem telefone
+                        $names[$c['user_id']] = $name; // BSUID: cliente com nome de usuário
+                        $usernames[$c['user_id']] = $c['profile']['username'] ?? null;
                     }
                 }
                 foreach ((array) ($value['messages'] ?? []) as $m) {
+                    if (($m['type'] ?? '') === 'system') {
+                        $this->userChanged($channel, (array) ($m['system'] ?? []));
+
+                        continue;
+                    }
                     if (($m['type'] ?? '') === 'reaction') {
                         $result->reaction((string) ($m['reaction']['message_id'] ?? ''), (string) ($m['reaction']['emoji'] ?? ''));
 
                         continue;
                     }
-                    $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? $names[$m['from_user_id'] ?? ''] ?? null));
+                    if (empty($m['from']) && empty($m['from_user_id'])) {
+                        continue;
+                    }
+                    $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? $names[$m['from_user_id'] ?? ''] ?? null, $usernames[$m['from_user_id'] ?? ''] ?? null));
                 }
                 foreach ((array) ($value['statuses'] ?? []) as $st) {
                     $err = $st['errors'][0] ?? null;
@@ -434,7 +472,7 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         return $result;
     }
 
-    private function inbound(array $channel, array $s, array $m, ?string $name): InboundMessage
+    private function inbound(array $channel, array $s, array $m, ?string $name, ?string $username = null): InboundMessage
     {
         $type = $m['type'] ?? 'text';
         $text = '';
@@ -487,23 +525,60 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                 break;
         }
 
+        $phone = self::digits($m['from'] ?? '');
+        $bsuid = (string) ($m['from_user_id'] ?? '');
+        $metadata = array_filter([
+            'wa_id' => $m['from'] ?? null,
+            'bsuid' => $bsuid ?: null,
+            'bsuid_parent' => $m['from_parent_user_id'] ?? null,
+            'whatsapp_username' => $username,
+        ]);
+
+        // Sem telefone (cliente com nome de usuário): o contato é achado pelo BSUID
         return new InboundMessage(
             channel: $channel,
             externalId: (string) $m['id'],
-            from: self::digits($m['from'] ?? ''),
+            from: $phone !== '' ? $phone : $bsuid,
             text: $text,
-            contactName: $name,
+            contactName: $name ?? ($username ? '@'.$username : null),
             mediaUrl: $mediaUrl,
             mediaType: $mediaType,
-            contactMetadata: array_filter(['wa_id' => $m['from'] ?? null, 'bsuid' => $m['from_user_id'] ?? null]),
+            contactMetadata: $metadata,
+            identityKey: $phone !== '' ? null : 'bsuid',
             payload: $payload,
         );
+    }
+
+    /**
+     * Aviso de sistema da Meta: o cliente trocou de número (user_changed_number) ou o BSUID
+     * mudou (user_changed_user_id). Atualiza o contato para as próximas mensagens irem certo.
+     */
+    private function userChanged(array $channel, array $sys): void
+    {
+        $previous = (string) ($sys['previous_user_id'] ?? '');
+        $current = (string) ($sys['user_id'] ?? '');
+        if ($previous === '' || $current === '' || ! in_array($sys['type'] ?? '', ['user_changed_number', 'user_changed_user_id'], true)) {
+            return;
+        }
+        $rows = \Illuminate\Support\Facades\DB::table('contacts')->where('tenant_id', $channel['tenant_id'])
+            ->where('metadata->bsuid', $previous)->get(['id', 'metadata']);
+        foreach ($rows as $row) {
+            $meta = json_decode((string) $row->metadata, true) ?: [];
+            $meta['bsuid'] = $current;
+            $patch = [];
+            if (! empty($sys['wa_id'])) {
+                $meta['wa_id'] = (string) $sys['wa_id'];
+                $patch['phone'] = self::digits((string) $sys['wa_id']);
+            }
+            \Illuminate\Support\Facades\DB::table('contacts')->where('id', $row->id)
+                ->update($patch + ['metadata' => json_encode($meta), 'updated_at' => now()->utc()]);
+        }
     }
 
     private function downloadMedia(array $channel, string $token, string $mediaId, ?string $filename): ?string
     {
         try {
-            $info = $this->http(20)->withToken($token)->get(self::GRAPH.'/'.$mediaId)->json();
+            $info = $this->http(20)->withToken($token)->get(self::graph().'/'.$mediaId)->json();
         } catch (\Throwable) {
             return null;
         }

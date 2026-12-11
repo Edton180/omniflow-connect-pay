@@ -23,8 +23,8 @@ class AiProviders
     public const PROVIDERS = ['openai', 'google', 'anthropic', 'xai', 'deepseek', 'mistral', 'cohere', 'groq'];
 
     public const DEFAULT_MODELS = [
-        'openai' => 'gpt-4.1-mini',
-        'google' => 'gemini-2.5-flash',
+        'openai' => 'gpt-6-luna',
+        'google' => 'gemini-3.5-flash',
         'anthropic' => 'claude-sonnet-5-5',
         'xai' => 'grok-3-mini',
         'deepseek' => 'deepseek-chat',
@@ -77,7 +77,18 @@ class AiProviders
         $start = hrtime(true);
         $error = null;
         try {
-            return $this->request($provider, $apiKey, $model, $system, $user, $maxTokens, $temperature, $timeout);
+            try {
+                return $this->request($provider, $apiKey, $model, $system, $user, $maxTokens, $temperature, $timeout);
+            } catch (RuntimeException $e) {
+                // Modelo desligado pelo provedor (ex.: Gemini 2.5, GPT-4.1): usa o modelo atual do provedor
+                $current = self::DEFAULT_MODELS[$provider] ?? null;
+                if (! $current || $current === $model || ! self::isRetiredModelError($e->getMessage())) {
+                    throw $e;
+                }
+                $model = $current;
+
+                return $this->request($provider, $apiKey, $model, $system, $user, $maxTokens, $temperature, $timeout);
+            }
         } catch (\Throwable $e) {
             $error = $e->getMessage();
             throw $e;
@@ -151,6 +162,12 @@ class AiProviders
         }
 
         throw new RuntimeException("Provedor de IA não suportado: {$provider}");
+    }
+
+    /** Erro de modelo inexistente ou desligado (404, "model not found", "deprecated", "decommissioned"...). */
+    public static function isRetiredModelError(string $message): bool
+    {
+        return (bool) preg_match('/\[404\]|model.{0,40}(not found|does not exist|not supported|deprecated|decommissioned|retired|no longer available)|(not_found|invalid)_model/i', $message);
     }
 
     private function check(string $provider, $res): void
