@@ -26,6 +26,13 @@ return [
         'graph_version' => env('META_GRAPH_VERSION'),
     ],
 
+    // Calculadora de Tributos da Receita Federal (CBS/IBS), serviço interno opcional
+    // (perfil "fiscal" do docker-compose). Vazio = sem estimativa de CBS/IBS.
+    'rtc' => [
+        'url' => env('RTC_CALCULADORA_URL', ''),
+        'timeout' => (int) env('RTC_CALCULADORA_TIMEOUT', 15),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

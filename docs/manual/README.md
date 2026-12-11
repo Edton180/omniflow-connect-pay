@@ -314,6 +314,11 @@ do mesmo jeito e a nota fica pendente, com reenvio automático; com provedor que
 cupom sai na hora para entregar ao cliente e é transmitido quando a SEFAZ volta. Detalhes em
 [Nota fiscal do PDV](../pdv/nota-fiscal.md).
 
+Com a calculadora da Receita ligada no servidor, a venda e a ordem de serviço mostram abaixo do total os
+**impostos da reforma (CBS e IBS)** estimados item por item. Para isso a empresa informa em Configurações ›
+Fiscal o regime tributário e o código IBGE do município, e cada produto recebe a **classificação tributária**
+(com busca nas tabelas oficiais). Detalhes em [Reforma tributária](../pdv/reforma-tributaria.md).
+
 | Escolha do modelo | Nota autorizada |
 |---|---|
 | ![Nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png) | ![Nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png) |

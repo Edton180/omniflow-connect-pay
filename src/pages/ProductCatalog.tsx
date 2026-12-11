@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
 import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart } from "lucide-react";
+import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
 import { StockDialog } from "@/components/products/StockDialog";
 import { InventoryCountDialog } from "@/components/products/InventoryCountDialog";
@@ -35,7 +36,7 @@ export default function ProductCatalog() {
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
     barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false,
-    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0",
+    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "",
   });
 
   const { data: products = [], isLoading } = useQuery({
@@ -114,6 +115,7 @@ export default function ProductCatalog() {
         batch: formData.batch || null, ncm: formData.ncm || null, cfop: formData.cfop || null,
         cst: formData.cst || null, cest: formData.cest || null, origin: formData.origin,
         margin: parseFloat(formData.margin) || 0,
+        cclass_trib: formData.cclass_trib || null, nbs: formData.product_type === "service" ? (formData.nbs || null) : null,
       };
       // O saldo só muda por movimentação (entrada, venda, inventário...), para ficar no histórico
       const initialStock = data.stock_quantity;
@@ -151,7 +153,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0" });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "" });
   };
 
   const openEdit = (p: any) => {
@@ -166,6 +168,7 @@ export default function ProductCatalog() {
       batch: p.batch || "", ncm: p.ncm || "", cfop: p.cfop || "",
       cst: p.cst || "", cest: p.cest || "", origin: ({ national: "0", imported: "1", national_imported_content: "5" } as Record<string, string>)[p.origin] ?? (p.origin || "0"),
       margin: p.margin?.toString() || "0",
+      cclass_trib: p.cclass_trib || "", nbs: p.nbs || "",
     });
     setDialogOpen(true);
   };
@@ -433,6 +436,16 @@ export default function ProductCatalog() {
               </TabsContent>
 
               <TabsContent value="fiscal" className="space-y-4">
+                <div className="rounded-md border p-3 space-y-3">
+                  <div>
+                    <p className="text-sm font-medium">Reforma tributária (CBS e IBS)</p>
+                    <p className="text-xs text-muted-foreground">Classificação tributária usada no cálculo da CBS e do IBS. O CST são os 3 primeiros números. A busca usa as tabelas oficiais da Receita.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2"><Label>Classificação tributária (cClassTrib)</Label><RtcCodePicker kind="classifications" value={formData.cclass_trib} onChange={(v) => setFormData({ ...formData, cclass_trib: v })} placeholder="Ex.: 000001" /></div>
+                    {formData.product_type === "service" && <div className="space-y-2"><Label>NBS (serviço)</Label><RtcCodePicker kind="nbs" value={formData.nbs} onChange={(v) => setFormData({ ...formData, nbs: v })} placeholder="9 números" /></div>}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2"><Label>NCM</Label><Input value={formData.ncm} onChange={(e) => setFormData({ ...formData, ncm: e.target.value })} placeholder="0000.00.00" /></div>
                   <div className="space-y-2"><Label>CFOP</Label><Input value={formData.cfop} onChange={(e) => setFormData({ ...formData, cfop: e.target.value })} placeholder="5102" /></div>

@@ -13,6 +13,7 @@
 #   engine      motor em Go (infra/omniflow-engine): WebSocket /ws, /go-webhooks, disparos, IA
 #   evolution-go + postgres   API de WhatsApp (infra/evolution-go)
 #   caddy       HTTPS automático (opcional: COMPOSE_PROFILES=https)
+#   calculadora-rtc  calculadora de CBS/IBS da Receita (opcional: COMPOSE_PROFILES=fiscal)
 #
 # A Evolution Go entrega os webhooks direto na rota interna
 # http://omniflow/api/webhooks/evolution-go/... sem passar pela internet.
@@ -58,6 +59,9 @@ x-omniflow: &omniflow-base
     # API WhatsApp BOB (scripts/whatsapp-bob.sh instalar): mesma rede interna "omniflow"
     WHATSAPP_BOB_URL: http://whatsapp-bob:4000
     WHATSAPP_BOB_WEBHOOK_BASE_URL: http://omniflow
+    # Calculadora de Tributos da Receita (CBS/IBS): sobe com COMPOSE_PROFILES=fiscal.
+    # Sem ela, o sistema só não mostra a estimativa de CBS/IBS.
+    RTC_CALCULADORA_URL: ${RTC_CALCULADORA_URL:-http://calculadora-rtc:8080/api}
     WHATSAPP_BOB_ENV_FILE: /run/omniflow/whatsapp-bob/.env
   volumes:
     - omniflow-storage:/var/www/html/storage
@@ -190,6 +194,23 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    networks:
+      - omniflow
+    logging: *default-logging
+
+  # Calculadora de Tributos da Receita Federal (reforma tributária: CBS, IBS e Imposto
+  # Seletivo), código oficial com licença MIT. Opcional: COMPOSE_PROFILES=fiscal
+  # (ou "https,fiscal"). Usa cerca de 600 MB de memória. Ver docs/pdv/reforma-tributaria.md.
+  calculadora-rtc:
+    build:
+      context: infra/calculadora-rtc
+      args:
+        RTC_REF: ${RTC_REF:-1.7.3}
+    image: ${OMNIFLOW_RTC_IMAGE:-omniflow/calculadora-rtc}:${RTC_REF:-1.7.3}
+    container_name: omniflow-calculadora-rtc
+    restart: unless-stopped
+    profiles: ["fiscal"]
+    mem_limit: ${RTC_MEM_LIMIT:-1g}
     networks:
       - omniflow
     logging: *default-logging

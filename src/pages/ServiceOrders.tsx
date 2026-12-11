@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { RtcTaxEstimate } from "@/components/fiscal/RtcTaxEstimate";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1253,6 +1254,7 @@ export default function ServiceOrders() {
                     </Button>
                   </div>
                 </div>
+                <RtcTaxEstimate tenantId={editingOrder?.tenant_id || tenantId} items={items} discount={discount} />
                 {editingOrder && (
                   <div className="grid grid-cols-4 gap-1">
                     <Button variant="outline" size="sm" className="text-xs" disabled={!["completed", "delivered"].includes(editingOrder.status)} onClick={() => { setReturnOrderId(editingOrder.id); setReturnOpen(true); }}><RotateCcw className="h-3 w-3 mr-1" /> Devolução</Button>
