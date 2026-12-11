@@ -135,6 +135,7 @@ sudo bash scripts/install-evolution-go.sh
 | `--source oficial` | Usa a última versão publicada no repositório oficial |
 | `--version 0.7.3` | Força uma versão |
 | `--build` | Compila do código-fonte oficial em vez de baixar a imagem |
+| `--whatsmeow COMMIT` | Compila com a biblioteca do WhatsApp Web (whatsmeow) neste commit, para quando o WhatsApp muda antes de sair Evolution Go nova. `--whatsmeow oficial` volta à da versão |
 | `--email EMAIL` | E-mail da licença (`EVOLUTION_OPERATOR_EMAIL`) |
 | `--port 4000` / `--bind 127.0.0.1` | Porta e IP publicados |
 | `--data-dir PASTA` | Pasta dos volumes (padrão `/var/lib/omniflow/evolution-go`) |
@@ -276,6 +277,9 @@ sudo bash scripts/evolution-go.sh update --source oficial
 # Uma versão específica, ou compilando do código oficial
 sudo bash scripts/evolution-go.sh update --version 0.7.3
 sudo bash scripts/evolution-go.sh update --source oficial --build
+
+# WhatsApp Web mais novo que o da versão oficial (ex.: whatsmeow de 09/12/2026)
+sudo bash scripts/evolution-go.sh update --whatsmeow c9d56b97bb4c
 
 # Ver o que está instalado e o que existe
 bash scripts/evolution-go.sh version

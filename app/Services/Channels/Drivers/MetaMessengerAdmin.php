@@ -38,8 +38,8 @@ trait MetaMessengerAdmin
             case 'profile':
                 $id = $ig ? ($s['instagram_account_id'] ?? 'me') : ($s['page_id'] ?? 'me');
                 $fields = $ig ? 'username,name,profile_picture_url,followers_count,biography' : 'name,about,picture{url},fan_count,link';
-                $p = $this->call(fn () => $req()->get(WabaDriver::GRAPH.'/'.$id, ['fields' => $fields]));
-                $mp = $this->call(fn () => $req()->get(WabaDriver::GRAPH.'/me/messenger_profile', ['fields' => 'greeting,get_started,ice_breakers,persistent_menu']))['data'][0] ?? [];
+                $p = $this->call(fn () => $req()->get(WabaDriver::graph().'/'.$id, ['fields' => $fields]));
+                $mp = $this->call(fn () => $req()->get(WabaDriver::graph().'/me/messenger_profile', ['fields' => 'greeting,get_started,ice_breakers,persistent_menu']))['data'][0] ?? [];
 
                 return [
                     'name' => $p['name'] ?? $p['username'] ?? null, 'status' => $p['about'] ?? $p['biography'] ?? null,
@@ -68,7 +68,7 @@ trait MetaMessengerAdmin
                     $body['persistent_menu'] = [['locale' => 'default', 'composer_input_disabled' => false, 'call_to_actions' => $actions]];
                 }
                 if ($body) {
-                    $this->call(fn () => $req()->post(WabaDriver::GRAPH.'/me/messenger_profile', $body + ($ig ? ['platform' => 'instagram'] : [])));
+                    $this->call(fn () => $req()->post(WabaDriver::graph().'/me/messenger_profile', $body + ($ig ? ['platform' => 'instagram'] : [])));
                 }
 
                 return ['ok' => true];

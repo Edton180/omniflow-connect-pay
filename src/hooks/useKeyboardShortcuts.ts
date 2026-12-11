@@ -1,123 +1,80 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
-interface ShortcutConfig {
-  keys: string[];
-  action: () => void;
-  description: string;
+/**
+ * Atalhos de teclado do sistema (os mesmos da janela "Atalhos" do menu lateral):
+ * G+D painel, G+T atendimentos, G+C contatos, G+S configurações, / busca, ? ajuda.
+ * Ctrl/⌘+K (paleta de comandos) fica no CommandPalette.
+ */
+export const GO_TO: Record<string, string> = {
+  d: "/dashboard",
+  t: "/view-tickets",
+  c: "/contacts",
+  s: "/tenant/settings",
+};
+
+/** Digitando em campo de texto, editor ou lista de opções: os atalhos não disparam. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = (target as HTMLInputElement).type;
+    return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(type);
+  }
+  return !!target.closest('[role="combobox"], [role="textbox"], [cmdk-input]');
 }
 
-interface UseKeyboardShortcutsReturn {
-  shortcuts: ShortcutConfig[];
-  showHelp: boolean;
-  setShowHelp: (show: boolean) => void;
+function focusSearch(): boolean {
+  const input = document.querySelector<HTMLInputElement>(
+    'input[type="search"], input[placeholder*="Pesquisar" i], input[placeholder*="Buscar" i], input[placeholder*="Procurar" i]',
+  );
+  if (!input) return false;
+  input.focus();
+  input.select?.();
+  return true;
 }
 
-export const useKeyboardShortcuts = (): UseKeyboardShortcutsReturn => {
+interface Options {
+  /** Configurações só para quem administra a empresa (os demais cairiam numa tela bloqueada). */
+  canOpenSettings?: boolean;
+  onHelp: () => void;
+}
+
+export const useKeyboardShortcuts = ({ canOpenSettings = true, onHelp }: Options) => {
   const navigate = useNavigate();
-  const [showHelp, setShowHelp] = useState(false);
-  const [lastKey, setLastKey] = useState<string | null>(null);
-  const [lastKeyTime, setLastKeyTime] = useState(0);
-
-  const shortcuts: ShortcutConfig[] = [
-    {
-      keys: ["g", "d"],
-      description: "Ir para Dashboard",
-      action: () => navigate("/dashboard"),
-    },
-    {
-      keys: ["g", "t"],
-      description: "Ir para Tickets",
-      action: () => navigate("/view-tickets"),
-    },
-    {
-      keys: ["g", "c"],
-      description: "Ir para Contatos",
-      action: () => navigate("/contacts"),
-    },
-    {
-      keys: ["g", "s"],
-      description: "Ir para Configurações",
-      action: () => navigate("/tenant/settings"),
-    },
-    {
-      keys: ["/"],
-      description: "Focar na busca",
-      action: () => {
-        const searchInput = document.querySelector('input[type="search"], input[placeholder*="Pesquisar"], input[placeholder*="Buscar"]') as HTMLInputElement;
-        searchInput?.focus();
-      },
-    },
-    {
-      keys: ["?"],
-      description: "Mostrar atalhos de teclado",
-      action: () => setShowHelp(true),
-    },
-  ];
-
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    // Ignorar se estiver digitando em um input
-    if (
-      e.target instanceof HTMLInputElement ||
-      e.target instanceof HTMLTextAreaElement
-    ) {
-      return;
-    }
-
-    const key = e.key.toLowerCase();
-    const now = Date.now();
-
-    // Atalhos de tecla única
-    if (key === "/" && !e.shiftKey) {
-      e.preventDefault();
-      const searchInput = document.querySelector('input[type="search"], input[placeholder*="Pesquisar"], input[placeholder*="Buscar"]') as HTMLInputElement;
-      searchInput?.focus();
-      return;
-    }
-
-    if (key === "?" || (key === "/" && e.shiftKey)) {
-      e.preventDefault();
-      setShowHelp(true);
-      return;
-    }
-
-    // Atalhos combinados (G + tecla) - dentro de 500ms
-    if (key === "g") {
-      setLastKey("g");
-      setLastKeyTime(now);
-      return;
-    }
-
-    // Verificar se é uma combinação G + tecla
-    if (lastKey === "g" && now - lastKeyTime < 500) {
-      e.preventDefault();
-      
-      switch (key) {
-        case "d":
-          navigate("/dashboard");
-          break;
-        case "t":
-          navigate("/view-tickets");
-          break;
-        case "c":
-          navigate("/contacts");
-          break;
-        case "s":
-          navigate("/tenant/settings");
-          break;
-      }
-      
-      setLastKey(null);
-      return;
-    }
-
-    setLastKey(null);
-  }, [navigate, lastKey, lastKeyTime]);
+  const pendingG = useRef(0);
 
   useEffect(() => {
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [handleKeyDown]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (isTypingTarget(e.target)) return;
+      // Com uma janela aberta, só o Esc (tratado pela própria janela) vale
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
 
-  return { shortcuts, showHelp, setShowHelp };
+      const key = e.key.toLowerCase();
+      if (e.key === "?") {
+        e.preventDefault();
+        pendingG.current = 0;
+        onHelp();
+        return;
+      }
+      if (e.key === "/") {
+        pendingG.current = 0;
+        if (focusSearch()) e.preventDefault();
+        return;
+      }
+      if (pendingG.current && Date.now() - pendingG.current < 1000 && GO_TO[key]) {
+        e.preventDefault();
+        pendingG.current = 0;
+        if (key === "s" && !canOpenSettings) return;
+        navigate(GO_TO[key]);
+        return;
+      }
+      pendingG.current = key === "g" && !e.shiftKey ? Date.now() : 0;
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [navigate, canOpenSettings, onHelp]);
 };

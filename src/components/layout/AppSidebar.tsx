@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureAccess, featureForPath } from "@/hooks/useFeatureAccess";
@@ -234,6 +235,9 @@ export function AppSidebar() {
 
   // Stable role checks — computed once and cached
   const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
+  // Atalhos de teclado (G+D, G+T, G+C, G+S, / e ?) em todas as telas com o menu lateral
+  const openShortcutsHelp = useCallback(() => setShowShortcutsHelp(true), []);
+  useKeyboardShortcuts({ canOpenSettings: isSuperAdmin || isTenantAdmin, onHelp: openShortcutsHelp });
 
   const checkAccess = useCallback((item: NavItem) => {
     if (!item.roles || item.roles.length === 0) return true;

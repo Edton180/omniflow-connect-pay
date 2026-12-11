@@ -122,6 +122,21 @@ class GroupToolsTest extends EvolutionGoTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'channel.bulk_start']);
     }
 
+    public function test_cria_grupo_com_as_regras_do_whatsapp(): void
+    {
+        $this->assertContains('group_rules', $this->manage('capabilities')['actions']);
+
+        $this->manage('group_create', ['name' => 'VIP', 'phones' => ['5511988887777'],
+            'rules' => ['announce' => true, 'admins_add' => true, 'admins_share_history' => false, 'approval' => true]]);
+        $body = array_column($this->calls, 1, 0)['/group/create'];
+        $this->assertSame('VIP', $body['groupName']);
+        $this->assertTrue($body['announce']);
+        $this->assertTrue($body['approval']);
+        $this->assertSame('admin_add', $body['memberAddMode']);
+        $this->assertSame('all_member_share', $body['shareHistoryMode']);
+        $this->assertArrayNotHasKey('locked', $body);
+    }
+
     public function test_tarefa_recusa_tipo_e_acao_invalidos(): void
     {
         try {

@@ -160,7 +160,7 @@ class SecurityTest extends TestCase
         Storage::disk('public')->put('tenant-logos/global/logo.png', 'original');
         Storage::disk('public')->put('ticket-media/'.$this->outra.'/foto.png', 'original');
         $this->actingAs($this->user('ana@teste.dev', 'agent'));
-        $file = fn () => UploadedFile::fake()->image('logo.png', 10, 10); // PNG de verdade: o upload confere o conteúdo
+        $file = fn () => UploadedFile::fake()->image('logo.png', 8, 8); // PNG de verdade: o upload confere o conteúdo
         $json = ['Accept' => 'application/json'];
 
         $this->post('/api/storage/tenant-logos/upload', ['file' => $file(), 'path' => 'global/logo.png', 'upsert' => 'true'], $json)->assertStatus(403);

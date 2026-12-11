@@ -51,7 +51,7 @@ class WabaCostsTest extends TestCase
         $this->channel = Store::system()->find('channels', $this->channel['id']);
         Http::fake([
             'graph.facebook.com/*/messages' => fn () => Http::response(['messages' => [['id' => 'wamid.OUT'.rand()]]]),
-            'graph.facebook.com/v24.0/WABA1*' => Http::response(['pricing_analytics' => ['data' => [['data_points' => [
+            'graph.facebook.com/v27.0/WABA1*' => Http::response(['pricing_analytics' => ['data' => [['data_points' => [
                 ['start' => 1, 'end' => 2, 'pricing_category' => 'MARKETING', 'volume' => 10, 'cost' => 0.62],
                 ['start' => 1, 'end' => 2, 'pricing_category' => 'UTILITY', 'volume' => 5, 'cost' => 0.03],
             ]]]]]),
@@ -149,7 +149,7 @@ class WabaCostsTest extends TestCase
         $this->assertEqualsWithDelta(0.65, $s['analytics']['total_cost'], 0.0001);
         $this->assertSame(15, $s['analytics']['volume']);
         $this->assertEqualsWithDelta(0.65, $s['spent'], 0.0001);
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v24.0/WABA1') && str_contains(urldecode($r->url()), 'pricing_analytics.start('));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v27.0/WABA1') && str_contains(urldecode($r->url()), 'pricing_analytics.start('));
     }
 
     public function test_disparo_usa_texto_na_janela_e_modelo_fora(): void
