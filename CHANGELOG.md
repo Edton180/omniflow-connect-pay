@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.31.0] - 2026-12-11
+
+### Adicionado
+- **Pedidos de compra** (Produtos › Pedidos de compra): pedido numerado ao fornecedor com previsão de
+  entrega e loja de destino; geração automática pela lista de reposição (um rascunho por fornecedor);
+  envio com o texto pronto para o WhatsApp e impressão; **recebimento conferido item a item, inclusive em
+  partes**, que dá entrada no estoque com custo médio e liga a entrada ao pedido.
+- **Etiquetas com código de barras** (Code 128) em 50×30, 40×25, 60×40, 33×22 mm (3 colunas) e folha A4
+  Pimaco 6180, com nome e preço opcionais e quantidade por produto.
+- **Teclas de atalho do caixa** F1 a F10 (cliente, desconto, busca, pagamento, tirar último item, sangria,
+  suprimento) e painel de ajuda com F1.
+
 ## [12.30.0] - 2026-12-11
 
 ### Adicionado
