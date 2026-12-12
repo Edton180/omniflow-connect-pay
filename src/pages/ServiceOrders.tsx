@@ -466,7 +466,7 @@ export default function ServiceOrders() {
       due_date: new Date().toISOString().split('T')[0], notes: "",
       equipment: "", defect_reported: "", checklist: [],
     });
-    setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0);
+    setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0); setReservationIds([]);
     setFocusProduct(null); setSaleTab("product"); setProductSearch("");
   };
 
@@ -549,6 +549,31 @@ export default function ServiceOrders() {
     const meta = typeof m === "string" ? (() => { try { return JSON.parse(m); } catch { return {}; } })() : (m || {});
     return (meta?.cpf_cnpj as string) || "";
   })();
+  // Reservas do cliente (produto separado para ele) e o reservado/kit de cada produto
+  const [reservationIds, setReservationIds] = useState<string[]>([]);
+  const { data: contactReservations = [] } = useQuery({
+    queryKey: ["pdv_reservations", tenantId, selectedContactId],
+    queryFn: async () => (await pdv<{ reservations: any[] }>({ action: "reservations", tenant_id: tenantId, contact_id: selectedContactId, status: "active" })).reservations || [],
+    enabled: !!tenantId && !!selectedContactId,
+  });
+  const { data: stockOverview } = useQuery({
+    queryKey: ["stock_overview", tenantId],
+    queryFn: async () => await pdv<{ reserved: Record<string, number>; kits: Record<string, number | null> }>({ action: "stock_overview", tenant_id: tenantId }),
+    enabled: !!tenantId && dialogOpen,
+  });
+  const stockLabel = (p: any) => {
+    if (p.product_type === "service") return "";
+    if (p.product_type === "kit") return ` · kit: dá ${stockOverview?.kits?.[p.id] ?? "—"}`;
+    const r = stockOverview?.reserved?.[p.id] || 0;
+    return p.stock_quantity != null ? ` · estoque ${Number(p.stock_quantity)}${r ? ` (${r} reservado)` : ""}` : "";
+  };
+  const addReservation = (r: any) => {
+    if (reservationIds.includes(r.id)) return;
+    const product = products.find((p: any) => p.id === r.product_id);
+    setItems((prev) => [...prev, { description: r.product_name, quantity: Number(r.quantity), unit_price: Number(product?.unit_price ?? r.unit_price) || 0, product_id: r.product_id }]);
+    setReservationIds((prev) => [...prev, r.id]);
+    toast({ title: "Reserva na venda", description: `${r.product_name} × ${Number(r.quantity)}` });
+  };
   const { data: creditBalance = 0 } = useQuery({
     queryKey: ["pdv_credit", tenantId, selectedContactId],
     queryFn: async () => Number((await pdv<{ balance: number }>({ action: "credit_balance", tenant_id: tenantId, contact_id: selectedContactId })).balance) || 0,
@@ -645,6 +670,7 @@ export default function ServiceOrders() {
         payments: payments.map((p) => p.method === "cash" && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
         store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
         assigned_to: assignedTo || null, notify_customer: notifyCustomer,
+        reservation_ids: reservationIds.filter((id) => contactReservations.some((r: any) => r.id === id)),
       });
       return r.sale;
     },
@@ -665,11 +691,14 @@ export default function ServiceOrders() {
       queryClient.invalidateQueries({ queryKey: ["service_orders"] });
       queryClient.invalidateQueries({ queryKey: ["cash_summary"] });
       queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
+      queryClient.invalidateQueries({ queryKey: ["stock_overview"] });
+      queryClient.invalidateQueries({ queryKey: ["pdv_reservations"] });
     },
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
   const filteredProducts = products.filter((p: any) => {
+    if (p.product_type === "variable") return false; // vende-se a variação (tamanho/cor), não o produto principal
     const q = productSearch.trim().toLowerCase();
     return !q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, p.gtin, p.internal_code].some((v) => v && String(v).toLowerCase().includes(q));
   });
@@ -1057,7 +1086,7 @@ export default function ServiceOrders() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{product.name}</p>
-                              <p className="text-xs text-muted-foreground">{product.sku || product.barcode || "sem código"}{product.product_type !== "service" && product.stock_quantity != null ? ` · estoque ${Number(product.stock_quantity)}` : ""}</p>
+                              <p className="text-xs text-muted-foreground">{product.sku || product.barcode || "sem código"}{stockLabel(product)}</p>
                             </div>
                             <span className="text-sm font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
                           </button>
@@ -1162,6 +1191,19 @@ export default function ServiceOrders() {
                       <p className={creditBalance > 0 ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}>
                         Crédito de devolução na loja: R$ {creditBalance.toFixed(2)}
                       </p>
+                      {contactReservations.length > 0 && (
+                        <div className="mt-2 space-y-1 border-t pt-2">
+                          <p className="text-xs font-semibold uppercase text-muted-foreground">Reservado para este cliente</p>
+                          {contactReservations.map((r: any) => (
+                            <div key={r.id} className="flex items-center justify-between gap-2">
+                              <span>{r.product_name} × {Number(r.quantity)}{r.expires_at && <span className="text-xs text-muted-foreground"> · até {format(new Date(String(r.expires_at).slice(0, 10) + "T12:00:00"), "dd/MM")}</span>}</span>
+                              {reservationIds.includes(r.id)
+                                ? <Badge variant="secondary">Na venda</Badge>
+                                : <Button size="sm" variant="outline" className="h-7" onClick={() => addReservation(r)}>Adicionar à venda</Button>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">Sem cliente, a venda sai como consumidor não identificado. Para carnê, boleto, crédito da loja ou crédito de devolução, escolha o cliente.</p>
