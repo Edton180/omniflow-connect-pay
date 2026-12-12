@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from "@/lib/db";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AppLayout } from "@/components/layout/AppLayout";
+import FinancialReports from "./FinancialReports";
 import { useVoltar } from "@/hooks/useVoltar";
 import { 
   ArrowLeft, 
@@ -19,8 +21,14 @@ import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, Cart
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
+/**
+ * Receita e Faturamento (super admin): resumo, receita por mês e gateway (antigo "Relatórios Financeiros")
+ * e pagamentos recentes numa só tela. ?aba=relatorios abre direto a receita por mês.
+ */
 const Revenue = () => {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const aba = params.get("aba") === "relatorios" ? "reports" : params.get("aba") === "pagamentos" ? "payments" : "charts";
   const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -144,17 +152,20 @@ const Revenue = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <AppLayout>
+      <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-muted-foreground">Carregando dados de receita...</p>
         </div>
       </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <AppLayout>
+    <div className="bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-8">
           <Button variant="outline" size="icon" onClick={voltar}>
@@ -221,11 +232,20 @@ const Revenue = () => {
           </Card>
         </div>
 
-        <Tabs defaultValue="charts" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="charts">Gráficos</TabsTrigger>
+        <Tabs
+          value={aba}
+          onValueChange={(v) => setParams(v === "reports" ? { aba: "relatorios" } : v === "payments" ? { aba: "pagamentos" } : {}, { replace: true })}
+          className="space-y-4"
+        >
+          <TabsList className="flex h-auto flex-wrap">
+            <TabsTrigger value="charts">Últimos 7 dias</TabsTrigger>
+            <TabsTrigger value="reports">Por mês e gateway</TabsTrigger>
             <TabsTrigger value="payments">Pagamentos Recentes</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="reports" className="space-y-4">
+            <FinancialReports embedded />
+          </TabsContent>
 
           <TabsContent value="charts" className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
@@ -359,6 +379,7 @@ const Revenue = () => {
         </Tabs>
       </div>
     </div>
+    </AppLayout>
   );
 };
 

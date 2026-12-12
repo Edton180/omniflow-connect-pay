@@ -48,13 +48,11 @@ import SuperAdminChannels from "./pages/SuperAdminChannels";
 import SuperAdminCRM from "./pages/SuperAdminCRM";
 import LandingPageEditor from "./pages/LandingPageEditor";
 import EvaluationRanking from "./pages/EvaluationRanking";
-import EvaluationDashboard from "./pages/EvaluationDashboard";
 import PaymentRequired from "./pages/PaymentRequired";
 import ManualPaymentProof from "./pages/ManualPaymentProof";
 import ManualPaymentProofs from "./pages/ManualPaymentProofs";
 import TransactionHistory from "./pages/TransactionHistory";
 import WebhookDashboard from "./pages/WebhookDashboard";
-import FinancialReports from "./pages/FinancialReports";
 import WebhookConfig from "./pages/WebhookConfig";
 import WhatsAppTemplates from "./pages/WhatsAppTemplates";
 import WhatsAppCosts from "./pages/WhatsAppCosts";
@@ -178,7 +176,8 @@ const App = () => (
             <Route path="/invoices" element={<AuthGuard requireAuth><Invoices /></AuthGuard>} />
             <Route path="/transactions" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TransactionHistory /></AuthGuard>} />
             <Route path="/webhooks" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookDashboard /></AuthGuard>} />
-            <Route path="/financial-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><FinancialReports /></AuthGuard>} />
+            {/* Relatórios Financeiros agora é a aba "Por mês e gateway" de Receita e Faturamento */}
+            <Route path="/financial-reports" element={<Navigate to="/admin/revenue?aba=relatorios" replace />} />
             <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookConfig /></AuthGuard>} />
             <Route path="/branding" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Branding /></AuthGuard>} />
             <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><LandingPageEditor /></AuthGuard>} />
@@ -199,7 +198,8 @@ const App = () => (
             <Route path="/tenant/settings" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><TenantSettings /></AuthGuard>} />
             <Route path="/tenant/invoices" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><Invoices /></AuthGuard>} />
             <Route path="/crm" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
-            <Route path="/evaluation-dashboard" element={<AuthGuard requireAuth><EvaluationDashboard /></AuthGuard>} />
+            {/* Dashboard de Avaliações agora é a aba "Painel" de Avaliações */}
+            <Route path="/evaluation-dashboard" element={<Navigate to="/evaluation-ranking?aba=painel" replace />} />
             <Route path="/internal-chat" element={<AuthGuard requireAuth><InternalChat /></AuthGuard>} />
             <Route path="/broadcast" element={<AuthGuard requireAuth><BroadcastMessages /></AuthGuard>} />
             <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />

@@ -142,7 +142,7 @@ const Dashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/evaluation-dashboard')}>
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/evaluation-ranking?aba=painel')}>
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div>

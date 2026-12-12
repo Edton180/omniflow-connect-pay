@@ -98,7 +98,7 @@ export function CommandPalette() {
           </CommandItem>
           {/* Relatórios Financeiros apenas para Super Admin */}
           {isSuperAdmin && (
-            <CommandItem onSelect={() => runCommand(() => navigate("/financial-reports"))}>
+            <CommandItem onSelect={() => runCommand(() => navigate("/admin/revenue?aba=relatorios"))}>
               <FileText className="mr-2 h-4 w-4" />
               <span>Relatórios Financeiros</span>
             </CommandItem>

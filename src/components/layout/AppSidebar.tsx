@@ -113,7 +113,6 @@ const superAdminSections = [
       { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: ["super_admin"] },
       { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: ["super_admin"] },
       { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: ["super_admin"] },
-      { titleKey: "navigation.financialReports", href: "/financial-reports", icon: TrendingUp, roles: ["super_admin"] },
       { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["super_admin"] },
     ] as NavItem[],
   },
