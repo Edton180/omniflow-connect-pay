@@ -35,6 +35,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Removido
 - 29 arquivos que nada usava (componentes antigos de tickets, disparo, landing, modelos, IA, permissões por
   usuário e a tela antiga de funil), duplicando partes que já existem nas telas atuais.
+
 ## [12.32.0] - 2026-12-12
 
 ### Adicionado
