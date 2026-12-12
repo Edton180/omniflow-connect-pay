@@ -2,6 +2,40 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.33.0] - 2026-12-12
+
+### Alterado (funções repetidas unificadas)
+- **Receita e Faturamento** ganhou a aba **Por mês e gateway**, com período e exportação em CSV, que era a tela
+  "Relatórios Financeiros" (as duas mostravam receita e faturas). `/financial-reports` leva para a aba.
+- **Avaliações** juntou o ranking e o antigo "Dashboard de Avaliações" (aba **Painel**, com notas por dia e
+  comentários). `/evaluation-dashboard` leva para a aba.
+- **Análises e relatórios** juntou Analytics, "Relatórios de agentes" (aba **Agentes**) e "Exportar relatórios"
+  (aba **Exportar**). Agentes e exportação continuam abertos para todos os planos; só os gráficos de análise
+  dependem do módulo Analytics. Os endereços antigos levam para as abas.
+- **Departamentos viraram Filas**: as duas telas guardavam nome, descrição e equipe, mas só as filas
+  distribuem atendimentos. A migração copia cada departamento para uma fila (ou junta numa fila de mesmo nome)
+  com a equipe e o supervisor. `/departments` leva para Filas.
+- A equipe de cada fila tem uma fonte só (`queue_members`): a tela de usuários lia `user_queues`, que a tela
+  de Filas não atualizava; a migração copia quem só estava lá.
+- **Configurações da Empresa:** sem a aba Faturas (fica no menu Faturas; `?tab=invoices` leva para lá) e sem
+  logo e cores, que ficam em Marca Branca (com envio de imagem, login, fonte e domínio). Ao trocar o domínio
+  em Marca Branca o webhook dos bots do Telegram é recadastrado.
+- **Configurações do sistema:** sem a aba Integrações, que guardava chaves de gateway que o sistema não lia;
+  as chaves valem em Pagamentos › Gateways. As funções `get-system-secrets` e `save-system-secrets` saíram.
+- Backend: um só utilitário para tirar dígitos (`App\Support\Digits`) no lugar de cinco cópias.
+
+### Adicionado
+- Super admin › Empresas: **Funcionalidades desta empresa** (ligar/desligar módulos só para a empresa). O
+  sistema já respeitava essa configuração, mas a tela não estava em nenhum menu.
+
+### Corrigido
+- O atalho Configurações do Painel levava a uma página inexistente; agora abre Configurações da Empresa (ou
+  o perfil, para atendentes). O Voltar do reset do sistema também.
+
+### Removido
+- 29 arquivos que nada usava (componentes antigos de tickets, disparo, landing, modelos, IA, permissões por
+  usuário e a tela antiga de funil), duplicando partes que já existem nas telas atuais.
+
 ## [12.31.0] - 2026-12-11
 
 ### Adicionado
