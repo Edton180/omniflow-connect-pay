@@ -90,7 +90,6 @@ import SuperAdminProducts from "./pages/SuperAdminProducts";
 import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
 import TypebotIntegration from "./pages/TypebotIntegration";
-import Departments from "./pages/Departments";
 
 // Wrap component in ErrorBoundary
 function Safe({ children }: { children: React.ReactNode }) {
@@ -232,7 +231,8 @@ const App = () => (
             <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
             <Route path="/typebot-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TypebotIntegration /></AuthGuard>} />
-            <Route path="/departments" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Departments /></AuthGuard>} />
+            {/* Departamentos eram o mesmo que Filas: viraram filas (migração 000050) */}
+            <Route path="/departments" element={<Navigate to="/queues" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </ErrorBoundary>
