@@ -63,6 +63,7 @@ class StockService
                 if (($product->product_type ?? 'product') === 'service') {
                     throw new InvalidArgumentException('"'.$product->name.'" é serviço e não tem estoque.');
                 }
+                $this->pdv->ownStock($product);
                 // Custo médio ponderado: saldo negativo ou zerado não pesa no cálculo
                 $have = max(0.0, (float) $product->stock_quantity);
                 $avg = $have + $qty > 0 ? (($have * (float) $product->cost_price) + ($qty * $cost)) / ($have + $qty) : $cost;
@@ -78,8 +79,12 @@ class StockService
                 }
                 DB::table('products')->where('id', $product->id)->update($update);
                 $reason = 'Compra'.($d['nf_number'] ?? null ? ' NF '.$d['nf_number'] : '').($supplier ? ' - '.$supplier : '');
-                $this->pdv->moveStock($tenantId, $product->id, $qty, 'purchase', $viewer, null, $storeId, mb_substr($reason, 0, 250), $cost);
-                $lines[] = ['product_id' => $product->id, 'name' => $product->name, 'quantity' => $qty, 'unit_cost' => $cost, 'average_cost' => round($avg, 4)];
+                $batch = trim((string) ($i['batch'] ?? '')) !== ''
+                    ? ['batch' => (string) $i['batch'], 'expiry_date' => $i['expiry_date'] ?? null, 'manufactured_at' => $i['manufactured_at'] ?? null]
+                    : null;
+                $this->pdv->moveStock($tenantId, $product->id, $qty, 'purchase', $viewer, null, $storeId, mb_substr($reason, 0, 250), $cost, $batch);
+                $lines[] = ['product_id' => $product->id, 'name' => $product->name, 'quantity' => $qty, 'unit_cost' => $cost, 'average_cost' => round($avg, 4)]
+                    + ($batch ? ['batch' => mb_substr($batch['batch'], 0, 60), 'expiry_date' => $batch['expiry_date']] : []);
                 $total += $qty * $cost;
             }
             $id = Schema::newId();
@@ -132,6 +137,7 @@ class StockService
                 if (! $p) {
                     throw new InvalidArgumentException('Produto não encontrado.');
                 }
+                $this->pdv->ownStock($p);
                 $counted = round((float) $c['counted'], 3);
                 if ($counted < 0) {
                     throw new InvalidArgumentException('A contagem de "'.$p->name.'" não pode ser negativa.');
@@ -169,7 +175,7 @@ class StockService
         $sold = DB::table('stock_movements')->where('tenant_id', $tenantId)->where('type', 'sale')->where('created_at', '>=', $since)
             ->groupBy('product_id')->selectRaw('product_id, -SUM(quantity) as qty')->pluck('qty', 'product_id');
         $base = DB::table('products')->where('tenant_id', $tenantId)->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('product_type')->orWhere('product_type', '!=', 'service'));
+            ->where(fn ($q) => $q->whereNull('product_type')->orWhereNotIn('product_type', ['service', 'kit', 'variable']));
 
         $low = (clone $base)->whereColumn('stock_quantity', '<=', 'stock_min')->where(fn ($q) => $q->where('stock_min', '>', 0)->orWhere('stock_quantity', '<', 0))
             ->orderBy('name')->get()->map(function ($p) use ($sold) {
@@ -185,11 +191,122 @@ class StockService
                 ];
             })->all();
 
+        // Produto com lotes cadastrados aparece por lote (com o saldo do lote); os demais pela validade do cadastro
+        $batched = DB::table('product_batches')->where('tenant_id', $tenantId)->distinct()->pluck('product_id')->all();
         $expiring = (clone $base)->whereNotNull('expiry_date')->where('expiry_date', '<=', now()->addDays(max(1, $expiryDays))->toDateString())
+            ->when($batched, fn ($q) => $q->whereNotIn('id', $batched))
             ->where('stock_quantity', '>', 0)->orderBy('expiry_date')->get(['id', 'name', 'sku', 'batch', 'expiry_date', 'stock_quantity'])
             ->map(fn ($p) => (array) $p + ['expired' => $p->expiry_date < now()->toDateString()])->all();
+        foreach (app(BatchService::class)->expiring($tenantId, max(1, $expiryDays)) as $b) {
+            $expiring[] = [
+                'id' => $b['product_id'], 'name' => $b['name'], 'sku' => $b['sku'], 'batch' => $b['batch'], 'batch_id' => $b['id'],
+                'expiry_date' => $b['expiry_date'], 'stock_quantity' => (float) $b['quantity'], 'expired' => $b['days_left'] < 0,
+            ];
+        }
+        usort($expiring, fn ($a, $b) => strcmp((string) $a['expiry_date'], (string) $b['expiry_date']));
 
         return ['low_stock' => $low, 'expiring' => $expiring, 'suggested_total' => round(array_sum(array_column($low, 'suggested_cost')), 2)];
+    }
+
+    /**
+     * Devolução de compra: mercadoria que volta para o fornecedor (defeito, avaria,
+     * pedido errado). Sai do estoque pelo custo da entrada e fica numerada. Com a
+     * entrada de nota informada, não deixa devolver mais do que entrou por ela.
+     * A NF-e de devolução (finalidade 4, CFOP 5.202/6.202, referenciando a chave da
+     * nota de compra) é emitida no emissor fiscal; os dados dela vão no retorno.
+     *
+     * @param  array{stock_entry_id?:?string, store_id?:?string, supplier_name?:?string, supplier_document?:?string, reason:string, items:array}  $d
+     */
+    public function supplierReturn(Viewer $viewer, string $tenantId, array $d): array
+    {
+        $reason = trim((string) ($d['reason'] ?? ''));
+        if (mb_strlen($reason) < 5) {
+            throw new InvalidArgumentException('Explique o motivo da devolução (ao menos 5 letras).');
+        }
+        $entry = null;
+        if (! empty($d['stock_entry_id'])) {
+            $entry = DB::table('stock_entries')->where('tenant_id', $tenantId)->where('id', $d['stock_entry_id'])->first();
+            if (! $entry) {
+                throw new InvalidArgumentException('Entrada de nota não encontrada.');
+            }
+        }
+        $storeId = ($d['store_id'] ?? null) ?: ($entry->store_id ?? null);
+        if ($storeId) {
+            $this->pdv->store($tenantId, $storeId);
+        }
+        $raw = array_values(array_filter((array) ($d['items'] ?? []), fn ($i) => (float) ($i['quantity'] ?? 0) > 0));
+        if (! $raw) {
+            throw new InvalidArgumentException('Escolha os itens e as quantidades a devolver.');
+        }
+
+        return DB::transaction(function () use ($viewer, $tenantId, $d, $raw, $entry, $storeId, $reason) {
+            // O que já entrou e já foi devolvido por esta nota, por produto
+            $entered = [];
+            $entryCost = [];
+            if ($entry) {
+                DB::table('stock_entries')->where('id', $entry->id)->lockForUpdate()->first();
+                foreach (json_decode((string) $entry->items, true) ?: [] as $l) {
+                    $entered[$l['product_id']] = ($entered[$l['product_id']] ?? 0) + (float) $l['quantity'];
+                    $entryCost[$l['product_id']] = (float) $l['unit_cost'];
+                }
+                foreach (DB::table('supplier_returns')->where('stock_entry_id', $entry->id)->pluck('items') as $json) {
+                    foreach (json_decode((string) $json, true) ?: [] as $l) {
+                        $entered[$l['product_id']] = ($entered[$l['product_id']] ?? 0) - (float) $l['quantity'];
+                    }
+                }
+            }
+            $supplier = mb_substr(trim((string) ($d['supplier_name'] ?? '')), 0, 200) ?: ($entry->supplier_name ?? null);
+            $number = (int) DB::table('supplier_returns')->where('tenant_id', $tenantId)->lockForUpdate()->max('number') + 1;
+            $lines = [];
+            $total = 0.0;
+            foreach ($raw as $i) {
+                $p = DB::table('products')->where('tenant_id', $tenantId)->where('id', (string) ($i['product_id'] ?? ''))->first();
+                if (! $p) {
+                    throw new InvalidArgumentException('Produto não encontrado.');
+                }
+                $this->pdv->ownStock($p);
+                $qty = round((float) $i['quantity'], 3);
+                if ($entry) {
+                    $left = round($entered[$p->id] ?? 0, 3);
+                    if ($qty > $left + 0.0005) {
+                        throw new InvalidArgumentException('"'.$p->name.'": só '.rtrim(rtrim(number_format(max(0, $left), 3, ',', ''), '0'), ',').' pode ser devolvido por esta nota.');
+                    }
+                }
+                $cost = round((float) ($i['unit_cost'] ?? ($entryCost[$p->id] ?? $p->cost_price)), 4);
+                $batch = trim((string) ($i['batch'] ?? '')) !== '' ? ['batch' => (string) $i['batch']] : null;
+                $this->pdv->moveStock($tenantId, $p->id, -$qty, 'supplier_return', $viewer, null, $storeId,
+                    mb_substr('Devolução ao fornecedor Nº '.$number.($supplier ? ' - '.$supplier : ''), 0, 250), $cost, $batch);
+                $lines[] = ['product_id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'ncm' => $p->ncm, 'unit' => $p->unit ?? 'UN', 'quantity' => $qty, 'unit_cost' => $cost]
+                    + ($batch ? ['batch' => $batch['batch']] : []);
+                $total += $qty * $cost;
+            }
+            $id = Schema::newId();
+            DB::table('supplier_returns')->insert([
+                'id' => $id, 'tenant_id' => $tenantId, 'number' => $number, 'stock_entry_id' => $entry->id ?? null, 'store_id' => $storeId,
+                'supplier_name' => $supplier,
+                'supplier_document' => preg_replace('/\D/', '', (string) ($d['supplier_document'] ?? '')) ?: ($entry->supplier_document ?? null),
+                'nf_key' => $entry->nf_key ?? null, 'nf_number' => $entry->nf_number ?? null,
+                'items' => json_encode($lines, JSON_UNESCAPED_UNICODE), 'total' => round($total, 2), 'reason' => mb_substr($reason, 0, 500),
+                'created_by' => $viewer->id ?: null, 'created_at' => now()->utc(),
+            ]);
+
+            return $this->supplierReturnRow((array) DB::table('supplier_returns')->where('id', $id)->first());
+        });
+    }
+
+    public function supplierReturns(string $tenantId, int $limit = 50): array
+    {
+        return DB::table('supplier_returns')->where('tenant_id', $tenantId)->orderByDesc('number')->limit(max(1, min(200, $limit)))->get()
+            ->map(fn ($r) => $this->supplierReturnRow((array) $r))->all();
+    }
+
+    private function supplierReturnRow(array $r): array
+    {
+        $r['items'] = is_array($r['items']) ? $r['items'] : (json_decode((string) $r['items'], true) ?: []);
+        // Dados para a NF-e de devolução no emissor fiscal
+        $r['invoice_hint'] = ['finality' => 4, 'cfop_same_state' => '5202', 'cfop_other_state' => '6202', 'referenced_key' => $r['nf_key'] ?? null];
+
+        return $r;
     }
 
     /** Produto do item da entrada: o indicado, um achado pelo código de barras/SKU ou um novo. */

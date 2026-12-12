@@ -218,6 +218,13 @@ dados fiscais (NCM, CFOP, CST), e o controle de estoque:
 - **Pedidos de compra**: monte o pedido ao fornecedor (ou gere pela reposição), envie pelo WhatsApp e
   confira o recebimento, que pode ser em partes e já dá entrada no estoque.
 - **Etiquetas**: imprima etiquetas com nome, preço e código de barras em etiqueta térmica ou folha A4.
+- **Lotes e validade**: vários lotes por produto (vêm do XML da nota); a venda baixa o que vence primeiro.
+- **Kit** e **variações** (tamanho, cor): no menu ⋮ do produto. O kit baixa os componentes; cada variação tem
+  código, preço e estoque próprios.
+- **Reservas**: separe produto para um cliente até uma data; no PDV, as reservas do cliente entram na venda
+  com um clique.
+- **Devolução de compra**: devolva mercadoria ao fornecedor pela nota de compra, com espelho para a NF-e de
+  devolução.
 - **Ajustar** (em cada produto): entrada, saída ou acerto, com o histórico de movimentações. O saldo não se
   edita direto no cadastro, para o histórico explicar cada número.
 

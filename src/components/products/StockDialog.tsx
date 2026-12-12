@@ -1,7 +1,8 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Entrada, saída e acerto de estoque de um produto, com o histórico de movimentações.
+ * Entrada, saída e acerto de estoque de um produto, com lotes (número e validade)
+ * e o histórico de movimentações. Sem lote escolhido, a saída baixa do lote que vence primeiro.
  */
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 
-const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução", transfer: "Transferência", purchase: "Compra (nota)", inventory: "Inventário" };
+const TYPES: Record<string, string> = { entry: "Entrada", exit: "Saída", adjust: "Acerto (contagem)", sale: "Venda", return: "Devolução", transfer: "Transferência", purchase: "Compra (nota)", inventory: "Inventário", supplier_return: "Devolução ao fornecedor" };
 
 export function StockDialog({ product, stores = [], onClose, onSaved }: { product: any; stores?: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
   const [type, setType] = useState("entry");
@@ -23,10 +24,15 @@ export function StockDialog({ product, stores = [], onClose, onSaved }: { produc
   const [storeId, setStoreId] = useState("none");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
+  const [batch, setBatch] = useState("");
+  const [expiry, setExpiry] = useState("");
 
   useEffect(() => {
     if (!product) return;
-    setType("entry"); setQty(""); setReason(""); setStoreId(stores.length === 1 ? stores[0].id : "none");
+    setType("entry"); setQty(""); setReason(""); setBatch(""); setExpiry(""); setStoreId(stores.length === 1 ? stores[0].id : "none");
+    db.functions.invoke("pdv", { body: { action: "product_batches", product_id: product.id } })
+      .then(({ data }) => setBatches((data as any)?.batches || []));
     db.from("stock_movements").select("*").eq("product_id", product.id).order("created_at", { ascending: false }).limit(20)
       .then(({ data }) => setHistory(data || []));
   }, [product, stores]);
@@ -35,7 +41,8 @@ export function StockDialog({ product, stores = [], onClose, onSaved }: { produc
     const n = Number(qty);
     if (!qty || Number.isNaN(n) || (type !== "adjust" && n <= 0) || n < 0) return toast.error("Informe uma quantidade válida.");
     setBusy(true);
-    const { error } = await db.functions.invoke("pdv", { body: { action: "adjust_stock", product_id: product.id, type, quantity: n, reason, store_id: storeId === "none" ? null : storeId } });
+    const { error } = await db.functions.invoke("pdv", { body: { action: "adjust_stock", product_id: product.id, type, quantity: n, reason, store_id: storeId === "none" ? null : storeId,
+      ...(type !== "adjust" && batch.trim() ? { batch: batch.trim(), expiry_date: type === "entry" && expiry ? expiry : null } : {}) } });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Estoque atualizado.");
@@ -72,6 +79,35 @@ export function StockDialog({ product, stores = [], onClose, onSaved }: { produc
                 {stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
+          </div>
+        )}
+        {type !== "adjust" && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Lote {type === "exit" ? "(vazio: o que vence primeiro)" : "(opcional)"}</Label>
+              <Input list="stock-batches" value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="Ex.: L2301" />
+              <datalist id="stock-batches">{batches.filter((b) => type === "entry" || Number(b.quantity) > 0).map((b) => <option key={b.id} value={b.batch} />)}</datalist>
+            </div>
+            {type === "entry" && <div><Label>Validade do lote</Label><Input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} disabled={!batch.trim()} /></div>}
+          </div>
+        )}
+        {batches.length > 0 && (
+          <div className="rounded border">
+            <p className="bg-muted px-2 py-1 text-xs font-semibold">Lotes</p>
+            <table className="w-full text-xs">
+              <tbody>
+                {batches.map((b) => (
+                  <tr key={b.id} className={`border-t ${Number(b.quantity) <= 0 ? "text-muted-foreground" : ""}`}>
+                    <td className="p-1 font-medium">{b.batch}</td>
+                    <td className="p-1">{b.expiry_date ? `vence ${format(new Date(b.expiry_date + "T12:00:00"), "dd/MM/yyyy")}` : "sem validade"}</td>
+                    <td className={`p-1 ${b.days_left !== null && b.days_left < 0 && Number(b.quantity) > 0 ? "text-red-600 font-semibold" : ""}`}>
+                      {b.days_left !== null && Number(b.quantity) > 0 ? (b.days_left < 0 ? "vencido" : `${b.days_left} dias`) : ""}
+                    </td>
+                    <td className="p-1 text-right font-semibold">{Number(b.quantity)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
         <div><Label>Motivo</Label><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: NF 1234 do fornecedor" /></div>

@@ -74,11 +74,11 @@ export function RestockPanel({ tenantId }: { tenantId: string | null }) {
         <CardHeader><CardTitle className="text-base flex items-center gap-2"><CalendarClock className="h-4 w-4" /> Validade nos próximos 30 dias ({data.expiring.length})</CardTitle></CardHeader>
         <CardContent>
           {data.expiring.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum produto com validade próxima. A validade e o lote ficam na aba Estoque do cadastro do produto.</p>
+            <p className="text-sm text-muted-foreground">Nenhum produto com validade próxima. Os lotes e as validades entram pela nota de compra ou pelo botão Ajustar do produto.</p>
           ) : (
             <div className="flex flex-col gap-2">
               {data.expiring.map((p) => (
-                <div key={p.id} className="flex items-center justify-between border rounded p-2 text-sm">
+                <div key={`${p.id}-${p.batch || ""}`} className="flex items-center justify-between border rounded p-2 text-sm">
                   <span>{p.name}{p.batch && <span className="text-muted-foreground"> · lote {p.batch}</span>}</span>
                   <span className="flex items-center gap-2">
                     <span className="text-muted-foreground">{Number(p.stock_quantity)} un.</span>
