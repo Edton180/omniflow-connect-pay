@@ -266,6 +266,28 @@ async function agent(browser) {
     await page.close();
 }
 
+/** Refaz docs/manual/galeria.md com todas as capturas, por pasta, duas por linha. */
+function gallery() {
+    const groups = [['', 'Telas principais'], ['barra-lateral', 'Barra lateral e PDV'], ['abas', 'Abas de cada tela'], ['empresa', 'Empresa'], ['publico', 'Páginas públicas']];
+    const title = (f) => f.replace(/\.png$/, '').replace(/^\d+-/, '').replace(/--/g, ' › ').replace(/-/g, ' ');
+    let md = '# Galeria de telas\n\nTodas as capturas da documentação, refeitas pelo script ' +
+        '[`capturar-telas.cjs`](../ferramentas/capturar-telas.cjs) com dados fictícios. ' +
+        'O [manual](README.md) explica cada tela.\n';
+    for (const [dir, name] of groups) {
+        const full = path.join(OUT, dir);
+        if (!fs.existsSync(full)) continue;
+        const files = fs.readdirSync(full).filter((f) => f.endsWith('.png')).sort();
+        if (!files.length) continue;
+        md += `\n## ${name}\n\n| | |\n|---|---|\n`;
+        for (let i = 0; i < files.length; i += 2) {
+            const cell = (f) => (f ? `![${title(f)}](../screenshots/${dir ? dir + '/' : ''}${f})<br>${title(f)}` : '');
+            md += `| ${cell(files[i])} | ${cell(files[i + 1])} |\n`;
+        }
+    }
+    fs.writeFileSync(path.join(__dirname, '..', 'manual', 'galeria.md'), md);
+    console.log('Galeria: docs/manual/galeria.md');
+}
+
 (async () => {
     const browser = await chromium.launch();
     try {
@@ -276,6 +298,7 @@ async function agent(browser) {
     } finally {
         await browser.close();
     }
+    gallery();
     if (skipped.length) {
         console.log('\nPuladas:');
         skipped.forEach((s) => console.log('  - ' + s));

@@ -68,7 +68,9 @@ empresas no mesmo servidor (multiempresa).
 
 ## Telas
 
-Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manual/README.md).
+Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manual/README.md); a
+[galeria](docs/manual/galeria.md) reúne todas as capturas (cada tela e cada aba) e a
+[proposta comercial](docs/comercial/proposta-comercial.md) apresenta o produto para clientes.
 
 **Atendimento**
 
@@ -87,7 +89,7 @@ Todas as telas, com o que cada uma faz, estão no [Manual do sistema](docs/manua
 |---|---|
 | ![CRM](docs/screenshots/barra-lateral/crm-kanban.png) | ![Funil de vendas](docs/screenshots/08-funil-de-vendas.png) |
 | ![Produtos](docs/screenshots/barra-lateral/produtos.png) | ![PDV e ordens de serviço](docs/screenshots/barra-lateral/ordens-de-servico.png) |
-| ![Relatórios de agentes](docs/screenshots/barra-lateral/relatorios-de-agentes.png) | ![Analytics](docs/screenshots/barra-lateral/analytics-avancado.png) |
+| ![Análises e relatórios](docs/screenshots/barra-lateral/analises-e-relatorios.png) | ![Agentes nas análises](docs/screenshots/abas/analises-e-relatorios--agentes.png) |
 | ![API e tokens](docs/screenshots/barra-lateral/api-e-tokens.png) | ![Configurações da empresa](docs/screenshots/empresa/configuracoes-da-empresa.png) |
 
 **Administração do sistema**

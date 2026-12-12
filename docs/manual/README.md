@@ -3,8 +3,10 @@
 OmniFlow · Propriedade de Edton Braz - Todos os direitos reservados.
 
 Este manual percorre a barra lateral do sistema, item por item, na ordem em que aparece. Cada item tem
-uma captura de tela, para que serve, como usar e quem vê. As capturas são do banco de demonstração
-(dados fictícios).
+uma captura de tela, para que serve, como usar e quem vê; telas com abas mostram também cada aba. As
+capturas foram refeitas em 12/12/2026 na versão 12.33.0, com o banco de demonstração (empresa fictícia
+"Bella Moda Atacado", clientes e atendentes inventados). A [galeria de telas](galeria.md) reúne todas as
+capturas numa página só.
 
 Cada pessoa só vê na barra lateral o que o perfil dela permite: **atendente**, **administrador da
 empresa** ou **administrador do sistema** (super admin). O super admin vê tudo e escolhe a empresa no
@@ -32,7 +34,7 @@ seletor do topo das telas.
   [Evolution Go](#evolution-go) · [API WhatsApp BOB](#api-whatsapp-bob) ·
   [Saúde do sistema](#saúde-do-sistema) · [Atualização do sistema](#atualização-do-sistema) · [Domínios e SSL](#domínios-e-ssl) ·
   [Auditoria](#auditoria) · [Backup](#backup)
-- [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
+- [Privacidade (LGPD e GDPR)](#privacidade-lgpd-e-gdpr) · [Meu perfil](#meu-perfil) · [Tema escuro, celular e tablet](#tema-escuro-celular-e-tablet) ·
   [Capturas de tela](#capturas-de-tela)
 
 ---
@@ -49,6 +51,14 @@ seletor do topo das telas.
   e ordens de serviço.
 - Gráficos de receita e tickets dos últimos 7 dias e canais por tipo.
 - Informações do sistema: banco, fila de envios, armazenamento, domínio, HTTPS e versão.
+
+As abas do painel trazem a visão **Visual**, **Financeiro**, **Relatórios**, **Integrações** e **Sistema e IA**:
+
+| | |
+|---|---|
+| ![Visual](../screenshots/abas/dashboard--visual.png) | ![Financeiro](../screenshots/abas/dashboard--financeiro.png) |
+| ![Relatórios](../screenshots/abas/dashboard--relatorios.png) | ![Integrações](../screenshots/abas/dashboard--integracoes.png) |
+| ![Sistema e IA](../screenshots/abas/dashboard--sistema-ia.png) |  |
 
 **Quem vê:** todos. O atendente vê os números da própria empresa.
 
@@ -89,7 +99,13 @@ tickets (lista e kanban) na mesma tela.
 
 ![Lista de tickets](../screenshots/04-tickets-lista.png)
 
-**Quem vê:** todos. O atendente vê os tickets das filas em que está.
+Na conversa aberta ficam a ficha do contato, as tarefas e o histórico:
+
+![Conversa aberta](../screenshots/06-conversa.png)
+
+**Quem vê:** todos. O atendente vê os tickets das filas em que está. A tela do atendente:
+
+![Atendimentos vistos pelo atendente](../screenshots/15-atendente.png)
 
 ### Chamadas
 
@@ -182,7 +198,12 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
 
 ![Chat interno](../screenshots/barra-lateral/chat-interno.png)
 
-**Para que serve:** conversa entre a equipe, sem sair do sistema.
+**Para que serve:** conversa entre a equipe, sem sair do sistema. A aba **Equipes** reúne grupos de
+conversa e **Config** define quem pode criar grupos e mandar arquivos.
+
+| | |
+|---|---|
+| ![Equipes](../screenshots/abas/chat-interno--equipes.png) | ![Configuração](../screenshots/abas/chat-interno--config.png) |
 
 **Quem vê:** todos da empresa.
 
@@ -232,11 +253,21 @@ dados fiscais (NCM, CFOP, CST), e o controle de estoque:
 - **Ajustar** (em cada produto): entrada, saída ou acerto, com o histórico de movimentações. O saldo não se
   edita direto no cadastro, para o histórico explicar cada número.
 
+As abas do catálogo:
+
+| | |
+|---|---|
+| ![Lojas](../screenshots/abas/produtos--lojas.png) | ![Repor e validade](../screenshots/abas/produtos--repor-e-validade.png) |
+| ![Pedidos de compra](../screenshots/abas/produtos--pedidos-de-compra.png) | ![Reservas](../screenshots/abas/produtos--reservas.png) |
+| ![Devolução de compra](../screenshots/abas/produtos--devolucao-de-compra.png) | ![Estoque por loja](../screenshots/abas/produtos--estoque-por-loja.png) |
+
 Detalhes em [Estoque do PDV](../pdv/estoque.md).
 
 ### Ordens de serviço e PDV
 
-![Ordens de serviço](../screenshots/barra-lateral/ordens-de-servico.png)
+| Vendas e ordens do caixa | Venda aberta, com a nota |
+|---|---|
+| ![Vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png) | ![Venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png) |
 
 **Para que serve:** ponto de venda com lojas, abertura e fechamento de caixa, sangria e suprimento,
 venda com leitor de código de barras, pagamento dividido e comprovante (não fiscal), além das ordens de
@@ -253,6 +284,9 @@ ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédi
 
 **Teclas de atalho.** Aperte **F1** na tela de venda para ver a lista:
 
+![Teclas de atalho do PDV](../screenshots/barra-lateral/pdv-atalhos.png)
+
+
 | Tecla | O que faz | Tecla | O que faz |
 |---|---|---|---|
 | F1 | Ajuda com as teclas | F6 | Sangria |
@@ -265,14 +299,13 @@ ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédi
 **Finalizar (F2)** abre o resumo com as formas de pagamento. Em **Ao fechar a venda** marque **Imprimir
 comprovante** e **Gerar NFC-e**; a **forma de pagamento padrão** entra sozinha. **Fechar venda (F2)** grava.
 
-**Ao finalizar a venda (F2)** abre a tela **Venda finalizada**, com o total e o troco. Dali você imprime o
+**Ao fechar a venda (F2)** o sistema grava a venda e mostra o total e o troco. Dali você imprime o
 **comprovante não fiscal** (bobina de 80 mm), o **recibo com assinatura** ou, com a emissão fiscal ativa em
 **Configurações › Fiscal**, emite a **NFC-e** e imprime o **DANFE**. **Nova venda** já abre a próxima venda.
-Com **Imprimir comprovante** marcado ao fechar a venda, o comprovante abre sozinho a cada venda.
+Com **Imprimir comprovante** marcado ao fechar a venda, o comprovante abre sozinho a cada venda, como na
+captura abaixo.
 
-| Venda finalizada | Comprovante impresso |
-|---|---|
-| ![Venda finalizada](../screenshots/barra-lateral/pdv-venda-finalizada.png) | ![Comprovante](../screenshots/barra-lateral/pdv-comprovante.png) |
+![Comprovante não fiscal](../screenshots/barra-lateral/pdv-comprovante.png)
 
 **Devolução e troca** (menu **Ações** ou botão **Devolução** dentro da venda): busque a venda pelo número,
 escolha os itens e as quantidades e como devolver o valor: **crédito na loja** (para a troca; use a forma
@@ -287,6 +320,10 @@ como administrador, **reabra** um caixa para corrigir lançamentos.
 | Ações do caixa | Devolução e troca |
 |---|---|
 | ![Ações do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png) | ![Devolução e troca](../screenshots/barra-lateral/pdv-devolucao-troca.png) |
+
+| Resumo do caixa | Caixas das lojas |
+|---|---|
+| ![Resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png) | ![Caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png) |
 
 | Fechamento por forma de pagamento | Relatório do caixa |
 |---|---|
@@ -354,6 +391,10 @@ Fiscal o regime tributário e o código IBGE do município, e cada produto receb
 
 **Para que serve:** valores a receber dos clientes, com vencimento, baixa e situação.
 
+As **ordens de serviço** (botão **Nova OS** no PDV) seguem o mesmo caixa:
+
+![Ordens de serviço](../screenshots/barra-lateral/ordens-de-servico.png)
+
 ---
 
 ## Ferramentas
@@ -371,7 +412,7 @@ Fiscal o regime tributário e o código IBGE do município, e cada produto receb
 - O envio é feito pelo servidor: continua com a página fechada. No **Histórico**, acompanhe enviados e
   falhas e use **Pausar**, **Continuar** ou **Cancelar**.
 
-![Histórico de disparos](../screenshots/11-disparos-historico.png)
+![Histórico de disparos](../screenshots/abas/disparo-em-massa--historico.png)
 
 **Quem vê:** administrador da empresa.
 
@@ -383,11 +424,16 @@ Fiscal o regime tributário e o código IBGE do município, e cada produto receb
 Escolha o contato, o canal, a data e a hora. O servidor envia no horário e a conversa aparece em
 Atendimentos. As abas mostram as próximas, as enviadas e as que falharam, com o motivo.
 
+| | |
+|---|---|
+| ![Todas](../screenshots/abas/mensagens-agendadas--todas.png) | ![Enviadas](../screenshots/abas/mensagens-agendadas--enviadas.png) |
+| ![Falhas](../screenshots/abas/mensagens-agendadas--falhas.png) |  |
+
 **Quem vê:** todos da empresa.
 
 ### Modelos do WhatsApp
 
-![Modelos](../screenshots/empresa/modelos-de-mensagem.png)
+![Modelos](../screenshots/barra-lateral/templates-whatsapp.png)
 
 **Para que serve:** criar e consultar os modelos aprovados pela Meta (WhatsApp oficial) e pela Twilio,
 usados para iniciar conversas fora da janela de 24 horas.
@@ -451,6 +497,10 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 - **No CRM:** ao abrir um lead, o bloco **Lembretes** mostra e cria as tarefas do lead e do contato; o
   cartão do funil mostra quantos lembretes há e o próximo prazo (em vermelho quando atrasado).
 
+| | |
+|---|---|
+| ![Atrasadas](../screenshots/abas/tarefas--atrasadas.png) | ![Concluídas](../screenshots/abas/tarefas--concluidas.png) |
+
 ### Agenda
 
 ![Agenda](../screenshots/barra-lateral/agenda.png)
@@ -465,6 +515,8 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 
 - **Ranking de agentes:** média, distribuição das notas e top 5.
 - **Painel:** notas por dia e as avaliações recentes com o comentário do cliente (era o "Dashboard de Avaliações").
+
+![Painel de avaliações](../screenshots/abas/avaliacoes--painel.png)
 
 ### Central de suporte
 
@@ -502,6 +554,11 @@ pública. Menu **Administração › Central de ajuda** (administrador da empres
 **Para que serve:** dados da empresa, assinatura do atendente nas mensagens, usuários, avaliações,
 fiscal e pagamentos do PDV. Logotipo, cores e domínio ficam em **Marca Branca** (o botão leva até lá) e
 as faturas no menu **Faturas**.
+
+| | |
+|---|---|
+| ![Usuários](../screenshots/abas/configuracoes-da-empresa--usuarios.png) | ![Avaliações](../screenshots/abas/configuracoes-da-empresa--avaliacoes.png) |
+| ![Fiscal](../screenshots/abas/configuracoes-da-empresa--fiscal.png) | ![Pagamentos do PDV](../screenshots/abas/configuracoes-da-empresa--pagamentos-pdv.png) |
 
 **Quem vê:** administrador da empresa.
 
@@ -541,6 +598,11 @@ comprovante quando o pagamento é manual.
   da própria empresa; se um falhar, o próximo com chave responde.
 - Intenções, base de conhecimento (perguntas e documentos) e quando transferir para um atendente.
 
+| | |
+|---|---|
+| ![Provedores de IA](../screenshots/abas/chatbot-com-ia--provedores-de-ia.png) | ![Intenções](../screenshots/abas/chatbot-com-ia--intencoes.png) |
+| ![Base de conhecimento](../screenshots/abas/chatbot-com-ia--base-de-conhecimento.png) | ![Assistente de mensagens](../screenshots/abas/chatbot-com-ia--assistente-de-mensagens.png) |
+
 ---
 
 ### Agentes de IA
@@ -571,13 +633,20 @@ Guia completo em [agentes de IA e IA global](../ia/agentes-e-ia-global.md).
 ![N8N](../screenshots/barra-lateral/integracao-n8n.png)
 
 **Para que serve:** enviar eventos (mensagem recebida, ticket criado...) para fluxos do N8N e receber
-ações dele.
+ações dele. A aba **Documentação** traz os eventos e exemplos.
+
+![Documentação do N8N](../screenshots/abas/integracao-n8n--documentacao.png)
 
 ### Typebot
 
 ![Typebot](../screenshots/barra-lateral/typebot.png)
 
 **Para que serve:** usar um fluxo do Typebot como chatbot de um canal.
+
+| | |
+|---|---|
+| ![Canais](../screenshots/abas/typebot--canais.png) | ![Aparência](../screenshots/abas/typebot--aparencia.png) |
+| ![Embed](../screenshots/abas/typebot--embed.png) | ![Documentação](../screenshots/abas/typebot--documentacao.png) |
 
 ### API e tokens
 
@@ -621,7 +690,7 @@ reprocessamento, e os endereços para cadastrar em cada provedor.
 
 ### Chat do site
 
-![Chat do site](../screenshots/10-chat-do-site.png)
+![Chat do site](../screenshots/barra-lateral/webchat-setup.png)
 
 **Para que serve:** o balão de conversa para o site da empresa. Escolha cor, posição, mensagens e o
 formulário inicial (títulos e texto, nome sempre, e-mail e WhatsApp como não pedir, opcional ou
@@ -635,7 +704,7 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 
 <a id="analytics"></a><a id="relatórios-de-agentes"></a><a id="exportar-relatórios"></a>
 
-![Análises e relatórios](../screenshots/barra-lateral/analytics-avancado.png)
+![Análises e relatórios](../screenshots/barra-lateral/analises-e-relatorios.png)
 
 **Para que serve:** uma tela só, com abas, para o que antes ficava em três itens do menu.
 
@@ -645,11 +714,16 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
   (era "Relatórios de agentes").
 - **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
 
+| | |
+|---|---|
+| ![Canais](../screenshots/abas/analises-e-relatorios--canais.png) | ![Horários](../screenshots/abas/analises-e-relatorios--horarios.png) |
+| ![Agentes](../screenshots/abas/analises-e-relatorios--agentes.png) | ![Exportar](../screenshots/abas/analises-e-relatorios--exportar.png) |
+
 ### Relatórios financeiros e fiscais
 
 | Financeiro | Fiscal |
 |---|---|
-| ![Relatórios financeiros](../screenshots/barra-lateral/relatorios-financeiros.png) | ![Relatórios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png) |
+| ![Receita por mês e gateway](../screenshots/abas/receita--por-mes-e-gateway.png) | ![Relatórios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png) |
 
 ---
 
@@ -690,6 +764,11 @@ Itens do super admin.
 - **Receita e Faturamento:** totais, últimos 7 dias, **receita por mês e por gateway** (com período e
   exportação em CSV, era "Relatórios Financeiros") e pagamentos recentes.
 
+| | |
+|---|---|
+| ![Planos](../screenshots/abas/pagamentos--planos.png) | ![Cobranças](../screenshots/abas/pagamentos--cobrancas.png) |
+| ![Pagamentos recentes](../screenshots/abas/receita--pagamentos-recentes.png) |  |
+
 ### Configurações do sistema
 
 ![Configurações do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)
@@ -710,6 +789,25 @@ Itens do super admin.
 |---|---|
 | ![Marca branca](../screenshots/barra-lateral/marca-branca.png) | ![Página inicial](../screenshots/barra-lateral/landing-page.png) |
 | ![Temas](../screenshots/barra-lateral/temas-globais.png) | ![Página inicial pública](../screenshots/02-pagina-inicial.png) |
+
+**Marca branca** troca nome, logo, cores, fonte, favicon, tela de login, e-mails e domínio de cada empresa:
+
+| | |
+|---|---|
+| ![Cores](../screenshots/abas/marca-branca--cores.png) | ![Fonte](../screenshots/abas/marca-branca--fonte.png) |
+| ![Favicon](../screenshots/abas/marca-branca--favicon.png) | ![Login](../screenshots/abas/marca-branca--login.png) |
+| ![E-mail](../screenshots/abas/marca-branca--e-mail.png) | ![Domínio](../screenshots/abas/marca-branca--dominio.png) |
+| ![Página inicial](../screenshots/abas/marca-branca--landing.png) |  |
+
+O **Editor da página inicial** monta a página pública do sistema por blocos:
+
+| | |
+|---|---|
+| ![Banners](../screenshots/abas/landing-page--banners.png) | ![Recursos](../screenshots/abas/landing-page--recursos.png) |
+| ![Benefícios](../screenshots/abas/landing-page--beneficios.png) | ![Depoimentos](../screenshots/abas/landing-page--depoimentos.png) |
+| ![Chamada para ação](../screenshots/abas/landing-page--cta.png) | ![Links](../screenshots/abas/landing-page--links.png) |
+| ![Suporte](../screenshots/abas/landing-page--suporte.png) | ![Estilo](../screenshots/abas/landing-page--estilo.png) |
+| ![SEO](../screenshots/abas/landing-page--seo.png) |  |
 
 ### Evolution Go
 
@@ -739,6 +837,10 @@ Guia completo em [docs/evolution-go](../evolution-go/README.md).
   sozinha para a versão anterior se a nova não subir. Os números continuam conectados.
 - Se o banco da BOB recusar a senha depois de uma reinstalação, `sudo bash scripts/whatsapp-bob.sh sincronizar-senha`
   iguala a senha ao `.env` sem apagar nada (o instalador já faz isso sozinho).
+
+| Canal da BOB | Conectar o número |
+|---|---|
+| ![Canal da BOB](../screenshots/barra-lateral/whatsapp-bob.png) | ![Conectar](../screenshots/barra-lateral/whatsapp-bob-conectar.png) |
 
 Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md).
 
@@ -790,6 +892,21 @@ faltarem 14 dias ou menos (ou o certificado estiver inválido), avisa os super a
 servidor para renovar na hora (o Let's Encrypt só renova a partir de 30 dias antes de vencer). Instalou
 com o domínio antes de o DNS propagar? Assim que ele apontar para o servidor, o certificado é emitido
 sozinho na conferência seguinte. Na hospedagem (cPanel) quem renova é o AutoSSL da hospedagem.
+
+### Privacidade (LGPD e GDPR)
+
+![Privacidade](../screenshots/barra-lateral/privacidade.png)
+
+**Para que serve:** cumprir a LGPD e o GDPR: encarregado de dados, pedidos dos titulares (acesso,
+portabilidade, correção, exclusão e descadastro, com o prazo de 15 dias), consentimento e a busca de tudo o
+que o sistema guarda de uma pessoa, com exportação e anonimização.
+
+| | |
+|---|---|
+| ![Dados de uma pessoa](../screenshots/abas/privacidade--dados-de-uma-pessoa.png) | ![Consentimento](../screenshots/abas/privacidade--consentimento.png) |
+| ![Configuração](../screenshots/abas/privacidade--configuracao.png) |  |
+
+**Quem vê:** administrador da empresa e super admin.
 
 ### Auditoria
 
@@ -846,5 +963,10 @@ node docs/ferramentas/capturar-telas.cjs
 ```
 
 O script lê a barra lateral da própria tela; um item novo ganha captura em
-`docs/screenshots/barra-lateral/` sem mudar o script. Ao acrescentar um item, inclua uma seção neste
-manual.
+`docs/screenshots/barra-lateral/` sem mudar o script. Cada aba das telas vai para `docs/screenshots/abas/`
+(`<tela>--<aba>.png`), o PDV é percorrido do começo ao fim (venda, pagamento, comprovante, caixa,
+maquininhas e conciliação) e, no fim, a [galeria](galeria.md) é refeita com todas as capturas. Ao
+acrescentar um item, inclua uma seção neste manual.
+
+Algumas capturas precisam de um telefone de verdade e foram feitas à mão: chamadas tocando e em andamento,
+conexão do número na API WhatsApp BOB, pagamento na maquininha física e nota autorizada pela SEFAZ.
