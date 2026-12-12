@@ -38,6 +38,9 @@ interface NFItem {
   unit: string;
   productId: string; // "" = cadastrar produto novo
   salePrice: string;
+  batch?: string;
+  expiry?: string;
+  manufactured?: string;
 }
 
 interface NFHeader { key: string; number: string; issuedAt: string; supplierName: string; supplierDoc: string }
@@ -71,18 +74,25 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
         const inf = xml.getElementsByTagName("infNFe")[0];
         const emit = xml.getElementsByTagName("emit")[0];
         const ide = xml.getElementsByTagName("ide")[0];
-        const parsed: NFItem[] = Array.from(xml.getElementsByTagName("det")).map((det) => {
+        const parsed: NFItem[] = Array.from(xml.getElementsByTagName("det")).flatMap((det) => {
           const prod = det.getElementsByTagName("prod")[0];
           const barcode = text(prod, "cEAN");
           const code = text(prod, "cProd");
           const found = match(barcode, code);
-          return {
+          const base: NFItem = {
             code, barcode, name: text(prod, "xProd"),
             quantity: parseFloat(text(prod, "qCom") || "0"),
             unitCost: parseFloat(text(prod, "vUnCom") || "0"),
             ncm: text(prod, "NCM"), cest: text(prod, "CEST"), unit: text(prod, "uCom") || "UN",
             productId: found?.id || "", salePrice: "",
           };
+          // Rastreabilidade (grupo rastro): um item pode vir em vários lotes, cada um com quantidade e validade
+          const rastros = Array.from(prod?.getElementsByTagName("rastro") || []);
+          if (!rastros.length) return [base];
+          return rastros.map((r) => ({
+            ...base, quantity: parseFloat(text(r, "qLote") || "0") || base.quantity,
+            batch: text(r, "nLote"), expiry: text(r, "dVal"), manufactured: text(r, "dFab"),
+          }));
         }).filter((i) => i.name);
         if (!parsed.length) {
           toast({ title: "Erro", description: "Nenhum produto encontrado no XML.", variant: "destructive" });
@@ -115,6 +125,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
         product_id: i.productId || null, name: i.name, barcode: i.barcode, sku: i.code, supplier_code: i.code,
         ncm: i.ncm, cest: i.cest, unit: i.unit, quantity: i.quantity, unit_cost: i.unitCost,
         sale_price: i.salePrice ? Number(i.salePrice.replace(",", ".")) : null,
+        batch: i.batch || null, expiry_date: i.expiry || null, manufactured_at: i.manufactured || null,
       })),
     } });
     setImporting(false);
@@ -130,7 +141,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
       <DialogContent className="max-w-4xl max-h-[85vh]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Entrada de nota de compra (XML)</DialogTitle>
-          <DialogDescription>Envie o XML da NF-e do fornecedor. O estoque entra, o custo médio é recalculado e o fornecedor fica no cadastro do produto.</DialogDescription>
+          <DialogDescription>Envie o XML da NF-e do fornecedor. O estoque entra, o custo médio é recalculado e o fornecedor fica no cadastro do produto. Lotes e validades da nota entram junto.</DialogDescription>
         </DialogHeader>
 
         {!header ? (
@@ -169,13 +180,13 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
                 <tbody>
                   {items.map((it, idx) => (
                     <tr key={idx} className="border-b">
-                      <td className="p-2 max-w-[220px]"><div className="truncate">{it.name}</div><div className="text-xs text-muted-foreground font-mono">{it.code}{it.ncm && ` · NCM ${it.ncm}`}</div></td>
+                      <td className="p-2 max-w-[220px]"><div className="truncate">{it.name}</div><div className="text-xs text-muted-foreground font-mono">{it.code}{it.ncm && ` · NCM ${it.ncm}`}</div>{it.batch && <div className="text-xs text-primary">Lote {it.batch}{it.expiry && ` · vence ${it.expiry.split("-").reverse().join("/")}`}</div>}</td>
                       <td className="p-2">
                         <Select value={it.productId || "new"} onValueChange={(v) => setItem(idx, { productId: v === "new" ? "" : v })}>
                           <SelectTrigger className="h-8 w-56"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="new">+ Cadastrar produto novo</SelectItem>
-                            {products.filter((p) => p.product_type !== "service").map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                            {products.filter((p) => !["service", "kit", "variable"].includes(p.product_type)).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </td>

@@ -7,9 +7,12 @@
 namespace App\Functions;
 
 use App\Data\Viewer;
+use App\Services\Pdv\BatchService;
 use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\PdvService;
+use App\Services\Pdv\ProductStructureService;
 use App\Services\Pdv\PurchaseOrderService;
+use App\Services\Pdv\ReservationService;
 use App\Services\Pdv\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +23,15 @@ use InvalidArgumentException;
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance,
  * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report,
  * purchase_orders, purchase_order_get, purchase_order_save, purchase_order_send, purchase_order_cancel,
- * purchase_order_receive, purchase_orders_from_restock, save_store, delete_store, fiscal_issue (nfce_issue),
+ * purchase_order_receive, purchase_orders_from_restock, product_batches, kit_get, kit_save, variations,
+ * variations_generate, reservations, reservation_create, reservation_cancel, stock_overview,
+ * supplier_return, supplier_returns, save_store, delete_store, fiscal_issue (nfce_issue),
  * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers.
  */
 class Pdv extends ServerFunction
 {
-    public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases) {}
+    public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
+        private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -46,7 +52,8 @@ class Pdv extends ServerFunction
                 'stores_today' => ['stores' => $this->pdv->storesToday($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'save_sale' => ['sale' => $this->pdv->saveSale($viewer, ['tenant_id' => $this->tenant($viewer, $in['tenant_id'] ?? null)] + $in)],
                 'cancel_sale' => ['sale' => $this->pdv->cancelSale($viewer, $this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
-                'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null, $in['store_id'] ?? null)],
+                'adjust_stock' => ['product' => $this->pdv->adjustStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['type'] ?? ''), (float) ($in['quantity'] ?? 0), $in['reason'] ?? null, $in['store_id'] ?? null,
+                    ! empty($in['batch']) ? ['batch' => (string) $in['batch'], 'expiry_date' => $in['expiry_date'] ?? null, 'manufactured_at' => $in['manufactured_at'] ?? null] : null)],
                 'transfer_stock' => ['done' => $this->pdv->transferStock($viewer, (string) ($in['product_id'] ?? ''), (string) ($in['from_store_id'] ?? ''), (string) ($in['to_store_id'] ?? ''), (float) ($in['quantity'] ?? 0)) ?? true],
                 'purchase_entry' => ['entry' => $this->stock->purchaseEntry($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'stock_entries' => ['entries' => $this->stock->entries($this->tenant($viewer, $in['tenant_id'] ?? null), (int) ($in['limit'] ?? 50))],
@@ -59,6 +66,17 @@ class Pdv extends ServerFunction
                 'purchase_order_cancel' => ['order' => $this->purchases->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'purchase_order_receive' => ['order' => $this->purchases->receive($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['items'] ?? []), ['nf_key' => $in['nf_key'] ?? null, 'nf_number' => $in['nf_number'] ?? null])],
                 'purchase_orders_from_restock' => ['orders' => $this->purchases->fromRestock($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), isset($in['product_ids']) ? (array) $in['product_ids'] : null)],
+                'product_batches' => ['batches' => $this->batches->list($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['product_id'] ?? ''), (bool) ($in['open'] ?? false))],
+                'kit_get' => ['kit' => $this->structure->kit($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['kit_id'] ?? ''))],
+                'kit_save' => ['kit' => $this->structure->saveKit($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['kit_id'] ?? ''), (array) ($in['items'] ?? []))],
+                'variations' => ['variations' => $this->structure->variations($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['parent_id'] ?? ''))],
+                'variations_generate' => ['variations' => $this->structure->generateVariations($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['parent_id'] ?? ''), (array) ($in['options'] ?? []))],
+                'reservations' => ['reservations' => $this->reservations->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['status'] ?? 'active', $in['contact_id'] ?? null, $in['product_id'] ?? null)],
+                'reservation_create' => ['reservation' => $this->reservations->create($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'reservation_cancel' => ['reservation' => $this->reservations->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'stock_overview' => $this->overview($this->tenant($viewer, $in['tenant_id'] ?? null)),
+                'supplier_return' => ['return' => $this->stock->supplierReturn($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'supplier_returns' => ['returns' => $this->stock->supplierReturns($this->tenant($viewer, $in['tenant_id'] ?? null), (int) ($in['limit'] ?? 50))],
                 'save_store' => ['store' => $this->pdv->saveStore($this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'delete_store' => ['done' => $this->pdv->deleteStore($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
                 // Os nomes nfce_* ficaram por compatibilidade; o modelo da nota vai no campo "model".
@@ -74,6 +92,16 @@ class Pdv extends ServerFunction
         } catch (InvalidArgumentException $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    /** Números que as telas de produto e o PDV mostram ao lado do estoque. */
+    private function overview(string $tenantId): array
+    {
+        return [
+            'reserved' => (object) $this->reservations->reservedByProduct($tenantId),
+            'kits' => (object) $this->structure->kitsAvailability($tenantId),
+            'batches' => (object) $this->batches->openCounts($tenantId),
+        ];
     }
 
     /**

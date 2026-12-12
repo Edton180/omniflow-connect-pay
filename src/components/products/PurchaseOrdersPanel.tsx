@@ -155,7 +155,7 @@ function EditDialog({ po, products, stores, onClose, onSave, busy }: { po: Parti
     expected_at: po.expected_at || "", notes: po.notes || "", store_id: po.store_id || "none" });
   const [items, setItems] = useState<POItem[]>(po.items || []);
   const [pick, setPick] = useState("");
-  const stockable = useMemo(() => products.filter((p) => p.product_type !== "service"), [products]);
+  const stockable = useMemo(() => products.filter((p) => !["service", "kit", "variable"].includes(p.product_type)), [products]);
   const suppliers = useMemo(() => [...new Set(products.map((p) => p.supplier_name).filter(Boolean))] as string[], [products]);
   const total = items.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.unit_cost || 0), 0);
 

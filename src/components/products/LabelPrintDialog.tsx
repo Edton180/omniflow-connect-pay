@@ -45,7 +45,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, initial }: { op
     setQty(initial ? { [initial.id]: String(Math.max(1, Math.round(Number(initial.stock_quantity) || 1))) } : {});
   }, [open, initial]);
 
-  const list = useMemo(() => products.filter((p) => p.product_type !== "service" && p.is_active !== false
+  const list = useMemo(() => products.filter((p) => !["service", "variable"].includes(p.product_type) && p.is_active !== false
     && (!search || p.name?.toLowerCase().includes(search.toLowerCase()) || labelCode(p).includes(search))), [products, search]);
   const chosen = products.filter((p) => Number(qty[p.id]) > 0);
   const total = chosen.reduce((s, p) => s + Number(qty[p.id]), 0);
