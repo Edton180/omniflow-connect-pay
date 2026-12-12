@@ -171,6 +171,7 @@ export const he = {
     systemResetDesc: 'מסיר את כל נתוני המערכת כולל משתמשים, שוכרים והגדרות. פעולה זו לא ניתנת לביטול!',
   },
   navigation: {
+    privacy: 'פרטיות',
     calls: "שיחות",
     dashboard: 'לוח',
     tickets: 'פניות',

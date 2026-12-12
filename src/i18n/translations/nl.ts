@@ -171,6 +171,7 @@ export const nl = {
     systemResetDesc: 'Verwijdert alle systeemgegevens inclusief gebruikers, huurders en instellingen. Deze actie kan niet ongedaan worden gemaakt!',
   },
   navigation: {
+    privacy: 'Privacy',
     calls: "Gesprekken",
     dashboard: 'Dashboard',
     tickets: 'Tickets',

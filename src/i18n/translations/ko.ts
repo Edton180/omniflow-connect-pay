@@ -165,6 +165,7 @@ export const ko = {
     systemResetDesc: '사용자, 테넌트 및 설정을 포함한 모든 시스템 데이터를 제거합니다. 이 작업은 취소할 수 없습니다!',
   },
   navigation: {
+    privacy: '개인정보',
     calls: "통화",
     dashboard: '대시보드',
     tickets: '티켓',

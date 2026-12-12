@@ -165,6 +165,7 @@ export const ptPT = {
     systemResetDesc: 'Remove todos os dados do sistema incluindo utilizadores, tenants e configurações. Esta ação não pode ser desfeita!',
   },
   navigation: {
+    privacy: 'Privacidade',
     calls: "Chamadas",
     dashboard: 'Painel',
     tickets: 'Tickets',

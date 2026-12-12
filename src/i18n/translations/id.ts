@@ -171,6 +171,7 @@ export const id = {
     systemResetDesc: 'Menghapus semua data sistem termasuk pengguna, penyewa, dan pengaturan. Tindakan ini tidak dapat dibatalkan!',
   },
   navigation: {
+    privacy: 'Privasi',
     calls: "Panggilan",
     dashboard: 'Dasbor',
     tickets: 'Tiket',

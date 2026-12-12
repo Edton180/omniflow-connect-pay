@@ -171,6 +171,7 @@ export const vi = {
     systemResetDesc: 'Xóa tất cả dữ liệu hệ thống bao gồm người dùng, người thuê và cài đặt. Hành động này không thể hoàn tác!',
   },
   navigation: {
+    privacy: 'Quyền riêng tư',
     calls: "Cuộc gọi",
     dashboard: 'Bảng điều khiển',
     tickets: 'Yêu cầu',

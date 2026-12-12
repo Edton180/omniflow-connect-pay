@@ -288,6 +288,7 @@ export const ptBR = {
     systemResetDesc: 'Remove todos os dados do sistema incluindo usuários, tenants e configurações. Esta ação não pode ser desfeita!',
   },
   navigation: {
+    privacy: 'Privacidade',
     calls: "Chamadas",
     dashboard: 'Dashboard',
     tickets: 'Atendimentos',

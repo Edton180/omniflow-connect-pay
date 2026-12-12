@@ -231,6 +231,7 @@ export const it = {
     systemResetDesc: 'Elimina tutti i dati del sistema inclusi utenti, tenant e impostazioni. Questa azione non può essere annullata!',
   },
   navigation: {
+    privacy: 'Privacy',
     calls: "Chiamate",
     dashboard: 'Dashboard',
     tickets: 'Ticket',

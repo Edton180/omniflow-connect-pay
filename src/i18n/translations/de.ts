@@ -231,6 +231,7 @@ export const de = {
     systemResetDesc: 'Löscht alle Systemdaten einschließlich Benutzer, Mieter und Einstellungen. Diese Aktion kann nicht rückgängig gemacht werden!',
   },
   navigation: {
+    privacy: 'Datenschutz',
     calls: "Anrufe",
     dashboard: 'Dashboard',
     tickets: 'Tickets',

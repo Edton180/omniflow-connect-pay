@@ -15,7 +15,9 @@
  *
  * Variáveis opcionais: BASE_URL (padrão http://127.0.0.1:8000), ADMIN_LOGIN, ADMIN_SENHA,
  * AGENTE_LOGIN, AGENTE_SENHA. A barra lateral é lida da própria tela, então um item novo
- * ganha captura sem mudar este arquivo. Telas que falham são puladas e listadas no fim.
+ * ganha captura sem mudar este arquivo. As abas de cada tela também são capturadas (pasta
+ * abas/), e o PDV é percorrido do começo ao fim (venda, pagamento, maquininhas, caixa).
+ * Telas que falham são puladas e listadas no fim.
  */
 const path = require('path');
 const fs = require('fs');
@@ -85,6 +87,27 @@ async function login(page, [email, password]) {
     await settle(page);
 }
 
+/** Clica em cada aba da tela aberta (as que não estavam abertas) e captura. Ignora a barra lateral e janelas. */
+async function tabs(page, base) {
+    const all = page.locator('[role=tab]:not(aside [role=tab]):not([role=dialog] [role=tab])');
+    const labels = [];
+    for (let i = 0; i < (await all.count().catch(() => 0)); i++) {
+        const tab = all.nth(i);
+        if ((await tab.getAttribute('aria-selected')) === 'true' || !(await tab.isVisible().catch(() => false))) continue;
+        const label = (await tab.innerText().catch(() => '')).trim();
+        if (label && !labels.includes(label)) labels.push(label);
+    }
+    for (const label of labels) {
+        const file = `abas/${base}--${slug(label)}.png`;
+        try {
+            await all.filter({ hasText: label }).first().click({ timeout: 3000 });
+            await shot(page, file);
+        } catch (e) {
+            skipped.push(`${file} (${e.message.split('\n')[0]})`);
+        }
+    }
+}
+
 /** Itens da barra lateral, na ordem em que aparecem (grupos recolhidos são abertos antes). */
 async function sidebarItems(page) {
     const closed = page.locator('aside [aria-expanded="false"]');
@@ -114,8 +137,9 @@ async function system(browser) {
     // Não apaga a pasta: capturas feitas à mão (PDV, chamadas, BOB conectando) ficam lá e só as da barra são refeitas.
     fs.mkdirSync(SIDEBAR, { recursive: true });
     for (const item of await sidebarItems(page)) {
-        await open(page, item.href, `barra-lateral/${slug(item.label)}.png`);
+        if (await open(page, item.href, `barra-lateral/${slug(item.label)}.png`)) await tabs(page, slug(item.label));
     }
+    await open(page, '/help-center', 'empresa/central-de-ajuda.png');
 
     // Atendimentos: quadro de tickets (lista e kanban), chat e uma conversa aberta pelo quadro
     await open(page, '/view-tickets?visao=quadro&modo=lista', '04-tickets-lista.png');
@@ -133,8 +157,8 @@ async function system(browser) {
 
     await open(page, '/view-tickets?visao=quadro&modo=kanban', '07-kanban.png');
     // Telas da empresa (administrador da empresa)
-    for (const [url, file] of [['/tenant/settings', 'configuracoes-da-empresa'], ['/departments', 'departamentos'], ['/tenant/invoices', 'faturas-da-empresa'], ['/whatsapp-templates', 'modelos-de-mensagem']]) {
-        await open(page, url, `empresa/${file}.png`);
+    for (const [url, file] of [['/tenant/settings', 'configuracoes-da-empresa'], ['/tenant/invoices', 'faturas-da-empresa'], ['/whatsapp-templates', 'modelos-de-mensagem']]) {
+        if (await open(page, url, `empresa/${file}.png`)) await tabs(page, file);
     }
     await open(page, '/sales-funnel', '08-funil-de-vendas.png');
     await open(page, '/profile', '09-perfil.png');
@@ -168,6 +192,72 @@ async function system(browser) {
     await page.close();
 }
 
+/** PDV: tela de venda, pagamento, venda finalizada, caixa, maquininhas e conciliação. */
+async function pdv(browser) {
+    console.log('PDV');
+    const page = await browser.newPage(CONTEXT);
+    await login(page, ADMIN);
+    const dialog = () => page.locator('[role=dialog]').last();
+    const step = async (file, action) => {
+        try {
+            await action();
+            await shot(page, `barra-lateral/${file}.png`);
+        } catch (e) {
+            skipped.push(`barra-lateral/${file}.png (${e.message.split('\n')[0]})`);
+        }
+    };
+    const home = async () => {
+        await page.goto(BASE + '/service-orders');
+        await settle(page);
+    };
+    const add = async (term) => {
+        const search = page.locator('[role=dialog] input').first();
+        await search.fill(term);
+        await page.waitForTimeout(900);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(500);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(500);
+    };
+
+    await home();
+    await shot(page, 'barra-lateral/pdv-vendas-do-caixa.png');
+    await step('pdv-tela-de-venda', async () => {
+        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.waitForTimeout(800);
+        await add('Vestido midi');
+        await add('Camisa');
+    });
+    await step('pdv-atalhos', async () => {
+        await page.keyboard.press('F1');
+    });
+    await page.keyboard.press('Escape');
+    await step('pdv-finalizar-venda', async () => {
+        await page.keyboard.press('F2');
+        await page.waitForTimeout(600);
+        const cash = dialog().getByText(/^Dinheiro$/).first();
+        if (await cash.count()) await cash.click().catch(() => {});
+    });
+    await step('pdv-comprovante', async () => {
+        await dialog().getByRole('button', { name: /Fechar venda/ }).click();
+        await page.waitForTimeout(1500);
+    });
+    await home();
+    await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
+    await page.keyboard.press('Escape');
+    await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações' }).click());
+    await page.keyboard.press('Escape');
+    await home();
+    await step('pdv-caixas-das-lojas', () => page.getByRole('button', { name: 'Caixas das lojas' }).click());
+    await home();
+    await step('pdv-maquininhas', () => page.getByRole('button', { name: 'Maquininhas' }).click());
+    await home();
+    await step('pdv-conciliacao', () => page.getByRole('button', { name: 'Conciliação' }).click());
+    await home();
+    await step('pdv-venda-com-nota', () => page.getByText('Venda 1002').first().click({ force: true }));
+    await page.close();
+}
+
 async function agent(browser) {
     console.log('Atendente');
     const page = await browser.newPage(CONTEXT);
@@ -181,6 +271,7 @@ async function agent(browser) {
     try {
         await publicPages(browser);
         await system(browser);
+        await pdv(browser);
         await agent(browser);
     } finally {
         await browser.close();

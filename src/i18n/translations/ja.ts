@@ -231,6 +231,7 @@ export const ja = {
     systemResetDesc: 'ユーザー、テナント、設定を含むすべてのシステムデータを削除します。この操作は元に戻せません！',
   },
   navigation: {
+    privacy: 'プライバシー',
     calls: "通話",
     dashboard: 'ダッシュボード',
     tickets: 'チケット',

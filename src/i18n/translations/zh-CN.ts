@@ -273,6 +273,7 @@ export const zhCN = {
     systemResetDesc: '删除所有系统数据，包括用户、租户和设置。此操作无法撤消！',
   },
   navigation: {
+    privacy: '隐私',
     calls: "通话",
     dashboard: '仪表板',
     tickets: '工单',

@@ -171,6 +171,7 @@ export const cs = {
     systemResetDesc: 'Odstraní všechna systémová data včetně uživatelů, nájemníků a nastavení. Tuto akci nelze vrátit!',
   },
   navigation: {
+    privacy: 'Soukromí',
     calls: "Hovory",
     dashboard: 'Panel',
     tickets: 'Tikety',

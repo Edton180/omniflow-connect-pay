@@ -171,6 +171,7 @@ export const sv = {
     systemResetDesc: 'Tar bort all systemdata inklusive användare, hyresgäster och inställningar. Denna åtgärd kan inte ångras!',
   },
   navigation: {
+    privacy: 'Integritet',
     calls: "Samtal",
     dashboard: 'Panel',
     tickets: 'Ärenden',

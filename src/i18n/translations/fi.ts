@@ -171,6 +171,7 @@ export const fi = {
     systemResetDesc: 'Poistaa kaikki järjestelmätiedot mukaan lukien käyttäjät, vuokralaiset ja asetukset. Tätä toimintoa ei voi kumota!',
   },
   navigation: {
+    privacy: 'Yksityisyys',
     calls: "Puhelut",
     dashboard: 'Paneeli',
     tickets: 'Tiketit',

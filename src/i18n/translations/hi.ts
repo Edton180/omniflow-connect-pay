@@ -171,6 +171,7 @@ export const hi = {
     systemResetDesc: 'उपयोगकर्ताओं, टेनेंट और सेटिंग्स सहित सभी सिस्टम डेटा हटाएं। यह क्रिया पूर्ववत नहीं की जा सकती!',
   },
   navigation: {
+    privacy: 'गोपनीयता',
     calls: "कॉल",
     dashboard: 'डैशबोर्ड',
     tickets: 'टिकट',
