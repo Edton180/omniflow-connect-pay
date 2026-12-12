@@ -15,7 +15,8 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag, Boxes, Layers, Bookmark, Undo2, MoreVertical } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
 import { StockDialog } from "@/components/products/StockDialog";
@@ -23,6 +24,10 @@ import { InventoryCountDialog } from "@/components/products/InventoryCountDialog
 import { RestockPanel } from "@/components/products/RestockPanel";
 import { PurchaseOrdersPanel } from "@/components/products/PurchaseOrdersPanel";
 import { LabelPrintDialog } from "@/components/products/LabelPrintDialog";
+import { KitDialog } from "@/components/products/KitDialog";
+import { VariationsDialog } from "@/components/products/VariationsDialog";
+import { ReservationsPanel } from "@/components/products/ReservationsPanel";
+import { SupplierReturnsPanel } from "@/components/products/SupplierReturnsPanel";
 export default function ProductCatalog() {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -36,6 +41,8 @@ export default function ProductCatalog() {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [labelProduct, setLabelProduct] = useState<any>(null);
+  const [kitProduct, setKitProduct] = useState<any>(null);
+  const [variationsProduct, setVariationsProduct] = useState<any>(null);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
@@ -55,6 +62,20 @@ export default function ProductCatalog() {
     },
     enabled: !!tenantId,
   });
+
+  // Reservado, kits que dá para montar e lotes com saldo, por produto
+  const { data: overview } = useQuery({
+    queryKey: ["stock_overview", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("pdv", { body: { action: "stock_overview", tenant_id: tenantId } });
+      if (error) throw error;
+      return data as { reserved: Record<string, number>; kits: Record<string, number | null>; batches: Record<string, number> };
+    },
+    enabled: !!tenantId,
+  });
+  const reserved = overview?.reserved || {};
+  const variationCount = products.reduce((m: Record<string, number>, p: any) => { if (p.parent_id) m[p.parent_id] = (m[p.parent_id] || 0) + 1; return m; }, {});
+  const refreshStock = () => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["stock_overview"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); };
 
   const categories = [...new Set(products.map((p: any) => p.category).filter(Boolean))];
   const [activeTab, setActiveTab] = useState("products");
@@ -221,6 +242,8 @@ export default function ProductCatalog() {
             <TabsTrigger value="stores"><Store className="h-4 w-4 mr-1" /> Lojas</TabsTrigger>
             <TabsTrigger value="restock"><ShoppingCart className="h-4 w-4 mr-1" /> Repor e validade</TabsTrigger>
             <TabsTrigger value="purchases"><Truck className="h-4 w-4 mr-1" /> Pedidos de compra</TabsTrigger>
+            <TabsTrigger value="reservations"><Bookmark className="h-4 w-4 mr-1" /> Reservas</TabsTrigger>
+            <TabsTrigger value="returns"><Undo2 className="h-4 w-4 mr-1" /> Devolução de compra</TabsTrigger>
             {stores.length > 0 && <TabsTrigger value="inventory"><ArrowRightLeft className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
           </TabsList>
 
@@ -239,17 +262,45 @@ export default function ProductCatalog() {
                         <div>
                           <h3 className="font-semibold">{p.name}</h3>
                           {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
-                          {p.category && <Badge variant="outline" className="text-xs mt-1">{p.category}</Badge>}
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {p.category && <Badge variant="outline" className="text-xs">{p.category}</Badge>}
+                            {p.product_type === "kit" && <Badge variant="secondary" className="text-xs gap-1"><Boxes className="h-3 w-3" />Kit</Badge>}
+                            {p.product_type === "variable" && <Badge variant="secondary" className="text-xs gap-1"><Layers className="h-3 w-3" />{variationCount[p.id] || 0} variações</Badge>}
+                            {p.parent_id && p.variation && <Badge variant="outline" className="text-xs">{Object.values(typeof p.variation === "string" ? JSON.parse(p.variation) : p.variation).join(" / ")}</Badge>}
+                            {(overview?.batches?.[p.id] || 0) > 0 && <Badge variant="outline" className="text-xs">{overview?.batches[p.id]} lote(s)</Badge>}
+                          </div>
                         </div>
                         <Badge variant={p.is_active ? "default" : "secondary"}>{p.is_active ? t("products.active") : t("products.inactive")}</Badge>
                       </div>
                       <div className="flex items-center justify-between mt-3">
                         <span className="text-lg font-bold text-primary">R$ {Number(p.unit_price || 0).toFixed(2)}</span>
                         <div className="flex items-center gap-1">
-                          {p.stock_quantity <= (p.stock_min || 0) && <AlertTriangle className="h-3 w-3 text-orange-500" />}
-                          <span className="text-xs text-muted-foreground">{t("products.stock")}: {p.stock_quantity || 0}</span>
-                          {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); setStockProduct(p); }}>Ajustar</Button>}
-                          {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 w-6 p-0" title="Imprimir etiquetas" onClick={(e) => { e.stopPropagation(); setLabelProduct(p); setLabelsOpen(true); }}><Tag className="h-3 w-3" /></Button>}
+                          {p.product_type === "kit" ? (
+                            <span className="text-xs text-muted-foreground">Dá para montar: {overview?.kits?.[p.id] ?? "—"}</span>
+                          ) : p.product_type === "variable" ? (
+                            <span className="text-xs text-muted-foreground">Estoque nas variações</span>
+                          ) : (
+                            <>
+                              {p.stock_quantity <= (p.stock_min || 0) && <AlertTriangle className="h-3 w-3 text-orange-500" />}
+                              <span className="text-xs text-muted-foreground" title={reserved[p.id] ? `${reserved[p.id]} reservado(s); disponível ${Number(p.stock_quantity || 0) - reserved[p.id]}` : undefined}>
+                                {t("products.stock")}: {p.stock_quantity || 0}{reserved[p.id] ? ` · ${reserved[p.id]} reserv.` : ""}
+                              </span>
+                              {p.product_type !== "service" && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); setStockProduct(p); }}>Ajustar</Button>}
+                            </>
+                          )}
+                          {p.product_type !== "service" && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" title="Mais opções"><MoreVertical className="h-3 w-3" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                {p.product_type !== "variable" && <DropdownMenuItem onClick={() => { setLabelProduct(p); setLabelsOpen(true); }}><Tag className="h-4 w-4 mr-2" /> Etiquetas</DropdownMenuItem>}
+                                {!p.parent_id && p.product_type !== "variable" && <DropdownMenuItem onClick={() => setKitProduct(p)}><Boxes className="h-4 w-4 mr-2" /> {p.product_type === "kit" ? "Composição do kit" : "Transformar em kit"}</DropdownMenuItem>}
+                                {!p.parent_id && p.product_type !== "kit" && <DropdownMenuItem onClick={() => setVariationsProduct(p)}><Layers className="h-4 w-4 mr-2" /> Variações (tamanho, cor)</DropdownMenuItem>}
+                                {!["kit", "variable"].includes(p.product_type) && <DropdownMenuItem onClick={() => setActiveTab("reservations")}><Bookmark className="h-4 w-4 mr-2" /> Reservas</DropdownMenuItem>}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </div>
                       </div>
                     </CardContent>
@@ -257,7 +308,9 @@ export default function ProductCatalog() {
                 ))}
               </div>
             )}
-            <StockDialog product={stockProduct} stores={stores} onClose={() => setStockProduct(null)} onSaved={() => { queryClient.invalidateQueries({ queryKey: ["products"] }); queryClient.invalidateQueries({ queryKey: ["store_inventory"] }); }} />
+            <StockDialog product={stockProduct} stores={stores} onClose={() => setStockProduct(null)} onSaved={refreshStock} />
+            <KitDialog product={kitProduct} products={products} onClose={() => setKitProduct(null)} onSaved={refreshStock} />
+            <VariationsDialog product={variationsProduct} onClose={() => setVariationsProduct(null)} onSaved={refreshStock} onEdit={(c) => { setVariationsProduct(null); openEdit(c); }} />
           </TabsContent>
 
           <TabsContent value="restock" className="mt-4">
@@ -266,6 +319,14 @@ export default function ProductCatalog() {
 
           <TabsContent value="purchases" className="mt-4">
             {activeTab === "purchases" && <PurchaseOrdersPanel tenantId={tenantId} products={products} stores={stores} />}
+          </TabsContent>
+
+          <TabsContent value="reservations" className="mt-4">
+            {activeTab === "reservations" && <ReservationsPanel tenantId={tenantId} products={products} reserved={reserved} />}
+          </TabsContent>
+
+          <TabsContent value="returns" className="mt-4">
+            {activeTab === "returns" && <SupplierReturnsPanel tenantId={tenantId} products={products} />}
           </TabsContent>
 
           <TabsContent value="stores" className="mt-4 space-y-4">
@@ -415,8 +476,10 @@ export default function ProductCatalog() {
                     <Select value={formData.product_type} onValueChange={(v) => setFormData({ ...formData, product_type: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="product">Produto</SelectItem>
-                        <SelectItem value="service">Serviço</SelectItem>
+                        <SelectItem value="product" disabled={["kit", "variable"].includes(formData.product_type)}>Produto</SelectItem>
+                        <SelectItem value="service" disabled={["kit", "variable"].includes(formData.product_type)}>Serviço</SelectItem>
+                        {formData.product_type === "kit" && <SelectItem value="kit">Kit (composição)</SelectItem>}
+                        {formData.product_type === "variable" && <SelectItem value="variable">Com variações</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
@@ -437,7 +500,9 @@ export default function ProductCatalog() {
 
               <TabsContent value="stock" className="space-y-4">
                 <div className="grid grid-cols-3 gap-4">
-                  <div className="space-y-2"><Label>{editingProduct ? t("products.stock") : "Saldo inicial"}</Label>{editingProduct
+                  <div className="space-y-2"><Label>{editingProduct ? t("products.stock") : "Saldo inicial"}</Label>{editingProduct && ["kit", "variable"].includes(editingProduct.product_type)
+                    ? <p className="text-sm text-muted-foreground pt-2">{editingProduct.product_type === "kit" ? "Vem dos componentes" : "Fica em cada variação"}</p>
+                    : editingProduct
                     ? <Button type="button" variant="outline" className="w-full justify-between" onClick={() => { setStockProduct(editingProduct); setDialogOpen(false); }}>{Number(editingProduct.stock_quantity || 0)} <span className="text-xs text-primary">Movimentar</span></Button>
                     : <Input type="number" min="0" step="0.001" value={formData.stock_quantity} onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })} />}</div>
                   <div className="space-y-2"><Label>Estoque Mínimo</Label><Input type="number" value={formData.stock_min} onChange={(e) => setFormData({ ...formData, stock_min: e.target.value })} /></div>

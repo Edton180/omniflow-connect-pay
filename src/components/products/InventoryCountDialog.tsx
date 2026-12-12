@@ -35,7 +35,7 @@ export function InventoryCountDialog({ open, onOpenChange, tenantId, products, s
 
   useEffect(() => { if (open) { setCounts({}); setSearch(""); setResult(null); setStoreId("none"); } }, [open]);
 
-  const items = useMemo(() => products.filter((p) => p.product_type !== "service" && p.is_active !== false
+  const items = useMemo(() => products.filter((p) => !["service", "kit", "variable"].includes(p.product_type) && p.is_active !== false
     && (!search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase()) || p.barcode === search)), [products, search]);
 
   const current = (p: any) => storeId === "none"
