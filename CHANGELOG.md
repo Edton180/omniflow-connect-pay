@@ -2,6 +2,25 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.33.1] - 2026-12-12
+
+### Documentação
+- **Capturas de tela refeitas** na versão 12.33 com o banco de demonstração (dados fictícios): todas as telas da
+  barra lateral, **60 abas internas** (pasta `docs/screenshots/abas/`), o PDV de ponta a ponta (venda, atalhos,
+  pagamento, comprovante, resumo e caixas das lojas, maquininhas, conciliação e venda com nota), celular, tablet
+  e tema escuro. Capturas de telas que deixaram de existir (Analytics, Relatórios de agentes, Relatórios
+  financeiros, Exportar relatórios, Departamentos) foram retiradas.
+- **Manual do sistema** atualizado com as capturas novas, as abas de cada tela e a seção **Privacidade (LGPD e
+  GDPR)**; nova **[galeria](docs/manual/galeria.md)** com todas as telas numa página.
+- **Proposta comercial** nova em `docs/comercial/`: apresentação de 14 slides (PDF e HTML editável) e versão em
+  Markdown, com módulos, benefícios, planos de referência e implantação.
+- `docs/ferramentas/capturar-telas.cjs` captura também as abas, percorre o PDV e refaz a galeria;
+  `docs/ferramentas/gerar-proposta.cjs` gera o PDF da proposta.
+
+### Corrigido
+- O item **Privacidade** da barra lateral aparecia como `navigation.privacy`: faltava a tradução nos 27 idiomas.
+- Dados de demonstração sem nome de pessoa real no super admin.
+
 ## [12.33.0] - 2026-12-12
 
 ### Alterado (funções repetidas unificadas)
