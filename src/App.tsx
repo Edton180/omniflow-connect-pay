@@ -86,7 +86,6 @@ import SuperAdminSystemHealth from "./pages/SuperAdminSystemHealth";
 import SuperAdminWhatsappBob from "./pages/SuperAdminWhatsappBob";
 import SuperAdminDomains from "./pages/SuperAdminDomains";
 import ServiceOrders from "./pages/ServiceOrders";
-import SalesFunnel from "./pages/SalesFunnel";
 import AppointmentsCalendar from "./pages/AppointmentsCalendar";
 import ProductCatalog from "./pages/ProductCatalog";
 import FiscalReports from "./pages/FiscalReports";
