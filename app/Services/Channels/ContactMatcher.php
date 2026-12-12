@@ -22,7 +22,7 @@ final class ContactMatcher
 {
     public static function digits(?string $phone): string
     {
-        return preg_replace('/\D+/', '', (string) $phone) ?? '';
+        return \App\Support\Digits::only($phone);
     }
 
     /**

@@ -88,7 +88,7 @@ abstract class Driver implements ChannelDriver, ReceivesWebhooks
     /** Só dígitos (telefone internacional sem +). */
     protected static function digits(?string $value): string
     {
-        return preg_replace('/\D+/', '', (string) $value);
+        return \App\Support\Digits::only($value);
     }
 
     /** Valor de metadados do contato ou, sem ele, o telefone. */

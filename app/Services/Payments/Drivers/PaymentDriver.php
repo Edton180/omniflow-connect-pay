@@ -91,6 +91,6 @@ abstract class PaymentDriver
 
     protected static function digits(?string $v): string
     {
-        return preg_replace('/\D+/', '', (string) $v);
+        return \App\Support\Digits::only($v);
     }
 }
