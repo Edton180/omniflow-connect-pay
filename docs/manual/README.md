@@ -130,6 +130,8 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
 
 ### Filas
 
+<a id="departamentos"></a>
+
 ![Filas](../screenshots/barra-lateral/filas.png)
 
 **Para que serve:** separar os atendimentos por assunto (Vendas, Suporte, Financeiro).
@@ -623,6 +625,8 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 ## Relatórios
 
 ### Análises e relatórios
+
+<a id="analytics"></a><a id="relatórios-de-agentes"></a><a id="exportar-relatórios"></a>
 
 ![Análises e relatórios](../screenshots/barra-lateral/analytics-avancado.png)
 
