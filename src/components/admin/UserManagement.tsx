@@ -197,13 +197,14 @@ export const UserManagement = () => {
   const handleEdit = async (user: UserWithProfile) => {
     setSelectedUser(user);
     
-    // Carregar filas do usuário
-    const { data: userQueues } = await db
-      .from("user_queues")
-      .select("queue_id, role, can_takeover_ai")
-      .eq("user_id", user.id);
-    
-    const queueIds = userQueues?.map(q => q.queue_id) || [];
+    // Filas do usuário: quem está na fila vem de queue_members (a mesma lista da tela Filas e da distribuição);
+    // user_queues guarda só o papel e a permissão de assumir a IA.
+    const [{ data: members }, { data: userQueues }] = await Promise.all([
+      db.from("queue_members").select("queue_id").eq("user_id", user.id),
+      db.from("user_queues").select("queue_id, role, can_takeover_ai").eq("user_id", user.id),
+    ]);
+
+    const queueIds: string[] = [...new Set<string>((members || []).map((q: any) => String(q.queue_id)))];
     const firstQueue = userQueues?.[0];
     
     setFormData({

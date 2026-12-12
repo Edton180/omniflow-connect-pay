@@ -505,7 +505,7 @@ class EvolutionGoService implements ChannelDriver, \App\Services\Channels\Messag
 
     public static function digits(string $v): string
     {
-        return preg_replace('/\D+/', '', $v) ?? '';
+        return \App\Support\Digits::only($v);
     }
 
     /** ID da mensagem na resposta de /send/* ({Info: {ID}}). */

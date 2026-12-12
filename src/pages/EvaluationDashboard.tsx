@@ -23,7 +23,12 @@ import {
   Line,
 } from "recharts";
 
-export default function EvaluationDashboard() {
+/**
+ * Painel de avaliações (CSAT): totais, notas por dia e avaliações recentes com comentário.
+ * Aparece como a aba "Painel" de Avaliações (/evaluation-ranking?aba=painel), ao lado do ranking;
+ * o endereço antigo /evaluation-dashboard leva para lá.
+ */
+export default function EvaluationDashboard({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const voltar = useVoltar("/dashboard");
   const { user, isSuperAdmin, effectiveTenantId } = useAuth();
@@ -133,30 +138,22 @@ export default function EvaluationDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className={`${embedded ? "py-12" : "min-h-screen"} bg-background flex items-center justify-center`}>
         <p>Carregando dados...</p>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={voltar}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar
-          </Button>
-        </div>
-      </header>
-
-      <div className="container mx-auto px-4 py-8 space-y-8">
+  const body = (
+      <div className={embedded ? "space-y-8" : "container mx-auto px-4 py-8 space-y-8"}>
+        {!embedded && (
         <div>
           <h1 className="text-3xl font-bold">Dashboard de Avaliações</h1>
           <p className="text-muted-foreground">
             Métricas e análise de satisfação do cliente
           </p>
         </div>
+        )}
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -261,7 +258,8 @@ export default function EvaluationDashboard() {
           </Card>
         </div>
 
-        {/* Agent Rankings */}
+        {/* Agent Rankings (dentro de Avaliações o ranking completo fica na aba "Ranking de agentes") */}
+        {!embedded && (
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Ranking de Agentes</h2>
           <div className="space-y-3">
@@ -311,6 +309,7 @@ export default function EvaluationDashboard() {
             )}
           </div>
         </Card>
+        )}
 
         {/* Recent Evaluations */}
         <Card className="p-6">
@@ -358,6 +357,21 @@ export default function EvaluationDashboard() {
           </div>
         </Card>
       </div>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4">
+          <Button variant="ghost" onClick={voltar}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Voltar
+          </Button>
+        </div>
+      </header>
+      {body}
     </div>
   );
 }

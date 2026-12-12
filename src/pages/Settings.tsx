@@ -7,12 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Save, Edit, Copy, Sparkles, Zap, Globe, Check } from 'lucide-react';
+import { ArrowLeft, Save, Edit, Copy, CreditCard, Sparkles, Zap, Globe, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PaymentSecretsTab } from '@/components/settings/PaymentSecretsTab';
 import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
 import { WelcomeSettingsTab } from '@/components/settings/WelcomeSettingsTab';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -201,7 +200,7 @@ export default function Settings() {
           </p>
         </div>
 
-        <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") || "general"} className="space-y-6">
+        <Tabs defaultValue={(() => { const tab = new URLSearchParams(window.location.search).get("tab"); return tab && tab !== "integrations" ? tab : "general"; })()} className="space-y-6">
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="general">{t('settings.general')}</TabsTrigger>
             <TabsTrigger value="auth">{t('settings.authentication')}</TabsTrigger>
@@ -211,7 +210,6 @@ export default function Settings() {
             </TabsTrigger>
             {isSuperAdmin && <TabsTrigger value="mail">E-mail (SMTP)</TabsTrigger>}
             {isSuperAdmin && <TabsTrigger value="welcome">Boas-vindas</TabsTrigger>}
-            {isSuperAdmin && <TabsTrigger value="integrations">{t('settings.integrations')}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="general" className="space-y-6">
@@ -281,6 +279,19 @@ export default function Settings() {
                     </Button>
                     <Button variant="outline" className="flex-1" onClick={() => navigate('/branding')}>
                       <Sparkles className="mr-2 h-4 w-4" /> Marca branca
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* A antiga aba "Integrações" guardava chaves de gateway que o sistema não lia; as chaves valem em Pagamentos › Gateways */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Gateways de pagamento</CardTitle>
+                    <CardDescription>Chaves de API e segredos de webhook (Asaas, Mercado Pago, Stripe e outros) ficam em Pagamentos › Gateways</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button variant="outline" className="w-full" onClick={() => navigate('/payments')}>
+                      <CreditCard className="mr-2 h-4 w-4" /> Abrir gateways de pagamento
                     </Button>
                   </CardContent>
                 </Card>
@@ -649,11 +660,6 @@ export default function Settings() {
             </TabsContent>
           )}
 
-          {isSuperAdmin && (
-            <TabsContent value="integrations">
-              <PaymentSecretsTab />
-            </TabsContent>
-          )}
         </Tabs>
       </div>
     </div>

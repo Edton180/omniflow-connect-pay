@@ -48,20 +48,17 @@ import SuperAdminChannels from "./pages/SuperAdminChannels";
 import SuperAdminCRM from "./pages/SuperAdminCRM";
 import LandingPageEditor from "./pages/LandingPageEditor";
 import EvaluationRanking from "./pages/EvaluationRanking";
-import EvaluationDashboard from "./pages/EvaluationDashboard";
 import PaymentRequired from "./pages/PaymentRequired";
 import ManualPaymentProof from "./pages/ManualPaymentProof";
 import ManualPaymentProofs from "./pages/ManualPaymentProofs";
 import TransactionHistory from "./pages/TransactionHistory";
 import WebhookDashboard from "./pages/WebhookDashboard";
-import FinancialReports from "./pages/FinancialReports";
 import WebhookConfig from "./pages/WebhookConfig";
 import WhatsAppTemplates from "./pages/WhatsAppTemplates";
 import WhatsAppCosts from "./pages/WhatsAppCosts";
 import WhatsAppFlows from "./pages/WhatsAppFlows";
 import AiAgents from "./pages/AiAgents";
 import N8NIntegration from "./pages/N8NIntegration";
-import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
 import Privacy from "./pages/Privacy";
 import ThemeManagement from "./pages/ThemeManagement";
@@ -70,7 +67,6 @@ import ScheduledMessages from "./pages/ScheduledMessages";
 import ApiTokens from "./pages/ApiTokens";
 import AdvancedAnalytics from "./pages/AdvancedAnalytics";
 import ChatbotSettings from "./pages/ChatbotSettings";
-import ExportReports from "./pages/ExportReports";
 import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
 import SystemUpdate from "./pages/SystemUpdate";
@@ -86,7 +82,6 @@ import SuperAdminSystemHealth from "./pages/SuperAdminSystemHealth";
 import SuperAdminWhatsappBob from "./pages/SuperAdminWhatsappBob";
 import SuperAdminDomains from "./pages/SuperAdminDomains";
 import ServiceOrders from "./pages/ServiceOrders";
-import SalesFunnel from "./pages/SalesFunnel";
 import AppointmentsCalendar from "./pages/AppointmentsCalendar";
 import ProductCatalog from "./pages/ProductCatalog";
 import FiscalReports from "./pages/FiscalReports";
@@ -95,7 +90,6 @@ import SuperAdminProducts from "./pages/SuperAdminProducts";
 import AccountsReceivable from "./pages/AccountsReceivable";
 import SupportHub from "./pages/SupportHub";
 import TypebotIntegration from "./pages/TypebotIntegration";
-import Departments from "./pages/Departments";
 
 // Wrap component in ErrorBoundary
 function Safe({ children }: { children: React.ReactNode }) {
@@ -179,7 +173,8 @@ const App = () => (
             <Route path="/invoices" element={<AuthGuard requireAuth><Invoices /></AuthGuard>} />
             <Route path="/transactions" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TransactionHistory /></AuthGuard>} />
             <Route path="/webhooks" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookDashboard /></AuthGuard>} />
-            <Route path="/financial-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><FinancialReports /></AuthGuard>} />
+            {/* Relatórios Financeiros agora é a aba "Por mês e gateway" de Receita e Faturamento */}
+            <Route path="/financial-reports" element={<Navigate to="/admin/revenue?aba=relatorios" replace />} />
             <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookConfig /></AuthGuard>} />
             <Route path="/branding" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Branding /></AuthGuard>} />
             <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><LandingPageEditor /></AuthGuard>} />
@@ -200,7 +195,8 @@ const App = () => (
             <Route path="/tenant/settings" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><TenantSettings /></AuthGuard>} />
             <Route path="/tenant/invoices" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><Invoices /></AuthGuard>} />
             <Route path="/crm" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
-            <Route path="/evaluation-dashboard" element={<AuthGuard requireAuth><EvaluationDashboard /></AuthGuard>} />
+            {/* Dashboard de Avaliações agora é a aba "Painel" de Avaliações */}
+            <Route path="/evaluation-dashboard" element={<Navigate to="/evaluation-ranking?aba=painel" replace />} />
             <Route path="/internal-chat" element={<AuthGuard requireAuth><InternalChat /></AuthGuard>} />
             <Route path="/broadcast" element={<AuthGuard requireAuth><BroadcastMessages /></AuthGuard>} />
             <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />
@@ -210,14 +206,15 @@ const App = () => (
             <Route path="/whatsapp-flows" element={<AuthGuard requireAuth><WhatsAppFlows /></AuthGuard>} />
             <Route path="/n8n-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><N8NIntegration /></AuthGuard>} />
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />
-            <Route path="/agent-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AgentReports /></AuthGuard>} />
+            {/* Relatórios de Agentes e Exportar Relatórios agora são abas de Análises e relatórios */}
+            <Route path="/agent-reports" element={<Navigate to="/advanced-analytics?aba=agentes" replace />} />
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
             <Route path="/privacidade" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Privacy /></AuthGuard>} />
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
-            <Route path="/export-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ExportReports /></AuthGuard>} />
+            <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
@@ -234,7 +231,8 @@ const App = () => (
             <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
             <Route path="/typebot-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TypebotIntegration /></AuthGuard>} />
-            <Route path="/departments" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Departments /></AuthGuard>} />
+            {/* Departamentos eram o mesmo que Filas: viraram filas (migração 000050) */}
+            <Route path="/departments" element={<Navigate to="/queues" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </ErrorBoundary>

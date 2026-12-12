@@ -302,7 +302,7 @@ export const SuperAdminDashboard = () => {
                   { label: "Gerenciar Faturas", icon: FileText, nav: '/admin/invoices' },
                   { label: "Planos e Pagamentos", icon: CreditCard, nav: '/payments' },
                   { label: "Receita e Faturamento", icon: BarChart3, nav: '/admin/revenue' },
-                  { label: "Relatórios Financeiros", icon: TrendingUp, nav: '/financial-reports' },
+                  { label: "Receita por mês e gateway", icon: TrendingUp, nav: '/admin/revenue?aba=relatorios' },
                 ].map(a => (
                   <Button key={a.label} className="h-10 text-sm justify-start" variant="outline" onClick={() => navigate(a.nav)}>
                     <a.icon className="mr-2 h-4 w-4" /> {a.label}
@@ -367,10 +367,10 @@ export const SuperAdminDashboard = () => {
             <Card>
               <CardContent className="grid gap-2 sm:grid-cols-2 pt-4">
                 {[
-                  { label: "Relatórios de Agentes", icon: Activity, nav: '/agent-reports' },
+                  { label: "Relatórios de Agentes", icon: Activity, nav: '/advanced-analytics?aba=agentes' },
                   { label: "Analytics Avançado", icon: BarChart3, nav: '/advanced-analytics' },
-                  { label: "Avaliações (CSAT)", icon: Star, nav: '/evaluation-dashboard' },
-                  { label: "Exportar Relatórios", icon: FileText, nav: '/export-reports' },
+                  { label: "Avaliações (CSAT)", icon: Star, nav: '/evaluation-ranking?aba=painel' },
+                  { label: "Exportar Relatórios", icon: FileText, nav: '/advanced-analytics?aba=exportar' },
                   { label: "Relatórios Fiscais", icon: FileText, nav: '/fiscal-reports' },
                 ].map(a => (
                   <Button key={a.label} className="h-10 text-sm justify-start" variant="outline" onClick={() => navigate(a.nav)}>

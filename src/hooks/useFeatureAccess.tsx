@@ -35,11 +35,10 @@ export const PATH_FEATURE: Record<string, ModuleKey> = {
   "/broadcast": "broadcast",
   "/scheduled-messages": "broadcast",
   "/chatbot-settings": "chatbot",
-  "/advanced-analytics": "analytics",
+  // "/advanced-analytics" (Relatórios) abre para todos: lá dentro os gráficos de análise respeitam o módulo "analytics".
   "/queues": "queues",
   "/channels": "channels",
   "/evaluation-ranking": "evaluations",
-  "/evaluation-dashboard": "evaluations",
   "/webchat-setup": "webchat",
   "/n8n-integration": "n8n",
   "/webhook-config": "n8n",

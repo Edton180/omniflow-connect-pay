@@ -10,6 +10,7 @@ import { Building2, Plus, Pencil, Trash2, Loader2, Search, Download } from "luci
 import { useNavigate } from "react-router-dom";
 import { TenantDialogWithUser } from "./TenantDialogWithUser";
 import { TenantUsersList } from './TenantUsersList';
+import { TenantFeatureOverrides } from "./TenantFeatureOverrides";
 import { AppLayout } from "@/components/layout/AppLayout";
 import {
   AlertDialog,
@@ -210,10 +211,22 @@ export const TenantManagement = () => {
           </div>
         )}
         {viewingTenant ? (
-          <TenantUsersList 
-            tenantId={viewingTenant.id} 
-            tenantName={viewingTenant.name}
-          />
+          <div className="space-y-6">
+            <TenantUsersList 
+              tenantId={viewingTenant.id} 
+              tenantName={viewingTenant.name}
+            />
+            {/* Módulos liberados só para esta empresa (o menu e as telas respeitam: useFeatureAccess) */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Funcionalidades desta empresa</CardTitle>
+                <CardDescription>Liga ou desliga módulos só para {viewingTenant.name}, por cima do que o plano inclui.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <TenantFeatureOverrides tenantId={viewingTenant.id} />
+              </CardContent>
+            </Card>
+          </div>
         ) : loading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />

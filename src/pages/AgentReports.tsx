@@ -27,7 +27,11 @@ const COLORS = ['hsl(var(--primary))', 'hsl(var(--secondary))', '#10b981', '#f59
 
 type PeriodFilter = "7days" | "30days" | "90days" | "all";
 
-export default function AgentReports() {
+/**
+ * Desempenho de cada atendente (satisfação, tempos, tickets). Fica na aba "Agentes" de Relatórios
+ * (/advanced-analytics?aba=agentes); o endereço antigo /agent-reports leva para lá.
+ */
+export default function AgentReports({ embedded = false }: { embedded?: boolean }) {
   const [period, setPeriod] = useState<PeriodFilter>("30days");
   const { profile, isSuperAdmin, effectiveTenantId } = useAuth();
 
@@ -111,12 +115,15 @@ export default function AgentReports() {
     ? agentPerformance.reduce((sum: number, a: any) => sum + (a.avg_satisfaction || 0), 0) / agentPerformance.length 
     : 0;
 
-  return (
-    <AppLayout>
-      <div className="container mx-auto p-6 space-y-6">
+  const content = (
+      <div className={embedded ? "space-y-6" : "container mx-auto p-6 space-y-6"}>
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
+            {embedded ? (
+              <p className="text-muted-foreground">Desempenho individual dos agentes e métricas de atendimento</p>
+            ) : (
+            <>
             <h1 className="text-3xl font-bold flex items-center gap-2">
               <BarChart3 className="h-8 w-8 text-primary" />
               Relatórios de Agentes
@@ -124,6 +131,8 @@ export default function AgentReports() {
             <p className="text-muted-foreground mt-1">
               Desempenho individual dos agentes e métricas de atendimento
             </p>
+            </>
+            )}
           </div>
           
           <div className="flex items-center gap-3">
@@ -375,6 +384,7 @@ export default function AgentReports() {
           )}
         </div>
       </div>
-    </AppLayout>
   );
+
+  return embedded ? content : <AppLayout>{content}</AppLayout>;
 }

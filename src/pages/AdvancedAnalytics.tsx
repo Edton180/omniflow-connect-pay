@@ -5,6 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
+import { useSearchParams } from "react-router-dom";
+import { ReportExporter } from "@/components/reports/ReportExporter";
+import AgentReports from "./AgentReports";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, AreaChart, Area } from "recharts";
 import { Clock, Star, Users, TrendingUp, MessageSquare, CheckCircle, Timer, Zap, BarChart3, Inbox } from "lucide-react";
 import { format, subDays, startOfDay, endOfDay } from "date-fns";
@@ -45,7 +49,21 @@ function EmptyChart({ message }: { message: string }) {
 }
 
 export default function AdvancedAnalytics() {
-  const { roles, effectiveTenantId } = useAuth();
+  const { roles, profile, effectiveTenantId, isSuperAdmin } = useAuth();
+  // Os gráficos de análise dependem do módulo "Analytics" do plano; agentes e exportação valem para todos.
+  const { hasFeature } = useFeatureAccess();
+  const analytics = isSuperAdmin || hasFeature("analytics");
+  // Relatórios: análises, desempenho dos agentes (antigo "Relatórios de Agentes") e exportação
+  // (antigo "Exportar Relatórios") numa só tela. ?aba=agentes ou ?aba=exportar abre a aba direto.
+  const [params, setParams] = useSearchParams();
+  const abaParam = params.get("aba");
+  const abaPedida = abaParam === "agentes" ? "agents" : abaParam === "exportar" ? "export" : abaParam === "canais" ? "channels" : abaParam === "horarios" ? "hours" : "volume";
+  const aba = !analytics && !["agents", "export"].includes(abaPedida) ? "agents" : abaPedida;
+  const setAba = (v: string) => {
+    const nome: Record<string, string> = { agents: "agentes", export: "exportar", channels: "canais", hours: "horarios" };
+    setParams(nome[v] ? { aba: nome[v] } : {}, { replace: true });
+  };
+  const exportTenantId = effectiveTenantId || roles.find((r) => r.tenant_id)?.tenant_id;
   const [dateRange, setDateRange] = useState("7");
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -233,7 +251,7 @@ export default function AdvancedAnalytics() {
       <div className="space-y-6 p-4 md:p-6">
         <div className="page-head flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold">Analytics Avançado</h1>
+            <h1 className="text-3xl font-bold">Relatórios</h1>
             <p className="text-muted-foreground">Métricas detalhadas de atendimento</p>
           </div>
           <Select value={dateRange} onValueChange={setDateRange}>
@@ -253,6 +271,7 @@ export default function AdvancedAnalytics() {
         </div>
 
         {/* KPIs */}
+        {analytics && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-6">
@@ -310,14 +329,24 @@ export default function AdvancedAnalytics() {
             </CardContent>
           </Card>
         </div>
+        )}
 
-        <Tabs defaultValue="volume" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="volume">Volume</TabsTrigger>
-            <TabsTrigger value="channels">Canais</TabsTrigger>
+        <Tabs value={aba} onValueChange={setAba} className="space-y-4">
+          <TabsList className="flex h-auto flex-wrap">
+            {analytics && <TabsTrigger value="volume">Volume</TabsTrigger>}
+            {analytics && <TabsTrigger value="channels">Canais</TabsTrigger>}
             <TabsTrigger value="agents">Agentes</TabsTrigger>
-            <TabsTrigger value="hours">Horários</TabsTrigger>
+            {analytics && <TabsTrigger value="hours">Horários</TabsTrigger>}
+            <TabsTrigger value="export">Exportar</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="export">
+            {exportTenantId ? (
+              <ReportExporter tenantId={exportTenantId} tenantName={profile?.full_name || "Empresa"} />
+            ) : (
+              <Card><CardContent className="p-6 text-muted-foreground">Escolha uma empresa para exportar os relatórios.</CardContent></Card>
+            )}
+          </TabsContent>
 
           <TabsContent value="volume">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -457,7 +486,8 @@ export default function AdvancedAnalytics() {
             </div>
           </TabsContent>
 
-          <TabsContent value="agents">
+          <TabsContent value="agents" className="space-y-6">
+            {analytics && (
             <Card>
               <CardHeader>
                 <CardTitle>Performance por Agente</CardTitle>
@@ -494,6 +524,9 @@ export default function AdvancedAnalytics() {
                 </div>
               </CardContent>
             </Card>
+            )}
+            {/* Detalhe por atendente: satisfação, tempos e tickets (antigo Relatórios de Agentes) */}
+            <AgentReports embedded />
           </TabsContent>
 
           <TabsContent value="hours">

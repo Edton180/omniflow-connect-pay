@@ -16,7 +16,12 @@ import {
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-export default function FinancialReports() {
+/**
+ * Receita por mês e por gateway, com período e exportação em CSV.
+ * Fica dentro de Receita e Faturamento (/admin/revenue, aba "Por mês e gateway");
+ * o endereço antigo /financial-reports leva para lá.
+ */
+export default function FinancialReports({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(true);
@@ -143,10 +148,12 @@ export default function FinancialReports() {
 
   const COLORS = ["#8B5CF6", "#3B82F6", "#10B981", "#F59E0B", "#EF4444"];
 
-  return (
-    <AppLayout>
-    <div className="container mx-auto p-6 space-y-6">
+  const content = (
+    <div className={embedded ? "space-y-6" : "container mx-auto p-6 space-y-6"}>
       <div className="page-head flex flex-wrap items-center justify-between gap-3">
+        {embedded ? (
+          <p className="text-muted-foreground">Receita por mês e por gateway no período escolhido.</p>
+        ) : (
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={voltar} aria-label="Voltar">
             <ArrowLeft className="h-5 w-5" />
@@ -158,6 +165,7 @@ export default function FinancialReports() {
           </p>
           </div>
         </div>
+        )}
         <div className="flex gap-2">
           <Select value={period} onValueChange={setPeriod}>
             <SelectTrigger className="w-40">
@@ -340,6 +348,7 @@ export default function FinancialReports() {
         </Card>
       </div>
     </div>
-    </AppLayout>
   );
+
+  return embedded ? content : <AppLayout>{content}</AppLayout>;
 }

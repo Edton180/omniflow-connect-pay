@@ -6,6 +6,9 @@ import { Star, TrendingUp, Award, BarChart3 } from 'lucide-react';
 import { db } from "@/lib/db";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/hooks/useAuth';
+import { useSearchParams } from 'react-router-dom';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import EvaluationDashboard from './EvaluationDashboard';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 interface AgentStats {
@@ -21,8 +24,14 @@ interface AgentStats {
   score_5: number;
 }
 
+/**
+ * Avaliações: ranking dos atendentes e, na aba "Painel", o antigo Dashboard de Avaliações
+ * (notas por dia e avaliações recentes). ?aba=painel abre direto o painel.
+ */
 export default function EvaluationRanking() {
   const { roles } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const aba = params.get('aba') === 'painel' ? 'painel' : 'ranking';
   const [loading, setLoading] = useState(true);
   const [rankings, setRankings] = useState<AgentStats[]>([]);
   const [unassignedCount, setUnassignedCount] = useState(0);
@@ -180,10 +189,22 @@ export default function EvaluationRanking() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
             <Award className="h-8 w-8" />
-            Ranking de Avaliações
+            Avaliações
           </h1>
           <p className="text-muted-foreground">Desempenho dos atendentes baseado em avaliações dos clientes</p>
         </div>
+
+        <Tabs value={aba} onValueChange={(v) => setParams(v === 'painel' ? { aba: 'painel' } : {}, { replace: true })} className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="ranking">Ranking de agentes</TabsTrigger>
+          <TabsTrigger value="painel">Painel</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="painel">
+          <EvaluationDashboard embedded />
+        </TabsContent>
+
+        <TabsContent value="ranking" className="space-y-6">
 
         {unassignedCount > 0 && (
           <Card className="bg-yellow-50 dark:bg-yellow-950 border-yellow-200 dark:border-yellow-800">
@@ -388,6 +409,8 @@ export default function EvaluationRanking() {
             </Card>
           ))}
         </div>
+        </TabsContent>
+        </Tabs>
       </div>
     </AppLayout>
   );

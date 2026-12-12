@@ -23,7 +23,9 @@ import {
 
 import omniflowLogo from "@/assets/omniflow-logo.png";
 const Dashboard = () => {
-  const { user, loading, isSuperAdmin, session, effectiveTenantId } = useAuth();
+  const { user, loading, isSuperAdmin, session, effectiveTenantId, roles } = useAuth();
+  // /settings não existe: o admin da empresa vai para Configurações da Empresa e o atendente para o perfil
+  const settingsPath = roles?.some((r: any) => r.role === 'tenant_admin') ? '/tenant/settings' : '/profile';
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [refreshing, setRefreshing] = useState(false);
@@ -142,7 +144,7 @@ const Dashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/evaluation-dashboard')}>
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/evaluation-ranking?aba=painel')}>
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -283,7 +285,7 @@ const Dashboard = () => {
                 <Bot className="h-5 w-5 text-purple-500" />
                 <span className="text-xs">Chatbot IA</span>
               </Button>
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1.5" onClick={() => navigate('/settings')}>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1.5" onClick={() => navigate(settingsPath)}>
                 <Settings className="h-5 w-5 text-muted-foreground" />
                 <span className="text-xs">Configurações</span>
               </Button>

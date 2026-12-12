@@ -92,13 +92,13 @@ export function CommandPalette() {
         <CommandSeparator />
 
         <CommandGroup heading="Relatórios">
-          <CommandItem onSelect={() => runCommand(() => navigate("/agent-reports"))}>
+          <CommandItem onSelect={() => runCommand(() => navigate("/advanced-analytics?aba=agentes"))}>
             <BarChart3 className="mr-2 h-4 w-4" />
             <span>Relatórios de Agentes</span>
           </CommandItem>
           {/* Relatórios Financeiros apenas para Super Admin */}
           {isSuperAdmin && (
-            <CommandItem onSelect={() => runCommand(() => navigate("/financial-reports"))}>
+            <CommandItem onSelect={() => runCommand(() => navigate("/admin/revenue?aba=relatorios"))}>
               <FileText className="mr-2 h-4 w-4" />
               <span>Relatórios Financeiros</span>
             </CommandItem>

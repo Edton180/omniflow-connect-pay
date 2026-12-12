@@ -27,8 +27,6 @@ class FunctionsController extends Controller
         'create-user' => Functions\CreateUser::class,
         'create-tenant' => Functions\CreateTenant::class,
         'list-support-admins' => Functions\ListSupportAdmins::class,
-        'get-system-secrets' => Functions\GetSystemSecrets::class,
-        'save-system-secrets' => Functions\SaveSystemSecrets::class,
         'system-health' => Functions\SystemHealth::class,
         'server-info' => Functions\ServerInfo::class,
         'system-domain' => Functions\SystemDomain::class,

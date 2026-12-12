@@ -21,12 +21,12 @@ seletor do topo das telas.
   [Modelos do WhatsApp](#modelos-do-whatsapp) · [Custos do WhatsApp oficial](#custos-do-whatsapp-oficial) ·
   [WhatsApp Flows](#whatsapp-flows) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
   [Central de suporte](#central-de-suporte)
-- **Empresa:** [Configurações da empresa](#configurações-da-empresa) · [Departamentos](#departamentos) ·
+- **Empresa:** [Configurações da empresa](#configurações-da-empresa) ·
   [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Central de ajuda](#central-de-ajuda)
 - **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
   [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
-- **Relatórios:** [Relatórios de agentes](#relatórios-de-agentes) · [Analytics](#analytics) ·
-  [Exportar relatórios](#exportar-relatórios) · [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
+- **Relatórios:** [Análises e relatórios](#análises-e-relatórios) ·
+  [Relatórios financeiros e fiscais](#relatórios-financeiros-e-fiscais)
 - **Administração do sistema:** [Empresas, usuários e visões gerais](#empresas-usuários-e-visões-gerais) ·
   [Pagamentos e faturas](#pagamentos-e-faturas) · [Marca branca, página inicial e temas](#marca-branca-página-inicial-e-temas) ·
   [Evolution Go](#evolution-go) · [API WhatsApp BOB](#api-whatsapp-bob) ·
@@ -130,6 +130,8 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
 
 ### Filas
 
+<a id="departamentos"></a>
+
 ![Filas](../screenshots/barra-lateral/filas.png)
 
 **Para que serve:** separar os atendimentos por assunto (Vendas, Suporte, Financeiro).
@@ -137,6 +139,8 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
 - Cada fila tem cor, tempo de resposta esperado (SLA), mensagem de boas-vindas e atendentes.
 - Os tickets novos de um canal entram na fila ligada a ele e são distribuídos entre os atendentes da
   fila, um de cada vez.
+- A fila também é o "setor" ou "departamento" da empresa: a antiga tela Departamentos fazia a mesma coisa e
+  foi juntada aqui (os departamentos que existiam viraram filas, com a mesma equipe).
 
 **Quem vê:** administrador da empresa e supervisores.
 
@@ -459,6 +463,9 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 
 **Para que serve:** a nota que o cliente dá ao fim do atendimento (CSAT) e o ranking dos atendentes.
 
+- **Ranking de agentes:** média, distribuição das notas e top 5.
+- **Painel:** notas por dia e as avaliações recentes com o comentário do cliente (era o "Dashboard de Avaliações").
+
 ### Central de suporte
 
 ![Central de suporte](../screenshots/barra-lateral/central-de-suporte.png)
@@ -492,16 +499,11 @@ pública. Menu **Administração › Central de ajuda** (administrador da empres
 
 ![Configurações da empresa](../screenshots/empresa/configuracoes-da-empresa.png)
 
-**Para que serve:** dados da empresa, logotipo e cores, assinatura do atendente nas mensagens,
-horário de atendimento e módulos ativos.
+**Para que serve:** dados da empresa, assinatura do atendente nas mensagens, usuários, avaliações,
+fiscal e pagamentos do PDV. Logotipo, cores e domínio ficam em **Marca Branca** (o botão leva até lá) e
+as faturas no menu **Faturas**.
 
 **Quem vê:** administrador da empresa.
-
-### Departamentos
-
-![Departamentos](../screenshots/empresa/departamentos.png)
-
-**Para que serve:** organizar a equipe em departamentos com supervisor.
 
 ### Faturas da empresa
 
@@ -629,23 +631,19 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 
 ## Relatórios
 
-### Relatórios de agentes
+### Análises e relatórios
 
-![Relatórios de agentes](../screenshots/barra-lateral/relatorios-de-agentes.png)
+<a id="analytics"></a><a id="relatórios-de-agentes"></a><a id="exportar-relatórios"></a>
 
-**Para que serve:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente.
+![Análises e relatórios](../screenshots/barra-lateral/analytics-avancado.png)
 
-### Analytics
+**Para que serve:** uma tela só, com abas, para o que antes ficava em três itens do menu.
 
-![Analytics](../screenshots/barra-lateral/analytics-avancado.png)
-
-**Para que serve:** volume por canal, fila, hora e dia, tempo de resposta e evolução no período.
-
-### Exportar relatórios
-
-![Exportar relatórios](../screenshots/barra-lateral/exportar-relatorios.png)
-
-**Para que serve:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel.
+- **Volume, Canais e Horários:** volume por canal, fila, hora e dia, tempo de resposta e evolução no
+  período (dependem do módulo Analytics do plano).
+- **Agentes:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente
+  (era "Relatórios de agentes").
+- **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
 
 ### Relatórios financeiros e fiscais
 
@@ -667,7 +665,9 @@ Itens do super admin.
 | ![Todos os canais](../screenshots/barra-lateral/todos-canais.png) | ![Todos os tickets](../screenshots/barra-lateral/todos-tickets.png) |
 | ![Todos os leads](../screenshots/barra-lateral/todos-leads-crm.png) | ![Todas as ordens de serviço](../screenshots/barra-lateral/todas-ordens-de-servico.png) |
 
-- **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio.
+- **Empresas:** criar, editar, plano, vencimento, limite de usuários, módulos e bloqueio. Ao abrir uma
+  empresa aparecem os usuários dela e **Funcionalidades desta empresa**, para ligar ou desligar módulos só
+  para ela, por cima do plano.
 - **Boas-vindas:** ao criar a empresa, o administrador dela recebe as credenciais de acesso por WhatsApp (pelo
   número do super admin, pela API WhatsApp BOB) e por e-mail. Os textos, o canal que envia e o liga/desliga ficam
   em Configurações › Boas-vindas; as marcas `{nome}`, `{empresa}`, `{email}`, `{senha}`, `{link}`, `{vencimento}` e
@@ -687,6 +687,8 @@ Itens do super admin.
   Cryptomus ou manual) com as chaves criptografadas no banco.
 - **Faturas e comprovantes:** cobranças das empresas; o comprovante do pagamento manual é aprovado
   aqui e a assinatura renova sozinha.
+- **Receita e Faturamento:** totais, últimos 7 dias, **receita por mês e por gateway** (com período e
+  exportação em CSV, era "Relatórios Financeiros") e pagamentos recentes.
 
 ### Configurações do sistema
 
@@ -698,6 +700,8 @@ Itens do super admin.
 - **E-mail (SMTP):** servidor de e-mail usado no "Esqueceu a senha?", nos avisos de cobrança e nos
   convites. Escolha o provedor (Gmail, Outlook, Hostinger, Zoho, SendGrid, Amazon SES, Brevo, cPanel),
   preencha usuário e senha, salve e use **Enviar teste**. A senha fica criptografada.
+- As chaves dos gateways de pagamento ficam em **Pagamentos › Gateways** (a antiga aba "Integrações"
+  daqui guardava chaves que o sistema não usava e foi retirada).
 - Tudo é gravado no servidor e vale para todas as empresas.
 
 ### Marca branca, página inicial e temas

@@ -105,7 +105,7 @@ const SystemReset = () => {
               </Button>
             </>
           )}
-          <Button variant="ghost" className="w-full" onClick={() => navigate("/super-admin")}>
+          <Button variant="ghost" className="w-full" onClick={() => navigate("/admin/settings")}>
             <ArrowLeft className="h-4 w-4 mr-2" /> Voltar
           </Button>
         </CardContent>

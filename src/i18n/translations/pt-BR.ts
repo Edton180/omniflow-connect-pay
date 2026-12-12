@@ -312,7 +312,7 @@ export const ptBR = {
     invoices: 'Faturas',
     n8nIntegration: 'Integração N8N',
     agentReports: 'Relatórios de Agentes',
-    analytics: 'Analytics Avançado',
+    analytics: 'Análises e relatórios',
     chatbot: 'Chatbot com IA',
     exportReports: 'Exportar Relatórios',
     transactions: 'Transações',
