@@ -204,7 +204,7 @@ export const UserManagement = () => {
       db.from("user_queues").select("queue_id, role, can_takeover_ai").eq("user_id", user.id),
     ]);
 
-    const queueIds = [...new Set((members || []).map((q: any) => q.queue_id))];
+    const queueIds: string[] = [...new Set<string>((members || []).map((q: any) => String(q.queue_id)))];
     const firstQueue = userQueues?.[0];
     
     setFormData({
