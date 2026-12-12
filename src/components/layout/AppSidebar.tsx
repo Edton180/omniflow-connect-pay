@@ -1,8 +1,8 @@
 import { 
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  LogOut, Zap, ChevronLeft, TrendingUp, Building2, Activity, Shield, ShieldCheck,
-  Keyboard, Link2, Bot, Send, FileCode, Webhook, Download, Receipt,
+  LogOut, Zap, ChevronLeft, TrendingUp, Building2, Shield, ShieldCheck,
+  Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Building, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -85,9 +85,7 @@ const adminSections = [
     label: "Relatórios",
     items: [
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
-      { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["tenant_admin"] },
       { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
-      { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["tenant_admin"] },
       { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
@@ -144,9 +142,7 @@ const superAdminSections = [
       { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: ["super_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
       { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["super_admin"] },
-      { titleKey: "navigation.agentReports", href: "/agent-reports", icon: Activity, roles: ["super_admin"] },
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
-      { titleKey: "navigation.exportReports", href: "/export-reports", icon: Download, roles: ["super_admin"] },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
       { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin", "tenant_admin"] },
       { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },

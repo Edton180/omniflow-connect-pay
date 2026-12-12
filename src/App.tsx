@@ -59,7 +59,6 @@ import WhatsAppCosts from "./pages/WhatsAppCosts";
 import WhatsAppFlows from "./pages/WhatsAppFlows";
 import AiAgents from "./pages/AiAgents";
 import N8NIntegration from "./pages/N8NIntegration";
-import AgentReports from "./pages/AgentReports";
 import AuditLogs from "./pages/AuditLogs";
 import Privacy from "./pages/Privacy";
 import ThemeManagement from "./pages/ThemeManagement";
@@ -68,7 +67,6 @@ import ScheduledMessages from "./pages/ScheduledMessages";
 import ApiTokens from "./pages/ApiTokens";
 import AdvancedAnalytics from "./pages/AdvancedAnalytics";
 import ChatbotSettings from "./pages/ChatbotSettings";
-import ExportReports from "./pages/ExportReports";
 import WebChatSetup from "./pages/WebChatSetup";
 import SuperAdminBackup from "./pages/SuperAdminBackup";
 import SystemUpdate from "./pages/SystemUpdate";
@@ -209,14 +207,15 @@ const App = () => (
             <Route path="/whatsapp-flows" element={<AuthGuard requireAuth><WhatsAppFlows /></AuthGuard>} />
             <Route path="/n8n-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><N8NIntegration /></AuthGuard>} />
             <Route path="/profile" element={<AuthGuard requireAuth><Profile /></AuthGuard>} />
-            <Route path="/agent-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AgentReports /></AuthGuard>} />
+            {/* Relatórios de Agentes e Exportar Relatórios agora são abas de Análises e relatórios */}
+            <Route path="/agent-reports" element={<Navigate to="/advanced-analytics?aba=agentes" replace />} />
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
             <Route path="/privacidade" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Privacy /></AuthGuard>} />
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
-            <Route path="/export-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ExportReports /></AuthGuard>} />
+            <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />

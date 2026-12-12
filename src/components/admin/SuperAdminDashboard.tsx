@@ -367,10 +367,10 @@ export const SuperAdminDashboard = () => {
             <Card>
               <CardContent className="grid gap-2 sm:grid-cols-2 pt-4">
                 {[
-                  { label: "Relatórios de Agentes", icon: Activity, nav: '/agent-reports' },
+                  { label: "Relatórios de Agentes", icon: Activity, nav: '/advanced-analytics?aba=agentes' },
                   { label: "Analytics Avançado", icon: BarChart3, nav: '/advanced-analytics' },
                   { label: "Avaliações (CSAT)", icon: Star, nav: '/evaluation-ranking?aba=painel' },
-                  { label: "Exportar Relatórios", icon: FileText, nav: '/export-reports' },
+                  { label: "Exportar Relatórios", icon: FileText, nav: '/advanced-analytics?aba=exportar' },
                   { label: "Relatórios Fiscais", icon: FileText, nav: '/fiscal-reports' },
                 ].map(a => (
                   <Button key={a.label} className="h-10 text-sm justify-start" variant="outline" onClick={() => navigate(a.nav)}>
