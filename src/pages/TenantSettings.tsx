@@ -2,22 +2,22 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, Bot, ArrowRight } from 'lucide-react';
+import { Loader2, Save, Bot, ArrowRight, Palette } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { InvoicesContent } from '@/components/invoices/InvoicesContent';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { EvaluationSettingsTab } from '@/components/settings/EvaluationSettingsTab';
 import { FiscalConfigTab } from '@/components/settings/FiscalConfigTab';
 import { TenantPaymentConnections } from '@/components/settings/TenantPaymentConnections';
 import { Switch } from '@/components/ui/switch';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 
-const ALLOWED_TABS = ['company', 'users', 'evaluations', 'invoices', 'fiscal', 'payments'] as const;
+// Faturas ficam só no menu Faturas (/tenant/invoices); ?tab=invoices leva para lá.
+const ALLOWED_TABS = ['company', 'users', 'evaluations', 'fiscal', 'payments'] as const;
 type TenantSettingsTab = (typeof ALLOWED_TABS)[number];
 
 const isValidTab = (tab: string | null): tab is TenantSettingsTab => {
@@ -108,15 +108,10 @@ export default function TenantSettings() {
 
     setSaving(true);
     try {
-      const oldDomain = tenant.custom_domain;
-      
       const { error } = await db
         .from('tenants')
         .update({
           name: formData.name,
-          logo_url: formData.logo_url || null,
-          primary_color: formData.primary_color,
-          secondary_color: formData.secondary_color,
           cnpj_cpf: formData.cnpj_cpf || null,
           address: formData.address || null,
           city: formData.city || null,
@@ -129,24 +124,6 @@ export default function TenantSettings() {
 
       if (error) throw error;
 
-      // Se o domínio foi alterado, atualizar webhook do Telegram
-      const newDomain = formData.logo_url || tenant.custom_domain;
-      if (oldDomain !== newDomain && newDomain) {
-        try {
-          // Atualizar webhook do Telegram via edge function
-          await db.functions.invoke('telegram-webhook', {
-            body: {
-              action: 'update_webhook',
-              domain: newDomain,
-              tenant_id: tenant.id
-            }
-          });
-        } catch (webhookError) {
-          console.error('Error updating webhook:', webhookError);
-          // Não bloqueia o salvamento se webhook falhar
-        }
-      }
-
       toast.success('Configurações atualizadas com sucesso!');
       fetchTenant();
     } catch (error: any) {
@@ -155,6 +132,10 @@ export default function TenantSettings() {
       setSaving(false);
     }
   };
+
+  if (searchParams.get('tab') === 'invoices') {
+    return <Navigate to="/tenant/invoices" replace />;
+  }
 
   if (loading) {
     return (
@@ -190,7 +171,6 @@ export default function TenantSettings() {
             <TabsTrigger value="company">Empresa</TabsTrigger>
             <TabsTrigger value="users">Usuários</TabsTrigger>
             <TabsTrigger value="evaluations">Avaliações</TabsTrigger>
-            <TabsTrigger value="invoices">Faturas</TabsTrigger>
             <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
             <TabsTrigger value="payments">Pagamentos PDV</TabsTrigger>
           </TabsList>
@@ -224,16 +204,6 @@ export default function TenantSettings() {
                         required
                       />
                     </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="logo_url">URL do Logo</Label>
-                    <Input
-                      id="logo_url"
-                      value={formData.logo_url}
-                      onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
-                      placeholder="https://exemplo.com/logo.png"
-                    />
                   </div>
 
                   <div className="space-y-2">
@@ -282,50 +252,18 @@ export default function TenantSettings() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="primary_color">Cor Primária</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="primary_color"
-                          type="color"
-                          value={formData.primary_color}
-                          onChange={(e) =>
-                            setFormData({ ...formData, primary_color: e.target.value })
-                          }
-                          className="w-20"
-                        />
-                        <Input
-                          value={formData.primary_color}
-                          onChange={(e) =>
-                            setFormData({ ...formData, primary_color: e.target.value })
-                          }
-                          placeholder="#8B5CF6"
-                        />
+                  {/* Logo e cores ficam só em Marca Branca (lá tem envio de imagem, tela de login, fonte e domínio) */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+                    <div className="flex items-center gap-3">
+                      <Palette className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Logo, cores e domínio</p>
+                        <p className="text-sm text-muted-foreground">Ficam em Marca Branca, com a tela de login, a fonte e o favicon.</p>
                       </div>
                     </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="secondary_color">Cor Secundária</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="secondary_color"
-                          type="color"
-                          value={formData.secondary_color}
-                          onChange={(e) =>
-                            setFormData({ ...formData, secondary_color: e.target.value })
-                          }
-                          className="w-20"
-                        />
-                        <Input
-                          value={formData.secondary_color}
-                          onChange={(e) =>
-                            setFormData({ ...formData, secondary_color: e.target.value })
-                          }
-                          placeholder="#3B82F6"
-                        />
-                      </div>
-                    </div>
+                    <Button type="button" variant="outline" asChild>
+                      <Link to="/branding">Abrir Marca Branca <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                    </Button>
                   </div>
 
                   <div className="border-t pt-6">
@@ -397,10 +335,6 @@ export default function TenantSettings() {
 
           <TabsContent value="evaluations">
             {tenant && <EvaluationSettingsTab tenantId={tenant.id} />}
-          </TabsContent>
-
-          <TabsContent value="invoices">
-            <InvoicesContent />
           </TabsContent>
 
           <TabsContent value="fiscal">

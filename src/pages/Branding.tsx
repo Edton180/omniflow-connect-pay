@@ -252,6 +252,10 @@ export default function Branding() {
         custom_css: formData.custom_css ? { css: formData.custom_css } : null,
       } as any).eq("id", tenant.id);
       if (error) throw error;
+      // Domínio novo: recadastra o webhook dos bots do Telegram da empresa (antes ficava em Configurações da Empresa)
+      if ((formData.custom_domain || null) !== (tenant.custom_domain || null) && formData.custom_domain) {
+        db.functions.invoke("telegram-webhook", { body: { action: "update_webhook", tenant_id: tenant.id } }).catch(() => undefined);
+      }
       toast({ title: "Sucesso", description: "Configurações salvas com sucesso!" });
       await loadTenantData();
     } catch (error: any) {
