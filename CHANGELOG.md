@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.32.0] - 2026-12-12
+
+### Adicionado
+- **Lotes múltiplos por produto**, com número, fabricação, validade e saldo. Entram pela entrada de nota (lidos
+  do grupo de rastreabilidade do XML) ou pelo ajuste de estoque; a venda baixa do **lote que vence primeiro** e a
+  devolução/cancelamento devolve aos mesmos lotes. Repor e validade passa a listar cada lote que vence.
+- **Kit**: produto formado por outros, que na venda baixa os componentes, com custo e "dá para montar".
+- **Variações** (tamanho, cor e outras, até 3 características e 100 combinações): cada combinação vira um produto
+  com SKU, código de barras, preço e estoque próprios; o principal não é vendido.
+- **Reservas de estoque** para um cliente até uma data, com o disponível descontado, vencimento automático e
+  botão no PDV para trazer as reservas do cliente para a venda.
+- **Devolução de compra** ao fornecedor, numerada, limitada ao que entrou pela nota, com espelho impresso para a
+  NF-e de devolução (finalidade 4, CFOP 5.202/6.202, chave referenciada).
+
 ## [12.31.0] - 2026-12-11
 
 ### Adicionado
