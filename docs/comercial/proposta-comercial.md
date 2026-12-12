@@ -1,0 +1,110 @@
+# OmniFlow · Proposta comercial
+
+![Capa da proposta](capa.png)
+
+**Atendimento, vendas e PDV num só lugar.** WhatsApp, Instagram, Telegram, Facebook, e-mail e o chat do site
+numa única caixa de entrada, com IA, CRM, PDV com nota fiscal e cobrança automática.
+
+> Versão para enviar ao cliente: **[proposta-comercial.pdf](proposta-comercial.pdf)** (14 slides). A versão
+> editável é o [proposta-comercial.html](proposta-comercial.html); depois de mudar, gere o PDF de novo com
+> `node docs/ferramentas/gerar-proposta.cjs`. As capturas são do banco de demonstração (dados fictícios).
+
+## Por que o OmniFlow
+
+Mensagens espalhadas em vários celulares, vendas anotadas em papel e cobrança feita na mão fazem a empresa
+perder cliente e dinheiro. O OmniFlow junta tudo numa tela, com histórico, responsáveis e números.
+
+| 8 canais de atendimento | 8 provedores de IA | 27 idiomas | 10 meios de pagamento |
+|---|---|---|---|
+
+- **Ninguém fica sem resposta:** todas as conversas entram numa caixa só, são distribuídas por fila e cada uma
+  tem um responsável. A IA responde fora do horário.
+- **Atendimento que vira venda:** do chat para o CRM, do CRM para o PDV, com o mesmo cliente e o mesmo histórico.
+- **Gestão com números:** tempo de resposta, satisfação do cliente, ranking da equipe, faturamento e caixa do dia.
+
+## Atendimento omnicanal
+
+WhatsApp (Evolution Go, API WhatsApp BOB, API oficial da Meta, Z-API, Twilio), Instagram, Facebook, Telegram,
+e-mail e chat do site. Filas por setor, distribuição automática, transferência, notas internas, respostas
+rápidas, etiquetas, quadro Kanban e chamadas de voz e vídeo do WhatsApp pelo navegador.
+
+| Conversa com a ficha do cliente | Quadro Kanban |
+|---|---|
+| ![Conversa](../screenshots/06-conversa.png) | ![Kanban](../screenshots/07-kanban.png) |
+
+## Marketing no WhatsApp
+
+Disparos em massa enviados pelo servidor (com pausa, retomada e histórico), mensagens agendadas, modelos
+aprovados da Meta, WhatsApp Flows e controle dos custos do WhatsApp oficial.
+
+![Disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)
+
+## Inteligência artificial
+
+Agentes de IA que respondem pela base de conhecimento da empresa e passam a conversa para a equipe quando
+preciso. OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere e Groq, com reserva automática.
+
+![Agentes de IA](../screenshots/barra-lateral/agentes-de-ia.png)
+
+## Vendas e CRM
+
+| CRM | Funil de vendas |
+|---|---|
+| ![CRM](../screenshots/barra-lateral/crm-kanban.png) | ![Funil](../screenshots/08-funil-de-vendas.png) |
+
+Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedidos de compra e etiquetas.
+
+## PDV e nota fiscal
+
+Caixa com sangria, suprimento e fechamento por forma de pagamento; pagamento dividido, troca e devolução;
+maquininha integrada com conciliação das taxas; NFC-e, NF-e e NFS-e com contingência e cálculo da reforma
+tributária (CBS e IBS).
+
+| Tela de venda | Finalizar venda |
+|---|---|
+| ![Tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png) | ![Finalizar](../screenshots/barra-lateral/pdv-finalizar-venda.png) |
+
+## Gestão
+
+| Painel | Análises e relatórios |
+|---|---|
+| ![Painel](../screenshots/barra-lateral/dashboard.png) | ![Análises](../screenshots/barra-lateral/analises-e-relatorios.png) |
+
+## Para quem revende
+
+Várias empresas no mesmo servidor, marca branca (nome, logo, cores, login, e-mails e domínio), planos e
+módulos por empresa, teste grátis e cobrança automática por Pix, boleto ou cartão.
+
+![Marca branca](../screenshots/barra-lateral/marca-branca.png)
+
+## Segurança e mobilidade
+
+LGPD e GDPR (pedidos dos titulares, consentimento, anonimização), perfis de acesso, auditoria, chaves
+criptografadas, HTTPS automático e backup diário. Funciona no celular, tablet e computador, com tema escuro.
+
+<img src="../screenshots/13-celular.png" alt="Celular" width="260"> <img src="../screenshots/12-tema-escuro.png" alt="Tema escuro" width="520">
+
+## Planos
+
+| | Essencial | Profissional | Completo | Revenda |
+|---|---|---|---|---|
+| **Preço de referência** | R$ 149/mês | R$ 299/mês | R$ 499/mês | Sob consulta |
+| Usuários | até 3 | até 10 | até 25 | empresas ilimitadas |
+| Canais | 1 WhatsApp + chat do site | até 5 | ilimitados | ilimitados |
+| Atendimentos, contatos, filas, avaliações | ✓ | ✓ | ✓ | ✓ |
+| Chatbot e agentes de IA | | ✓ | ✓ | ✓ |
+| CRM, funil, agenda, tarefas, disparos | | ✓ | ✓ | ✓ |
+| PDV, estoque, ordens de serviço, nota fiscal | | | ✓ | ✓ |
+| Análises avançadas, API e integrações | | | ✓ | ✓ |
+| Marca branca e cobrança dos seus clientes | | | | ✓ |
+
+Valores de referência por empresa, cobrança mensal. O WhatsApp oficial segue a tabela da Meta e as chaves de
+IA são da própria empresa. Implantação e treinamento à parte. Os planos são cadastrados em
+**Pagamentos › Planos**, com os módulos de cada um.
+
+## Como começamos
+
+1. **Conversa:** entendemos os canais, a equipe e o que a empresa vende.
+2. **Implantação:** criamos a empresa, conectamos os canais, as filas e os usuários.
+3. **Treinamento:** equipe treinada com o [manual ilustrado](../manual/README.md).
+4. **Acompanhamento:** suporte pela central do sistema e atualizações sem parar o atendimento.

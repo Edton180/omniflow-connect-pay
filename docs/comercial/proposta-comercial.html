@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OmniFlow · Proposta comercial</title>
+<!--
+  Proposta comercial do OmniFlow em formato de apresentação (16:9).
+  O PDF ao lado (proposta-comercial.pdf) é gerado deste arquivo por docs/ferramentas/gerar-proposta.cjs.
+  As capturas são do banco de demonstração (dados fictícios).
+-->
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f1633; background: #e9e5f5; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; background: #fff; margin: 0 auto 24px; page-break-after: always; break-after: page; padding: 56px 64px; display: flex; flex-direction: column; }
+  @media print { .slide { margin: 0; } body { background: #fff; } }
+  .slide h1 { font-size: 52px; line-height: 1.08; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .slide h2 { font-size: 36px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .slide .kicker { font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7c3aed; margin-bottom: 10px; }
+  .slide p.lead { font-size: 19px; line-height: 1.5; color: #4b4366; margin: 0 0 22px; max-width: 980px; }
+  .slide ul { margin: 0; padding-left: 20px; font-size: 17px; line-height: 1.55; color: #2e2647; }
+  .slide li { margin-bottom: 6px; }
+  .slide li b { color: #1f1633; }
+  .row { display: flex; gap: 32px; flex: 1; min-height: 0; }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .col.narrow { flex: 0 0 380px; }
+  .shot { border-radius: 12px; border: 1px solid #ddd6f3; box-shadow: 0 10px 30px rgba(76, 29, 149, .14); width: 100%; height: auto; display: block; }
+  .shots2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .caption { font-size: 13px; color: #6b6386; margin-top: 6px; }
+  .foot { position: absolute; left: 64px; right: 64px; bottom: 22px; display: flex; justify-content: space-between; font-size: 12px; color: #9a93b3; }
+  .cover { background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 55%, #a855f7 100%); color: #fff; }
+  .cover h1 { font-size: 64px; color: #fff; }
+  .cover p.lead { color: #ede9fe; font-size: 22px; }
+  .cover .kicker { color: #ddd6fe; }
+  .cover .foot { color: #ddd6fe; }
+  .cover .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 70px; font-size: 26px; font-weight: 700; }
+  .cover .brand img { width: 64px; height: 64px; }
+  .cover .hero { position: absolute; right: -80px; bottom: -40px; width: 720px; transform: rotate(-4deg); border-radius: 14px; box-shadow: 0 30px 60px rgba(0,0,0,.35); }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .chip { background: #f3effe; color: #5b21b6; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
+  .cover .chip { background: rgba(255,255,255,.18); color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { border: 1px solid #e4def5; border-radius: 14px; padding: 20px 22px; background: #fbfaff; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; }
+  .card p { margin: 0; font-size: 15px; line-height: 1.5; color: #4b4366; }
+  .plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; }
+  .plan { border: 1px solid #e4def5; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; background: #fff; }
+  .plan.best { border: 2px solid #7c3aed; box-shadow: 0 12px 30px rgba(124, 58, 237, .18); }
+  .plan .tag { font-size: 12px; font-weight: 700; color: #fff; background: #7c3aed; border-radius: 999px; padding: 3px 10px; align-self: flex-start; margin-bottom: 8px; }
+  .plan h3 { margin: 0; font-size: 22px; }
+  .plan .price { font-size: 30px; font-weight: 800; margin: 8px 0 2px; color: #5b21b6; }
+  .plan .price small { font-size: 14px; font-weight: 600; color: #6b6386; }
+  .plan .who { font-size: 13px; color: #6b6386; margin-bottom: 12px; }
+  .plan ul { font-size: 14px; line-height: 1.45; padding-left: 18px; }
+  .note { font-size: 13px; color: #6b6386; margin-top: 12px; }
+  .stat { font-size: 40px; font-weight: 800; color: #7c3aed; }
+  .stat-label { font-size: 15px; color: #4b4366; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 10px; }
+  .step { border-top: 4px solid #7c3aed; padding-top: 14px; }
+  .step b { display: block; font-size: 18px; margin-bottom: 6px; }
+  .step span { font-size: 15px; color: #4b4366; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<!-- 1. Capa -->
+<section class="slide cover">
+  <div class="brand"><img src="logo.png" alt=""> OmniFlow</div>
+  <div class="kicker">Proposta comercial</div>
+  <h1>Atendimento, vendas<br>e PDV num só lugar</h1>
+  <p class="lead" style="max-width:520px">WhatsApp, Instagram, Telegram, Facebook, e-mail e o chat do site numa única caixa de entrada, com IA, CRM, PDV com nota fiscal e cobrança automática.</p>
+  <div class="chips" style="max-width:520px">
+    <span class="chip">Omnicanal</span><span class="chip">IA que responde</span><span class="chip">CRM e funil</span><span class="chip">PDV e NFC-e</span><span class="chip">Marca branca</span>
+  </div>
+  <img class="hero" src="../screenshots/05-tickets-chat.png" alt="">
+  <div class="foot"><span>OmniFlow · versão 12.33</span><span>Capturas com dados fictícios</span></div>
+</section>
+
+<!-- 2. O problema e a solução -->
+<section class="slide">
+  <div class="kicker">Por que o OmniFlow</div>
+  <h2>Clientes chegam por todos os lados. A equipe precisa de um lugar só.</h2>
+  <p class="lead">Mensagens espalhadas em vários celulares, vendas anotadas em papel e cobrança feita na mão fazem a empresa perder cliente e dinheiro. O OmniFlow junta tudo numa tela, com histórico, responsáveis e números.</p>
+  <div class="cards">
+    <div class="card"><h3>Ninguém fica sem resposta</h3><p>Todas as conversas entram numa caixa só, são distribuídas por fila e cada uma tem um responsável. A IA responde fora do horário.</p></div>
+    <div class="card"><h3>Atendimento que vira venda</h3><p>Do chat para o CRM, do CRM para o PDV: o mesmo cliente, com histórico, proposta, venda, comprovante e nota fiscal.</p></div>
+    <div class="card"><h3>Gestão com números</h3><p>Tempo de resposta, satisfação do cliente (CSAT), ranking da equipe, faturamento e caixa do dia, em tempo real.</p></div>
+  </div>
+  <div class="row" style="margin-top:26px; flex:0 0 auto">
+    <div class="col"><div class="stat">8</div><div class="stat-label">canais de atendimento</div></div>
+    <div class="col"><div class="stat">8</div><div class="stat-label">provedores de IA</div></div>
+    <div class="col"><div class="stat">27</div><div class="stat-label">idiomas na interface</div></div>
+    <div class="col"><div class="stat">10</div><div class="stat-label">meios de pagamento</div></div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>2</span></div>
+</section>
+
+<!-- 3. Atendimento -->
+<section class="slide">
+  <div class="kicker">Atendimento omnicanal</div>
+  <h2>Uma caixa de entrada para todos os canais</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col narrow">
+      <ul>
+        <li><b>WhatsApp</b> (Evolution Go, API WhatsApp BOB, API oficial da Meta, Z-API, Twilio), <b>Instagram</b>, <b>Facebook</b>, <b>Telegram</b>, <b>e-mail</b> e <b>chat do site</b>.</li>
+        <li>Filas por setor, distribuição automática e transferência.</li>
+        <li>Texto, áudio, foto, vídeo, figurinhas, botões, listas, enquetes e Pix.</li>
+        <li>Notas internas, respostas rápidas, etiquetas e quadro Kanban.</li>
+        <li>Chamadas de voz e vídeo do WhatsApp pelo navegador.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <img class="shot" src="../screenshots/06-conversa.png" alt="Conversa aberta">
+      <div class="caption">Conversa aberta com a ficha do cliente ao lado</div>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>3</span></div>
+</section>
+
+<!-- 4. Organização -->
+<section class="slide">
+  <div class="kicker">Organização da equipe</div>
+  <h2>Cada conversa com dono, prazo e status</h2>
+  <div class="shots2" style="margin-top:14px">
+    <div><img class="shot" src="../screenshots/07-kanban.png" alt=""><div class="caption">Quadro Kanban: arraste para mudar o status</div></div>
+    <div><img class="shot" src="../screenshots/barra-lateral/filas.png" alt=""><div class="caption">Filas por setor, com tempo de resposta esperado (SLA)</div></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Tarefas e lembretes, agenda de compromissos, chat interno entre a equipe e avaliação do atendimento com ranking dos atendentes.</p>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>4</span></div>
+</section>
+
+<!-- 5. Marketing -->
+<section class="slide">
+  <div class="kicker">Marketing no WhatsApp</div>
+  <h2>Disparos em massa, mensagens agendadas e formulários</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col">
+      <img class="shot" src="../screenshots/barra-lateral/disparo-em-massa.png" alt="">
+      <div class="caption">Disparo com filtro por etiqueta, mídia, agendamento e intervalo entre mensagens</div>
+    </div>
+    <div class="col narrow">
+      <ul>
+        <li><b>Disparos em massa</b> enviados pelo servidor, com pausa, retomada e histórico de entregas.</li>
+        <li><b>Mensagens agendadas</b> para lembretes, cobranças e retornos.</li>
+        <li><b>Modelos aprovados</b> da Meta para falar fora da janela de 24 horas.</li>
+        <li><b>WhatsApp Flows</b>: formulários dentro do WhatsApp.</li>
+        <li><b>Custos do WhatsApp oficial</b> acompanhados no mês, com limite de gastos.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>5</span></div>
+</section>
+
+<!-- 6. IA -->
+<section class="slide">
+  <div class="kicker">Inteligência artificial</div>
+  <h2>Agentes de IA que atendem 24 horas e passam para a equipe</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col narrow">
+      <ul>
+        <li>Agentes que respondem pela base de conhecimento da empresa (perguntas e documentos).</li>
+        <li>Passam a conversa para um atendente quando o cliente pede ou a IA não sabe.</li>
+        <li>OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere e Groq, com reserva automática se um falhar.</li>
+        <li>Para o atendente: sugestão de resposta, correção de texto, resumo e tradução.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <img class="shot" src="../screenshots/barra-lateral/agentes-de-ia.png" alt="">
+      <div class="caption">Agentes de IA com teste de conversa ao lado</div>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>6</span></div>
+</section>
+
+<!-- 7. CRM -->
+<section class="slide">
+  <div class="kicker">Vendas e CRM</div>
+  <h2>Do primeiro contato ao fechamento</h2>
+  <div class="shots2" style="margin-top:14px">
+    <div><img class="shot" src="../screenshots/barra-lateral/crm-kanban.png" alt=""><div class="caption">CRM em colunas, com valor e lembretes por lead</div></div>
+    <div><img class="shot" src="../screenshots/08-funil-de-vendas.png" alt=""><div class="caption">Funil com probabilidade e previsão de fechamento</div></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Catálogo de produtos com estoque por loja, lotes e validade, entrada por XML da nota, pedidos de compra ao fornecedor e etiquetas com código de barras.</p>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>7</span></div>
+</section>
+
+<!-- 8. PDV -->
+<section class="slide">
+  <div class="kicker">PDV e nota fiscal</div>
+  <h2>Frente de caixa rápida, com maquininha e NFC-e</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col">
+      <img class="shot" src="../screenshots/barra-lateral/pdv-tela-de-venda.png" alt="">
+      <div class="caption">Tela de venda com leitor de código de barras e teclas de atalho</div>
+    </div>
+    <div class="col narrow">
+      <ul>
+        <li>Abertura e fechamento de caixa por forma de pagamento, sangria e suprimento.</li>
+        <li>Pagamento dividido, troco, crédito de devolução e troca.</li>
+        <li>Maquininha integrada: o cartão só entra aprovado, com NSU e conciliação das taxas.</li>
+        <li><b>NFC-e, NF-e e NFS-e</b>, com contingência e cálculo da reforma tributária (CBS e IBS).</li>
+        <li>Ordens de serviço no mesmo caixa.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>8</span></div>
+</section>
+
+<!-- 9. Caixa -->
+<section class="slide">
+  <div class="kicker">PDV e nota fiscal</div>
+  <h2>Fechar a venda em segundos</h2>
+  <div class="shots2" style="margin-top:14px">
+    <div><img class="shot" src="../screenshots/barra-lateral/pdv-finalizar-venda.png" alt=""><div class="caption">Formas de pagamento, troco e o que emitir</div></div>
+    <div><img class="shot" src="../screenshots/barra-lateral/pdv-conciliacao.png" alt=""><div class="caption">Conciliação do cartão: taxas, líquido e data do crédito</div></div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>9</span></div>
+</section>
+
+<!-- 10. Gestão -->
+<section class="slide">
+  <div class="kicker">Gestão</div>
+  <h2>Os números do negócio numa tela</h2>
+  <div class="shots2" style="margin-top:14px">
+    <div><img class="shot" src="../screenshots/barra-lateral/dashboard.png" alt=""><div class="caption">Painel com tickets, receita, canais e mensagens</div></div>
+    <div><img class="shot" src="../screenshots/barra-lateral/analises-e-relatorios.png" alt=""><div class="caption">Análises por canal, fila, horário e atendente, com exportação</div></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Satisfação do cliente (CSAT), ranking dos atendentes, contas a receber, relatórios financeiros e fiscais em PDF, CSV e Excel.</p>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>10</span></div>
+</section>
+
+<!-- 11. Revenda -->
+<section class="slide">
+  <div class="kicker">Para quem revende</div>
+  <h2>Multiempresa, com a sua marca e cobrança automática</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col narrow">
+      <ul>
+        <li><b>Várias empresas</b> no mesmo servidor, com os dados de cada uma isolados.</li>
+        <li><b>Marca branca</b>: nome, logo, cores, fonte, tela de login, e-mails e domínio próprio.</li>
+        <li><b>Planos e módulos</b> por empresa, com teste grátis.</li>
+        <li><b>Cobrança automática</b> por Pix, boleto ou cartão (Asaas, Mercado Pago, Stripe, PagBank, Efí e outros); o acesso libera sozinho quando o pagamento entra.</li>
+        <li>Página inicial editável para vender o sistema.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <img class="shot" src="../screenshots/barra-lateral/marca-branca.png" alt="">
+      <div class="caption">Marca branca por empresa</div>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>11</span></div>
+</section>
+
+<!-- 12. Segurança e mobilidade -->
+<section class="slide">
+  <div class="kicker">Segurança e mobilidade</div>
+  <h2>Seguro, de acordo com a LGPD e em qualquer tela</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col">
+      <ul>
+        <li><b>LGPD e GDPR</b>: pedidos dos titulares, consentimento, exportação e anonimização dos dados de uma pessoa.</li>
+        <li>Perfis de acesso (atendente, administrador da empresa e do sistema) e registro de auditoria.</li>
+        <li>Chaves e senhas criptografadas, HTTPS automático e backup diário com restauração.</li>
+        <li>Instalação no seu servidor (VPS, Docker ou hospedagem): os dados ficam com a empresa.</li>
+        <li>Celular, tablet e computador, com tema claro e escuro e 27 idiomas.</li>
+      </ul>
+    </div>
+    <div class="col" style="flex-direction:row; gap:18px; align-items:flex-start">
+      <img class="shot" style="width:38%" src="../screenshots/13-celular.png" alt="">
+      <img class="shot" style="width:58%" src="../screenshots/12-tema-escuro.png" alt="">
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>12</span></div>
+</section>
+
+<!-- 13. Planos -->
+<section class="slide">
+  <div class="kicker">Planos</div>
+  <h2>Escolha o tamanho certo para a sua empresa</h2>
+  <div class="plans" style="margin-top:14px">
+    <div class="plan">
+      <h3>Essencial</h3>
+      <div class="price">R$ 149 <small>/mês</small></div>
+      <div class="who">Para começar a organizar o WhatsApp</div>
+      <ul>
+        <li>Até 3 usuários</li>
+        <li>1 número de WhatsApp + chat do site</li>
+        <li>Atendimentos, contatos e filas</li>
+        <li>Respostas rápidas e etiquetas</li>
+        <li>Avaliação do atendimento</li>
+      </ul>
+    </div>
+    <div class="plan best">
+      <span class="tag">Mais escolhido</span>
+      <h3>Profissional</h3>
+      <div class="price">R$ 299 <small>/mês</small></div>
+      <div class="who">Para equipes de atendimento e vendas</div>
+      <ul>
+        <li>Até 10 usuários</li>
+        <li>Até 5 canais (WhatsApp, Instagram, Facebook, Telegram, e-mail)</li>
+        <li>Tudo do Essencial</li>
+        <li>Chatbot e agentes de IA</li>
+        <li>CRM, funil, agenda e tarefas</li>
+        <li>Disparos em massa e agendados</li>
+      </ul>
+    </div>
+    <div class="plan">
+      <h3>Completo</h3>
+      <div class="price">R$ 499 <small>/mês</small></div>
+      <div class="who">Para quem atende e vende no balcão</div>
+      <ul>
+        <li>Até 25 usuários</li>
+        <li>Canais ilimitados</li>
+        <li>Tudo do Profissional</li>
+        <li>PDV, estoque e ordens de serviço</li>
+        <li>Nota fiscal (NFC-e, NF-e, NFS-e)</li>
+        <li>Análises avançadas, API e integrações</li>
+      </ul>
+    </div>
+    <div class="plan">
+      <h3>Revenda</h3>
+      <div class="price">Sob consulta</div>
+      <div class="who">Para agências e revendedores</div>
+      <ul>
+        <li>Instalação no seu servidor</li>
+        <li>Empresas ilimitadas</li>
+        <li>Marca branca e domínio próprio</li>
+        <li>Planos e cobrança automática dos seus clientes</li>
+        <li>Atualizações pelo painel</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">Valores de referência por empresa, cobrança mensal. Chamadas do WhatsApp oficial seguem a tabela da Meta; chaves de IA são da própria empresa. Implantação e treinamento à parte.</p>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>13</span></div>
+</section>
+
+<!-- 14. Implantação -->
+<section class="slide">
+  <div class="kicker">Como começamos</div>
+  <h2>Do contrato ao primeiro atendimento em poucos dias</h2>
+  <div class="steps" style="margin-top:20px">
+    <div class="step"><b>1. Conversa</b><span>Entendemos os canais, a equipe e o que a empresa vende.</span></div>
+    <div class="step"><b>2. Implantação</b><span>Criamos a empresa, conectamos o WhatsApp e os demais canais, as filas e os usuários.</span></div>
+    <div class="step"><b>3. Treinamento</b><span>Equipe treinada no atendimento, no CRM e no PDV, com o manual ilustrado.</span></div>
+    <div class="step"><b>4. Acompanhamento</b><span>Suporte pela central do sistema e atualizações sem parar o atendimento.</span></div>
+  </div>
+  <div class="row" style="margin-top:24px; flex:0 0 auto">
+    <div class="col"><img class="shot" style="height:300px; width:auto; max-width:100%; object-fit:cover; object-position:top" src="../screenshots/barra-lateral/canais.png" alt=""><div class="caption">Canais conectados pela tela, com QR Code ou código de pareamento</div></div>
+    <div class="col narrow" style="justify-content:center">
+      <h2 style="font-size:30px">Vamos começar?</h2>
+      <p class="lead">Teste grátis com a sua equipe e veja o atendimento organizado desde o primeiro dia.</p>
+    </div>
+  </div>
+  <div class="foot"><span>OmniFlow · Proposta comercial</span><span>14</span></div>
+</section>
+
+</body>
+</html>
