@@ -1857,6 +1857,9 @@ return [
             'unit' => 'string',
             'cclass_trib' => 'string',
             'nbs' => 'string',
+            'parent_id' => 'uuid',
+            'variation' => 'json',
+            'variation_options' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [

@@ -403,6 +403,8 @@ class PdvService
                 }
             }
             $this->receivables($tenantId, $id, $d['contact_id'] ?? null, $payments);
+            // Reservas do cliente que entraram nesta venda deixam de segurar o estoque
+            app(ReservationService::class)->convert($tenantId, (array) ($d['reservation_ids'] ?? []), $id);
             // Crédito da loja usado na venda: refeito a cada gravação
             DB::table('customer_credits')->where('service_order_id', $id)->whereNull('sale_return_id')->delete();
             foreach ($payments as $p) {
@@ -588,9 +590,7 @@ class PdvService
                 'reason' => $reason ?: null, 'created_by' => $viewer->id, 'created_at' => $now,
             ]);
             foreach ($out as $r) {
-                $tracked = $r['product_id'] && DB::table('products')->where('id', $r['product_id'])->value('product_type') !== 'service'
-                    && DB::table('stock_movements')->where('service_order_id', $order->id)->where('product_id', $r['product_id'])->exists();
-                if ($tracked) {
+                if ($r['product_id'] && $this->wasMoved($order->id, $r['product_id'])) {
                     $this->moveStock($order->tenant_id, $r['product_id'], $r['quantity'], 'return', $viewer, $order->id, $order->store_id, 'Devolução da venda Nº '.$order->order_number);
                 }
             }
@@ -677,12 +677,13 @@ class PdvService
     }
 
     /** Entrada, saída ou ajuste de estoque feito pela tela de Produtos. */
-    public function adjustStock(Viewer $viewer, string $productId, string $type, float $quantity, ?string $reason, ?string $storeId = null): array
+    public function adjustStock(Viewer $viewer, string $productId, string $type, float $quantity, ?string $reason, ?string $storeId = null, ?array $batch = null): array
     {
         $p = DB::table('products')->where('id', $productId)->first();
         if (! $p || ! $viewer->canAccessTenant($p->tenant_id)) {
             throw new InvalidArgumentException('Produto não encontrado.');
         }
+        $this->ownStock($p);
         if ($storeId) {
             $this->store($p->tenant_id, $storeId);
         }
@@ -694,7 +695,7 @@ class PdvService
             'adjust' => $quantity - $base,
             default => throw new InvalidArgumentException('Tipo inválido.'),
         };
-        DB::transaction(fn () => $this->moveStock($p->tenant_id, $p->id, $delta, $type, $viewer, null, $storeId, $reason));
+        DB::transaction(fn () => $this->moveStock($p->tenant_id, $p->id, $delta, $type, $viewer, null, $storeId, $reason, null, $batch));
 
         return (array) DB::table('products')->find($productId);
     }
@@ -706,6 +707,7 @@ class PdvService
         if (! $p || ! $viewer->canAccessTenant($p->tenant_id)) {
             throw new InvalidArgumentException('Produto não encontrado.');
         }
+        $this->ownStock($p);
         if ($from === $to || $quantity <= 0) {
             throw new InvalidArgumentException('Escolha lojas diferentes e uma quantidade maior que zero.');
         }
@@ -791,6 +793,9 @@ class PdvService
             $product = $pid ? ($products[$pid] ?? null) : null;
             if ($pid && ! $product) {
                 throw new InvalidArgumentException('Produto não encontrado.');
+            }
+            if ($product && ($product->product_type ?? '') === 'variable') {
+                throw new InvalidArgumentException('"'.$product->name.'" tem variações: escolha o tamanho/cor.');
             }
             $price = round((float) ($i['unit_price'] ?? 0), 2);
             if ($product && ! $canChangePrice && abs($price - (float) $product->unit_price) > 0.001) {
@@ -944,29 +949,76 @@ class PdvService
         }
         $items = DB::table('service_order_items')->where('service_order_id', $order->id)->whereNotNull('product_id')->get();
         foreach ($items as $i) {
-            $tracked = DB::table('products')->where('id', $i->product_id)->value('product_type') !== 'service';
-            if ($tracked && DB::table('stock_movements')->where('service_order_id', $order->id)->where('product_id', $i->product_id)->exists()) {
+            if ($this->wasMoved($order->id, $i->product_id)) {
                 $this->moveStock($order->tenant_id, $i->product_id, (float) $i->quantity, 'return', $viewer, $order->id, $order->store_id, $reason);
             }
         }
     }
 
-    /** Toda mudança de estoque passa por aqui: saldo do produto, saldo da loja e o histórico. */
-    public function moveStock(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $orderId, ?string $storeId, ?string $reason = null, ?float $unitCost = null): void
+    /**
+     * Toda mudança de estoque passa por aqui: saldo do produto, saldo da loja, lotes e o histórico.
+     * Kit não tem estoque próprio: a mudança vai para cada componente, na proporção da composição.
+     *
+     * @param  array{batch?:?string, expiry_date?:?string, manufactured_at?:?string}|null  $batch  lote da entrada/saída (sem ele a saída baixa do lote que vence primeiro)
+     */
+    public function moveStock(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $orderId, ?string $storeId, ?string $reason = null, ?float $unitCost = null, ?array $batch = null): void
     {
-        $current = (float) DB::table('products')->where('id', $productId)->lockForUpdate()->value('stock_quantity');
+        $product = DB::table('products')->where('id', $productId)->lockForUpdate()->first(['stock_quantity', 'product_type', 'name']);
+        $kind = $product->product_type ?? 'product';
+        if ($kind === 'variable') {
+            throw new InvalidArgumentException('"'.$product->name.'" tem variações: escolha o tamanho/cor.');
+        }
+        if ($kind === 'kit') {
+            $components = DB::table('product_components as c')->join('products as p', 'p.id', '=', 'c.component_id')
+                ->where('c.kit_id', $productId)->get(['c.component_id', 'c.quantity', 'p.product_type']);
+            foreach ($components as $c) {
+                if (($c->product_type ?? 'product') !== 'service') {
+                    $this->moveStock($tenantId, $c->component_id, round($delta * (float) $c->quantity, 3), $type, $viewer, $orderId, $storeId,
+                        mb_substr('Kit '.$product->name.($reason ? ' · '.$reason : ''), 0, 250));
+                }
+            }
+
+            return;
+        }
+        $current = (float) ($product->stock_quantity ?? 0);
         $balance = round($current + $delta, 3);
         DB::table('products')->where('id', $productId)->update(['stock_quantity' => $balance, 'updated_at' => $this->now()]);
         // Vendas só mexem no estoque da loja quando o produto já é controlado nela (tem saldo lançado)
         if ($storeId && (! in_array($type, ['sale', 'return'], true) || DB::table('store_inventory')->where('store_id', $storeId)->where('product_id', $productId)->exists())) {
             $this->storeStock($storeId, $productId, $delta);
         }
+        $movementId = Schema::newId();
         DB::table('stock_movements')->insert([
-            'id' => Schema::newId(), 'tenant_id' => $tenantId, 'product_id' => $productId, 'store_id' => $storeId,
+            'id' => $movementId, 'tenant_id' => $tenantId, 'product_id' => $productId, 'store_id' => $storeId,
             'service_order_id' => $orderId, 'type' => $type, 'quantity' => round($delta, 3), 'balance_after' => $balance,
             'reason' => $reason, 'created_by' => $viewer->id ?: null, 'created_at' => $this->now(),
             'unit_cost' => $unitCost !== null ? round($unitCost, 4) : null,
         ]);
+        app(BatchService::class)->apply($tenantId, $productId, $movementId, $delta, $type, $orderId, $batch, $unitCost);
+    }
+
+    /** Kit e produto com variações não têm saldo próprio. */
+    public function ownStock(object $p): void
+    {
+        $type = $p->product_type ?? 'product';
+        if ($type === 'kit') {
+            throw new InvalidArgumentException('"'.$p->name.'" é kit: o estoque é o dos componentes.');
+        }
+        if ($type === 'variable') {
+            throw new InvalidArgumentException('"'.$p->name.'" tem variações: o estoque é o de cada variação.');
+        }
+    }
+
+    /** A venda baixou estoque deste produto? Para kit, olha os componentes. */
+    private function wasMoved(string $orderId, string $productId): bool
+    {
+        $type = DB::table('products')->where('id', $productId)->value('product_type');
+        if ($type === 'service') {
+            return false;
+        }
+        $ids = $type === 'kit' ? DB::table('product_components')->where('kit_id', $productId)->pluck('component_id')->all() : [$productId];
+
+        return $ids && DB::table('stock_movements')->where('service_order_id', $orderId)->whereIn('product_id', $ids)->exists();
     }
 
     private function storeStock(string $storeId, string $productId, float $delta): void
