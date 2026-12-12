@@ -171,6 +171,7 @@ export const pl = {
     systemResetDesc: 'Usuwa wszystkie dane systemowe włącznie z użytkownikami, najemcami i ustawieniami. Tej akcji nie można cofnąć!',
   },
   navigation: {
+    privacy: 'Prywatność',
     calls: "Połączenia",
     dashboard: 'Panel',
     tickets: 'Zgłoszenia',

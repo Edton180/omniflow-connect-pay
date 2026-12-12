@@ -273,6 +273,7 @@ export const es = {
     systemResetDesc: '¡Elimina todos los datos del sistema incluyendo usuarios, tenants y configuraciones. Esta acción no se puede deshacer!',
   },
   navigation: {
+    privacy: 'Privacidad',
     calls: "Llamadas",
     dashboard: 'Panel',
     tickets: 'Tickets',

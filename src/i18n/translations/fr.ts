@@ -231,6 +231,7 @@ export const fr = {
     systemResetDesc: 'Supprime toutes les données système, y compris les utilisateurs, locataires et paramètres. Cette action ne peut pas être annulée !',
   },
   navigation: {
+    privacy: 'Confidentialité',
     calls: "Appels",
     dashboard: 'Tableau de bord',
     tickets: 'Tickets',

@@ -171,6 +171,7 @@ export const no = {
     systemResetDesc: 'Fjerner alle systemdata inkludert brukere, leietakere og innstillinger. Denne handlingen kan ikke angres!',
   },
   navigation: {
+    privacy: 'Personvern',
     calls: "Anrop",
     dashboard: 'Panel',
     tickets: 'Saker',

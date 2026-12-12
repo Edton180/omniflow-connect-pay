@@ -273,6 +273,7 @@ export const en = {
     systemResetDesc: 'Removes all system data including users, tenants and settings. This action cannot be undone!',
   },
   navigation: {
+    privacy: 'Privacy',
     calls: "Calls",
     dashboard: 'Dashboard',
     tickets: 'Tickets',

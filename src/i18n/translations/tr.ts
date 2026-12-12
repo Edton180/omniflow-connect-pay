@@ -171,6 +171,7 @@ export const tr = {
     systemResetDesc: 'Kullanıcılar, kiracılar ve ayarlar dahil tüm sistem verilerini kaldırır. Bu işlem geri alınamaz!',
   },
   navigation: {
+    privacy: 'Gizlilik',
     calls: "Aramalar",
     dashboard: 'Panel',
     tickets: 'Biletler',

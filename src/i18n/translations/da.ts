@@ -171,6 +171,7 @@ export const da = {
     systemResetDesc: 'Fjerner alle systemdata inklusive brugere, lejere og indstillinger. Denne handling kan ikke fortrydes!',
   },
   navigation: {
+    privacy: 'Privatliv',
     calls: "Opkald",
     dashboard: 'Panel',
     tickets: 'Sager',

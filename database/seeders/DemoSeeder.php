@@ -35,7 +35,7 @@ class DemoSeeder extends Seeder
         }
         $this->now = now();
 
-        $admin = SuperAdmin::create('admin@demo.omniflow', 'demo12345', 'Kaik Braz');
+        $admin = SuperAdmin::create('admin@demo.omniflow', 'demo12345', 'Rafael Monteiro');
         $tenant = DB::table('tenants')->where('slug', 'master-admin')->value('id');
         DB::table('tenants')->where('id', $tenant)->update(['name' => 'Bella Moda Atacado', 'primary_color' => '#7c3aed', 'cnpj_cpf' => '00.000.000/0001-00', 'city' => 'São Paulo', 'state' => 'SP']);
 
