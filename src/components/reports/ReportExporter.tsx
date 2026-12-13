@@ -12,7 +12,7 @@ import { format, subDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import { buildXlsx, rowsFromObjects, type Sheet } from "@/lib/xlsx-lite";
 import { saveAs } from "file-saver";
 import { db } from "@/lib/db";
 
@@ -251,10 +251,10 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
       const data = await fetchReportData();
       const metrics = calculateMetrics(data);
       
-      const workbook = XLSX.utils.book_new();
+      const sheets: Sheet[] = [];
 
       // KPIs Sheet
-      const kpisSheet = XLSX.utils.aoa_to_sheet([
+      const kpisSheet = [
         ["Relatório de Performance"],
         [`Período: ${format(startDate, "dd/MM/yyyy")} - ${format(endDate, "dd/MM/yyyy")}`],
         [],
@@ -264,25 +264,25 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
         ["Taxa de Resolução", `${((metrics.closedTickets / metrics.totalTickets) * 100 || 0).toFixed(1)}%`],
         ["CSAT Médio", metrics.avgCsat],
         ["Total de Avaliações", metrics.totalEvaluations]
-      ]);
-      XLSX.utils.book_append_sheet(workbook, kpisSheet, "Resumo");
+      ];
+      sheets.push({ name: "Resumo", rows: kpisSheet });
 
       // Tickets by Status
-      const statusSheet = XLSX.utils.aoa_to_sheet([
+      const statusSheet = [
         ["Status", "Quantidade"],
-        ...Object.entries(metrics.ticketsByStatus)
-      ]);
-      XLSX.utils.book_append_sheet(workbook, statusSheet, "Por Status");
+        ...Object.entries(metrics.ticketsByStatus).map(([k, v]) => [k, Number(v)])
+      ];
+      sheets.push({ name: "Por Status", rows: statusSheet });
 
       // Tickets by Channel
-      const channelSheet = XLSX.utils.aoa_to_sheet([
+      const channelSheet = [
         ["Canal", "Quantidade"],
-        ...Object.entries(metrics.ticketsByChannel)
-      ]);
-      XLSX.utils.book_append_sheet(workbook, channelSheet, "Por Canal");
+        ...Object.entries(metrics.ticketsByChannel).map(([k, v]) => [k, Number(v)])
+      ];
+      sheets.push({ name: "Por Canal", rows: channelSheet });
 
       // Agent Performance
-      const agentSheet = XLSX.utils.aoa_to_sheet([
+      const agentSheet = [
         ["Agente", "Tickets", "Resolvidos", "Mensagens", "CSAT", "Avaliações"],
         ...metrics.agentPerformance.map(a => [
           a.name,
@@ -292,11 +292,11 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
           a.avgRating,
           a.evaluations
         ])
-      ]);
-      XLSX.utils.book_append_sheet(workbook, agentSheet, "Agentes");
+      ];
+      sheets.push({ name: "Agentes", rows: agentSheet });
 
       // Tickets Details
-      const ticketsSheet = XLSX.utils.json_to_sheet(
+      const ticketsSheet = rowsFromObjects(
         data.tickets.map(t => ({
           ID: t.id.slice(0, 8),
           Status: t.status,
@@ -309,11 +309,10 @@ export function ReportExporter({ tenantId, tenantName = "Empresa" }: ReportExpor
           "Fechado em": t.closed_at ? format(new Date(t.closed_at), "dd/MM/yyyy HH:mm") : "-"
         }))
       );
-      XLSX.utils.book_append_sheet(workbook, ticketsSheet, "Tickets");
+      sheets.push({ name: "Tickets", rows: ticketsSheet });
 
       // Export
-      const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-      const blob = new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const blob = buildXlsx(sheets);
       saveAs(blob, `relatorio-${reportType}-${format(new Date(), "yyyy-MM-dd")}.xlsx`);
       
       toast.success("Relatório Excel exportado com sucesso!");

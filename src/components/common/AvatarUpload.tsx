@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Upload, Loader2, X } from 'lucide-react';
-import { db } from "@/lib/db";
+import { db, ownFolder } from "@/lib/db";
 import { toast } from 'sonner';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -52,7 +52,7 @@ export function AvatarUpload({
       const fileExt = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
       const safeExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
       const ext = safeExtensions.includes(fileExt) ? fileExt : 'png';
-      const fileName = `${folder}/${crypto.randomUUID()}.${ext}`;
+      const fileName = `${folder}/${await ownFolder()}/${crypto.randomUUID()}.${ext}`;
 
       const { error: uploadError } = await db.storage
         .from(bucket)

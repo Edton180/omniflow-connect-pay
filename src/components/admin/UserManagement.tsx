@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { db } from "@/lib/db";
+import { db, ownFolder } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload } from "lucide-react";
 import {
@@ -470,7 +470,7 @@ export const UserManagement = () => {
       const allowedExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
       const fileExt = allowedExts.includes(rawExt) ? rawExt : 'png';
       const fileName = `${crypto.randomUUID()}-${Date.now()}.${fileExt}`;
-      const filePath = `avatars/${fileName}`;
+      const filePath = `${await ownFolder()}/${fileName}`;
 
       const { error: uploadError } = await db.storage
         .from('avatars')

@@ -384,8 +384,44 @@ const auth = {
   async signInWithPassword({ email, password }: { email: string; password: string }) {
     const { ok, status, json } = await request("/auth/login", { body: { email, password } });
     if (!ok) return authResult({ user: null, session: null }, toError(status, json));
+    // Verificação em duas etapas ligada: falta o código do aplicativo (verifyTwoFactor)
+    if (json?.two_factor_required) {
+      return authResult({ user: null, session: null, two_factor_required: true, message: json.message }, null);
+    }
     authEvents.emit("SIGNED_IN", json.session);
     return authResult({ user: json.user, session: json.session }, null);
+  },
+
+  /** Segunda etapa do login: código de 6 dígitos ou um código de recuperação. */
+  async verifyTwoFactor(body: { code?: string; recovery_code?: string }) {
+    const { ok, status, json } = await request("/auth/2fa/challenge", { body });
+    if (!ok) return authResult({ user: null, session: null }, toError(status, json));
+    authEvents.emit("SIGNED_IN", json.session);
+    return authResult({ user: json.user, session: json.session, recovery_codes_left: json.recovery_codes_left }, null);
+  },
+
+  /** Ligar, confirmar e desligar a verificação em duas etapas (tela Perfil). */
+  twoFactor: {
+    async status() {
+      const { ok, status, json } = await request("/auth/2fa", { method: "GET" });
+      return { data: ok ? (json as { enabled: boolean; confirmed_at: string | null; recovery_codes_left: number }) : null, error: ok ? null : toError(status, json) };
+    },
+    async setup(current_password: string) {
+      const { ok, status, json } = await request("/auth/2fa/setup", { body: { current_password } });
+      return { data: ok ? (json as { secret: string; otpauth_url: string }) : null, error: ok ? null : toError(status, json) };
+    },
+    async confirm(code: string) {
+      const { ok, status, json } = await request("/auth/2fa/confirm", { body: { code } });
+      return { data: ok ? (json as { enabled: boolean; recovery_codes: string[] }) : null, error: ok ? null : toError(status, json) };
+    },
+    async disable(current_password: string, code: string) {
+      const { ok, status, json } = await request("/auth/2fa/disable", { body: { current_password, code } });
+      return { data: ok ? json : null, error: ok ? null : toError(status, json) };
+    },
+    async recoveryCodes(current_password: string) {
+      const { ok, status, json } = await request("/auth/2fa/recovery-codes", { body: { current_password } });
+      return { data: ok ? (json as { recovery_codes: string[] }) : null, error: ok ? null : toError(status, json) };
+    },
   },
 
   async signUp({ email, password, options }: { email: string; password: string; options?: { data?: Record<string, any>; emailRedirectTo?: string } }) {
@@ -459,6 +495,16 @@ const auth = {
 };
 
 // --------------------------------------------------------------------------- arquivos
+
+/**
+ * Pasta do usuário logado para os arquivos que ele envia: o servidor só aceita arquivos novos dentro
+ * de uma pasta do próprio usuário ou da empresa dele.
+ */
+export async function ownFolder(): Promise<string> {
+  const { data } = await auth.getUser();
+  if (!data.user?.id) throw new Error("Entre no sistema para enviar arquivos.");
+  return data.user.id;
+}
 
 class StorageBucket {
   constructor(private bucket: string) {}

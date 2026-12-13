@@ -15,6 +15,20 @@ seguro sob HTTPS e limite de tentativas no login (30 por minuto por endereço, 8
 pausa de 15 minutos após 20 erros na mesma conta) e no cadastro (10 por minuto). Trocar e-mail ou senha exige a
 senha atual e encerra as outras sessões; conta desativada perde o acesso na hora.
 
+**Verificação em duas etapas.** Cada pessoa pode ligar, em Perfil, o código de 6 dígitos de um aplicativo
+autenticador (Google Authenticator, Microsoft Authenticator, Authy). Com ela ligada, a senha sozinha não entra:
+o login pede o código (5 erros encerram a tentativa), cada código vale uma vez só e há 8 códigos de recuperação
+para quem perder o celular. O segredo fica cifrado com a `APP_KEY`. O administrador da empresa pode desligar a
+verificação de um funcionário que perdeu o celular; o administrador do sistema, de qualquer pessoa.
+**Recomendado ligar para todos os administradores.**
+
+**IP do visitante.** As travas de login usam o IP real. Por padrão (`TRUSTED_PROXIES=auto`) o cabeçalho com o
+IP só é aceito da própria máquina, da rede interna (Docker, Caddy, Nginx) e da Cloudflare: quem acessa direto
+não forja o IP para escapar das travas.
+
+**Chamadas para fora.** Webhooks da empresa não alcançam a rede interna nem os metadados da nuvem, nem por
+redirecionamento.
+
 **Navegador.** Todas as respostas levam HSTS (sob HTTPS), proteção contra clickjacking, `nosniff` e políticas de
 referência e de permissões.
 
@@ -29,7 +43,7 @@ avisos com assinatura inválida são recusados (401) e registrados.
 **Cobrança.** Faturas, pagamentos, assinaturas e vencimento da empresa só são alterados pelo servidor ou
 pelo super admin; a empresa não consegue mudar o próprio plano ou vencimento.
 
-**Arquivos.** Uploads com limite de tamanho e extensões perigosas recusadas, servidos por `/files`: os comprovantes exigem login; as mídias das conversas usam endereços aleatórios (os provedores de WhatsApp precisam baixá-las); SVG enviado por usuário nunca é exibido, nenhum arquivo enviado roda script e só o dono (usuário ou empresa) substitui ou apaga um arquivo.
+**Arquivos.** Todo arquivo novo fica na pasta do usuário ou da empresa dele. Uploads com limite de tamanho e extensões perigosas recusadas, servidos por `/files`: os comprovantes exigem login; as mídias das conversas usam endereços aleatórios (os provedores de WhatsApp precisam baixá-las); SVG enviado por usuário nunca é exibido, nenhum arquivo enviado roda script e só o dono (usuário ou empresa) substitui ou apaga um arquivo.
 
 **Backups.** Banco todo dia e arquivos toda semana, em `storage/app/private/backups` (fora da pasta
 pública), com download só para o super admin.
@@ -38,8 +52,8 @@ pública), com download só para o super admin.
 
 O código não segura sozinho um ataque de negação de serviço (DDoS) nem protege o servidor em si. Em produção:
 
-- **CDN/WAF na frente do domínio** (ex.: Cloudflare, com o proxy ligado): absorve DDoS e bloqueia robôs. Com ele,
-  defina `TRUSTED_PROXIES` no `.env` com os endereços do proxy em vez de `*`, para o IP do visitante não ser forjado.
+- **CDN/WAF na frente do domínio** (ex.: Cloudflare, com o proxy ligado): absorve DDoS e bloqueia robôs. O padrão
+  `TRUSTED_PROXIES=auto` já reconhece a Cloudflare; com outro proxy de IP público, informe o IP dele.
 - **Firewall do servidor**: só as portas 80 e 443 abertas para a internet (e o SSH restrito). MySQL, Evolution Go e
   API WhatsApp BOB não devem ter porta pública.
 - **SSH por chave**, sem login por senha, e sistema operacional atualizado; `fail2ban` ajuda.

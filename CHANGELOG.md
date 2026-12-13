@@ -2,6 +2,23 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.35.0] - 2026-12-13
+
+### Segurança
+- **Verificação em duas etapas** no login: em Perfil, cada pessoa liga o código de 6 dígitos de um aplicativo
+  autenticador (QR code), com 8 códigos de recuperação. Com ela ligada, a senha sozinha não entra. O
+  administrador da empresa desliga a verificação de um funcionário que perdeu o celular (Usuários › Editar).
+- **IP real só de proxy confiável**: `TRUSTED_PROXIES=auto` (novo padrão, também para quem tinha `*`) aceita o
+  IP informado só pela própria máquina, rede interna e Cloudflare. Antes, quem acessava direto podia forjar o IP
+  e escapar das travas de login. `any` mantém o comportamento antigo.
+- **Editar Usuário** ficou mais rígido: o administrador de uma empresa não altera quem também está em outra
+  empresa (evita tomar a conta de alguém de fora), nem a própria conta por esta tela (o Perfil pede a senha atual).
+- **Uploads**: todo arquivo novo precisa estar na pasta do usuário ou da empresa; avatar e figurinhas passaram
+  a usar a pasta do usuário.
+- **Planilha do relatório sem o SheetJS** (`xlsx`), que tinha falhas sem correção no npm: `npm audit --omit=dev`
+  agora sem nenhum alerta.
+- **Webhooks** não seguem redirecionamento e conferem também os endereços IPv6 (sem ponte para a rede interna).
+
 ## [12.34.0] - 2026-12-13
 
 ### Melhorado

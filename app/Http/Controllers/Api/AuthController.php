@@ -105,6 +105,10 @@ class AuthController extends Controller
 
         RateLimiter::clear($key);
         RateLimiter::clear($accountKey);
+        // Verificação em duas etapas: a senha certa ainda não entra; falta o código do aplicativo
+        if ($user->hasTwoFactor()) {
+            return TwoFactorController::startChallenge($request, $user);
+        }
         // Com tempo de sessão definido, a sessão termina após o tempo sem uso (sem "lembrar login")
         Auth::login($user, (int) Settings::get('session_timeout') === 0);
         $request->session()->regenerate();

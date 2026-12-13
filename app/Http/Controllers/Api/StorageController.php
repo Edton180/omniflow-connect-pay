@@ -61,9 +61,9 @@ class StorageController extends Controller
         if ($exists && ! $upsert) {
             return DataController::error('Já existe um arquivo neste caminho.', 409, 'Duplicate');
         }
-        if ($exists) {
-            $this->authorizeOwnedPath($viewer, $path);
-        }
+        // Todo arquivo novo fica numa pasta do próprio usuário ou da empresa dele (ex.: {empresa}/foto.png):
+        // ninguém enche pastas comuns nem grava ao lado dos arquivos de outra empresa
+        $this->authorizeOwnedPath($viewer, $path);
 
         $file = $request->file('file');
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
@@ -221,7 +221,7 @@ class StorageController extends Controller
     }
 
     /**
-     * Apagar ou substituir um arquivo existente só vale dentro de uma pasta do próprio usuário ou da
+     * Enviar, apagar ou substituir um arquivo só vale dentro de uma pasta do próprio usuário ou da
      * empresa dele (em qualquer nível do caminho, ex.: broadcast/{empresa}/...). Arquivos de pastas
      * comuns (logo do sistema, página inicial, mídias de outras empresas) só o administrador do
      * sistema altera.
