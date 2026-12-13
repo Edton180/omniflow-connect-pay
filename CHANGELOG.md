@@ -2,6 +2,27 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.34.0] - 2026-12-13
+
+### Segurança
+- **Verificação em duas etapas** no login: em Perfil, cada pessoa liga o código de 6 dígitos de um aplicativo
+  autenticador (QR code), com 8 códigos de recuperação. Com ela ligada, a senha sozinha não entra. O
+  administrador da empresa desliga a verificação de um funcionário que perdeu o celular (Usuários › Editar).
+- **Bibliotecas sem falhas conhecidas**: Laravel 13.46, Symfony, Guzzle, CommonMark e Carbon atualizados
+  (`composer audit` limpo); DOMPurify 3.5.1; a planilha do relatório não usa mais o SheetJS (`xlsx`), que tem
+  falhas sem correção no npm (`npm audit --omit=dev` limpo).
+- **IP real só de proxy confiável**: `TRUSTED_PROXIES=auto` (novo padrão, também para quem tinha `*`) aceita o
+  IP informado só pela própria máquina, rede interna e Cloudflare. Antes, quem acessava direto podia forjar o IP
+  e escapar das travas de login. `any` mantém o comportamento antigo.
+- **Edição de usuário pelo administrador**: trocar e-mail e senha de um funcionário (Usuários › Editar) não
+  funcionava; agora funciona e só vale para quem pertence apenas às empresas que o administrador cuida (nunca o
+  administrador do sistema). A senha nova encerra as sessões abertas da pessoa.
+- **Empresa criada pelo assistente inicial** nasce em teste grátis com validade (antes ficava liberada para
+  sempre).
+- **Uploads**: todo arquivo novo precisa estar na pasta do usuário ou da empresa; as telas de avatar, áudio,
+  mídia e figurinhas passaram a usar a pasta do usuário.
+- **Webhooks** não seguem redirecionamento e conferem também os endereços IPv6 (sem ponte para a rede interna).
+
 ## [12.33.1] - 2026-12-12
 
 ### Documentação
