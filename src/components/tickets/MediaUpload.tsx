@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Paperclip, Image, FileText, Mic, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import {
 import { useAuth } from "@/hooks/useAuth";
 import { mediaPath } from "@/lib/mediaPath";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
