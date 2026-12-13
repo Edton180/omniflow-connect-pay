@@ -10,6 +10,7 @@ use App\Data\Hooks;
 use App\Data\Schema;
 use App\Data\Viewer;
 use App\Http\Controllers\Controller;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +79,9 @@ class RpcController extends Controller
                 'name' => trim((string) ($args['_company_name'] ?? '')) ?: 'Minha Empresa',
                 'slug' => 'tenant-'.Str::lower(Str::random(8)),
                 'is_active' => true,
+                // Empresa criada pelo assistente começa em teste, como no cadastro público (sem isso ficava sem vencimento)
+                'subscription_status' => 'trial',
+                'expiry_date' => $now->copy()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u'),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
