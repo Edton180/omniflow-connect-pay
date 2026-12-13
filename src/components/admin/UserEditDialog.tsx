@@ -26,6 +26,18 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
     new_password: "",
   });
 
+  const resetTwoFactor = async () => {
+    if (!window.confirm("Desligar a verificação em duas etapas deste usuário?")) return;
+    setLoading(true);
+    const { data, error } = await db.functions.invoke("create-user", { body: { action: "reset_two_factor", userId: user.id } });
+    setLoading(false);
+    if (error || data?.success === false) {
+      toast({ title: "Não foi possível desligar", description: error?.message || data?.error, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Verificação desligada", description: data?.message });
+  };
+
   useEffect(() => {
     if (user) {
       setFormData({
@@ -149,7 +161,7 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
               required
             />
             <p className="text-xs text-muted-foreground">
-              ⚠️ Alterar o email requer que o usuário confirme o novo endereço
+              O novo e-mail passa a valer no próximo login do usuário
             </p>
           </div>
 
@@ -161,11 +173,21 @@ export const UserEditDialog = ({ open, onOpenChange, user, onSuccess }: UserEdit
               value={formData.new_password}
               onChange={(e) => setFormData({ ...formData, new_password: e.target.value })}
               placeholder="Deixe em branco para não alterar"
-              minLength={6}
+              minLength={8}
             />
             <p className="text-xs text-muted-foreground">
-              Mínimo de 6 caracteres
+              Mínimo de 8 caracteres. O usuário sai de todos os aparelhos e entra com a senha nova.
             </p>
+          </div>
+
+          <div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm font-medium">Verificação em duas etapas</p>
+            <p className="text-xs text-muted-foreground">
+              Se o usuário perdeu o celular e os códigos de recuperação, desligue aqui. Ele entra só com a senha e pode ligar de novo no Perfil.
+            </p>
+            <Button type="button" variant="outline" size="sm" disabled={loading} onClick={resetTwoFactor}>
+              Desligar a verificação deste usuário
+            </Button>
           </div>
 
           <div className="flex justify-end gap-2 pt-4 border-t">

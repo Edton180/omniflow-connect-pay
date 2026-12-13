@@ -8,7 +8,11 @@ namespace App\Functions;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Http\Controllers\Api\TwoFactorController;
+use App\Models\User;
 use App\Support\Accounts;
+use App\Support\Audit;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,6 +24,10 @@ class CreateUser extends ServerFunction
 
     public function handle(Request $request, Viewer $viewer): array|Response
     {
+        $action = (string) $request->input('action', 'create');
+        if ($action !== 'create') {
+            return $this->manage($request, $viewer, $action);
+        }
         $data = $request->validate([
             'email' => ['required', 'email', 'max:190'],
             'password' => ['required', 'string', 'min:8'],
@@ -87,5 +95,81 @@ class CreateUser extends ServerFunction
         });
 
         return ['success' => true, 'message' => 'Usuário criado com sucesso', 'user_id' => $userId];
+    }
+
+    /**
+     * Ações do administrador sobre um usuário existente (tela Usuários › Editar):
+     *   update_email {userId, email} · update_password {userId, password} · reset_two_factor {userId}
+     * O administrador da empresa só mexe em quem pertence apenas às empresas que ele administra, e
+     * nunca no administrador do sistema.
+     */
+    private function manage(Request $request, Viewer $viewer, string $action): array
+    {
+        if (! in_array($action, ['update_email', 'update_password', 'reset_two_factor'], true)) {
+            $this->fail('Ação desconhecida.', 422);
+        }
+        $userId = (string) $request->input('userId', $request->input('user_id', ''));
+        if (! Str::isUuid($userId)) {
+            $this->fail('Usuário inválido.', 422);
+        }
+        $user = User::find($userId);
+        if (! $user) {
+            $this->fail('Usuário não encontrado.', 404);
+        }
+        $this->authorizeTarget($viewer, $userId);
+        $tenantId = DB::table('profiles')->where('id', $userId)->value('tenant_id');
+
+        if ($action === 'update_email') {
+            $email = mb_strtolower(trim((string) $request->input('email', '')));
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) {
+                $this->fail('E-mail inválido.', 422);
+            }
+            if (User::where('email', $email)->where('id', '<>', $userId)->exists()) {
+                $this->fail('Já existe uma conta com este e-mail.', 422);
+            }
+            $user->forceFill(['email' => $email])->save();
+            Audit::log('user.email_changed_by_admin', ['email' => $email], 'auth', $userId, $tenantId);
+
+            return ['success' => true, 'message' => 'E-mail atualizado.'];
+        }
+
+        if ($action === 'update_password') {
+            $password = (string) $request->input('password', '');
+            if (mb_strlen($password) < 8 || mb_strlen($password) > 200) {
+                $this->fail('A senha precisa ter pelo menos 8 caracteres.', 422);
+            }
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            // A pessoa entra de novo com a senha nova em todos os aparelhos
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $userId)->delete();
+            }
+            Audit::log('user.password_changed_by_admin', [], 'auth', $userId, $tenantId);
+
+            return ['success' => true, 'message' => 'Senha atualizada.'];
+        }
+
+        TwoFactorController::clear($user);
+        Audit::log('user.two_factor_reset_by_admin', [], 'auth', $userId, $tenantId);
+
+        return ['success' => true, 'message' => 'Verificação em duas etapas desligada. A pessoa pode ligar de novo no Perfil.'];
+    }
+
+    private function authorizeTarget(Viewer $viewer, string $userId): void
+    {
+        if ($viewer->isSuperAdmin) {
+            return;
+        }
+        if ($userId === $viewer->id) {
+            $this->fail('Para alterar o próprio e-mail ou senha, use a tela Perfil (pede a senha atual).', 403);
+        }
+        $roles = DB::table('user_roles')->where('user_id', $userId)->get(['role', 'tenant_id']);
+        if ($roles->contains(fn ($r) => $r->role === 'super_admin')) {
+            $this->fail('Somente o administrador do sistema altera esta conta.', 403);
+        }
+        $tenants = $roles->pluck('tenant_id')->push(DB::table('profiles')->where('id', $userId)->value('tenant_id'))
+            ->filter()->unique()->values()->all();
+        if (! $tenants || array_diff($tenants, $viewer->adminTenantIds)) {
+            $this->fail('Apenas administradores da empresa do usuário podem fazer isso.', 403);
+        }
     }
 }
