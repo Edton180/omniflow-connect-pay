@@ -8,9 +8,13 @@ namespace App\Functions;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Models\User;
 use App\Support\Accounts;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Cadastro de usuário pela empresa (tela Usuários). */
@@ -20,6 +24,11 @@ class CreateUser extends ServerFunction
 
     public function handle(Request $request, Viewer $viewer): array|Response
     {
+        $action = (string) $request->input('action', '');
+        if (in_array($action, ['update_email', 'update_password'], true)) {
+            return $this->updateLogin($request, $viewer, $action);
+        }
+
         $data = $request->validate([
             'email' => ['required', 'email', 'max:190'],
             'password' => ['required', 'string', 'min:8'],
@@ -87,5 +96,57 @@ class CreateUser extends ServerFunction
         });
 
         return ['success' => true, 'message' => 'Usuário criado com sucesso', 'user_id' => $userId];
+    }
+
+    /**
+     * Troca de e-mail ou senha de um usuário pelo administrador (tela Editar Usuário).
+     * Só o super admin mexe em outro super admin; o admin da empresa só nos usuários da própria empresa.
+     */
+    private function updateLogin(Request $request, Viewer $viewer, string $action): array
+    {
+        $data = $request->validate([
+            'userId' => ['required', 'uuid'],
+            'email' => [$action === 'update_email' ? 'required' : 'nullable', 'email', 'max:190'],
+            'password' => [$action === 'update_password' ? 'required' : 'nullable', 'string', 'min:8', 'max:200'],
+        ]);
+        /** @var User|null $user */
+        $user = User::find($data['userId']);
+        if (! $user) {
+            $this->fail('Usuário não encontrado.', 404);
+        }
+        $targetIsSuper = DB::table('user_roles')->where('user_id', $user->id)->where('role', 'super_admin')->exists();
+        if ($targetIsSuper) {
+            $this->requireSuperAdmin($viewer);
+        }
+        $tenantId = DB::table('profiles')->where('id', $user->id)->value('tenant_id');
+        if (! $viewer->isSuperAdmin) {
+            if (! $tenantId) {
+                $this->fail('Apenas administradores podem fazer isso.', 403);
+            }
+            $this->requireAdmin($viewer, $tenantId);
+        }
+
+        if ($action === 'update_email') {
+            $email = mb_strtolower(trim($data['email']));
+            if ($email === $user->email) {
+                return ['success' => true, 'message' => 'E-mail sem alteração'];
+            }
+            if (User::where('email', $email)->where('id', '<>', $user->id)->exists()) {
+                throw ValidationException::withMessages(['email' => 'Já existe uma conta com este e-mail.']);
+            }
+            $user->email = $email;
+        } else {
+            $user->password = $data['password'];
+            $user->setRememberToken(Str::random(60));
+        }
+        $user->save();
+
+        // Encerra as sessões abertas do usuário: o login mudou
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
+        Audit::log('auth.account_changed_by_admin', ['campos' => [$action === 'update_email' ? 'email' : 'senha']], 'auth', (string) $user->id, $tenantId, $viewer->id);
+
+        return ['success' => true, 'message' => $action === 'update_email' ? 'E-mail atualizado' : 'Senha atualizada'];
     }
 }
