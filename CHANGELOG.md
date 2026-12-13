@@ -2,6 +2,30 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.34.0] - 2026-12-13
+
+### Melhorado
+- **O sistema abre mais rápido.** Antes, todas as telas vinham num único arquivo de 4,9 MB (1,35 MB compactado)
+  logo no primeiro acesso. Agora só a página inicial e o login vêm de início; cada tela chega quando é aberta.
+  O arquivo inicial caiu para 1,3 MB (357 kB compactado, cerca de 4 vezes menor). Depois de uma atualização do
+  sistema, se a página aberta pedir um arquivo antigo, ela recarrega sozinha uma vez.
+- **Áudios gravados e anexos do chat** ficam na pasta da empresa, separados por mês e com nome único. Antes
+  ficavam soltos (dois áudios no mesmo instante disputavam o mesmo nome) e fora da pasta da empresa.
+
+### Corrigido
+- **Editar Usuário** (Empresas › usuários): trocar o **e-mail** ou a **senha** de um usuário sempre dava erro,
+  porque o servidor não tinha essa ação. Agora funciona, com as mesmas regras da criação (o administrador da
+  empresa só altera os usuários da própria empresa e só o administrador do sistema altera outro administrador do
+  sistema). As sessões abertas do usuário são encerradas e a troca fica na auditoria.
+- **Empresa criada pelo assistente inicial** ficava sem vencimento (uso grátis sem limite). Agora começa em
+  período de teste, com os mesmos dias do cadastro pelo site.
+
+### Segurança
+- Bibliotecas do servidor atualizadas (Laravel 13.46, Symfony 7.4.26, Guzzle 8.7 e outras): o `composer audit`
+  apontava 51 alertas de segurança e agora não aponta nenhum.
+- Bibliotecas da interface atualizadas (`npm audit fix`, DOMPurify 3.5.1): restou só o alerta do `xlsx`, sem
+  correção publicada, usado apenas para gerar planilhas (não lê arquivos de terceiros).
+
 ## [12.33.1] - 2026-12-12
 
 ### Documentação
