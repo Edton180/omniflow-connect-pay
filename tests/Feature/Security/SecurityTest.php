@@ -169,6 +169,12 @@ class SecurityTest extends TestCase
         $this->assertSame('original', Storage::disk('public')->get('tenant-logos/global/logo.png'));
         $this->assertTrue(Storage::disk('public')->exists('ticket-media/'.$this->outra.'/foto.png'));
 
+        // arquivo novo fora de uma pasta própria também é recusado (nem na raiz, nem em pasta comum)
+        $this->post('/api/storage/ticket-media/upload', ['file' => $file(), 'path' => 'foto-solta.png'], $json)->assertStatus(403);
+        $this->post('/api/storage/avatars/upload', ['file' => $file(), 'path' => 'profiles/nova.png'], $json)->assertStatus(403);
+        $this->post('/api/storage/ticket-media/upload', ['file' => $file(), 'path' => $this->outra.'/nova.png'], $json)->assertStatus(403);
+        $this->assertFalse(Storage::disk('public')->exists('ticket-media/foto-solta.png'));
+
         // na pasta da própria empresa continua podendo enviar, trocar e apagar
         $path = $this->loja.'/logo.png';
         $this->post('/api/storage/tenant-logos/upload', ['file' => $file(), 'path' => $path], $json)->assertOk();

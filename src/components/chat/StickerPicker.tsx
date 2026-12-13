@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Smile, Sticker, Upload } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { db } from "@/lib/db";
+import { db, ownFolder } from "@/lib/db";
 import { toast } from "sonner";
 
 interface StickerPickerProps {
@@ -84,7 +84,7 @@ export function StickerPicker({ onStickerSelect, ticketId, tenantId, senderId, o
     }
     setBusy(true);
     const ext = file.name.split(".").pop()?.toLowerCase() || "webp";
-    const path = `${tenantId || "figurinhas"}/figurinhas/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const path = `${tenantId || (await ownFolder())}/figurinhas/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error } = await db.storage.from("ticket-media").upload(path, file);
     if (error) {
       setBusy(false);

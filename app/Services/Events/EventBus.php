@@ -99,7 +99,8 @@ class EventBus
             $headers['X-OmniFlow-Key'] = $token;
         }
         try {
-            $res = Http::timeout(10)->withHeaders($headers)->withBody($json, 'application/json')->post($url);
+            // Sem seguir redirecionamento: um endereço público que redireciona para a rede interna não passa
+            $res = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders($headers)->withBody($json, 'application/json')->post($url);
 
             return ['ok' => $res->successful(), 'status' => $res->status(), 'error' => $res->successful() ? null : mb_substr($res->body(), 0, 500), 'body' => mb_substr($res->body(), 0, 4000)];
         } catch (\Throwable $e) {
@@ -117,9 +118,22 @@ class EventBus
         if (app()->environment('testing', 'local') || config('omniflow.allow_private_webhooks')) {
             return true;
         }
-        $host = $parts['host'];
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        $host = trim($parts['host'], '[]');
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $ips = [$host];
+        } else {
+            $ips = gethostbynamel($host) ?: [];
+            foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $r) {
+                if (! empty($r['ipv6'])) {
+                    $ips[] = $r['ipv6'];
+                }
+            }
+        }
         foreach ($ips as $ip) {
+            // IPv6 que embute um IPv4 (::ffff:10.0.0.1) é conferido pelo IPv4
+            if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $m)) {
+                $ip = $m[1];
+            }
             if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                 return false;
             }

@@ -26,8 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Atrás de proxy (Caddy, Nginx, Cloudflare): respeita https e o IP real
-        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
+        // Atrás de proxy (Caddy, Nginx, Cloudflare): respeita https e o IP real. O padrão ("auto") só
+        // aceita o cabeçalho com o IP do visitante vindo da própria máquina, da rede interna (Docker) ou
+        // da Cloudflare: quem acessa direto não consegue forjar o IP para escapar das travas de login.
+        $middleware->trustProxies(at: \App\Support\TrustedProxies::resolve(env('TRUSTED_PROXIES')));
         // Sem login: telas vão para /auth e a API responde 401
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth');
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);

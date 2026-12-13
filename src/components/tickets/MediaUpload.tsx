@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Paperclip, Image, FileText, Mic, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { db } from "@/lib/db";
+import { db, ownFolder } from "@/lib/db";
 import {
   Popover,
   PopoverContent,
@@ -35,8 +35,8 @@ export function MediaUpload({ onMediaSelect }: MediaUploadProps) {
     setUploading(true);
     try {
       const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
+      const fileName = `${crypto.randomUUID()}.${fileExt}`;
+      const filePath = `${await ownFolder()}/${fileName}`;
 
       // Envio para o armazenamento de arquivos do OmniFlow
       const { error: uploadError } = await db.storage
