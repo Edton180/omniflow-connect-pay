@@ -107,6 +107,8 @@ Route::middleware('web')->group(function () {
     Route::post('auth/reset', [AuthController::class, 'reset'])->middleware('throttle:10,1');
     Route::post('auth/resend-verification', [AuthController::class, 'resendVerification'])->middleware('throttle:5,1');
     Route::get('auth/verify/{id}/{hash}', [AuthController::class, 'verify'])->name('auth.verify');
+    // Segunda etapa do login (código do aplicativo autenticador)
+    Route::post('auth/2fa/challenge', [\App\Http\Controllers\Api\TwoFactorController::class, 'challenge'])->middleware('throttle:20,1');
     Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
     Route::match(['get', 'post'], 'functions/{name}', FunctionsController::class)
         ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
@@ -115,6 +117,13 @@ Route::middleware('web')->group(function () {
 // ------------------------------------------------------------------ telas (login)
 Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
+    Route::prefix('auth/2fa')->controller(\App\Http\Controllers\Api\TwoFactorController::class)->middleware('throttle:30,1')->group(function () {
+        Route::get('/', 'status');
+        Route::post('setup', 'setup');
+        Route::post('confirm', 'confirm');
+        Route::post('disable', 'disable');
+        Route::post('recovery-codes', 'recoveryCodes');
+    });
 });
 
 // Empresa vencida sem pagamento recebe 402 aqui (SubscriptionGate); os canais seguem conectados.

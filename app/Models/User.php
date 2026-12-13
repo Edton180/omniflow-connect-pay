@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'is_active', 'last_sign_in_at', 'meta', 'email_verified_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -31,6 +31,16 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'meta' => 'array',
             'password' => 'hashed',
+            // Segredo do aplicativo autenticador e códigos de recuperação: cifrados com a APP_KEY
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /** A verificação em duas etapas está ligada (aplicativo já confirmado)? */
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && (string) $this->two_factor_secret !== '';
     }
 }

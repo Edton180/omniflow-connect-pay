@@ -29,7 +29,8 @@ class AuthUser
             'last_sign_in_at' => Schema::isoDate($u->last_sign_in_at),
             'created_at' => Schema::isoDate($u->created_at),
             'updated_at' => Schema::isoDate($u->updated_at),
-            'app_metadata' => ['provider' => 'email', 'providers' => ['email']],
+            'app_metadata' => ['provider' => 'email', 'providers' => ['email'], 'two_factor' => $u->hasTwoFactor()],
+            'two_factor_enabled' => $u->hasTwoFactor(),
             'user_metadata' => $meta,
         ];
     }

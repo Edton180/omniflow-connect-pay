@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ArrowLeft, Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AvatarUpload } from '@/components/common/AvatarUpload';
+import { TwoFactorCard } from '@/components/profile/TwoFactorCard';
 
 export default function Profile() {
   const { user, profile, refetchProfile } = useAuth();
@@ -276,6 +277,8 @@ export default function Profile() {
               </Button>
             </CardContent>
           </Card>
+
+          <TwoFactorCard />
 
           <Card>
             <CardHeader>
