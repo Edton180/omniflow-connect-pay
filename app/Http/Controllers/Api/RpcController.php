@@ -79,7 +79,7 @@ class RpcController extends Controller
                 'name' => trim((string) ($args['_company_name'] ?? '')) ?: 'Minha Empresa',
                 'slug' => 'tenant-'.Str::lower(Str::random(8)),
                 'is_active' => true,
-                // Mesmo teste grátis do cadastro público: sem validade a empresa ficaria liberada para sempre
+                // Empresa criada pelo assistente começa em teste, como no cadastro público (sem isso ficava sem vencimento)
                 'subscription_status' => 'trial',
                 'expiry_date' => $now->copy()->utc()->addDays(max(1, (int) Settings::get('trial_days')))->format('Y-m-d H:i:s.u'),
                 'created_at' => $now,

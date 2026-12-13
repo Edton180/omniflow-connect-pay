@@ -13,83 +13,93 @@ import { useGlobalTheme } from "./hooks/useGlobalTheme";
 import { ThemeEffects } from "./components/theme/ThemeEffects";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Suspense, lazy } from "react";
+import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
-import ResetPassword from "./pages/ResetPassword";
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 import { MaintenanceNotice } from "./components/MaintenanceNotice";
 import { PaymentRequiredListener } from "./components/PaymentRequiredListener";
-import Signup from "./pages/Signup";
-import Dashboard from "./pages/Dashboard";
-import TicketsImproved from "./pages/TicketsImproved";
-import TicketDetail from "./pages/TicketDetail";
-import Contacts from "./pages/Contacts";
-import Queues from "./pages/Queues";
-import Channels from "./pages/Channels";
-import ChannelConfig from "./pages/ChannelConfig";
-import Payments from "./pages/Payments";
-import Branding from "./pages/Branding";
-import Invoices from "./pages/Invoices";
+const Signup = lazy(() => import("./pages/Signup"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const TicketsImproved = lazy(() => import("./pages/TicketsImproved"));
+const TicketDetail = lazy(() => import("./pages/TicketDetail"));
+const Contacts = lazy(() => import("./pages/Contacts"));
+const Queues = lazy(() => import("./pages/Queues"));
+const Channels = lazy(() => import("./pages/Channels"));
+const ChannelConfig = lazy(() => import("./pages/ChannelConfig"));
+const Payments = lazy(() => import("./pages/Payments"));
+const Branding = lazy(() => import("./pages/Branding"));
+const Invoices = lazy(() => import("./pages/Invoices"));
 import NotFound from "./pages/NotFound";
-import { TenantManagement } from "./components/admin/TenantManagement";
-import Profile from "./pages/Profile";
-import Users from "./pages/Users";
-import Settings from "./pages/Settings";
-import SystemReset from "./pages/SystemReset";
-import ForceLogout from "./pages/ForceLogout";
-import TenantSettings from "./pages/TenantSettings";
-import EmergencyReset from "./pages/EmergencyReset";
-import { SetupWizard } from "./components/SetupWizard";
-import Revenue from "./pages/Revenue";
-import CRM from "./pages/CRM";
-import InternalChat from "./pages/InternalChat";
-import SuperAdminTickets from "./pages/SuperAdminTickets";
-import SuperAdminInvoices from "./pages/SuperAdminInvoices";
-import SuperAdminChannels from "./pages/SuperAdminChannels";
-import SuperAdminCRM from "./pages/SuperAdminCRM";
-import LandingPageEditor from "./pages/LandingPageEditor";
-import EvaluationRanking from "./pages/EvaluationRanking";
-import PaymentRequired from "./pages/PaymentRequired";
-import ManualPaymentProof from "./pages/ManualPaymentProof";
-import ManualPaymentProofs from "./pages/ManualPaymentProofs";
-import TransactionHistory from "./pages/TransactionHistory";
-import WebhookDashboard from "./pages/WebhookDashboard";
-import WebhookConfig from "./pages/WebhookConfig";
-import WhatsAppTemplates from "./pages/WhatsAppTemplates";
-import WhatsAppCosts from "./pages/WhatsAppCosts";
-import WhatsAppFlows from "./pages/WhatsAppFlows";
-import AiAgents from "./pages/AiAgents";
-import N8NIntegration from "./pages/N8NIntegration";
-import AuditLogs from "./pages/AuditLogs";
-import Privacy from "./pages/Privacy";
-import ThemeManagement from "./pages/ThemeManagement";
-import BroadcastMessages from "./pages/BroadcastMessages";
-import ScheduledMessages from "./pages/ScheduledMessages";
-import ApiTokens from "./pages/ApiTokens";
-import AdvancedAnalytics from "./pages/AdvancedAnalytics";
-import ChatbotSettings from "./pages/ChatbotSettings";
-import WebChatSetup from "./pages/WebChatSetup";
-import SuperAdminBackup from "./pages/SuperAdminBackup";
-import SystemUpdate from "./pages/SystemUpdate";
-import Tasks from "./pages/Tasks";
-import Calls from "./pages/Calls";
-import HelpCenterAdmin from "./pages/HelpCenterAdmin";
-import PublicHelpCenter from "./pages/PublicHelpCenter";
+const TenantManagement = lazy(() => import("./components/admin/TenantManagement").then((m) => ({ default: m.TenantManagement })));
+const Profile = lazy(() => import("./pages/Profile"));
+const Users = lazy(() => import("./pages/Users"));
+const Settings = lazy(() => import("./pages/Settings"));
+const SystemReset = lazy(() => import("./pages/SystemReset"));
+const ForceLogout = lazy(() => import("./pages/ForceLogout"));
+const TenantSettings = lazy(() => import("./pages/TenantSettings"));
+const EmergencyReset = lazy(() => import("./pages/EmergencyReset"));
+const SetupWizard = lazy(() => import("./components/SetupWizard").then((m) => ({ default: m.SetupWizard })));
+const Revenue = lazy(() => import("./pages/Revenue"));
+const CRM = lazy(() => import("./pages/CRM"));
+const InternalChat = lazy(() => import("./pages/InternalChat"));
+const SuperAdminTickets = lazy(() => import("./pages/SuperAdminTickets"));
+const SuperAdminInvoices = lazy(() => import("./pages/SuperAdminInvoices"));
+const SuperAdminChannels = lazy(() => import("./pages/SuperAdminChannels"));
+const SuperAdminCRM = lazy(() => import("./pages/SuperAdminCRM"));
+const LandingPageEditor = lazy(() => import("./pages/LandingPageEditor"));
+const EvaluationRanking = lazy(() => import("./pages/EvaluationRanking"));
+const PaymentRequired = lazy(() => import("./pages/PaymentRequired"));
+const ManualPaymentProof = lazy(() => import("./pages/ManualPaymentProof"));
+const ManualPaymentProofs = lazy(() => import("./pages/ManualPaymentProofs"));
+const TransactionHistory = lazy(() => import("./pages/TransactionHistory"));
+const WebhookDashboard = lazy(() => import("./pages/WebhookDashboard"));
+const WebhookConfig = lazy(() => import("./pages/WebhookConfig"));
+const WhatsAppTemplates = lazy(() => import("./pages/WhatsAppTemplates"));
+const WhatsAppCosts = lazy(() => import("./pages/WhatsAppCosts"));
+const WhatsAppFlows = lazy(() => import("./pages/WhatsAppFlows"));
+const AiAgents = lazy(() => import("./pages/AiAgents"));
+const N8NIntegration = lazy(() => import("./pages/N8NIntegration"));
+const AuditLogs = lazy(() => import("./pages/AuditLogs"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const ThemeManagement = lazy(() => import("./pages/ThemeManagement"));
+const BroadcastMessages = lazy(() => import("./pages/BroadcastMessages"));
+const ScheduledMessages = lazy(() => import("./pages/ScheduledMessages"));
+const ApiTokens = lazy(() => import("./pages/ApiTokens"));
+const AdvancedAnalytics = lazy(() => import("./pages/AdvancedAnalytics"));
+const ChatbotSettings = lazy(() => import("./pages/ChatbotSettings"));
+const WebChatSetup = lazy(() => import("./pages/WebChatSetup"));
+const SuperAdminBackup = lazy(() => import("./pages/SuperAdminBackup"));
+const SystemUpdate = lazy(() => import("./pages/SystemUpdate"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Calls = lazy(() => import("./pages/Calls"));
+const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
+const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
 import { TaskReminders } from "@/hooks/useTaskReminders";
 import { CallsProvider } from "@/components/calls/CallsProvider";
 import { Softphone } from "@/components/calls/Softphone";
-import SuperAdminEvolutionGo from "./pages/SuperAdminEvolutionGo";
-import SuperAdminSystemHealth from "./pages/SuperAdminSystemHealth";
-import SuperAdminWhatsappBob from "./pages/SuperAdminWhatsappBob";
-import SuperAdminDomains from "./pages/SuperAdminDomains";
-import ServiceOrders from "./pages/ServiceOrders";
-import AppointmentsCalendar from "./pages/AppointmentsCalendar";
-import ProductCatalog from "./pages/ProductCatalog";
-import FiscalReports from "./pages/FiscalReports";
-import SuperAdminServiceOrders from "./pages/SuperAdminServiceOrders";
-import SuperAdminProducts from "./pages/SuperAdminProducts";
-import AccountsReceivable from "./pages/AccountsReceivable";
-import SupportHub from "./pages/SupportHub";
-import TypebotIntegration from "./pages/TypebotIntegration";
+const SuperAdminEvolutionGo = lazy(() => import("./pages/SuperAdminEvolutionGo"));
+const SuperAdminSystemHealth = lazy(() => import("./pages/SuperAdminSystemHealth"));
+const SuperAdminWhatsappBob = lazy(() => import("./pages/SuperAdminWhatsappBob"));
+const SuperAdminDomains = lazy(() => import("./pages/SuperAdminDomains"));
+const ServiceOrders = lazy(() => import("./pages/ServiceOrders"));
+const AppointmentsCalendar = lazy(() => import("./pages/AppointmentsCalendar"));
+const ProductCatalog = lazy(() => import("./pages/ProductCatalog"));
+const FiscalReports = lazy(() => import("./pages/FiscalReports"));
+const SuperAdminServiceOrders = lazy(() => import("./pages/SuperAdminServiceOrders"));
+const SuperAdminProducts = lazy(() => import("./pages/SuperAdminProducts"));
+const AccountsReceivable = lazy(() => import("./pages/AccountsReceivable"));
+const SupportHub = lazy(() => import("./pages/SupportHub"));
+const TypebotIntegration = lazy(() => import("./pages/TypebotIntegration"));
+
+/** Enquanto a tela (carregada sob demanda) chega. */
+function PageFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Carregando">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    </div>
+  );
+}
 
 // Wrap component in ErrorBoundary
 function Safe({ children }: { children: React.ReactNode }) {
@@ -144,6 +154,7 @@ const App = () => (
           <MaintenanceNotice />
           <PaymentRequiredListener />
           <ErrorBoundary>
+          <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
@@ -235,6 +246,7 @@ const App = () => (
             <Route path="/departments" element={<Navigate to="/queues" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           </ErrorBoundary>
           </CallsProvider>
         </BrowserRouter>

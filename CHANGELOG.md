@@ -2,26 +2,46 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.34.0] - 2026-12-13
+## [12.35.0] - 2026-12-13
 
 ### Segurança
 - **Verificação em duas etapas** no login: em Perfil, cada pessoa liga o código de 6 dígitos de um aplicativo
   autenticador (QR code), com 8 códigos de recuperação. Com ela ligada, a senha sozinha não entra. O
   administrador da empresa desliga a verificação de um funcionário que perdeu o celular (Usuários › Editar).
-- **Bibliotecas sem falhas conhecidas**: Laravel 13.46, Symfony, Guzzle, CommonMark e Carbon atualizados
-  (`composer audit` limpo); DOMPurify 3.5.1; a planilha do relatório não usa mais o SheetJS (`xlsx`), que tem
-  falhas sem correção no npm (`npm audit --omit=dev` limpo).
 - **IP real só de proxy confiável**: `TRUSTED_PROXIES=auto` (novo padrão, também para quem tinha `*`) aceita o
   IP informado só pela própria máquina, rede interna e Cloudflare. Antes, quem acessava direto podia forjar o IP
   e escapar das travas de login. `any` mantém o comportamento antigo.
-- **Edição de usuário pelo administrador**: trocar e-mail e senha de um funcionário (Usuários › Editar) não
-  funcionava; agora funciona e só vale para quem pertence apenas às empresas que o administrador cuida (nunca o
-  administrador do sistema). A senha nova encerra as sessões abertas da pessoa.
-- **Empresa criada pelo assistente inicial** nasce em teste grátis com validade (antes ficava liberada para
-  sempre).
-- **Uploads**: todo arquivo novo precisa estar na pasta do usuário ou da empresa; as telas de avatar, áudio,
-  mídia e figurinhas passaram a usar a pasta do usuário.
+- **Editar Usuário** ficou mais rígido: o administrador de uma empresa não altera quem também está em outra
+  empresa (evita tomar a conta de alguém de fora), nem a própria conta por esta tela (o Perfil pede a senha atual).
+- **Uploads**: todo arquivo novo precisa estar na pasta do usuário ou da empresa; avatar e figurinhas passaram
+  a usar a pasta do usuário.
+- **Planilha do relatório sem o SheetJS** (`xlsx`), que tinha falhas sem correção no npm: `npm audit --omit=dev`
+  agora sem nenhum alerta.
 - **Webhooks** não seguem redirecionamento e conferem também os endereços IPv6 (sem ponte para a rede interna).
+
+## [12.34.0] - 2026-12-13
+
+### Melhorado
+- **O sistema abre mais rápido.** Antes, todas as telas vinham num único arquivo de 4,9 MB (1,35 MB compactado)
+  logo no primeiro acesso. Agora só a página inicial e o login vêm de início; cada tela chega quando é aberta.
+  O arquivo inicial caiu para 1,3 MB (357 kB compactado, cerca de 4 vezes menor). Depois de uma atualização do
+  sistema, se a página aberta pedir um arquivo antigo, ela recarrega sozinha uma vez.
+- **Áudios gravados e anexos do chat** ficam na pasta da empresa, separados por mês e com nome único. Antes
+  ficavam soltos (dois áudios no mesmo instante disputavam o mesmo nome) e fora da pasta da empresa.
+
+### Corrigido
+- **Editar Usuário** (Empresas › usuários): trocar o **e-mail** ou a **senha** de um usuário sempre dava erro,
+  porque o servidor não tinha essa ação. Agora funciona, com as mesmas regras da criação (o administrador da
+  empresa só altera os usuários da própria empresa e só o administrador do sistema altera outro administrador do
+  sistema). As sessões abertas do usuário são encerradas e a troca fica na auditoria.
+- **Empresa criada pelo assistente inicial** ficava sem vencimento (uso grátis sem limite). Agora começa em
+  período de teste, com os mesmos dias do cadastro pelo site.
+
+### Segurança
+- Bibliotecas do servidor atualizadas (Laravel 13.46, Symfony 7.4.26, Guzzle 8.7 e outras): o `composer audit`
+  apontava 51 alertas de segurança e agora não aponta nenhum.
+- Bibliotecas da interface atualizadas (`npm audit fix`, DOMPurify 3.5.1): restou só o alerta do `xlsx`, sem
+  correção publicada, usado apenas para gerar planilhas (não lê arquivos de terceiros).
 
 ## [12.33.1] - 2026-12-12
 

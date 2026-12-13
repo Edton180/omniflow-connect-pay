@@ -2,13 +2,16 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Mic, Square, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { db, ownFolder } from "@/lib/db";
+import { db } from "@/lib/db";
+import { useAuth } from "@/hooks/useAuth";
+import { mediaPath } from "@/lib/mediaPath";
 
 interface AudioRecorderProps {
   onAudioRecorded: (url: string) => void;
 }
 
 export function AudioRecorder({ onAudioRecorded }: AudioRecorderProps) {
+  const { user, effectiveTenantId } = useAuth();
   const { toast } = useToast();
   const [isRecording, setIsRecording] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -55,7 +58,7 @@ export function AudioRecorder({ onAudioRecorded }: AudioRecorderProps) {
   const uploadAudio = async (audioBlob: Blob) => {
     setIsUploading(true);
     try {
-      const fileName = `${await ownFolder()}/audio_${Date.now()}.webm`;
+      const fileName = mediaPath(effectiveTenantId || user?.id, "audios", "webm");
       const { error: uploadError } = await db.storage
         .from('ticket-media')
         .upload(fileName, audioBlob);
