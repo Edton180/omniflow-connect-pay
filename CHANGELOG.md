@@ -2,6 +2,45 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.37.0] - 2026-12-15
+
+### Novo
+- **Revenda, etapa 1: empresas parceiras e empresas-clientes.** O super admin marca uma empresa como
+  parceira (com limite opcional de clientes). O administrador do parceiro ganha **Revenda › Meus clientes**:
+  cria empresas-clientes já com a marca dele, entra em cada uma (com a faixa "Voltar para minha empresa"),
+  suspende, reativa e aplica a marca a um cliente ou a todos. O parceiro vê só os próprios clientes, e cada
+  ação fica nos Logs de auditoria. Guia em `docs/revenda/parceiros-e-clientes.md`. Planos e cobrança do
+  parceiro (etapa 2) e carteira pré-paga (etapa 3) vêm a seguir.
+
+## [12.36.0] - 2026-12-15
+
+### Novo
+- **Assistente de configuração (IA)** em Administração (também pelo Ctrl+K): o administrador escreve o que quer
+  ("monte o atendimento da minha loja") e a IA da própria empresa, de qualquer provedor cadastrado em Chatbot ›
+  Provedores de IA, monta um plano. O plano pode criar filas, etapas e negócios do CRM, respostas rápidas, base
+  de conhecimento, intenções e mensagens do chatbot, agentes de IA (criados desligados), campos e contatos,
+  produtos e tarefas, e encontra contatos e negócios. Nada muda antes de conferir e clicar em Aplicar. Ele não
+  apaga nada, pula o que já existe e grava cada aplicação nos Logs de auditoria (`AI_SETUP`). Guia em
+  `docs/ia/assistente-de-configuracao.md`.
+
+- **Modelos de IA atualizados (dez/2026)**, com só os melhores de cada provedor:
+  - OpenAI: GPT-6 Luna, GPT-6.2 Sol e GPT-6.3 Astra.
+  - Gemini: 3.5 Flash-Lite, 4 Hydrogen e 4 Carbon.
+  - Claude: Haiku, Sonnet e Opus 5.5.
+  - Grok: 4.3 e 4.7.
+  - DeepSeek: V4.1 Flash e V4 Pro.
+  - Mistral: Small, Medium e Large.
+  - Cohere: Command R7B, Command A e Command A+.
+  - Groq: GPT-OSS 20B e 120B.
+
+  Saíram os modelos desligados ou de saída: GPT-4.1 e GPT-4o (saem em 14/01/2027), Gemini 2.5 e 3.1, Grok 3,
+  deepseek-chat e deepseek-reasoner, Command R e R+, e Llama no Groq. O modelo padrão do chatbot e os agentes
+  que usavam um deles passam sozinhos para o equivalente atual (migração 000052). O motor em Go também usa os
+  novos modelos padrão.
+
+### Corrigido
+- O manual apontava para um guia "agentes de IA e IA global" que não existe mais (a IA global saiu na 12.16.0).
+
 ## [12.35.0] - 2026-12-13
 
 ### Segurança

@@ -291,6 +291,8 @@ export const en = {
     whatsappCosts: 'WhatsApp costs',
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'AI agents',
+    aiSetup: 'Setup assistant',
+    partnerClients: 'My clients',
     apiTokens: 'API & tokens',
     templates: 'WhatsApp Templates',
     evaluations: 'Evaluations',

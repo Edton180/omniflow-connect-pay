@@ -59,6 +59,8 @@ const WhatsAppTemplates = lazy(() => import("./pages/WhatsAppTemplates"));
 const WhatsAppCosts = lazy(() => import("./pages/WhatsAppCosts"));
 const WhatsAppFlows = lazy(() => import("./pages/WhatsAppFlows"));
 const AiAgents = lazy(() => import("./pages/AiAgents"));
+const AiSetupAssistant = lazy(() => import("./pages/AiSetupAssistant"));
+const PartnerClients = lazy(() => import("./pages/PartnerClients"));
 const N8NIntegration = lazy(() => import("./pages/N8NIntegration"));
 const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -224,6 +226,8 @@ const App = () => (
             <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
+            <Route path="/ai-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiSetupAssistant /></AuthGuard>} />
+            <Route path="/partner/clients" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><PartnerClients /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
             <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />

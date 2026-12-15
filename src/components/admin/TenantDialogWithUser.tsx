@@ -37,6 +37,8 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
     max_tickets: 100,
     subscription_status: "trial",
     is_active: true,
+    is_partner: false,
+    partner_max_clients: "",
     // Admin user info
     admin_name: "",
     admin_email: "",
@@ -69,6 +71,8 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         max_tickets: tenant.max_tickets || 100,
         subscription_status: tenant.subscription_status || "trial",
         is_active: tenant.is_active ?? true,
+        is_partner: !!tenant.is_partner,
+        partner_max_clients: tenant.partner_max_clients ? String(tenant.partner_max_clients) : "",
         admin_name: "",
         admin_email: "",
         admin_password: "",
@@ -87,6 +91,8 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         max_tickets: 100,
         subscription_status: "trial",
         is_active: true,
+        is_partner: false,
+        partner_max_clients: "",
         admin_name: "",
         admin_email: "",
         admin_password: "",
@@ -135,6 +141,9 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
           max_tickets: parseInt(String(formData.max_tickets)),
           subscription_status: formData.subscription_status,
           is_active: formData.is_active,
+          // Revenda: só o super admin liga a empresa parceira (o servidor ignora para os demais)
+          is_partner: formData.is_partner,
+          partner_max_clients: formData.is_partner && formData.partner_max_clients ? parseInt(formData.partner_max_clients) : null,
         };
 
         // Add optional fields if they have values
@@ -307,6 +316,35 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
                 </SelectContent>
               </Select>
             </div>
+
+            {tenant && (
+              <div className="space-y-3 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="is_partner">Empresa parceira (revenda)</Label>
+                    <p className="text-xs text-muted-foreground">Pode criar e administrar as próprias empresas-clientes com a marca dela.</p>
+                  </div>
+                  <Switch
+                    id="is_partner"
+                    checked={formData.is_partner}
+                    onCheckedChange={(checked) => setFormData({ ...formData, is_partner: checked })}
+                  />
+                </div>
+                {formData.is_partner && (
+                  <div className="space-y-2">
+                    <Label htmlFor="partner_max_clients">Limite de empresas-clientes</Label>
+                    <Input
+                      id="partner_max_clients"
+                      type="number"
+                      min={1}
+                      value={formData.partner_max_clients}
+                      onChange={(e) => setFormData({ ...formData, partner_max_clients: e.target.value })}
+                      placeholder="Sem limite"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {!tenant && (

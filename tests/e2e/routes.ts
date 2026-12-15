@@ -8,11 +8,11 @@ export const COMMON = [
 
 export const ADMINS = [
   "/transactions", "/branding", "/api-tokens", "/n8n-integration", "/agent-reports", "/advanced-analytics",
-  "/ai-agents", "/chatbot-settings", "/export-reports", "/webchat-setup", "/help-center", "/fiscal-reports",
+  "/ai-agents", "/ai-setup", "/chatbot-settings", "/export-reports", "/webchat-setup", "/help-center", "/fiscal-reports",
   "/typebot-integration", "/departments",
 ];
 
-export const TENANT_ADMIN_ONLY = ["/tenant/settings", "/tenant/invoices"];
+export const TENANT_ADMIN_ONLY = ["/tenant/settings", "/tenant/invoices", "/partner/clients"];
 
 export const SUPER_ADMIN_ONLY = [
   "/admin/payment-proofs", "/payments", "/webhooks", "/financial-reports", "/webhook-config", "/landing-page-editor",

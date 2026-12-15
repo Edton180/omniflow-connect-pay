@@ -77,9 +77,18 @@ return [
             'slogan' => 'string',
             'help_center_enabled' => 'bool',
             'help_center_title' => 'string',
+            'is_partner' => 'bool',
+            'partner_max_clients' => 'int',
+            'parent_tenant_id' => 'uuid',
         ],
         'uuid_pk' => true,
         'fks' => [
+            [
+                'name' => 'tenants_parent_tenant_id_fkey',
+                'column' => 'parent_tenant_id',
+                'table' => 'tenants',
+                'ref' => 'id',
+            ],
             [
                 'name' => 'tenants_plan_id_fkey',
                 'column' => 'plan_id',

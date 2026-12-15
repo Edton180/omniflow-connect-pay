@@ -24,7 +24,7 @@ seletor do topo das telas.
   [WhatsApp Flows](#whatsapp-flows) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
   [Central de suporte](#central-de-suporte)
 - **Empresa:** [Configurações da empresa](#configurações-da-empresa) ·
-  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Central de ajuda](#central-de-ajuda)
+  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Assistente de configuração](#assistente-de-configuracao) · [Revenda: parceiros e clientes](#revenda-parceiros-e-clientes) · [Central de ajuda](#central-de-ajuda)
 - **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
   [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
 - **Relatórios:** [Análises e relatórios](#análises-e-relatórios) ·
@@ -620,11 +620,49 @@ passam a conversa para um atendente quando preciso.
   responder, o limite de respostas acaba ou o provedor de IA falha. No atendimento, o botão de IA devolve
   a conversa para o agente.
 - O aviso **Nenhuma chave de IA** aparece enquanto a empresa não cadastrar a chave de um provedor em
-  **Chatbot › Provedores de IA** (ou enquanto o sistema não liberar a IA global para ela).
+  **Chatbot › Provedores de IA**.
 
-Guia completo em [agentes de IA e IA global](../ia/agentes-e-ia-global.md).
+Guia completo em [agentes de IA](../ia/agentes-de-ia.md).
 
 **Quem vê:** administrador da empresa e super admin.
+
+---
+
+### Assistente de configuração
+
+**Para que serve:** configurar o sistema conversando. Escreva o que quer, por exemplo "monte o atendimento
+da minha loja de roupas com filas, etapas do CRM e respostas rápidas". A IA da empresa monta um plano.
+
+- **Plano:** cada ação aparece com uma caixa de marcar. Desmarque o que não quiser e clique em
+  **Aplicar selecionadas**. Nada muda antes disso.
+- **O que ele cria:** filas, etapas e negócios do CRM, respostas rápidas, base de conhecimento, intenções e
+  mensagens do chatbot, agentes de IA (criados desligados), campos e contatos, produtos e tarefas. Ele também
+  encontra contatos e negócios.
+- **Não apaga nada** e não repete o que já existe. Cada aplicação fica nos Logs de auditoria.
+- Usa a chave de IA da empresa (**Chatbot › Provedores de IA**), de qualquer provedor cadastrado.
+
+Guia completo em [assistente de configuração](../ia/assistente-de-configuracao.md).
+
+**Quem vê:** administrador da empresa e super admin.
+
+---
+
+### Revenda: parceiros e clientes
+
+**Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin liga a opção
+**Empresa parceira (revenda)** ao editar a empresa em **Todas as empresas** e pode definir um limite de
+clientes.
+
+O administrador do parceiro ganha **Revenda › Meus clientes**:
+
+- **Novo cliente:** cria a empresa-cliente e o responsável dela, já com a marca do parceiro.
+- **Entrar:** abre o sistema dentro do cliente. A faixa amarela no topo tem **Voltar para minha empresa**.
+- **Suspender / Reativar:** bloqueia ou libera o uso do cliente.
+- **Aplicar minha marca:** copia logo, cores e tela de login do parceiro para um cliente ou para todos.
+
+Guia completo em [revenda](../revenda/parceiros-e-clientes.md).
+
+**Quem vê:** administrador de uma empresa parceira. O super admin liga o parceiro.
 
 ## Integrações
 

@@ -31,7 +31,7 @@ func fakeProviders(t *testing.T) (*Proxy, func()) {
 		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"Olá do Claude"}]}`))
 	})
 	mux.HandleFunc("/google/", func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(r.URL.Path, "gemini-2.5-flash:generateContent") {
+		if !strings.HasSuffix(r.URL.Path, "gemini-4-hydrogen:generateContent") {
 			w.WriteHeader(404)
 			return
 		}
@@ -76,7 +76,7 @@ func TestFallbackToNextProvider(t *testing.T) {
 func TestEachProviderFormat(t *testing.T) {
 	p, done := fakeProviders(t)
 	defer done()
-	cases := map[string]string{"google": "Olá do Gemini", "cohere": "Olá do Cohere", "groq": "modelo llama-3.3-70b-versatile", "deepseek": "modelo deepseek-chat", "mistral": "modelo mistral-small-latest"}
+	cases := map[string]string{"google": "Olá do Gemini", "cohere": "Olá do Cohere", "groq": "modelo openai/gpt-oss-20b", "deepseek": "modelo deepseek-flash", "mistral": "modelo mistral-small-latest"}
 	for prov, want := range cases {
 		res := p.Complete(context.Background(), Request{Chain: []Provider{{Provider: prov, Key: "k"}}, User: "u"})
 		if res.Text != want {

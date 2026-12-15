@@ -31,8 +31,8 @@ var DefaultEndpoints = map[string]string{
 }
 
 var DefaultModels = map[string]string{
-	"openai": "gpt-4.1-mini", "google": "gemini-2.5-flash", "anthropic": "claude-sonnet-5-5", "xai": "grok-3-mini",
-	"deepseek": "deepseek-chat", "mistral": "mistral-small-latest", "cohere": "command-r", "groq": "llama-3.3-70b-versatile",
+	"openai": "gpt-6-luna", "google": "gemini-4-hydrogen", "anthropic": "claude-sonnet-5-5", "xai": "grok-4.3",
+	"deepseek": "deepseek-flash", "mistral": "mistral-small-latest", "cohere": "command-a-03-2025", "groq": "openai/gpt-oss-20b",
 }
 
 // Provider é um item da lista de tentativas.

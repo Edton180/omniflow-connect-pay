@@ -23,6 +23,7 @@ import {
   Zap,
   FileText,
   Shield,
+  Wand2,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -125,6 +126,12 @@ export function CommandPalette() {
             <Settings className="mr-2 h-4 w-4" />
             <span>Configurações</span>
           </CommandItem>
+          {(isSuperAdmin || hasRole("tenant_admin")) && (
+            <CommandItem onSelect={() => runCommand(() => navigate("/ai-setup"))}>
+              <Wand2 className="mr-2 h-4 w-4" />
+              <span>Assistente de configuração (IA)</span>
+            </CommandItem>
+          )}
           {/* Logs de Auditoria apenas para Super Admin */}
           {isSuperAdmin && (
             <CommandItem onSelect={() => runCommand(() => navigate("/audit-logs"))}>
