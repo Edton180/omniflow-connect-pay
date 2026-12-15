@@ -292,6 +292,7 @@ export const es = {
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'Agentes de IA',
     aiSetup: 'Asistente de configuración',
+    partnerClients: 'Mis clientes',
     apiTokens: 'API y tokens',
     templates: 'Plantillas WhatsApp',
     evaluations: 'Evaluaciones',

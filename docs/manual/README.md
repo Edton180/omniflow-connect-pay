@@ -24,7 +24,7 @@ seletor do topo das telas.
   [WhatsApp Flows](#whatsapp-flows) · [Tarefas](#tarefas) · [Agenda](#agenda) · [Avaliações](#avaliações) ·
   [Central de suporte](#central-de-suporte)
 - **Empresa:** [Configurações da empresa](#configurações-da-empresa) ·
-  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Assistente de configuração](#assistente-de-configuracao) · [Central de ajuda](#central-de-ajuda)
+  [Faturas da empresa](#faturas-da-empresa) · [Chatbot com IA](#chatbot-com-ia) · [Agentes de IA](#agentes-de-ia) · [Assistente de configuração](#assistente-de-configuracao) · [Revenda: parceiros e clientes](#revenda-parceiros-e-clientes) · [Central de ajuda](#central-de-ajuda)
 - **Integrações:** [N8N](#n8n) · [Typebot](#typebot) · [API e tokens](#api-e-tokens) ·
   [Webhooks](#webhooks) · [Chat do site](#chat-do-site)
 - **Relatórios:** [Análises e relatórios](#análises-e-relatórios) ·
@@ -644,6 +644,25 @@ da minha loja de roupas com filas, etapas do CRM e respostas rápidas". A IA da 
 Guia completo em [assistente de configuração](../ia/assistente-de-configuracao.md).
 
 **Quem vê:** administrador da empresa e super admin.
+
+---
+
+### Revenda: parceiros e clientes
+
+**Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin liga a opção
+**Empresa parceira (revenda)** ao editar a empresa em **Todas as empresas** e pode definir um limite de
+clientes.
+
+O administrador do parceiro ganha **Revenda › Meus clientes**:
+
+- **Novo cliente:** cria a empresa-cliente e o responsável dela, já com a marca do parceiro.
+- **Entrar:** abre o sistema dentro do cliente. A faixa amarela no topo tem **Voltar para minha empresa**.
+- **Suspender / Reativar:** bloqueia ou libera o uso do cliente.
+- **Aplicar minha marca:** copia logo, cores e tela de login do parceiro para um cliente ou para todos.
+
+Guia completo em [revenda](../revenda/parceiros-e-clientes.md).
+
+**Quem vê:** administrador de uma empresa parceira. O super admin liga o parceiro.
 
 ## Integrações
 

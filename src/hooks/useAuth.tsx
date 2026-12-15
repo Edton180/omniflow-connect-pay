@@ -6,6 +6,8 @@ import type { AuthUser as User, AuthSession as Session } from '@/lib/db';
 export type UserRole = 'super_admin' | 'tenant_admin' | 'supervisor' | 'manager' | 'agent' | 'user';
 
 const SUPER_ADMIN_TENANT_KEY = 'omniflow_sa_tenant';
+/** Revenda: empresa-cliente em que o administrador do parceiro entrou (Meus clientes › Entrar). */
+export const PARTNER_CLIENT_KEY = 'omniflow_partner_client';
 
 export interface UserProfile {
   id: string;
@@ -50,6 +52,9 @@ export const useAuth = () => {
   const [tenantResolving, setTenantResolving] = useState(false);
   const [superAdminTenantId, setSuperAdminTenantId] = useState<string | null>(() => {
     try { return localStorage.getItem(SUPER_ADMIN_TENANT_KEY); } catch { return null; }
+  });
+  const [partnerClientId, setPartnerClientId] = useState<string | null>(() => {
+    try { return localStorage.getItem(PARTNER_CLIENT_KEY); } catch { return null; }
   });
   
   // Refs to prevent race conditions
@@ -266,6 +271,7 @@ export const useAuth = () => {
       
       // Clear session cache
       try {
+        localStorage.removeItem(PARTNER_CLIENT_KEY);
         localStorage.removeItem(SESSION_CACHE_KEY);
       } catch (e) {
         // Ignore localStorage errors
@@ -293,6 +299,21 @@ export const useAuth = () => {
   }, [roles]);
 
   const isSuperAdmin = hasRole('super_admin');
+
+  // Revenda: só vale se o servidor deixa este usuário ver a empresa-cliente (senão, esquece)
+  useEffect(() => {
+    if (!user || !partnerClientId || isSuperAdmin) return;
+    let cancelled = false;
+    db.from('tenants').select('id, parent_tenant_id').eq('id', partnerClientId).maybeSingle().then(({ data }) => {
+      if (cancelled) return;
+      const own = roles.map((r) => r.tenant_id);
+      if (!data || !data.parent_tenant_id || !own.includes(data.parent_tenant_id)) {
+        try { localStorage.removeItem(PARTNER_CLIENT_KEY); } catch {}
+        setPartnerClientId(null);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [user, partnerClientId, isSuperAdmin, roles]);
 
   // Auto-resolve tenant for super admin
   useEffect(() => {
@@ -331,11 +352,22 @@ export const useAuth = () => {
   // effectiveTenantId: for super admin use selected tenant, for regular users use profile tenant
   const effectiveTenantId = useMemo(() => {
     if (isSuperAdmin) return superAdminTenantId;
+    if (partnerClientId) return partnerClientId;
     // Regular user: check profile first, then roles
     if (profile?.tenant_id) return profile.tenant_id;
     const roleTenant = roles.find(r => r.tenant_id)?.tenant_id;
     return roleTenant || null;
-  }, [isSuperAdmin, superAdminTenantId, profile?.tenant_id, roles]);
+  }, [isSuperAdmin, superAdminTenantId, partnerClientId, profile?.tenant_id, roles]);
+
+  // Dentro de uma empresa-cliente, as telas que leem a empresa do perfil ou do papel também usam o cliente
+  const clientProfile = useMemo(
+    () => (partnerClientId && !isSuperAdmin && profile ? { ...profile, tenant_id: partnerClientId } : profile),
+    [partnerClientId, isSuperAdmin, profile],
+  );
+  const clientRoles = useMemo(
+    () => (partnerClientId && !isSuperAdmin ? [{ role: 'tenant_admin', tenant_id: partnerClientId }, ...roles] : roles),
+    [partnerClientId, isSuperAdmin, roles],
+  );
 
   const setSelectedTenantId = useCallback((id: string) => {
     setSuperAdminTenantId(id);
@@ -353,11 +385,24 @@ export const useAuth = () => {
   // Combined loading: auth loading OR tenant resolving for super admin
   const loading = authLoading || (isSuperAdmin && tenantResolving);
 
+  /** Revenda: entra numa empresa-cliente (ou volta para a própria com null) e recarrega as telas. */
+  const enterPartnerClient = useCallback((id: string | null) => {
+    try {
+      if (id) localStorage.setItem(PARTNER_CLIENT_KEY, id);
+      else localStorage.removeItem(PARTNER_CLIENT_KEY);
+    } catch {}
+    setPartnerClientId(id);
+    window.location.assign(id ? '/dashboard' : '/partner/clients');
+  }, []);
+
   return {
     user,
     session,
-    profile,
-    roles,
+    profile: clientProfile,
+    roles: clientRoles,
+    ownRoles: roles,
+    partnerClientId: isSuperAdmin ? null : partnerClientId,
+    enterPartnerClient,
     loading,
     signUp,
     signIn,

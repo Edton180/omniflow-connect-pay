@@ -1,10 +1,11 @@
 import { AppSidebar } from "./AppSidebar";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Lock } from "lucide-react";
+import { Lock, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { featureForPath, useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { usePartner } from "@/hooks/usePartner";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -16,12 +17,22 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { isSuperAdmin } = useAuth();
   const { hasFeature, loading } = useFeatureAccess();
   const feature = featureForPath(location.pathname);
+  const { partnerClientId, client, enterPartnerClient } = usePartner();
   const blocked = !isSuperAdmin && !loading && feature !== null && !hasFeature(feature);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <AppSidebar />
       <main className="flex-1 overflow-y-auto pt-16 md:pt-0">
+        {partnerClientId && (
+          <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+            <span className="flex items-center gap-2">
+              <Store className="h-4 w-4" />
+              Você está na empresa-cliente <strong>{client?.name ?? "…"}</strong>
+            </span>
+            <Button size="sm" variant="outline" onClick={() => enterPartnerClient(null)}>Voltar para minha empresa</Button>
+          </div>
+        )}
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}

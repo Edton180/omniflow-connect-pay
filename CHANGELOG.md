@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.37.0] - 2026-12-15
+
+### Novo
+- **Revenda, etapa 1: empresas parceiras e empresas-clientes.** O super admin marca uma empresa como
+  parceira (com limite opcional de clientes). O administrador do parceiro ganha **Revenda › Meus clientes**:
+  cria empresas-clientes já com a marca dele, entra em cada uma (com a faixa "Voltar para minha empresa"),
+  suspende, reativa e aplica a marca a um cliente ou a todos. O parceiro vê só os próprios clientes, e cada
+  ação fica nos Logs de auditoria. Guia em `docs/revenda/parceiros-e-clientes.md`. Planos e cobrança do
+  parceiro (etapa 2) e carteira pré-paga (etapa 3) vêm a seguir.
+
 ## [12.36.0] - 2026-12-15
 
 ### Novo

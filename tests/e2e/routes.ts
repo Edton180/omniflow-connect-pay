@@ -12,7 +12,7 @@ export const ADMINS = [
   "/typebot-integration", "/departments",
 ];
 
-export const TENANT_ADMIN_ONLY = ["/tenant/settings", "/tenant/invoices"];
+export const TENANT_ADMIN_ONLY = ["/tenant/settings", "/tenant/invoices", "/partner/clients"];
 
 export const SUPER_ADMIN_ONLY = [
   "/admin/payment-proofs", "/payments", "/webhooks", "/financial-reports", "/webhook-config", "/landing-page-editor",

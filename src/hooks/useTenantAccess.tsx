@@ -25,7 +25,7 @@ const TENANT_SELECTION_KEY = 'omniflow_selected_tenant';
  * ensuring SuperAdmin always has a tenant context.
  */
 export function useTenantAccess(): TenantAccessState {
-  const { user, roles, isSuperAdmin, effectiveTenantId, setSelectedTenantId: setAuthTenantId } = useAuth();
+  const { user, roles, isSuperAdmin, effectiveTenantId, partnerClientId, setSelectedTenantId: setAuthTenantId } = useAuth();
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
   const [selectedTenantId, setSelectedTenantIdState] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ export function useTenantAccess(): TenantAccessState {
   // Tenant efetivo - ALWAYS use effectiveTenantId from useAuth for consistency
   const resolvedTenantId = isSuperAdmin 
     ? (selectedTenantId || effectiveTenantId) 
-    : (userTenantId || effectiveTenantId);
+    : (partnerClientId || userTenantId || effectiveTenantId);
 
   // Persist tenant selection for Super Admin and sync with useAuth
   const setSelectedTenantId = useCallback((id: string) => {

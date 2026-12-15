@@ -6,6 +6,7 @@
 
 namespace App\Data;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,9 @@ class Viewer
     public ?string $profileTenantId = null;
 
     public bool $isSuperAdmin = false;
+
+    /** Empresas parceiras (revenda) que o usuário administra. */
+    public array $partnerTenantIds = [];
 
     public bool $isService = false;
 
@@ -58,6 +62,19 @@ class Viewer
         }
         if ($this->profileTenantId) {
             $this->tenantIds[] = $this->profileTenantId;
+        }
+        // Revenda: o administrador da empresa parceira administra também as empresas-clientes dela
+        if ($this->adminTenantIds) {
+            try {
+                $this->partnerTenantIds = DB::table('tenants')->whereIn('id', $this->adminTenantIds)->where('is_partner', true)->pluck('id')->all();
+            } catch (QueryException) {
+                $this->partnerTenantIds = []; // banco ainda sem a migração da revenda
+            }
+            if ($this->partnerTenantIds) {
+                $clients = DB::table('tenants')->whereIn('parent_tenant_id', $this->partnerTenantIds)->pluck('id')->all();
+                $this->tenantIds = array_merge($this->tenantIds, $clients);
+                $this->adminTenantIds = array_merge($this->adminTenantIds, $clients);
+            }
         }
         $this->tenantIds = array_values(array_unique($this->tenantIds));
         $this->adminTenantIds = array_values(array_unique($this->adminTenantIds));
@@ -112,6 +129,12 @@ class Viewer
     }
 
     /** Empresa principal do usuário (a do perfil ou a primeira em que tem papel). */
+    /** Administra esta empresa parceira (revenda)? */
+    public function isPartnerAdminOf(?string $tenantId): bool
+    {
+        return $tenantId !== null && ($this->isSuperAdmin || in_array($tenantId, $this->partnerTenantIds, true));
+    }
+
     public function primaryTenantId(): ?string
     {
         return $this->profileTenantId ?? ($this->tenantIds[0] ?? null);

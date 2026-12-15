@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2 } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useFeatureAccess, featureForPath } from "@/hooks/useFeatureAccess";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { Badge } from "@/components/ui/badge";
+import { usePartner } from "@/hooks/usePartner";
 
 
 import omniflowLogo from "@/assets/omniflow-logo.png";
@@ -224,6 +225,7 @@ export function AppSidebar() {
   const { t } = useLanguage();
   const location = useLocation();
   const { hasFeature } = useFeatureAccess();
+  const { partner } = usePartner();
   const navRef = useRef<HTMLElement>(null);
   const initialScrollDone = useRef(false);
   
@@ -278,11 +280,16 @@ export function AppSidebar() {
   const filteredAdminSections = useMemo(() => {
     if (isSuperAdmin) return [];
     if (!isTenantAdmin) return [];
-    return adminSections.map(section => ({
+    const sections = adminSections.map(section => ({
       ...section,
       items: section.items.filter(checkAccess),
     })).filter(s => s.items.length > 0);
-  }, [isSuperAdmin, isTenantAdmin, checkAccess]);
+    // Revenda: a empresa parceira ganha a tela "Meus clientes"
+    if (partner) {
+      sections.unshift({ label: "Revenda", items: [{ titleKey: "navigation.partnerClients", href: "/partner/clients", icon: Store }] });
+    }
+    return sections;
+  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner]);
 
   const filteredSuperAdminSections = useMemo(() => {
     if (!isSuperAdmin) return [];
