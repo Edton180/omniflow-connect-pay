@@ -24,7 +24,7 @@ func fakeProviders(t *testing.T) (*Proxy, func()) {
 		}
 	})
 	mux.HandleFunc("/anthropic", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("x-api-key") != "k-claude" {
+		if r.Header.Get("x-api-key") != "k-claude" || r.Header.Get("anthropic-version") != AnthropicVersion {
 			w.WriteHeader(401)
 			return
 		}
@@ -82,6 +82,26 @@ func TestEachProviderFormat(t *testing.T) {
 		if res.Text != want {
 			t.Errorf("%s: %+v", prov, res)
 		}
+	}
+}
+
+// GPT-6 (raciocínio): max_completion_tokens e sem temperature; os demais seguem com max_tokens e temperature.
+func TestOpenAIRequestBody(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+	p := New()
+	p.Endpoints = map[string]string{"openai": srv.URL, "groq": srv.URL}
+	res := p.Complete(context.Background(), Request{Chain: []Provider{{Provider: "openai", Key: "k"}}, User: "u", MaxTokens: 50, Temperature: 0.3})
+	if res.Text != "ok" || got["model"] != "gpt-6-luna" || got["max_completion_tokens"] == nil || got["max_tokens"] != nil || got["temperature"] != nil {
+		t.Fatalf("corpo da OpenAI: %+v %+v", got, res)
+	}
+	p.Complete(context.Background(), Request{Chain: []Provider{{Provider: "groq", Key: "k"}}, User: "u", MaxTokens: 50, Temperature: 0.3})
+	if got["max_tokens"] == nil || got["temperature"] == nil {
+		t.Fatalf("corpo do Groq: %+v", got)
 	}
 }
 

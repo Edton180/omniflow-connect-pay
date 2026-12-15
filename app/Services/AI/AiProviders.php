@@ -33,6 +33,9 @@ class AiProviders
         'groq' => 'openai/gpt-oss-20b',
     ];
 
+    /** Versão da API da Anthropic (2026-10-21: sem temperature/top_p/top_k, que o sistema já não envia). */
+    public const ANTHROPIC_VERSION = '2026-10-21';
+
     private const OPENAI_COMPATIBLE = [
         'openai' => 'https://api.openai.com/v1/chat/completions',
         'xai' => 'https://api.x.ai/v1/chat/completions',
@@ -115,12 +118,18 @@ class AiProviders
 
         try {
             if (isset(self::OPENAI_COMPATIBLE[$provider])) {
-                $res = $http->withToken($apiKey)->post(self::OPENAI_COMPATIBLE[$provider], [
+                $body = [
                     'model' => $model,
                     'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
-                    'max_tokens' => $maxTokens,
-                    'temperature' => $temperature,
-                ]);
+                ];
+                if ($provider === 'openai') {
+                    // GPT-6 raciocina: usa max_completion_tokens e não aceita temperatura própria
+                    $body['max_completion_tokens'] = $maxTokens;
+                } else {
+                    $body['max_tokens'] = $maxTokens;
+                    $body['temperature'] = $temperature;
+                }
+                $res = $http->withToken($apiKey)->post(self::OPENAI_COMPATIBLE[$provider], $body);
                 $this->check($provider, $res);
 
                 return (string) ($res->json('choices.0.message.content') ?? '');
@@ -136,7 +145,7 @@ class AiProviders
                 return implode('', array_map(fn ($p) => $p['text'] ?? '', (array) $res->json('candidates.0.content.parts', [])));
             }
             if ($provider === 'anthropic') {
-                $res = $http->withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->post('https://api.anthropic.com/v1/messages', [
+                $res = $http->withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => self::ANTHROPIC_VERSION])->post('https://api.anthropic.com/v1/messages', [
                     'model' => $model,
                     'system' => $system,
                     'messages' => [['role' => 'user', 'content' => $user]],
