@@ -111,6 +111,10 @@ class PaymentFunctions extends ServerFunction
     private function manualProof(Request $r, Viewer $viewer): array
     {
         $invoice = $this->invoice($r, $viewer);
+        if (PaymentManager::billingOwner($invoice['tenant_id']) !== null) {
+            // Revenda: quem confere o pagamento é o fornecedor (parceiro), não a plataforma
+            $this->fail('Esta fatura é do seu fornecedor. Pague pelo botão Pagar da fatura ou fale com ele para dar baixa.');
+        }
         $url = (string) $r->input('proof_file_url', '');
         if (! filter_var($url, FILTER_VALIDATE_URL)) {
             $this->fail('Envie o arquivo do comprovante.');

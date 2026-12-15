@@ -51,7 +51,8 @@ export default function FinancialReports({ embedded = false }: { embedded?: bool
         .from("payments")
         .select("*")
         .gte("created_at", startDate.toISOString())
-        .eq("status", "completed");
+        .eq("status", "completed")
+        .is("billed_by_tenant_id", null); // revenda: cobranças dos parceiros ficam fora
 
       if (paymentsError) throw paymentsError;
 
@@ -59,7 +60,8 @@ export default function FinancialReports({ embedded = false }: { embedded?: bool
       const { data: invoices, error: invoicesError } = await db
         .from("invoices")
         .select("*")
-        .gte("created_at", startDate.toISOString());
+        .gte("created_at", startDate.toISOString())
+        .is("billed_by_tenant_id", null);
 
       if (invoicesError) throw invoicesError;
 

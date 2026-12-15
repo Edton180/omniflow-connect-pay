@@ -60,7 +60,7 @@ export function InvoiceCheckoutDialog({ invoiceId, open, onOpenChange, onPaid }:
     setCheckout(null);
     setPaid(false);
     setLoading(true);
-    db.functions.invoke("payment-gateways", { body: { action: "list" } }).then(({ data, error }) => {
+    db.functions.invoke("payment-gateways", { body: { action: "list", invoice_id: invoiceId } }).then(({ data, error }) => {
       setLoading(false);
       if (error) {
         toast.error(error.message);

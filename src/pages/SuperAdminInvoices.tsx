@@ -36,6 +36,7 @@ export default function SuperAdminInvoices() {
           tenant:tenants(id, name, slug),
           subscription:subscriptions(id, plan:plans(name, billing_period))
         `)
+        .is("billed_by_tenant_id", null) // revenda: faturas cobradas pelos parceiros ficam com eles
         .order("created_at", { ascending: false });
 
       if (invoicesError) throw invoicesError;

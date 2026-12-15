@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Revenda › Meus clientes: a empresa parceira cria empresas-clientes com a marca dela, entra em
- * cada uma para configurar, suspende e reativa (partner-clients).
+ * cada uma para configurar, suspende e reativa, e define os planos e cobra os clientes (partner-clients).
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,12 +17,16 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PartnerInvoices, PartnerPlans, money, period, usePartnerPlans } from "@/components/partner/PartnerBilling";
 import { toast } from "sonner";
-import { Building2, Info, Loader2, LogIn, Palette, Pause, Play, Plus } from "lucide-react";
+import { Building2, Info, Loader2, LogIn, Package, Palette, Pause, Play, Plus } from "lucide-react";
 
 type Client = {
   id: string; name: string; is_active: boolean; subscription_status: string | null; whatsapp: string | null;
   created_at: string; users: number; channels: number; admin_email: string | null;
+  plan_id: string | null; plan_name: string | null; expiry_date: string | null;
 };
 type ListResponse = { partner: { id: string; name: string; max_clients: number | null }; clients: Client[] };
 
@@ -32,13 +36,17 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-const EMPTY = { name: "", admin_name: "", admin_email: "", admin_password: "", whatsapp: "" };
+const EMPTY = { name: "", admin_name: "", admin_email: "", admin_password: "", whatsapp: "", plan_id: "none", trial_days: "0" };
+const NO_PLAN = "none";
 
 export default function PartnerClients() {
   const { partner, enterPartnerClient } = usePartner();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [planFor, setPlanFor] = useState<{ client: Client; plan_id: string; trial_days: string } | null>(null);
+  const { data: planData } = usePartnerPlans(partner?.id);
+  const activePlans = (planData?.plans ?? []).filter((p) => p.is_active);
 
   const { data, isLoading } = useQuery({
     queryKey: ["partner-clients", partner?.id],
@@ -70,8 +78,42 @@ export default function PartnerClients() {
     if (!form.name.trim() || !form.admin_name.trim() || !form.admin_email.trim() || form.admin_password.length < 8) {
       return toast.error("Preencha o nome da empresa, o administrador, o e-mail e uma senha de 8 caracteres ou mais.");
     }
-    if (await run("create", { action: "create", ...form })) setForm(null);
+    const { plan_id, trial_days, ...rest } = form;
+    const plan = plan_id !== NO_PLAN ? { plan_id, trial_days: Number(trial_days) || 0 } : {};
+    if (await run("create", { action: "create", ...rest, ...plan })) setForm(null);
   };
+
+  const savePlan = async () => {
+    if (!planFor) return;
+    const ok = await run("plan", {
+      action: "set_plan", client_id: planFor.client.id,
+      plan_id: planFor.plan_id === NO_PLAN ? null : planFor.plan_id, trial_days: Number(planFor.trial_days) || 0,
+    });
+    if (ok) {
+      setPlanFor(null);
+      queryClient.invalidateQueries({ queryKey: ["partner-invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["partner-plans"] });
+    }
+  };
+
+  const planFields = (value: { plan_id: string; trial_days: string }, change: (v: { plan_id: string; trial_days: string }) => void) => (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-1">
+        <Label>Plano</Label>
+        <Select value={value.plan_id} onValueChange={(v) => change({ ...value, plan_id: v })}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_PLAN}>Sem plano (sem cobrança)</SelectItem>
+            {activePlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} · {money(p.price, p.currency)} {period(p.billing_period)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label>Dias de teste grátis</Label>
+        <Input type="number" min={0} max={90} disabled={value.plan_id === NO_PLAN} value={value.trial_days} onChange={(e) => change({ ...value, trial_days: e.target.value })} />
+      </div>
+    </div>
+  );
 
   if (!partner) {
     return (
@@ -97,6 +139,15 @@ export default function PartnerClients() {
           </div>
         </div>
 
+        <Tabs defaultValue="clients">
+          <TabsList>
+            <TabsTrigger value="clients">Clientes</TabsTrigger>
+            <TabsTrigger value="plans">Planos e preços</TabsTrigger>
+            <TabsTrigger value="invoices">Faturas</TabsTrigger>
+          </TabsList>
+          <TabsContent value="plans" className="mt-4"><PartnerPlans partnerId={partner.id} /></TabsContent>
+          <TabsContent value="invoices" className="mt-4"><PartnerInvoices partnerId={partner.id} /></TabsContent>
+          <TabsContent value="clients" className="mt-4 space-y-6">
         <Alert>
           <Info className="h-4 w-4" />
           <AlertTitle>Como funciona</AlertTitle>
@@ -121,12 +172,17 @@ export default function PartnerClients() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-sm text-muted-foreground">{c.users} usuário(s) · {c.channels} canal(is)</p>
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">Plano: </span>{c.plan_name ?? "sem plano"}
+                    {c.plan_name && c.expiry_date && <span className="text-muted-foreground"> · {c.subscription_status === "trial" ? "teste até" : "vence"} {new Date(c.expiry_date).toLocaleDateString("pt-BR")}</span>}
+                  </p>
                   <div className="flex gap-2 flex-wrap">
                     <Button size="sm" onClick={() => enterPartnerClient(c.id)} disabled={!c.is_active}><LogIn className="h-4 w-4 mr-1" /> Entrar</Button>
                     <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(c.id, { action: "set_active", client_id: c.id, is_active: !c.is_active })}>
                       {busy === c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : c.is_active ? <Pause className="h-4 w-4 mr-1" /> : <Play className="h-4 w-4 mr-1" />}
                       {c.is_active ? "Suspender" : "Reativar"}
                     </Button>
+                    <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setPlanFor({ client: c, plan_id: c.plan_id ?? NO_PLAN, trial_days: "0" })}><Package className="h-4 w-4 mr-1" /> Plano</Button>
                     <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => run(c.id + "-brand", { action: "apply_brand", client_id: c.id })} title="Aplicar minha marca"><Palette className="h-4 w-4" /></Button>
                   </div>
                 </CardContent>
@@ -134,7 +190,24 @@ export default function PartnerClients() {
             ))}
           </div>
         )}
+          </TabsContent>
+        </Tabs>
       </div>
+
+      <Dialog open={!!planFor} onOpenChange={(o) => !o && setPlanFor(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Plano de {planFor?.client.name}</DialogTitle>
+            <DialogDescription>Com um plano pago, o sistema gera as faturas e o cliente paga pelo seu gateway. Trocar o plano cancela a fatura em aberto do plano antigo.</DialogDescription>
+          </DialogHeader>
+          {planFor && planFields(planFor, (v) => setPlanFor({ ...planFor, ...v }))}
+          {activePlans.length === 0 && <p className="text-sm text-muted-foreground">Crie os seus planos na aba <b>Planos e preços</b>.</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlanFor(null)}>Cancelar</Button>
+            <Button onClick={savePlan} disabled={busy === "plan"}>{busy === "plan" && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>
@@ -153,6 +226,7 @@ export default function PartnerClients() {
                   <Input type={type} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} autoComplete={type === "password" ? "new-password" : "off"} />
                 </div>
               ))}
+              {planFields(form, (v) => setForm({ ...form, ...v }))}
             </div>
           )}
           <DialogFooter>

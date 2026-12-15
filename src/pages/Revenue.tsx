@@ -56,6 +56,7 @@ const Revenue = () => {
         .from('payments')
         .select('*, tenants(name)')
         .eq('status', 'completed')
+        .is('billed_by_tenant_id', null) // revenda: cobranças dos parceiros ficam fora
         .order('paid_at', { ascending: false });
 
       if (paymentsError) throw paymentsError;
@@ -64,6 +65,7 @@ const Revenue = () => {
       const { data: invoices, error: invoicesError } = await db
         .from('invoices')
         .select('*, tenants(name)')
+        .is('billed_by_tenant_id', null)
         .order('created_at', { ascending: false });
 
       if (invoicesError) throw invoicesError;
