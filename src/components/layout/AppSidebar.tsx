@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -69,6 +69,7 @@ const adminSections = [
       { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
       { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["tenant_admin"] },
+      { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["tenant_admin"] },
       { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
@@ -141,6 +142,7 @@ const superAdminSections = [
       { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: ["super_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
       { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["super_admin"] },
+      { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["super_admin"] },
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
       { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin", "tenant_admin"] },

@@ -306,6 +306,7 @@ export const ptBR = {
     whatsappCosts: 'Custos do WhatsApp',
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'Agentes de IA',
+    aiSetup: 'Assistente de configuração',
     apiTokens: 'API e tokens',
     templates: 'Templates WhatsApp',
     evaluations: 'Avaliações',

@@ -8,7 +8,7 @@ export const COMMON = [
 
 export const ADMINS = [
   "/transactions", "/branding", "/api-tokens", "/n8n-integration", "/agent-reports", "/advanced-analytics",
-  "/ai-agents", "/chatbot-settings", "/export-reports", "/webchat-setup", "/help-center", "/fiscal-reports",
+  "/ai-agents", "/ai-setup", "/chatbot-settings", "/export-reports", "/webchat-setup", "/help-center", "/fiscal-reports",
   "/typebot-integration", "/departments",
 ];
 

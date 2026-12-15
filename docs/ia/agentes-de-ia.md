@@ -57,3 +57,6 @@ chaves do sistema compartilhadas) foi removida na versão 12.16.0.
 - Tabela `ai_agents`; `ticket_ai_sessions` tem `agent_id` e `ai_replies`; `ai_usage_logs` registra o uso por
   empresa (`tenant_id`).
 - Ordem das chaves: modelo escolhido, provedor preferido e os demais provedores com chave ativa da empresa.
+
+Para criar agentes, filas, base de conhecimento e o resto da configuração conversando, veja o
+[assistente de configuração](assistente-de-configuracao.md).

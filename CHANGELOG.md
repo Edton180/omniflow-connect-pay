@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.36.0] - 2026-12-15
+
+### Novo
+- **Assistente de configuração (IA)** em Administração (também pelo Ctrl+K): o administrador escreve o que quer
+  ("monte o atendimento da minha loja") e a IA da própria empresa, de qualquer provedor cadastrado em Chatbot ›
+  Provedores de IA, monta um plano. O plano pode criar filas, etapas e negócios do CRM, respostas rápidas, base
+  de conhecimento, intenções e mensagens do chatbot, agentes de IA (criados desligados), campos e contatos,
+  produtos e tarefas, e encontra contatos e negócios. Nada muda antes de conferir e clicar em Aplicar. Ele não
+  apaga nada, pula o que já existe e grava cada aplicação nos Logs de auditoria (`AI_SETUP`). Guia em
+  `docs/ia/assistente-de-configuracao.md`.
+
+### Corrigido
+- O manual apontava para um guia "agentes de IA e IA global" que não existe mais (a IA global saiu na 12.16.0).
+
 ## [12.35.0] - 2026-12-13
 
 ### Segurança
