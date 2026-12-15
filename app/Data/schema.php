@@ -2338,9 +2338,16 @@ return [
             'updated_at' => 'datetime',
             'proof_file_url' => 'string',
             'proof_submitted_at' => 'datetime',
+            'billed_by_tenant_id' => 'uuid',
         ],
         'uuid_pk' => true,
         'fks' => [
+            [
+                'name' => 'invoices_billed_by_tenant_id_fkey',
+                'column' => 'billed_by_tenant_id',
+                'table' => 'tenants',
+                'ref' => 'id',
+            ],
             [
                 'name' => 'invoices_subscription_id_fkey',
                 'column' => 'subscription_id',
@@ -2410,9 +2417,16 @@ return [
             'failure_reason' => 'string',
             'customer_email' => 'string',
             'customer_name' => 'string',
+            'billed_by_tenant_id' => 'uuid',
         ],
         'uuid_pk' => true,
         'fks' => [
+            [
+                'name' => 'payments_billed_by_tenant_id_fkey',
+                'column' => 'billed_by_tenant_id',
+                'table' => 'tenants',
+                'ref' => 'id',
+            ],
             [
                 'name' => 'payments_tenant_id_fkey',
                 'column' => 'tenant_id',

@@ -59,9 +59,9 @@ class PaymentFunctions extends ServerFunction
         $invoice = $this->invoice($r, $viewer);
         $gateway = (string) ($r->input('gateway') ?? '');
         if ($gateway === '') {
-            $available = $this->payments->available();
+            $available = $this->payments->available(PaymentManager::billingOwner($invoice['tenant_id']));
             if (! $available) {
-                $this->fail('Nenhum gateway de pagamento ativo. Peça ao administrador do sistema para configurar.');
+                $this->fail('Nenhum gateway de pagamento ativo. Peça a quem cobra a sua empresa para configurar.');
             }
             $gateway = $available[0]['gateway_name'];
         }
@@ -163,7 +163,12 @@ class PaymentFunctions extends ServerFunction
     {
         $action = (string) $r->input('action', 'list');
         if ($action === 'list') {
-            $list = $this->payments->available();
+            // Fatura de empresa-cliente da revenda: mostra os gateways do parceiro
+            $owner = null;
+            if ($r->filled('invoice_id') || $r->filled('invoiceId')) {
+                $owner = PaymentManager::billingOwner($this->invoice($r, $viewer)['tenant_id']);
+            }
+            $list = $this->payments->available($owner);
             // Dados públicos do pagamento manual (chave Pix, instruções)
             foreach ($list as &$g) {
                 if ($g['gateway_name'] === 'manual') {

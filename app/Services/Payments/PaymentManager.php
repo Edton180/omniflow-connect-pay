@@ -63,9 +63,41 @@ class PaymentManager
         return app($class);
     }
 
-    /** Configuração (decifrada) do gateway global ativo. */
-    public function config(string $gateway, bool $onlyActive = true): array
+    /**
+     * Quem cobra a empresa: a empresa parceira dela (revenda) ou a plataforma (null).
+     */
+    public static function billingOwner(?string $tenantId): ?string
     {
+        if (! $tenantId) {
+            return null;
+        }
+        $parent = DB::table('tenants as t')->join('tenants as p', 'p.id', '=', 't.parent_tenant_id')
+            ->where('t.id', $tenantId)->where('p.is_partner', true)->value('p.id');
+
+        return $parent ?: null;
+    }
+
+    /**
+     * Configuração (decifrada) do gateway ativo: o global da plataforma ou, com $owner,
+     * o que a empresa parceira cadastrou para receber dos clientes dela.
+     */
+    public function config(string $gateway, bool $onlyActive = true, ?string $owner = null): array
+    {
+        if ($owner !== null) {
+            if (! CustomerCharges::supports($gateway)) {
+                throw new PaymentException('Este gateway não está disponível para a revenda.');
+            }
+            $q = DB::table('payment_gateways')->where('tenant_id', $owner)->where('gateway_name', $gateway);
+            if ($onlyActive) {
+                $q->where('is_active', true);
+            }
+            $row = $q->first(['config']);
+            if (! $row) {
+                throw new PaymentException('Este gateway não está ativo no seu fornecedor. Peça para ele configurar o recebimento.');
+            }
+
+            return GatewayConfig::reveal(GatewayConfig::decode($row->config));
+        }
         $q = DB::table('payment_gateways')->whereNull('tenant_id')->where('gateway_name', $gateway);
         if ($onlyActive) {
             $q->where('is_active', true);
@@ -78,12 +110,14 @@ class PaymentManager
         return GatewayConfig::reveal(GatewayConfig::decode($row->config));
     }
 
-    /** Gateways ativos para a tela de pagamento (sem credenciais). */
-    public function available(): array
+    /** Gateways ativos para a tela de pagamento (sem credenciais); com $owner, os do parceiro. */
+    public function available(?string $owner = null): array
     {
-        return DB::table('payment_gateways')->whereNull('tenant_id')->where('is_active', true)->orderBy('created_at')
-            ->pluck('gateway_name')
-            ->filter(fn ($g) => isset(self::DRIVERS[$g]))
+        $q = DB::table('payment_gateways')->where('is_active', true)->orderBy('created_at');
+        $owner !== null ? $q->where('tenant_id', $owner) : $q->whereNull('tenant_id');
+
+        return $q->pluck('gateway_name')
+            ->filter(fn ($g) => isset(self::DRIVERS[$g]) && ($owner === null || CustomerCharges::supports($g)))
             ->map(fn ($g) => ['gateway_name' => $g, 'name' => self::LABELS[$g], 'methods' => $this->driver($g)->methods])
             ->values()->all();
     }
@@ -109,7 +143,8 @@ class PaymentManager
             throw new PaymentException($invoice['status'] === 'paid' ? 'Esta fatura já está paga.' : 'Esta fatura foi cancelada.');
         }
         $driver = $this->driver($gateway);
-        $config = $this->config($gateway);
+        $owner = self::billingOwner($invoice['tenant_id'] ?? null);
+        $config = $this->config($gateway, true, $owner);
         $method = $method && in_array($method, $driver->methods, true) ? $method : $driver->methods[0];
 
         // Evita cobrança duplicada: reaproveita a sessão pendente recente
@@ -124,7 +159,7 @@ class PaymentManager
             }
         }
 
-        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway));
+        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway, $owner));
         $meta = [
             'method' => $method,
             'amount' => (float) $invoice['amount'],
@@ -169,7 +204,7 @@ class PaymentManager
     }
 
     /** Monta os dados do pagador a partir da empresa e do seu administrador. */
-    public function context(array $invoice, string $method, string $gateway): PaymentContext
+    public function context(array $invoice, string $method, string $gateway, ?string $owner = null): PaymentContext
     {
         $tenant = DB::table('tenants')->where('id', $invoice['tenant_id'])->first();
         if (! $tenant) {
@@ -197,7 +232,8 @@ class PaymentManager
             payerEmail: (string) $email,
             payerDocument: $doc,
             payerPhone: preg_replace('/\D+/', '', (string) $tenant->whatsapp) ?: null,
-            webhookUrl: self::webhookUrl($gateway),
+            // Revenda: o aviso do gateway volta para a conta do parceiro (mesmo endereço das cobranças dele)
+            webhookUrl: $owner !== null ? CustomerCharges::webhookUrl($owner, $gateway) : self::webhookUrl($gateway),
             returnUrl: self::returnUrl(),
             dueDate: $due->format('Y-m-d'),
             address: array_filter(['street' => $tenant->address, 'city' => $tenant->city, 'state' => $tenant->state, 'zip' => preg_replace('/\D+/', '', (string) $tenant->zip_code)]),
@@ -209,12 +245,20 @@ class PaymentManager
      *
      * @return string situação normalizada
      */
-    public function confirm(string $gateway, string $externalId, ?string $invoiceId = null): string
+    public function confirm(string $gateway, string $externalId, ?string $invoiceId = null, ?string $owner = null): string
     {
         $driver = $this->driver($gateway);
-        $config = $this->config($gateway, false);
         $session = DB::table('checkout_sessions')->where('gateway', $gateway)->where('external_id', $externalId)->first();
         $invoiceId = $invoiceId ?? $session?->invoice_id;
+        if ($invoiceId) {
+            // Quem cobra é quem confirma: o aviso do parceiro não baixa fatura da plataforma (nem o contrário)
+            $invoiceOwner = self::billingOwner(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id'));
+            if ($owner !== null && $invoiceOwner !== $owner) {
+                return 'unknown';
+            }
+            $owner = $invoiceOwner;
+        }
+        $config = $this->config($gateway, false, $owner);
 
         $status = $driver->status($config, $externalId);
         if ($status === 'approved' && $driver instanceof PayPalDriver) {
@@ -222,6 +266,9 @@ class PaymentManager
         }
         if (! $invoiceId && method_exists($driver, 'invoiceOf')) {
             $invoiceId = $driver->invoiceOf($config, $externalId);
+            if ($invoiceId && self::billingOwner(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id')) !== $owner) {
+                return 'unknown';
+            }
         }
         if (! $invoiceId) {
             return $status;
@@ -260,6 +307,7 @@ class PaymentManager
             $db = Store::system();
             $payment = $db->insert('payments', [
                 'tenant_id' => $inv->tenant_id,
+                'billed_by_tenant_id' => $inv->billed_by_tenant_id ?? null,
                 'subscription_id' => $inv->subscription_id,
                 'amount' => $inv->amount,
                 'currency' => $inv->currency ?: 'BRL',

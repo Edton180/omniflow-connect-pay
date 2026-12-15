@@ -85,9 +85,14 @@ class PaymentWebhooks
                 $ids = $driver->webhookIds($request, $config);
                 $statuses = [];
                 foreach (array_unique($ids) as $id) {
-                    $statuses[] = $id.'='.($tenantId
+                    $status = $tenantId
                         ? $this->customerCharges->confirm($tenantId, $gateway, $id)
-                        : $this->payments->confirm($gateway, $id));
+                        : $this->payments->confirm($gateway, $id);
+                    if ($tenantId && $status === 'unknown') {
+                        // Revenda: a cobrança pode ser a fatura de uma empresa-cliente deste parceiro
+                        $status = $this->payments->confirm($gateway, $id, null, $tenantId);
+                    }
+                    $statuses[] = $id.'='.$status;
                 }
                 $message = $statuses ? implode(', ', $statuses) : 'evento sem cobrança';
             }
