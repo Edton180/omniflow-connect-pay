@@ -69,6 +69,23 @@ e no motor em Go (`infra/omniflow-engine/internal/ai/proxy.go`). Quando um prove
 sistema troca sozinho para o padrão daquele provedor. Para atualizar a lista, troque os três lugares e
 acrescente uma migração que passe os modelos antigos para os novos (exemplo: `000052_update_retired_ai_models`).
 
+## Como o sistema chama cada provedor
+
+Toda IA do sistema (agentes, chatbot, sugestões no atendimento, resumos e o assistente de configuração) passa
+por `AiProviders` no servidor e pelo motor em Go. Não há outra chamada de IA espalhada, e a API WhatsApp BOB
+não usa IA.
+
+| Provedor | Endpoint | Observação (dez/2026) |
+|---|---|---|
+| OpenAI | `/v1/chat/completions` | GPT-6 raciocina: envia `max_completion_tokens` e não envia `temperature` |
+| Anthropic | `/v1/messages` | Cabeçalho `anthropic-version: 2026-10-21` (essa versão recusa `temperature`, que não é enviada) |
+| Google | `v1beta/models/{modelo}:generateContent` | `v1beta` segue ativa e é a versão padrão dos SDKs do Google |
+| Cohere | `/v2/chat` | |
+| xAI, DeepSeek, Mistral, Groq | `/v1/chat/completions` (compatível com OpenAI) | `max_tokens` e `temperature` |
+
+Ao mudar uma versão de API, troque `AiProviders` e `infra/omniflow-engine/internal/ai/proxy.go` juntos. Os
+testes `tests/Feature/AI/AiProviderRequestsTest.php` e `proxy_test.go` conferem o formato.
+
 ## Detalhes técnicos
 
 - Função `ai-agents` (`list`, `save`, `delete`, `test`).

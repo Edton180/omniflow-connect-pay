@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.37.1] - 2026-12-15
+
+### Corrigido
+- **Integrações de IA no formato atual de cada provedor.** OpenAI (GPT-6, que raciocina) passa a receber
+  `max_completion_tokens` sem `temperature`. A Anthropic usa a versão nova da API (`2026-10-21`). Vale para o
+  servidor e para o motor em Go. A tela Chatbot › Provedores de IA mostra os modelos atuais de cada provedor.
+  Detalhes em `docs/ia/agentes-de-ia.md`.
+
 ## [12.37.0] - 2026-12-15
 
 ### Novo

@@ -30,6 +30,9 @@ var DefaultEndpoints = map[string]string{
 	"cohere":    "https://api.cohere.com/v2/chat",
 }
 
+// AnthropicVersion: versão da API da Anthropic (2026-10-21 não aceita temperature, que não é enviada).
+const AnthropicVersion = "2026-10-21"
+
 var DefaultModels = map[string]string{
 	"openai": "gpt-6-luna", "google": "gemini-4-hydrogen", "anthropic": "claude-sonnet-5-5", "xai": "grok-4.3",
 	"deepseek": "deepseek-flash", "mistral": "mistral-small-latest", "cohere": "command-a-03-2025", "groq": "openai/gpt-oss-20b",
@@ -156,7 +159,15 @@ func (p *Proxy) call(ctx context.Context, provider, key, model string, r Request
 	url := base
 	headers := map[string]string{}
 	switch provider {
-	case "openai", "xai", "deepseek", "mistral", "groq", "cohere":
+	case "openai":
+		// GPT-6 raciocina: usa max_completion_tokens e não aceita temperatura própria
+		headers["Authorization"] = "Bearer " + key
+		body = map[string]any{
+			"model":                 model,
+			"messages":              []map[string]string{{"role": "system", "content": r.System}, {"role": "user", "content": r.User}},
+			"max_completion_tokens": r.MaxTokens,
+		}
+	case "xai", "deepseek", "mistral", "groq", "cohere":
 		headers["Authorization"] = "Bearer " + key
 		body = map[string]any{
 			"model":       model,
@@ -174,7 +185,7 @@ func (p *Proxy) call(ctx context.Context, provider, key, model string, r Request
 		}
 	case "anthropic":
 		headers["x-api-key"] = key
-		headers["anthropic-version"] = "2023-06-01"
+		headers["anthropic-version"] = AnthropicVersion
 		body = map[string]any{
 			"model":      model,
 			"system":     r.System,

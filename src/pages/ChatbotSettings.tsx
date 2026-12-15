@@ -699,14 +699,14 @@ export default function ChatbotSettings() {
 
             {/* Provedores de IA: cada um usa a sua própria chave de API */}
             {[
-              { key: "openai", label: "OpenAI (ChatGPT)", desc: "Configure a API Key do OpenAI para usar GPT-4, GPT-5, etc.", placeholder: "sk-...", icon: "🤖" },
-              { key: "google", label: "Google Gemini", desc: "Configure a API Key do Google para usar Gemini Pro, Flash, etc.", placeholder: "AIza...", icon: "✨" },
-              { key: "xai", label: "xAI Grok", desc: "Configure a API Key do xAI para usar Grok-2, Grok-3", placeholder: "xai-...", icon: "⚡" },
-              { key: "anthropic", label: "Anthropic Claude", desc: "Configure a API Key da Anthropic para usar Claude Opus, Sonnet e Haiku", placeholder: "sk-ant-...", icon: "🧠" },
-              { key: "deepseek", label: "DeepSeek", desc: "Configure a API Key do DeepSeek para modelos V3 e R1", placeholder: "sk-...", icon: "🔬" },
-              { key: "mistral", label: "Mistral AI", desc: "Configure a API Key do Mistral para Large, Medium", placeholder: "...", icon: "🌊" },
-              { key: "cohere", label: "Cohere", desc: "Configure a API Key do Cohere para Command R+, Embed", placeholder: "...", icon: "📊" },
-              { key: "groq", label: "Groq", desc: "Configure a API Key do Groq para inferência ultra-rápida", placeholder: "gsk_...", icon: "🚀" },
+              { key: "openai", label: "OpenAI (ChatGPT)", desc: "Configure a API Key da OpenAI para usar GPT-6 Luna, GPT-6.2 Sol e GPT-6.3 Astra", placeholder: "sk-...", icon: "🤖" },
+              { key: "google", label: "Google Gemini", desc: "Configure a API Key do Google para usar Gemini 3.5 Flash-Lite, Gemini 4 Hydrogen e Gemini 4 Carbon", placeholder: "AIza...", icon: "✨" },
+              { key: "xai", label: "xAI Grok", desc: "Configure a API Key da xAI para usar Grok 4.3 e Grok 4.7", placeholder: "xai-...", icon: "⚡" },
+              { key: "anthropic", label: "Anthropic Claude", desc: "Configure a API Key da Anthropic para usar Claude Haiku, Sonnet e Opus 5.5", placeholder: "sk-ant-...", icon: "🧠" },
+              { key: "deepseek", label: "DeepSeek", desc: "Configure a API Key do DeepSeek para usar V4.1 Flash e V4 Pro", placeholder: "sk-...", icon: "🔬" },
+              { key: "mistral", label: "Mistral AI", desc: "Configure a API Key da Mistral para usar Small, Medium e Large", placeholder: "...", icon: "🌊" },
+              { key: "cohere", label: "Cohere", desc: "Configure a API Key da Cohere para usar Command R7B, Command A e Command A+", placeholder: "...", icon: "📊" },
+              { key: "groq", label: "Groq", desc: "Configure a API Key do Groq para usar GPT-OSS 20B e 120B com resposta ultrarrápida", placeholder: "gsk_...", icon: "🚀" },
             ].map(provider => (
               <Card key={provider.key}>
                 <CardHeader>
