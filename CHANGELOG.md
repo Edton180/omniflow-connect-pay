@@ -13,6 +13,21 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   apaga nada, pula o que já existe e grava cada aplicação nos Logs de auditoria (`AI_SETUP`). Guia em
   `docs/ia/assistente-de-configuracao.md`.
 
+- **Modelos de IA atualizados (dez/2026)**, com só os melhores de cada provedor:
+  - OpenAI: GPT-6 Luna, GPT-6.2 Sol e GPT-6.3 Astra.
+  - Gemini: 3.5 Flash-Lite, 4 Hydrogen e 4 Carbon.
+  - Claude: Haiku, Sonnet e Opus 5.5.
+  - Grok: 4.3 e 4.7.
+  - DeepSeek: V4.1 Flash e V4 Pro.
+  - Mistral: Small, Medium e Large.
+  - Cohere: Command R7B, Command A e Command A+.
+  - Groq: GPT-OSS 20B e 120B.
+
+  Saíram os modelos desligados ou de saída: GPT-4.1 e GPT-4o (saem em 14/01/2027), Gemini 2.5 e 3.1, Grok 3,
+  deepseek-chat e deepseek-reasoner, Command R e R+, e Llama no Groq. O modelo padrão do chatbot e os agentes
+  que usavam um deles passam sozinhos para o equivalente atual (migração 000052). O motor em Go também usa os
+  novos modelos padrão.
+
 ### Corrigido
 - O manual apontava para um guia "agentes de IA e IA global" que não existe mais (a IA global saiu na 12.16.0).
 

@@ -24,13 +24,13 @@ class AiProviders
 
     public const DEFAULT_MODELS = [
         'openai' => 'gpt-6-luna',
-        'google' => 'gemini-3.5-flash',
+        'google' => 'gemini-4-hydrogen',
         'anthropic' => 'claude-sonnet-5-5',
-        'xai' => 'grok-3-mini',
-        'deepseek' => 'deepseek-chat',
+        'xai' => 'grok-4.3',
+        'deepseek' => 'deepseek-flash',
         'mistral' => 'mistral-small-latest',
-        'cohere' => 'command-r',
-        'groq' => 'llama-3.3-70b-versatile',
+        'cohere' => 'command-a-03-2025',
+        'groq' => 'openai/gpt-oss-20b',
     ];
 
     private const OPENAI_COMPATIBLE = [
@@ -41,7 +41,7 @@ class AiProviders
         'groq' => 'https://api.groq.com/openai/v1/chat/completions',
     ];
 
-    /** "ext:openai/gpt-4.1-mini" → ['openai', 'gpt-4.1-mini'] */
+    /** "ext:openai/gpt-6-luna" → ['openai', 'gpt-6-luna'] */
     public static function parseModel(?string $id): array
     {
         if (! $id) {

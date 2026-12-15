@@ -51,6 +51,24 @@ Grok, DeepSeek, Mistral, Cohere ou Groq). O modelo padrão e a personalidade fic
 e cada agente pode escolher o próprio modelo. A antiga tela **IA global** do super admin (modelos globais e
 chaves do sistema compartilhadas) foi removida na versão 12.16.0.
 
+## Modelos disponíveis (dezembro de 2026)
+
+| Provedor | Rápido e econômico | Equilíbrio | Mais avançado |
+|---|---|---|---|
+| OpenAI | GPT-6 Luna (padrão do sistema) | GPT-6.2 Sol | GPT-6.3 Astra |
+| Google Gemini | Gemini 3.5 Flash-Lite | Gemini 4 Hydrogen | Gemini 4 Carbon |
+| Anthropic Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | Claude Opus 5.5 |
+| xAI Grok | | Grok 4.3 | Grok 4.7 |
+| DeepSeek | DeepSeek V4.1 Flash | | DeepSeek V4 Pro |
+| Mistral | Mistral Small | Mistral Medium | Mistral Large |
+| Cohere | Command R7B | Command A | Command A+ |
+| Groq | GPT-OSS 20B | GPT-OSS 120B | |
+
+A lista fica em `src/lib/aiModels.ts`, e o modelo padrão de cada provedor fica em `AiProviders::DEFAULT_MODELS`
+e no motor em Go (`infra/omniflow-engine/internal/ai/proxy.go`). Quando um provedor desliga um modelo, o
+sistema troca sozinho para o padrão daquele provedor. Para atualizar a lista, troque os três lugares e
+acrescente uma migração que passe os modelos antigos para os novos (exemplo: `000052_update_retired_ai_models`).
+
 ## Detalhes técnicos
 
 - Função `ai-agents` (`list`, `save`, `delete`, `test`).
