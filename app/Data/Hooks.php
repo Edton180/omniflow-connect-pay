@@ -81,6 +81,10 @@ class Hooks
         switch ($table) {
             case 'invoices':
                 $row = self::markOverdue($row);
+                // Revenda: fatura de empresa-cliente é cobrada pelo parceiro dela
+                if (! array_key_exists('billed_by_tenant_id', $row) && ! empty($row['tenant_id'])) {
+                    $row['billed_by_tenant_id'] = \App\Services\Payments\PaymentManager::billingOwner($row['tenant_id']);
+                }
                 break;
             case 'landing_page_settings':
                 self::validateSupportChatMode($row);

@@ -62,7 +62,11 @@ export default function TransactionHistory() {
         .order("created_at", { ascending: false })
         .limit(100);
 
-      if (!isSuperAdmin) {
+      if (isSuperAdmin) {
+        // Revenda: o que os parceiros cobram dos clientes deles não é receita da plataforma
+        paymentsQuery = paymentsQuery.is("billed_by_tenant_id", null);
+        invoicesQuery = invoicesQuery.is("billed_by_tenant_id", null);
+      } else {
         const tid = effectiveTenantId;
         if (!tid) return;
 

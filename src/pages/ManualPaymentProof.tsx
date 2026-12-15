@@ -59,7 +59,7 @@ export default function ManualPaymentProof() {
       setInvoice(invoiceData);
 
       // Carregar configuração do gateway manual
-      const { data: gw } = await db.functions.invoke('payment-gateways', { body: { action: 'list' } });
+      const { data: gw } = await db.functions.invoke('payment-gateways', { body: { action: 'list', invoice_id: invoiceId } });
       const manual = (gw?.gateways || []).find((g: { gateway_name: string }) => g.gateway_name === 'manual');
       if (manual?.config) {
         setPaymentConfig(manual.config as ManualPaymentConfig);

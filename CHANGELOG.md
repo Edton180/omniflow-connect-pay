@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.38.0] - 2026-12-15
+
+### Novo
+- **Revenda, etapa 2: planos e preços do parceiro e cobrança dos clientes.** Meus clientes ganhou as abas
+  **Planos e preços** e **Faturas**. O parceiro cria os planos que vende, escolhe o plano de cada cliente
+  (com dias de teste grátis) e o sistema gera as faturas. O cliente paga pelo gateway do parceiro, e o
+  dinheiro cai na conta dele. O botão **Recebi** dá baixa manual. As cobranças dos parceiros ficam fora dos
+  relatórios de receita do super admin. Guia em `docs/revenda/parceiros-e-clientes.md`.
+
 ## [12.37.1] - 2026-12-15
 
 ### Corrigido

@@ -159,7 +159,7 @@ pelo GitHub Actions a cada versão publicada.
 | [WhatsApp Flows](docs/canais/whatsapp-flows.md) | Formulários dentro do WhatsApp oficial: construtor de telas, publicação na Meta, envio no atendimento e no chatbot, respostas em CSV |
 | [Agentes de IA](docs/ia/agentes-de-ia.md) | Agentes de IA no chatbot dos canais, passagem para atendente e chaves de IA de cada empresa |
 | [Assistente de configuração](docs/ia/assistente-de-configuracao.md) | IA da empresa que configura o sistema por pedido em português (filas, CRM, chatbot, agentes, produtos...), com plano conferido antes de aplicar |
-| [Revenda: parceiros e clientes](docs/revenda/parceiros-e-clientes.md) | Empresa parceira com marca própria que cria, acessa, suspende e reativa as próprias empresas-clientes |
+| [Revenda: parceiros e clientes](docs/revenda/parceiros-e-clientes.md) | Empresa parceira com marca própria que cria, acessa, suspende e reativa as próprias empresas-clientes, com planos e preços próprios e cobrança pelo gateway dela |
 | [API WhatsApp BOB](docs/whatsapp-bob/README.md) | WhatsApp pela API WhatsApp BOB (livre, com motor e painel próprios): instalar, atualizar e conectar |
 | [TEF do PDV e nota fiscal](docs/pdv/tef.md) | Pagamento na maquininha: as 15 marcas e o caminho de cada uma (nuvem, smart POS, agente local), modo simulado, venda, cancelamento, estorno, conciliação e notas |
 | [Nota fiscal do PDV](docs/pdv/nota-fiscal.md) | Provedores de nota (Focus NFe e Webmania), NFC-e, NF-e e NFS-e, contingência offline, situações da nota, aviso do provedor e cancelamento |

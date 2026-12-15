@@ -659,6 +659,10 @@ O administrador do parceiro ganha **Revenda › Meus clientes**:
 - **Entrar:** abre o sistema dentro do cliente. A faixa amarela no topo tem **Voltar para minha empresa**.
 - **Suspender / Reativar:** bloqueia ou libera o uso do cliente.
 - **Aplicar minha marca:** copia logo, cores e tela de login do parceiro para um cliente ou para todos.
+- **Planos e preços:** o parceiro cria os planos que vende. No botão **Plano** do cliente ele escolhe o plano
+  e os dias de teste grátis.
+- **Faturas:** saem sozinhas, e o cliente paga pelo gateway do parceiro (cadastrado em Configurações ›
+  Pagamentos PDV). O botão **Recebi** dá baixa manual.
 
 Guia completo em [revenda](../revenda/parceiros-e-clientes.md).
 

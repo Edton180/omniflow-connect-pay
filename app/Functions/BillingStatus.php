@@ -10,6 +10,7 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Support\Billing;
 use App\Support\Settings;
+use App\Services\Payments\PaymentManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -74,7 +75,7 @@ class BillingStatus extends ServerFunction
             'grace_days' => (int) Settings::get('grace_days'),
             'tenant' => $tenant ? ['id' => $tenant->id, 'name' => $tenant->name, 'subscription_status' => $tenant->subscription_status, 'expiry_date' => $tenant->expiry_date] : null,
             'plan' => $plan ? ['id' => $plan->id, 'name' => $plan->name, 'price' => (float) $plan->price, 'currency' => $plan->currency, 'billing_period' => $plan->billing_period] : null,
-            'plans' => $isAdmin ? DB::table('plans')->whereNull('tenant_id')->where('is_active', true)->where('price', '>', 0)->orderBy('price')
+            'plans' => $isAdmin ? self::plansQuery($tenantId)->where('price', '>', 0)->orderBy('price')
                 ->get(['id', 'name', 'description', 'price', 'currency', 'billing_period'])->all() : [],
             'invoices' => $invoices,
             'admins' => $admins,
@@ -95,9 +96,18 @@ class BillingStatus extends ServerFunction
         return Billing::viewerBlocked($viewer) ?? ($viewer->adminTenantIds[0] ?? $viewer->tenantIds[0] ?? null);
     }
 
+    /** Planos que a empresa pode assinar: os do parceiro dela (revenda) ou os da plataforma. */
+    private static function plansQuery(string $tenantId): \Illuminate\Database\Query\Builder
+    {
+        $owner = PaymentManager::billingOwner($tenantId);
+        $q = DB::table('plans')->where('is_active', true);
+
+        return $owner !== null ? $q->where('tenant_id', $owner) : $q->whereNull('tenant_id');
+    }
+
     private function choosePlan(string $tenantId, string $planId): void
     {
-        $plan = DB::table('plans')->where('id', $planId)->whereNull('tenant_id')->where('is_active', true)->first();
+        $plan = self::plansQuery($tenantId)->where('id', $planId)->first();
         if (! $plan || (float) $plan->price <= 0) {
             $this->fail('Plano não encontrado.');
         }
