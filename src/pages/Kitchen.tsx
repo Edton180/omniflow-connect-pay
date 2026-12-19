@@ -4,7 +4,7 @@
  * Tela da cozinha (KDS): pedidos das mesas abertas em três colunas (na fila, preparando, pronto).
  * Atualiza sozinha a cada 10 segundos e toca um aviso quando chega pedido novo. Toque no pedido para avançar.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +44,7 @@ export default function Kitchen() {
     queryFn: async () => (await db.from("stores").select("*").eq("tenant_id", tenantId).eq("is_active", true).order("name")).data || [],
     enabled: !!tenantId,
   });
-  const { data: items = [] } = useQuery({
+  const { data } = useQuery({
     queryKey: ["kitchen", tenantId, storeId],
     queryFn: async () => {
       const { data, error } = await db.functions.invoke("pdv", { body: { action: "kitchen", tenant_id: tenantId, store_id: storeId === "all" ? null : storeId } });
@@ -54,13 +54,16 @@ export default function Kitchen() {
     enabled: !!tenantId,
     refetchInterval: 10000,
   });
+  const items = useMemo(() => data || [], [data]);
 
   // Aviso sonoro quando entra pedido que a tela ainda não tinha mostrado
+  // (não toca na primeira carga nem ao trocar de loja)
+  useEffect(() => { seen.current = null; }, [storeId]);
   useEffect(() => {
-    const ids = new Set(items.map((i) => i.id));
-    if (seen.current && items.some((i) => !seen.current!.has(i.id) && i.kitchen_status === "pending")) beep();
-    seen.current = ids;
-  }, [items]);
+    if (!data) return;
+    if (seen.current && data.some((i) => !seen.current!.has(i.id) && i.kitchen_status === "pending")) beep();
+    seen.current = new Set(data.map((i) => i.id));
+  }, [data]);
 
   const advance = async (item: any, status: string) => {
     const { error } = await db.functions.invoke("pdv", { body: { action: "tab_item_status", tenant_id: tenantId, item_id: item.id, status } });

@@ -307,7 +307,7 @@ export default function RestaurantTabs() {
                     <label className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2"><Switch checked={serviceFee} onCheckedChange={setServiceFee} disabled={feePercent <= 0} /> Taxa de serviço ({feePercent}%)</span><span>{brl(fee)}</span>
                     </label>
-                    {feePercent <= 0 && <p className="text-xs text-muted-foreground">Defina a taxa em PDV › Cashback e balança.</p>}
+                    {feePercent <= 0 && <p className="text-xs text-muted-foreground">Defina a taxa em PDV › Cashback, taxa de serviço e balança.</p>}
                     <div className="flex items-center justify-between"><span>Desconto</span><Input type="number" min="0" step="0.01" className="h-8 w-28 text-right" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} /></div>
                     <div className="flex justify-between text-base font-bold"><span>Total</span><span>{brl(total)}</span></div>
                     {people > 1 && <div className="flex justify-between text-muted-foreground"><span>Dividido por {people}</span><span>{brl(total / people)} cada</span></div>}
