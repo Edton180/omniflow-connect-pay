@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.41.0] - 2026-12-19
+## [12.42.0] - 2026-12-19
 
 ### Novo
 - **Cardápio digital por QR Code (PDV, rodada 6, referência Sischef).** Em **Mesas**, o botão **Cardápio QR**
