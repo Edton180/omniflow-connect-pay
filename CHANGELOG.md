@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.44.0] - 2026-12-19
+
+### Novo
+- **Caixa sem internet (PDV, rodada 6).** Se a internet ou o servidor cair, o PDV avisa e continua vendendo em
+  dinheiro, cartão na maquininha, Pix conferido e transferência; a venda fica guardada no computador e é
+  enviada sozinha quando a conexão volta, sem duplicar (código próprio por venda). Guia em
+  `docs/pdv/caixa-sem-internet.md`.
+
 ## [12.43.0] - 2026-12-19
 
 ### Novo

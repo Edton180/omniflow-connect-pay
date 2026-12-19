@@ -102,6 +102,14 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await expect(page.locator("div.rounded-xl", { hasText: "Em preparo" }).getByText(cliente)).toBeVisible();
   });
 
+  test("caixa avisa quando a internet cai", async ({ page }) => {
+    await open(page, "/service-orders");
+    await page.context().setOffline(true);
+    await expect(page.getByText(/Sem internet\. O caixa continua vendendo/)).toBeVisible();
+    await page.context().setOffline(false);
+    await expect(page.getByText(/Sem internet\. O caixa continua vendendo/)).toBeHidden();
+  });
+
   test("ordens de serviço e PDV abrem", async ({ page }) => {
     await open(page, "/service-orders");
     await expect(page.getByText("Venda 1002").first()).toBeVisible();
