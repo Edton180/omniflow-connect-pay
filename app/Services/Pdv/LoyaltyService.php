@@ -15,11 +15,11 @@ use InvalidArgumentException;
 /**
  * Cashback do PDV: uma parte do valor da venda volta para o cliente como crédito da loja
  * (customer_credits, kind = cashback), usado depois na forma "Crédito de devolução".
- * Configuração por empresa em pdv_settings.
+ * Configuração por empresa em pdv_settings (também guarda a taxa de serviço das mesas).
  */
 class LoyaltyService
 {
-    private const DEFAULTS = ['cashback_percent' => 0.0, 'cashback_min_purchase' => 0.0, 'cashback_notify' => false];
+    private const DEFAULTS = ['cashback_percent' => 0.0, 'cashback_min_purchase' => 0.0, 'cashback_notify' => false, 'service_fee_percent' => 0.0];
 
     public function settings(string $tenantId): array
     {
@@ -29,6 +29,7 @@ class LoyaltyService
             'cashback_percent' => (float) $row->cashback_percent,
             'cashback_min_purchase' => (float) $row->cashback_min_purchase,
             'cashback_notify' => (bool) $row->cashback_notify,
+            'service_fee_percent' => (float) ($row->service_fee_percent ?? 0),
         ] : self::DEFAULTS;
     }
 
@@ -42,7 +43,11 @@ class LoyaltyService
         if ($min < 0) {
             throw new InvalidArgumentException('A compra mínima não pode ser negativa.');
         }
-        $fields = ['cashback_percent' => $percent, 'cashback_min_purchase' => $min, 'cashback_notify' => ! empty($in['cashback_notify']), 'updated_at' => now()];
+        $fee = round((float) ($in['service_fee_percent'] ?? 0), 2);
+        if ($fee < 0 || $fee > 30) {
+            throw new InvalidArgumentException('A taxa de serviço deve ficar entre 0% e 30%.');
+        }
+        $fields = ['cashback_percent' => $percent, 'cashback_min_purchase' => $min, 'cashback_notify' => ! empty($in['cashback_notify']), 'service_fee_percent' => $fee, 'updated_at' => now()];
         if (DB::table('pdv_settings')->where('tenant_id', $tenantId)->exists()) {
             DB::table('pdv_settings')->where('tenant_id', $tenantId)->update($fields);
         } else {

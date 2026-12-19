@@ -1877,6 +1877,7 @@ return [
             'wholesale_min_qty' => 'float',
             'take_qty' => 'int',
             'pay_qty' => 'int',
+            'kitchen' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
