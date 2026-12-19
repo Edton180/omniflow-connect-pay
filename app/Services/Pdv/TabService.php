@@ -185,24 +185,29 @@ class TabService
     public function transfer(Viewer $viewer, string $tenantId, string $id, string $kind, string $number): array
     {
         $this->need($viewer, $tenantId);
-        $from = $this->openRow($tenantId, $id);
         $kind = $kind === 'tab' ? 'tab' : 'table';
         $number = mb_substr(trim($number), 0, 20);
         if ($number === '') {
             throw new InvalidArgumentException('Informe a mesa ou comanda de destino.');
         }
+
+        return DB::transaction(fn () => $this->transferLocked($tenantId, $id, $kind, $number));
+    }
+
+    private function transferLocked(string $tenantId, string $id, string $kind, string $number): array
+    {
+        DB::table('pdv_tabs')->where('id', $id)->where('tenant_id', $tenantId)->lockForUpdate()->first();
+        $from = $this->openRow($tenantId, $id);
         $to = DB::table('pdv_tabs')->where('tenant_id', $tenantId)->where('status', 'open')->where('kind', $kind)->where('number', $number)
-            ->where(fn ($q) => $from->store_id ? $q->where('store_id', $from->store_id) : $q->whereNull('store_id'))->where('id', '!=', $id)->first();
+            ->where(fn ($q) => $from->store_id ? $q->where('store_id', $from->store_id) : $q->whereNull('store_id'))->where('id', '!=', $id)->lockForUpdate()->first();
         if (! $to) {
             DB::table('pdv_tabs')->where('id', $id)->update(['kind' => $kind, 'number' => $number, 'updated_at' => now()]);
 
             return $this->get($tenantId, $id);
         }
-        DB::transaction(function () use ($from, $to) {
-            DB::table('pdv_tab_items')->where('tab_id', $from->id)->update(['tab_id' => $to->id, 'updated_at' => now()]);
-            DB::table('pdv_tabs')->where('id', $to->id)->update(['people' => min(99, (int) $to->people + (int) $from->people), 'updated_at' => now()]);
-            DB::table('pdv_tabs')->where('id', $from->id)->update(['status' => 'cancelled', 'notes' => 'Juntada com '.$to->number, 'closed_at' => now(), 'updated_at' => now()]);
-        });
+        DB::table('pdv_tab_items')->where('tab_id', $from->id)->update(['tab_id' => $to->id, 'updated_at' => now()]);
+        DB::table('pdv_tabs')->where('id', $to->id)->update(['people' => min(99, (int) $to->people + (int) $from->people), 'updated_at' => now()]);
+        DB::table('pdv_tabs')->where('id', $from->id)->update(['status' => 'cancelled', 'notes' => 'Juntada com '.$to->number, 'closed_at' => now(), 'updated_at' => now()]);
 
         return $this->get($tenantId, $to->id);
     }
@@ -210,6 +215,14 @@ class TabService
     /** Fecha a conta: grava a venda no caixa aberto da loja da mesa e libera a mesa. */
     public function close(Viewer $viewer, string $tenantId, string $id, array $in): array
     {
+        // Trava a mesa: dois cliques (ou dois caixas) no mesmo fechamento não podem gerar duas vendas
+        return DB::transaction(fn () => $this->closeLocked($viewer, $tenantId, $id, $in));
+    }
+
+    private function closeLocked(Viewer $viewer, string $tenantId, string $id, array $in): array
+    {
+        $this->need($viewer, $tenantId);
+        DB::table('pdv_tabs')->where('id', $id)->where('tenant_id', $tenantId)->lockForUpdate()->first();
         $tab = $this->openRow($tenantId, $id);
         $lines = DB::table('pdv_tab_items')->where('tab_id', $id)->where('kitchen_status', '!=', 'cancelled')->get();
         if ($lines->isEmpty()) {

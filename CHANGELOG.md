@@ -10,6 +10,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   parceiro para a conta dele) ou **meu gateway** (como antes). A divisão funciona com Asaas, Stripe e
   OpenPix/Woovi. O super admin define a taxa da plataforma de cada parceiro (em %) no cadastro da empresa.
   Guia em `docs/revenda/parceiros-e-clientes.md`. A carteira pré-paga do modo "meu gateway" vem a seguir.
+
+## [12.40.1] - 2026-12-19
+
+### Corrigido
+- **Mesas:** fechar a mesma conta duas vezes (clique duplo ou dois caixas ao mesmo tempo) não gera mais duas
+  vendas; a troca e a junção de mesas também ficam travadas durante a operação.
+- **Cozinha:** o aviso sonoro não toca mais ao abrir a tela nem ao trocar de loja, só quando chega pedido novo.
+- Texto da tela de fechamento aponta para o nome certo do menu da taxa de serviço.
+
 ## [12.40.0] - 2026-12-19
 
 ### Novo
