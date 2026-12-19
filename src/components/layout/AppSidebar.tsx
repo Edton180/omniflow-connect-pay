@@ -313,7 +313,7 @@ export function AppSidebar() {
     });
   }, []);
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <TooltipProvider>
       <aside
         style={{ width: collapsed ? 72 : 264 }}
@@ -491,14 +491,14 @@ export function AppSidebar() {
             >
               <X className="h-5 w-5" />
             </Button>
-            <SidebarContent />
+            {sidebarContent}
           </div>
         </div>
       )}
 
       {/* Desktop Sidebar */}
       <div className="hidden md:block sticky top-0 h-screen">
-        <SidebarContent />
+        {sidebarContent}
       </div>
     </>
   );
