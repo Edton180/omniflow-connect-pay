@@ -63,6 +63,8 @@ class AsaasDriver extends PaymentDriver
             'dueDate' => $ctx->dueDate,
             'description' => mb_substr($ctx->description, 0, 500),
             'externalReference' => $ctx->invoiceId,
+            // Revenda (divisão automática): a parte do parceiro vai para a carteira Asaas dele; o resto fica na plataforma
+            ...($ctx->split ? ['split' => [['walletId' => $ctx->split['account'], 'percentualValue' => round($ctx->split['percent'], 4)]]] : []),
         ]));
         $pixCode = $pixImage = null;
         if ($billing === 'PIX') {

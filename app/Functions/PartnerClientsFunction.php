@@ -30,6 +30,7 @@ use Illuminate\Validation\ValidationException;
  *                  {action: set_plan,    tenant_id, client_id, plan_id|null, trial_days?}
  *                  {action: invoices,    tenant_id, client_id?}     faturas dos clientes
  *                  {action: mark_paid,   tenant_id, invoice_id}     recebido por fora do gateway
+ *                  {action: save_payout, tenant_id, mode: own_gateway|split, accounts?: {gateway: conta}}
  * tenant_id é a empresa parceira. Só o administrador dela (ou o super admin) usa.
  */
 class PartnerClientsFunction extends ServerFunction
@@ -55,6 +56,7 @@ class PartnerClientsFunction extends ServerFunction
             'set_plan' => $this->setPlan($partner, $request, $viewer),
             'invoices' => $this->invoices($partner, $request),
             'mark_paid' => $this->markPaid($partner, $request, $viewer),
+            'save_payout' => $this->savePayout($partner, $request, $viewer),
             default => $this->fail('Ação inválida.'),
         };
     }
@@ -199,6 +201,7 @@ class PartnerClientsFunction extends ServerFunction
             ])->values()->all(),
             // Sem gateway ativo o cliente não consegue pagar pelo sistema
             'gateways' => array_column(app(PaymentManager::class)->available($partner->id), 'name'),
+            'payout' => $this->payout($partner),
         ];
     }
 
@@ -338,5 +341,43 @@ class PartnerClientsFunction extends ServerFunction
         Audit::log('partner.invoice_paid', ['invoice' => $invoice->id, 'amount' => (float) $invoice->amount], 'invoices', $invoice->id, $partner->id, $viewer->id);
 
         return ['success' => true, 'message' => 'Fatura marcada como paga e o cliente renovado.'];
+    }
+
+    /** Como o parceiro recebe e quais gateways da plataforma fazem a divisão automática. */
+    private function payout(object $partner): array
+    {
+        $split = array_values(array_filter(app(PaymentManager::class)->available(), fn ($g) => in_array($g['gateway_name'], PaymentManager::SPLIT_GATEWAYS, true)));
+
+        return [
+            'mode' => $partner->partner_payout_mode ?: 'own_gateway',
+            'accounts' => (object) (json_decode((string) $partner->partner_split_accounts, true) ?: []),
+            'fee_percent' => $partner->partner_fee_percent !== null ? (float) $partner->partner_fee_percent : null,
+            'split_gateways' => array_map(fn ($g) => ['gateway_name' => $g['gateway_name'], 'name' => $g['name']], $split),
+        ];
+    }
+
+    private function savePayout(object $partner, Request $request, Viewer $viewer): array
+    {
+        $mode = (string) $request->input('mode', '');
+        if (! in_array($mode, ['own_gateway', 'split'], true)) {
+            $this->fail('Escolha como você recebe.');
+        }
+        $accounts = [];
+        foreach ((array) $request->input('accounts', []) as $gateway => $account) {
+            $account = trim((string) $account);
+            if (in_array($gateway, PaymentManager::SPLIT_GATEWAYS, true) && $account !== '') {
+                if (mb_strlen($account) > 120) {
+                    $this->fail('Código de conta muito longo.');
+                }
+                $accounts[$gateway] = $account;
+            }
+        }
+        if ($mode === 'split' && ! $accounts) {
+            $this->fail('Na divisão automática, informe a sua conta em pelo menos um gateway.');
+        }
+        Store::system()->update('tenants', $partner->id, ['partner_payout_mode' => $mode, 'partner_split_accounts' => $accounts ?: null]);
+        Audit::log('partner.payout_saved', ['mode' => $mode, 'gateways' => array_keys($accounts)], 'tenants', $partner->id, $partner->id, $viewer->id);
+
+        return ['success' => true, 'message' => $mode === 'split' ? 'Pronto: os clientes pagam no gateway da plataforma e a sua parte cai na sua conta na hora.' : 'Pronto: os clientes pagam no seu próprio gateway.'];
     }
 }

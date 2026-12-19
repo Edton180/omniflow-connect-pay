@@ -27,6 +27,12 @@ final class PaymentContext
         public readonly array $address = [],
         /** Empresa dona da cobrança (nas cobranças de clientes não existe fatura) */
         public readonly ?string $tenantId = null,
+        /**
+         * Divisão automática (revenda): conta do parceiro no gateway, parte dele em % e em reais.
+         *
+         * @var array{account: string, percent: float, amount: float}|null
+         */
+        public readonly ?array $split = null,
     ) {}
 
     public function cents(): int

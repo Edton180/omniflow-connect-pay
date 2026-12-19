@@ -148,7 +148,8 @@ class Hooks
                 // Plano, validade, limites e revenda só mudam pelo administrador do sistema ou pelo pagamento
                 if (! $viewer->isSuperAdmin && ! $viewer->isService) {
                     $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets',
-                        'is_partner', 'partner_max_clients', 'parent_tenant_id']));
+                        'is_partner', 'partner_max_clients', 'parent_tenant_id',
+                        'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent']));
                 }
                 break;
             case 'payment_gateways':

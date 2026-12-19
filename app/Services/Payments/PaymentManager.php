@@ -78,6 +78,39 @@ class PaymentManager
     }
 
     /**
+     * Gateways do sistema que separam na hora a parte do parceiro (divisão automática).
+     * shortcut: PagBank e Pagar.me também dividem, mas exigem a conta/recebedor da própria plataforma
+     * na divisão (e o Pagar.me só para PSP); entram quando houver esse cadastro.
+     */
+    public const SPLIT_GATEWAYS = ['asaas', 'stripe', 'openpix'];
+
+    /**
+     * Onde a fatura da empresa é cobrada.
+     *  - owner: dono do gateway (null = plataforma);
+     *  - split: na divisão automática, a conta do parceiro em cada gateway (gateway => conta);
+     *  - partner_percent: parte do parceiro em cada pagamento (100 - taxa da plataforma).
+     *
+     * @return array{owner: ?string, split: ?array<string, string>, partner_percent: float}
+     */
+    public static function account(?string $tenantId): array
+    {
+        $partner = self::billingOwner($tenantId);
+        if ($partner === null) {
+            return ['owner' => null, 'split' => null, 'partner_percent' => 0.0];
+        }
+        $p = DB::table('tenants')->where('id', $partner)->first(['partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent']);
+        if (($p->partner_payout_mode ?? null) !== 'split') {
+            return ['owner' => $partner, 'split' => null, 'partner_percent' => 100.0];
+        }
+        $accounts = array_filter(
+            array_intersect_key(GatewayConfig::decode($p->partner_split_accounts), array_flip(self::SPLIT_GATEWAYS)),
+            fn ($v) => is_string($v) && trim($v) !== '',
+        );
+
+        return ['owner' => null, 'split' => array_map('trim', $accounts), 'partner_percent' => round(100 - (float) ($p->partner_fee_percent ?? 0), 2)];
+    }
+
+    /**
      * Configuração (decifrada) do gateway ativo: o global da plataforma ou, com $owner,
      * o que a empresa parceira cadastrou para receber dos clientes dela.
      */
@@ -110,14 +143,17 @@ class PaymentManager
         return GatewayConfig::reveal(GatewayConfig::decode($row->config));
     }
 
-    /** Gateways ativos para a tela de pagamento (sem credenciais); com $owner, os do parceiro. */
-    public function available(?string $owner = null): array
+    /**
+     * Gateways ativos para a tela de pagamento (sem credenciais); com $owner, os do parceiro;
+     * com $split (divisão automática), só os da plataforma em que o parceiro tem conta.
+     */
+    public function available(?string $owner = null, ?array $split = null): array
     {
         $q = DB::table('payment_gateways')->where('is_active', true)->orderBy('created_at');
         $owner !== null ? $q->where('tenant_id', $owner) : $q->whereNull('tenant_id');
 
         return $q->pluck('gateway_name')
-            ->filter(fn ($g) => isset(self::DRIVERS[$g]) && ($owner === null || CustomerCharges::supports($g)))
+            ->filter(fn ($g) => isset(self::DRIVERS[$g]) && ($owner === null || CustomerCharges::supports($g)) && ($split === null || isset($split[$g])))
             ->map(fn ($g) => ['gateway_name' => $g, 'name' => self::LABELS[$g], 'methods' => $this->driver($g)->methods])
             ->values()->all();
     }
@@ -143,7 +179,11 @@ class PaymentManager
             throw new PaymentException($invoice['status'] === 'paid' ? 'Esta fatura já está paga.' : 'Esta fatura foi cancelada.');
         }
         $driver = $this->driver($gateway);
-        $owner = self::billingOwner($invoice['tenant_id'] ?? null);
+        $account = self::account($invoice['tenant_id'] ?? null);
+        $owner = $account['owner'];
+        if ($account['split'] !== null && ! isset($account['split'][$gateway])) {
+            throw new PaymentException('Este gateway não faz a divisão automática com o seu fornecedor. Escolha outro.');
+        }
         $config = $this->config($gateway, true, $owner);
         $method = $method && in_array($method, $driver->methods, true) ? $method : $driver->methods[0];
 
@@ -159,7 +199,12 @@ class PaymentManager
             }
         }
 
-        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway, $owner));
+        $split = $account['split'] !== null ? [
+            'account' => $account['split'][$gateway],
+            'percent' => $account['partner_percent'],
+            'amount' => round((float) $invoice['amount'] * $account['partner_percent'] / 100, 2),
+        ] : null;
+        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway, $owner, $split));
         $meta = [
             'method' => $method,
             'amount' => (float) $invoice['amount'],
@@ -204,7 +249,7 @@ class PaymentManager
     }
 
     /** Monta os dados do pagador a partir da empresa e do seu administrador. */
-    public function context(array $invoice, string $method, string $gateway, ?string $owner = null): PaymentContext
+    public function context(array $invoice, string $method, string $gateway, ?string $owner = null, ?array $split = null): PaymentContext
     {
         $tenant = DB::table('tenants')->where('id', $invoice['tenant_id'])->first();
         if (! $tenant) {
@@ -237,6 +282,7 @@ class PaymentManager
             returnUrl: self::returnUrl(),
             dueDate: $due->format('Y-m-d'),
             address: array_filter(['street' => $tenant->address, 'city' => $tenant->city, 'state' => $tenant->state, 'zip' => preg_replace('/\D+/', '', (string) $tenant->zip_code)]),
+            split: $split,
         );
     }
 
@@ -252,7 +298,7 @@ class PaymentManager
         $invoiceId = $invoiceId ?? $session?->invoice_id;
         if ($invoiceId) {
             // Quem cobra é quem confirma: o aviso do parceiro não baixa fatura da plataforma (nem o contrário)
-            $invoiceOwner = self::billingOwner(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id'));
+            $invoiceOwner = self::account(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id'))['owner'];
             if ($owner !== null && $invoiceOwner !== $owner) {
                 return 'unknown';
             }
@@ -266,7 +312,7 @@ class PaymentManager
         }
         if (! $invoiceId && method_exists($driver, 'invoiceOf')) {
             $invoiceId = $driver->invoiceOf($config, $externalId);
-            if ($invoiceId && self::billingOwner(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id')) !== $owner) {
+            if ($invoiceId && self::account(DB::table('invoices')->where('id', $invoiceId)->value('tenant_id'))['owner'] !== $owner) {
                 return 'unknown';
             }
         }

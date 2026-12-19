@@ -39,6 +39,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
     is_active: true,
     is_partner: false,
     partner_max_clients: "",
+    partner_fee_percent: "",
     // Admin user info
     admin_name: "",
     admin_email: "",
@@ -73,6 +74,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         is_active: tenant.is_active ?? true,
         is_partner: !!tenant.is_partner,
         partner_max_clients: tenant.partner_max_clients ? String(tenant.partner_max_clients) : "",
+        partner_fee_percent: tenant.partner_fee_percent != null ? String(tenant.partner_fee_percent) : "",
         admin_name: "",
         admin_email: "",
         admin_password: "",
@@ -93,6 +95,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         is_active: true,
         is_partner: false,
         partner_max_clients: "",
+        partner_fee_percent: "",
         admin_name: "",
         admin_email: "",
         admin_password: "",
@@ -144,6 +147,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
           // Revenda: só o super admin liga a empresa parceira (o servidor ignora para os demais)
           is_partner: formData.is_partner,
           partner_max_clients: formData.is_partner && formData.partner_max_clients ? parseInt(formData.partner_max_clients) : null,
+          partner_fee_percent: formData.is_partner && formData.partner_fee_percent !== "" ? Math.min(100, Math.max(0, Number(formData.partner_fee_percent))) : null,
         };
 
         // Add optional fields if they have values
@@ -340,6 +344,17 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
                       value={formData.partner_max_clients}
                       onChange={(e) => setFormData({ ...formData, partner_max_clients: e.target.value })}
                       placeholder="Sem limite"
+                    />
+                    <Label htmlFor="partner_fee_percent">Taxa da plataforma (% de cada fatura paga pelos clientes do parceiro)</Label>
+                    <Input
+                      id="partner_fee_percent"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={formData.partner_fee_percent}
+                      onChange={(e) => setFormData({ ...formData, partner_fee_percent: e.target.value })}
+                      placeholder="0"
                     />
                   </div>
                 )}

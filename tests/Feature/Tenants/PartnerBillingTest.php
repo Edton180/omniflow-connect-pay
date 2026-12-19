@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Revenda, etapa 2: planos e preços do parceiro e cobrança dos clientes pelo gateway dele. */
@@ -141,5 +142,52 @@ class PartnerBillingTest extends TestCase
 
         $this->expectException(FunctionException::class);
         $this->fn(['action' => 'mark_paid', 'invoice_id' => $inv['id']]);
+    }
+
+    public function test_divisao_automatica_cobra_no_gateway_da_plataforma_e_separa_a_parte_do_parceiro(): void
+    {
+        [, $client] = $this->planAndClient();
+        DB::table('tenants')->where('id', $client)->update(['cnpj_cpf' => '11222333000181']);
+        DB::table('tenants')->where('id', $this->partner)->update(['partner_fee_percent' => 10]);
+        Store::system()->insert('payment_gateways', ['gateway_name' => 'asaas', 'is_active' => true, 'config' => ['api_key' => 'chave-da-plataforma']]);
+        Store::system()->insert('payment_gateways', ['gateway_name' => 'mercadopago', 'is_active' => true, 'config' => ['access_token' => 'x']]);
+
+        $res = $this->fn(['action' => 'save_payout', 'mode' => 'split', 'accounts' => ['asaas' => ' wallet-do-parceiro ', 'stripe' => '']]);
+        $this->assertNotEmpty($res['message']);
+
+        $account = PaymentManager::account($client);
+        $this->assertNull($account['owner']);
+        $this->assertSame(['asaas' => 'wallet-do-parceiro'], $account['split']);
+        $this->assertSame(90.0, $account['partner_percent']);
+        $this->assertSame(['asaas'], array_column(app(PaymentManager::class)->available(null, $account['split']), 'gateway_name'));
+        $this->assertSame('split', $this->fn(['action' => 'plans'])['payout']['mode']);
+
+        Http::fake([
+            '*/customers' => Http::response(['id' => 'cus_1']),
+            '*/payments' => Http::response(['id' => 'pay_1', 'invoiceUrl' => 'https://pagar', 'dueDate' => now()->format('Y-m-d')]),
+            '*' => Http::response(['payload' => 'pix', 'encodedImage' => 'x']),
+        ]);
+        $invoice = (array) DB::table('invoices')->where('tenant_id', $client)->first();
+        app(PaymentManager::class)->checkout($invoice, 'asaas', 'boleto');
+
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/payments') && $r['split'] == [['walletId' => 'wallet-do-parceiro', 'percentualValue' => 90]]);
+
+        // Gateway sem conta do parceiro não cobra
+        $this->expectException(\App\Services\Payments\PaymentException::class);
+        app(PaymentManager::class)->checkout($invoice, 'mercadopago');
+    }
+
+    public function test_divisao_automatica_exige_conta_e_so_super_admin_muda_a_taxa(): void
+    {
+        try {
+            $this->fn(['action' => 'save_payout', 'mode' => 'split', 'accounts' => []]);
+            $this->fail('devia exigir a conta');
+        } catch (FunctionException) {
+        }
+
+        // O parceiro não consegue mudar a própria taxa pela API de dados
+        Store::as(new Viewer($this->partnerAdminId))->update('tenants', $this->partner, ['partner_fee_percent' => 0, 'partner_payout_mode' => 'split']);
+        $this->assertNull(DB::table('tenants')->where('id', $this->partner)->value('partner_fee_percent'));
+        $this->assertSame('own_gateway', DB::table('tenants')->where('id', $this->partner)->value('partner_payout_mode'));
     }
 }
