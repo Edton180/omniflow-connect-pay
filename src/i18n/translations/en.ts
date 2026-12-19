@@ -338,6 +338,8 @@ export const en = {
     fiscalReports: 'Fiscal Reports',
     allServiceOrders: 'All Service Orders',
     allProducts: 'All Products',
+    restaurantTabs: 'Tables and tabs',
+    kitchen: 'Kitchen',
     accountsReceivable: 'Accounts Receivable',
     support: 'Support Hub',
     typebot: 'Typebot',

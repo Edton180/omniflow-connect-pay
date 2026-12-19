@@ -85,6 +85,8 @@ const SuperAdminSystemHealth = lazy(() => import("./pages/SuperAdminSystemHealth
 const SuperAdminWhatsappBob = lazy(() => import("./pages/SuperAdminWhatsappBob"));
 const SuperAdminDomains = lazy(() => import("./pages/SuperAdminDomains"));
 const ServiceOrders = lazy(() => import("./pages/ServiceOrders"));
+const RestaurantTabs = lazy(() => import("./pages/RestaurantTabs"));
+const Kitchen = lazy(() => import("./pages/Kitchen"));
 const AppointmentsCalendar = lazy(() => import("./pages/AppointmentsCalendar"));
 const ProductCatalog = lazy(() => import("./pages/ProductCatalog"));
 const FiscalReports = lazy(() => import("./pages/FiscalReports"));
@@ -232,6 +234,8 @@ const App = () => (
             <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
             <Route path="/webchat-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebChatSetup /></AuthGuard>} />
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
+            <Route path="/pdv/mesas" element={<AuthGuard requireAuth><RestaurantTabs /></AuthGuard>} />
+            <Route path="/pdv/cozinha" element={<AuthGuard requireAuth><Kitchen /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
             <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />

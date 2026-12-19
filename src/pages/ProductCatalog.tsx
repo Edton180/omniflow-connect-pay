@@ -46,7 +46,7 @@ export default function ProductCatalog() {
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
-    barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false,
+    barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, kitchen: false,
     stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "",
   });
 
@@ -138,7 +138,7 @@ export default function ProductCatalog() {
         unit_price: parseFloat(formData.unit_price) || 0, cost_price: parseFloat(formData.cost_price) || 0,
         stock_quantity: parseFloat(formData.stock_quantity) || 0, image_url: formData.image_url || null, is_active: formData.is_active,
         barcode: formData.barcode || null, gtin: formData.gtin || null, internal_code: formData.internal_code || null,
-        product_type: formData.product_type, is_favorite: formData.is_favorite,
+        product_type: formData.product_type, is_favorite: formData.is_favorite, kitchen: formData.kitchen,
         stock_min: parseInt(formData.stock_min) || 0, stock_location: formData.stock_location || null,
         batch: formData.batch || null, ncm: formData.ncm || null, cfop: formData.cfop || null,
         cst: formData.cst || null, cest: formData.cest || null, origin: formData.origin,
@@ -184,7 +184,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "" });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, kitchen: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "" });
   };
 
   const openEdit = (p: any) => {
@@ -194,7 +194,7 @@ export default function ProductCatalog() {
       unit_price: p.unit_price?.toString() || "0", cost_price: p.cost_price?.toString() || "0",
       stock_quantity: p.stock_quantity?.toString() || "0", image_url: p.image_url || "", is_active: p.is_active ?? true,
       barcode: p.barcode || "", gtin: p.gtin || "", internal_code: p.internal_code || "",
-      product_type: p.product_type || "product", is_favorite: p.is_favorite ?? false,
+      product_type: p.product_type || "product", is_favorite: p.is_favorite ?? false, kitchen: [true, 1, "1"].includes(p.kitchen),
       stock_min: p.stock_min?.toString() || "0", stock_location: p.stock_location || "",
       batch: p.batch || "", ncm: p.ncm || "", cfop: p.cfop || "",
       cst: p.cst || "", cest: p.cest || "", origin: ({ national: "0", imported: "1", national_imported_content: "5" } as Record<string, string>)[p.origin] ?? (p.origin || "0"),
@@ -503,6 +503,10 @@ export default function ProductCatalog() {
                   <div className="flex items-center gap-2">
                     <Switch checked={formData.is_favorite} onCheckedChange={(v) => setFormData({ ...formData, is_favorite: v })} />
                     <Label>⭐ Favorito</Label>
+                  </div>
+                  <div className="flex items-center gap-2" title="Nas mesas e comandas, o pedido aparece na tela da cozinha">
+                    <Switch checked={formData.kitchen} onCheckedChange={(v) => setFormData({ ...formData, kitchen: v })} />
+                    <Label>🍳 Vai para a cozinha</Label>
                   </div>
                 </div>
               </TabsContent>

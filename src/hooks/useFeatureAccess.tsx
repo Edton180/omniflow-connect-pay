@@ -29,6 +29,8 @@ export const PATH_FEATURE: Record<string, ModuleKey> = {
   "/crm": "crm",
   "/sales-funnel": "sales_funnel",
   "/service-orders": "service_orders",
+  "/pdv/mesas": "service_orders",
+  "/pdv/cozinha": "service_orders",
   "/products": "products",
   "/calendar": "calendar",
   "/internal-chat": "internal_chat",

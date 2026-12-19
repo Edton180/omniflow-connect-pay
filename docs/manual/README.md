@@ -281,6 +281,8 @@ cashback), o limite do crediário e as parcelas vencidas. Promoções do produto
 Y) entram sozinhas, a etiqueta da balança é lida pelo leitor, **F6** põe a venda em espera e **F7** retoma.
 O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Cashback e balança** configura o
 cashback e a etiqueta. Detalhes em [Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md).
+Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
+Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 
 | Tela de venda | Finalizar venda |
 |---|---|
