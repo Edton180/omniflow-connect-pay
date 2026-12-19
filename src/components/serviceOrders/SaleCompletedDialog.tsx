@@ -2,13 +2,16 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Tela que aparece logo depois de finalizar a venda no PDV: mostra o total e o troco
- * e oferece a impressão do comprovante não fiscal, do recibo e do cupom fiscal (NFC-e).
+ * e oferece a impressão do comprovante não fiscal, do recibo e do cupom fiscal (NFC-e),
+ * o envio do comprovante pelo WhatsApp e o cashback ganho pelo cliente.
  */
 import { useEffect, useState } from "react";
 import { RtcTaxEstimate } from "@/components/fiscal/RtcTaxEstimate";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, FileText, Plus, Printer, Receipt } from "lucide-react";
+import { CheckCircle2, FileText, Gift, Loader2, MessageCircle, Plus, Printer, Receipt } from "lucide-react";
+import { db } from "@/lib/db";
+import { useToast } from "@/hooks/use-toast";
 import { ReceiptPrinter } from "./ReceiptPrinter";
 import { FiscalPanel } from "./FiscalPanel";
 
@@ -31,6 +34,15 @@ interface Props {
 export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClose, onNewSale, onFiscalChange, autoPrint, autoNfce }: Props) {
   const [order, setOrder] = useState<any>(null);
   const [receiptType, setReceiptType] = useState<"receipt" | "cupom" | null>(null);
+  const [sending, setSending] = useState(false);
+  const { toast } = useToast();
+  const sendWhatsapp = async () => {
+    setSending(true);
+    const { data, error } = await db.functions.invoke("pdv", { body: { action: "send_receipt", id: sale?.id } });
+    setSending(false);
+    if (error || !data?.sent) toast({ title: "Não enviado", description: error?.message || "Tente de novo.", variant: "destructive" });
+    else toast({ title: "Comprovante enviado pelo WhatsApp" });
+  };
 
   useEffect(() => {
     if (!sale) { setOrder(null); setReceiptType(null); return; }
@@ -79,6 +91,12 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
             </div>
           </div>
 
+          {Number(sale.cashback) > 0 && (
+            <p className="flex items-center gap-2 rounded-lg border border-green-600/40 bg-green-50 p-2 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">
+              <Gift className="h-4 w-4" /> O cliente ganhou {money(Number(sale.cashback))} de cashback{sale.cashback_notified ? " (avisado pelo WhatsApp)" : ""}.
+            </p>
+          )}
+
           {order.id && <RtcTaxEstimate orderId={order.id} />}
 
           <div className="grid grid-cols-2 gap-2">
@@ -89,6 +107,12 @@ export function SaleCompletedDialog({ sale, contact, tenant, fiscalConfig, onClo
               <Receipt className="h-5 w-5" /> <span className="text-xs">Recibo com assinatura</span>
             </Button>
           </div>
+
+          {sale.contact_id && (
+            <Button variant="outline" className="w-full" onClick={sendWhatsapp} disabled={sending}>
+              {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MessageCircle className="mr-2 h-4 w-4" />} Enviar comprovante pelo WhatsApp
+            </Button>
+          )}
 
           {!isOpenOs && (fiscalActive ? (
             <FiscalPanel

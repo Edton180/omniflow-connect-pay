@@ -47,7 +47,7 @@ export default function ProductCatalog() {
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
     barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false,
-    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "",
+    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "",
   });
 
   const { data: products = [], isLoading } = useQuery({
@@ -126,6 +126,9 @@ export default function ProductCatalog() {
     onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
+  // Campo vazio de promoção = sem promoção
+  const num = (v: string) => (v.trim() === "" || !(Number(v) > 0) ? null : Number(v));
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
@@ -141,6 +144,9 @@ export default function ProductCatalog() {
         cst: formData.cst || null, cest: formData.cest || null, origin: formData.origin,
         margin: parseFloat(formData.margin) || 0,
         cclass_trib: formData.cclass_trib || null, nbs: formData.product_type === "service" ? (formData.nbs || null) : null,
+        promo_price: num(formData.promo_price), promo_start: formData.promo_start || null, promo_end: formData.promo_end || null,
+        wholesale_price: num(formData.wholesale_price), wholesale_min_qty: num(formData.wholesale_min_qty),
+        take_qty: num(formData.take_qty), pay_qty: num(formData.pay_qty),
       };
       // O saldo só muda por movimentação (entrada, venda, inventário...), para ficar no histórico
       const initialStock = data.stock_quantity;
@@ -178,7 +184,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "" });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "" });
   };
 
   const openEdit = (p: any) => {
@@ -194,6 +200,9 @@ export default function ProductCatalog() {
       cst: p.cst || "", cest: p.cest || "", origin: ({ national: "0", imported: "1", national_imported_content: "5" } as Record<string, string>)[p.origin] ?? (p.origin || "0"),
       margin: p.margin?.toString() || "0",
       cclass_trib: p.cclass_trib || "", nbs: p.nbs || "",
+      promo_price: p.promo_price?.toString() ?? "", promo_start: p.promo_start?.slice(0, 10) ?? "", promo_end: p.promo_end?.slice(0, 10) ?? "",
+      wholesale_price: p.wholesale_price?.toString() ?? "", wholesale_min_qty: p.wholesale_min_qty != null ? String(Number(p.wholesale_min_qty)) : "",
+      take_qty: p.take_qty?.toString() ?? "", pay_qty: p.pay_qty?.toString() ?? "",
     });
     setDialogOpen(true);
   };
@@ -560,6 +569,25 @@ export default function ProductCatalog() {
                     <strong>Margem calculada:</strong> {(((parseFloat(formData.unit_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price)) * 100).toFixed(1)}%
                   </div>
                 )}
+                <div className="rounded-md border p-3 space-y-3">
+                  <div>
+                    <p className="text-sm font-medium">Promoções no PDV</p>
+                    <p className="text-xs text-muted-foreground">O caixa usa o menor preço sozinho. Deixe vazio o que não usar. As datas valem para a oferta e para o leve X pague Y; sem datas, vale sempre.</p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-2"><Label>Preço de oferta</Label><Input type="number" step="0.01" min="0" value={formData.promo_price} onChange={(e) => setFormData({ ...formData, promo_price: e.target.value })} placeholder="R$" /></div>
+                    <div className="space-y-2"><Label>Oferta de</Label><Input type="date" value={formData.promo_start} onChange={(e) => setFormData({ ...formData, promo_start: e.target.value })} /></div>
+                    <div className="space-y-2"><Label>até</Label><Input type="date" value={formData.promo_end} onChange={(e) => setFormData({ ...formData, promo_end: e.target.value })} /></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2"><Label>Preço de atacado</Label><Input type="number" step="0.01" min="0" value={formData.wholesale_price} onChange={(e) => setFormData({ ...formData, wholesale_price: e.target.value })} placeholder="R$" /></div>
+                    <div className="space-y-2"><Label>A partir de (quantidade)</Label><Input type="number" step="1" min="0" value={formData.wholesale_min_qty} onChange={(e) => setFormData({ ...formData, wholesale_min_qty: e.target.value })} placeholder="Ex.: 12" /></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2"><Label>Leve (quantidade)</Label><Input type="number" step="1" min="0" value={formData.take_qty} onChange={(e) => setFormData({ ...formData, take_qty: e.target.value })} placeholder="Ex.: 3" /></div>
+                    <div className="space-y-2"><Label>Pague (quantidade)</Label><Input type="number" step="1" min="0" value={formData.pay_qty} onChange={(e) => setFormData({ ...formData, pay_qty: e.target.value })} placeholder="Ex.: 2" /></div>
+                  </div>
+                </div>
               </TabsContent>
             </Tabs>
 

@@ -57,6 +57,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_change_price: p.can_change_price,
           can_card_without_tef: p.can_card_without_tef,
           max_discount_percent: p.max_discount_percent,
+          commission_percent: p.commission_percent,
         };
       }
       setPermissions(permMap);
@@ -91,6 +92,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_change_price: userPerms.can_change_price ?? false,
           can_card_without_tef: userPerms.can_card_without_tef ?? false,
           max_discount_percent: userPerms.max_discount_percent === "" || userPerms.max_discount_percent == null ? null : Number(userPerms.max_discount_percent),
+          commission_percent: userPerms.commission_percent === "" || userPerms.commission_percent == null ? null : Number(userPerms.commission_percent),
         }, { onConflict: "user_id,tenant_id" });
       }
       toast({ title: "Permissões salvas", description: "Permissões do PDV atualizadas com sucesso." });
@@ -124,6 +126,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
                     <th key={p.id} className="text-center py-2 px-2 font-medium text-xs">{p.label}</th>
                   ))}
                   <th className="text-center py-2 px-2 font-medium text-xs" title="Quanto o operador pode dar de desconto, em % da venda. Vazio = sem limite. Promoções do produto não contam.">Desconto máx. (%)</th>
+                  <th className="text-center py-2 px-2 font-medium text-xs" title="Comissão sobre as vendas do vendedor, no Relatório de vendas. Vazio = sem comissão.">Comissão (%)</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,6 +145,11 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
                       <Input type="number" min="0" max="100" step="0.5" className="h-8 w-20 mx-auto text-center" placeholder="sem limite"
                         value={permissions[user.id]?.max_discount_percent ?? ""}
                         onChange={(e) => setPermissions((prev) => ({ ...prev, [user.id]: { ...prev[user.id], max_discount_percent: e.target.value } }))} />
+                    </td>
+                    <td className="py-2 px-2">
+                      <Input type="number" min="0" max="100" step="0.5" className="h-8 w-20 mx-auto text-center" placeholder="—"
+                        value={permissions[user.id]?.commission_percent ?? ""}
+                        onChange={(e) => setPermissions((prev) => ({ ...prev, [user.id]: { ...prev[user.id], commission_percent: e.target.value } }))} />
                     </td>
                   </tr>
                 ))}
