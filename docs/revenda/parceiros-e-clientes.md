@@ -97,7 +97,7 @@ admin. O cliente de um parceiro também não envia comprovante para a plataforma
 - Etapa 2: ações `plans`, `save_plan`, `set_plan`, `invoices` e `mark_paid` na função `partner-clients`.
   Os planos do parceiro ficam em `plans.tenant_id`.
 - Divisão automática: colunas `tenants.partner_payout_mode` (`own_gateway` ou `split`),
-  `partner_split_accounts` (gateway => conta) e `partner_fee_percent` (migração `2026_01_01_000055`), só
+  `partner_split_accounts` (gateway => conta) e `partner_fee_percent` (migração `2026_01_01_000057`), só
   graváveis pelo super admin. `PaymentManager::account()` diz onde a fatura é cobrada (dono do gateway,
   contas da divisão e a parte do parceiro). Os drivers Asaas (`split[].walletId`), Stripe
   (`payment_intent_data.transfer_data`) e OpenPix (`splits[].pixKey`) recebem a divisão em

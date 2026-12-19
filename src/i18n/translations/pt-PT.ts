@@ -231,6 +231,8 @@ export const ptPT = {
     allServiceOrders: 'Todas as Ordens',
     allProducts: 'Todos os Produtos',
     departments: 'Setores',
+    restaurantTabs: 'Mesas e comandas',
+    kitchen: 'Cozinha',
     accountsReceivable: 'Contas a Receber',
     support: 'Central de Suporte',
     typebot: 'Typebot',

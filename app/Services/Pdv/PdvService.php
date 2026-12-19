@@ -50,8 +50,14 @@ class PdvService
             return $all;
         }
         $row = DB::table('pdv_permissions')->where('user_id', $viewer->id)->where('tenant_id', $tenantId)->first();
+        if (! $row) {
+            return $all;
+        }
+        $perms = array_map(fn ($k) => (bool) ($row->{$k} ?? false), array_combine(self::PERMISSIONS, self::PERMISSIONS));
+        // Limite de desconto (% da venda) de quem pode dar desconto; vazio = sem limite
+        $perms['max_discount_percent'] = isset($row->max_discount_percent) ? (float) $row->max_discount_percent : null;
 
-        return $row ? array_map(fn ($k) => (bool) ($row->{$k} ?? false), array_combine(self::PERMISSIONS, self::PERMISSIONS)) : $all;
+        return $perms;
     }
 
     private function need(Viewer $viewer, string $tenantId, string $perm, string $message): void
@@ -279,7 +285,7 @@ class PdvService
         if ($discount > 0 && ! $perms['can_give_discount'] && (! $existing || $discount != (float) $existing->discount_value)) {
             throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
         }
-        if (! $perms['can_give_discount'] && array_filter($items, fn ($i) => $i['discount'] > 0)) {
+        if (! $perms['can_give_discount'] && array_filter($items, fn ($i) => $i['discount'] > $i['promo_discount'] + 0.001)) {
             $before = $existing ? (float) DB::table('service_order_items')->where('service_order_id', $existing->id)->sum('discount') : 0;
             if (abs($before - array_sum(array_column($items, 'discount'))) > 0.001) {
                 throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
@@ -288,6 +294,7 @@ class PdvService
         if ($discount > $subtotal) {
             throw new InvalidArgumentException('O desconto é maior que o total da venda.');
         }
+        $this->discountLimit($perms, $items, $discount, $existing);
         $total = round($subtotal - $discount, 2);
         $payments = $this->payments((array) ($d['payments'] ?? []), $tenantId, $perms, $existing->id ?? null);
         // OS em andamento pode ficar sem pagamento; venda concluída/entregue precisa estar coberta
@@ -335,6 +342,9 @@ class PdvService
         if ($onAccount > 0 && empty($d['contact_id'])) {
             throw new InvalidArgumentException('Para vender no carnê, boleto ou crédito da loja, escolha o cliente.');
         }
+        if ($onAccount > 0) {
+            $this->creditLimit($tenantId, (string) $d['contact_id'], $onAccount, $existing->id ?? null);
+        }
         $creditUsed = round(array_sum(array_map(fn ($p) => $p['method'] === 'store_credit' ? $p['amount'] : 0, $payments)), 2);
         if ($creditUsed > 0) {
             if (empty($d['contact_id'])) {
@@ -346,7 +356,8 @@ class PdvService
             }
         }
 
-        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status) {
+        $cashback = 0.0;
+        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status, $closing, $creditUsed, &$cashback) {
             $now = $this->now();
             $fields = [
                 'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
@@ -416,6 +427,10 @@ class PdvService
                 }
             }
 
+            if ($closing) {
+                $cashback = app(LoyaltyService::class)->grant($tenantId, $id, $d['contact_id'] ?? null, $total, $creditUsed, $viewer->id);
+            }
+
             // Amarra as transações da maquininha à venda e ao caixa
             $tefIds = array_values(array_filter(array_column($payments, 'tef_transaction_id')));
             if ($tefIds) {
@@ -427,8 +442,12 @@ class PdvService
         });
 
         $sale = $this->sale($id);
+        $sale['cashback'] = $cashback;
         if ($closing && (! $existing || ! in_array($existing->status, ['completed', 'delivered'], true))) {
             EventBus::emit($tenantId, 'sale.completed', $sale);
+            if ($cashback > 0 && app(LoyaltyService::class)->settings($tenantId)['cashback_notify']) {
+                $sale['cashback_notified'] = $this->notifyCashback($sale, $cashback);
+            }
         }
         if (! empty($d['notify_customer']) && $existing && $existing->status !== $status) {
             $sale['notified'] = $this->notifyStatus($sale);
@@ -453,6 +472,79 @@ class PdvService
         if (empty($order['contact_id'])) {
             return false;
         }
+        $text = "Olá, {first}! Sua ordem de serviço nº {$order['order_number']}".($order['equipment'] ? " ({$order['equipment']})" : '').' '.(self::STATUS_TEXT[$order['status']] ?? 'foi atualizada').'.';
+        if ($order['status'] === 'completed' && (float) $order['total_value'] > 0) {
+            $text .= ' Valor: R$ '.number_format((float) $order['total_value'], 2, ',', '.').'.';
+        }
+
+        return $this->sendToCustomer($order, $text);
+    }
+
+    private const METHOD_TEXT = [
+        'pix_gateway' => 'Pix', 'pix_manual' => 'Pix', 'credit_card' => 'Cartão de crédito', 'debit_card' => 'Cartão de débito', 'cash' => 'Dinheiro',
+        'carne' => 'Carnê', 'boleto' => 'Boleto', 'transfer' => 'Transferência', 'credit_installments' => 'Crédito parcelado',
+        'internal_credit' => 'Crédito interno', 'store_credit' => 'Crédito na loja',
+    ];
+
+    /** Comprovante da venda (não fiscal) enviado ao cliente pelo WhatsApp da empresa, com o link da nota quando houver. */
+    public function sendReceipt(string $id): bool
+    {
+        $sale = $this->sale($id);
+        if (empty($sale['contact_id'])) {
+            throw new InvalidArgumentException('Escolha o cliente da venda para enviar o comprovante.');
+        }
+        $brl = fn ($v) => 'R$ '.number_format((float) $v, 2, ',', '.');
+        $company = (string) DB::table('tenants')->where('id', $sale['tenant_id'])->value('name');
+        $lines = ['Olá, {first}! Segue o comprovante da sua compra'.($company ? " na {$company}" : '').'.', '', '*Venda nº '.$sale['order_number'].'*'];
+        foreach ($sale['items'] as $i) {
+            $qty = rtrim(rtrim(number_format((float) $i['quantity'], 3, ',', ''), '0'), ',');
+            $lines[] = "{$qty} x {$i['description']}: ".$brl($i['total']);
+        }
+        if ((float) $sale['discount_value'] > 0) {
+            $lines[] = 'Desconto: '.$brl($sale['discount_value']);
+        }
+        $lines[] = '*Total: '.$brl($sale['total_value']).'*';
+        foreach ($sale['payment_details'] as $p) {
+            $lines[] = (self::METHOD_TEXT[$p['method'] ?? ''] ?? 'Pagamento').(($p['installments'] ?? 1) > 1 ? " ({$p['installments']}x)" : '').': '.$brl($p['amount'] ?? 0)
+                .(! empty($p['change']) ? ' (troco '.$brl($p['change']).')' : '');
+        }
+        foreach ($sale['receivables'] as $r) {
+            $lines[] = "Parcela {$r['installment_number']}/{$r['total_installments']}: ".$brl($r['amount']).' vence em '.Carbon::parse($r['due_date'])->format('d/m/Y');
+        }
+        $fiscalUrl = ($sale['fiscal_data']['status'] ?? '') === 'autorizado' ? ($sale['fiscal_data']['danfe_url'] ?? $sale['fiscal_data']['qrcode_url'] ?? null) : null;
+        if ($fiscalUrl) {
+            $lines[] = '';
+            $lines[] = 'Nota fiscal: '.$fiscalUrl;
+        }
+        $credit = $this->creditBalance((string) $sale['tenant_id'], (string) $sale['contact_id']);
+        if ($credit > 0) {
+            $lines[] = '';
+            $lines[] = 'Seu crédito na loja: '.$brl($credit);
+        }
+        $lines[] = '';
+        $lines[] = 'Obrigado pela preferência!';
+        if (! $this->sendToCustomer($sale, implode("\n", $lines))) {
+            throw new InvalidArgumentException('Não foi possível enviar: o cliente precisa de telefone e a empresa de um canal de WhatsApp ativo.');
+        }
+
+        return true;
+    }
+
+    /** Avisa o cliente do cashback ganho e do saldo de crédito na loja. */
+    public function notifyCashback(array $order, float $amount): bool
+    {
+        $balance = $this->creditBalance((string) $order['tenant_id'], (string) $order['contact_id']);
+
+        return $this->sendToCustomer($order, 'Olá, {first}! Você ganhou R$ '.number_format($amount, 2, ',', '.').' de cashback na compra nº '.$order['order_number']
+            .'. Seu saldo para a próxima compra é R$ '.number_format($balance, 2, ',', '.').'.');
+    }
+
+    /** Envia um texto ao cliente da venda pela conversa mais recente (ou primeiro canal ativo). {first} = primeiro nome. */
+    private function sendToCustomer(array $order, string $text): bool
+    {
+        if (empty($order['contact_id'])) {
+            return false;
+        }
         $contact = Store::system()->find('contacts', $order['contact_id']);
         $channelId = DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
             ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'whatsapp_bob', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
@@ -460,11 +552,7 @@ class PdvService
         if (! $contact || ! $channel) {
             return false;
         }
-        $first = explode(' ', trim((string) $contact['name']))[0] ?: 'cliente';
-        $text = "Olá, {$first}! Sua ordem de serviço nº {$order['order_number']}".($order['equipment'] ? " ({$order['equipment']})" : '').' '.(self::STATUS_TEXT[$order['status']] ?? 'foi atualizada').'.';
-        if ($order['status'] === 'completed' && (float) $order['total_value'] > 0) {
-            $text .= ' Valor: R$ '.number_format((float) $order['total_value'], 2, ',', '.').'.';
-        }
+        $text = str_replace('{first}', explode(' ', trim((string) $contact['name']))[0] ?: 'cliente', $text);
         try {
             app(OutboundService::class)->send($channel, $contact, $text);
 
@@ -606,6 +694,7 @@ class PdvService
                     'reason' => 'Devolução da venda Nº '.$order->order_number, 'created_by' => $viewer->id, 'created_at' => $now,
                 ]);
             }
+            app(LoyaltyService::class)->reverse($order, $id, $total, $viewer->id);
 
             return $total;
         });
@@ -657,6 +746,71 @@ class PdvService
     }
 
     /** Saldo de crédito do cliente na loja (devoluções menos o que já usou). */
+    /** Limite de desconto do operador: desconto dele (itens + venda, sem promoção) até max_discount_percent do valor. */
+    private function discountLimit(array $perms, array $items, float $discount, ?object $existing): void
+    {
+        $max = $perms['max_discount_percent'] ?? null;
+        if ($max === null) {
+            return;
+        }
+        $gross = array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['promo_discount'], $items));
+        $given = $discount + array_sum(array_map(fn ($i) => max(0, $i['discount'] - $i['promo_discount']), $items));
+        if ($given <= 0.001 || $gross <= 0) {
+            return;
+        }
+        // Venda já gravada sem mudar o desconto (ex.: dado pelo gerente) passa
+        if ($existing) {
+            $before = (float) $existing->discount_value + (float) DB::table('service_order_items')->where('service_order_id', $existing->id)->sum('discount');
+            if (abs($before - ($discount + array_sum(array_column($items, 'discount')))) < 0.001) {
+                return;
+            }
+        }
+        if ($given / $gross * 100 > $max + 0.001) {
+            throw new InvalidArgumentException('Seu limite de desconto é '.rtrim(rtrim(number_format($max, 2, ',', ''), '0'), ',').'% da venda (até R$ '
+                .number_format(floor($gross * $max) / 100, 2, ',', '.').'). Peça ao gerente para dar este desconto.');
+        }
+    }
+
+    /** Limite de crédito do cliente (contacts.credit_limit): parcelas em aberto + esta venda a prazo. */
+    private function creditLimit(string $tenantId, string $contactId, float $onAccount, ?string $ignoreOrderId): void
+    {
+        $limit = DB::table('contacts')->where('id', $contactId)->value('credit_limit');
+        if ($limit === null) {
+            return;
+        }
+        $open = $this->openReceivables($tenantId, $contactId, $ignoreOrderId);
+        if ($open + $onAccount > (float) $limit + 0.001) {
+            throw new InvalidArgumentException('Limite de crédito do cliente: R$ '.number_format((float) $limit, 2, ',', '.')
+                .'. Em aberto: R$ '.number_format($open, 2, ',', '.').'. Disponível: R$ '.number_format(max(0, (float) $limit - $open), 2, ',', '.').'.');
+        }
+    }
+
+    private function openReceivables(string $tenantId, string $contactId, ?string $ignoreOrderId = null): float
+    {
+        return round((float) DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('contact_id', $contactId)
+            ->whereIn('status', ['pending', 'overdue'])
+            ->when($ignoreOrderId, fn ($q) => $q->where(fn ($w) => $w->whereNull('service_order_id')->orWhere('service_order_id', '!=', $ignoreOrderId)))
+            ->sum('amount'), 2);
+    }
+
+    /** Situação do cliente no caixa: limite, quanto deve, parcelas vencidas e crédito na loja. */
+    public function customerStatus(string $tenantId, string $contactId): array
+    {
+        $limit = DB::table('contacts')->where('id', $contactId)->value('credit_limit');
+        $open = $this->openReceivables($tenantId, $contactId);
+        $overdue = DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('contact_id', $contactId)
+            ->whereIn('status', ['pending', 'overdue'])->where('due_date', '<', now()->toDateString());
+
+        return [
+            'credit_limit' => $limit === null ? null : (float) $limit,
+            'open' => $open,
+            'available' => $limit === null ? null : round(max(0, (float) $limit - $open), 2),
+            'overdue' => round((float) (clone $overdue)->sum('amount'), 2),
+            'overdue_count' => (clone $overdue)->count(),
+            'store_credit' => $this->creditBalance($tenantId, $contactId),
+        ];
+    }
+
     public function creditBalance(string $tenantId, string $contactId, ?string $ignoreOrderId = null): float
     {
         $q = DB::table('customer_credits')->where('tenant_id', $tenantId)->where('contact_id', $contactId);
@@ -798,7 +952,9 @@ class PdvService
                 throw new InvalidArgumentException('"'.$product->name.'" tem variações: escolha o tamanho/cor.');
             }
             $price = round((float) ($i['unit_price'] ?? 0), 2);
-            if ($product && ! $canChangePrice && abs($price - (float) $product->unit_price) > 0.001) {
+            $rule = $product ? PriceRules::apply($product, $qty) : null;
+            $promoPrice = $rule && abs($price - $rule['unit_price']) < 0.001;
+            if ($product && ! $canChangePrice && ! $promoPrice && abs($price - (float) $product->unit_price) > 0.001) {
                 throw new InvalidArgumentException('Você não tem permissão para alterar o preço de "'.$product->name.'".');
             }
             if ($price < 0) {
@@ -818,6 +974,8 @@ class PdvService
                 'quantity' => $qty,
                 'unit_price' => $price,
                 'discount' => $itemDiscount,
+                // Desconto que vem da promoção (leve X pague Y): não conta como desconto do operador
+                'promo_discount' => $promoPrice ? min($itemDiscount, $rule['discount']) : 0.0,
                 'track_stock' => $product && ($product->product_type ?? 'product') !== 'service',
             ];
         }

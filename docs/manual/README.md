@@ -276,7 +276,13 @@ serviço.
 **Tela de venda.** À esquerda fica a busca (descrição, SKU ou código de barras; o leitor também funciona) e o
 **item em foco**, onde você confere preço, quantidade e desconto (em R$ ou %) antes de clicar em **Adicionar
 (Enter)**. Marque a estrela para o produto ir aos **Favoritos**, que entram na venda com um clique. À direita
-ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédito de devolução do cliente.
+ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédito na loja (devolução e
+cashback), o limite do crediário e as parcelas vencidas. Promoções do produto (oferta, atacarejo, leve X pague
+Y) entram sozinhas, a etiqueta da balança é lida pelo leitor, **F6** põe a venda em espera e **F7** retoma.
+O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Cashback e balança** configura o
+cashback e a etiqueta. Detalhes em [Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md).
+Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
+Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 
 | Tela de venda | Finalizar venda |
 |---|---|
@@ -289,8 +295,8 @@ ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédi
 
 | Tecla | O que faz | Tecla | O que faz |
 |---|---|---|---|
-| F1 | Ajuda com as teclas | F6 | Sangria |
-| F2 | Finalizar / confirmar pagamento | F7 | Suprimento |
+| F1 | Ajuda com as teclas | F6 | Na venda: pôr em espera. Fora: sangria |
+| F2 | Finalizar / confirmar pagamento | F7 | Na venda: vendas em espera. Fora: suprimento |
 | F3 | Cliente | F8 | Ir para o pagamento |
 | F4 | Desconto na venda | F9 | Tirar o último item |
 | F5 ou Alt+P | Buscar produto | F10 | Detalhes da venda |

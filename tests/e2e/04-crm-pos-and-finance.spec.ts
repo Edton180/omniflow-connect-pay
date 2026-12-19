@@ -51,6 +51,27 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await expect(page.getByText("Vestido midi azul").first()).toBeVisible();
   });
 
+  test("mesa aberta pela tela lança o item com a observação", async ({ page }) => {
+    await open(page, "/pdv/mesas");
+    await page.getByRole("button", { name: /Abrir mesa ou comanda/ }).click();
+    const numero = String(900 + Math.floor(Math.random() * 99));
+    await page.locator("[role=dialog]").getByRole("textbox").first().fill(numero);
+    await page.getByRole("button", { name: "Abrir", exact: true }).click();
+    const mesa = page.locator("[role=dialog]").first();
+    await expect(mesa.getByText(`Mesa ${numero}`)).toBeVisible();
+    await mesa.getByPlaceholder("Observação para a cozinha (ex.: sem cebola, ao ponto)").fill("sem gelo");
+    await mesa.getByPlaceholder("Buscar produto para lançar").fill("Vestido");
+    await mesa.getByRole("button", { name: /Vestido midi azul/ }).first().click();
+    await expect(mesa.getByText("sem gelo")).toBeVisible();
+    const r = await api(page, "/functions/pdv", { action: "tabs" });
+    expect(r.status).toBe(200);
+    const aberta = (r.json.tabs as any[]).find((t) => t.number === numero);
+    // O vestido não está marcado "Vai para a cozinha": entra direto como entregue e fica fora da fila
+    expect(aberta.items[0]).toMatchObject({ notes: "sem gelo", kitchen_status: "delivered" });
+    const fila = await api(page, "/functions/pdv", { action: "kitchen" });
+    expect((fila.json.items as any[]).some((i) => i.number === numero)).toBe(false);
+  });
+
   test("ordens de serviço e PDV abrem", async ({ page }) => {
     await open(page, "/service-orders");
     await expect(page.getByText("Venda 1002").first()).toBeVisible();

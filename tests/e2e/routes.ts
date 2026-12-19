@@ -3,7 +3,7 @@ export const COMMON = [
   "/dashboard", "/tickets", "/ticket-kanban", "/contacts", "/queues", "/channels", "/evaluation-ranking", "/invoices",
   "/crm", "/evaluation-dashboard", "/internal-chat", "/broadcast", "/scheduled-messages", "/whatsapp-templates",
   "/whatsapp-costs", "/whatsapp-flows", "/profile", "/service-orders", "/sales-funnel", "/tasks", "/calls",
-  "/calendar", "/products", "/accounts-receivable", "/support",
+  "/calendar", "/products", "/accounts-receivable", "/support", "/pdv/mesas", "/pdv/cozinha",
 ];
 
 export const ADMINS = [

@@ -15,7 +15,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed } from "lucide-react";
+import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
@@ -24,6 +25,10 @@ import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
 import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
 import { PdvShortcutsDialog } from "@/components/serviceOrders/PdvShortcutsDialog";
+import { HeldSalesDialog, heldSales, type HeldSale } from "@/components/serviceOrders/HeldSalesDialog";
+import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvExtrasDialog";
+import { SalesReportDialog } from "@/components/serviceOrders/SalesReportDialog";
+import { applyPriceRules, parseScaleBarcode, promoLabel } from "@/lib/priceRules";
 import { ReturnSaleDialog } from "@/components/serviceOrders/ReturnSaleDialog";
 import { printCashReport } from "@/components/serviceOrders/cashReport";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -43,6 +48,8 @@ interface ServiceOrderItem {
   unit_price: number;
   discount?: number;
   product_id?: string;
+  /** Preço e desconto vêm da promoção do produto (refeitos quando a quantidade muda). */
+  auto?: boolean;
 }
 
 const itemTotal = (i: ServiceOrderItem) => Math.max(0, Number(i.quantity || 0) * Number(i.unit_price || 0) - Number(i.discount || 0));
@@ -81,7 +88,9 @@ export default function ServiceOrders() {
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
+  // Botão do cashback: o servidor confere de novo (só o administrador da empresa salva)
+  const isTenantAdmin = hasRole("tenant_admin") || hasRole("super_admin");
   const queryClient = useQueryClient();
 
   // State
@@ -95,6 +104,10 @@ export default function ServiceOrders() {
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [saleTab, setSaleTab] = useState("product");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [heldList, setHeldList] = useState<HeldSale[]>([]);
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [focusProduct, setFocusProduct] = useState<any>(null);
   const [focusQty, setFocusQty] = useState(1);
   const [focusPrice, setFocusPrice] = useState(0);
@@ -433,8 +446,24 @@ export default function ServiceOrders() {
 
   const handleBarcodeScan = (code: string) => {
     const product = products.find((p: any) => p.sku === code || p.barcode === code || p.gtin === code);
-    if (product) { addItem(product); toast({ title: t("common.success"), description: `${product.name} adicionado!` }); }
-    else toast({ title: t("common.error"), description: "Produto não encontrado", variant: "destructive" });
+    if (product) { addItem(product); toast({ title: t("common.success"), description: `${product.name} adicionado!` }); return; }
+    if (addScaleLabel(code)) return;
+    toast({ title: t("common.error"), description: "Produto não encontrado", variant: "destructive" });
+  };
+  // Etiqueta da balança (2 + código + preço ou peso): o código casa com o código interno, SKU ou código de barras
+  const addScaleLabel = (code: string): boolean => {
+    const prefs = getScalePrefs();
+    const label = parseScaleBarcode(code, prefs.codeLength);
+    if (!label) return false;
+    const n = Number(label.code);
+    const product = products.find((p: any) => [p.internal_code, p.sku, p.barcode].some((v) => v && /^\d+$/.test(String(v)) && Number(v) === n));
+    if (!product) { toast({ title: "Produto da balança não encontrado", description: `Código ${label.code}: cadastre-o no "Código interno" do produto.`, variant: "destructive" }); return true; }
+    const unit = applyPriceRules(product, 1).unit_price;
+    const qty = prefs.mode === "weight" ? label.value / 1000 : unit > 0 ? Math.round((label.value / 100 / unit) * 1000) / 1000 : 0;
+    if (qty <= 0) { toast({ title: "Etiqueta sem peso ou preço", variant: "destructive" }); return true; }
+    addItem(product, qty, true);
+    toast({ title: "Balança", description: `${product.name}: ${qty.toLocaleString("pt-BR")} ${product.unit || "kg"}` });
+    return true;
   };
 
   useEffect(() => {
@@ -470,12 +499,19 @@ export default function ServiceOrders() {
     setFocusProduct(null); setSaleTab("product"); setProductSearch("");
   };
 
-  const addItem = (product?: any) => {
+  // Item com a promoção do produto aplicada (oferta, atacarejo, leve X pague Y)
+  const priced = (item: ServiceOrderItem): ServiceOrderItem => {
+    const product = item.auto && item.product_id ? products.find((p: any) => p.id === item.product_id) : null;
+    if (!product) return item;
+    const r = applyPriceRules(product, Number(item.quantity) || 0);
+    return { ...item, unit_price: r.unit_price, discount: r.discount };
+  };
+  const addItem = (product?: any, qty = 1, separate = false) => {
     if (product) {
       setItems(prev => {
-        const existing = prev.find(i => i.product_id === product.id);
-        if (existing) return prev.map(i => i.product_id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
-        return [...prev, { description: product.name, quantity: 1, unit_price: Number(product.unit_price) || 0, product_id: product.id }];
+        const existing = separate ? undefined : prev.find(i => i.product_id === product.id && i.auto);
+        if (existing) return prev.map(i => i === existing ? priced({ ...i, quantity: i.quantity + qty }) : i);
+        return [...prev, priced({ description: product.name, quantity: qty, unit_price: Number(product.unit_price) || 0, product_id: product.id, auto: true })];
       });
     } else {
       setItems([...items, { description: "", quantity: 1, unit_price: 0 }]);
@@ -486,6 +522,9 @@ export default function ServiceOrders() {
     if (field === "unit_price" && userPermissions && !userPermissions.can_change_price) return;
     const newItems = [...items];
     (newItems[index] as any)[field] = value;
+    // Mexeu no preço ou desconto: a promoção deixa de recalcular este item
+    if (field === "unit_price" || field === "discount") newItems[index].auto = false;
+    if (field === "quantity") newItems[index] = priced(newItems[index]);
     setItems(newItems);
   };
 
@@ -522,15 +561,21 @@ export default function ServiceOrders() {
 
   // ========== PDV: item em foco, favoritos, cliente e finalização ==========
   const selectProduct = (product: any) => {
-    setFocusProduct(product); setFocusQty(1); setFocusPrice(Number(product.unit_price) || 0); setFocusDiscount(0);
+    const r = applyPriceRules(product, 1);
+    setFocusProduct(product); setFocusQty(1); setFocusPrice(r.unit_price); setFocusDiscount(r.discount); setFocusManual(false);
     setProductSearch("");
     setTimeout(() => document.getElementById("product-search")?.focus(), 0);
+  };
+  const [focusManual, setFocusManual] = useState(false);
+  const changeFocusQty = (q: number) => {
+    setFocusQty(q);
+    if (focusProduct && !focusManual) { const r = applyPriceRules(focusProduct, q); setFocusPrice(r.unit_price); setFocusDiscount(r.discount); }
   };
   const addFocused = () => {
     if (!focusProduct || focusQty <= 0) return;
     setItems((prev) => [...prev, {
       description: focusProduct.name, quantity: focusQty, unit_price: focusPrice,
-      discount: Math.min(focusDiscount, focusQty * focusPrice), product_id: focusProduct.id,
+      discount: Math.min(focusDiscount, focusQty * focusPrice), product_id: focusProduct.id, auto: !focusManual,
     }]);
     setFocusProduct(null); setFocusDiscount(0); setFocusQty(1);
     document.getElementById("product-search")?.focus();
@@ -574,11 +619,50 @@ export default function ServiceOrders() {
     setReservationIds((prev) => [...prev, r.id]);
     toast({ title: "Reserva na venda", description: `${r.product_name} × ${Number(r.quantity)}` });
   };
-  const { data: creditBalance = 0 } = useQuery({
+  // Situação do cliente: crédito na loja, limite de crédito do crediário e parcelas vencidas
+  const { data: customerStatus } = useQuery({
     queryKey: ["pdv_credit", tenantId, selectedContactId],
-    queryFn: async () => Number((await pdv<{ balance: number }>({ action: "credit_balance", tenant_id: tenantId, contact_id: selectedContactId })).balance) || 0,
+    queryFn: async () => (await pdv<{ status: { credit_limit: number | null; open: number; available: number | null; overdue: number; overdue_count: number; store_credit: number } }>({ action: "customer_status", tenant_id: tenantId, contact_id: selectedContactId })).status,
     enabled: !!tenantId && !!selectedContactId,
   });
+  const creditBalance = selectedContactId ? Number(customerStatus?.store_credit) || 0 : 0;
+  const onAccountTotal = payments.reduce((s, p) => s + (ON_ACCOUNT.includes(p.method) ? p.amount : 0), 0);
+  const overLimit = customerStatus?.available != null && onAccountTotal > customerStatus.available + 0.001;
+
+  // Vendas em espera, por caixa, guardadas neste computador
+  const refreshHeld = () => setHeldList(currentCashRegister ? heldSales.list(currentCashRegister.id) : []);
+  const holdSale = (): boolean => {
+    if (!currentCashRegister || editingOrder || items.length === 0) return false;
+    const entry: HeldSale = {
+      id: `${Date.now()}`, at: new Date().toISOString(), title: formData.title, total,
+      contactName: selectedContact?.name,
+      state: { formData, items, discount, selectedContactId, reservationIds, assignedTo },
+    };
+    heldSales.save(currentCashRegister.id, [...heldSales.list(currentCashRegister.id), entry]);
+    refreshHeld();
+    return true;
+  };
+  const holdAndClose = () => {
+    if (!holdSale()) { toast({ title: "Nada para pôr em espera", description: "Lance ao menos um item numa venda nova." }); return; }
+    toast({ title: "Venda em espera", description: "Retome em Vendas em espera (F7)." });
+    resetForm("sale");
+  };
+  const resumeHeld = (h: HeldSale) => {
+    if (!currentCashRegister) return;
+    holdSale(); // a venda que está na tela vai para a espera
+    heldSales.save(currentCashRegister.id, heldSales.list(currentCashRegister.id).filter((x) => x.id !== h.id));
+    if (!dialogOpen) { resetForm("sale"); setDialogOpen(true); }
+    const st = h.state;
+    setEditingOrder(null); setFormData(st.formData); setItems(st.items || []); setDiscount(st.discount || 0); setPayments([]);
+    setSelectedContactId(st.selectedContactId || null); setReservationIds(st.reservationIds || []); setAssignedTo(st.assignedTo || "");
+    refreshHeld(); setHeldOpen(false);
+  };
+  const discardHeld = (id: string) => {
+    if (!currentCashRegister) return;
+    heldSales.save(currentCashRegister.id, heldSales.list(currentCashRegister.id).filter((x) => x.id !== id));
+    refreshHeld();
+  };
+  useEffect(() => { refreshHeld(); }, [currentCashRegister?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const fiscalActive = [true, 1, "1", "true"].includes(fiscalConfig?.is_active);
   const openPayment = () => {
     if (!formData.title) return;
@@ -634,6 +718,7 @@ export default function ServiceOrders() {
       case "F2": e.preventDefault(); f2Ref.current(); return;
       case "F6":
       case "F7":
+        if (dialogOpen && !paymentOpen) { e.preventDefault(); if (e.key === "F6") holdAndClose(); else { refreshHeld(); setHeldOpen(true); } return; }
         if (!currentCashRegister || dialogOpen) return;
         e.preventDefault(); setMovementType(e.key === "F6" ? "withdrawal" : "supplement"); setMovementDialog(true); return;
     }
@@ -834,6 +919,15 @@ export default function ServiceOrders() {
             </Button>
             <Button size="sm" variant="outline" onClick={() => setReconciliationOpen(true)} className="gap-1" title="Conciliação da maquininha">
               <Scale className="h-4 w-4" /> Conciliação
+            </Button>
+            <Button size="sm" variant="outline" asChild className="gap-1" title="Mesas e comandas do restaurante">
+              <Link to="/pdv/mesas"><UtensilsCrossed className="h-4 w-4" /> Mesas</Link>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setReportOpen(true)} className="gap-1" title="Vendas por período, comissão e curva ABC">
+              <BarChart3 className="h-4 w-4" /> Relatório
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setExtrasOpen(true)} className="gap-1" title="Cashback e etiqueta da balança">
+              <Gift className="h-4 w-4" /> Cashback e balança
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -1041,6 +1135,14 @@ export default function ServiceOrders() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
+              {!editingOrder && (
+                <button type="button" onClick={holdAndClose} title="Pôr esta venda de lado e atender o próximo (F6)">
+                  <Badge variant="secondary" className="gap-1 cursor-pointer"><PauseCircle className="h-3 w-3" />F6 espera</Badge>
+                </button>
+              )}
+              <button type="button" onClick={() => { refreshHeld(); setHeldOpen(true); }} title="Vendas em espera (F7)">
+                <Badge variant="secondary" className="gap-1 cursor-pointer">F7 em espera ({heldList.length})</Badge>
+              </button>
               <button type="button" onClick={() => setShortcutsOpen(true)} title="Ver todas as teclas de atalho">
                 <Badge variant="secondary" className="gap-1 cursor-pointer"><Keyboard className="h-3 w-3" />F1 atalhos · F2 finalizar</Badge>
               </button>
@@ -1069,6 +1171,7 @@ export default function ServiceOrders() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
+                          if (addScaleLabel(productSearch.trim())) { setProductSearch(""); return; }
                           const exact = products.find((p: any) => [p.sku, p.barcode, p.gtin].includes(productSearch.trim()));
                           const pick = exact || (productSearch.trim() ? filteredProducts[0] : focusProduct);
                           if (pick && pick === focusProduct) { addFocused(); return; }
@@ -1087,6 +1190,7 @@ export default function ServiceOrders() {
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{product.name}</p>
                               <p className="text-xs text-muted-foreground">{product.sku || product.barcode || "sem código"}{stockLabel(product)}</p>
+                              {promoLabel(product) && <p className="text-xs font-medium text-orange-600">{promoLabel(product)}</p>}
                             </div>
                             <span className="text-sm font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
                           </button>
@@ -1108,15 +1212,16 @@ export default function ServiceOrders() {
                             <div className="min-w-0">
                               <p className="font-semibold leading-tight">{focusProduct.name}</p>
                               <p className="text-xs text-muted-foreground">{focusProduct.sku || focusProduct.barcode || "sem código"}</p>
+                              {promoLabel(focusProduct) && <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-orange-600"><Tag className="h-3 w-3" /> {promoLabel(focusProduct)}</p>}
                             </div>
                             <button type="button" title={favoriteIds.includes(focusProduct.id) ? "Tirar dos favoritos" : "Destacar nos favoritos"} onClick={() => toggleFavorite(focusProduct.id)}>
                               <Star className={`h-5 w-5 ${favoriteIds.includes(focusProduct.id) ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
                             </button>
                           </div>
                           <div className="grid grid-cols-3 gap-2">
-                            <div><Label className="text-[11px]">Preço</Label><Input type="number" className="h-8" value={focusPrice} onChange={(e) => setFocusPrice(Number(e.target.value))} disabled={!userPermissions?.can_change_price} /></div>
-                            <div><Label className="text-[11px]">Quantidade</Label><Input type="number" className="h-8" min="0.001" step="1" value={focusQty} onChange={(e) => setFocusQty(Number(e.target.value))} /></div>
-                            <div><Label className="text-[11px]">Desconto</Label><DiscountInput value={focusDiscount} base={focusQty * focusPrice} onChange={setFocusDiscount} disabled={!userPermissions?.can_give_discount} /></div>
+                            <div><Label className="text-[11px]">Preço</Label><Input type="number" className="h-8" value={focusPrice} onChange={(e) => { setFocusPrice(Number(e.target.value)); setFocusManual(true); }} disabled={!userPermissions?.can_change_price} /></div>
+                            <div><Label className="text-[11px]">Quantidade</Label><Input type="number" className="h-8" min="0.001" step="1" value={focusQty} onChange={(e) => changeFocusQty(Number(e.target.value))} /></div>
+                            <div><Label className="text-[11px]">Desconto</Label><DiscountInput value={focusDiscount} base={focusQty * focusPrice} onChange={(v) => { setFocusDiscount(v); setFocusManual(true); }} disabled={!userPermissions?.can_give_discount} /></div>
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-sm">Subtotal <b>R$ {Math.max(0, focusQty * focusPrice - focusDiscount).toFixed(2)}</b></span>
@@ -1189,8 +1294,19 @@ export default function ServiceOrders() {
                       {selectedContact.phone && <p className="text-muted-foreground">Telefone: {selectedContact.phone}</p>}
                       {selectedContactDoc && <p className="text-muted-foreground">CPF/CNPJ: {selectedContactDoc}</p>}
                       <p className={creditBalance > 0 ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}>
-                        Crédito de devolução na loja: R$ {creditBalance.toFixed(2)}
+                        Crédito na loja (devolução e cashback): R$ {creditBalance.toFixed(2)}
                       </p>
+                      {customerStatus?.credit_limit != null && (
+                        <p className="text-muted-foreground">
+                          Limite do crediário: R$ {customerStatus.credit_limit.toFixed(2)} · em aberto R$ {customerStatus.open.toFixed(2)} ·{" "}
+                          <span className={customerStatus.available && customerStatus.available > 0 ? "font-medium text-foreground" : "font-medium text-destructive"}>disponível R$ {(customerStatus.available ?? 0).toFixed(2)}</span>
+                        </p>
+                      )}
+                      {customerStatus && customerStatus.overdue_count > 0 && (
+                        <p className="flex items-center gap-1 font-medium text-destructive">
+                          <AlertCircle className="h-4 w-4" /> {customerStatus.overdue_count} parcela(s) vencida(s): R$ {customerStatus.overdue.toFixed(2)}
+                        </p>
+                      )}
                       {contactReservations.length > 0 && (
                         <div className="mt-2 space-y-1 border-t pt-2">
                           <p className="text-xs font-semibold uppercase text-muted-foreground">Reservado para este cliente</p>
@@ -1451,6 +1567,11 @@ export default function ServiceOrders() {
                   </div>
                   );
                 })}
+                {overLimit && (
+                  <p className="flex items-start gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
+                    <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> A prazo passa do limite do cliente: disponível R$ {(customerStatus?.available ?? 0).toFixed(2)}. Ajuste o valor ou use outra forma.
+                  </p>
+                )}
                 {remaining > 0 && (
                   <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
                     <div className="flex items-center justify-between">
@@ -1836,6 +1957,9 @@ export default function ServiceOrders() {
       </Dialog>
 
       <PdvShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <HeldSalesDialog open={heldOpen} onOpenChange={setHeldOpen} sales={heldList} onResume={resumeHeld} onDiscard={discardHeld} />
+      <PdvExtrasDialog open={extrasOpen} onOpenChange={setExtrasOpen} tenantId={tenantId} isAdmin={isTenantAdmin} />
+      <SalesReportDialog open={reportOpen} onOpenChange={setReportOpen} tenantId={tenantId} stores={stores} />
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />
       <StoresTodayDialog open={storesTodayOpen} onOpenChange={setStoresTodayOpen} tenantId={tenantId} />
       <TefReconciliationDialog open={reconciliationOpen} onOpenChange={setReconciliationOpen} tenantId={tenantId} />

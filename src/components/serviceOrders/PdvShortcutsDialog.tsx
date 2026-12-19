@@ -16,10 +16,12 @@ export const PDV_SHORTCUTS: { keys: string; label: string; group: "Venda" | "Cai
   { keys: "F8", label: "Ir para o pagamento", group: "Venda" },
   { keys: "F9", label: "Tirar o último item da lista", group: "Venda" },
   { keys: "F10", label: "Observações e detalhes da venda", group: "Venda" },
+  { keys: "F6", label: "Pôr a venda em espera (atender o próximo)", group: "Venda" },
+  { keys: "F7", label: "Vendas em espera (retomar)", group: "Venda" },
   { keys: "Esc", label: "Fechar a janela aberta", group: "Venda" },
   { keys: "Alt+N", label: "Nova venda", group: "Caixa" },
-  { keys: "F6", label: "Sangria (retirada de dinheiro)", group: "Caixa" },
-  { keys: "F7", label: "Suprimento (entrada de dinheiro)", group: "Caixa" },
+  { keys: "F6", label: "Sangria (retirada de dinheiro), fora da venda", group: "Caixa" },
+  { keys: "F7", label: "Suprimento (entrada de dinheiro), fora da venda", group: "Caixa" },
 ];
 
 export function Kbd({ children }: { children: string }) {

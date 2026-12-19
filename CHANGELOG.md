@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.39.0] - 2026-12-19
+## [12.41.0] - 2026-12-19
 
 ### Novo
 - **Revenda: divisão automática do pagamento.** O parceiro escolhe, em Meus clientes › Planos e preços, como
@@ -10,6 +10,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   parceiro para a conta dele) ou **meu gateway** (como antes). A divisão funciona com Asaas, Stripe e
   OpenPix/Woovi. O super admin define a taxa da plataforma de cada parceiro (em %) no cadastro da empresa.
   Guia em `docs/revenda/parceiros-e-clientes.md`. A carteira pré-paga do modo "meu gateway" vem a seguir.
+## [12.40.0] - 2026-12-19
+
+### Novo
+- **Mesas, comandas e cozinha (PDV, rodada 5, referência Sischef).** Tela **Mesas e comandas**: abrir mesa
+  ou comanda, lançar itens com observação para a cozinha, trocar ou juntar mesas, pré-conta, fechar a conta
+  com taxa de serviço, desconto e divisão por pessoa; a mesa vira uma venda normal do PDV. Tela **Cozinha**
+  com as colunas na fila, preparando e pronto, atualização sozinha e aviso sonoro. Produto ganhou **Vai para
+  a cozinha**. Guia em `docs/pdv/mesas-e-comandas.md`.
+
+## [12.39.0] - 2026-12-19
+
+### Novo
+- **PDV, rodada 4 (comparação com GestãoClick, TOTVS, Bling, MarketUP, Olist, vhsys, Kyte, Linx e outros).**
+  Promoções no produto (oferta por período, atacarejo e leve X pague Y) aplicadas sozinhas no caixa e
+  conferidas pelo servidor; etiqueta de balança (preço ou peso); venda em espera (F6/F7); limite de crédito do
+  cliente no crediário, com parcelas vencidas na aba Cliente; limite de desconto e comissão por operador;
+  cashback como crédito na loja, com aviso pelo WhatsApp; comprovante da venda pelo WhatsApp; relatório de
+  vendas com comissão e curva ABC. Nada do que existia foi tirado. Guia em `docs/pdv/promocoes-e-fidelidade.md`.
 
 ## [12.38.0] - 2026-12-15
 
