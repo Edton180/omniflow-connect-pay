@@ -75,6 +75,14 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
         Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
     });
 
+// ------------------------------------------------------------------ cardápio digital (QR Code da mesa)
+Route::prefix('cardapio/{token}')->middleware('throttle:webhooks')->where(['token' => '[A-Za-z0-9]{32}'])
+    ->controller(\App\Http\Controllers\Public\MenuController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::post('pedido', 'order')->middleware('throttle:20,1');
+        Route::get('pedido/{id}', 'status')->whereUuid('id');
+    });
+
 // ------------------------------------------------------------------ motor em Go (interno)
 // Assinadas com a chave derivada do APP_KEY (X-Engine-Signature); desligadas sem OMNIFLOW_ENGINE_ENABLED.
 Route::prefix('engine')->middleware(\App\Http\Middleware\VerifyEngineSignature::class)

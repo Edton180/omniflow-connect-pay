@@ -4,7 +4,7 @@ import {
   LogOut, Zap, ChevronLeft, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.restaurantTabs", href: "/pdv/mesas", icon: UtensilsCrossed, section: "vendas" },
   { titleKey: "navigation.kitchen", href: "/pdv/cozinha", icon: ChefHat, section: "vendas" },
+  { titleKey: "navigation.delivery", href: "/pdv/delivery", icon: Bike, section: "vendas" },
   { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },

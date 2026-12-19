@@ -27,6 +27,8 @@ import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
 import { PdvShortcutsDialog } from "@/components/serviceOrders/PdvShortcutsDialog";
 import { HeldSalesDialog, heldSales, type HeldSale } from "@/components/serviceOrders/HeldSalesDialog";
 import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvExtrasDialog";
+import { OfflineSalesBar } from "@/components/serviceOrders/OfflineSalesBar";
+import { canSellOffline, enqueueOffline, isOfflineError } from "@/lib/offlineSales";
 import { SalesReportDialog } from "@/components/serviceOrders/SalesReportDialog";
 import { applyPriceRules, parseScaleBarcode, promoLabel } from "@/lib/priceRules";
 import { ReturnSaleDialog } from "@/components/serviceOrders/ReturnSaleDialog";
@@ -80,7 +82,7 @@ const ON_ACCOUNT = ["carne", "boleto", "internal_credit"];
 
 async function pdv<T = any>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.functions.invoke("pdv", { body });
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { status: error.status, code: error.code });
   return data as T;
 }
 
@@ -744,7 +746,7 @@ export default function ServiceOrders() {
         throw new Error("Selecione uma forma de pagamento antes de concluir. Para deixar a OS em aberto, mude o status em Detalhes.");
       }
 
-      const r = await pdv<{ sale: any }>({
+      const body = {
         action: "save_sale", tenant_id: tenantId, id: editingOrder?.id,
         title: formData.title || "Nova Venda", description: formData.description,
         status: formData.status === "cancelled" ? "completed" : formData.status, priority: formData.priority,
@@ -756,10 +758,26 @@ export default function ServiceOrders() {
         store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
         assigned_to: assignedTo || null, notify_customer: notifyCustomer,
         reservation_ids: reservationIds.filter((id) => contactReservations.some((r: any) => r.id === id)),
-      });
-      return r.sale;
+        // Código da venda nova: se a internet cair, ela é guardada e reenviada sem duplicar
+        offline_id: editingOrder ? undefined : crypto.randomUUID(),
+      };
+      try {
+        return (await pdv<{ sale: any }>(body)).sale;
+      } catch (err: any) {
+        if (editingOrder || !isOfflineError(err) || !["completed", "delivered"].includes(body.status)) throw err;
+        if (!canSellOffline(body.payments)) throw Object.assign(new Error("Sem internet: use dinheiro, cartão na maquininha ou Pix conferido no celular. As outras formas precisam do servidor."), { cause: err });
+        enqueueOffline(tenantId, { offline_id: body.offline_id!, created_at: new Date().toISOString(), total: Math.max(0, items.reduce((acc, i) => acc + i.quantity * i.unit_price - (i.discount || 0), 0) - discount),
+          body: { ...body, notes: [body.notes, `Venda feita sem internet em ${new Date().toLocaleString("pt-BR")}`].filter(Boolean).join(" · ") } });
+        return { offline: true };
+      }
     },
     onSuccess: (sale: any) => {
+      if (sale?.offline) {
+        toast({ title: "Sem internet: venda guardada", description: "Ela fica neste computador e é enviada sozinha quando a internet voltar. Emita a nota fiscal depois, na lista de vendas." });
+        setPaymentOpen(false);
+        setDialogOpen(false);
+        return;
+      }
       toast({ title: t("common.success"), description: ["completed", "delivered"].includes(sale?.status) ? `Venda Nº ${sale?.order_number ?? ""} registrada.` : `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
       // Venda nova: abre a tela de impressão dos comprovantes (fiscal e não fiscal).
       if (!editingOrder && sale?.id) {
@@ -833,6 +851,7 @@ export default function ServiceOrders() {
   return (
     <AppLayout>
       <div className="h-[calc(100vh-4rem)] flex flex-col">
+        {tenantId && <div className="px-3 pt-2 empty:hidden"><OfflineSalesBar tenantId={tenantId} registerId={currentCashRegister?.id || null} /></div>}
         {/* Header Bar */}
         <div className="flex items-center justify-between p-3 border-b bg-card gap-2 flex-wrap">
           <div className="flex items-center gap-3">

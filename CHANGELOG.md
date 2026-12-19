@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.41.0] - 2026-12-19
+## [12.45.0] - 2026-12-19
 
 ### Novo
 - **Revenda: divisão automática do pagamento.** O parceiro escolhe, em Meus clientes › Planos e preços, como
@@ -10,6 +10,33 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   parceiro para a conta dele) ou **meu gateway** (como antes). A divisão funciona com Asaas, Stripe e
   OpenPix/Woovi. O super admin define a taxa da plataforma de cada parceiro (em %) no cadastro da empresa.
   Guia em `docs/revenda/parceiros-e-clientes.md`. A carteira pré-paga do modo "meu gateway" vem a seguir.
+
+## [12.44.0] - 2026-12-19
+
+### Novo
+- **Caixa sem internet (PDV, rodada 6).** Se a internet ou o servidor cair, o PDV avisa e continua vendendo em
+  dinheiro, cartão na maquininha, Pix conferido e transferência; a venda fica guardada no computador e é
+  enviada sozinha quando a conexão volta, sem duplicar (código próprio por venda). Guia em
+  `docs/pdv/caixa-sem-internet.md`.
+
+## [12.43.0] - 2026-12-19
+
+### Novo
+- **Delivery e retirada no balcão (PDV, rodada 6, referência Sischef).** Tela **Delivery e retirada** com as
+  colunas recebidos, em preparo e pronto/saiu; taxa de entrega e tempo previsto por bairro; entregador;
+  pagamento na entrega (com troco) ou na hora. O cliente recebe cada etapa pelo **WhatsApp que a empresa
+  escolher** (API BOB, Evolution Go, WhatsApp oficial, Z-API, Twilio ou Telegram). Guia em `docs/pdv/delivery.md`.
+
+### Alterado
+- Os avisos do PDV (comprovante e cashback) passam por um envio único que aceita qualquer canal conectado.
+
+## [12.42.0] - 2026-12-19
+
+### Novo
+- **Cardápio digital por QR Code (PDV, rodada 6, referência Sischef).** Em **Mesas**, o botão **Cardápio QR**
+  liga o cardápio e imprime o QR Code de cada mesa. O cliente abre o cardápio no celular (sem login), escolhe
+  os itens com observação e manda o pedido; o pedido aparece nas Mesas e só entra na conta e na cozinha depois
+  que o garçom confirma. Produto ganhou **Mostrar no cardápio digital**. Guia em `docs/pdv/cardapio-digital.md`.
 
 ## [12.40.1] - 2026-12-19
 

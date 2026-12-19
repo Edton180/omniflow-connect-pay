@@ -1881,6 +1881,7 @@ return [
             'take_qty' => 'int',
             'pay_qty' => 'int',
             'kitchen' => 'bool',
+            'show_in_menu' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -2057,6 +2058,7 @@ return [
             'assigned_to' => 'uuid',
             'title' => 'string',
             'description' => 'string',
+            'offline_id' => 'string',
             'status' => 'string',
             'priority' => 'string',
             'due_date' => 'datetime',

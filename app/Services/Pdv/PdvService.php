@@ -274,6 +274,11 @@ class PdvService
         if (! $existing && ! $perms['can_create_sale']) {
             throw new InvalidArgumentException('Você não tem permissão para criar vendas.');
         }
+        // Venda feita sem internet chegando de novo (resposta perdida no reenvio): devolve a que já entrou
+        $offlineId = ! $existing && ! empty($d['offline_id']) ? mb_substr((string) $d['offline_id'], 0, 40) : null;
+        if ($offlineId && ($already = DB::table('service_orders')->where('tenant_id', $tenantId)->where('offline_id', $offlineId)->value('id'))) {
+            return $this->sale($already);
+        }
         $status = (string) ($d['status'] ?? 'completed');
         if ($status === 'cancelled') {
             throw new InvalidArgumentException('Use o botão Cancelar venda.');
@@ -357,7 +362,7 @@ class PdvService
         }
 
         $cashback = 0.0;
-        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status, $closing, $creditUsed, &$cashback) {
+        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status, $closing, $creditUsed, $offlineId, &$cashback) {
             $now = $this->now();
             $fields = [
                 'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
@@ -399,7 +404,7 @@ class PdvService
                 $id = Schema::newId();
                 $number = (int) DB::table('service_orders')->where('tenant_id', $tenantId)->lockForUpdate()->max('order_number') + 1;
                 DB::table('service_orders')->insert($fields + [
-                    'id' => $id, 'tenant_id' => $tenantId, 'order_number' => $number, 'created_by' => $viewer->id, 'created_at' => $now,
+                    'id' => $id, 'tenant_id' => $tenantId, 'order_number' => $number, 'created_by' => $viewer->id, 'created_at' => $now, 'offline_id' => $offlineId,
                 ]);
             }
             foreach ($items as $i) {
@@ -542,11 +547,22 @@ class PdvService
     /** Envia um texto ao cliente da venda pela conversa mais recente (ou primeiro canal ativo). {first} = primeiro nome. */
     private function sendToCustomer(array $order, string $text): bool
     {
-        if (empty($order['contact_id'])) {
+        return ! empty($order['contact_id']) && $this->notifyContact((string) $order['tenant_id'], (string) $order['contact_id'], $text);
+    }
+
+    /**
+     * Mensagem ao cliente por qualquer canal conectado (Evolution Go, API BOB, WhatsApp oficial, Z-API, Twilio, Telegram...).
+     * $channelId: canal preferido (ex.: o escolhido no delivery); se estiver inativo ou vazio, usa o da última conversa do cliente.
+     */
+    public function notifyContact(string $tenantId, string $contactId, string $text, ?string $channelId = null): bool
+    {
+        $contact = Store::system()->find('contacts', $contactId);
+        if (! $contact || ($contact['tenant_id'] ?? null) !== $tenantId) {
             return false;
         }
-        $contact = Store::system()->find('contacts', $order['contact_id']);
-        $channelId = DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
+        $order = ['tenant_id' => $tenantId, 'contact_id' => $contactId];
+        $channelId = ($channelId && DB::table('channels')->where('id', $channelId)->where('tenant_id', $tenantId)->where('status', 'active')->exists() ? $channelId : null)
+            ?: DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
             ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'whatsapp_bob', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
         $channel = $channelId ? Store::system()->find('channels', $channelId) : null;
         if (! $contact || ! $channel) {

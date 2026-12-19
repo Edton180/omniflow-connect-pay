@@ -31,6 +31,7 @@ export const PATH_FEATURE: Record<string, ModuleKey> = {
   "/service-orders": "service_orders",
   "/pdv/mesas": "service_orders",
   "/pdv/cozinha": "service_orders",
+  "/pdv/delivery": "service_orders",
   "/products": "products",
   "/calendar": "calendar",
   "/internal-chat": "internal_chat",

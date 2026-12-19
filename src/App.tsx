@@ -77,6 +77,7 @@ const Tasks = lazy(() => import("./pages/Tasks"));
 const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
+const PublicMenu = lazy(() => import("./pages/PublicMenu"));
 import { TaskReminders } from "@/hooks/useTaskReminders";
 import { CallsProvider } from "@/components/calls/CallsProvider";
 import { Softphone } from "@/components/calls/Softphone";
@@ -86,6 +87,7 @@ const SuperAdminWhatsappBob = lazy(() => import("./pages/SuperAdminWhatsappBob")
 const SuperAdminDomains = lazy(() => import("./pages/SuperAdminDomains"));
 const ServiceOrders = lazy(() => import("./pages/ServiceOrders"));
 const RestaurantTabs = lazy(() => import("./pages/RestaurantTabs"));
+const Delivery = lazy(() => import("./pages/Delivery"));
 const Kitchen = lazy(() => import("./pages/Kitchen"));
 const AppointmentsCalendar = lazy(() => import("./pages/AppointmentsCalendar"));
 const ProductCatalog = lazy(() => import("./pages/ProductCatalog"));
@@ -236,11 +238,13 @@ const App = () => (
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/pdv/mesas" element={<AuthGuard requireAuth><RestaurantTabs /></AuthGuard>} />
             <Route path="/pdv/cozinha" element={<AuthGuard requireAuth><Kitchen /></AuthGuard>} />
+            <Route path="/pdv/delivery" element={<AuthGuard requireAuth><Delivery /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
             <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
+            <Route path="/cardapio/:token" element={<PublicMenu />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
