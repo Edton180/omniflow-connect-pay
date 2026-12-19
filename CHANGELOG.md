@@ -2,6 +2,19 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.47.0] - 2026-12-19
+
+### Novo
+- **Obrigar verificação em duas etapas para administradores.** Nova chave em Configurações do sistema
+  (desligada por padrão). Ligada, super admins e administradores de empresa sem a verificação veem só a tela
+  para ligá-la (aplicativo autenticador e códigos de recuperação); o servidor recusa as demais chamadas até lá.
+  Com a regra ligada, o administrador não consegue desligar a própria verificação.
+
+### Segurança
+- **Mídia recebida e figurinha por URL não acessam a rede interna do servidor.** O download de mídia dos
+  webhooks dos canais (Messenger, Twilio, Z-API) e a figurinha criada a partir de um link passam pelo mesmo
+  filtro dos webhooks.
+
 ## [12.46.1] - 2026-12-19
 
 ### Corrigido

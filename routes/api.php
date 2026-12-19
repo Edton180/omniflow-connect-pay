@@ -23,6 +23,7 @@ use App\Http\Controllers\Webhooks\FiscalWebhookController;
 use App\Http\Controllers\Webhooks\TefCallbackController;
 use App\Http\Controllers\Webhooks\WebchatController;
 use App\Http\Middleware\MaintenanceMode;
+use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\SubscriptionGate;
 use Illuminate\Support\Facades\Route;
 
@@ -117,9 +118,9 @@ Route::middleware('web')->group(function () {
     Route::get('auth/verify/{id}/{hash}', [AuthController::class, 'verify'])->name('auth.verify');
     // Segunda etapa do login (código do aplicativo autenticador)
     Route::post('auth/2fa/challenge', [\App\Http\Controllers\Api\TwoFactorController::class, 'challenge'])->middleware('throttle:20,1');
-    Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
+    Route::post('data', DataController::class)->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class, RequireTwoFactor::class]);
     Route::match(['get', 'post'], 'functions/{name}', FunctionsController::class)
-        ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class]);
+        ->where('name', '[a-z0-9-]+')->middleware(['throttle:api-data', MaintenanceMode::class, SubscriptionGate::class, RequireTwoFactor::class]);
 });
 
 // ------------------------------------------------------------------ telas (login)
@@ -135,7 +136,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 });
 
 // Empresa vencida sem pagamento recebe 402 aqui (SubscriptionGate); os canais seguem conectados.
-Route::middleware(['web', 'auth', SubscriptionGate::class])->group(function () {
+Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::class])->group(function () {
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+')->middleware(MaintenanceMode::class);
     Route::get('realtime', RealtimeController::class);
     Route::get('realtime/token', \App\Http\Controllers\Api\RealtimeTokenController::class);

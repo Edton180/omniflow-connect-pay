@@ -31,6 +31,7 @@ class AuthUser
             'updated_at' => Schema::isoDate($u->updated_at),
             'app_metadata' => ['provider' => 'email', 'providers' => ['email'], 'two_factor' => $u->hasTwoFactor()],
             'two_factor_enabled' => $u->hasTwoFactor(),
+            'two_factor_setup_required' => \App\Http\Controllers\Api\TwoFactorController::setupRequired($u),
             'user_metadata' => $meta,
         ];
     }

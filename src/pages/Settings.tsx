@@ -32,6 +32,7 @@ export default function Settings() {
     maintenanceMessage: 'Estamos em manutenção. Voltamos em instantes.',
     allowSignups: true,
     requireEmailVerification: false,
+    requireAdminTwoFactor: false,
     sessionTimeout: 0,
     trialDays: 7,
     graceDays: 0,
@@ -71,6 +72,7 @@ export default function Settings() {
         maintenanceMessage: v.maintenance_message ?? prev.maintenanceMessage,
         allowSignups: v.allow_signups !== false,
         requireEmailVerification: !!v.require_email_verification,
+        requireAdminTwoFactor: !!v.require_admin_two_factor,
         sessionTimeout: Number(v.session_timeout ?? 0),
         trialDays: Number(v.trial_days ?? 7),
         graceDays: Number(v.grace_days ?? 0),
@@ -122,6 +124,7 @@ export default function Settings() {
         maintenance_message: settings.maintenanceMessage,
         allow_signups: settings.allowSignups,
         require_email_verification: settings.requireEmailVerification,
+        require_admin_two_factor: settings.requireAdminTwoFactor,
         session_timeout: settings.sessionTimeout,
         trial_days: settings.trialDays,
         grace_days: settings.graceDays,
@@ -473,6 +476,20 @@ export default function Settings() {
                     checked={settings.requireEmailVerification}
                     onCheckedChange={(checked) =>
                       setSettings({ ...settings, requireEmailVerification: checked })
+                    }
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Obrigar verificação em duas etapas para administradores</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Super admins e administradores de empresa só usam o sistema depois de ligar o código do aplicativo autenticador.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={settings.requireAdminTwoFactor}
+                    onCheckedChange={(checked) =>
+                      setSettings({ ...settings, requireAdminTwoFactor: checked })
                     }
                   />
                 </div>

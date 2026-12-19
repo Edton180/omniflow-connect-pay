@@ -112,6 +112,10 @@ abstract class Driver implements ChannelDriver, ReceivesWebhooks
      */
     protected function storeRemoteMedia(array $channel, string $url, array $headers = [], ?string $filename = null, ?array $basicAuth = null): ?string
     {
+        // A URL vem do webhook do canal: nunca busca na rede interna do servidor
+        if (! \App\Services\Events\EventBus::allowedUrl($url)) {
+            return null;
+        }
         try {
             $req = Http::timeout(60)->withHeaders($headers);
             if ($basicAuth) {

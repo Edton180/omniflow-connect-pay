@@ -100,7 +100,8 @@ class StickerMaker
         if ($local) {
             return MediaStorage::disk()->get($local);
         }
-        if (! preg_match('#^https?://#i', $url)) {
+        // URL digitada na tela: não lê endereços da rede interna do servidor
+        if (! \App\Services\Events\EventBus::allowedUrl($url)) {
             return null;
         }
         $res = Http::timeout(20)->get($url);

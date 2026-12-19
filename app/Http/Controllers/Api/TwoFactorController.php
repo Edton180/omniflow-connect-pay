@@ -177,6 +177,9 @@ class TwoFactorController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        if (self::requiredFor($user)) {
+            return DataController::error('A verificação em duas etapas é obrigatória para administradores neste sistema.', 409, 'two_factor_mandatory');
+        }
         $this->requirePassword($request, $user);
         if ($user->hasTwoFactor()) {
             $code = (string) $request->input('code', '');
@@ -207,6 +210,19 @@ class TwoFactorController extends Controller
     }
 
     /** Desliga a verificação (o próprio usuário ou um administrador, quando a pessoa perdeu o celular). */
+    /** A regra "obrigar para administradores" (Configurações do sistema) vale para este usuário? */
+    public static function requiredFor(User $user): bool
+    {
+        return Settings::get('require_admin_two_factor')
+            && DB::table('user_roles')->where('user_id', $user->id)->whereIn('role', ['super_admin', 'tenant_admin'])->exists();
+    }
+
+    /** Administrador que ainda precisa ligar a verificação para usar o sistema. */
+    public static function setupRequired(User $user): bool
+    {
+        return ! $user->hasTwoFactor() && self::requiredFor($user);
+    }
+
     public static function clear(User $user): void
     {
         $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
