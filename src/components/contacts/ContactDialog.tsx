@@ -32,6 +32,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
     email: "",
     avatar_url: "",
     birth_date: "",
+    credit_limit: "",
     tags: [] as string[],
   });
 
@@ -43,6 +44,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         email: contact.email || "",
         avatar_url: contact.avatar_url || "",
         birth_date: (contact.birth_date || "").slice(0, 10),
+        credit_limit: contact.credit_limit != null ? String(Number(contact.credit_limit)) : "",
         tags: contact.tags || [],
       });
       setCustom((typeof contact.custom_fields === "string" ? JSON.parse(contact.custom_fields || "{}") : contact.custom_fields) || {});
@@ -53,6 +55,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
         email: "",
         avatar_url: "",
         birth_date: "",
+        credit_limit: "",
         tags: [],
       });
       setCustom({});
@@ -83,6 +86,8 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
       const dataToSave = {
         ...formData,
         birth_date: formData.birth_date || null,
+        // Vazio = sem limite no crediário do PDV
+        credit_limit: formData.credit_limit.trim() === "" ? null : Math.max(0, Number(formData.credit_limit) || 0),
         custom_fields: custom,
         tenant_id: contact?.tenant_id || profile?.tenant_id,
       };
@@ -167,6 +172,20 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
             value={formData.birth_date}
             onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
           />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="credit_limit">Limite de crédito no PDV (R$)</Label>
+          <Input
+            id="credit_limit"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Sem limite"
+            value={formData.credit_limit}
+            onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value })}
+          />
+          <p className="text-xs text-muted-foreground">Máximo em aberto no carnê, boleto e crédito interno.</p>
         </div>
       </div>
 
