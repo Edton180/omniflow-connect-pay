@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.47.1] - 2026-12-19
+
+### Melhorado
+- **Telas abrem mais rápido.** Só o português (idioma padrão e reserva) vem no pacote inicial; os outros 25
+  idiomas são baixados quando escolhidos. O arquivo de idiomas caiu de 452 KB para 33 KB.
+
 ## [12.47.0] - 2026-12-19
 
 ### Novo
