@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.40.0] - 2026-12-19
+
+### Novo
+- **Mesas, comandas e cozinha (PDV, rodada 5, referência Sischef).** Tela **Mesas e comandas**: abrir mesa
+  ou comanda, lançar itens com observação para a cozinha, trocar ou juntar mesas, pré-conta, fechar a conta
+  com taxa de serviço, desconto e divisão por pessoa; a mesa vira uma venda normal do PDV. Tela **Cozinha**
+  com as colunas na fila, preparando e pronto, atualização sozinha e aviso sonoro. Produto ganhou **Vai para
+  a cozinha**. Guia em `docs/pdv/mesas-e-comandas.md`.
+
 ## [12.39.0] - 2026-12-19
 
 ### Novo

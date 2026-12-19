@@ -353,6 +353,8 @@ export const ptBR = {
     fiscalReports: 'Relatórios Fiscais',
     allServiceOrders: 'Todas Ordens de Serviço',
     allProducts: 'Todos Produtos',
+    restaurantTabs: 'Mesas e comandas',
+    kitchen: 'Cozinha',
     accountsReceivable: 'Contas a Receber',
     support: 'Central de Suporte',
     typebot: 'Typebot',

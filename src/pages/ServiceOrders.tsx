@@ -15,7 +15,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed } from "lucide-react";
+import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { ReceiptPrinter } from "@/components/serviceOrders/ReceiptPrinter";
@@ -918,6 +919,9 @@ export default function ServiceOrders() {
             </Button>
             <Button size="sm" variant="outline" onClick={() => setReconciliationOpen(true)} className="gap-1" title="Conciliação da maquininha">
               <Scale className="h-4 w-4" /> Conciliação
+            </Button>
+            <Button size="sm" variant="outline" asChild className="gap-1" title="Mesas e comandas do restaurante">
+              <Link to="/pdv/mesas"><UtensilsCrossed className="h-4 w-4" /> Mesas</Link>
             </Button>
             <Button size="sm" variant="outline" onClick={() => setReportOpen(true)} className="gap-1" title="Vendas por período, comissão e curva ABC">
               <BarChart3 className="h-4 w-4" /> Relatório

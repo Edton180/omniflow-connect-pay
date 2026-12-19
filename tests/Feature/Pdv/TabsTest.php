@@ -79,6 +79,7 @@ class TabsTest extends TestCase
         $this->assertSame(['Hambúrguer', 'sem cebola', '5'], [$kitchen[0]['description'], $kitchen[0]['notes'], $kitchen[0]['number']]);
         $tab = $this->tabs->setItemStatus($this->admin, $this->tenant, $kitchen[0]['id'], 'ready');
         $this->assertSame(1, $tab['ready_count']);
+        $this->assertSame(72.0, $tab['bill_subtotal']); // leve 3 pague 2 do refrigerante já aplicado
 
         // sem caixa aberto não fecha
         try {

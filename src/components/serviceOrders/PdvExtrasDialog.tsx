@@ -31,7 +31,7 @@ interface Props { open: boolean; onOpenChange: (o: boolean) => void; tenantId: s
 export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false });
+  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0 });
   const [scale, setScale] = useState<ScalePrefs>(getScalePrefs);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Cashback e balança</DialogTitle>
+          <DialogTitle>Cashback, taxa de serviço e balança</DialogTitle>
           <DialogDescription>Fidelidade dos clientes e leitura da etiqueta da balança no caixa.</DialogDescription>
         </DialogHeader>
 
@@ -82,6 +82,13 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
             Avisar o cliente pelo WhatsApp quanto ganhou e o saldo
           </label>
           {!isAdmin && <p className="text-xs text-muted-foreground">Só o administrador da empresa muda o cashback.</p>}
+        </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="text-sm font-semibold">Taxa de serviço das mesas</p>
+          <p className="text-xs text-muted-foreground">Sugerida ao fechar a conta em Mesas e comandas (o caixa pode tirar). 0 = sem taxa.</p>
+          <div className="flex items-center gap-2"><Input type="number" min="0" max="30" step="0.5" className="w-28" disabled={!isAdmin} value={cashback.service_fee_percent}
+            onChange={(e) => setCashback({ ...cashback, service_fee_percent: Number(e.target.value) })} /><span className="text-sm">%</span></div>
         </div>
 
         <div className="space-y-3 rounded-lg border p-3">

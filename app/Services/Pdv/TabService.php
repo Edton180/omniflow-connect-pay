@@ -41,8 +41,13 @@ class TabService
     {
         $tab = $this->row($tenantId, $id);
         $names = DB::table('profiles')->where('id', $tab->waiter_id)->pluck('full_name', 'id');
+        $items = DB::table('pdv_tab_items')->where('tab_id', $id)->orderBy('created_at')->get();
+        $bill = $this->saleItems($tenantId, $items->where('kitchen_status', '!=', 'cancelled'));
 
-        return $this->shape($tab, DB::table('pdv_tab_items')->where('tab_id', $id)->orderBy('created_at')->get(), $names);
+        // bill_subtotal: o que a venda vai cobrar (promoções do produto já aplicadas), antes da taxa e do desconto
+        return $this->shape($tab, $items, $names) + [
+            'bill_subtotal' => round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['discount'], $bill)), 2),
+        ];
     }
 
     public function open(Viewer $viewer, string $tenantId, array $in): array
