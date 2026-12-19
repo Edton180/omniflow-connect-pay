@@ -2055,6 +2055,7 @@ return [
             'assigned_to' => 'uuid',
             'title' => 'string',
             'description' => 'string',
+            'offline_id' => 'string',
             'status' => 'string',
             'priority' => 'string',
             'due_date' => 'datetime',

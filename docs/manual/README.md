@@ -287,6 +287,8 @@ Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR 
 pede pelo celular e o garçom confirma. Detalhes em [Cardápio digital](../pdv/cardapio-digital.md).
 Para entregas, a tela **Delivery e retirada** (menu Vendas) acompanha cada pedido e avisa o cliente pelo
 WhatsApp a cada etapa. Detalhes em [Delivery e retirada](../pdv/delivery.md).
+Se a internet cair, o caixa continua vendendo em dinheiro, cartão na maquininha e Pix conferido; as vendas
+ficam guardadas e são enviadas quando a conexão volta. Detalhes em [Caixa sem internet](../pdv/caixa-sem-internet.md).
 
 | Tela de venda | Finalizar venda |
 |---|---|
