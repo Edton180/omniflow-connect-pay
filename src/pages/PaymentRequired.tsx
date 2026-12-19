@@ -41,6 +41,7 @@ interface BillingPlan {
 
 interface BillingStatus {
   blocked: boolean;
+  partner_hold?: boolean;
   is_admin: boolean;
   tenant: { id: string; name: string; subscription_status: string | null; expiry_date: string | null } | null;
   plan: BillingPlan | null;
@@ -151,6 +152,15 @@ export default function PaymentRequired() {
             <div className="flex justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
+          ) : status?.partner_hold ? (
+            <Alert variant="destructive">
+              <UserRound className="h-4 w-4" />
+              <AlertTitle>Acesso suspenso pelo seu fornecedor</AlertTitle>
+              <AlertDescription>
+                A empresa que fornece o sistema para você precisa regularizar a conta dela com a plataforma. Fale com ela.
+                Assim que ela regularizar, o acesso volta sozinho. É só atualizar esta página.
+              </AlertDescription>
+            </Alert>
           ) : !isAdmin ? (
             <Alert variant="destructive">
               <UserRound className="h-4 w-4" />

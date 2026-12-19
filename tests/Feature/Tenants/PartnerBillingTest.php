@@ -11,7 +11,9 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Functions\FunctionException;
 use App\Functions\PartnerClientsFunction;
+use App\Services\Payments\PartnerWallet;
 use App\Services\Payments\PaymentManager;
+use App\Support\Billing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Routing\Route;
@@ -189,5 +191,69 @@ class PartnerBillingTest extends TestCase
         Store::as(new Viewer($this->partnerAdminId))->update('tenants', $this->partner, ['partner_fee_percent' => 0, 'partner_payout_mode' => 'split']);
         $this->assertNull(DB::table('tenants')->where('id', $this->partner)->value('partner_fee_percent'));
         $this->assertSame('own_gateway', DB::table('tenants')->where('id', $this->partner)->value('partner_payout_mode'));
+    }
+
+    private function superFn(array $body): array
+    {
+        $req = HttpRequest::create('/', 'POST', $body + ['tenant_id' => $this->partner]);
+        $root = DB::table('users')->where('email', 'root@sistema.test')->value('id');
+
+        return app(PartnerClientsFunction::class)->handle($req, new Viewer($root));
+    }
+
+    public function test_carteira_recarga_credita_taxa_debita_e_saldo_zerado_suspende_em_7_dias(): void
+    {
+        [, $client] = $this->planAndClient();
+        DB::table('tenants')->where('id', $this->partner)->update(['partner_fee_percent' => 10, 'expiry_date' => now()->addMonth(), 'subscription_status' => 'active']);
+        $payments = app(PaymentManager::class);
+
+        // Recarga: fatura do próprio parceiro, paga no gateway da plataforma, não renova a assinatura dele
+        $topup = $this->fn(['action' => 'wallet_topup', 'amount' => 20])['invoice_id'];
+        $this->assertNull(Billing::openInvoice($this->partner));
+        $expiry = DB::table('tenants')->where('id', $this->partner)->value('expiry_date');
+        $payments->markPaid($topup, 'manual');
+        $this->assertSame($expiry, DB::table('tenants')->where('id', $this->partner)->value('expiry_date'));
+        $this->assertSame(20.0, $this->fn(['action' => 'wallet'])['balance']);
+
+        // Fatura do cliente (R$ 149,90) paga: sai 10% da carteira, uma vez só
+        $invoice = DB::table('invoices')->where('tenant_id', $client)->value('id');
+        $this->fn(['action' => 'mark_paid', 'invoice_id' => $invoice]);
+        $payments->markPaid($invoice, 'manual');
+        $wallet = $this->fn(['action' => 'wallet']);
+        $this->assertSame(5.01, $wallet['balance']);
+        $this->assertTrue($wallet['low']);
+        $this->assertCount(2, $wallet['entries']);
+
+        // Segunda fatura zera o saldo: não cria clientes novos e, depois de 7 dias, os clientes são suspensos
+        $inv2 = Store::system()->insert('invoices', ['tenant_id' => $client, 'amount' => 149.9, 'currency' => 'BRL', 'status' => 'pending', 'due_date' => now()->addDays(3)]);
+        $payments->markPaid($inv2['id'], 'manual');
+        $this->assertTrue($this->fn(['action' => 'wallet'])['empty']);
+        try {
+            $this->fn(['action' => 'create', 'name' => 'Outro', 'admin_name' => 'O', 'admin_email' => 'o@outro.test', 'admin_password' => 'senha-forte-123']);
+            $this->fail('devia bloquear cliente novo');
+        } catch (FunctionException) {
+        }
+        $this->assertSame(0, PartnerWallet::enforce());
+        DB::table('tenants')->where('id', $this->partner)->update(['partner_wallet_empty_since' => now()->subDays(8)]);
+        $this->assertSame(1, PartnerWallet::enforce());
+        $this->assertSame('suspended', DB::table('tenants')->where('id', $client)->value('subscription_status'));
+        $this->assertTrue(Billing::blocked($client));
+
+        // Super admin credita: o cliente volta sozinho
+        $this->superFn(['action' => 'wallet_adjust', 'amount' => 50, 'reason' => 'Crédito de boas-vindas']);
+        $this->assertSame('active', DB::table('tenants')->where('id', $client)->value('subscription_status'));
+        $this->assertNull(DB::table('tenants')->where('id', $client)->value('wallet_suspended_status'));
+    }
+
+    public function test_so_super_admin_ajusta_a_carteira_e_divisao_automatica_nao_usa_carteira(): void
+    {
+        $this->expectException(FunctionException::class);
+        try {
+            $this->fn(['action' => 'wallet_adjust', 'amount' => 100, 'reason' => 'eu mesmo']);
+        } finally {
+            DB::table('tenants')->where('id', $this->partner)->update(['partner_fee_percent' => 10, 'partner_payout_mode' => 'split']);
+            $this->assertFalse($this->fn(['action' => 'wallet'])['applies']);
+            $this->assertSame(0.0, (float) DB::table('tenants')->where('id', $this->partner)->value('partner_wallet_balance'));
+        }
     }
 }
