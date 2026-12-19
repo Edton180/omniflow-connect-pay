@@ -88,12 +88,12 @@ class MenuRouter
         if (! $item) {
             $tries = (int) ($extra['invalid'] ?? 0) + 1;
             if ($tries >= self::MAX_INVALID) {
-                $this->saveMeta($ticket['id'], ['conversation_state' => 'waiting_agent', 'routed_to' => 'forward_to_agent', 'metadata' => array_merge($extra, ['invalid' => 0])]);
+                $this->saveMeta($ticket, ['conversation_state' => 'waiting_agent', 'routed_to' => 'forward_to_agent', 'metadata' => array_merge($extra, ['invalid' => 0])]);
                 $reply('👨‍💼 Vou chamar um atendente para te ajudar.');
 
                 return true;
             }
-            $this->saveMeta($ticket['id'], ['metadata' => array_merge($extra, ['invalid' => $tries])]);
+            $this->saveMeta($ticket, ['metadata' => array_merge($extra, ['invalid' => $tries])]);
             $reply("❓ Não entendi. Responda com o número de uma opção.\n\n".$this->menuText($menu));
 
             return true;
@@ -101,7 +101,7 @@ class MenuRouter
 
         $action = self::action($item['action_type'] ?? '');
         $data = is_array($item['target_data'] ?? null) ? $item['target_data'] : [];
-        $this->saveMeta($ticket['id'], [
+        $this->saveMeta($ticket, [
             'channel_id' => $channel['id'],
             'contact_id' => $contact['id'],
             'menu_id' => $menu['id'],
@@ -126,7 +126,7 @@ class MenuRouter
                     return true;
                 }
                 $this->db->update('tickets', $ticket['id'], ['queue_id' => $queue['id']]);
-                $this->saveMeta($ticket['id'], ['routed_to' => 'queue', 'routed_target_id' => $queue['id'], 'conversation_state' => 'routed_to_queue']);
+                $this->saveMeta($ticket, ['routed_to' => 'queue', 'routed_target_id' => $queue['id'], 'conversation_state' => 'routed_to_queue']);
                 $name = self::text($queue['name'] ?? '') ?: self::text($item['option_label'] ?? '') ?: 'fila';
                 $reply('✅ '.str_replace('{queue_name}', $name, $queue['routing_message'] ?: '🔀 Você foi direcionado para a fila {queue_name}.'));
 
@@ -144,7 +144,7 @@ class MenuRouter
                     $values['queue_id'] = $data['queue_id'];
                 }
                 $this->db->update('tickets', $ticket['id'], $values);
-                $this->saveMeta($ticket['id'], ['routed_to' => 'agent', 'routed_target_id' => $values['assigned_to'] ?? null, 'conversation_state' => 'waiting_agent']);
+                $this->saveMeta($ticket, ['routed_to' => 'agent', 'routed_target_id' => $values['assigned_to'] ?? null, 'conversation_state' => 'waiting_agent']);
                 $name = $agent ? trim((string) ($agent['full_name'] ?? '')) : '';
                 $reply(self::text($data['message'] ?? '') ?: ($name !== '' ? "👨‍💼 {$name} vai continuar o seu atendimento." : '👨‍💼 Encaminhando para um atendente.'));
 
@@ -157,7 +157,7 @@ class MenuRouter
 
                     return true;
                 }
-                $this->saveMeta($ticket['id'], ['menu_id' => $sub['id'], 'menu_item_id' => $item['id'], 'conversation_state' => 'in_menu']);
+                $this->saveMeta($ticket, ['menu_id' => $sub['id'], 'menu_item_id' => $item['id'], 'conversation_state' => 'in_menu']);
                 if (! empty($sub['greeting_message'])) {
                     $reply('📚 '.$sub['greeting_message']);
                 }
@@ -214,12 +214,12 @@ class MenuRouter
             case 'end_conversation':
                 $reply(self::fill(self::text($data['message'] ?? '') ?: '👋 Conversa encerrada. Obrigado pelo contato!', $contact));
                 $this->db->update('tickets', $ticket['id'], ['status' => 'closed', 'closed_at' => now()]);
-                $this->saveMeta($ticket['id'], ['conversation_state' => 'closed']);
+                $this->saveMeta($ticket, ['conversation_state' => 'closed']);
 
                 return true;
 
             case 'send_evaluation':
-                $this->saveMeta($ticket['id'], ['routed_to' => 'send_evaluation', 'conversation_state' => 'evaluation']);
+                $this->saveMeta($ticket, ['routed_to' => 'send_evaluation', 'conversation_state' => 'evaluation']);
                 if (! app(EvaluationService::class)->send($ticket)) {
                     $reply('⭐ A pesquisa de satisfação está desativada no momento.');
                 }
@@ -231,7 +231,7 @@ class MenuRouter
                 if ($field === '') {
                     return false;
                 }
-                $this->saveMeta($ticket['id'], ['conversation_state' => 'collecting', 'metadata' => ['collect' => [
+                $this->saveMeta($ticket, ['conversation_state' => 'collecting', 'metadata' => ['collect' => [
                     'field' => $field, 'label' => self::text($data['label'] ?? '') ?: $field, 'validate' => $data['validate'] ?? null,
                     'next_message' => $data['next_message'] ?? null, 'next_menu_id' => $data['next_menu_id'] ?? null, 'tries' => 0,
                 ]]]);
@@ -288,7 +288,7 @@ class MenuRouter
                     'assistant_grok' => '🚀 Assistente acionado. Pode perguntar.',
                 ][$action];
                 // Agente de IA escolhido na opção (Chatbot › Agentes de IA); sem escolha, vale o agente do canal
-                $this->saveMeta($ticket['id'], ['routed_to' => $action, 'routed_target_id' => self::text($data['agent_id'] ?? '') ?: null, 'conversation_state' => $action]);
+                $this->saveMeta($ticket, ['routed_to' => $action, 'routed_target_id' => self::text($data['agent_id'] ?? '') ?: null, 'conversation_state' => $action]);
                 $reply(self::text($data['message'] ?? '') ?: $fallback);
 
                 return true;
@@ -313,12 +313,12 @@ class MenuRouter
         if (! $ok) {
             $c['tries'] = (int) ($c['tries'] ?? 0) + 1;
             if ($c['tries'] >= self::MAX_INVALID) {
-                $this->saveMeta($ticket['id'], ['conversation_state' => 'waiting_agent', 'metadata' => []]);
+                $this->saveMeta($ticket, ['conversation_state' => 'waiting_agent', 'metadata' => []]);
                 $reply('👨‍💼 Vou chamar um atendente para te ajudar.');
 
                 return true;
             }
-            $this->saveMeta($ticket['id'], ['metadata' => ['collect' => $c]]);
+            $this->saveMeta($ticket, ['metadata' => ['collect' => $c]]);
             $reply('⚠️ Não parece um '.($c['label'] ?? 'valor').' válido. Tente de novo:');
 
             return true;
@@ -334,7 +334,7 @@ class MenuRouter
             $reply(self::fill((string) $c['next_message'], $contact));
         }
         $next = ! empty($c['next_menu_id']) ? $this->activeMenu($channel['id'], (string) $c['next_menu_id']) : null;
-        $this->saveMeta($ticket['id'], ['conversation_state' => 'in_menu', 'metadata' => [], 'menu_id' => $next['id'] ?? null]);
+        $this->saveMeta($ticket, ['conversation_state' => 'in_menu', 'metadata' => [], 'menu_id' => $next['id'] ?? null]);
         if ($next && ($t = $this->menuText($next)) !== '') {
             $reply($t);
         } elseif (! $next && empty($c['next_message'])) {
@@ -353,7 +353,7 @@ class MenuRouter
         if ($menuText !== '') {
             $reply($menuText);
         }
-        $this->saveMeta($ticket['id'], [
+        $this->saveMeta($ticket, [
             'channel_id' => $channel['id'], 'contact_id' => $contact['id'], 'menu_id' => $menu['id'],
             'conversation_state' => 'in_menu', 'metadata' => [],
         ]);
@@ -433,13 +433,14 @@ class MenuRouter
         return $items;
     }
 
-    private function saveMeta(string $ticketId, array $values): void
+    private function saveMeta(array $ticket, array $values): void
     {
-        $current = $this->db->first('conversation_metadata', ['ticket_id' => $ticketId], ['created_at' => 'desc']);
+        $current = $this->db->first('conversation_metadata', ['ticket_id' => $ticket['id']], ['created_at' => 'desc']);
         if ($current) {
             $this->db->update('conversation_metadata', $current['id'], $values);
         } else {
-            $this->db->insert('conversation_metadata', $values + ['ticket_id' => $ticketId]);
+            // channel_id e contact_id são obrigatórios na tabela: sem eles a primeira gravação falhava
+            $this->db->insert('conversation_metadata', $values + ['ticket_id' => $ticket['id'], 'channel_id' => $ticket['channel_id'], 'contact_id' => $ticket['contact_id']]);
         }
     }
 
