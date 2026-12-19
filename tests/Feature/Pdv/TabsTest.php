@@ -99,6 +99,13 @@ class TabsTest extends TestCase
         $this->assertEquals(47, DB::table('products')->where('id', $this->soda)->value('stock_quantity'));
         $this->assertSame('closed', DB::table('pdv_tabs')->where('id', $tab['id'])->value('status'));
         $this->assertSame([], $this->tabs->kitchen($this->tenant, $this->store));
+        try {
+            $this->tabs->close($this->admin, $this->tenant, $tab['id'], ['payments' => [['method' => 'pix_manual', 'amount' => 72]]]);
+            $this->fail('fechou a mesma conta duas vezes');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('já foi fechada', $e->getMessage());
+        }
+        $this->assertSame(1, DB::table('service_orders')->where('tenant_id', $this->tenant)->count());
         $this->open(); // a mesa 5 está livre de novo
     }
 
