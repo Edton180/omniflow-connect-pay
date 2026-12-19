@@ -233,6 +233,7 @@ export const ptPT = {
     departments: 'Setores',
     restaurantTabs: 'Mesas e comandas',
     kitchen: 'Cozinha',
+    delivery: 'Entregas e levantamento',
     accountsReceivable: 'Contas a Receber',
     support: 'Central de Suporte',
     typebot: 'Typebot',

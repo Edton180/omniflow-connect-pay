@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.43.0] - 2026-12-19
+
+### Novo
+- **Delivery e retirada no balcão (PDV, rodada 6, referência Sischef).** Tela **Delivery e retirada** com as
+  colunas recebidos, em preparo e pronto/saiu; taxa de entrega e tempo previsto por bairro; entregador;
+  pagamento na entrega (com troco) ou na hora. O cliente recebe cada etapa pelo **WhatsApp que a empresa
+  escolher** (API BOB, Evolution Go, WhatsApp oficial, Z-API, Twilio ou Telegram). Guia em `docs/pdv/delivery.md`.
+
+### Alterado
+- Os avisos do PDV (comprovante e cashback) passam por um envio único que aceita qualquer canal conectado.
+
 ## [12.42.0] - 2026-12-19
 
 ### Novo

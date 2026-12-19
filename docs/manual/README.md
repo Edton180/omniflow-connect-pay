@@ -285,6 +285,8 @@ Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente
 pede pelo celular e o garçom confirma. Detalhes em [Cardápio digital](../pdv/cardapio-digital.md).
+Para entregas, a tela **Delivery e retirada** (menu Vendas) acompanha cada pedido e avisa o cliente pelo
+WhatsApp a cada etapa. Detalhes em [Delivery e retirada](../pdv/delivery.md).
 
 | Tela de venda | Finalizar venda |
 |---|---|
