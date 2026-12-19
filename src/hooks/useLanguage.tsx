@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { translations, TranslationKeys } from '@/i18n/translations';
+import { ptBR, loadTranslation, TranslationKeys } from '@/i18n/translations';
 import { languages, Language, getLanguageByCode, getDefaultLanguage } from '@/i18n/languages';
 
 interface LanguageContextType {
@@ -88,6 +88,16 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, []);
 
+  // Traduções do idioma escolhido (baixadas na hora; o português já vem no pacote)
+  const [translation, setTranslation] = useState<{ code: string; keys: TranslationKeys } | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadTranslation(language.code)
+      .then((keys) => { if (active && keys) setTranslation({ code: language.code, keys }); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [language.code]);
+
   // Update document lang on mount
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -96,15 +106,15 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [language]);
 
   const t = useCallback((key: string): string => {
-    const translation = translations[language.code];
-    if (!translation) {
-      // Fallback to pt-BR
-      return getNestedValue(translations['pt-BR'], key);
+    const keys = translation?.code === language.code ? translation.keys : null;
+    if (!keys) {
+      // Ainda baixando (ou idioma sem arquivo): português
+      return getNestedValue(ptBR, key);
     }
-    const value = getNestedValue(translation, key);
+    const value = getNestedValue(keys, key);
     // Chave ainda sem tradução neste idioma: usa o português
-    return value === key && language.code !== 'pt-BR' ? getNestedValue(translations['pt-BR'], key) : value;
-  }, [language]);
+    return value === key && language.code !== 'pt-BR' ? getNestedValue(ptBR, key) : value;
+  }, [language, translation]);
 
   const value: LanguageContextType = {
     language,

@@ -12,6 +12,12 @@ test.describe("login", () => {
     await expect(page).toHaveURL(/\/auth/);
   });
 
+  test("idioma escolhido é baixado e aplicado na tela de login", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("omniflow_language", "en"));
+    await page.goto("/auth");
+    await expect(page.getByRole("button", { name: "Sign In" }).first()).toBeVisible();
+  });
+
   test("visitante é mandado para o login", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/auth/);
