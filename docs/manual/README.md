@@ -283,6 +283,8 @@ O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Cas
 cashback e a etiqueta. Detalhes em [Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md).
 Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
+Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente
+pede pelo celular e o garçom confirma. Detalhes em [Cardápio digital](../pdv/cardapio-digital.md).
 
 | Tela de venda | Finalizar venda |
 |---|---|
