@@ -14,19 +14,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { CheckCircle2, CreditCard, Loader2, Pencil, Plus } from "lucide-react";
+import { CheckCircle2, Loader2, Pencil, Plus } from "lucide-react";
 
 export type PartnerPlan = {
   id: string; name: string; description: string | null; price: number; currency: string; billing_period: "monthly" | "yearly";
   max_users: number | null; max_tickets: number | null; is_active: boolean; clients: number;
 };
-type PlansResponse = { plans: PartnerPlan[]; gateways: string[] };
+type Payout = {
+  mode: "own_gateway" | "split"; accounts: Record<string, string>; fee_percent: number | null;
+  split_gateways: { gateway_name: string; name: string }[];
+};
+type PlansResponse = { plans: PartnerPlan[]; gateways: string[]; payout: Payout };
 type Invoice = {
   id: string; client_id: string; client_name: string | null; amount: number; currency: string; status: string;
   due_date: string | null; paid_at: string | null; description: string | null; gateway: string | null;
@@ -47,6 +50,84 @@ export function usePartnerPlans(partnerId: string | undefined) {
     queryFn: () => partnerCall<PlansResponse>({ action: "plans", tenant_id: partnerId }),
     enabled: !!partnerId,
   });
+}
+
+/** Hint of what the partner types for each gateway's split account. */
+const ACCOUNT_HINT: Record<string, string> = {
+  asaas: "walletId da sua conta Asaas (Minha conta › Integrações)",
+  stripe: "ID da sua conta conectada (acct_...)",
+  openpix: "Chave Pix da sua subconta OpenPix/Woovi",
+};
+
+function PayoutCard({ partnerId, payout, ownGateways }: { partnerId: string; payout: Payout; ownGateways: string[] }) {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState(payout.mode);
+  const [accounts, setAccounts] = useState<Record<string, string>>(payout.accounts ?? {});
+  const [saving, setSaving] = useState(false);
+  const fee = payout.fee_percent ?? 0;
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await partnerCall<{ message: string }>({ action: "save_payout", tenant_id: partnerId, mode, accounts });
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: ["partner-plans"] });
+    } catch (e) {
+      toast.error("Não deu certo", { description: (e as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-lg">Como você recebe</CardTitle>
+        <CardDescription>
+          Taxa da plataforma: {fee.toLocaleString("pt-BR")}% de cada fatura paga pelos seus clientes.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <Select value={mode} onValueChange={(v) => setMode(v as Payout["mode"])}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="split">Divisão automática: o cliente paga na plataforma e a sua parte cai na sua conta</SelectItem>
+            <SelectItem value="own_gateway">Meu gateway: o cliente paga direto para mim</SelectItem>
+          </SelectContent>
+        </Select>
+        {mode === "split" ? (
+          payout.split_gateways.length === 0 ? (
+            <p className="text-muted-foreground">A plataforma ainda não ativou um gateway com divisão automática (Asaas, Stripe ou OpenPix). Fale com o suporte.</p>
+          ) : (
+            <>
+              <p className="text-muted-foreground">
+                Informe a sua conta em pelo menos um gateway. Você recebe {(100 - fee).toLocaleString("pt-BR")}% na hora de cada pagamento.
+              </p>
+              {payout.split_gateways.map((g) => (
+                <div key={g.gateway_name} className="space-y-1">
+                  <Label>{g.name}</Label>
+                  <Input
+                    placeholder={ACCOUNT_HINT[g.gateway_name]}
+                    value={accounts[g.gateway_name] ?? ""}
+                    onChange={(e) => setAccounts({ ...accounts, [g.gateway_name]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </>
+          )
+        ) : ownGateways.length > 0 ? (
+          <p className="text-muted-foreground">Os clientes pagam pelo seu gateway: {ownGateways.join(", ")}.</p>
+        ) : (
+          <p className="text-muted-foreground">
+            Cadastre a sua conta em <Link className="underline" to="/tenant/settings?tab=payments">Configurações › Pagamentos PDV</Link>. Sem gateway, você ainda pode dar baixa manual nas faturas.
+          </p>
+        )}
+        <div className="flex justify-end">
+          <Button onClick={save} disabled={saving}>{saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Salvar</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 const EMPTY_PLAN = { id: "", name: "", description: "", price: "", billing_period: "monthly", max_users: "", max_tickets: "", is_active: true };
@@ -80,19 +161,7 @@ export function PartnerPlans({ partnerId }: { partnerId: string }) {
 
   return (
     <div className="space-y-4">
-      {data && data.gateways.length === 0 && (
-        <Alert>
-          <CreditCard className="h-4 w-4" />
-          <AlertTitle>Configure onde você recebe</AlertTitle>
-          <AlertDescription className="text-sm">
-            Os clientes pagam as faturas pelo seu gateway (Asaas, Mercado Pago, Stripe e outros). Cadastre a sua conta em{" "}
-            <Link className="underline" to="/tenant/settings?tab=payments">Configurações › Pagamentos PDV</Link>. Sem gateway, você ainda pode dar baixa manual nas faturas.
-          </AlertDescription>
-        </Alert>
-      )}
-      {data && data.gateways.length > 0 && (
-        <p className="text-sm text-muted-foreground">Os clientes pagam pelo seu gateway: {data.gateways.join(", ")}.</p>
-      )}
+      {data?.payout && <PayoutCard key={JSON.stringify(data.payout)} partnerId={partnerId} payout={data.payout} ownGateways={data.gateways} />}
       <div className="flex justify-end">
         <Button onClick={() => setForm({ ...EMPTY_PLAN })}><Plus className="h-4 w-4 mr-2" /> Novo plano</Button>
       </div>

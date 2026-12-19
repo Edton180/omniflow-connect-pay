@@ -32,6 +32,8 @@ class OpenPixDriver extends PaymentDriver
             'value' => $ctx->cents(),
             'comment' => mb_substr($ctx->description, 0, 140),
             'expiresIn' => 86400,
+            // Revenda (divisão automática): a parte do parceiro vai para a subconta dele (chave Pix), em centavos
+            ...($ctx->split ? ['splits' => [['pixKey' => $ctx->split['account'], 'value' => (int) round($ctx->split['amount'] * 100)]]] : []),
         ]));
         $ch = $r['charge'] ?? $r;
 

@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.45.0] - 2026-12-19
+
+### Novo
+- **Revenda: divisão automática do pagamento.** O parceiro escolhe, em Meus clientes › Planos e preços, como
+  recebe: **divisão automática** (o cliente paga no gateway da plataforma e o gateway manda na hora a parte do
+  parceiro para a conta dele) ou **meu gateway** (como antes). A divisão funciona com Asaas, Stripe e
+  OpenPix/Woovi. O super admin define a taxa da plataforma de cada parceiro (em %) no cadastro da empresa.
+  Guia em `docs/revenda/parceiros-e-clientes.md`. A carteira pré-paga do modo "meu gateway" vem a seguir.
+
 ## [12.44.0] - 2026-12-19
 
 ### Novo

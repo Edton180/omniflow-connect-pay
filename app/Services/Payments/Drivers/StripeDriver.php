@@ -33,7 +33,9 @@ class StripeDriver extends PaymentDriver
             'success_url' => $ctx->returnUrl,
             'cancel_url' => $ctx->returnUrl,
             'metadata' => ['invoice_id' => $ctx->invoiceId],
-            'payment_intent_data' => ['metadata' => ['invoice_id' => $ctx->invoiceId]],
+            'payment_intent_data' => ['metadata' => ['invoice_id' => $ctx->invoiceId]]
+                // Revenda (divisão automática): Stripe Connect envia a parte do parceiro à conta conectada dele
+                + ($ctx->split ? ['transfer_data' => ['destination' => $ctx->split['account'], 'amount' => (int) round($ctx->split['amount'] * 100)]] : []),
             'line_items' => [[
                 'quantity' => 1,
                 'price_data' => ['currency' => strtolower($ctx->currency), 'unit_amount' => $ctx->cents(), 'product_data' => ['name' => mb_substr($ctx->description, 0, 250)]],

@@ -53,6 +53,28 @@ Em **Meus clientes** há três abas: **Clientes**, **Planos e preços** e **Fatu
 5. **Recebi por fora:** na aba **Faturas**, o botão **Recebi** dá baixa manual (dinheiro, transferência) e
    renova o cliente. A aba também mostra o total em aberto e o recebido no mês.
 
+### Como o parceiro recebe: divisão automática ou gateway próprio
+
+No topo da aba **Planos e preços**, o cartão **Como você recebe** tem dois modos:
+
+- **Divisão automática** (o dinheiro passa pela plataforma): o cliente paga no gateway da plataforma, e o
+  próprio gateway separa na hora a parte do parceiro e manda para a conta dele. A plataforma fica com a taxa.
+  O parceiro informa a conta dele em pelo menos um destes gateways:
+  - **Asaas:** o `walletId` da conta Asaas do parceiro. A plataforma precisa ter a divisão (split) liberada
+    no Asaas (Integrações › Segurança).
+  - **Stripe:** o ID da conta conectada do parceiro (`acct_...`), no Stripe Connect da plataforma.
+  - **OpenPix/Woovi:** a chave Pix da subconta do parceiro. Só Pix, e a divisão é liberada pelo suporte da
+    OpenPix.
+
+  O cliente vê só os gateways da plataforma em que o parceiro tem conta. PagBank e Pagar.me ficaram de fora
+  por enquanto: eles pedem a conta da própria plataforma dentro de cada divisão (e o Pagar.me só para PSP).
+- **Meu gateway** (padrão): o cliente paga no gateway do próprio parceiro, como descrito acima. A taxa da
+  plataforma será descontada de uma carteira pré-paga do parceiro (etapa 3).
+
+**Taxa da plataforma:** o super admin define a porcentagem de cada parceiro em **Empresas › editar ›
+Taxa da plataforma**. Na divisão automática, o parceiro recebe `100% - taxa` de cada pagamento. Só o super
+admin muda a taxa. O parceiro escolhe o modo e as contas pelo cartão.
+
 O que os clientes pagam ao parceiro **não entra** nos relatórios de receita, faturas e transações do super
 admin. O cliente de um parceiro também não envia comprovante para a plataforma: quem confere é o parceiro.
 
@@ -74,6 +96,12 @@ admin. O cliente de um parceiro também não envia comprovante para a plataforma
 - No painel, `usePartner()` diz se o usuário administra um parceiro e em qual cliente ele entrou.
 - Etapa 2: ações `plans`, `save_plan`, `set_plan`, `invoices` e `mark_paid` na função `partner-clients`.
   Os planos do parceiro ficam em `plans.tenant_id`.
+- Divisão automática: colunas `tenants.partner_payout_mode` (`own_gateway` ou `split`),
+  `partner_split_accounts` (gateway => conta) e `partner_fee_percent` (migração `2026_01_01_000057`), só
+  graváveis pelo super admin. `PaymentManager::account()` diz onde a fatura é cobrada (dono do gateway,
+  contas da divisão e a parte do parceiro). Os drivers Asaas (`split[].walletId`), Stripe
+  (`payment_intent_data.transfer_data`) e OpenPix (`splits[].pixKey`) recebem a divisão em
+  `PaymentContext::$split`. Ações `plans` (campo `payout`) e `save_payout` na função `partner-clients`.
 - `invoices.billed_by_tenant_id` e `payments.billed_by_tenant_id` (migração `2026_01_01_000054`) dizem quem
   cobra. Um gancho preenche esse campo ao criar a fatura, com `PaymentManager::billingOwner()`.
 - `PaymentManager` usa o gateway do parceiro (`payment_gateways.tenant_id`) nas faturas dos clientes dele. O
