@@ -542,11 +542,22 @@ class PdvService
     /** Envia um texto ao cliente da venda pela conversa mais recente (ou primeiro canal ativo). {first} = primeiro nome. */
     private function sendToCustomer(array $order, string $text): bool
     {
-        if (empty($order['contact_id'])) {
+        return ! empty($order['contact_id']) && $this->notifyContact((string) $order['tenant_id'], (string) $order['contact_id'], $text);
+    }
+
+    /**
+     * Mensagem ao cliente por qualquer canal conectado (Evolution Go, API BOB, WhatsApp oficial, Z-API, Twilio, Telegram...).
+     * $channelId: canal preferido (ex.: o escolhido no delivery); se estiver inativo ou vazio, usa o da última conversa do cliente.
+     */
+    public function notifyContact(string $tenantId, string $contactId, string $text, ?string $channelId = null): bool
+    {
+        $contact = Store::system()->find('contacts', $contactId);
+        if (! $contact || ($contact['tenant_id'] ?? null) !== $tenantId) {
             return false;
         }
-        $contact = Store::system()->find('contacts', $order['contact_id']);
-        $channelId = DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
+        $order = ['tenant_id' => $tenantId, 'contact_id' => $contactId];
+        $channelId = ($channelId && DB::table('channels')->where('id', $channelId)->where('tenant_id', $tenantId)->where('status', 'active')->exists() ? $channelId : null)
+            ?: DB::table('tickets')->where('contact_id', $order['contact_id'])->whereNotNull('channel_id')->orderByDesc('updated_at')->value('channel_id')
             ?: DB::table('channels')->where('tenant_id', $order['tenant_id'])->where('status', 'active')->whereIn('type', ['evolution_go', 'whatsapp_bob', 'waba', 'whatsapp', 'zapi', 'twilio', 'telegram'])->value('id');
         $channel = $channelId ? Store::system()->find('channels', $channelId) : null;
         if (! $contact || ! $channel) {

@@ -355,6 +355,7 @@ export const ptBR = {
     allProducts: 'Todos Produtos',
     restaurantTabs: 'Mesas e comandas',
     kitchen: 'Cozinha',
+    delivery: 'Delivery e retirada',
     accountsReceivable: 'Contas a Receber',
     support: 'Central de Suporte',
     typebot: 'Typebot',

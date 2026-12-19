@@ -86,6 +86,22 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await expect(page.getByText(/^Mesa 12/)).toBeVisible();
   });
 
+  test("delivery registra o pedido pago na entrega e avança para o preparo", async ({ page }) => {
+    await open(page, "/pdv/delivery");
+    await page.getByRole("button", { name: /Novo pedido/ }).click();
+    const dialog = page.locator("[role=dialog]").first();
+    const cliente = `Cliente ${Date.now() % 100000}`;
+    await dialog.getByLabel("Cliente").fill(cliente);
+    await dialog.getByLabel("Endereço").fill("Rua das Flores, 100");
+    await dialog.getByPlaceholder("Buscar produto").fill("Vestido");
+    await dialog.getByRole("button", { name: /Vestido midi azul/ }).first().click();
+    await dialog.getByRole("button", { name: "Registrar pedido" }).click();
+    const card = page.locator("div.rounded-lg", { hasText: cliente });
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Começar preparo" }).click();
+    await expect(page.locator("div.rounded-xl", { hasText: "Em preparo" }).getByText(cliente)).toBeVisible();
+  });
+
   test("ordens de serviço e PDV abrem", async ({ page }) => {
     await open(page, "/service-orders");
     await expect(page.getByText("Venda 1002").first()).toBeVisible();

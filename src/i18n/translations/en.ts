@@ -340,6 +340,7 @@ export const en = {
     allProducts: 'All Products',
     restaurantTabs: 'Tables and tabs',
     kitchen: 'Kitchen',
+    delivery: 'Delivery and pickup',
     accountsReceivable: 'Accounts Receivable',
     support: 'Support Hub',
     typebot: 'Typebot',

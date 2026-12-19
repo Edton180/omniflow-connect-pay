@@ -87,6 +87,7 @@ const SuperAdminWhatsappBob = lazy(() => import("./pages/SuperAdminWhatsappBob")
 const SuperAdminDomains = lazy(() => import("./pages/SuperAdminDomains"));
 const ServiceOrders = lazy(() => import("./pages/ServiceOrders"));
 const RestaurantTabs = lazy(() => import("./pages/RestaurantTabs"));
+const Delivery = lazy(() => import("./pages/Delivery"));
 const Kitchen = lazy(() => import("./pages/Kitchen"));
 const AppointmentsCalendar = lazy(() => import("./pages/AppointmentsCalendar"));
 const ProductCatalog = lazy(() => import("./pages/ProductCatalog"));
@@ -237,6 +238,7 @@ const App = () => (
             <Route path="/service-orders" element={<AuthGuard requireAuth><ServiceOrders /></AuthGuard>} />
             <Route path="/pdv/mesas" element={<AuthGuard requireAuth><RestaurantTabs /></AuthGuard>} />
             <Route path="/pdv/cozinha" element={<AuthGuard requireAuth><Kitchen /></AuthGuard>} />
+            <Route path="/pdv/delivery" element={<AuthGuard requireAuth><Delivery /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
             <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
