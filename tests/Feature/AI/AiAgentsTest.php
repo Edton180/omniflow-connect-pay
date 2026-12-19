@@ -104,6 +104,7 @@ class AiAgentsTest extends TestCase
         $ticket = DB::table('tickets')->first();
         $this->assertSame($this->queue, $ticket->queue_id);
         $this->assertFalse((bool) DB::table('ticket_ai_sessions')->where('ticket_id', $ticket->id)->value('is_ai_active'));
+        $this->assertSame('waiting_agent', DB::table('conversation_metadata')->where('ticket_id', $ticket->id)->value('conversation_state'));
         $this->assertCount(2, $this->botMessages());
 
         // Depois da passagem a IA não responde mais

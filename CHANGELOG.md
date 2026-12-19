@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.46.1] - 2026-12-19
+
+### Corrigido
+- **Estado da conversa não era salvo no primeiro contato.** Quando a IA passava a conversa para um atendente, ou o
+  cliente errava a opção do menu logo na primeira mensagem, o banco recusava a gravação (faltavam canal e contato).
+  Agora grava normalmente.
+- **Menu lateral recriado a cada atualização da tela.** O menu não pisca mais nem perde a rolagem.
+- **Bibliotecas do servidor atualizadas** (guzzle 8.8.1 e symfony 7.4.27): 4 alertas de segurança de 16/12 resolvidos.
+- **Testes não acessam mais a internet:** qualquer chamada externa sem simulação falha na hora.
+
 ## [12.46.0] - 2026-12-19
 
 ### Novo

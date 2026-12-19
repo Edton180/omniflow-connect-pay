@@ -251,6 +251,6 @@ class AiAgents
         $db = Store::system();
         $meta = $db->first('conversation_metadata', ['ticket_id' => $ticket['id']], ['created_at' => 'desc']);
         $values = ['conversation_state' => 'waiting_agent', 'routed_to' => 'ai_handoff'];
-        $meta ? $db->update('conversation_metadata', $meta['id'], $values) : $db->insert('conversation_metadata', $values + ['ticket_id' => $ticket['id']]);
+        $meta ? $db->update('conversation_metadata', $meta['id'], $values) : $db->insert('conversation_metadata', $values + ['ticket_id' => $ticket['id'], 'channel_id' => $ticket['channel_id'], 'contact_id' => $ticket['contact_id']]);
     }
 }
