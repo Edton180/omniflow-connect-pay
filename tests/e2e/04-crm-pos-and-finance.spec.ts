@@ -72,6 +72,20 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     expect((fila.json.items as any[]).some((i) => i.number === numero)).toBe(false);
   });
 
+  test("cardápio digital liga, mostra o QR da mesa e abre para o cliente", async ({ page }) => {
+    await open(page, "/pdv/mesas");
+    await page.getByRole("button", { name: /Cardápio QR/ }).click();
+    const dialog = page.locator("[role=dialog]").first();
+    const r = await api(page, "/functions/pdv", { action: "menu_settings_save", menu_enabled: true });
+    expect(r.status).toBe(200);
+    const token = r.json.menu.menu_token as string;
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Cardápio QR/ }).click();
+    await expect(dialog.getByText("Mesa 1", { exact: true })).toBeVisible();
+    await page.goto(`/cardapio/${token}?mesa=12`);
+    await expect(page.getByText(/^Mesa 12/)).toBeVisible();
+  });
+
   test("ordens de serviço e PDV abrem", async ({ page }) => {
     await open(page, "/service-orders");
     await expect(page.getByText("Venda 1002").first()).toBeVisible();

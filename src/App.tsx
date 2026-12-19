@@ -77,6 +77,7 @@ const Tasks = lazy(() => import("./pages/Tasks"));
 const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
+const PublicMenu = lazy(() => import("./pages/PublicMenu"));
 import { TaskReminders } from "@/hooks/useTaskReminders";
 import { CallsProvider } from "@/components/calls/CallsProvider";
 import { Softphone } from "@/components/calls/Softphone";
@@ -241,6 +242,7 @@ const App = () => (
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
+            <Route path="/cardapio/:token" element={<PublicMenu />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />

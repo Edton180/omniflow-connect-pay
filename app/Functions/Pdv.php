@@ -10,6 +10,7 @@ use App\Data\Viewer;
 use App\Services\Pdv\BatchService;
 use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\LoyaltyService;
+use App\Services\Pdv\MenuService;
 use App\Services\Pdv\PdvService;
 use App\Services\Pdv\ProductStructureService;
 use App\Services\Pdv\PurchaseOrderService;
@@ -26,6 +27,7 @@ use InvalidArgumentException;
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance, customer_status,
  * settings, settings_save (cashback), send_receipt, sales_report,
  * tabs, tab_get, tab_open, tab_update, tab_add_items, tab_item_status, tab_transfer, tab_close, tab_cancel, kitchen (mesas e comandas),
+ * menu_settings, menu_settings_save, menu_requests, menu_accept, menu_reject (cardápio digital por QR Code),
  * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report,
  * purchase_orders, purchase_order_get, purchase_order_save, purchase_order_send, purchase_order_cancel,
  * purchase_order_receive, purchase_orders_from_restock, product_batches, kit_get, kit_save, variations,
@@ -37,7 +39,7 @@ class Pdv extends ServerFunction
 {
     public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
-        private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs) {}
+        private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -64,6 +66,11 @@ class Pdv extends ServerFunction
                 'tab_close' => ['sale' => $this->tabs->close($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), $in)],
                 'tab_cancel' => ['tab' => $this->tabs->cancel($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'kitchen' => ['items' => $this->tabs->kitchen($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
+                'menu_settings' => ['menu' => $this->menu->settings($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'menu_settings_save' => ['menu' => $this->menu->save($this->admin($viewer, $in), ! empty($in['menu_enabled']), ! empty($in['renew']))],
+                'menu_requests' => ['requests' => $this->menu->pending($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
+                'menu_accept' => ['tab' => $this->menu->accept($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'menu_reject' => ['done' => $this->menu->reject($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
                 'send_receipt' => ['sent' => $this->pdv->sendReceipt($this->order($viewer, $in))],
                 'sales_report' => ['report' => $this->reports->sales($this->reportTenant($viewer, $in), (string) ($in['from'] ?? ''), (string) ($in['to'] ?? ''), $in['store_id'] ?? null)],
                 'customer_status' => ['status' => $this->pdv->customerStatus($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],

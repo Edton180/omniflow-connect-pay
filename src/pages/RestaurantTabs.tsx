@@ -20,7 +20,9 @@ import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { db } from "@/lib/db";
 import { promoLabel } from "@/lib/priceRules";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
-import { ArrowLeftRight, ChefHat, Clock, Loader2, Plus, Printer, Search, Trash2, Users, UtensilsCrossed, X } from "lucide-react";
+import { MenuQrDialog, MenuRequestsPanel } from "@/components/serviceOrders/MenuRequests";
+import { useAuth } from "@/hooks/useAuth";
+import { ArrowLeftRight, ChefHat, Clock, Loader2, Plus, Printer, QrCode, Search, Trash2, Users, UtensilsCrossed, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const brl = (v: number) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -49,8 +51,10 @@ const METHODS = [
 export default function RestaurantTabs() {
   const { toast } = useToast();
   const { tenantId } = useTenantAccess();
+  const { hasRole } = useAuth();
   const queryClient = useQueryClient();
   const [storeId, setStoreId] = useState("");
+  const [qrOpen, setQrOpen] = useState(false);
   const [openNew, setOpenNew] = useState(false);
   const [newTab, setNewTab] = useState({ kind: "table", number: "", people: 1 });
   const [current, setCurrent] = useState<any>(null);
@@ -195,10 +199,13 @@ export default function RestaurantTabs() {
                 <SelectContent>{stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
             )}
+            <Button variant="outline" onClick={() => setQrOpen(true)}><QrCode className="mr-1 h-4 w-4" /> Cardápio QR</Button>
             <Button variant="outline" asChild><Link to="/pdv/cozinha"><ChefHat className="mr-1 h-4 w-4" /> Cozinha</Link></Button>
             <Button onClick={() => { setNewTab({ kind: "table", number: "", people: 1 }); setOpenNew(true); }}><Plus className="mr-1 h-4 w-4" /> Abrir mesa ou comanda</Button>
           </div>
         </div>
+
+        {tenantId && <MenuRequestsPanel tenantId={tenantId} storeId={storeId} onAccepted={(tab) => { setCurrent(tab); setClosing(false); }} />}
 
         {isLoading ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : tabs.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">Nenhuma mesa aberta. Clique em "Abrir mesa ou comanda".</p>
@@ -209,6 +216,9 @@ export default function RestaurantTabs() {
           </>
         )}
       </div>
+
+      {tenantId && <MenuQrDialog open={qrOpen} onOpenChange={setQrOpen} tenantId={tenantId} storeId={storeId}
+        storeName={stores.find((x: any) => x.id === storeId)?.name} isAdmin={hasRole("tenant_admin") || hasRole("super_admin")} />}
 
       {/* Abrir mesa */}
       <Dialog open={openNew} onOpenChange={setOpenNew}>

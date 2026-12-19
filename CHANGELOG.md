@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.42.0] - 2026-12-19
+
+### Novo
+- **Cardápio digital por QR Code (PDV, rodada 6, referência Sischef).** Em **Mesas**, o botão **Cardápio QR**
+  liga o cardápio e imprime o QR Code de cada mesa. O cliente abre o cardápio no celular (sem login), escolhe
+  os itens com observação e manda o pedido; o pedido aparece nas Mesas e só entra na conta e na cozinha depois
+  que o garçom confirma. Produto ganhou **Mostrar no cardápio digital**. Guia em `docs/pdv/cardapio-digital.md`.
+
 ## [12.40.1] - 2026-12-19
 
 ### Corrigido

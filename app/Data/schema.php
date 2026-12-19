@@ -1878,6 +1878,7 @@ return [
             'take_qty' => 'int',
             'pay_qty' => 'int',
             'kitchen' => 'bool',
+            'show_in_menu' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
