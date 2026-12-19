@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
@@ -32,7 +32,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState<any[]>([]);
-  const [permissions, setPermissions] = useState<Record<string, Record<string, boolean>>>({});
+  const [permissions, setPermissions] = useState<Record<string, Record<string, any>>>({});
 
   useEffect(() => {
     if (open && tenantId) fetchData();
@@ -46,7 +46,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
       setUsers(profiles || []);
 
       const { data: perms } = await db.from("pdv_permissions").select("*").eq("tenant_id", tenantId);
-      const permMap: Record<string, Record<string, boolean>> = {};
+      const permMap: Record<string, Record<string, any>> = {};
       for (const p of perms || []) {
         permMap[p.user_id] = {
           can_create_sale: p.can_create_sale,
@@ -56,6 +56,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_change_payment: p.can_change_payment,
           can_change_price: p.can_change_price,
           can_card_without_tef: p.can_card_without_tef,
+          max_discount_percent: p.max_discount_percent,
         };
       }
       setPermissions(permMap);
@@ -89,6 +90,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
           can_change_payment: userPerms.can_change_payment ?? false,
           can_change_price: userPerms.can_change_price ?? false,
           can_card_without_tef: userPerms.can_card_without_tef ?? false,
+          max_discount_percent: userPerms.max_discount_percent === "" || userPerms.max_discount_percent == null ? null : Number(userPerms.max_discount_percent),
         }, { onConflict: "user_id,tenant_id" });
       }
       toast({ title: "Permissões salvas", description: "Permissões do PDV atualizadas com sucesso." });
@@ -105,7 +107,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
       <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("serviceOrders.pdvPermissions") || "Permissões do PDV"}</DialogTitle>
-          <DialogDescription>Configure as permissões de cada operador no PDV</DialogDescription>
+          <DialogDescription>Configure as permissões de cada operador no PDV. O desconto máximo vale para quem pode dar desconto; acima dele, só o gerente.</DialogDescription>
         </DialogHeader>
 
         {loading ? (
@@ -121,6 +123,7 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
                   {PDV_PERMISSIONS.map((p) => (
                     <th key={p.id} className="text-center py-2 px-2 font-medium text-xs">{p.label}</th>
                   ))}
+                  <th className="text-center py-2 px-2 font-medium text-xs" title="Quanto o operador pode dar de desconto, em % da venda. Vazio = sem limite. Promoções do produto não contam.">Desconto máx. (%)</th>
                 </tr>
               </thead>
               <tbody>
@@ -135,6 +138,11 @@ export function PDVPermissionsDialog({ open, onOpenChange, tenantId }: PDVPermis
                         />
                       </td>
                     ))}
+                    <td className="py-2 px-2">
+                      <Input type="number" min="0" max="100" step="0.5" className="h-8 w-20 mx-auto text-center" placeholder="sem limite"
+                        value={permissions[user.id]?.max_discount_percent ?? ""}
+                        onChange={(e) => setPermissions((prev) => ({ ...prev, [user.id]: { ...prev[user.id], max_discount_percent: e.target.value } }))} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
