@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
  *   atacarejo (wholesale_price a partir de wholesale_min_qty) e leve X pague Y (take_qty/pay_qty);
  * - limite de crédito do cliente para carnê, boleto e crédito da loja (contacts.credit_limit);
  * - limite de desconto por operador, em % da venda (pdv_permissions.max_discount_percent);
+ * - comissão do vendedor, em % das vendas (pdv_permissions.commission_percent);
  * - cashback da empresa (pdv_settings), creditado como crédito da loja (customer_credits, kind = cashback).
  */
 return new class extends Migration
@@ -30,7 +31,10 @@ return new class extends Migration
             $t->unsignedInteger('pay_qty')->nullable();
         });
         Schema::table('contacts', fn (Blueprint $t) => $t->decimal('credit_limit', 12, 2)->nullable());
-        Schema::table('pdv_permissions', fn (Blueprint $t) => $t->decimal('max_discount_percent', 5, 2)->nullable());
+        Schema::table('pdv_permissions', function (Blueprint $t) {
+            $t->decimal('max_discount_percent', 5, 2)->nullable();
+            $t->decimal('commission_percent', 5, 2)->nullable();
+        });
         Schema::table('customer_credits', fn (Blueprint $t) => $t->string('kind', 20)->nullable());
         Schema::create('pdv_settings', function (Blueprint $table) {
             $table->uuid('id')->primary();
@@ -48,7 +52,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('pdv_settings');
         Schema::table('customer_credits', fn (Blueprint $t) => $t->dropColumn('kind'));
-        Schema::table('pdv_permissions', fn (Blueprint $t) => $t->dropColumn('max_discount_percent'));
+        Schema::table('pdv_permissions', fn (Blueprint $t) => $t->dropColumn(['max_discount_percent', 'commission_percent']));
         Schema::table('contacts', fn (Blueprint $t) => $t->dropColumn('credit_limit'));
         Schema::table('products', fn (Blueprint $t) => $t->dropColumn(['promo_price', 'promo_start', 'promo_end', 'wholesale_price', 'wholesale_min_qty', 'take_qty', 'pay_qty']));
     }

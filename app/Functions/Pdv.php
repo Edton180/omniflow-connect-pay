@@ -14,6 +14,7 @@ use App\Services\Pdv\PdvService;
 use App\Services\Pdv\ProductStructureService;
 use App\Services\Pdv\PurchaseOrderService;
 use App\Services\Pdv\ReservationService;
+use App\Services\Pdv\SalesReportService;
 use App\Services\Pdv\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ use InvalidArgumentException;
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
  * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance, customer_status,
- * settings, settings_save (cashback),
+ * settings, settings_save (cashback), send_receipt, sales_report,
  * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report,
  * purchase_orders, purchase_order_get, purchase_order_save, purchase_order_send, purchase_order_cancel,
  * purchase_order_receive, purchase_orders_from_restock, product_batches, kit_get, kit_save, variations,
@@ -34,7 +35,7 @@ class Pdv extends ServerFunction
 {
     public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
-        private readonly LoyaltyService $loyalty) {}
+        private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -51,6 +52,8 @@ class Pdv extends ServerFunction
                 'get_sale' => ['sale' => $this->pdv->sale($this->order($viewer, $in))],
                 'return_sale' => $this->pdv->returnSale($viewer, $this->order($viewer, $in), (array) ($in['items'] ?? []), (string) ($in['refund'] ?? ''), $in['reason'] ?? null, $in['register_id'] ?? null),
                 'credit_balance' => ['balance' => $this->pdv->creditBalance($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
+                'send_receipt' => ['sent' => $this->pdv->sendReceipt($this->order($viewer, $in))],
+                'sales_report' => ['report' => $this->reports->sales($this->reportTenant($viewer, $in), (string) ($in['from'] ?? ''), (string) ($in['to'] ?? ''), $in['store_id'] ?? null)],
                 'customer_status' => ['status' => $this->pdv->customerStatus($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'settings' => ['settings' => $this->loyalty->settings($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'settings_save' => ['settings' => $this->loyalty->save($this->admin($viewer, $in), $in)],
@@ -125,6 +128,16 @@ class Pdv extends ServerFunction
         $tenantId = $tenantId ?: $viewer->primaryTenantId();
         if (! $tenantId || ! $viewer->canAccessTenant($tenantId)) {
             $this->fail('Empresa não encontrada.', 403);
+        }
+
+        return $tenantId;
+    }
+
+    private function reportTenant(Viewer $viewer, array $in): string
+    {
+        $tenantId = $this->tenant($viewer, $in['tenant_id'] ?? null);
+        if (! $this->pdv->permissions($viewer, $tenantId)['can_view_reports']) {
+            $this->fail('Você não tem permissão para ver relatórios.', 403);
         }
 
         return $tenantId;

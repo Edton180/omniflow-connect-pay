@@ -2168,6 +2168,7 @@ return [
             'can_change_price' => 'bool',
             'can_card_without_tef' => 'bool',
             'max_discount_percent' => 'float',
+            'commission_percent' => 'float',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],

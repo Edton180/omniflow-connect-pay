@@ -179,4 +179,28 @@ class PromotionsLoyaltyTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         app(LoyaltyService::class)->save($this->tenant, ['cashback_percent' => 80]);
     }
+
+    public function test_relatorio_de_vendas_com_comissao_e_curva_abc(): void
+    {
+        $seller = $this->person(['can_create_sale' => true, 'commission_percent' => 2]);
+        $other = Schema::newId();
+        DB::table('products')->insert(['id' => $other, 'tenant_id' => $this->tenant, 'name' => 'Bala', 'unit_price' => 1, 'cost_price' => 0.5, 'stock_quantity' => 100, 'is_active' => true]);
+        $this->sale(10, 10, 0, null, ['assigned_to' => $seller->id]);
+        $this->pdv->saveSale($this->admin, ['tenant_id' => $this->tenant, 'store_id' => $this->store,
+            'items' => [['product_id' => $other, 'quantity' => 5, 'unit_price' => 1]], 'payments' => [['method' => 'cash', 'amount' => 5]]]);
+
+        $r = app(\App\Services\Pdv\SalesReportService::class)->sales($this->tenant, now()->toDateString(), now()->toDateString());
+        $this->assertSame(2, $r['count']);
+        $this->assertSame(105.0, $r['net']);
+        $this->assertSame(['Operador', 100.0, 2.0], [$r['by_seller'][0]['name'], $r['by_seller'][0]['total'], $r['by_seller'][0]['commission']]);
+        $this->assertSame(['Refrigerante', 'A'], [$r['products'][0]['name'], $r['products'][0]['class']]);
+        $this->assertSame(['C', 2.5], [$r['products'][1]['class'], $r['products'][1]['profit']]);
+    }
+
+    public function test_comprovante_pelo_whatsapp_precisa_de_cliente(): void
+    {
+        $sale = $this->sale(1, 10);
+        $this->expectException(InvalidArgumentException::class);
+        $this->pdv->sendReceipt($sale['id']);
+    }
 }

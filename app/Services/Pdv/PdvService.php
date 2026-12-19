@@ -480,6 +480,56 @@ class PdvService
         return $this->sendToCustomer($order, $text);
     }
 
+    private const METHOD_TEXT = [
+        'pix_gateway' => 'Pix', 'pix_manual' => 'Pix', 'credit_card' => 'Cartão de crédito', 'debit_card' => 'Cartão de débito', 'cash' => 'Dinheiro',
+        'carne' => 'Carnê', 'boleto' => 'Boleto', 'transfer' => 'Transferência', 'credit_installments' => 'Crédito parcelado',
+        'internal_credit' => 'Crédito interno', 'store_credit' => 'Crédito na loja',
+    ];
+
+    /** Comprovante da venda (não fiscal) enviado ao cliente pelo WhatsApp da empresa, com o link da nota quando houver. */
+    public function sendReceipt(string $id): bool
+    {
+        $sale = $this->sale($id);
+        if (empty($sale['contact_id'])) {
+            throw new InvalidArgumentException('Escolha o cliente da venda para enviar o comprovante.');
+        }
+        $brl = fn ($v) => 'R$ '.number_format((float) $v, 2, ',', '.');
+        $company = (string) DB::table('tenants')->where('id', $sale['tenant_id'])->value('name');
+        $lines = ['Olá, {first}! Segue o comprovante da sua compra'.($company ? " na {$company}" : '').'.', '', '*Venda nº '.$sale['order_number'].'*'];
+        foreach ($sale['items'] as $i) {
+            $qty = rtrim(rtrim(number_format((float) $i['quantity'], 3, ',', ''), '0'), ',');
+            $lines[] = "{$qty} x {$i['description']}: ".$brl($i['total']);
+        }
+        if ((float) $sale['discount_value'] > 0) {
+            $lines[] = 'Desconto: '.$brl($sale['discount_value']);
+        }
+        $lines[] = '*Total: '.$brl($sale['total_value']).'*';
+        foreach ($sale['payment_details'] as $p) {
+            $lines[] = (self::METHOD_TEXT[$p['method'] ?? ''] ?? 'Pagamento').(($p['installments'] ?? 1) > 1 ? " ({$p['installments']}x)" : '').': '.$brl($p['amount'] ?? 0)
+                .(! empty($p['change']) ? ' (troco '.$brl($p['change']).')' : '');
+        }
+        foreach ($sale['receivables'] as $r) {
+            $lines[] = "Parcela {$r['installment_number']}/{$r['total_installments']}: ".$brl($r['amount']).' vence em '.Carbon::parse($r['due_date'])->format('d/m/Y');
+        }
+        $fiscalUrl = ($sale['fiscal_data']['status'] ?? '') === 'autorizado' ? ($sale['fiscal_data']['danfe_url'] ?? $sale['fiscal_data']['qrcode_url'] ?? null) : null;
+        if ($fiscalUrl) {
+            $lines[] = '';
+            $lines[] = 'Nota fiscal: '.$fiscalUrl;
+        }
+        $credit = $this->creditBalance((string) $sale['tenant_id'], (string) $sale['contact_id']);
+        if ($credit > 0) {
+            $lines[] = '';
+            $lines[] = 'Seu crédito na loja: '.$brl($credit);
+        }
+        $lines[] = '';
+        $lines[] = 'Obrigado pela preferência!';
+        if (! $this->sendToCustomer($sale, implode("\n", $lines))) {
+            throw new InvalidArgumentException('Não foi possível enviar: o cliente precisa de telefone e a empresa de um canal de WhatsApp ativo.');
+        }
+
+        return true;
+    }
+
     /** Avisa o cliente do cashback ganho e do saldo de crédito na loja. */
     public function notifyCashback(array $order, float $amount): bool
     {
