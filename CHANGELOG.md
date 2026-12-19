@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.46.0] - 2026-12-19
+
+### Novo
+- **Revenda, etapa 3: carteira pré-paga do parceiro.** Nova aba **Carteira** em Meus clientes. No modo "meu
+  gateway", a taxa da plataforma de cada fatura paga pelos clientes sai do saldo. O parceiro recarrega com Pix,
+  boleto ou cartão no gateway da plataforma e vê o extrato. Saldo baixo mostra aviso. Saldo zerado impede criar
+  clientes novos e, depois de 7 dias, suspende os clientes do parceiro, que voltam sozinhos com a recarga. O super
+  admin faz ajustes manuais com motivo. Guia em `docs/revenda/parceiros-e-clientes.md`.
+
 ## [12.45.0] - 2026-12-19
 
 ### Novo

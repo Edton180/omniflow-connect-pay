@@ -11,6 +11,7 @@ use App\Data\Schema;
 use App\Data\Store;
 use App\Data\Viewer;
 use App\Support\Accounts;
+use App\Services\Payments\PartnerWallet;
 use App\Services\Payments\PaymentManager;
 use App\Support\Audit;
 use App\Support\Billing;
@@ -31,6 +32,9 @@ use Illuminate\Validation\ValidationException;
  *                  {action: invoices,    tenant_id, client_id?}     faturas dos clientes
  *                  {action: mark_paid,   tenant_id, invoice_id}     recebido por fora do gateway
  *                  {action: save_payout, tenant_id, mode: own_gateway|split, accounts?: {gateway: conta}}
+ *                  {action: wallet,      tenant_id}                 saldo e extrato da carteira pré-paga
+ *                  {action: wallet_topup, tenant_id, amount}        fatura de recarga (gateway da plataforma)
+ *                  {action: wallet_adjust, tenant_id, amount, reason}  ajuste do super admin
  * tenant_id é a empresa parceira. Só o administrador dela (ou o super admin) usa.
  */
 class PartnerClientsFunction extends ServerFunction
@@ -57,6 +61,9 @@ class PartnerClientsFunction extends ServerFunction
             'invoices' => $this->invoices($partner, $request),
             'mark_paid' => $this->markPaid($partner, $request, $viewer),
             'save_payout' => $this->savePayout($partner, $request, $viewer),
+            'wallet' => $this->wallet($partner),
+            'wallet_topup' => $this->walletTopup($partner, $request, $viewer),
+            'wallet_adjust' => $this->walletAdjust($partner, $request, $viewer),
             default => $this->fail('Ação inválida.'),
         };
     }
@@ -98,6 +105,9 @@ class PartnerClientsFunction extends ServerFunction
             'trial_days' => ['nullable', 'integer', 'min:0', 'max:90'],
         ]);
         $plan = ! empty($data['plan_id']) ? $this->plan($partner, $data['plan_id']) : null;
+        if (PartnerWallet::empty($partner)) {
+            $this->fail('Sua carteira de revenda está sem saldo. Recarregue em Meus clientes › Carteira para criar clientes novos.');
+        }
         if ($partner->partner_max_clients !== null && DB::table('tenants')->where('parent_tenant_id', $partner->id)->count() >= (int) $partner->partner_max_clients) {
             $this->fail("Você chegou ao limite de {$partner->partner_max_clients} clientes. Fale com o administrador do sistema para aumentar.");
         }
@@ -154,6 +164,9 @@ class PartnerClientsFunction extends ServerFunction
     {
         $client = $this->client($partner, $request);
         $active = filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN);
+        if ($active && $client->wallet_suspended_status !== null) {
+            $this->fail('Este cliente foi suspenso porque a sua carteira está sem saldo. Ele volta sozinho quando você recarregar.');
+        }
         // "suspended" usa o mesmo bloqueio da cobrança (SubscriptionGate): a empresa do cliente para até reativar
         Store::system()->update('tenants', $client->id, ['is_active' => $active, 'subscription_status' => $active ? 'active' : 'suspended']);
         Audit::log($active ? 'partner.client_activated' : 'partner.client_suspended', ['client' => $client->name], 'tenants', $client->id, $partner->id, $viewer->id);
@@ -379,5 +392,58 @@ class PartnerClientsFunction extends ServerFunction
         Audit::log('partner.payout_saved', ['mode' => $mode, 'gateways' => array_keys($accounts)], 'tenants', $partner->id, $partner->id, $viewer->id);
 
         return ['success' => true, 'message' => $mode === 'split' ? 'Pronto: os clientes pagam no gateway da plataforma e a sua parte cai na sua conta na hora.' : 'Pronto: os clientes pagam no seu próprio gateway.'];
+    }
+
+    private function wallet(object $partner): array
+    {
+        $entries = DB::table('partner_wallet_entries')->where('tenant_id', $partner->id)->orderByDesc('created_at')->limit(100)
+            ->get(['id', 'kind', 'amount', 'balance_after', 'description', 'created_at'])
+            ->map(fn ($e) => ['amount' => (float) $e->amount, 'balance_after' => (float) $e->balance_after] + (array) $e)->all();
+        $balance = (float) $partner->partner_wallet_balance;
+        $graceEnds = $partner->partner_wallet_empty_since ? \Illuminate\Support\Carbon::parse($partner->partner_wallet_empty_since)->addDays(PartnerWallet::GRACE_DAYS)->toIso8601String() : null;
+        $pending = DB::table('invoices')->where('tenant_id', $partner->id)->whereIn('status', ['pending', 'overdue'])
+            ->where('metadata', 'like', '%'.PartnerWallet::TOPUP.'%')->orderByDesc('created_at')->first(['id', 'amount']);
+
+        return [
+            'applies' => PartnerWallet::applies($partner),
+            'balance' => $balance,
+            'fee_percent' => (float) ($partner->partner_fee_percent ?? 0),
+            'low' => PartnerWallet::applies($partner) && $balance < PartnerWallet::LOW_BALANCE,
+            'empty' => PartnerWallet::empty($partner),
+            'grace_ends_at' => PartnerWallet::empty($partner) ? $graceEnds : null,
+            'suspended_clients' => DB::table('tenants')->where('parent_tenant_id', $partner->id)->whereNotNull('wallet_suspended_status')->count(),
+            'min_topup' => PartnerWallet::MIN_TOPUP,
+            'pending_topup' => $pending ? ['id' => $pending->id, 'amount' => (float) $pending->amount] : null,
+            'entries' => $entries,
+        ];
+    }
+
+    private function walletTopup(object $partner, Request $request, Viewer $viewer): array
+    {
+        $amount = round((float) $request->input('amount', 0), 2);
+        if ($amount < PartnerWallet::MIN_TOPUP || $amount > 100000) {
+            $this->fail('Informe um valor de recarga entre R$ '.number_format(PartnerWallet::MIN_TOPUP, 2, ',', '.').' e R$ 100.000,00.');
+        }
+        // Uma recarga em aberto por vez: a antiga é trocada pela nova
+        DB::table('invoices')->where('tenant_id', $partner->id)->whereIn('status', ['pending', 'overdue'])
+            ->where('metadata', 'like', '%'.PartnerWallet::TOPUP.'%')->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $invoice = PartnerWallet::topupInvoice($partner->id, $amount);
+        Audit::log('partner.wallet_topup_requested', ['amount' => $amount], 'invoices', $invoice['id'], $partner->id, $viewer->id);
+
+        return ['invoice_id' => $invoice['id']];
+    }
+
+    private function walletAdjust(object $partner, Request $request, Viewer $viewer): array
+    {
+        if (! $viewer->isSuperAdmin) {
+            $this->fail('Só o administrador do sistema ajusta o saldo.', 403);
+        }
+        $amount = round((float) $request->input('amount', 0), 2);
+        $reason = trim((string) $request->input('reason', ''));
+        if ($amount == 0 || abs($amount) > 100000 || $reason === '') {
+            $this->fail('Informe o valor (positivo para crédito, negativo para débito) e o motivo.');
+        }
+
+        return ['balance' => PartnerWallet::adjust($partner->id, $amount, $reason, $viewer->id)];
     }
 }

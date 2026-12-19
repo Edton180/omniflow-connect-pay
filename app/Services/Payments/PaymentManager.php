@@ -373,7 +373,10 @@ class PaymentManager
                 DB::table('checkout_sessions')->where('invoice_id', $invoiceId)->where('external_id', $externalId)
                     ->update(['status' => 'completed', 'updated_at' => $now]);
             }
-            $this->renew($inv);
+            // Recarga da carteira do parceiro não renova a assinatura; fatura de cliente debita a taxa
+            if (! PartnerWallet::onInvoicePaid($inv)) {
+                $this->renew($inv);
+            }
 
             return true;
         });

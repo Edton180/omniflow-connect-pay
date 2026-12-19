@@ -7,6 +7,7 @@
 namespace App\Support;
 
 use App\Data\Store;
+use App\Services\Payments\PartnerWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -77,6 +78,8 @@ class Billing
     {
         return DB::table('invoices')->where('tenant_id', $tenantId)
             ->whereIn('status', ['pending', 'overdue', 'pending_verification'])
+            // A recarga da carteira do parceiro não é fatura da assinatura
+            ->where(fn ($q) => $q->whereNull('metadata')->orWhere('metadata', 'not like', '%'.PartnerWallet::TOPUP.'%'))
             ->orderBy('due_date')->first();
     }
 
@@ -150,6 +153,8 @@ class Billing
                 $out['expired']++;
             }
         }
+
+        $out['wallet_suspended'] = PartnerWallet::enforce();
 
         return $out;
     }

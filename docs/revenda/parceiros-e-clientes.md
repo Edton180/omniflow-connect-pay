@@ -69,11 +69,28 @@ No topo da aba **Planos e preços**, o cartão **Como você recebe** tem dois mo
   O cliente vê só os gateways da plataforma em que o parceiro tem conta. PagBank e Pagar.me ficaram de fora
   por enquanto: eles pedem a conta da própria plataforma dentro de cada divisão (e o Pagar.me só para PSP).
 - **Meu gateway** (padrão): o cliente paga no gateway do próprio parceiro, como descrito acima. A taxa da
-  plataforma será descontada de uma carteira pré-paga do parceiro (etapa 3).
+  plataforma sai da carteira pré-paga do parceiro (veja abaixo).
 
 **Taxa da plataforma:** o super admin define a porcentagem de cada parceiro em **Empresas › editar ›
 Taxa da plataforma**. Na divisão automática, o parceiro recebe `100% - taxa` de cada pagamento. Só o super
 admin muda a taxa. O parceiro escolhe o modo e as contas pelo cartão.
+
+### Carteira pré-paga (modo "meu gateway")
+
+Aba **Carteira** em Meus clientes:
+
+- **Recarregar:** o parceiro informa o valor (mínimo R$ 10,00) e paga com Pix, boleto ou cartão no gateway da
+  plataforma. O saldo entra quando o pagamento é confirmado. Uma recarga nova substitui a que estava em aberto.
+- **Taxa:** a cada fatura de cliente paga (pelo gateway do parceiro ou pelo botão **Recebi**), sai do saldo a taxa
+  da plataforma (% definida pelo super admin). Cada fatura desconta uma vez só.
+- **Extrato:** recargas, taxas e ajustes, com o saldo depois de cada lançamento.
+- **Saldo baixo** (menos de R$ 50,00): aparece um aviso na aba.
+- **Saldo zerado:** o parceiro não cria clientes novos. Depois de 7 dias sem recarregar, os clientes dele são
+  suspensos e veem "Acesso suspenso pelo seu fornecedor". Com a recarga, eles voltam sozinhos à situação de antes.
+- **Ajuste manual:** o super admin vê na mesma aba um campo para creditar ou debitar, com o motivo (fica no extrato
+  e nos Logs de auditoria como `partner.wallet_adjusted`).
+
+A carteira não é usada na divisão automática (a taxa já sai em cada pagamento) nem quando o parceiro não tem taxa.
 
 O que os clientes pagam ao parceiro **não entra** nos relatórios de receita, faturas e transações do super
 admin. O cliente de um parceiro também não envia comprovante para a plataforma: quem confere é o parceiro.
@@ -102,6 +119,12 @@ admin. O cliente de um parceiro também não envia comprovante para a plataforma
   contas da divisão e a parte do parceiro). Os drivers Asaas (`split[].walletId`), Stripe
   (`payment_intent_data.transfer_data`) e OpenPix (`splits[].pixKey`) recebem a divisão em
   `PaymentContext::$split`. Ações `plans` (campo `payout`) e `save_payout` na função `partner-clients`.
+- Carteira: `App\Services\Payments\PartnerWallet`, tabela `partner_wallet_entries` e colunas
+  `tenants.partner_wallet_balance`, `partner_wallet_empty_since` e `wallet_suspended_status` (migração
+  `2026_01_01_000061`). A recarga é uma fatura do parceiro com `metadata.kind = wallet_topup`;
+  `PaymentManager::markPaid()` chama `PartnerWallet::onInvoicePaid()`, que credita a recarga (sem renovar a
+  assinatura) ou debita a taxa. `Billing::run()` (de hora em hora) chama `PartnerWallet::enforce()`. Ações
+  `wallet`, `wallet_topup` e `wallet_adjust` (só super admin) na função `partner-clients`.
 - `invoices.billed_by_tenant_id` e `payments.billed_by_tenant_id` (migração `2026_01_01_000054`) dizem quem
   cobra. Um gancho preenche esse campo ao criar a fatura, com `PaymentManager::billingOwner()`.
 - `PaymentManager` usa o gateway do parceiro (`payment_gateways.tenant_id`) nas faturas dos clientes dele. O

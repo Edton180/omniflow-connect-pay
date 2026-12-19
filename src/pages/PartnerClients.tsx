@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PartnerInvoices, PartnerPlans, money, period, usePartnerPlans } from "@/components/partner/PartnerBilling";
+import { PartnerWalletTab } from "@/components/partner/PartnerWallet";
 import { toast } from "sonner";
 import { Building2, Info, Loader2, LogIn, Package, Palette, Pause, Play, Plus } from "lucide-react";
 
@@ -144,7 +145,9 @@ export default function PartnerClients() {
             <TabsTrigger value="clients">Clientes</TabsTrigger>
             <TabsTrigger value="plans">Planos e preços</TabsTrigger>
             <TabsTrigger value="invoices">Faturas</TabsTrigger>
+            <TabsTrigger value="wallet">Carteira</TabsTrigger>
           </TabsList>
+          <TabsContent value="wallet" className="mt-4"><PartnerWalletTab partnerId={partner.id} /></TabsContent>
           <TabsContent value="plans" className="mt-4"><PartnerPlans partnerId={partner.id} /></TabsContent>
           <TabsContent value="invoices" className="mt-4"><PartnerInvoices partnerId={partner.id} /></TabsContent>
           <TabsContent value="clients" className="mt-4 space-y-6">

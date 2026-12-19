@@ -38,8 +38,10 @@ class BillingStatus extends ServerFunction
         }
 
         $blocked = ! $viewer->isSuperAdmin && Billing::blocked($tenantId);
+        // Revenda: cliente suspenso porque o parceiro está sem saldo na carteira (não é fatura do cliente)
+        $partnerHold = $blocked && DB::table('tenants')->where('id', $tenantId)->whereNotNull('wallet_suspended_status')->exists();
         // Empresa bloqueada sem fatura em aberto: o admin já encontra a fatura pronta para pagar
-        if ($blocked && $isAdmin && ! Billing::openInvoice($tenantId)) {
+        if ($blocked && ! $partnerHold && $isAdmin && ! Billing::openInvoice($tenantId)) {
             Billing::ensureRenewalInvoice($tenantId);
         }
 
@@ -71,6 +73,7 @@ class BillingStatus extends ServerFunction
         return [
             'success' => true,
             'blocked' => $blocked,
+            'partner_hold' => $partnerHold,
             'is_admin' => $isAdmin,
             'grace_days' => (int) Settings::get('grace_days'),
             'tenant' => $tenant ? ['id' => $tenant->id, 'name' => $tenant->name, 'subscription_status' => $tenant->subscription_status, 'expiry_date' => $tenant->expiry_date] : null,
