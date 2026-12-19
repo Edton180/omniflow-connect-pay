@@ -148,6 +148,39 @@ class HardeningTest extends TestCase
         $this->assertFalse($ana->fresh()->hasTwoFactor());
     }
 
+    public function test_regra_obriga_administrador_a_ligar_duas_etapas(): void
+    {
+        Settings::save(['require_admin_two_factor' => true]);
+        $admin = $this->user('chefe@teste.dev', 'tenant_admin');
+        $agente = $this->user('agente@teste.dev');
+
+        // Atendente não é afetado
+        $this->actingAs($agente);
+        $this->getJson('/api/auth/session')->assertJsonPath('session.user.two_factor_setup_required', false);
+        $this->postJson('/api/functions/dashboard-stats', [])->assertJsonMissing(['code' => 'two_factor_setup_required']);
+        auth()->forgetGuards();
+
+        // Administrador sem a verificação: só lê o básico da sessão e liga a verificação
+        $this->actingAs($admin);
+        $this->getJson('/api/auth/session')->assertJsonPath('session.user.two_factor_setup_required', true);
+        $this->postJson('/api/functions/dashboard-stats', [])->assertStatus(403)->assertSee('two_factor_setup_required');
+        $this->postJson('/api/data', ['table' => 'contacts', 'op' => 'select'])->assertStatus(403);
+        $this->postJson('/api/data', ['table' => 'user_roles', 'op' => 'select'])->assertOk();
+        $this->postJson('/api/auth/logout')->assertOk();
+        auth()->forgetGuards();
+
+        $this->enableTwoFactor($admin);
+        $this->actingAs($admin->fresh());
+        $this->getJson('/api/auth/session')->assertJsonPath('session.user.two_factor_setup_required', false);
+        $this->postJson('/api/data', ['table' => 'contacts', 'op' => 'select'])->assertOk();
+        // Com a regra ligada, o administrador não desliga a verificação
+        $this->postJson('/api/auth/2fa/disable', ['current_password' => 'senha12345', 'code' => '000000'])->assertStatus(409);
+
+        // Regra desligada (padrão): nada muda
+        Settings::save(['require_admin_two_factor' => false]);
+        $this->assertFalse(\App\Http\Controllers\Api\TwoFactorController::setupRequired($this->user('outro@teste.dev', 'tenant_admin')));
+    }
+
     public function test_administrador_altera_email_senha_e_desliga_duas_etapas_so_de_quem_e_da_empresa(): void
     {
         $admin = $this->user('admin@teste.dev', 'tenant_admin');
@@ -224,5 +257,8 @@ class HardeningTest extends TestCase
         $this->assertFalse(EventBus::allowedUrl('http://[::ffff:10.0.0.1]/x'));
         $this->assertFalse(EventBus::allowedUrl('ftp://example.com/x'));
         $this->assertTrue(EventBus::allowedUrl('https://93.184.216.34/x'));
+        // Figurinha por URL não lê a rede interna
+        $read = new \ReflectionMethod(\App\Support\StickerMaker::class, 'read');
+        $this->assertNull($read->invoke(null, 'http://169.254.169.254/latest/meta-data'));
     }
 }

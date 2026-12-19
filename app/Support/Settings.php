@@ -21,6 +21,7 @@ class Settings
     public const KEYS = [
         'allow_signups' => ['bool', true],
         'require_email_verification' => ['bool', false],
+        'require_admin_two_factor' => ['bool', false], // administradores só usam o sistema com a verificação em duas etapas ligada
         'session_timeout' => ['int', 0],          // minutos sem uso até sair; 0 = padrão (lembrar login)
         'maintenance_mode' => ['bool', false],
         'maintenance_message' => ['string', 'Estamos em manutenção. Voltamos em instantes.'],

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Loader2 } from 'lucide-react';
+import { TwoFactorRequired } from '@/components/TwoFactorRequired';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -132,6 +133,11 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
         </div>
       </div>
     );
+  }
+
+  // Administrador sem a verificação em duas etapas, com a regra ligada pelo Super Admin
+  if (requireAuth && user?.two_factor_setup_required) {
+    return <TwoFactorRequired />;
   }
 
   // If still not ready but already initialized, show children (prevents flicker)

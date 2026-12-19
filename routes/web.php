@@ -34,7 +34,7 @@ Route::get('/whatsapp-bob/license/callback', [\App\Http\Controllers\Admin\Whatsa
     ->name('whatsapp-bob.license.callback');
 
 // Painel da Evolution Go aberto já logado (super admin), passando pelo OmniFlow
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\RequireTwoFactor::class])->group(function () {
     Route::get('/evolution-go/painel', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'open']);
     Route::get('/manager/{path?}', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'asset'])->where('path', '.*');
     Route::any('/evolution-go/painel/api/{path?}', [\App\Http\Controllers\Admin\EvolutionGoManagerController::class, 'api'])
