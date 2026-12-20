@@ -59,6 +59,14 @@ class CallController extends Controller
         return $this->run(fn (Viewer $v) => $this->calls->start($v, $this->channel($v, $data['channel_id'], true), $data['phone'], (bool) ($data['video'] ?? false), $data['sdp']));
     }
 
+    /** POST /api/calls/test {channel_id, sdp}: testa se o áudio do navegador chega à BOB, sem ligar para ninguém. */
+    public function test(Request $request): JsonResponse
+    {
+        $data = $request->validate(['channel_id' => 'required|uuid', 'sdp' => 'required|string|max:20000']);
+
+        return $this->run(fn (Viewer $v) => $this->calls->test($v, $this->channel($v, $data['channel_id'], true), $data['sdp']));
+    }
+
     /** POST /api/calls/{call}/answer {sdp} */
     public function answer(Request $request, string $call): JsonResponse
     {

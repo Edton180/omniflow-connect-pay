@@ -187,7 +187,8 @@ class CallService
             }
             $text = self::summary($call);
             if (! $ticket) {
-                if ($call['status'] !== 'missed') {
+                // Perdida, ou recebida que caiu antes do áudio: abre atendimento para retornar
+                if ($call['status'] !== 'missed' && ! ($call['status'] === 'failed' && $call['direction'] === 'inbound')) {
                     return;
                 }
                 $ticket = $db->insert('tickets', [
@@ -241,6 +242,9 @@ class CallService
                 ? ($call['answered_at'] ? "{$icon} Chamada {$kind} feita" : "{$icon} Chamada {$kind} sem resposta")
                 : ($call['answered_at'] ? "{$icon} Chamada {$kind} recebida" : "{$icon} Chamada {$kind} atendida no celular"),
         };
+        if ($call['status'] === 'failed' && ($call['reason'] ?? null) === 'browser_unreachable') {
+            $text .= ' (o navegador não conectou ao áudio)';
+        }
         if ((int) $call['duration_seconds'] > 0) {
             $s = (int) $call['duration_seconds'];
             $text .= ' · '.($s >= 3600 ? intdiv($s, 3600).':' : '').sprintf('%02d:%02d', intdiv($s % 3600, 60), $s % 60);
@@ -329,6 +333,14 @@ class CallService
         }
 
         return ['call' => $call, 'sdp' => (string) ($res['sdp'] ?? '')];
+    }
+
+    /** Conexão de teste com a BOB (não liga para ninguém): mostra se o navegador alcança a porta das chamadas. */
+    public function test(Viewer $viewer, array $channel, string $sdp): array
+    {
+        $res = $this->bob($channel, '/call/test', ['sdp' => $sdp, 'agent' => self::agent($viewer)]);
+
+        return ['sdp' => (string) ($res['sdp'] ?? '')];
     }
 
     /** Pede para passar a chamada a outro atendente (ele aceita no navegador dele). */

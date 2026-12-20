@@ -96,7 +96,8 @@ return [
     'tenants' => ['select' => ['my_tenants'], 'update' => ['my_admin_tenants'], 'insert' => [], 'delete' => []],
     'ticket_ai_sessions' => ['all' => ['tenant']],
     'ticket_metrics' => ['all' => ['tenant']],
-    'tickets' => ['all' => ['tenant']],
+    // Apagar a conversa inteira é só de administrador (message-action delete_conversation apaga também os arquivos)
+    'tickets' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['tenant'], 'delete' => ['tenant_admin']],
     'twilio_templates' => ['select' => ['via:channel_id:channels:tenant'], 'all' => ['via:channel_id:channels:tenant_admin']],
     'typing_indicators' => ['select' => ['tenant'], 'all' => ['self:user_id']],
     'user_permissions' => ['select' => ['self:user_id', 'tenant_admin'], 'all' => ['tenant_admin']],

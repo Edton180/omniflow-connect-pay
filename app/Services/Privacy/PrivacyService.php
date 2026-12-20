@@ -349,6 +349,45 @@ class PrivacyService
         return $out;
     }
 
+    /**
+     * Apaga um atendimento inteiro (a conversa) para liberar espaço: mensagens, arquivos de mídia
+     * guardados no servidor e registros ligados. O contato continua. Vale para qualquer canal.
+     * Quem chama confere se a pessoa administra a empresa.
+     */
+    public function deleteConversation(array $ticket, ?string $userId = null): array
+    {
+        $out = ['mensagens' => 0, 'midias' => 0];
+        $id = $ticket['id'];
+        $urls = DB::table('messages')->where('ticket_id', $id)->whereNotNull('media_url')->distinct()->pluck('media_url')->all();
+
+        DB::transaction(function () use ($id, &$out) {
+            // Registros que só apontam para o atendimento ficam, sem o vínculo
+            foreach (['calls', 'service_orders', 'scheduled_messages', 'crm_leads', 'tasks', 'waba_flow_responses', 'conversations'] as $table) {
+                if (Schema::has($table) && Schema::hasColumn($table, 'ticket_id')) {
+                    DB::table($table)->where('ticket_id', $id)->update(['ticket_id' => null]);
+                }
+            }
+            foreach (['ticket_ai_sessions', 'conversation_metadata', 'ticket_metrics', 'evaluations', 'flow_sessions'] as $table) {
+                if (Schema::has($table) && Schema::hasColumn($table, 'ticket_id')) {
+                    DB::table($table)->where('ticket_id', $id)->delete();
+                }
+            }
+            $out['mensagens'] = DB::table('messages')->where('ticket_id', $id)->delete();
+            DB::table('tickets')->where('id', $id)->delete();
+        });
+
+        // Arquivos só depois de apagar as linhas, e só os que nenhuma outra conversa usa (mensagem encaminhada)
+        foreach ($urls as $url) {
+            if (! DB::table('messages')->where('media_url', $url)->exists() && $this->deleteMedia($url)) {
+                $out['midias']++;
+            }
+        }
+
+        Audit::log('ticket.deleted', ['resultado' => $out], 'tickets', $id, $ticket['tenant_id'], $userId);
+
+        return $out;
+    }
+
     private function deleteMedia(?string $url): bool
     {
         try {

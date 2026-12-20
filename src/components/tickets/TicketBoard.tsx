@@ -63,7 +63,8 @@ interface TicketBoardProps {
   onStatusChange: (ticket: any, status: string) => Promise<void> | void;
   onForward: (ticket: any) => void;
   onDetails: (ticket: any) => void;
-  onDelete: (ticket: any) => Promise<void> | void;
+  /** Sem onDelete (atendente sem permissão) o menu não mostra Excluir. */
+  onDelete?: (ticket: any) => Promise<void> | void;
   onNewTicket: () => void;
   onRefresh: () => void;
   /** Busca e filtro de fila da tela Atendimentos, mostrados na barra do quadro. */
@@ -100,7 +101,7 @@ export function TicketBoard({
     if (!toDelete) return;
     setDeleting(true);
     try {
-      await onDelete(toDelete);
+      await onDelete?.(toDelete);
       setToDelete(null);
     } finally {
       setDeleting(false);
@@ -137,10 +138,14 @@ export function TicketBoard({
             <span className={`h-2 w-2 rounded-full mr-2 ${s.dot}`} /> {s.single}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setToDelete(ticket)}>
-          <Trash2 className="h-4 w-4 mr-2" /> Excluir
-        </DropdownMenuItem>
+        {onDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setToDelete(ticket)}>
+              <Trash2 className="h-4 w-4 mr-2" /> Apagar conversa
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -384,9 +389,9 @@ export function TicketBoard({
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && !deleting && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir ticket?</AlertDialogTitle>
+            <AlertDialogTitle>Apagar esta conversa?</AlertDialogTitle>
             <AlertDialogDescription>
-              O ticket de {toDelete?.contact?.name || "este contato"} e as mensagens dele serão excluídos do sistema.
+              Todas as mensagens e os arquivos da conversa com {toDelete?.contact?.name || "este contato"} serão apagados do OmniFlow para liberar espaço. O contato continua cadastrado.
               Essa ação não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -397,7 +402,7 @@ export function TicketBoard({
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Excluir
+              {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Apagar conversa
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

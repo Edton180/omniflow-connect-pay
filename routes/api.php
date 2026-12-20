@@ -165,6 +165,7 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
         Route::get('channels', 'channels');
         Route::get('ice-servers', 'iceServers');
         Route::post('start', 'start');
+        Route::post('test', 'test');
         Route::post('{call}/answer', 'answer');
         Route::post('{call}/reject', 'reject');
         Route::post('{call}/hangup', 'hangup');
