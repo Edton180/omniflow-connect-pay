@@ -11,6 +11,7 @@ use App\Data\Store;
 use App\Models\User;
 use App\Services\Channels\ChannelCredentials;
 use App\Services\WhatsappBob\WhatsappBobProvisioner;
+use App\Services\WhatsappBob\WhatsappBobService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -73,6 +74,27 @@ class CallsTest extends EvolutionGoTestCase
         $this->bruno = $this->user('bruno@teste.dev', 'agent', 'Bruno');
         app(WhatsappBobProvisioner::class)->run();
         $this->channel = Store::system()->first('channels', ['type' => 'whatsapp_bob']);
+        // Canal novo já nasce com as chamadas ligadas (ver o teste abaixo). Os demais testes partem
+        // de um canal com as chamadas desligadas, para conferir o botão de ligar.
+        $this->bornWith = [$this->channel['config']['calls_enabled'] ?? null, collect($this->bobCalls)->firstWhere(0, '/call/settings')[1] ?? null];
+        $this->channel = app(WhatsappBobService::class)->mergeConfig($this->channel, ['calls_enabled' => false]);
+        $this->bobCalls = [];
+    }
+
+    private array $bornWith = [];
+
+    public function test_canal_novo_no_servidor_do_omniflow_ja_nasce_com_chamadas_ligadas(): void
+    {
+        $this->assertSame([true, ['enabled' => true]], $this->bornWith);
+    }
+
+    public function test_canal_que_desligou_as_chamadas_nao_e_religado(): void
+    {
+        $service = app(WhatsappBobService::class);
+        $channel = $service->mergeConfig($this->channel, ['instance_id' => null]);
+        $channel = $service->ensureInstance($channel);
+        $this->assertFalse($channel['config']['calls_enabled']);
+        $this->assertNull(collect($this->bobCalls)->firstWhere(0, '/call/settings'));
     }
 
     private function user(string $email, string $role, string $name, ?string $tenant = null): string
@@ -306,7 +328,7 @@ class CallsTest extends EvolutionGoTestCase
         // ligar as chamadas e gravou depois: a configuração antiga não pode desligar as chamadas.
         $antigo = Store::system()->find('channels', $this->channel['id']);
         $this->enable();
-        app(\App\Services\WhatsappBob\WhatsappBobService::class)->mergeConfig($antigo, ['last_status_at' => now()->toIso8601String()]);
+        app(WhatsappBobService::class)->mergeConfig($antigo, ['last_status_at' => now()->toIso8601String()]);
         $this->assertTrue(Store::system()->find('channels', $this->channel['id'])['config']['calls_enabled']);
         $this->as($this->ana)->getJson('/api/calls/channels')->assertJsonPath('channels.0.calls_enabled', true);
     }

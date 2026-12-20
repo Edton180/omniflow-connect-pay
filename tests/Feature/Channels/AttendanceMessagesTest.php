@@ -153,6 +153,27 @@ class AttendanceMessagesTest extends TestCase
         $this->assertSame(['Oi!'], $this->sent($ticket['id']));
     }
 
+    public function test_respostas_automaticas_desligadas_nao_mandam_nada_ao_contato(): void
+    {
+        $this->configure(['is_active' => false, 'greeting_message' => 'Oi!', 'queue_position_message' => 'Você é o {posicao}º.',
+            'default_reply_message' => 'Já te respondemos.', 'accept_message' => 'Sou {atendente}.']);
+
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        $this->inbound('wamid.2', '5511999990001', 'Bruno', 'Alguém aí?');
+        $this->assertSame([], $this->sent($ticket['id']));
+
+        // O que o atendente faz continua valendo
+        Store::system()->update('tickets', $ticket['id'], ['assigned_to' => $this->agent]);
+        $this->assertNotSame([], $this->sent($ticket['id']));
+    }
+
+    public function test_saudacao_em_branco_nao_e_enviada(): void
+    {
+        $this->configure(['greeting_message' => '   ', 'is_active' => true]);
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        $this->assertSame(['Você é o 1º da fila.'], $this->sent($ticket['id']));
+    }
+
     private function configure(array $extra): void
     {
         $cfg = array_merge((array) $this->channel['chatbot_config'], $extra);

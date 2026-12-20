@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.48.0] - 2026-12-20
+
+### Corrigido
+- **Chamadas pela API WhatsApp BOB funcionam sem procurar a opção escondida.**
+  - Canal novo da BOB no servidor do OmniFlow já nasce com as chamadas de voz e vídeo ligadas (quem desligou continua desligado).
+  - A tela Chamadas lista os canais da BOB com as chamadas desligadas e tem o botão **Ligar chamadas** (antes dizia para ir em "Conectar", que não existe).
+  - No atendimento, o botão de ligar aparece em qualquer conversa: se o canal da conversa não faz chamadas, a ligação sai pelo canal da BOB da empresa que faz.
+  - Com a BOB 2.9.2, o histórico mostra o telefone de quem ligou no lugar do código LID.
+- **Canais › Configurar salva e respeita o que foi configurado.**
+  - A chave **Respostas automáticas ligadas** (antes "Chatbot Ativo") era salva e ignorada. Desligada, o canal não responde nada sozinho: sem saudação, menu, robô de IA, resposta padrão, posição na fila nem aviso de fora do horário. As mensagens de quando o atendente assume, transfere ou encerra continuam.
+  - Mensagem em branco fica em branco e não é enviada. Antes o texto padrão voltava ao abrir a tela e era gravado no próximo "Salvar", passando a ser enviado sem ninguém ter escrito nada.
+  - Salvar o Comportamento não apaga mais o que outra aba gravou no mesmo canal.
+  - **Horários:** nova chave **Usar horário de atendimento**. Os dias eram salvos, mas o horário nunca valia, porque faltava ligar o horário do canal.
+
 ## [12.47.2] - 2026-12-20
 
 ### Corrigido
