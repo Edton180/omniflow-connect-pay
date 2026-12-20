@@ -9,6 +9,7 @@ namespace Tests\Feature\Channels;
 use App\Data\Schema;
 use App\Data\Store;
 use App\Models\User;
+use App\Services\Channels\BusinessHours;
 use App\Support\SuperAdmin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +101,7 @@ class ChannelConfigSaveTest extends TestCase
         foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $d) {
             $closed[$d] = ['enabled' => false, 'start' => '08:00', 'end' => '18:00'];
         }
-        $this->assertFalse(\App\Services\Channels\BusinessHours::isOpen(['business_hours' => $closed]));
-        $this->assertTrue(\App\Services\Channels\BusinessHours::isOpen(['business_hours' => ['enabled' => false] + $closed]));
+        $this->assertFalse(BusinessHours::isOpen(['business_hours' => $closed]));
+        $this->assertTrue(BusinessHours::isOpen(['business_hours' => ['enabled' => false] + $closed]));
     }
 }
