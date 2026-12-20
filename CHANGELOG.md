@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.49.1] - 2026-12-20
+
+### Corrigido
+- **"API WhatsApp BOB: oferta SDP inválida: failed to unmarshal SDP: EOF" ao ligar e ao atender** (voz e vídeo): o servidor aparava o texto da oferta do navegador e tirava a quebra de linha final, sem a qual a BOB não lê a oferta; o celular tocava e a chamada caía. A oferta das chamadas não é mais aparada. A BOB 2.10.1 também aceita a oferta sem a quebra.
+
 ## [12.49.0] - 2026-12-20
 
 ### Corrigido
