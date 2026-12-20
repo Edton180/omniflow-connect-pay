@@ -344,6 +344,39 @@ situacao_instalacao() { # situacao_instalacao ADMIN_OK(1|0) [ETAPA_INTERROMPIDA]
 # -----------------------------------------------------------------------------
 # Docker: espera, explicação de falhas e subida em ordem
 # -----------------------------------------------------------------------------
+# montar_interface PASTA [PREFIXO...] -> compila a interface em public/build.novo e só troca no fim: durante a
+#   compilação (e se ela falhar, por exemplo por falta de memória) o site segue com a interface anterior.
+#   PREFIXO: comando para rodar o npm como outro usuário (ex.: runuser -u www-data -- env ...)
+montar_interface() {
+  local pasta="$1"; shift
+  rm -rf "${pasta:?}/public/build.novo"
+  if ! (cd "$pasta" && "$@" npm run build -- --outDir public/build.novo --emptyOutDir) || [[ ! -f "$pasta/public/build.novo/index.html" ]]; then
+    rm -rf "${pasta:?}/public/build.novo"
+    return 1
+  fi
+  rm -rf "${pasta:?}/public/build.antigo"
+  [[ ! -d "$pasta/public/build" ]] || mv "$pasta/public/build" "$pasta/public/build.antigo"
+  mv "$pasta/public/build.novo" "$pasta/public/build" || { mv "$pasta/public/build.antigo" "$pasta/public/build"; return 1; }
+  rm -rf "${pasta:?}/public/build.antigo"
+}
+
+# garantir_no_ar -> depois de atualizar (dando certo ou não), nada do sistema fica parado: religa o que caiu
+garantir_no_ar() {
+  local c s
+  if [[ "$(install_mode)" == "docker" ]]; then
+    for c in omniflow-mysql omniflow-redis omniflow-app omniflow-worker omniflow-scheduler omniflow-engine omniflow-caddy; do
+      s="$(docker inspect --format '{{.State.Status}}' "$c" 2>/dev/null || true)"
+      [[ -z "$s" || "$s" == "running" || "$s" == "restarting" ]] || { docker start "$c" >/dev/null 2>&1 && info "${c} estava ${s}: religado"; }
+    done
+  elif [[ "$(id -u)" == "0" ]] && command -v systemctl >/dev/null 2>&1; then
+    for s in mariadb mysql redis-server $(systemctl list-unit-files 'php*-fpm.service' --no-legend 2>/dev/null | awk '{print $1}') nginx omniflow-worker omniflow-engine; do
+      systemctl is-enabled --quiet "$s" 2>/dev/null && ! systemctl is-active --quiet "$s" 2>/dev/null || continue
+      systemctl restart "$s" >/dev/null 2>&1 && info "${s} estava parado: religado"
+    done
+  fi
+  return 0
+}
+
 # saude_conteiner NOME -> healthy | unhealthy | starting | running | restarting | exited | ausente
 saude_conteiner() {
   local s

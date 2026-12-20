@@ -25,6 +25,7 @@ mentira para provocar cada falha). Os cenários de instalação completa rodam n
 | 18 | Desinstalação completa autorizada | `desinstalar: apagar dados exige confirmação` + teste manual (relatório) |
 | 19 | Atualização mantendo configuração | CI: compara `APP_KEY` e `DB_PASSWORD` antes e depois do `--atualizar` |
 | 20 | Pasta que não é Git | `atualizar` (4 testes: pasta fantasma, pasta errada, Git x pacote e isolamento da instalação real) |
+| 21 | Interface que não compila na atualização | `atualizar: interface nova só entra quando compilou` (o site segue com a anterior) |
 
 Os testes nunca enxergam a instalação real da máquina (`/opt/omniflow` e o cron ficam desviados), então podem rodar
 num servidor em produção sem tocar nele.

@@ -68,7 +68,7 @@ garantir_interface() { # public/build: vem pronto no omniflow.zip; numa cópia d
   fi
   command -v npm >/dev/null || fail "Falta a interface compilada (public/build) e o Node.js não está instalado. Use o pacote pronto omniflow.zip (GitHub › Actions › Pacote para instalação › Run workflow) ou instale o Node.js 22+ e rode de novo."
   info "Compilando a interface (alguns minutos na primeira vez)"
-  (cd "$ROOT" && npm ci --no-audit --no-fund && npm run build) || fail "A interface não compilou. Veja a mensagem acima."
+  { (cd "$ROOT" && npm ci --no-audit --no-fund) && montar_interface "$ROOT"; } || fail "A interface não compilou. Veja a mensagem acima."
   ok "Interface compilada"
 }
 
@@ -315,14 +315,14 @@ atualizar_hospedagem() {
       || { erro_explicado "A atualização não começou: o backup do banco falhou." "O comando php artisan omniflow:backup não terminou (banco fora do ar?)." \
              "Confira o banco no diagnóstico e rode de novo."; gravar_relatorio "atualizacao-nao-iniciada"; return 1; }
     info "Baixando o último código pelo git"
-    if baixar_codigo "$ROOT" && garantir_bibliotecas --forcar && (cd "$ROOT" && npm ci --no-audit --no-fund --loglevel=error && npm run build) \
+    if baixar_codigo "$ROOT" && garantir_bibliotecas --forcar && (cd "$ROOT" && npm ci --no-audit --no-fund --loglevel=error) && montar_interface "$ROOT" \
       && php artisan omniflow:atualizar --sem-backup; then
       relatorio_etapa OK "Código ${antes:0:7} → $(git -C "$ROOT" rev-parse --short HEAD)"
     else
       resultado=1
       warn "A atualização falhou: voltando o código para ${antes:0:7}"
       if git -C "$ROOT" checkout -q -f "$antes" && git -C "$ROOT" rev-parse HEAD >"$ROOT/COMMIT" && garantir_bibliotecas --forcar \
-        && (cd "$ROOT" && npm run build >/dev/null 2>&1) && php artisan optimize:clear >/dev/null 2>&1; then
+        && montar_interface "$ROOT" >/dev/null 2>&1 && php artisan optimize:clear >/dev/null 2>&1; then
         resultado=2
       fi
     fi
