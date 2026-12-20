@@ -81,8 +81,9 @@ class ChannelConfigSaveTest extends TestCase
 
         $ch = $this->saved();
         // Texto em branco chega como null (o Laravel troca "" por null): a tela mostra vazio e não envia
-        $this->assertSame($cfg, array_map(fn ($v) => $v ?? '', $ch['chatbot_config']));
-        $this->assertSame($hours, $ch['business_hours']);
+        // MySQL guarda JSON com as chaves em outra ordem: compara sem ordem
+        $this->assertEquals($cfg, array_map(fn ($v) => $v ?? '', $ch['chatbot_config']));
+        $this->assertEquals($hours, $ch['business_hours']);
 
         $menu = $this->postJson('/api/data', ['table' => 'channel_menus', 'op' => 'insert', 'select' => '*', 'single' => true,
             'values' => ['channel_id' => $this->channel, 'name' => 'Principal', 'level' => 1, 'is_active' => true, 'position' => 0]])->assertOk()->json('data.id');
