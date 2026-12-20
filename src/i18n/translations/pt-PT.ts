@@ -485,7 +485,7 @@ export const ptPT = {
     dial: "Fazer uma chamada",
     channel: "Canal",
     number: "Número (com indicativo)",
-    noChannels: "Nenhum canal com chamadas ativadas. Ative em Canais › API WhatsApp BOB › Ligar.",
+    noChannels: "Nenhum canal com chamadas ativadas. Ative em Canais › API WhatsApp BOB › Ligação › Chamadas de voz e vídeo.",
     history: "Histórico",
     filter: "Filtrar por estado",
     empty: "Ainda não há chamadas registadas.",

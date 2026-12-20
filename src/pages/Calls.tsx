@@ -17,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { db } from "@/lib/db";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { formatDuration } from "@/lib/callsRtc";
 import { callTime, useCalls, type CallRow } from "@/components/calls/CallsProvider";
 
@@ -35,6 +37,21 @@ export default function Calls() {
   const [rows, setRows] = useState<(CallRow & { duration_seconds?: number; user?: { full_name: string | null } | null })[]>([]);
   const [loading, setLoading] = useState(true);
   const callChannels = (calls?.channels || []).filter((c) => c.calls_enabled);
+  // Canais da BOB com as chamadas desligadas: liga daqui mesmo, sem procurar em Canais › Conexão
+  const offChannels = (calls?.channels || []).filter((c) => !c.calls_enabled);
+  const [enabling, setEnabling] = useState<string | null>(null);
+  const enableCalls = async (id: string) => {
+    setEnabling(id);
+    try {
+      await api(`/channels/${id}/whatsapp-bob/calls`, { method: "PUT", body: { enabled: true } });
+      toast.success(t("calls.enabledNow"));
+      await calls?.refreshChannels();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEnabling(null);
+    }
+  };
 
   useEffect(() => {
     if (!channelId && callChannels[0]) setChannelId(callChannels[0].id);
@@ -88,7 +105,20 @@ export default function Calls() {
         <Card>
           <CardHeader><CardTitle className="text-base">{tr("dial")}</CardTitle></CardHeader>
           <CardContent>
-            {callChannels.length === 0 ? (
+            {callChannels.length === 0 && offChannels.length > 0 ? (
+              <div className="space-y-2" data-testid="calls-off-channels">
+                <p className="text-sm text-muted-foreground">{tr("offChannels")}</p>
+                {offChannels.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-3 rounded-md border p-2">
+                    <span className="text-sm font-medium">{c.name}</span>
+                    <Button size="sm" disabled={!!enabling} onClick={() => enableCalls(c.id)}>
+                      {enabling === c.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <PhoneCall className="mr-1 h-4 w-4" />}
+                      {tr("enableCalls")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : callChannels.length === 0 ? (
               <p className="text-sm text-muted-foreground">{tr("noChannels")}</p>
             ) : (
               <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (canDial) calls!.start(channelId, digits, false); }}>

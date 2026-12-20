@@ -134,6 +134,11 @@ class InboundMessageService
             if ($this->handleOptOut($channel, $contact, $in, $reply)) {
                 return;
             }
+            // "Respostas automáticas ligadas" desligado (Canais › Configurar › Comportamento): o canal
+            // não responde nada sozinho. Antes a chave era salva e ignorada.
+            if (self::autoRepliesOff($channel)) {
+                return;
+            }
             if (! BusinessHours::isOpen($channel)) {
                 $reply(BusinessHours::offlineMessage($channel));
 
@@ -145,8 +150,8 @@ class InboundMessageService
                     ?? $this->chatbot($channel, $ticket, $in->text, $reply);
             }
             if (! $handled && $isNew) {
-                $greeting = $channel['chatbot_config']['greeting_message'] ?? null;
-                if ($greeting) {
+                $greeting = trim((string) ($channel['chatbot_config']['greeting_message'] ?? ''));
+                if ($greeting !== '') {
                     $reply(str_replace('{name}', (string) ($contact['name'] ?? ''), $greeting));
                 }
                 // Posição na fila de espera (Canais › Configurar › Atendimento)
@@ -158,6 +163,13 @@ class InboundMessageService
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
         }
+    }
+
+    public static function autoRepliesOff(array $channel): bool
+    {
+        $cfg = $channel['chatbot_config'] ?? null;
+
+        return is_array($cfg) && ($cfg['is_active'] ?? true) === false;
     }
 
     /**

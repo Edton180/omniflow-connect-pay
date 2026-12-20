@@ -8,13 +8,14 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { Clock, Calendar } from "lucide-react";
 
-interface BusinessHours {
-  [day: string]: {
-    enabled: boolean;
-    start: string;
-    end: string;
-  };
+interface DayHours {
+  enabled: boolean;
+  start: string;
+  end: string;
 }
+
+/** Dias da semana e, em "enabled", se o horário vale (fora dele o contato recebe o aviso de fora do horário). */
+type BusinessHours = Record<string, DayHours> & { enabled?: boolean };
 
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Segunda-feira" },
@@ -29,6 +30,9 @@ const DAYS_OF_WEEK = [
 export function BusinessHoursConfig({ channelId }: { channelId: string }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  // Antes não havia esta chave: os dias eram salvos, mas o servidor só aplica o horário com
+  // "enabled" ligado, então o horário nunca valia.
+  const [active, setActive] = useState(false);
   const [hours, setHours] = useState<BusinessHours>(() => {
     const defaultHours: BusinessHours = {};
     DAYS_OF_WEEK.forEach((day) => {
@@ -55,7 +59,9 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
 
       if (error) throw error;
       if (data?.business_hours && Object.keys(data.business_hours).length > 0) {
-        setHours(data.business_hours as BusinessHours);
+        const saved = data.business_hours as BusinessHours;
+        setActive(saved.enabled === true);
+        setHours((prev) => ({ ...prev, ...saved }));
       }
     } catch (error: any) {
       console.error("Error loading business hours:", error);
@@ -65,12 +71,14 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
   const saveBusinessHours = async () => {
     setLoading(true);
     try {
-      const { error } = await db
+      const { data, error } = await db
         .from("channels")
-        .update({ business_hours: hours })
-        .eq("id", channelId);
+        .update({ business_hours: { ...hours, enabled: active } })
+        .eq("id", channelId)
+        .select("id");
 
       if (error) throw error;
+      if (!data?.length) throw new Error("o canal não foi alterado (sem permissão para editar este canal)");
       toast({ title: "Horários salvos com sucesso!" });
     } catch (error: any) {
       toast({
@@ -94,7 +102,7 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
   };
 
   const copyToAll = (sourceDay: string) => {
-    const sourceDayData = hours[sourceDay];
+    const sourceDayData = hours[sourceDay] as DayHours;
     const newHours = { ...hours };
     DAYS_OF_WEEK.forEach((day) => {
       if (day.key !== sourceDay) {
@@ -118,6 +126,16 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex items-start gap-3 rounded-lg border p-4" data-testid="business-hours-active">
+          <Switch id="business-hours-active" checked={active} onCheckedChange={setActive} />
+          <div className="space-y-1">
+            <Label htmlFor="business-hours-active" className="cursor-pointer">Usar horário de atendimento</Label>
+            <p className="text-xs text-muted-foreground">
+              Ligado, quem escrever fora destes horários recebe a mensagem de fora do horário (aba Comportamento).
+              Desligado, o canal atende a qualquer hora.
+            </p>
+          </div>
+        </div>
         {DAYS_OF_WEEK.map((day) => (
           <div key={day.key} className="flex items-center gap-4 p-4 border rounded-lg">
             <div className="flex items-center space-x-2 w-40">

@@ -15,6 +15,28 @@ test.describe("canais (Admin da Empresa)", () => {
     await open(page, `/channels/${channel.id}/config`);
   });
 
+  test("configuração do canal fica salva: mensagem em branco, respostas desligadas e horário ligado", async ({ page }) => {
+    await open(page, "/dashboard");
+    const [channel] = await select(page, "channels", [{ column: "type", op: "eq", value: "webchat" }], 1);
+    await open(page, `/channels/${channel.id}/config`);
+
+    await page.locator("#greeting").fill("");
+    await page.locator("#chatbot_active").click();
+    await page.getByRole("button", { name: /Salvar/ }).first().click();
+    await expect(page.getByText("Configurações do chatbot salvas com sucesso!")).toBeVisible();
+
+    await page.getByRole("tab", { name: /Horários/ }).click();
+    await page.locator("#business-hours-active").click();
+    await page.getByRole("button", { name: "Salvar Horários" }).click();
+    await expect(page.getByText("Horários salvos com sucesso!").first()).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator("#greeting")).toHaveValue("");
+    await expect(page.locator("#chatbot_active")).toHaveAttribute("aria-checked", "false");
+    await page.getByRole("tab", { name: /Horários/ }).click();
+    await expect(page.locator("#business-hours-active")).toHaveAttribute("aria-checked", "true");
+  });
+
   test("instalação do chat do site", async ({ page }) => {
     await open(page, "/webchat-setup");
   });

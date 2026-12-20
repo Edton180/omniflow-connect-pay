@@ -73,6 +73,27 @@ class CallsTest extends EvolutionGoTestCase
         $this->bruno = $this->user('bruno@teste.dev', 'agent', 'Bruno');
         app(WhatsappBobProvisioner::class)->run();
         $this->channel = Store::system()->first('channels', ['type' => 'whatsapp_bob']);
+        // Canal novo já nasce com as chamadas ligadas (ver o teste abaixo). Os demais testes partem
+        // de um canal com as chamadas desligadas, para conferir o botão de ligar.
+        $this->bornWith = [$this->channel['config']['calls_enabled'] ?? null, collect($this->bobCalls)->firstWhere(0, '/call/settings')[1] ?? null];
+        $this->channel = app(\App\Services\WhatsappBob\WhatsappBobService::class)->mergeConfig($this->channel, ['calls_enabled' => false]);
+        $this->bobCalls = [];
+    }
+
+    private array $bornWith = [];
+
+    public function test_canal_novo_no_servidor_do_omniflow_ja_nasce_com_chamadas_ligadas(): void
+    {
+        $this->assertSame([true, ['enabled' => true]], $this->bornWith);
+    }
+
+    public function test_canal_que_desligou_as_chamadas_nao_e_religado(): void
+    {
+        $service = app(\App\Services\WhatsappBob\WhatsappBobService::class);
+        $channel = $service->mergeConfig($this->channel, ['instance_id' => null]);
+        $channel = $service->ensureInstance($channel);
+        $this->assertFalse($channel['config']['calls_enabled']);
+        $this->assertNull(collect($this->bobCalls)->firstWhere(0, '/call/settings'));
     }
 
     private function user(string $email, string $role, string $name, ?string $tenant = null): string

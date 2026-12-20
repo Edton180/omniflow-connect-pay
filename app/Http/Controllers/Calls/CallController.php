@@ -163,7 +163,7 @@ class CallController extends Controller
         abort_if(! $channel || $channel['type'] !== WhatsappBobService::TYPE || ! $viewer->canAccessTenant($channel['tenant_id']), 404, 'Canal não encontrado.');
         abort_if($admin && ! $viewer->isAdminOf($channel['tenant_id']), 403, 'Apenas administradores da empresa ligam as chamadas.');
         if ($needCalls && empty($channel['config']['calls_enabled'])) {
-            throw new ChannelException('As chamadas estão desligadas neste canal. Ligue em Canais › API WhatsApp BOB › Chamadas.');
+            throw new ChannelException('As chamadas estão desligadas neste canal. Ligue na tela Chamadas ou em Canais › Conexão › Chamadas de voz e vídeo.');
         }
 
         return $channel;

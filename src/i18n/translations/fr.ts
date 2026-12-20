@@ -480,7 +480,7 @@ export const fr = {
     dial: "Passer un appel",
     channel: "Canal",
     number: "Numéro (avec indicatif)",
-    noChannels: "Aucun canal n'a les appels activés. Activez-les dans Canaux › API WhatsApp BOB › Connecter.",
+    noChannels: "Aucun canal n'a les appels activés. Activez-les dans Canaux › API WhatsApp BOB › Connexion › Appels vocaux et vidéo.",
     history: "Historique",
     filter: "Filtrer par statut",
     empty: "Aucun appel enregistré pour l'instant.",

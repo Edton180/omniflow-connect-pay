@@ -90,10 +90,12 @@ export default function ChannelConfig() {
   const { session } = useAuth();
   const [loading, setLoading] = useState(false);
   const [channel, setChannel] = useState<any>(null);
+  // Campo em branco = a mensagem não é enviada. Os textos de exemplo ficam só como dica (placeholder):
+  // antes eles entravam como valor e eram gravados no primeiro "Salvar", mesmo sem ninguém escrever nada.
   const [chatbotConfig, setChatbotConfig] = useState<ChatbotConfig>({
-    greeting_message: "Olá! Bem-vindo ao nosso atendimento. Como posso ajudar?",
-    timeout_message: "Desculpe, não recebi sua resposta. Por favor, tente novamente.",
-    offline_message: "No momento estamos fora do horário de atendimento. Retornaremos em breve!",
+    greeting_message: "",
+    timeout_message: "",
+    offline_message: "",
     timeout_seconds: 60,
     is_active: true,
   });
@@ -127,13 +129,14 @@ export default function ChannelConfig() {
       // Carregar configurações do chatbot
       if (data?.chatbot_config && typeof data.chatbot_config === 'object') {
         const config = data.chatbot_config as any;
+        // Mostra o que está salvo, inclusive em branco (antes o texto padrão voltava no lugar)
         setChatbotConfig({
           ...config,
-          greeting_message: config.greeting_message || chatbotConfig.greeting_message,
-          timeout_message: config.timeout_message || chatbotConfig.timeout_message,
-          offline_message: config.offline_message || chatbotConfig.offline_message,
-          timeout_seconds: config.timeout_seconds || chatbotConfig.timeout_seconds,
-          is_active: config.is_active !== undefined ? config.is_active : chatbotConfig.is_active,
+          greeting_message: config.greeting_message ?? "",
+          timeout_message: config.timeout_message ?? "",
+          offline_message: config.offline_message ?? "",
+          timeout_seconds: config.timeout_seconds || 60,
+          is_active: config.is_active !== false,
         });
       }
     } catch (error: any) {
@@ -148,12 +151,19 @@ export default function ChannelConfig() {
 
     setLoading(true);
     try {
-      const { error } = await db
+      // Relê o que está gravado e troca só os campos desta tela: assim não apaga o que outra
+      // aba ou outra pessoa salvou no mesmo canal (ex.: horários dentro de chatbot_config).
+      const { data: current, error: readError } = await db.from("channels").select("chatbot_config").eq("id", id).maybeSingle();
+      if (readError) throw readError;
+      const saved = { ...((current?.chatbot_config as Record<string, unknown>) || {}), ...chatbotConfig };
+      const { data, error } = await db
         .from("channels")
-        .update({ chatbot_config: chatbotConfig as any })
-        .eq("id", id);
+        .update({ chatbot_config: saved as any })
+        .eq("id", id)
+        .select("id");
 
       if (error) throw error;
+      if (!data?.length) throw new Error("o canal não foi alterado (sem permissão para editar este canal)");
       toast.success("Configurações do chatbot salvas com sucesso!");
     } catch (error: any) {
       console.error("Error saving chatbot config:", error);
@@ -228,7 +238,7 @@ export default function ChannelConfig() {
                   <Label htmlFor="greeting">Mensagem de Saudação</Label>
                   <Textarea
                     id="greeting"
-                    placeholder="Digite a mensagem inicial..."
+                    placeholder="Ex.: Olá, {name}! Bem-vindo ao nosso atendimento. Como posso ajudar? (em branco = não envia)"
                     value={chatbotConfig.greeting_message}
                     onChange={(e) =>
                       setChatbotConfig({ ...chatbotConfig, greeting_message: e.target.value })
@@ -244,7 +254,7 @@ export default function ChannelConfig() {
                   <Label htmlFor="timeout">Mensagem de Timeout</Label>
                   <Textarea
                     id="timeout"
-                    placeholder="Mensagem quando o usuário não responder..."
+                    placeholder="Ex.: Desculpe, não recebi sua resposta. (em branco = não envia)"
                     value={chatbotConfig.timeout_message}
                     onChange={(e) =>
                       setChatbotConfig({ ...chatbotConfig, timeout_message: e.target.value })
@@ -257,7 +267,7 @@ export default function ChannelConfig() {
                   <Label htmlFor="offline">Mensagem Fora de Horário</Label>
                   <Textarea
                     id="offline"
-                    placeholder="Mensagem quando estiver fora do horário..."
+                    placeholder="Ex.: No momento estamos fora do horário de atendimento. Retornaremos em breve! (em branco = usa o aviso padrão)"
                     value={chatbotConfig.offline_message}
                     onChange={(e) =>
                       setChatbotConfig({ ...chatbotConfig, offline_message: e.target.value })
@@ -294,8 +304,13 @@ export default function ChannelConfig() {
                       setChatbotConfig({ ...chatbotConfig, is_active: checked })
                     }
                   />
-                  <Label htmlFor="chatbot_active">Chatbot Ativo</Label>
+                  <Label htmlFor="chatbot_active">Respostas automáticas ligadas</Label>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Desligado, o canal não responde nada sozinho: sem saudação, menu, robô de IA, resposta padrão,
+                  posição na fila nem aviso de fora do horário. As mensagens de quando um atendente assume,
+                  transfere ou encerra continuam valendo.
+                </p>
 
                 <Button onClick={saveChatbotConfig} disabled={loading} className="w-full">
                   <Save className="mr-2 h-4 w-4" />

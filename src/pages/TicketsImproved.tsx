@@ -1017,7 +1017,7 @@ export default function TicketsImproved() {
                 </div>
                 <div className="flex items-center gap-2">
                   {getStatusBadge(selectedTicket.status)}
-                  <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} />
+                  <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} tenantId={selectedTicket.tenant_id} />
                   <Button
                     variant="outline"
                     size="sm"
