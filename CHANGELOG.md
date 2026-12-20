@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.47.2] - 2026-12-20
+
+### Corrigido
+- **Atualização não deixa mais o sistema fora do ar.** Vale para todos os tipos de instalação:
+  - **Docker:** antes de montar a imagem nova, a que está no ar é guardada como `omniflow/app:anterior`. Se a
+    atualização falhar, essa imagem volta na hora, sem montar nada de novo e sem depender da internet (antes a
+    volta remontava a imagem do zero, já com as imagens-base novas, e podia falhar de novo).
+  - **VPS e hospedagem com git:** a interface é compilada em `public/build.novo` e só troca no fim. Durante a
+    compilação, e se ela falhar (por exemplo por falta de memória), o site segue com a interface anterior.
+    Antes a pasta `public/build` era apagada no começo e o site ficava em branco.
+  - **Todos:** ao terminar a atualização pelo painel, dando certo ou não, o agente religa o que estiver
+    parado (contêineres no Docker; MariaDB, PHP-FPM, Nginx, Redis, fila e motor na VPS).
+- **Pacote `omniflow.zip` sem `.env`.** O pacote levava um `.env` com uma APP_KEY pronta; agora cada instalação
+  gera a sua. O instalador de cPanel/computador baixa o pacote do último código (release `codigo-atual`), e não
+  mais a última versão marcada (12.4.2).
+
 ## [12.47.1] - 2026-12-19
 
 ### Melhorado

@@ -371,6 +371,20 @@ t_compose_nao_cria_pasta() { # P1: montagens de arquivo não criam pasta no luga
 }
 
 echo "Testes do instalador do OmniFlow"
+t_interface_troca_no_fim() { # a interface nova só entra quando compilou; se falhar, a anterior continua
+  local r npm_falso; r="$(nova_raiz)"; carregar "$r"
+  mkdir -p "$r/public/build" && echo anterior > "$r/public/build/index.html"
+  npm_falso="$TMP_BASE/npm-$RANDOM"; mkdir -p "$npm_falso"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$npm_falso/npm"; chmod +x "$npm_falso/npm"
+  PATH="$npm_falso:$PATH" montar_interface "$r" && return 1
+  afirmar "falhou: segue a anterior" grep -qx anterior "$r/public/build/index.html" || return 1
+  afirmar "falhou: sem sobra" test ! -e "$r/public/build.novo" || return 1
+  printf '#!/usr/bin/env bash\nmkdir -p public/build.novo && echo nova > public/build.novo/index.html\n' > "$npm_falso/npm"
+  PATH="$npm_falso:$PATH" montar_interface "$r" || return 1
+  afirmar "compilou: troca para a nova" grep -qx nova "$r/public/build/index.html" || return 1
+  afirmar "compilou: sem sobra" test ! -e "$r/public/build.antigo"
+}
+
 teste "env-pasta: .env criado como pasta pelo Docker"           t_env_pasta
 teste "env-pasta: aproveita .env de dentro da pasta"           t_env_pasta_com_arquivo_dentro
 teste "env-ausente: cria a partir do modelo e mantém depois"   t_env_ausente
@@ -396,6 +410,7 @@ teste "seguranca: relatório do diagnóstico sem segredos"       t_relatorio_de_
 teste "desinstalar: simulação não remove nada"                 t_desinstalar_simulado
 teste "desinstalar: apagar dados exige confirmação"            t_desinstalar_dados_exige_confirmacao
 teste "compose: montagens não criam pasta no lugar do arquivo" t_compose_nao_cria_pasta
+teste "atualizar: interface nova só entra quando compilou"     t_interface_troca_no_fim
 
 echo
 echo "Resultado: ${PASSOU} aprovados, ${FALHOU} com falha, ${PULOU} pulados"

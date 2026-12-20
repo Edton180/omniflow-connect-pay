@@ -173,7 +173,8 @@ baixar_codigo() { # baixar_codigo PASTA: baixa (ou atualiza) o código do GitHub
 }
 
 baixar_pacote() { # baixar_pacote PASTA: baixa e extrai o omniflow.zip da última versão publicada (cPanel/computador)
-  local pasta="$1" api="https://api.github.com/repos/Edton180/omniflow-connect-pay/releases/latest" json url zip
+  # Release "codigo-atual": refeita a cada push na main (a "latest" é a última versão marcada, bem mais antiga)
+  local pasta="$1" api="https://api.github.com/repos/Edton180/omniflow-connect-pay/releases/tags/codigo-atual" json url zip
   command -v php >/dev/null 2>&1 && command -v unzip >/dev/null 2>&1 || return 1
   local auth=()
   [[ -z "${GITHUB_TOKEN:-}" ]] || auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
@@ -367,6 +368,11 @@ falhou() {
   # A volta para o código anterior também falhou: avisa com franqueza, sem prometer o que não aconteceu
   if [[ -n "${OMNIFLOW_FALHA_ETAPA:-}" ]]; then
     gravar_relatorio "atualizacao-falhou-sem-reverter"
+    # Última tentativa de deixar o site no ar: a imagem que funcionava antes da atualização
+    if [[ "$(install_mode)" == "docker" ]] && docker tag omniflow/app:anterior omniflow/app:local 2>/dev/null; then
+      compose up -d --no-deps omniflow worker scheduler >/dev/null 2>&1 && printf '   Imagem anterior religada.\n' >&2
+    fi
+    garantir_no_ar >&2 || true
     erro_explicado "A atualização falhou e a volta automática para o código anterior também falhou." \
       "A atualização parou em \"${OMNIFLOW_FALHA_ETAPA}\" e a reinstalação do código anterior parou em \"${ETAPA}\"." \
       "O sistema pode estar fora do ar. Rode o diagnóstico (abaixo) e siga docs/instalacao/recuperacao.md. Backup do banco e dos .env: ${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups}."
@@ -376,6 +382,13 @@ falhou() {
   local anterior="${OMNIFLOW_CODIGO_ANTERIOR:-}" pacote="${OMNIFLOW_CODIGO_ANTERIOR_TAR:-}"
   if [[ -n "$anterior" ]] && git -C "$ROOT" cat-file -e "${anterior}^{commit}" 2>/dev/null; then
     printf '   Voltando para o código anterior (%s) para o sistema seguir no ar...\n' "${anterior:0:7}" >&2
+    # Docker: a imagem que estava no ar volta na hora (sem montar de novo nem depender da internet)
+    if [[ "$(install_mode)" == "docker" ]] \
+      && [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' omniflow/app:anterior 2>/dev/null)" == "$anterior" ]] \
+      && docker tag omniflow/app:anterior omniflow/app:local; then
+      compose up -d --no-deps omniflow worker scheduler >/dev/null 2>&1 \
+        && printf '   Imagem anterior religada (%s): o site volta enquanto o instalador termina de conferir.\n' "${anterior:0:7}" >&2
+    fi
     git -C "$ROOT" checkout -q -f "$anterior" && git -C "$ROOT" rev-parse HEAD > "${ROOT}/COMMIT"
     exec env GITHUB_TOKEN="${GITHUB_TOKEN:-}" OMNIFLOW_CODIGO_ANTERIOR="" OMNIFLOW_CODIGO_ANTERIOR_TAR="" OMNIFLOW_FALHA_ETAPA="$ETAPA" \
       OMNIFLOW_ATUALIZANDO=1 bash "${ROOT}/instalar.sh" -y
@@ -386,6 +399,7 @@ falhou() {
   fi
   if [[ "$ATUALIZANDO" == "1" ]]; then
     gravar_relatorio "atualizacao-falhou-sem-reverter"
+    garantir_no_ar >&2 || true
     printf '   Não houve volta automática: não existe uma cópia do código anterior para restaurar.\n' >&2
     printf '   Os dados (bancos, volumes e .env) não foram tocados. Backup: %s\n' "${OMNIFLOW_BACKUP_ATUALIZACAO:-storage/app/backups}" >&2
   else
@@ -1014,6 +1028,10 @@ install_docker_mode() {
     if [[ -n "$commit_codigo" && "$commit_codigo" == "$commit_imagem" && "${OMNIFLOW_REMONTAR:-0}" != "1" ]]; then
       ok "A imagem do OmniFlow já é deste código (${commit_codigo:0:7}): não precisa montar de novo"
     else
+      # Guarda a imagem que está no ar: se a atualização falhar, ela volta na hora, sem montar nada de novo
+      if [[ "$ATUALIZANDO" == "1" && -z "${OMNIFLOW_FALHA_ETAPA:-}" ]] && docker image inspect omniflow/app:local >/dev/null 2>&1; then
+        docker tag omniflow/app:local omniflow/app:anterior && ok "Imagem atual guardada como omniflow/app:anterior${commit_imagem:+ (${commit_imagem:0:7})}"
+      fi
       etapa "Montando a imagem do OmniFlow (na primeira vez leva de 5 a 15 minutos)"
       compose build --pull omniflow
     fi
@@ -1157,8 +1175,8 @@ SQL
     --optimize-autoloader --no-interaction --no-progress --working-dir="$ROOT" >/dev/null \
     || fail "O Composer não instalou as bibliotecas. Confira a internet e a memória e rode de novo."
   if [[ ! -f "${ROOT}/public/build/index.html" || -d "${ROOT}/.git" ]]; then
-    (cd "$ROOT" && runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm npm ci --no-audit --no-fund --loglevel=error >/dev/null \
-      && runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm npm run build >/dev/null) \
+    (cd "$ROOT" && runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm npm ci --no-audit --no-fund --loglevel=error >/dev/null) \
+      && montar_interface "$ROOT" runuser -u www-data -- env npm_config_cache=/tmp/omniflow-npm >/dev/null \
       || fail "A interface não compilou (pouca memória?). Rode de novo; com 1 GB de memória o instalador cria swap."
   fi
   [[ -f "${ROOT}/public/build/index.html" ]] || fail "Falta a interface compilada (public/build/index.html)."

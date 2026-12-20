@@ -21,6 +21,8 @@ git rev-parse HEAD > "$TMP/COMMIT" # o painel compara com o GitHub para saber se
 )
 # arquivos que não servem no servidor
 rm -rf "$TMP"/{node_modules,src,tests,.github,docs/evolution-go/oficial,phpunit.xml,eslint.config.js,tsconfig*.json,vite.config.ts,components.json,index.html,package.json,package-lock.json,Dockerfile,docker,.dockerignore}
+# o .env criado ao rodar o artisan aqui não pode ir no pacote: cada instalação gera a própria APP_KEY
+rm -f "$TMP/.env"
 mkdir -p "$TMP"/storage/{app/public,logs,framework/{cache/data,sessions,views}} "$TMP/bootstrap/cache"
 rm -f "$SAIDA"
 (cd "$TMP" && zip -qr -X - .) >"$SAIDA"

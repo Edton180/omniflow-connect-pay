@@ -84,7 +84,9 @@ case "$TARGET" in
     ;;
   sistema)
     # O instalar.sh reinicia o site: o resultado é gravado ao final, com a versão nova
-    if bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1; then
+    resultado=0; bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1 || resultado=$?
+    garantir_no_ar >>"$LOG" 2>&1
+    if [[ "$resultado" == "0" ]]; then
       report "done" "Sistema atualizado para o código $(cut -c1-7 "${ROOT}/COMMIT" 2>/dev/null || echo 'mais novo') (versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo '?')). Conversas, dados e conexões mantidos."
     else
       # O instalador grava o que realmente aconteceu: só diz que voltou se a volta aconteceu de verdade
