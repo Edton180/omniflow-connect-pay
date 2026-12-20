@@ -32,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: \App\Support\TrustedProxies::resolve(env('TRUSTED_PROXIES')));
         // Sem login: telas vão para /auth e a API responde 401
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/auth');
+        // A oferta WebRTC das chamadas precisa da quebra de linha final (sem ela a BOB não lê o SDP)
+        $middleware->trimStrings(except: ['sdp']);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->web(append: [CheckInstallation::class, \App\Http\Middleware\EnsureAccountActive::class]);
         $middleware->api(append: [CheckInstallation::class]);

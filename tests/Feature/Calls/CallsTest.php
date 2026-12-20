@@ -244,6 +244,17 @@ class CallsTest extends EvolutionGoTestCase
         $this->assertStringContainsString('o navegador não conectou ao áudio', $msg);
     }
 
+    public function test_oferta_chega_a_bob_com_a_quebra_de_linha_final(): void
+    {
+        // Sem o CRLF final a BOB recusa: "oferta SDP inválida: failed to unmarshal SDP: EOF"
+        $this->enable();
+        $call = $this->ringing('CRLF');
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => "v=0\r\na=x\r\n"])->assertOk();
+        $this->as($this->ana)->postJson('/api/calls/start', ['channel_id' => $this->channel['id'], 'phone' => '5511977776666', 'sdp' => " v=0\r\n"])->assertOk();
+        $this->assertSame("v=0\r\na=x\r\n", collect($this->bobCalls)->firstWhere(0, '/call/answer')[1]['sdp']);
+        $this->assertSame(" v=0\r\n", collect($this->bobCalls)->firstWhere(0, '/call/start')[1]['sdp']);
+    }
+
     public function test_testar_chamadas_conecta_sem_ligar_para_ninguem(): void
     {
         $body = ['channel_id' => $this->channel['id'], 'sdp' => 'v=0'];
