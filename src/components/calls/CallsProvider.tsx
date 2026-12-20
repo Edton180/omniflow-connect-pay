@@ -188,7 +188,10 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     if (!active) return;
     const row = rows[active.id];
     if (!row) return;
-    if (!LIVE.includes(row.status)) endLocal(tr("ended"));
+    if (row.status === "failed" && row.reason === "browser_unreachable") {
+      endLocal();
+      toast.error(tr("browserUnreachable"));
+    } else if (!LIVE.includes(row.status)) endLocal(tr("ended"));
     else if (row.user_id && me && row.user_id !== me) endLocal(tr("transferredAway"));
   }, [rows, active, me, endLocal, tr]);
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { db } from "@/lib/db";
+import { DeleteConversationButton, deleteConversation, useCanDeleteConversation } from "@/components/tickets/DeleteConversation";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
@@ -691,17 +692,14 @@ export default function TicketsImproved() {
     setForwardDialogOpen(true);
   };
 
+  // Apagar conversa: só administradores; o servidor apaga também os arquivos (libera espaço)
+  const canDeleteConversation = useCanDeleteConversation();
+  const removeTicket = (id: string) => {
+    setTickets(prev => prev.filter(t => t.id !== id));
+    setSelectedTicket((prev: any) => prev?.id === id ? null : prev);
+  };
   const deleteTicket = async (ticket: any) => {
-    try {
-      await db.from("messages").delete().eq("ticket_id", ticket.id);
-      const { error } = await db.from("tickets").delete().eq("id", ticket.id);
-      if (error) throw error;
-      setTickets(prev => prev.filter(t => t.id !== ticket.id));
-      setSelectedTicket((prev: any) => prev?.id === ticket.id ? null : prev);
-      toast({ title: "Ticket excluído", description: "O ticket e as mensagens dele foram removidos." });
-    } catch (error: any) {
-      toast({ title: "Erro ao excluir ticket", description: error.message, variant: "destructive" });
-    }
+    if (await deleteConversation(ticket.id)) removeTicket(ticket.id);
   };
 
   // No quadro valem a busca e a fila; o status vira coluna (kanban) ou aba (lista)
@@ -771,7 +769,7 @@ export default function TicketsImproved() {
             onStatusChange={changeTicketStatus}
             onForward={forwardFromBoard}
             onDetails={(t) => navigate(`/tickets/${t.id}`, { state: { from: "quadro" } })}
-            onDelete={deleteTicket}
+            onDelete={canDeleteConversation ? deleteTicket : undefined}
             onNewTicket={() => setNewTicketOpen(true)}
             onRefresh={loadTickets}
             filters={
@@ -1034,6 +1032,7 @@ export default function TicketsImproved() {
                     <ArrowRight className="h-4 w-4 mr-1" />
                     Encaminhar
                   </Button>
+                  <DeleteConversationButton ticketId={selectedTicket.id} contactName={selectedTicket.contact?.name} compact onDeleted={() => removeTicket(selectedTicket.id)} />
                 </div>
               </div>
             </div>

@@ -120,6 +120,12 @@ prepare_env() {
     ips="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null | grep -E '^[0-9.]+$' || true)"
     [[ -z "$ips" ]] || ok "IP público para as chamadas: $ips (libere a porta $(env_get "$BOB_ENV" WHATSAPP_BOB_WEBRTC_PORT | grep . || echo 40000)/udp no firewall)"
   fi
+  # IP do computador na rede local: o navegador nem sempre alcança 127.0.0.1 da porta publicada pelo
+  # Docker (aí o áudio não conectava e a BOB derrubava a ligação em 30 s, que aparecia como perdida).
+  local lan
+  lan="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}' || true)"
+  [[ -n "$lan" ]] || lan="$(ipconfig getifaddr en0 2>/dev/null || true)"
+  [[ -z "$lan" || ",${ips}," == *",${lan},"* ]] || ips="${ips:+${ips},}${lan}"
   [[ ",${ips}," == *",127.0.0.1,"* ]] || ips="${ips:+${ips},}127.0.0.1"
   env_set "$BOB_ENV" WHATSAPP_BOB_PUBLIC_IP "$ips"
   if [[ "$(uname -s)" != "Linux" || "$(env_get "$OMNIFLOW_ENV" OMNIFLOW_LOCAL)" == "1" ]]; then

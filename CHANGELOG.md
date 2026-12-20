@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.49.0] - 2026-12-20
+
+### Corrigido
+- **Chamada pela API WhatsApp BOB que tocava e caía como "perdida".** A causa é o áudio do navegador não chegar à porta das chamadas da BOB (40000/UDP): depois de 30 s a BOB desligava e o celular mostrava "perdida", sem nenhum aviso no OmniFlow. Com a BOB 2.10.0:
+  - A chamada que cai por isso fica como **Falhou** no histórico, com o motivo "o navegador não conectou ao áudio", e o atendente vê o aviso na hora. Recebida que cai assim abre atendimento para retornar, como a perdida.
+  - Botão **Testar chamadas** na tela Chamadas: confere, sem ligar para ninguém, se o áudio deste navegador chega à BOB e diz o que liberar se não chegar.
+  - O filtro do histórico tem a opção **Falhou**.
+  - O instalador da BOB (`whatsapp-bob.sh`, também no `atualizar`) inclui o IP da rede local nos endereços de áudio, para quem usa o OmniFlow na mesma rede do servidor.
+
+### Adicionado
+- **Apagar conversa** (administradores da empresa, revenda e super admin): no cabeçalho da conversa, nos Detalhes e no quadro de Atendimentos. Apaga do OmniFlow as mensagens, os arquivos guardados no servidor (fotos, áudios, vídeos, documentos) e os registros ligados, para liberar espaço; o contato continua. Vale para qualquer canal (API BOB, Evolution, WhatsApp oficial, Telegram...). Arquivo encaminhado que outra conversa usa fica. Atendente comum não vê o botão e o servidor recusa (antes qualquer atendente podia apagar e os arquivos ficavam no disco).
+
 ## [12.48.0] - 2026-12-20
 
 ### Corrigido

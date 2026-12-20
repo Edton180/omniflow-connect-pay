@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PhoneCall, Phone, Video, PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, MessageSquare } from "lucide-react";
+import { PhoneCall, Phone, Video, Activity, PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, MessageSquare } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { db } from "@/lib/db";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { formatDuration } from "@/lib/callsRtc";
+import { formatDuration, preparePhone } from "@/lib/callsRtc";
 import { callTime, useCalls, type CallRow } from "@/components/calls/CallsProvider";
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -50,6 +50,37 @@ export default function Calls() {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setEnabling(null);
+    }
+  };
+
+  // Teste sem ligar para ninguém: o áudio deste navegador chega à porta das chamadas da BOB?
+  const [testing, setTesting] = useState(false);
+  const testCalls = async () => {
+    if (!channelId) return;
+    setTesting(true);
+    let close = () => {};
+    try {
+      const { iceServers } = await api<{ iceServers: RTCIceServer[] }>(`/calls/ice-servers?channel_id=${encodeURIComponent(channelId)}`);
+      const { phone, sdp } = await preparePhone(iceServers || [], false, () => undefined, () => undefined);
+      close = phone.close;
+      const res = await api<{ sdp: string }>("/calls/test", { method: "POST", body: { channel_id: channelId, sdp } });
+      await phone.pc.setRemoteDescription({ type: "answer", sdp: res.sdp });
+      const okConn = await new Promise<boolean>((done) => {
+        const check = () => {
+          if (phone.pc.connectionState === "connected") done(true);
+          else if (phone.pc.connectionState === "failed") done(false);
+        };
+        phone.pc.addEventListener("connectionstatechange", check);
+        check();
+        setTimeout(() => done(phone.pc.connectionState === "connected"), 12000);
+      });
+      if (okConn) toast.success(tr("testOk"));
+      else toast.error(tr("testFail"), { duration: 15000 });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      close();
+      setTesting(false);
     }
   };
 
@@ -135,6 +166,9 @@ export default function Calls() {
                 </div>
                 <Button type="submit" disabled={!canDial}><Phone className="mr-1 h-4 w-4" />{tr("voiceCall")}</Button>
                 <Button type="button" variant="outline" disabled={!canDial} onClick={() => calls!.start(channelId, digits, true)}><Video className="mr-1 h-4 w-4" />{tr("videoCall")}</Button>
+                <Button type="button" variant="ghost" disabled={!channelId || testing || !!calls?.active} onClick={testCalls} data-testid="calls-test">
+                  {testing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Activity className="mr-1 h-4 w-4" />}{tr("testCalls")}
+                </Button>
               </form>
             )}
           </CardContent>
@@ -146,7 +180,7 @@ export default function Calls() {
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="w-48" aria-label={tr("filter")}><SelectValue /></SelectTrigger>
               <SelectContent>
-                {["all", "missed", "ended", "rejected", "connected", "ringing"].map((s) => <SelectItem key={s} value={s}>{tr(`status.${s}`)}</SelectItem>)}
+                {["all", "missed", "failed", "ended", "rejected", "connected", "ringing"].map((s) => <SelectItem key={s} value={s}>{tr(`status.${s}`)}</SelectItem>)}
               </SelectContent>
             </Select>
           </CardHeader>
@@ -167,6 +201,7 @@ export default function Calls() {
                         <p className="text-xs text-muted-foreground">
                           +{c.phone} · {fmt(c.started_at)}{c.user?.full_name ? ` · ${c.user.full_name}` : ""}
                         </p>
+                        {c.status === "failed" && c.reason === "browser_unreachable" && <p className="text-xs text-destructive">{tr("browserUnreachable")}</p>}
                       </div>
                       {!!c.duration_seconds && <span className="text-sm tabular-nums text-muted-foreground">{formatDuration(c.duration_seconds)}</span>}
                       <Badge variant={STATUS_VARIANT[c.status] || "outline"}>{tr(`status.${c.status}`)}</Badge>

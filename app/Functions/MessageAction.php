@@ -10,6 +10,7 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MessageActions;
+use App\Services\Privacy\PrivacyService;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -20,6 +21,7 @@ use Throwable;
  *  {action: delete, messageId}                   → apaga para todos (só mensagens do atendente)
  *  {action: delete_local, messageId}             → apaga para mim: some só do OmniFlow (qualquer mensagem)
  *  {action: edit, messageId, text}               → edita o texto (só mensagens do atendente)
+ *  {action: delete_conversation, ticketId}       → apaga o atendimento inteiro do OmniFlow (só administradores)
  * Webchat e conversas sem canal externo fazem a ação só no OmniFlow.
  */
 class MessageAction extends ServerFunction
@@ -39,6 +41,18 @@ class MessageAction extends ServerFunction
             }
 
             return ['success' => true] + $this->capabilities($ticket);
+        }
+        if ($action === 'delete_conversation') {
+            // Libera espaço: apaga só no OmniFlow (mensagens, arquivos e registros ligados), em qualquer canal
+            $ticket = $db->find('tickets', (string) $request->input('ticketId'));
+            if (! $ticket || ! $viewer->canAccessTenant($ticket['tenant_id'])) {
+                $this->fail('Ticket não encontrado.', 404);
+            }
+            if (! $viewer->isAdminOf($ticket['tenant_id']) && ! $viewer->isPartnerAdminOf($ticket['tenant_id'])) {
+                $this->fail('Só administradores podem apagar conversas.', 403);
+            }
+
+            return ['success' => true] + app(PrivacyService::class)->deleteConversation($ticket, $viewer->id);
         }
         if (! in_array($action, ['react', 'delete', 'delete_local', 'edit'], true)) {
             $this->fail('Ação inválida.');

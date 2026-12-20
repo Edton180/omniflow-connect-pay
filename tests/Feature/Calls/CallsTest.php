@@ -59,6 +59,7 @@ class CallsTest extends EvolutionGoTestCase
             return match ($path) {
                 '/call/settings' => Http::response(['message' => 'success', 'data' => ['enabled' => (bool) ($body['enabled'] ?? true), 'active' => true, 'reconnected' => true]]),
                 '/call/ice-servers' => Http::response(['message' => 'success', 'data' => ['iceServers' => [['urls' => ['stun:stun.exemplo:3478']], ['urls' => ['turn:turn.exemplo:3478'], 'username' => '1:x', 'credential' => 'temp']]]]),
+                '/call/test' => Http::response(['message' => 'success', 'data' => ['type' => 'answer', 'sdp' => "v=0\r\nteste-bob"]]),
                 '/call/answer', '/call/transfer' => Http::response(['message' => 'success', 'data' => ['type' => 'answer', 'sdp' => "v=0\r\nresposta-bob", 'call' => ['callId' => $body['callId'], 'status' => 'connected']]]),
                 '/call/start' => Http::response(['message' => 'success', 'data' => ['type' => 'answer', 'sdp' => "v=0\r\nresposta-bob",
                     'call' => ['callId' => 'OUT'.(++$this->seq), 'number' => $body['number'], 'fromMe' => true, 'isVideo' => $body['video'], 'status' => 'ringing', 'startedAt' => time()]]]),
@@ -227,6 +228,31 @@ class CallsTest extends EvolutionGoTestCase
         $ticket = Store::system()->find('tickets', $call['ticket_id']);
         $this->assertSame('open', $ticket['status']);
         $this->assertSame('📹 Chamada de vídeo perdida', $ticket['last_message']);
+    }
+
+    public function test_navegador_sem_audio_fica_como_falha_com_o_motivo(): void
+    {
+        $this->enable();
+        $call = $this->ringing('SEMAUDIO');
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+        $this->event('CallEnded', ['callId' => 'SEMAUDIO', 'status' => 'failed', 'reason' => 'browser_unreachable', 'fromMe' => false]);
+
+        $call = Store::system()->find('calls', $call['id']);
+        $this->assertSame('failed', $call['status']);
+        $this->assertSame('browser_unreachable', $call['reason']);
+        $msg = DB::table('messages')->where('external_message_id', 'call:SEMAUDIO')->value('content');
+        $this->assertStringContainsString('o navegador não conectou ao áudio', $msg);
+    }
+
+    public function test_testar_chamadas_conecta_sem_ligar_para_ninguem(): void
+    {
+        $body = ['channel_id' => $this->channel['id'], 'sdp' => 'v=0'];
+        $this->as($this->ana)->postJson('/api/calls/test', $body)->assertStatus(422);
+        $this->enable();
+        $this->as($this->ana)->postJson('/api/calls/test', $body)->assertOk()->assertJsonPath('sdp', "v=0\r\nteste-bob");
+        $sent = collect($this->bobCalls)->firstWhere(0, '/call/test')[1];
+        $this->assertSame('Ana', $sent['agent']);
+        $this->assertSame(0, DB::table('calls')->count());
     }
 
     public function test_recusada_automaticamente_fica_no_historico_sem_abrir_atendimento(): void
