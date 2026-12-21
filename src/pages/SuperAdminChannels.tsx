@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -136,12 +137,7 @@ export default function SuperAdminChannels() {
 
   const getStatusBadge = (status: string) => {
     const isActive = status === "active" || status === "connected";
-    return (
-      <Badge variant={isActive ? "default" : "secondary"} className="flex items-center gap-1">
-        {isActive ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-        {isActive ? "Ativo" : "Inativo"}
-      </Badge>
-    );
+    return <StatusBadge label={isActive ? "Conectado" : "Desconectado"} tone={isActive ? "success" : "neutral"} />;
   };
 
   const filteredChannels = channels.filter(channel => {

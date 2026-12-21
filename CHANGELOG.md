@@ -12,6 +12,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **LGPD, esconder dados do cliente:** em Configurações › Atendimento, "Esconder telefone e e-mail dos atendentes". O servidor manda só os 4 últimos números e a primeira letra do e-mail para atendentes (também dentro do atendimento) e não deixa a máscara sobrescrever o valor real. Administradores veem tudo (`tenants.hide_contact_data`).
 - **Aniversário da equipe:** data de aniversário em Meu perfil; no dia, a equipe recebe o aviso no sino (`profiles.birth_date`).
 
+### Alterado
+- **Super Admin repaginado:** Empresas e Usuários viram tabelas com busca, filtros (situação, papel e empresa) e ações no menu ⋯; textos em português ("Empresas", "Admin da empresa", "Atendente").
+- Selo de situação único (`StatusBadge`) com cor que diz o estado: verde ativo/conectado, azul em teste, âmbar atenção, vermelho erro, cinza inativo. Usado em Empresas, Usuários, Todos os canais e gateways de pagamento.
+- Títulos das telas no mesmo padrão: sem quadrado em degradê, sem letra em degradê e sem seta de voltar repetida nas telas do menu (Faturas, Comprovantes, Receita, Webhooks recebidos, Web Chat, Configurar canal); títulos grandes padronizados.
+
 ## [12.62.0] - 2026-12-21
 
 ### Adicionado

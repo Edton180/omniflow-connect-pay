@@ -141,7 +141,7 @@ export default function SuperAdminBackup() {
       <div className="container mx-auto p-6 space-y-6 max-w-5xl">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold">Backup</h1>
+            <h1 className="text-2xl font-bold">Backup</h1>
             <p className="text-muted-foreground">Cópias reais do banco e dos arquivos, guardadas no servidor e conferidas por SHA-256.</p>
           </div>
           <Button variant="outline" onClick={load}><RefreshCw className="h-4 w-4 mr-2" />Atualizar</Button>

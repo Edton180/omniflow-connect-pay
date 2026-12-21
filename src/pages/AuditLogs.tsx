@@ -130,7 +130,7 @@ export default function AuditLogs() {
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2"><FileText className="h-8 w-8 text-primary" />Auditoria</h1>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><FileText className="h-8 w-8 text-primary" />Auditoria</h1>
             <p className="text-muted-foreground mt-1">Quem fez o quê, quando e de onde. Senhas e chaves nunca aparecem aqui.</p>
           </div>
           <div className="flex gap-2">

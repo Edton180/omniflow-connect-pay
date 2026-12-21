@@ -112,7 +112,7 @@ export default function SuperAdminCRM() {
       <div className="p-8">
         <div className="mb-8 flex items-center justify-between">
           <div>
-            <h2 className="text-3xl font-bold mb-2">Todos os Leads do Sistema</h2>
+            <h2 className="text-2xl font-bold mb-2">Todos os Leads do Sistema</h2>
             <p className="text-muted-foreground">Visualize todos os leads CRM de todas as empresas</p>
           </div>
           <div className="w-64">

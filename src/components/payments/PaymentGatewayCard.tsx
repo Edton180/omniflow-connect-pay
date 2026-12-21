@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -73,9 +74,7 @@ export const PaymentGatewayCard = ({ gateway, onConfigure, onDisconnect, loading
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Status</span>
-          <Badge variant={gateway.connected ? "default" : "secondary"}>
-            {gateway.connected ? "Conectado" : "Não Conectado"}
-          </Badge>
+          <StatusBadge label={gateway.connected ? "Conectado" : "Não conectado"} tone={gateway.connected ? "success" : "neutral"} />
         </div>
 
         {gateway.connected && (

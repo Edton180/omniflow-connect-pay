@@ -418,7 +418,7 @@ export default function ChatbotSettings() {
               <Bot className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold">Chatbot com IA</h1>
+              <h1 className="text-2xl font-bold">Chatbot com IA</h1>
               <p className="text-muted-foreground">Configure o atendimento automático inicial</p>
             </div>
           </div>

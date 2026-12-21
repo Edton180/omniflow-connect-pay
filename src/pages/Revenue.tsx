@@ -7,9 +7,7 @@ import { db } from "@/lib/db";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import FinancialReports from "./FinancialReports";
-import { useVoltar } from "@/hooks/useVoltar";
 import { 
-  ArrowLeft, 
   DollarSign, 
   TrendingUp, 
   CreditCard, 
@@ -29,7 +27,6 @@ const Revenue = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const aba = params.get("aba") === "relatorios" ? "reports" : params.get("aba") === "pagamentos" ? "payments" : "charts";
-  const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalRevenue: 0,
@@ -170,11 +167,8 @@ const Revenue = () => {
     <div className="bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-8">
-          <Button variant="outline" size="icon" onClick={voltar}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
           <div>
-            <h1 className="text-3xl font-bold text-gradient">Receita e Faturamento</h1>
+            <h1 className="text-2xl font-bold">Receita e faturamento</h1>
             <p className="text-muted-foreground">Acompanhe pagamentos e receitas em tempo real</p>
           </div>
         </div>
