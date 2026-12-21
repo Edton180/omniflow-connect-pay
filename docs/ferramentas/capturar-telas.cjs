@@ -94,7 +94,8 @@ async function tabs(page, base) {
     for (let i = 0; i < (await all.count().catch(() => 0)); i++) {
         const tab = all.nth(i);
         if ((await tab.getAttribute('aria-selected')) === 'true' || !(await tab.isVisible().catch(() => false))) continue;
-        const label = (await tab.innerText().catch(() => '')).trim();
+        // só a primeira linha: abas com contador ("Abertos\n7") mudam de número a cada atualização
+        const label = (await tab.innerText().catch(() => '')).split('\n')[0].trim();
         if (label && !labels.includes(label)) labels.push(label);
     }
     for (const label of labels) {
@@ -245,7 +246,7 @@ async function pdv(browser) {
     await home();
     await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
     await page.keyboard.press('Escape');
-    await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações' }).click());
+    await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).click());
     await page.keyboard.press('Escape');
     await home();
     await step('pdv-caixas-das-lojas', () => page.getByRole('button', { name: 'Caixas das lojas' }).click());
