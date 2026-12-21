@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { exportConversationPdf } from "@/components/tickets/exportConversation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning, MoreVertical, Download, Link2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -42,6 +44,8 @@ import { NewTicketDialog } from "@/components/tickets/NewTicketDialog";
 
 const BOARD_MODE_KEY = "omniflow:atendimentos:quadro";
 
+const CLOSE_REASONS = ["Resolvido", "Venda feita", "Dúvida respondida", "Sem resposta do cliente", "Encaminhado a outro setor", "Spam ou engano"];
+
 export default function TicketsImproved() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,6 +62,9 @@ export default function TicketsImproved() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [chatSearch, setChatSearch] = useState<string | null>(null); // null = busca fechada
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [closeReason, setCloseReason] = useState("");
   const [selectMode, setSelectMode] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
   const [messageText, setMessageText] = useState("");
@@ -161,7 +168,7 @@ export default function TicketsImproved() {
 
   // Handle ticket selection from navigation state
   useEffect(() => {
-    const wanted = location.state?.ticketId;
+    const wanted = location.state?.ticketId || searchParams.get("ticket");
     if (!wanted || loadingTickets) return;
     const ticket = tickets.find(t => t.id === wanted);
     if (ticket) {
@@ -171,6 +178,7 @@ export default function TicketsImproved() {
       const params = new URLSearchParams(location.search);
       params.delete("visao");
       params.delete("modo");
+      params.delete("ticket");
       const qs = params.toString();
       navigate({ pathname: location.pathname, search: qs ? `?${qs}` : "" }, { replace: true, state: null });
     } else if (!stateReloadDone.current.has(wanted)) {
@@ -178,7 +186,7 @@ export default function TicketsImproved() {
       stateReloadDone.current.add(wanted);
       loadTickets();
     }
-  }, [location.state, tickets, loadingTickets]);
+  }, [location.state, location.search, tickets, loadingTickets]);
 
   useEffect(() => {
     filterTickets();
@@ -199,7 +207,7 @@ export default function TicketsImproved() {
   }, [selectedTicket]);
 
   // Trocar de conversa volta para mensagem ao cliente (a nota interna não passa de uma para outra)
-  useEffect(() => { setIsPrivateNote(false); }, [selectedTicket?.id]);
+  useEffect(() => { setIsPrivateNote(false); setChatSearch(null); }, [selectedTicket?.id]);
 
   // Realtime subscription for tickets
   useEffect(() => {
@@ -682,11 +690,12 @@ export default function TicketsImproved() {
   };
 
   /** Muda o status de um ticket (chat, lista ou kanban) e reflete na hora em todas as visões. */
-  const changeTicketStatus = async (ticket: any, status: string) => {
+  const changeTicketStatus = async (ticket: any, status: string, extra: Record<string, unknown> = {}) => {
     if (!ticket || !status) return;
     const updates: any = {
       status,
       updated_at: new Date().toISOString(),
+      ...extra,
     };
     // Ao fechar registra o horário; ao reabrir limpa
     updates.closed_at = status === "closed" ? new Date().toISOString() : null;
@@ -797,6 +806,8 @@ export default function TicketsImproved() {
   }, [forwardDialogOpen]);
 
   const waba = wabaWindow(selectedTicket?.channel, messages);
+  const chatTerm = (chatSearch || "").trim().toLowerCase();
+  const shownMessages = chatTerm ? messages.filter((m) => (m.content || "").toLowerCase().includes(chatTerm)) : messages;
 
   return (
     <AppLayout>
@@ -1136,7 +1147,7 @@ export default function TicketsImproved() {
                   {getStatusBadge(selectedTicket.status)}
                   <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} tenantId={selectedTicket.tenant_id} />
                   {selectedTicket.status !== "closed" ? (
-                    <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => changeTicketStatus(selectedTicket, "closed")} title="Encerrar o atendimento">
+                    <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => { setCloseReason(""); setResolveOpen(true); }} title="Encerrar o atendimento">
                       <CheckCircle2 className="h-4 w-4 mr-1" />
                       Resolver
                     </Button>
@@ -1150,9 +1161,26 @@ export default function TicketsImproved() {
                     <ArrowRight className="h-4 w-4 mr-1" />
                     <span className="hidden 2xl:inline">Encaminhar</span>
                   </Button>
-                  <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setStatusDialogOpen(true)} title="Mudar status (aberto, pendente, fechado)">
-                    <RefreshCw className="h-4 w-4" />
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="icon" className="h-9 w-9" title="Mais ações" aria-label="Mais ações">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setChatSearch("")}><Search className="mr-2 h-4 w-4" />Buscar na conversa</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setStatusDialogOpen(true)}><RefreshCw className="mr-2 h-4 w-4" />Mudar status</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => {
+                        const ok = exportConversationPdf({ contact: selectedTicket.contact?.name || "Contato", protocol: ticketProtocol(selectedTicket.id), company: selectedTicket.source_channel?.name || "", messages });
+                        if (!ok) toast({ title: "Libere as janelas (pop-up) deste site para exportar", variant: "destructive" });
+                      }}><Download className="mr-2 h-4 w-4" />Exportar conversa (PDF)</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={async () => {
+                        const link = `${window.location.origin}/view-tickets?ticket=${selectedTicket.id}`;
+                        try { await navigator.clipboard.writeText(link); toast({ title: "Link copiado", description: "Quem tiver acesso a este atendimento abre a conversa direto." }); }
+                        catch { toast({ title: "Copie o link", description: link }); }
+                      }}><Link2 className="mr-2 h-4 w-4" />Copiar link do atendimento</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1170,8 +1198,17 @@ export default function TicketsImproved() {
             <div className="flex flex-1 min-h-0">
             <div className="flex flex-1 min-w-0 flex-col">
             {/* Mensagens */}
+            {chatSearch !== null && (
+              <div className="flex items-center gap-2 border-b bg-card px-3 py-2">
+                <Search className="h-4 w-4 text-muted-foreground" />
+                <Input autoFocus value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder="Buscar nesta conversa..." className="h-8"
+                  onKeyDown={(e) => { if (e.key === "Escape") setChatSearch(null); }} />
+                {chatSearch.trim() && <span className="whitespace-nowrap text-xs text-muted-foreground">{shownMessages.length} de {messages.length}</span>}
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setChatSearch(null)} aria-label="Fechar busca"><X className="h-4 w-4" /></Button>
+              </div>
+            )}
             <div id="chat-messages" className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/20">
-              <WithDaySeparators messages={messages}>{(message) => (
+              <WithDaySeparators messages={shownMessages}>{(message) => (
                 <div
                   className={`flex ${message.is_from_contact ? "justify-start" : "justify-end"} group`}
                 >
@@ -1475,6 +1512,34 @@ export default function TicketsImproved() {
             </Button>
             <Button onClick={handleForward}>
               Encaminhar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Resolver: encerra com o motivo (vai para os relatórios) */}
+      <Dialog open={resolveOpen} onOpenChange={setResolveOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Resolver atendimento</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Label>Motivo do encerramento</Label>
+            <div className="flex flex-wrap gap-2">
+              {CLOSE_REASONS.map((r) => (
+                <Button key={r} type="button" size="sm" variant={closeReason === r ? "default" : "outline"} onClick={() => setCloseReason(r)}>{r}</Button>
+              ))}
+            </div>
+            <Input value={closeReason} onChange={(e) => setCloseReason(e.target.value.slice(0, 120))} placeholder="Ou escreva o motivo (opcional)" />
+            <p className="text-xs text-muted-foreground">Ao encerrar, a avaliação é enviada ao cliente (se estiver ligada em Configurações).</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResolveOpen(false)}>Cancelar</Button>
+            <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={async () => {
+              await changeTicketStatus(selectedTicket, "closed", { close_reason: closeReason.trim() || null });
+              setResolveOpen(false);
+            }}>
+              <CheckCircle2 className="h-4 w-4 mr-1" />Resolver
             </Button>
           </DialogFooter>
         </DialogContent>

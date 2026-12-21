@@ -945,6 +945,7 @@ return [
             'evaluation_score' => 'int',
             'evaluation_feedback' => 'string',
             'evaluated_at' => 'datetime',
+            'close_reason' => 'string',
         ],
         'uuid_pk' => true,
         'fks' => [

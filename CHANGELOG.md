@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.55.0] - 2026-12-21
+
+### Adicionado
+- **Atendimentos: motivo do encerramento.** O botão **Resolver** pergunta o motivo (Resolvido, Venda feita, Dúvida respondida, Sem resposta do cliente, Encaminhado a outro setor, Spam ou engano, ou um texto livre). O motivo fica no atendimento (coluna nova `tickets.close_reason`, migração 000062) e aparece no painel do contato.
+- **Menu "Mais ações" no cabeçalho da conversa:**
+  - **Buscar na conversa**: mostra só as mensagens com o texto procurado e quantas são.
+  - **Exportar conversa (PDF)**: abre o histórico limpo e a impressão do navegador ("Salvar como PDF"); notas internas saem marcadas.
+  - **Copiar link do atendimento**: `/view-tickets?ticket=…` abre a conversa direto para quem tem acesso a ela.
+  - **Mudar status** passou para este menu.
+
 ## [12.54.0] - 2026-12-21
 
 ### Adicionado

@@ -4077,6 +4077,7 @@ export type Database = {
           bot_state: Json | null
           channel: string
           closed_at: string | null
+          close_reason: string | null
           contact_id: string
           created_at: string | null
           evaluated_at: string | null
@@ -4095,6 +4096,7 @@ export type Database = {
           bot_state?: Json | null
           channel: string
           closed_at?: string | null
+          close_reason?: string | null
           contact_id: string
           created_at?: string | null
           evaluated_at?: string | null
@@ -4113,6 +4115,7 @@ export type Database = {
           bot_state?: Json | null
           channel?: string
           closed_at?: string | null
+          close_reason?: string | null
           contact_id?: string
           created_at?: string | null
           evaluated_at?: string | null
