@@ -8,6 +8,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Fluxos do robô, novos blocos:** Localização (nome, endereço e coordenadas), Cartão de contato, Cobrança Pix (chave, tipo e nome de quem recebe) e Esperar (o fluxo continua sozinho depois de X minutos; se um atendente assumir antes, o robô para).
 - **Menu de opções com botões ou lista:** cada menu escolhe entre texto numerado, botões (até 3) ou lista (até 10). O clique volta com o id da opção e segue pela saída certa. Conexão sem botões ou lista recebe as opções numeradas.
 - Comando `flows:resume` (de minuto em minuto no agendador) retoma as conversas do bloco Esperar.
+- IA: Claude Sonnet 5.6, Claude Opus 5.6 e Claude Fable 5.2 no catálogo. Sonnet e Opus 5.5 passam sozinhos para a 5.6 (migração 000068); o padrão da Anthropic agora é `claude-sonnet-5-6`.
+
+### Corrigido
+- Fluxos: clique em botão ou lista com título longo (cortado em 20 ou 24 caracteres) é reconhecido; lista com mais de 10 opções vai como texto numerado.
+- Messenger e Instagram: figurinha recebida chega como figurinha (a Meta passou a mandar o tipo `sticker` em 30/08/2026), e não mais como documento.
 
 ## [12.61.0] - 2026-12-21
 

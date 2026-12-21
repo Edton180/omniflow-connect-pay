@@ -25,7 +25,7 @@ class AiProviders
     public const DEFAULT_MODELS = [
         'openai' => 'gpt-6-luna',
         'google' => 'gemini-4-hydrogen',
-        'anthropic' => 'claude-sonnet-5-5',
+        'anthropic' => 'claude-sonnet-5-6',
         'xai' => 'grok-4.3',
         'deepseek' => 'deepseek-flash',
         'mistral' => 'mistral-small-latest',

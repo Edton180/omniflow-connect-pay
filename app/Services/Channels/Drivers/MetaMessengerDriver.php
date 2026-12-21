@@ -245,7 +245,7 @@ class MetaMessengerDriver extends Driver implements \App\Services\Channels\Messa
                         $m['text'] = "https://maps.google.com/?q={$c['lat']},{$c['long']}";
                     } elseif ($url) {
                         $mediaType = match ($kind) {
-                            'image' => 'image', 'video' => 'video', 'audio' => 'audio', default => 'document'
+                            'image' => 'image', 'sticker' => 'sticker', 'video' => 'video', 'audio' => 'audio', default => 'document'
                         };
                         $mediaUrl = $this->storeRemoteMedia($channel, $url) ?? $url;
                     }

@@ -11,8 +11,9 @@ export const externalProviderModels = [
   { id: "ext:google/gemini-4-carbon", name: "Gemini 4 Carbon", provider: "Google", providerKey: "google", description: "O mais avançado do Gemini", tier: "premium", type: "text" },
   // Anthropic Claude
   { id: "ext:anthropic/claude-haiku-5-5", name: "Claude Haiku 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Rápido e econômico", tier: "fast", type: "text" },
-  { id: "ext:anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Equilíbrio entre qualidade e custo", tier: "standard", type: "text" },
-  { id: "ext:anthropic/claude-opus-5-5", name: "Claude Opus 5.5", provider: "Anthropic", providerKey: "anthropic", description: "Máxima qualidade de raciocínio", tier: "premium", type: "text" },
+  { id: "ext:anthropic/claude-sonnet-5-6", name: "Claude Sonnet 5.6", provider: "Anthropic", providerKey: "anthropic", description: "Equilíbrio entre qualidade e custo", tier: "standard", type: "text" },
+  { id: "ext:anthropic/claude-opus-5-6", name: "Claude Opus 5.6", provider: "Anthropic", providerKey: "anthropic", description: "Máxima qualidade de raciocínio", tier: "premium", type: "text" },
+  { id: "ext:anthropic/claude-fable-5-2", name: "Claude Fable 5.2", provider: "Anthropic", providerKey: "anthropic", description: "O mais avançado da Anthropic", tier: "premium", type: "text" },
   // xAI Grok
   { id: "ext:xai/grok-4.3", name: "Grok 4.3", provider: "xAI", providerKey: "xai", description: "Econômico, para o dia a dia", tier: "standard", type: "text" },
   { id: "ext:xai/grok-4.7", name: "Grok 4.7", provider: "xAI", providerKey: "xai", description: "O mais avançado da xAI", tier: "premium", type: "text" },
