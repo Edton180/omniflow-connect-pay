@@ -14,6 +14,7 @@ use App\Services\Events\EventBus;
 use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
+use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -220,6 +221,10 @@ class Hooks
                         if (($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
                             $svc->send(self::decode('tickets', $new));
                         }
+                    }
+                    // Transferido para uma fila sem atendente: distribuição automática da fila (rodízio ou menor carga)
+                    if (! empty($new['queue_id']) && ($new['queue_id'] ?? null) !== ($old['queue_id'] ?? null) && empty($new['assigned_to'])) {
+                        app(TicketDistributor::class)->assign($ticket);
                     }
                     if (($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
                         if (! empty($new['assigned_to'])) {

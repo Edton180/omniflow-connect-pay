@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.56.0] - 2026-12-21
+
+### Adicionado
+- **Distribuição automática por fila.** Em Filas › Editar, o campo **Distribuição** escolhe:
+  - **Manual (quem aceitar)**: como era antes, o atendimento espera alguém clicar em Aceitar.
+  - **Rodízio**: um atendimento para cada membro online da fila, em sequência.
+  - **Menor carga**: vai para o membro online com menos atendimentos abertos (empate segue o rodízio).
+  - **Limite por atendente** (opcional): quem chegou ao limite de atendimentos abertos não recebe mais até liberar.
+  - Vale para conversas novas que nenhum robô/IA atendeu e para atendimentos transferidos para a fila sem atendente. Sem ninguém online, o atendimento espera na fila e o cliente recebe a posição, como antes.
+  - Migração 000063: `queues.distribution_mode` e `queues.max_tickets_per_agent`.
+
+### Alterado
+- **Presença online em todas as telas.** Antes o atendente só aparecia online com o Chat interno aberto; agora conta em qualquer tela do sistema.
+
 ## [12.55.0] - 2026-12-21
 
 ### Adicionado

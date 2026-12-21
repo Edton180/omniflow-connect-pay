@@ -803,6 +803,8 @@ return [
             'updated_at' => 'datetime',
             'routing_message' => 'string',
             'last_assigned_agent_id' => 'uuid',
+            'distribution_mode' => 'string',
+            'max_tickets_per_agent' => 'int',
         ],
         'uuid_pk' => true,
         'fks' => [
