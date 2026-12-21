@@ -184,7 +184,7 @@ export default function TicketsImproved() {
     filterTickets();
   }, [tickets, searchTerm, statusFilter, queueFilter, unreadOnly, marks.pinned, marks.seen]);
 
-  useEffect(() => { marks.seedIfEmpty(tickets); }, [tickets, marks.seedIfEmpty]);
+  useEffect(() => { if (!loadingTickets) marks.seedIfEmpty(tickets); }, [tickets, loadingTickets, marks.seedIfEmpty]);
 
   // A conversa aberta conta como lida (também quando chega mensagem nova com ela aberta)
   const openTicketState = tickets.find((t) => t.id === selectedTicket?.id);
@@ -1068,7 +1068,7 @@ export default function TicketsImproved() {
                     <Button size="icon" variant="ghost" className="h-7 w-7 bg-background/80" title={pinned ? "Desafixar" : "Fixar no topo"} onClick={(e) => { e.stopPropagation(); marks.togglePin([ticket.id]); }}>
                       {pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                     </Button>
-                    {!unread && (
+                    {!unread && ticket.status !== "closed" && (
                       <Button size="icon" variant="ghost" className="h-7 w-7 bg-background/80" title="Marcar como não lida" onClick={(e) => { e.stopPropagation(); marks.markUnread([ticket.id]); if (selectedTicket?.id === ticket.id) setSelectedTicket(null); }}>
                         <MailWarning className="h-3.5 w-3.5" />
                       </Button>

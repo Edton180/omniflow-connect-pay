@@ -62,13 +62,14 @@ export function useInboxMarks(userId: string | undefined) {
     });
   }, [seenKey]);
 
-  // Primeira vez neste navegador: o que já está na lista conta como visto (não pinta tudo de não lido)
+  // Primeira vez neste navegador: o que já está na lista conta como visto (não pinta tudo de não lido).
+  // Chamar só depois da primeira carga da lista.
   const seedIfEmpty = useCallback((tickets: { id: string; updated_at: string }[]) => {
     let stored = true;
     try { stored = localStorage.getItem(seenKey) !== null; } catch { /* sem storage */ }
-    if (!tickets.length || stored) return;
-    markSeen(tickets);
-  }, [seenKey, markSeen]);
+    if (stored || !userId) return;
+    markSeen(tickets); // grava mesmo vazia: o que chegar depois já conta como novo
+  }, [seenKey, markSeen, userId]);
 
   return { pinned, seen, togglePin, markSeen, markUnread, seedIfEmpty };
 }
