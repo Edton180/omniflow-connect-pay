@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.51.0] - 2026-12-21
+
+### Alterado
+- **Design novo, etapa 2: menu lateral mais limpo.** O menu deixou o fundo roxo e ficou claro (escuro no tema escuro), com o roxo só no item da tela aberta. Os grupos (Atendimento, Vendas & CRM, Ferramentas, Administração...) recolhem com um clique e o sistema lembra quais ficaram fechados; o grupo da tela aberta fica sempre aberto.
+- Meu perfil, Tema e Sair saíram do menu: ficam na barra superior (menu da conta).
+- Sombras dos cartões neutras (sem o tom roxo), para o roxo marcar só a marca, os botões principais e o que está selecionado.
+
 ## [12.50.0] - 2026-12-21
 
 ### Alterado
