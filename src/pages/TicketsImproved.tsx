@@ -9,10 +9,11 @@ import { TenantSelector } from "@/components/common/TenantSelector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -31,6 +32,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { MessageTime, PrivateNoteLabel, WabaWindowStrip, WithDaySeparators, privateNoteBubble, wabaWindow } from "@/components/tickets/ChatTimeline";
 import { FlowSender } from "@/components/flows/FlowSender";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { isUnread, useInboxMarks } from "@/components/tickets/inboxMarks";
 import { TicketContactPanel, ticketProtocol } from "@/components/tickets/TicketContactPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -44,6 +46,7 @@ export default function TicketsImproved() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile } = useAuth();
+  const marks = useInboxMarks(user?.id);
   const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading } = useTenantAccess();
   const { toast } = useToast();
   const [tickets, setTickets] = useState<any[]>([]);
@@ -54,6 +57,9 @@ export default function TicketsImproved() {
   const [messages, setMessages] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [checked, setChecked] = useState<string[]>([]);
   const [messageText, setMessageText] = useState("");
   const [sending, setSending] = useState(false);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
@@ -176,7 +182,15 @@ export default function TicketsImproved() {
 
   useEffect(() => {
     filterTickets();
-  }, [tickets, searchTerm, statusFilter, queueFilter]);
+  }, [tickets, searchTerm, statusFilter, queueFilter, unreadOnly, marks.pinned, marks.seen]);
+
+  useEffect(() => { marks.seedIfEmpty(tickets); }, [tickets, marks.seedIfEmpty]);
+
+  // A conversa aberta conta como lida (também quando chega mensagem nova com ela aberta)
+  const openTicketState = tickets.find((t) => t.id === selectedTicket?.id);
+  useEffect(() => {
+    if (openTicketState) marks.markSeen([openTicketState]);
+  }, [openTicketState?.id, openTicketState?.updated_at, marks.markSeen]);
 
   useEffect(() => {
     if (selectedTicket) {
@@ -388,6 +402,13 @@ export default function TicketsImproved() {
         t.last_message?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
+
+    if (unreadOnly) {
+      filtered = filtered.filter(t => isUnread(t, marks.seen));
+    }
+
+    // Fixadas primeiro (a ordem de cada grupo continua a da mais recente)
+    filtered.sort((a, b) => Number(marks.pinned.includes(b.id)) - Number(marks.pinned.includes(a.id)));
 
     setFilteredTickets(filtered);
   };
@@ -696,6 +717,39 @@ export default function TicketsImproved() {
     }
   };
 
+  // Aceitar: o atendente assume o atendimento que estava aguardando (espiar é só abrir sem aceitar)
+  const acceptTicket = async (ticket: any) => {
+    if (!user?.id) return;
+    const updates = { assigned_to: user.id, status: "open", updated_at: new Date().toISOString() };
+    const { error } = await db.from("tickets").update(updates).eq("id", ticket.id);
+    if (error) {
+      toast({ title: "Não foi possível aceitar", description: error.message, variant: "destructive" });
+      return;
+    }
+    const assigned_user = { id: user.id, full_name: profile?.full_name };
+    setTickets(prev => prev.map(t => t.id === ticket.id ? { ...t, ...updates, assigned_user } : t));
+    setSelectedTicket((prev: any) => prev?.id === ticket.id ? { ...prev, ...updates, assigned_user } : prev);
+    toast({ title: "Atendimento aceito", description: "Agora ele é seu." });
+  };
+
+  // Ações em lote da lista
+  const checkedTickets = () => tickets.filter(t => checked.includes(t.id));
+  const endSelection = () => { setChecked([]); setSelectMode(false); };
+  const bulkResolve = async () => {
+    const ids = checked.filter(id => tickets.find(t => t.id === id)?.status !== "closed");
+    if (!ids.length) return endSelection();
+    const updates = { status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    const { error } = await db.from("tickets").update(updates).in("id", ids);
+    if (error) {
+      toast({ title: "Não foi possível resolver", description: error.message, variant: "destructive" });
+      return;
+    }
+    setTickets(prev => prev.map(t => ids.includes(t.id) ? { ...t, ...updates } : t));
+    setSelectedTicket((prev: any) => prev && ids.includes(prev.id) ? { ...prev, ...updates } : prev);
+    toast({ title: `${ids.length} atendimento(s) resolvido(s)` });
+    endSelection();
+  };
+
   const handleStatusChange = async () => {
     if (!selectedTicket || !newStatus) return;
     await changeTicketStatus(selectedTicket, newStatus);
@@ -880,7 +934,33 @@ export default function TicketsImproved() {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant={unreadOnly ? "secondary" : "ghost"} className="h-7 px-2 text-xs" onClick={() => setUnreadOnly(!unreadOnly)} aria-pressed={unreadOnly}>
+                <span className="mr-1.5 h-2 w-2 rounded-full bg-primary" />
+                Não lidas
+                {(() => { const n = tickets.filter(t => isUnread(t, marks.seen)).length; return n > 0 ? <span className="ml-1 font-semibold">{n}</span> : null; })()}
+              </Button>
+              <Button size="sm" variant={selectMode ? "secondary" : "ghost"} className="ml-auto h-7 px-2 text-xs" onClick={() => (selectMode ? endSelection() : setSelectMode(true))}>
+                <ListChecks className="mr-1 h-3.5 w-3.5" />
+                {selectMode ? "Cancelar" : "Selecionar"}
+              </Button>
+            </div>
           </div>
+
+          {selectMode && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b bg-muted/40 px-3 py-2 text-xs">
+              <Checkbox
+                checked={filteredTickets.length > 0 && filteredTickets.every(t => checked.includes(t.id))}
+                onCheckedChange={(v) => setChecked(v ? filteredTickets.map(t => t.id) : [])}
+                aria-label="Selecionar todas"
+              />
+              <span className="mr-auto">{checked.length} selecionada(s)</span>
+              <Button size="sm" className="h-7 bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700" disabled={!checked.length} onClick={bulkResolve}>Resolver</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!checked.length} onClick={() => { marks.markSeen(checkedTickets()); endSelection(); }}>Marcar lidas</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!checked.length} onClick={() => { marks.togglePin(checked); endSelection(); }}>Fixar</Button>
+            </div>
+          )}
 
           {/* Lista de Tickets */}
           <div className="flex-1 overflow-y-auto">
@@ -892,15 +972,26 @@ export default function TicketsImproved() {
                 )}
               </div>
             ) : (
-              filteredTickets.map((ticket) => (
+              filteredTickets.map((ticket) => {
+              const unread = selectedTicket?.id !== ticket.id && isUnread(ticket, marks.seen);
+              const pinned = marks.pinned.includes(ticket.id);
+              const waiting = ticket.status === "pending" && !ticket.assigned_to;
+              return (
               <div
                 key={ticket.id}
-                onClick={() => { setSelectedTicket(ticket); setMobileView("chat"); }}
-                className={`p-3 border-b cursor-pointer hover:bg-muted/50 transition-colors ${
+                onClick={() => {
+                  if (selectMode) { setChecked(prev => prev.includes(ticket.id) ? prev.filter(id => id !== ticket.id) : [...prev, ticket.id]); return; }
+                  setSelectedTicket(ticket); setMobileView("chat");
+                }}
+                className={`group/card relative p-3 border-b cursor-pointer hover:bg-muted/50 transition-colors ${
                   selectedTicket?.id === ticket.id ? 'bg-muted' : ''
                 }`}
               >
                 <div className="flex items-start gap-3">
+                  {selectMode && (
+                    <Checkbox className="mt-3" checked={checked.includes(ticket.id)} aria-label={`Selecionar ${ticket.contact?.name || "atendimento"}`} onClick={(e) => e.stopPropagation()}
+                      onCheckedChange={(v) => setChecked(prev => v ? [...prev, ticket.id] : prev.filter(id => id !== ticket.id))} />
+                  )}
                   <div className="relative">
                     <Avatar className="h-10 w-10">
                       <AvatarImage src={ticket.contact?.avatar_url} />
@@ -914,17 +1005,19 @@ export default function TicketsImproved() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between mb-1">
-                      <span className="font-medium text-sm truncate">
-                        {ticket.contact?.name || 'Sem nome'}
+                      <span className={`flex min-w-0 items-center gap-1 text-sm ${unread ? "font-bold" : "font-medium"}`}>
+                        {pinned && <Pin className="h-3 w-3 shrink-0 fill-current text-muted-foreground" aria-label="Fixada" />}
+                        <span className="truncate">{ticket.contact?.name || 'Sem nome'}</span>
                       </span>
-                      <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">
+                      <span className={`flex items-center gap-1.5 text-xs whitespace-nowrap ml-2 ${unread ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+                        {unread && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Não lida" />}
                         {formatDistanceToNow(new Date(ticket.updated_at), {
                           addSuffix: false,
                           locale: ptBR,
                         })}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className={`text-xs truncate ${unread ? "text-foreground" : "text-muted-foreground"}`}>
                       {ticket.last_message || 'Sem mensagens'}
                     </p>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -958,10 +1051,33 @@ export default function TicketsImproved() {
                         ))}
                       </div>
                     )}
+                    {waiting && !selectMode && (
+                      <div className="mt-2 flex gap-2">
+                        <Button size="sm" className="h-7 px-3 text-xs" onClick={(e) => { e.stopPropagation(); acceptTicket(ticket); setSelectedTicket(ticket); setMobileView("chat"); }}>
+                          Aceitar
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-7 px-3 text-xs" onClick={(e) => { e.stopPropagation(); setSelectedTicket(ticket); setMobileView("chat"); }} title="Ver a conversa sem assumir o atendimento">
+                          <Eye className="mr-1 h-3 w-3" />Espiar
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
+                {!selectMode && (
+                  <div className="absolute right-2 bottom-2 hidden gap-1 group-hover/card:flex">
+                    <Button size="icon" variant="ghost" className="h-7 w-7 bg-background/80" title={pinned ? "Desafixar" : "Fixar no topo"} onClick={(e) => { e.stopPropagation(); marks.togglePin([ticket.id]); }}>
+                      {pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                    </Button>
+                    {!unread && (
+                      <Button size="icon" variant="ghost" className="h-7 w-7 bg-background/80" title="Marcar como não lida" onClick={(e) => { e.stopPropagation(); marks.markUnread([ticket.id]); if (selectedTicket?.id === ticket.id) setSelectedTicket(null); }}>
+                        <MailWarning className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
-              ))
+              );
+              })
             )}
           </div>
         </div>
