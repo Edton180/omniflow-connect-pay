@@ -10,6 +10,8 @@ import { UserManagement } from '@/components/admin/UserManagement';
 import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
 import { HolidaysEditor } from '@/components/settings/HolidaysEditor';
 import { AccessProfilesEditor } from '@/components/settings/AccessProfilesEditor';
+import { CompanyBrandCard } from '@/components/settings/CompanyBrandCard';
+import { BRANDING_CHANGED } from '@/hooks/useBranding';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -141,6 +143,7 @@ export default function TenantSettings() {
       if (error) throw error;
 
       toast.success('Configurações atualizadas com sucesso!');
+      window.dispatchEvent(new Event(BRANDING_CHANGED));
       fetchTenant();
     } catch (error: any) {
       toast.error('Erro ao salvar: ' + error.message);
@@ -268,19 +271,24 @@ export default function TenantSettings() {
                     </div>
                   </div>
 
-                  {/* Logo e cores ficam só em Marca Branca (lá tem envio de imagem, tela de login, fonte e domínio) */}
+                  <CompanyBrandCard tenantId={tenant.id} slug={tenant.slug ?? null} name={formData.name} logoUrl={formData.logo_url}
+                    onChange={(logo_url) => setFormData((f) => ({ ...f, logo_url }))} />
+
+                  {/* Cores, domínio, fonte e tela de login geral ficam em Marca Branca (Super Admin e revenda) */}
+                  {isSuperAdmin && (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
                     <div className="flex items-center gap-3">
                       <Palette className="h-5 w-5 text-primary" />
                       <div>
-                        <p className="font-medium">Logo, cores e domínio</p>
-                        <p className="text-sm text-muted-foreground">Ficam em Marca Branca, com a tela de login, a fonte e o favicon.</p>
+                        <p className="font-medium">Cores, domínio e login geral</p>
+                        <p className="text-sm text-muted-foreground">Ficam em Marca Branca, com a fonte e o favicon.</p>
                       </div>
                     </div>
                     <Button type="button" variant="outline" asChild>
                       <Link to="/branding">Abrir Marca Branca <ArrowRight className="ml-2 h-4 w-4" /></Link>
                     </Button>
                   </div>
+                  )}
 
                   <div className="border-t pt-6">
                     <h3 className="text-lg font-semibold mb-4">Configurações de Atendimento</h3>
