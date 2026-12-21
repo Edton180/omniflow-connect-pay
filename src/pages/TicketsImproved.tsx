@@ -695,6 +695,8 @@ export default function TicketsImproved() {
     const updates: any = {
       status,
       updated_at: new Date().toISOString(),
+      // Motivo antigo não vale para um novo encerramento nem para ticket reaberto
+      close_reason: null,
       ...extra,
     };
     // Ao fechar registra o horário; ao reabrir limpa
@@ -747,7 +749,7 @@ export default function TicketsImproved() {
   const bulkResolve = async () => {
     const ids = checked.filter(id => tickets.find(t => t.id === id)?.status !== "closed");
     if (!ids.length) return endSelection();
-    const updates = { status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    const updates = { status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString(), close_reason: null };
     const { error } = await db.from("tickets").update(updates).in("id", ids);
     if (error) {
       toast({ title: "Não foi possível resolver", description: error.message, variant: "destructive" });
