@@ -390,7 +390,7 @@ class FiscalService
     /**
      * CBS e IBS de cada item pela calculadora oficial da Receita, para irem na nota.
      * Só no regime regular (no Simples vão dentro do DAS). Nunca trava a nota: se a
-     * calculadora não responder, a nota sai sem o grupo, como antes.
+     * calculadora não responder ou algum item não puder ir, a nota sai sem o grupo, como antes.
      *
      * @return array{items?: array<int, array<string, mixed>>, totals?: array<string, float>}
      */
@@ -408,8 +408,10 @@ class FiscalService
         }
         $out = ['items' => [], 'totals' => ['base' => 0.0, 'cbs' => 0.0, 'ibs_uf' => 0.0, 'ibs_mun' => 0.0, 'ibs' => 0.0]];
         foreach ($est['items'] ?? [] as $l) {
-            if (($l['status'] ?? '') !== 'calculado') {
-                continue;
+            // Tudo ou nada: um item sem cálculo deixaria os totais da nota errados. E só
+            // CST 000 (tributação integral) e 200 (alíquota reduzida), que o sistema sabe montar.
+            if (($l['status'] ?? '') !== 'calculado' || ! in_array($l['cst'], ['000', '200'], true) || ($l['cst'] === '200' && empty($l['reducao']))) {
+                return [];
             }
             $out['items'][(int) $l['numero']] = $l;
             foreach (['base', 'cbs', 'ibs_uf', 'ibs_mun', 'ibs'] as $k) {

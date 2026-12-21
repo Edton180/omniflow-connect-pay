@@ -193,14 +193,19 @@ final class FocusNfeDriver extends FiscalDriver
                     'ibs_cbs_situacao_tributaria' => $t['cst'],
                     'ibs_cbs_classificacao_tributaria' => $t['cclass_trib'],
                     'ibs_cbs_base_calculo' => $t['base'],
-                    'cbs_aliquota' => $t['aliquota_cbs'],
+                    'cbs_aliquota' => $t['nominal']['cbs'],
                     'cbs_valor' => $t['cbs'],
-                    'ibs_uf_aliquota' => $t['aliquota_ibs_uf'],
+                    'ibs_uf_aliquota' => $t['nominal']['ibs_uf'],
                     'ibs_uf_valor' => $t['ibs_uf'],
-                    'ibs_mun_aliquota' => $t['aliquota_ibs_mun'],
+                    'ibs_mun_aliquota' => $t['nominal']['ibs_mun'],
                     'ibs_mun_valor' => $t['ibs_mun'],
                     'ibs_valor_total' => $t['ibs'],
                 ];
+                // CST 200: grupo de redução (percentual e alíquota efetiva de cada imposto)
+                foreach ($t['reducao'] ?? [] as $k => $r) {
+                    $row[$k.'_percentual_reducao_aliquota'] = $r['percentual'];
+                    $row[$k.'_aliquota_efetiva'] = $r['efetiva'];
+                }
             }
             $items[] = $row;
         }
@@ -243,7 +248,6 @@ final class FocusNfeDriver extends FiscalDriver
                 'ibs_cbs_base_calculo' => $tot['base'],
                 'cbs_valor_total' => $tot['cbs'],
                 'ibs_uf_valor_total' => $tot['ibs_uf'],
-                'ibs_mun_valor_total' => $tot['ibs_mun'],
                 'ibs_valor_total' => $tot['ibs'],
             ];
         }

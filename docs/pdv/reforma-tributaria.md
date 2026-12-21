@@ -83,8 +83,13 @@ CBS/IBS, base de cálculo, alíquota e valor da CBS, do IBS estadual e do IBS
 municipal e o total do IBS. Na raiz vão a base e os totais de CBS e IBS.
 
 - Só no regime regular. Simples Nacional e MEI ficam de fora (CBS/IBS no DAS).
-- Só vão os itens que a calculadora calculou. Item sem classificação ou com erro
-  sai sem o grupo, e a tela do PDV já avisa qual é.
+- Tudo ou nada: se algum item ficar sem cálculo (sem classificação ou com erro),
+  a nota inteira sai sem o grupo, para os totais não ficarem errados. A tela do
+  PDV já avisa qual item é.
+- Vão as classificações de CST 000 (tributação integral) e 200 (alíquota
+  reduzida). Na 200 vai também o grupo de redução: percentual e alíquota efetiva
+  de CBS, IBS estadual e IBS municipal. A alíquota de cada imposto é a cheia.
+  Outros CST (diferimento, monofásico etc.) ainda deixam a nota sem o grupo.
 - Se a calculadora estiver fora do ar, a nota sai sem o grupo. A venda e a nota
   nunca travam por causa disso.
 - A Focus não calcula esses valores: quem calcula é a calculadora da Receita.

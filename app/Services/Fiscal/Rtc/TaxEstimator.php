@@ -176,6 +176,13 @@ class TaxEstimator
                     $lines[$n]['aliquota_ibs_uf'] = (float) ($g['gIBSUF']['gRed']['pAliqEfet'] ?? $g['gIBSUF']['pIBSUF'] ?? 0);
                     $lines[$n]['aliquota_ibs_mun'] = (float) ($g['gIBSMun']['gRed']['pAliqEfet'] ?? $g['gIBSMun']['pIBSMun'] ?? 0);
                     $lines[$n]['aliquota_ibs'] = $lines[$n]['aliquota_ibs_uf'] + $lines[$n]['aliquota_ibs_mun'];
+                    // Para a nota: alíquota cheia e, quando há redução (CST 200), o percentual e a alíquota efetiva
+                    foreach (['cbs' => ['gCBS', 'pCBS'], 'ibs_uf' => ['gIBSUF', 'pIBSUF'], 'ibs_mun' => ['gIBSMun', 'pIBSMun']] as $k => [$grp, $tag]) {
+                        $lines[$n]['nominal'][$k] = (float) ($g[$grp][$tag] ?? 0);
+                        if (isset($g[$grp]['gRed'])) {
+                            $lines[$n]['reducao'][$k] = ['percentual' => (float) ($g[$grp]['gRed']['pRedAliq'] ?? 0), 'efetiva' => (float) ($g[$grp]['gRed']['pAliqEfet'] ?? 0)];
+                        }
+                    }
                     if ($state === 'CALCULO_SIMULADO') {
                         $base['simulated'] = true;
                     }

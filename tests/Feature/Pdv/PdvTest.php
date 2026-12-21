@@ -204,6 +204,38 @@ class PdvTest extends TestCase
         });
     }
 
+    public function test_nfce_com_aliquota_reduzida_leva_o_grupo_de_reducao_e_item_sem_calculo_tira_o_grupo(): void
+    {
+        config(['services.rtc.url' => 'http://rtc.test/api']);
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe',
+            'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true, 'regime_tributario' => 'lucro_real',
+            'codigo_municipio_ibge' => '3550308', 'endereco' => json_encode(['state' => 'SP'])]);
+        DB::table('products')->update(['cclass_trib' => '200003']);
+        Http::fake([
+            'rtc.test/api/calculadora/dados-abertos/versao' => Http::response(['versaoApp' => '1.7.3']),
+            'rtc.test/api/calculadora/observabilidade/regime-geral' => Http::response(['objetos' => [['nObj' => 1, 'estadoItem' => 'CALCULADO',
+                'tribCalc' => ['IBSCBS' => ['gIBSCBS' => [
+                    'gCBS' => ['pCBS' => '0.90', 'vCBS' => '0.16', 'gRed' => ['pRedAliq' => '60.00', 'pAliqEfet' => '0.36']],
+                    'gIBSUF' => ['pIBSUF' => '0.10', 'vIBSUF' => '0.02', 'gRed' => ['pRedAliq' => '60.00', 'pAliqEfet' => '0.04']],
+                    'gIBSMun' => ['pIBSMun' => '0.00', 'vIBSMun' => '0.00', 'gRed' => ['pRedAliq' => '60.00', 'pAliqEfet' => '0.00']], 'vIBS' => '0.02']]]]]]),
+            'homologacao.focusnfe.com.br/*' => Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'chave_nfe' => 'NFe1', 'numero' => '1', 'serie' => '1'], 201),
+        ]);
+        app(FiscalService::class)->issue($this->sale([['method' => 'cash', 'amount' => 45]])['id']);
+        Http::assertSent(function (Request $r) {
+            $i = $r->data()['items'][0] ?? [];
+
+            return str_contains($r->url(), '/v2/nfce') && $i['ibs_cbs_situacao_tributaria'] === '200' && $i['cbs_aliquota'] == 0.9
+                && $i['cbs_percentual_reducao_aliquota'] == 60 && $i['cbs_aliquota_efetiva'] == 0.36 && $i['ibs_uf_aliquota_efetiva'] == 0.04
+                && $i['ibs_mun_percentual_reducao_aliquota'] == 60 && $i['cbs_valor'] == 0.16;
+        });
+
+        // Item que a calculadora não calculou: a nota sai sem o grupo (nada pela metade)
+        DB::table('products')->update(['cclass_trib' => null]);
+        Http::fake(['homologacao.focusnfe.com.br/*' => Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'chave_nfe' => 'NFe2', 'numero' => '2', 'serie' => '1'], 201)]);
+        app(FiscalService::class)->issue($this->sale([['method' => 'cash', 'amount' => 45]])['id']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v2/nfce') && ($r->data()['items'][0]['valor_bruto'] ?? 0) == 45 && ! isset($r->data()['cbs_valor_total']) && ! isset($r->data()['items'][0]['cbs_valor']));
+    }
+
     public function test_nfce_do_simples_nao_leva_cbs_e_ibs(): void
     {
         config(['services.rtc.url' => 'http://rtc.test/api']);
