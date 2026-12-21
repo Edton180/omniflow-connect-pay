@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -20,7 +20,6 @@ import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
 import { MessageExtras, MessageMenu, TemplateSender, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { QuickReplies } from "@/components/tickets/QuickReplies";
-import { TagsManager } from "@/components/contacts/TagsManager";
 import { useNotifications } from "@/hooks/useNotifications";
 import { TicketNotifications } from "@/components/tickets/TicketNotifications";
 import { CallButtons } from "@/components/calls/CallButtons";
@@ -31,6 +30,8 @@ import { ptBR } from "date-fns/locale";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { MessageTime, PrivateNoteLabel, WabaWindowStrip, WithDaySeparators, privateNoteBubble, wabaWindow } from "@/components/tickets/ChatTimeline";
 import { FlowSender } from "@/components/flows/FlowSender";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { TicketContactPanel, ticketProtocol } from "@/components/tickets/TicketContactPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,6 +72,19 @@ export default function TicketsImproved() {
   const [tenant, setTenant] = useState<any>(null);
   const [isSignatureEnabled, setIsSignatureEnabled] = useState(false);
   const [isPrivateNote, setIsPrivateNote] = useState(false);
+  // Painel do contato ao lado da conversa (telas largas); lembra se ficou aberto
+  const [contactPanelOpen, setContactPanelOpen] = useState(() => {
+    try { return localStorage.getItem("inbox_contact_panel") !== "0"; } catch { return true; }
+  });
+  const [contactSheetOpen, setContactSheetOpen] = useState(false);
+  // Em telas largas (2xl) o painel fica ao lado da conversa; nas menores abre por cima
+  const toggleContactPanel = () => {
+    if (!window.matchMedia("(min-width: 1536px)").matches) return setContactSheetOpen(true);
+    setContactPanelOpen((open) => {
+      try { localStorage.setItem("inbox_contact_panel", open ? "0" : "1"); } catch { /* sem storage */ }
+      return !open;
+    });
+  };
   const [canToggleSignature, setCanToggleSignature] = useState(true);
   const [loadingTickets, setLoadingTickets] = useState(true);
   const stateReloadDone = useRef<Set<string>>(new Set());
@@ -197,7 +211,7 @@ export default function TicketsImproved() {
             // Fetch the full ticket with relations
             const { data: fullTicket } = await db
               .from("tickets")
-              .select("*, contact:contacts(name, phone, avatar_url, metadata, tags), queue:queues(id, name, color), source_channel:channels(id, name, type), assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)")
+              .select("*, contact:contacts(id, name, phone, email, avatar_url, metadata, tags), queue:queues(id, name, color), source_channel:channels(id, name, type), assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)")
               .eq("id", newData.id)
               .single();
             if (fullTicket) {
@@ -327,7 +341,7 @@ export default function TicketsImproved() {
         .from("tickets")
         .select(`
           *,
-          contact:contacts(name, phone, avatar_url, metadata, tags),
+          contact:contacts(id, name, phone, email, avatar_url, metadata, tags),
           queue:queues(id, name, color),
           source_channel:channels(id, name, type),
           assigned_user:profiles!tickets_assigned_to_fkey(id, full_name)
@@ -955,44 +969,36 @@ export default function TicketsImproved() {
         {/* Área de Chat */}
         {selectedTicket ? (
           <div className={`${mobileView === "list" ? "hidden md:flex" : "flex"} flex-1 min-w-0 flex-col`}>
-            {/* Header do Chat */}
-            <div className="border-b p-3 md:p-4 bg-card">
+            {/* Cabeçalho do atendimento: quem é, por onde veio e as ações principais numa linha */}
+            <div className="border-b px-3 py-2 md:px-4 bg-card">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <Button variant="ghost" size="icon" className="md:hidden shrink-0" onClick={() => setMobileView("list")} title="Voltar para a lista">
                     <ArrowLeft className="h-5 w-5" />
                   </Button>
-                  <Avatar className="h-10 w-10">
-                    <AvatarImage src={selectedTicket.contact?.avatar_url} />
-                    <AvatarFallback>
-                      <User className="h-5 w-5" />
-                    </AvatarFallback>
-                  </Avatar>
-                    <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold">{selectedTicket.contact?.name}</h3>
-                      {selectedTicket.contact?.metadata?.online && (
-                        <div className="flex items-center gap-1">
-                          <div className="h-2 w-2 bg-green-500 rounded-full" />
-                          <span className="text-xs text-green-600 dark:text-green-400">Online</span>
-                        </div>
-                      )}
+                  <button type="button" className="relative shrink-0" onClick={toggleContactPanel} title="Dados do contato">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={selectedTicket.contact?.avatar_url} />
+                      <AvatarFallback>
+                        <User className="h-5 w-5" />
+                      </AvatarFallback>
+                    </Avatar>
+                    {selectedTicket.contact?.metadata?.online && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-emerald-500" title="Online" />
+                    )}
+                  </button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="font-semibold truncate">{selectedTicket.contact?.name}</h3>
+                      <span className="font-mono text-xs text-muted-foreground" title="Protocolo do atendimento">{ticketProtocol(selectedTicket.id)}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {selectedTicket.contact?.phone && (
                         <span className="flex items-center gap-1">
                           <Phone className="h-3 w-3" />
                           {selectedTicket.contact.phone}
                         </span>
                       )}
-                      {selectedTicket.contact?.email && (
-                        <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" />
-                          {selectedTicket.contact.email}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 mt-1.5">
                       {(selectedTicket.channel || selectedTicket.source_channel) && (
                         <TicketChannelBadge
                           channel={selectedTicket.source_channel?.type || selectedTicket.channel}
@@ -1001,51 +1007,52 @@ export default function TicketsImproved() {
                         />
                       )}
                       {selectedTicket.queue && (
-                        <Badge 
-                          variant="outline" 
-                          className="text-xs"
-                          style={{ 
-                            borderColor: selectedTicket.queue.color,
-                            color: selectedTicket.queue.color
-                          }}
-                        >
+                        <span className="flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: selectedTicket.queue.color }} />
                           {selectedTicket.queue.name}
-                        </Badge>
+                        </span>
                       )}
+                      {selectedTicket.assigned_user?.full_name && <span>· {selectedTicket.assigned_user.full_name}</span>}
                     </div>
-                    {selectedTicket.contact && (
-                      <TagsManager 
-                        contactId={selectedTicket.contact.id}
-                        currentTags={selectedTicket.contact.tags || []}
-                        onTagsChange={loadTickets}
-                      />
-                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {getStatusBadge(selectedTicket.status)}
                   <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} tenantId={selectedTicket.tenant_id} />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setStatusDialogOpen(true)}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-1" />
-                    Status
+                  {selectedTicket.status !== "closed" ? (
+                    <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => changeTicketStatus(selectedTicket, "closed")} title="Encerrar o atendimento">
+                      <CheckCircle2 className="h-4 w-4 mr-1" />
+                      Resolver
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => changeTicketStatus(selectedTicket, "open")}>
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Reabrir
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => setForwardDialogOpen(true)}>
+                    <ArrowRight className="h-4 w-4 mr-1" />
+                    <span className="hidden 2xl:inline">Encaminhar</span>
+                  </Button>
+                  <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setStatusDialogOpen(true)} title="Mudar status (aberto, pendente, fechado)">
+                    <RefreshCw className="h-4 w-4" />
                   </Button>
                   <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setForwardDialogOpen(true)}
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    onClick={toggleContactPanel}
+                    title="Dados do contato"
                   >
-                    <ArrowRight className="h-4 w-4 mr-1" />
-                    Encaminhar
+                    <PanelRight className="h-4 w-4" />
                   </Button>
                   <DeleteConversationButton ticketId={selectedTicket.id} contactName={selectedTicket.contact?.name} compact onDeleted={() => removeTicket(selectedTicket.id)} />
                 </div>
               </div>
             </div>
 
+            <div className="flex flex-1 min-h-0">
+            <div className="flex flex-1 min-w-0 flex-col">
             {/* Mensagens */}
             <div id="chat-messages" className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/20">
               <WithDaySeparators messages={messages}>{(message) => (
@@ -1247,6 +1254,19 @@ export default function TicketsImproved() {
                   <Send className="h-5 w-5" />
                 </Button>
               </div>
+            </div>
+            </div>
+            {contactPanelOpen && (
+              <div className="hidden 2xl:flex">
+                <TicketContactPanel ticket={selectedTicket} onClose={toggleContactPanel} onTagsChange={loadTickets} />
+              </div>
+            )}
+            <Sheet open={contactSheetOpen} onOpenChange={setContactSheetOpen}>
+              <SheetContent side="right" className="w-80 p-0 sm:max-w-80">
+                <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+                <TicketContactPanel ticket={selectedTicket} onTagsChange={loadTickets} />
+              </SheetContent>
+            </Sheet>
             </div>
           </div>
         ) : (

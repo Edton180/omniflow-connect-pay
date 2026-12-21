@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.53.0] - 2026-12-21
+
+### Alterado
+- **Atendimentos: cabeçalho da conversa mais enxuto.** Nome, protocolo (#E89AC73A), telefone, canal, fila e responsável em duas linhas; ações numa linha só: status, ligar, **Resolver** (verde, encerra na hora) ou **Reabrir**, Encaminhar, mudar status, dados do contato e apagar conversa.
+
+### Adicionado
+- **Painel do contato ao lado da conversa**: foto, telefone, e-mail, etiquetas (saíram do cabeçalho), protocolo, data de abertura, canal, fila, responsável, link para Detalhes do ticket e as anotações do contato. Em telas largas fica fixo (fecha e reabre pelo botão, o sistema lembra); em telas menores abre por cima da conversa.
+
 ## [12.52.0] - 2026-12-21
 
 ### Adicionado
