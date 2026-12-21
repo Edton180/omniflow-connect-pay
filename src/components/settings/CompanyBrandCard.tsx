@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Copy, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { Copy, ImagePlus, Loader2, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
@@ -44,6 +44,18 @@ export function CompanyBrandCard({ tenantId, slug, name, logoUrl, fiscalLogoUrl,
     const result = data?.logo as { ok: boolean | null; message: string } | undefined;
     if (result?.ok === false) toast.warning(result.message, { duration: 12000 });
     else if (result?.ok) toast.success(result.message);
+    else if (result) toast.info(`${result.message} Quando ativar a nota fiscal, use "Enviar à nota".`, { duration: 12000 });
+  };
+  // Manda de novo a logo que a nota usa (ex.: a nota fiscal foi ativada depois de salvar a logo)
+  const resend = async () => {
+    setBusy("fiscal_logo_url");
+    try {
+      const png = await pngFromUrl(fiscalLogoUrl || logoUrl);
+      if (png) await sendToNota(png);
+      else toast.error("Não consegui ler a logo. Envie a imagem de novo.");
+    } finally {
+      setBusy(null);
+    }
   };
   const pngFromUrl = (url: string) => fetch(url).then((r) => r.blob()).then(notaPng).catch(() => null);
 
@@ -133,6 +145,11 @@ export function CompanyBrandCard({ tenantId, slug, name, logoUrl, fiscalLogoUrl,
         </div>
         <img src={fiscalLogoUrl || logoUrl || omniflowLogo} alt="" className={`h-12 w-12 rounded border bg-white object-contain p-1 ${fiscalLogoUrl || logoUrl ? "" : "opacity-40"}`} />
         {picker("fiscal_logo_url", fiscalLogoUrl)}
+        {(fiscalLogoUrl || logoUrl) && (
+          <Button type="button" variant="ghost" disabled={busy !== null} onClick={resend}>
+            <Send className="mr-2 h-4 w-4" />Enviar à nota
+          </Button>
+        )}
       </div>
 
       {logoUrl && loginUrl && (
