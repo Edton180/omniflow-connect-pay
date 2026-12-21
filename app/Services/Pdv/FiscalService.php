@@ -253,6 +253,28 @@ class FiscalService
             ->map(fn ($r) => (array) $r)->all();
     }
 
+    /**
+     * Manda a logo da empresa para o provedor da nota. Só PNG até 200x200 (o que a Focus aceita);
+     * sem emissão fiscal ativa não faz nada.
+     */
+    public function sendLogo(string $tenantId, ?string $base64): array
+    {
+        $c = DB::table('fiscal_config')->where('tenant_id', $tenantId)->first();
+        if (! $c || ! $c->is_active || ! in_array($c->nfe_provider, self::PROVIDERS, true)) {
+            return ['ok' => null, 'message' => 'Emissão fiscal desligada: a logo fica só no sistema e no comprovante.'];
+        }
+        $png = null;
+        if ($base64 !== null && $base64 !== '') {
+            $png = base64_decode(preg_replace('#^data:image/png;base64,#', '', $base64), true);
+            $size = $png !== false && strlen($png) <= 300_000 ? @getimagesizefromstring($png) : false;
+            if (! $size || $size[2] !== IMAGETYPE_PNG || $size[0] > 200 || $size[1] > 200) {
+                throw new InvalidArgumentException('A logo da nota precisa ser PNG de até 200x200.');
+            }
+        }
+
+        return $this->driver((string) $c->nfe_provider)->sendLogo($c, $png);
+    }
+
     public function test(string $tenantId): array
     {
         $c = $this->config($tenantId);

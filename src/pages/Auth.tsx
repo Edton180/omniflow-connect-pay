@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import { z } from "zod";
 import { TermsConsent, POLICY_VERSION } from "@/components/privacy/TermsConsent";
 import omniflowLogo from "@/assets/omniflow-logo.png";
 const Auth = () => {
+  // /entrar/{empresa}: login com a logo e o nome da empresa (só quando ela pôs a própria logo)
+  const { slug } = useParams<{ slug?: string }>();
+  const [company, setCompany] = useState<{ name: string; logo_url: string } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -38,6 +41,20 @@ const Auth = () => {
   const [twoFactor, setTwoFactor] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+
+  useEffect(() => {
+    if (!slug) {
+      setCompany(null);
+      return;
+    }
+    fetch(`/api/entrar/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        setCompany(data);
+        if (data?.name) document.title = data.name;
+      })
+      .catch(() => setCompany(null));
+  }, [slug]);
 
   useEffect(() => {
     db.functions.invoke("app-settings").then(({ data }) => {
@@ -226,8 +243,8 @@ const Auth = () => {
       <div className="w-full max-w-md space-y-4">
         <div className="text-center">
           <div className="inline-flex items-center gap-2 mb-4">
-            <img src={omniflowLogo} alt="OmniFlow" className="w-12 h-12 object-contain" />
-            <span className="text-2xl font-bold">OmniFlow</span>
+            <img src={company?.logo_url || omniflowLogo} alt={company?.name || "OmniFlow"} className="w-12 h-12 rounded-lg object-contain" />
+            <span className="text-2xl font-bold">{company?.name || "OmniFlow"}</span>
           </div>
         </div>
 
@@ -235,7 +252,7 @@ const Auth = () => {
           <CardHeader>
             <CardTitle>{t('auth.welcome')}</CardTitle>
             <CardDescription>
-              {t('auth.loginSubtitle')}
+              {company ? "Entre com a sua conta da empresa" : t('auth.loginSubtitle')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -243,9 +260,9 @@ const Auth = () => {
               <p className="mb-4 rounded-md bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{notice}</p>
             )}
             <Tabs defaultValue="signin" className="w-full">
-              <TabsList className={`grid w-full ${allowSignups ? "grid-cols-2" : "grid-cols-1"} mb-6`}>
+              <TabsList className={`grid w-full ${allowSignups && !slug ? "grid-cols-2" : "grid-cols-1"} mb-6`}>
                 <TabsTrigger value="signin">{t('auth.login')}</TabsTrigger>
-                {allowSignups && <TabsTrigger value="signup">{t('auth.createAccount')}</TabsTrigger>}
+                {allowSignups && !slug && <TabsTrigger value="signup">{t('auth.createAccount')}</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="signin">

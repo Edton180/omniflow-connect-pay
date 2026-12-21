@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.66.0] - 2026-12-21
+
+### Adicionado
+- **Sua marca (Configurações › Empresa):** a empresa envia a própria logo e a equipe dela passa a ver a logo e o nome da empresa no menu, na barra de cima e na aba do navegador. Vale só para as contas daquela empresa; quem não põe logo segue com a marca do sistema.
+- **Login com a marca da empresa:** endereço `/entrar/{empresa}` com a logo e o nome dela (só para empresa ativa com logo; sem a aba de criar conta).
+- **Logo na nota fiscal:** ao salvar a logo, o sistema manda um PNG de até 200x200 para o cadastro da empresa na Focus NFe (DANFE/DANFCE). Se o token não puder mudar o cadastro, avisa como colocar a logo no painel do provedor. O comprovante não fiscal já usa a mesma logo.
+- **Logo própria da nota fiscal:** campo "Logo da nota fiscal" em Sua marca (`tenants.fiscal_logo_url`). Vazio, a nota usa a logo da empresa.
+
 ## [12.65.1] - 2026-12-21
 
 ### Alterado

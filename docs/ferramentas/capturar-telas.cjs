@@ -127,6 +127,8 @@ async function publicPages(browser) {
     await open(page, '/', '02-pagina-inicial.png', { fullPage: true });
     await open(page, '/auth', '01-login.png');
     await open(page, '/signup', '03-cadastro.png');
+    // Login com a marca da empresa (só aparece a logo quando a empresa pôs a dela em Sua marca)
+    await open(page, '/entrar/' + (process.env.EMPRESA_SLUG || 'bella-moda'), 'empresa/login-da-empresa.png');
     await page.close();
 }
 
@@ -161,6 +163,15 @@ async function system(browser) {
     for (const [url, file] of [['/tenant/settings', 'configuracoes-da-empresa'], ['/tenant/invoices', 'faturas-da-empresa'], ['/whatsapp-templates', 'modelos-de-mensagem']]) {
         if (await open(page, url, `empresa/${file}.png`)) await tabs(page, file);
     }
+    // Sua marca (logo da empresa e da nota fiscal), no meio da aba Empresa
+    await page.goto(BASE + '/tenant/settings');
+    await settle(page);
+    const brand = page.getByText('Sua marca', { exact: true });
+    if (await brand.count()) {
+        await brand.first().scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollBy(0, -100));
+        await shot(page, 'empresa/sua-marca.png');
+    } else skipped.push('empresa/sua-marca.png (quadro não encontrado)');
     await open(page, '/sales-funnel', '08-funil-de-vendas.png');
     await open(page, '/profile', '09-perfil.png');
     await open(page, '/scheduled-messages', '16-mensagens-agendadas.png');

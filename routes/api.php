@@ -76,6 +76,10 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
         Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
     });
 
+// ------------------------------------------------------------------ login com a marca da empresa
+Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginController::class, 'show'])
+    ->middleware('throttle:webhooks')->where('tenant', '[a-z0-9-]{1,100}');
+
 // ------------------------------------------------------------------ cardápio digital (QR Code da mesa)
 Route::prefix('cardapio/{token}')->middleware('throttle:webhooks')->where(['token' => '[A-Za-z0-9]{32}'])
     ->controller(\App\Http\Controllers\Public\MenuController::class)->group(function () {

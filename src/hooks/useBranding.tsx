@@ -29,6 +29,8 @@ const DEFAULT_BRANDING: BrandingConfig = {
   custom_css: null,
 };
 
+export const BRANDING_CHANGED = "omniflow:branding-changed";
+
 export const useBranding = () => {
   const { session, isSuperAdmin, effectiveTenantId } = useAuth();
   const [branding, setBranding] = useState<BrandingConfig>(DEFAULT_BRANDING);
@@ -41,6 +43,13 @@ export const useBranding = () => {
       setBranding(DEFAULT_BRANDING);
       setLoading(false);
     }
+  }, [session, isSuperAdmin, effectiveTenantId]);
+
+  // Configurações › Sua marca avisa quando a logo ou o nome mudam, para o menu trocar na hora
+  useEffect(() => {
+    const reload = () => { if (session?.user) loadBranding(); };
+    window.addEventListener(BRANDING_CHANGED, reload);
+    return () => window.removeEventListener(BRANDING_CHANGED, reload);
   }, [session, isSuperAdmin, effectiveTenantId]);
 
   useEffect(() => {
@@ -137,7 +146,8 @@ export const useBranding = () => {
         setBranding({
           name: tenantData.name || DEFAULT_BRANDING.name,
           logo_url: tenantData.logo_url,
-          favicon_url: null,
+          // A logo da empresa também vira o ícone da aba do navegador
+          favicon_url: tenantData.logo_url || null,
           primary_color: tenantData.primary_color || DEFAULT_BRANDING.primary_color,
           secondary_color: tenantData.secondary_color || DEFAULT_BRANDING.secondary_color,
           accent_color: tenantData.accent_color || DEFAULT_BRANDING.accent_color,
