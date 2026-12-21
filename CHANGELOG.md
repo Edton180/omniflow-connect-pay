@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.65.1] - 2026-12-21
+
+### Alterado
+- **Manual e proposta comercial:** capturas de todas as telas refeitas com o design novo (`docs/screenshots`, galeria do manual). A proposta ganhou a página "Fluxos do robô" e foi regerada em PDF (versão 12.65 na capa).
+
 ## [12.65.0] - 2026-12-21
 
 ### Adicionado
