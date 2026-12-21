@@ -11,6 +11,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   - **Oportunidade no CRM:** cria a oportunidade do contato na coluna escolhida (com valor) ou move a que já existe.
   - **Anotação no contato:** grava uma anotação (com variáveis) no contato.
   - **Agendar mensagem:** agenda uma mensagem para daqui a X minutos pelo mesmo canal (aparece em Mensagens agendadas).
+  - **Pesquisa de satisfação**, **Criar tarefa** e **Formulário do WhatsApp** (WhatsApp Flows) como blocos.
+  - **Pergunta** valida a resposta (e-mail, telefone, CPF, CNPJ, número; na terceira tentativa chama um atendente) e salva também em telefone ou campo personalizado do contato.
+  - No menu, "menu", "voltar" ou "0" voltam ao começo do fluxo.
+
+### Alterado
+- **Menus dos canais viraram fluxos:** a tela antiga de menu (Canais › Configurar › Menus) saiu. Na atualização, cada menu ligado é convertido num fluxo "Menu do canal …" com o mesmo comportamento (submenus, filas, atendente, mensagens, arquivos, coleta de dados, etiquetas, tarefas, webhook, IA, avaliação, formulário, encerrar) e o menu antigo fica desligado; os dados continuam no banco. A fila sem texto no bloco usa a mensagem de direcionamento da fila e avisa quando a fila está fora do horário.
 
 ## [12.64.0] - 2026-12-21
 

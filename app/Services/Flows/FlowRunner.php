@@ -12,7 +12,9 @@ use App\Services\AI\AiProviders;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\BusinessHours;
 use App\Services\Channels\ChannelManager;
+use App\Services\Channels\EvaluationService;
 use App\Services\Channels\MenuRouter;
+use App\Services\Channels\WabaFlows;
 use App\Services\Events\EventBus;
 use App\Services\Tickets\TicketDistributor;
 use Carbon\CarbonImmutable;
@@ -134,13 +136,31 @@ class FlowRunner
 
         if ($node['type'] === 'question') {
             $answer = trim($text);
+            if (! self::valid($answer, (string) ($data['validate'] ?? ''))) {
+                $tries = (int) ($vars['_invalid'] ?? 0) + 1;
+                $this->saveVars($session, ['_invalid' => $tries] + $vars);
+                if ($tries >= self::MAX_INVALID) {
+                    $reply('👨‍💼 Vou chamar um atendente para te ajudar.');
+                    $this->finish($session, 'done');
+
+                    return true;
+                }
+                $reply('⚠️ Não parece um valor válido. Tente de novo:');
+                $this->wait($session, $node['id']);
+
+                return true;
+            }
+            unset($vars['_invalid']);
             $var = self::slug((string) ($data['variable'] ?? '')) ?: 'resposta';
             $vars[$var] = $answer;
             $this->saveVars($session, $vars);
             $field = (string) ($data['save_to'] ?? '');
-            if ($answer !== '' && in_array($field, ['name', 'email'], true)) {
+            if ($answer !== '' && in_array($field, ['name', 'email', 'phone'], true)) {
                 $this->db->update('contacts', $contact['id'], [$field => mb_substr($answer, 0, 190)]);
                 $contact[$field] = $answer;
+            } elseif ($answer !== '' && str_starts_with($field, 'custom:') && ($key = self::slug(substr($field, 7))) !== '') {
+                // Campo personalizado do contato (ex.: CPF)
+                $this->db->mergeJson('contacts', $contact['id'], 'custom_fields', [$key => mb_substr($answer, 0, 190)]);
             }
 
             return $this->walk($flow, $this->session($session['id']), $this->next($flow, $node['id']), $channel, $ticket, $contact, $reply);
@@ -149,6 +169,13 @@ class FlowRunner
         if ($node['type'] === 'menu') {
             $options = is_array($data['options'] ?? null) ? $data['options'] : [];
             $choice = self::choose($options, $text);
+            // "menu", "voltar", "0"... voltam ao começo do fluxo
+            if ($choice === null && in_array(MenuRouter::normalize($text), ['menu', 'inicio', 'voltar', '0', '#'], true)) {
+                $start = collect($flow['nodes'])->firstWhere('type', 'start');
+                $this->saveVars($session, array_diff_key($vars, ['_invalid' => 1]));
+
+                return $this->walk($flow, $this->session($session['id']), $start ? $this->next($flow, $start['id']) : null, $channel, $ticket, $contact, $reply);
+            }
             if ($choice === null) {
                 $tries = (int) ($vars['_invalid'] ?? 0) + 1;
                 $vars['_invalid'] = $tries;
@@ -323,8 +350,15 @@ class FlowRunner
                             // Fila apagada ou desativada depois de salvar o fluxo: avisa em vez de deixar o ticket parado nela
                             $reply('⚠️ Fila indisponível no momento.');
                         } else {
-                            if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            // Sem texto no bloco vale a mensagem da fila (Filas › mensagem de direcionamento)
+                            $t = trim((string) ($data['text'] ?? '')) ?: trim((string) ($queue->routing_message ?? ''));
+                            if ($t !== '') {
                                 $reply($say(str_replace('{queue_name}', (string) $queue->name, $t)));
+                            }
+                            // Horário da fila (Filas › Horário): fora dele o cliente fica sabendo que a resposta vem depois
+                            $hours = json_decode((string) ($queue->business_hours ?? ''), true);
+                            if (is_array($hours) && ! BusinessHours::isOpen(['business_hours' => $hours])) {
+                                $reply(trim((string) ($hours['offline_message'] ?? '')) ?: "🌙 {$queue->name} está fora do horário agora. Sua mensagem fica na fila e respondemos assim que o setor abrir.");
                             }
                             // Pelo Store: a distribuição automática da fila entra em ação (Hooks)
                             $this->db->update('tickets', $ticket['id'], ['queue_id' => $queue->id]);
@@ -377,6 +411,36 @@ class FlowRunner
                                 ? $this->db->update('crm_leads', $lead, array_filter(['column_id' => $column, 'value' => $value, 'ticket_id' => $ticket['id']], fn ($v) => $v !== null))
                                 : $this->db->insert('crm_leads', ['tenant_id' => $ticket['tenant_id'], 'column_id' => $column, 'contact_id' => $contact['id'], 'ticket_id' => $ticket['id'],
                                     'name' => (string) ($contact['name'] ?? $contact['phone'] ?? 'Contato'), 'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null, 'value' => $value ?? 0, 'position' => 0]);
+                        }
+                        break;
+
+                    case 'evaluation':
+                        // Pesquisa de satisfação (Configurações › Avaliações)
+                        if (! app(EvaluationService::class)->send($ticket)) {
+                            $reply('⭐ A pesquisa de satisfação está desativada no momento.');
+                        }
+                        $this->finish($session, 'done');
+
+                        return true;
+
+                    case 'task':
+                        $this->db->insert('tasks', [
+                            'tenant_id' => $ticket['tenant_id'], 'title' => mb_substr($say(trim((string) ($data['text'] ?? '')) ?: 'Retornar contato de {name}'), 0, 190),
+                            'description' => 'Criada pelo fluxo do robô.', 'status' => 'pending', 'priority' => in_array($data['priority'] ?? '', ['low', 'medium', 'high'], true) ? $data['priority'] : 'medium',
+                            'due_at' => now()->addHours(max(1, min(8760, (int) ($data['hours'] ?? 24)))), 'assigned_to' => ($data['agent_id'] ?? null) ?: null,
+                            'contact_id' => $contact['id'], 'ticket_id' => $ticket['id'],
+                        ]);
+                        break;
+
+                    case 'waba_form':
+                        // Formulário do WhatsApp oficial (Ferramentas › WhatsApp Flows)
+                        $form = ! empty($data['flow_id']) ? WabaFlows::find((string) $data['flow_id']) : null;
+                        if ($form && ($form['channel_id'] ?? null) === ($channel['id'] ?? null)) {
+                            $rich = WabaFlows::richPayload($form, $say(trim((string) ($data['text'] ?? ''))) ?: null);
+                            $this->db->insert('messages', ['ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
+                                'content' => $rich['message'], 'payload' => ['rich' => $rich, 'flow_name' => $form['name']]]);
+                        } else {
+                            $reply('⚠️ Formulário indisponível no momento.');
                         }
                         break;
 
@@ -592,6 +656,21 @@ class FlowRunner
         }
 
         return $res->successful();
+    }
+
+    /** Validação da resposta do bloco "Pergunta". */
+    public static function valid(string $value, string $rule): bool
+    {
+        $digits = strlen((string) preg_replace('/\D/', '', $value));
+
+        return match ($rule) {
+            'email' => (bool) filter_var($value, FILTER_VALIDATE_EMAIL),
+            'cpf' => $digits === 11,
+            'cnpj' => $digits === 14,
+            'number' => is_numeric(str_replace(',', '.', $value)),
+            'phone' => $digits >= 10,
+            default => true,
+        };
     }
 
     /** Bloco "Horário": dias marcados (0 = domingo) entre início e fim, no fuso da empresa; feriado conta como fechado. */

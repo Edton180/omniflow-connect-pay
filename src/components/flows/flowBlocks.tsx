@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, Webhook, Sparkles, Kanban, StickyNote, CalendarClock, type LucideIcon } from "lucide-react";
+import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, Webhook, Sparkles, Kanban, StickyNote, CalendarClock, Star, ListTodo, FileText, type LucideIcon } from "lucide-react";
 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
@@ -37,6 +37,9 @@ export type BlockData = {
   path?: string;
   send?: boolean;
   column_id?: string;
+  validate?: string;
+  hours?: number;
+  priority?: string;
 };
 
 export type FlowNode = Node<BlockData>;
@@ -54,7 +57,7 @@ type BlockDef = {
   initial: () => BlockData;
 };
 
-export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string>; columns?: Record<string, string> };
+export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string>; columns?: Record<string, string>; forms?: Record<string, string> };
 
 /** Nomes de filas e atendentes para o resumo dos blocos. */
 export const SummaryContext = createContext<SummaryCtx>({ queues: {}, agents: {} });
@@ -67,6 +70,7 @@ export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
   message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => d.text || "Escreva a mensagem", initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
   media: { label: "Arquivo ou mídia", icon: Image, color: "#0891b2", group: "Mensagens", summary: (d) => d.caption || d.url || "Escolha o arquivo", initial: () => ({ media_type: "image", url: "", caption: "" }) },
+  waba_form: { label: "Formulário do WhatsApp", icon: FileText, color: "#15803d", group: "Mensagens", summary: (d, c) => c.forms?.[d.flow_id || ""] || "Escolha o formulário", initial: () => ({ text: "" }) },
   location: { label: "Localização", icon: MapPin, color: "#0284c7", group: "Mensagens", summary: (d) => d.name || d.address || "Informe o endereço e as coordenadas", initial: () => ({ name: "", address: "", latitude: "", longitude: "" }) },
   contact: { label: "Cartão de contato", icon: Contact, color: "#4f46e5", group: "Mensagens", summary: (d) => [d.name, d.phone].filter(Boolean).join(" · ") || "Nome e telefone", initial: () => ({ name: "", phone: "" }) },
   pix: { label: "Cobrança Pix", icon: QrCode, color: "#059669", group: "Mensagens", summary: (d) => d.key ? `Chave ${d.key}` : "Informe a chave Pix", initial: () => ({ text: "Segue a chave Pix para pagamento:", key: "", key_type: "EVP", name: "" }) },
@@ -97,6 +101,8 @@ export const BLOCKS: Record<string, BlockDef> = {
   agent: { label: "Transferir para atendente", icon: UserCheck, color: "#0f766e", group: "Atendimento", final: true, summary: (d, c) => c.agents[d.agent_id || ""] || "Escolha o atendente", initial: () => ({ text: "Um atendente já vai falar com você." }) },
   ai: { label: "Transferir para IA", icon: Bot, color: "#6d28d9", group: "Atendimento", final: true, summary: (d, c) => c.aiAgents?.[d.ai_agent_id || ""] || "Escolha o agente de IA", initial: () => ({ text: "" }) },
   stop_bot: { label: "Desligar robô", icon: BotOff, color: "#475569", group: "Atendimento", final: true, summary: () => "Nenhum robô responde mais este contato", initial: () => ({ text: "" }) },
+  evaluation: { label: "Pesquisa de satisfação", icon: Star, color: "#d97706", group: "Atendimento", final: true, summary: () => "Envia a avaliação e encerra o robô", initial: () => ({}) },
+  task: { label: "Criar tarefa", icon: ListTodo, color: "#4d7c0f", group: "Atendimento", summary: (d, c) => `${d.text || "Retornar contato de {name}"} · ${d.hours || 24} h${d.agent_id && c.agents[d.agent_id] ? ` · ${c.agents[d.agent_id]}` : ""}`, initial: () => ({ text: "Retornar contato de {name}", hours: 24, priority: "medium" }) },
   tag: { label: "Etiquetar contato", icon: Tag, color: "#ca8a04", group: "Atendimento", summary: (d) => d.tags || "Etiquetas separadas por vírgula", initial: () => ({ tags: "" }) },
   webhook: {
     label: "Webhook (n8n, Make…)", icon: Webhook, color: "#be185d", group: "Integrações",

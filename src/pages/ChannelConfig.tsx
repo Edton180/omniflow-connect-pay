@@ -14,7 +14,6 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { BusinessHoursConfig } from "@/components/channels/BusinessHoursConfig";
-import { MenuBuilder } from "@/components/channels/MenuBuilder";
 import { ChannelAccountPanel } from "@/components/channels/ChannelAccountPanel";
 
 interface ChatbotConfig {
@@ -397,7 +396,21 @@ export default function ChannelConfig() {
 
           {/* Bloco C - Menus & Roteamento */}
           <TabsContent value="menus" className="space-y-6">
-            <MenuBuilder channelId={id!} />
+            <Card>
+              <CardHeader>
+                <CardTitle>Menus agora são fluxos do robô</CardTitle>
+                <CardDescription>
+                  O menu automático desta conexão é feito em Fluxos do robô, com blocos de menu, perguntas, filas, IA e integrações.
+                  Os menus que já existiam foram convertidos em fluxos com o mesmo comportamento.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={() => navigate("/flows")}>
+                  <GitBranch className="mr-2 h-4 w-4" />
+                  Abrir Fluxos do robô
+                </Button>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Bloco D - Funções de gestão da API do canal */}
