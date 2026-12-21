@@ -144,6 +144,12 @@ class Hooks
                         throw new DataException($reason, 422, 'tag_required');
                     }
                 }
+                // Empresa que exige motivo ao resolver (Configurações da empresa)
+                if (($changes['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed' && ! $viewer->isService
+                    && trim((string) (array_key_exists('close_reason', $changes) ? $changes['close_reason'] : ($old['close_reason'] ?? ''))) === ''
+                    && (bool) DB::table('tenants')->where('id', $old['tenant_id'] ?? null)->value('require_close_reason')) {
+                    throw new DataException('Informe o motivo do encerramento.', 422, 'close_reason_required');
+                }
                 break;
             case 'tenants':
                 // Plano, validade, limites e revenda só mudam pelo administrador do sistema ou pelo pagamento

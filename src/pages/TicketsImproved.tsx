@@ -781,6 +781,13 @@ export default function TicketsImproved() {
 
   const handleStatusChange = async () => {
     if (!selectedTicket || !newStatus) return;
+    // Motivo obrigatório: encerrar passa pela janela de Resolver, que pede o motivo
+    if (newStatus === "closed" && tenant?.require_close_reason) {
+      setStatusDialogOpen(false);
+      setCloseReason("");
+      setResolveOpen(true);
+      return;
+    }
     await changeTicketStatus(selectedTicket, newStatus);
     setStatusDialogOpen(false);
   };
@@ -987,7 +994,7 @@ export default function TicketsImproved() {
                 aria-label="Selecionar todas"
               />
               <span className="mr-auto">{checked.length} selecionada(s)</span>
-              <Button size="sm" className="h-7 bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700" disabled={!checked.length} onClick={bulkResolve}>Resolver</Button>
+              <Button size="sm" className="h-7 bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700" disabled={!checked.length || !!tenant?.require_close_reason} title={tenant?.require_close_reason ? "A empresa exige motivo: resolva um por vez" : undefined} onClick={bulkResolve}>Resolver</Button>
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!checked.length} onClick={() => { marks.markSeen(checkedTickets()); endSelection(); }}>Marcar lidas</Button>
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!checked.length} onClick={() => { marks.togglePin(checked); endSelection(); }}>Fixar</Button>
             </div>
