@@ -54,6 +54,15 @@ abstract class FiscalDriver
 
     abstract public function cancel(object $order, object $config, array $fiscal, string $reason): array;
 
+    /**
+     * Logo da empresa no DANFE/DANFCE (PNG até 200x200, ou null para tirar). Devolve ok e mensagem;
+     * o provedor que não recebe pela API diz onde colocar no painel dele.
+     */
+    public function sendLogo(object $config, ?string $png): array
+    {
+        return ['ok' => false, 'message' => 'O '.$this->label.' não recebe a logo pelo sistema. Coloque a logo da nota no painel do '.$this->label.'.'];
+    }
+
     /** Confere as credenciais. */
     abstract public function test(object $config): array;
 

@@ -126,6 +126,7 @@ class Pdv extends ServerFunction
                 'fiscal_correct' => ['fiscal' => $this->fiscal->correct($this->order($viewer, $in), (string) ($in['text'] ?? ''))],
                 'fiscal_disable' => ['disablement' => $this->fiscal->disable($this->tenant($viewer, $in['tenant_id'] ?? null), $viewer->id ?: null, (string) ($in['model'] ?? ''), (string) ($in['serie'] ?? ''), (int) ($in['from'] ?? 0), (int) ($in['to'] ?? 0), (string) ($in['reason'] ?? ''))],
                 'fiscal_disablements' => ['disablements' => $this->fiscal->disablements($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'fiscal_logo' => ['logo' => $this->fiscal->sendLogo($this->admin($viewer, $in), isset($in['png']) ? (string) $in['png'] : null)],
                 'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
                 default => $this->fail('Ação inválida.'),
             } + ['success' => true];

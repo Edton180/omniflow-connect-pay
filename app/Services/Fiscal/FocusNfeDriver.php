@@ -124,6 +124,26 @@ final class FocusNfeDriver extends FiscalDriver
         return ['ok' => true, 'message' => 'Token aceito pela Focus NFe ('.($config->ambiente === 'producao' ? 'produção' : 'homologação').').'];
     }
 
+    public function sendLogo(object $config, ?string $png): array
+    {
+        $panel = ' Coloque a logo no painel da Focus NFe: Empresas › editar a empresa › Logo (PNG até 200x200).';
+        if (! $config->nfe_api_key || ! $config->cnpj) {
+            return ['ok' => false, 'message' => 'Falta o token ou o CNPJ em Configurações › Fiscal.'];
+        }
+        // A API de empresas só existe em produção; acha o cadastro pelo CNPJ e troca só a logo
+        $api = Http::withBasicAuth((string) $config->nfe_api_key, '')->acceptJson()->timeout(30);
+        $found = $api->get('https://api.focusnfe.com.br/v2/empresas', ['cnpj' => FiscalCodes::digits((string) $config->cnpj)]);
+        $id = $found->successful() ? ($found->json('0.id') ?? null) : null;
+        if (! $id) {
+            return ['ok' => false, 'message' => 'A Focus NFe não deixou este token mudar o cadastro da empresa ('.$found->status().').'.$panel];
+        }
+        $res = $api->put('https://api.focusnfe.com.br/v2/empresas/'.$id, $png === null ? ['delete_logo' => true] : ['arquivo_logo_base64' => base64_encode($png)]);
+
+        return $res->successful()
+            ? ['ok' => true, 'message' => $png === null ? 'Logo retirada das notas na Focus NFe.' : 'Logo enviada para as notas da Focus NFe.']
+            : ['ok' => false, 'message' => 'A Focus NFe recusou a logo ('.$res->status().': '.mb_substr((string) ($res->json('mensagem') ?? ''), 0, 200).').'.$panel];
+    }
+
     /** Caminho do modelo na API v2. */
     private function path(string $model): string
     {
