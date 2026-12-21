@@ -132,6 +132,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       if (n.type === "agent" && !d.agent_id) list.push("Transferir para atendente: escolha o atendente");
       if (n.type === "menu" && !(d.options || []).length) list.push("Menu sem opções");
       if (n.type === "media" && !d.url) list.push("Arquivo ou mídia: falta o endereço do arquivo");
+      if (n.type === "location" && (!d.latitude || !d.longitude)) list.push("Localização: faltam as coordenadas");
+      if (n.type === "contact" && !d.phone) list.push("Cartão de contato: falta o telefone");
+      if (n.type === "pix" && !d.key) list.push("Cobrança Pix: falta a chave");
     }
     if (meta.trigger_type === "keyword" && !meta.trigger_value.trim()) list.push("Informe as palavras que iniciam o fluxo");
     return list;
@@ -194,16 +197,16 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[190px_1fr_290px]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[220px_1fr_280px]">
         <aside className="space-y-3 overflow-y-auto rounded-xl border bg-card p-3">
           {groups.map((g) => (
             <div key={g}>
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g}</p>
               {Object.entries(BLOCKS).filter(([k, b]) => b.group === g && k !== "start").map(([k, b]) => (
-                <button key={k} type="button" onClick={() => add(k)} className="mb-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
-                  <b.icon className="h-4 w-4" style={{ color: b.color }} />
-                  {b.label}
-                  <Plus className="ml-auto h-3 w-3 text-muted-foreground" />
+                <button key={k} type="button" onClick={() => add(k)} className="mb-1 flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                  <b.icon className="h-4 w-4 shrink-0" style={{ color: b.color }} />
+                  <span className="truncate" title={b.label}>{b.label}</span>
+                  <Plus className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
                 </button>
               ))}
             </div>
@@ -274,7 +277,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                 </div>
               )}
 
-              {["message", "question", "menu", "queue", "agent", "end"].includes(node.type!) && (
+              {["message", "question", "menu", "queue", "agent", "end", "pix"].includes(node.type!) && (
                 <div className="space-y-1">
                   <Label>{node.type === "question" ? "Pergunta" : "Mensagem"}</Label>
                   <Textarea rows={4} value={d.text || ""} onChange={(e) => update({ text: e.target.value })} />
@@ -334,6 +337,74 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                   ))}
                   <Button variant="outline" size="sm" onClick={() => update({ options: [...(d.options || []), { id: crypto.randomUUID().slice(0, 8), label: `Opção ${(d.options || []).length + 1}` }] })}><Plus className="mr-1 h-4 w-4" />Opção</Button>
                 </div>
+              )}
+
+              {node.type === "menu" && (
+                <>
+                  <Label>Como mostrar as opções</Label>
+                  <Select value={d.style || "text"} onValueChange={(v) => update({ style: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="text">Texto numerado (todas as conexões)</SelectItem>
+                      <SelectItem value="buttons">Botões (até 3)</SelectItem>
+                      <SelectItem value="list">Lista (até 10)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {d.style === "buttons" && (d.options || []).length > 3 && <p className="text-xs text-amber-600">Mais de 3 opções: vai como texto numerado.</p>}
+                  {d.style === "list" && <Input value={d.button || ""} onChange={(e) => update({ button: e.target.value })} placeholder="Texto do botão da lista (ex.: Ver opções)" />}
+                  <p className="text-[11px] text-muted-foreground">Conexão que não aceita botões ou lista recebe as opções numeradas.</p>
+                </>
+              )}
+
+              {node.type === "location" && (
+                <>
+                  <Label>Nome do local</Label>
+                  <Input value={d.name || ""} onChange={(e) => update({ name: e.target.value })} placeholder="Nossa loja" />
+                  <Label>Endereço</Label>
+                  <Input value={d.address || ""} onChange={(e) => update({ address: e.target.value })} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div><Label>Latitude</Label><Input value={d.latitude || ""} onChange={(e) => update({ latitude: e.target.value })} placeholder="-23.5505" /></div>
+                    <div><Label>Longitude</Label><Input value={d.longitude || ""} onChange={(e) => update({ longitude: e.target.value })} placeholder="-46.6333" /></div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">No Google Maps, clique com o botão direito no local para copiar as coordenadas.</p>
+                </>
+              )}
+
+              {node.type === "contact" && (
+                <>
+                  <Label>Nome</Label>
+                  <Input value={d.name || ""} onChange={(e) => update({ name: e.target.value })} />
+                  <Label>Telefone com DDD</Label>
+                  <Input value={d.phone || ""} onChange={(e) => update({ phone: e.target.value })} placeholder="5511999990000" />
+                </>
+              )}
+
+              {node.type === "pix" && (
+                <>
+                  <Label>Tipo de chave</Label>
+                  <Select value={d.key_type || "EVP"} onValueChange={(v) => update({ key_type: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EVP">Aleatória</SelectItem>
+                      <SelectItem value="CPF">CPF</SelectItem>
+                      <SelectItem value="CNPJ">CNPJ</SelectItem>
+                      <SelectItem value="EMAIL">E-mail</SelectItem>
+                      <SelectItem value="PHONE">Telefone</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Label>Chave</Label>
+                  <Input value={d.key || ""} onChange={(e) => update({ key: e.target.value })} />
+                  <Label>Nome de quem recebe</Label>
+                  <Input value={d.name || ""} onChange={(e) => update({ name: e.target.value })} />
+                </>
+              )}
+
+              {node.type === "wait" && (
+                <>
+                  <Label>Esperar (minutos)</Label>
+                  <Input type="number" min={1} max={10080} value={d.minutes ?? 1} onChange={(e) => update({ minutes: Math.max(1, Number(e.target.value) || 1) })} />
+                  <p className="text-[11px] text-muted-foreground">Depois do tempo o fluxo continua sozinho. Se um atendente assumir antes, o robô para.</p>
+                </>
               )}
 
               {node.type === "condition" && (

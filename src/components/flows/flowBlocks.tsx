@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, type LucideIcon } from "lucide-react";
+import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, type LucideIcon } from "lucide-react";
 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
@@ -18,6 +18,16 @@ export type BlockData = {
   tags?: string;
   reason?: string;
   test_phone?: string;
+  style?: string;
+  button?: string;
+  name?: string;
+  address?: string;
+  latitude?: string;
+  longitude?: string;
+  phone?: string;
+  key?: string;
+  key_type?: string;
+  minutes?: number;
 };
 
 export type FlowNode = Node<BlockData>;
@@ -46,12 +56,15 @@ export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
   message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => d.text || "Escreva a mensagem", initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
   media: { label: "Arquivo ou mídia", icon: Image, color: "#0891b2", group: "Mensagens", summary: (d) => d.caption || d.url || "Escolha o arquivo", initial: () => ({ media_type: "image", url: "", caption: "" }) },
+  location: { label: "Localização", icon: MapPin, color: "#0284c7", group: "Mensagens", summary: (d) => d.name || d.address || "Informe o endereço e as coordenadas", initial: () => ({ name: "", address: "", latitude: "", longitude: "" }) },
+  contact: { label: "Cartão de contato", icon: Contact, color: "#4f46e5", group: "Mensagens", summary: (d) => [d.name, d.phone].filter(Boolean).join(" · ") || "Nome e telefone", initial: () => ({ name: "", phone: "" }) },
+  pix: { label: "Cobrança Pix", icon: QrCode, color: "#059669", group: "Mensagens", summary: (d) => d.key ? `Chave ${d.key}` : "Informe a chave Pix", initial: () => ({ text: "Segue a chave Pix para pagamento:", key: "", key_type: "EVP", name: "" }) },
   question: { label: "Pergunta", icon: HelpCircle, color: "#7c3aed", group: "Perguntas", summary: (d) => `${d.text || "Pergunta"} → {${d.variable || "resposta"}}`, initial: () => ({ text: "Qual é o seu nome?", variable: "nome", save_to: "name" }) },
   menu: {
     label: "Menu de opções", icon: ListOrdered, color: "#9333ea", group: "Perguntas",
     outputs: (d) => [...(d.options || []), { id: "invalid", label: "Não entendeu (3x)" }],
-    summary: (d) => d.text || "Escolha uma opção",
-    initial: () => ({ text: "Como podemos ajudar?", options: [{ id: crypto.randomUUID().slice(0, 8), label: "Vendas" }, { id: crypto.randomUUID().slice(0, 8), label: "Suporte" }] }),
+    summary: (d) => `${d.style === "buttons" ? "[Botões] " : d.style === "list" ? "[Lista] " : ""}${d.text || "Escolha uma opção"}`,
+    initial: () => ({ style: "text", text: "Como podemos ajudar?", options: [{ id: crypto.randomUUID().slice(0, 8), label: "Vendas" }, { id: crypto.randomUUID().slice(0, 8), label: "Suporte" }] }),
   },
   condition: {
     label: "Condição (se)", icon: GitBranch, color: "#ea580c", group: "Lógica",
@@ -59,6 +72,7 @@ export const BLOCKS: Record<string, BlockDef> = {
     summary: (d) => `{${d.variable || "variável"}} ${OPS[d.op || "equals"]}${d.op === "filled" || d.op === "empty" ? "" : ` "${d.value || ""}"`}`,
     initial: () => ({ variable: "", op: "equals", value: "" }),
   },
+  wait: { label: "Esperar", icon: Timer, color: "#64748b", group: "Lógica", summary: (d) => `Espera ${d.minutes || 1} min e continua`, initial: () => ({ minutes: 5 }) },
   queue: { label: "Transferir para fila", icon: Users, color: "#0d9488", group: "Atendimento", final: true, summary: (d, c) => c.queues[d.queue_id || ""] || "Escolha a fila", initial: () => ({ text: "Certo! Vou te passar para {queue_name}." }) },
   agent: { label: "Transferir para atendente", icon: UserCheck, color: "#0f766e", group: "Atendimento", final: true, summary: (d, c) => c.agents[d.agent_id || ""] || "Escolha o atendente", initial: () => ({ text: "Um atendente já vai falar com você." }) },
   tag: { label: "Etiquetar contato", icon: Tag, color: "#ca8a04", group: "Atendimento", summary: (d) => d.tags || "Etiquetas separadas por vírgula", initial: () => ({ tags: "" }) },

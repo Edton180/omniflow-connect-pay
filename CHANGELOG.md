@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.62.0] - 2026-12-21
+
+### Adicionado
+- **Fluxos do robô, novos blocos:** Localização (nome, endereço e coordenadas), Cartão de contato, Cobrança Pix (chave, tipo e nome de quem recebe) e Esperar (o fluxo continua sozinho depois de X minutos; se um atendente assumir antes, o robô para).
+- **Menu de opções com botões ou lista:** cada menu escolhe entre texto numerado, botões (até 3) ou lista (até 10). O clique volta com o id da opção e segue pela saída certa. Conexão sem botões ou lista recebe as opções numeradas.
+- Comando `flows:resume` (de minuto em minuto no agendador) retoma as conversas do bloco Esperar.
+
 ## [12.61.0] - 2026-12-21
 
 ### Adicionado
