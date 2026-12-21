@@ -1,7 +1,7 @@
 import { 
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  Zap, ChevronLeft, ChevronDown, TrendingUp, Building2, Shield, ShieldCheck,
+  Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork } from "lucide-react";
@@ -26,6 +26,8 @@ import { useFeatureAccess, featureForPath } from "@/hooks/useFeatureAccess";
 import { AuthorCredit } from "@/components/common/AuthorCredit";
 import { Badge } from "@/components/ui/badge";
 import { usePartner } from "@/hooks/usePartner";
+import { useQuery } from "@tanstack/react-query";
+import { db } from "@/lib/db";
 
 
 import omniflowLogo from "@/assets/omniflow-logo.png";
@@ -156,10 +158,13 @@ const superAdminSections = [
   },
 ];
 
-function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed: boolean; isActive: boolean }) {
+function SimpleNavLink({ item, collapsed, isActive, pinned, onPin, count }: {
+  item: NavItem; collapsed: boolean; isActive: boolean; pinned?: boolean; onPin?: (href: string) => void; count?: string;
+}) {
   const { t } = useLanguage();
   
   const content = (
+    <div className="group/nav relative">
     <NavLink
       to={item.href}
       className={cn(
@@ -184,7 +189,23 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
           {item.badge}
         </Badge>
       )}
+      {!collapsed && count && (
+        <span className="text-[10px] tabular-nums text-muted-foreground group-hover/nav:invisible" title="Conectadas / total">{count}</span>
+      )}
     </NavLink>
+    {!collapsed && onPin && (
+      <button
+        type="button"
+        onClick={() => onPin(item.href)}
+        aria-label={pinned ? "Desafixar do menu" : "Fixar no topo do menu"}
+        title={pinned ? "Desafixar" : "Fixar no topo"}
+        className={cn("absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground",
+          pinned ? "opacity-0 group-hover/nav:opacity-100" : "opacity-0 group-hover/nav:opacity-100 focus:opacity-100")}
+      >
+        <Star className={cn("h-3.5 w-3.5", pinned && "fill-amber-400 text-amber-500")} />
+      </button>
+    )}
+    </div>
   );
 
   if (collapsed) {
@@ -200,9 +221,10 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
 }
 
 /** Grupo do menu: título que recolhe/abre os itens (o grupo da tela aberta fica sempre aberto). */
-function NavGroup({ label, items, collapsed, closed, onToggle, isActive }: {
+function NavGroup({ label, items, collapsed, closed, onToggle, isActive, pinned, onPin, counts }: {
   label: string; items: NavItem[]; collapsed: boolean; closed: boolean;
   onToggle: (label: string) => void; isActive: (href: string) => boolean;
+  pinned: string[]; onPin: (href: string) => void; counts: Record<string, string>;
 }) {
   const hasActive = items.some((i) => isActive(i.href));
   const open = collapsed || hasActive || !closed;
@@ -222,7 +244,8 @@ function NavGroup({ label, items, collapsed, closed, onToggle, isActive }: {
         </button>
       )}
       {open && items.map((item) => (
-        <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isActive(item.href)} />
+        <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isActive(item.href)}
+          pinned={pinned.includes(item.href)} onPin={onPin} count={counts[item.href]} />
       ))}
     </div>
   );
@@ -246,6 +269,17 @@ export function AppSidebar() {
     setClosedGroups((prev) => {
       const next = prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label];
       try { localStorage.setItem('sidebar_closed_groups', JSON.stringify(next)); } catch { /* sem storage */ }
+      return next;
+    });
+  }, []);
+  // Itens fixados pelo usuário aparecem no topo do menu (grupo "Fixados")
+  const [pinned, setPinned] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sidebar_pinned') || '[]'); } catch { return []; }
+  });
+  const togglePin = useCallback((href: string) => {
+    setPinned((prev) => {
+      const next = prev.includes(href) ? prev.filter((h) => h !== href) : [...prev, href];
+      try { localStorage.setItem('sidebar_pinned', JSON.stringify(next)); } catch { /* sem storage */ }
       return next;
     });
   }, []);
@@ -324,6 +358,20 @@ export function AppSidebar() {
     })).filter(s => s.items.length > 0);
   }, [isSuperAdmin, checkAccess]);
 
+  // Contador de conexões (conectadas / total) ao lado de Canais
+  const canSeeChannels = isSuperAdmin || isTenantAdmin;
+  const { data: channelCount } = useQuery({
+    queryKey: ["sidebar-channel-count"],
+    enabled: canSeeChannels,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await db.from("channels").select("status");
+      const rows = (data || []) as { status: string | null }[];
+      return rows.length ? `${rows.filter((r) => r.status === "connected").length}/${rows.length}` : "";
+    },
+  });
+  const counts = useMemo<Record<string, string>>(() => (channelCount ? { "/channels": channelCount } : {}), [channelCount]);
+
   // Scroll active item into view on first mount only
   useEffect(() => {
     if (initialScrollDone.current || !navRef.current) return;
@@ -392,15 +440,24 @@ export function AppSidebar() {
           className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
           {/* Itens sem grupo (Painel) e depois os grupos recolhíveis */}
           {filteredNavItems.filter((item) => !item.section).map((item) => (
-            <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
+            <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} count={counts[item.href]} />
           ))}
+          {(() => {
+            const all = [...filteredNavItems, ...filteredAdminSections.flatMap((g) => g.items), ...filteredSuperAdminSections.flatMap((g) => g.items)];
+            const items = pinned.map((h) => all.find((i) => i.href === h)).filter(Boolean) as NavItem[];
+            return items.length > 0 ? (
+              <NavGroup label="Fixados" items={items} collapsed={collapsed} closed={closedGroups.includes("Fixados")}
+                onToggle={toggleGroup} isActive={isNavItemActive} pinned={pinned} onPin={togglePin} counts={counts} />
+            ) : null;
+          })()}
           {[
             ...Object.keys(sectionLabels).map((key) => ({ label: sectionLabels[key], items: filteredNavItems.filter((item) => item.section === key) })),
             ...filteredAdminSections,
             ...filteredSuperAdminSections,
           ].filter((g) => g.items.length > 0).map((g) => (
             <NavGroup key={g.label} label={g.label} items={g.items} collapsed={collapsed}
-              closed={closedGroups.includes(g.label)} onToggle={toggleGroup} isActive={isNavItemActive} />
+              closed={closedGroups.includes(g.label)} onToggle={toggleGroup} isActive={isNavItemActive}
+              pinned={pinned} onPin={togglePin} counts={counts} />
           ))}
         </nav>
 

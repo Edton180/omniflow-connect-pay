@@ -18,6 +18,9 @@ class RestQuery
 {
     private const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in', 'contains', 'containedBy', 'cs', 'cd', 'overlaps', 'ov', 'match', 'fts', 'plfts', 'phfts', 'wfts'];
 
+    /** @var list<string>|null empresas com dados do cliente mascarados para este usuário */
+    private ?array $maskedTenants = null;
+
     public function __construct(private Viewer $viewer) {}
 
     public static function as(Viewer $viewer): self
@@ -133,7 +136,7 @@ class RestQuery
                 }
                 $item[$c['alias']] = Schema::castOut($table, $name, $row[$name] ?? null);
             }
-            $out[] = $item;
+            $out[] = $table === 'contacts' ? $this->maskContact($row, $item) : $item;
         }
 
         foreach ($parsed['embeds'] as $e) {
@@ -161,6 +164,23 @@ class RestQuery
         }
 
         return $out;
+    }
+
+    /** LGPD: telefone e e-mail mascarados para atendentes quando a empresa pede (Access::maskedContactTenants). */
+    private function maskContact(array $row, array $item): array
+    {
+        $this->maskedTenants ??= Access::maskedContactTenants($this->viewer);
+        if (! in_array((string) ($row['tenant_id'] ?? ''), $this->maskedTenants, true)) {
+            return $item;
+        }
+        if (array_key_exists('phone', $item)) {
+            $item['phone'] = Access::maskPhone($item['phone']);
+        }
+        if (array_key_exists('email', $item)) {
+            $item['email'] = Access::maskEmail($item['email']);
+        }
+
+        return $item;
     }
 
     private function jsonAlias(string $expr): string

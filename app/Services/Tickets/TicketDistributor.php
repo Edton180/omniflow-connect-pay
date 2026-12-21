@@ -81,7 +81,11 @@ class TicketDistributor
             }
             $candidates = $this->candidates($queue);
             unset($candidates[$from]);
-            $agentId = self::pick($queue->distribution_mode, $candidates, $queue->last_assigned_agent_id);
+            // Carteira: o dono do contato recebe primeiro, se estiver apto nesta fila
+            $owner = empty($ticket['contact_id']) ? null : DB::table('contacts')->where('id', $ticket['contact_id'])->value('owner_id');
+            $agentId = $owner && array_key_exists($owner, $candidates)
+                ? $owner
+                : self::pick($queue->distribution_mode, $candidates, $queue->last_assigned_agent_id);
             if ($agentId === null) {
                 return null;
             }
@@ -103,6 +107,7 @@ class TicketDistributor
             ->where(fn ($q) => $q->whereNull('m.is_active')->orWhere('m.is_active', true))
             ->where('p.tenant_id', $queue->tenant_id)
             ->where('up.is_online', true)
+            ->where(fn ($q) => $q->whereNull('up.status')->orWhere('up.status', '!=', 'paused')) // em pausa não recebe
             ->where('up.last_seen', '>=', now()->subSeconds(self::ONLINE_SECONDS))
             ->orderBy('m.user_id')
             ->distinct()

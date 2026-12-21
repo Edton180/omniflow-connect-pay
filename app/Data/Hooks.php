@@ -14,6 +14,7 @@ use App\Services\Events\EventBus;
 use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
+use App\Services\Payments\PaymentManager;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -84,7 +85,7 @@ class Hooks
                 $row = self::markOverdue($row);
                 // Revenda: fatura de empresa-cliente é cobrada pelo parceiro dela
                 if (! array_key_exists('billed_by_tenant_id', $row) && ! empty($row['tenant_id'])) {
-                    $row['billed_by_tenant_id'] = \App\Services\Payments\PaymentManager::billingOwner($row['tenant_id']);
+                    $row['billed_by_tenant_id'] = PaymentManager::billingOwner($row['tenant_id']);
                 }
                 break;
             case 'landing_page_settings':
@@ -126,6 +127,12 @@ class Hooks
         }
 
         switch ($table) {
+            case 'contacts':
+                // Quem vê os dados mascarados não pode gravar a máscara por cima do valor real
+                if (in_array((string) ($old['tenant_id'] ?? ''), Access::maskedContactTenants($viewer), true)) {
+                    unset($changes['phone'], $changes['email']);
+                }
+                break;
             case 'invoices':
                 $merged = array_merge($old, $changes);
                 $computed = self::markOverdue($merged);

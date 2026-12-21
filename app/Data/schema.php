@@ -89,6 +89,7 @@ return [
             'ticket_visibility' => 'string',
             'require_close_reason' => 'bool',
             'reopen_grace_minutes' => 'int',
+            'hide_contact_data' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -120,6 +121,7 @@ return [
             'max_concurrent_tickets' => 'int',
             'current_ticket_count' => 'int',
             'department_id' => 'uuid',
+            'birth_date' => 'date',
         ],
         'uuid_pk' => false,
         'fks' => [
@@ -926,6 +928,7 @@ return [
             'anonymized_at' => 'datetime',
             'birth_date' => 'date',
             'credit_limit' => 'float',
+            'owner_id' => 'uuid',
         ],
         'uuid_pk' => true,
         'fks' => [

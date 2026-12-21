@@ -5,6 +5,10 @@
  * dados do atendimento e anotações. Recolhe pelo botão do cabeçalho.
  */
 import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { db } from "@/lib/db";
+import { useAuth } from "@/hooks/useAuth";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { ExternalLink, Mail, Phone, User, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,6 +23,38 @@ type Ticket = any;
 
 /** Número curto do atendimento para o cliente e a equipe citarem (8 primeiros caracteres do id). */
 export const ticketProtocol = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
+
+/** Carteira: atendente dono do contato. Atendimento novo dele vai primeiro para esse atendente, se estiver online na fila. */
+function WalletOwner({ contactId }: { contactId: string }) {
+  const { hasRole, isSuperAdmin } = useAuth();
+  const canEdit = isSuperAdmin || hasRole("tenant_admin") || hasRole("supervisor");
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["contact-owner", contactId],
+    queryFn: async () => {
+      const [{ data: c }, { data: team }] = await Promise.all([
+        db.from("contacts").select("owner_id").eq("id", contactId).maybeSingle(),
+        db.from("profiles").select("id, full_name").order("full_name"),
+      ]);
+      return { owner: (c as { owner_id?: string | null } | null)?.owner_id ?? null, team: (team || []) as { id: string; full_name: string | null }[] };
+    },
+  });
+  const owner = data?.owner ?? null;
+  const name = data?.team.find((p) => p.id === owner)?.full_name;
+  if (!canEdit) return <>{name || "Sem carteira"}</>;
+  return (
+    <Select value={owner ?? "none"} onValueChange={async (v) => {
+      await db.from("contacts").update({ owner_id: v === "none" ? null : v }).eq("id", contactId);
+      qc.invalidateQueries({ queryKey: ["contact-owner", contactId] });
+    }}>
+      <SelectTrigger className="h-7 w-40 text-xs" aria-label="Carteira do atendente"><SelectValue placeholder="Sem carteira" /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="none">Sem carteira</SelectItem>
+        {data?.team.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -66,6 +102,7 @@ export function TicketContactPanel({ ticket, onClose, onTagsChange }: { ticket: 
         )}
         <Row label="Fila">{ticket.queue?.name || "Sem fila"}</Row>
         <Row label="Responsável">{ticket.assigned_user?.full_name || "Ninguém"}</Row>
+        {ticket.contact_id && <Row label="Carteira"><WalletOwner contactId={ticket.contact_id} /></Row>}
         {ticket.status === "closed" && ticket.close_reason && <Row label="Motivo do encerramento">{ticket.close_reason}</Row>}
         <Button variant="link" size="sm" className="h-auto px-0 pt-2" asChild>
           <Link to={`/tickets/${ticket.id}`} state={{ from: "chat" }}><ExternalLink className="mr-1 h-3 w-3" />Detalhes do ticket</Link>
