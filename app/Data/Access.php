@@ -114,12 +114,56 @@ class Access
             case 'active':
                 $q->where($p.'is_active', true);
                 break;
+            case 'ticket_visible':
+                self::ticketVisible($q, $v, $p);
+                break;
             case 'admin_any':
                 $v->adminTenantIds ? $q->whereRaw('1 = 1') : $none();
                 break;
             default:
                 throw new DataException("Regra de acesso desconhecida: {$rule}", 500);
         }
+    }
+
+    /** Papéis que enxergam todos os atendimentos da empresa, qualquer que seja a regra de visibilidade. */
+    private const SEE_ALL_ROLES = ['tenant_admin', 'admin', 'manager', 'supervisor'];
+
+    /**
+     * Atendimentos: administrador e supervisor veem todos da empresa; o atendente segue a regra
+     * da empresa (tenants.ticket_visibility) e as conexões liberadas para ele (user_channels).
+     */
+    private static function ticketVisible(Builder $q, Viewer $v, string $p): void
+    {
+        if (! $v->tenantIds) {
+            $q->whereRaw('1 = 0');
+
+            return;
+        }
+        $full = array_values(array_unique(array_merge($v->adminTenantIds, array_column(
+            array_filter($v->roles, fn ($r) => $r['tenant_id'] && in_array($r['role'], self::SEE_ALL_ROLES, true)), 'tenant_id'))));
+        $me = $v->id ?? '-';
+        $myQueues = fn (Builder $s) => $s->select('queue_id')->from('queue_members')->where('user_id', $me)
+            ->where(fn ($a) => $a->whereNull('is_active')->orWhere('is_active', true));
+        $inMyQueues = fn (Builder $x) => $x->whereNull($p.'queue_id')->orWhereIn($p.'queue_id', $myQueues);
+        $mode = fn (string $m) => fn (Builder $s) => $s->select('id')->from('tenants')->where('ticket_visibility', $m);
+
+        $q->where(function (Builder $w) use ($v, $p, $full, $me, $inMyQueues, $mode) {
+            if ($full) {
+                $w->whereIn($p.'tenant_id', $full);
+            }
+            $w->orWhere(function (Builder $a) use ($v, $p, $me, $inMyQueues, $mode) {
+                $a->whereIn($p.'tenant_id', $v->tenantIds)->where(fn (Builder $r) => $r->where($p.'assigned_to', $me)
+                    ->orWhere(fn (Builder $o) => $o
+                        // Conexões liberadas: sem nenhuma cadastrada, todas
+                        ->where(fn (Builder $c) => $c->whereNotExists(fn ($s) => $s->from('user_channels')->where('user_id', $me))
+                            ->orWhereNull($p.'channel_id')
+                            ->orWhereIn($p.'channel_id', fn ($s) => $s->select('channel_id')->from('user_channels')->where('user_id', $me)))
+                        ->where(fn (Builder $m) => $m
+                            ->whereNotIn($p.'tenant_id', fn ($s) => $s->select('id')->from('tenants')->whereIn('ticket_visibility', ['queues', 'own']))
+                            ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('queues'))->where($inMyQueues))
+                            ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('own'))->whereNull($p.'assigned_to')->where($inMyQueues)))));
+            });
+        });
     }
 
     /** Confere se os registros (pela chave primária) passam na regra da operação. */

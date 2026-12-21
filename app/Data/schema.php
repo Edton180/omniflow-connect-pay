@@ -86,6 +86,7 @@ return [
             'partner_wallet_empty_since' => 'datetime',
             'wallet_suspended_status' => 'string',
             'parent_tenant_id' => 'uuid',
+            'ticket_visibility' => 'string',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -816,6 +817,18 @@ return [
                 'ref' => 'id',
             ],
         ],
+    ],
+    'user_channels' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'user_id' => 'uuid',
+            'channel_id' => 'uuid',
+            'created_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
     ],
     'queue_members' => [
         'pk' => 'id',

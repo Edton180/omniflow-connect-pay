@@ -54,7 +54,15 @@ class RealtimeController extends Controller
             $record = json_decode((string) $e->record, true) ?: [];
             $old = json_decode((string) $e->old_record, true) ?: [];
             // Eventos sem empresa: confere a regra de leitura da tabela no registro
-            if ($e->tenant_id === null && ! $viewer->isSuperAdmin && ! $this->visible($e->table_name, $record ?: $old, $viewer)) {
+            // Atendimentos e mensagens: só os que a regra de visibilidade da empresa deixa este usuário ver
+            // (a mensagem segue o atendimento dela; atendimento apagado só leva o id para sumir da lista)
+            [$checkTable, $checkRow] = match (true) {
+                $e->table_name === 'messages' => ['tickets', ['id' => ($record ?: $old)['ticket_id'] ?? null]],
+                $e->table_name === 'tickets' && strtoupper((string) $e->event) === 'DELETE' => [null, []],
+                $e->table_name === 'tickets', $e->tenant_id === null => [$e->table_name, $record ?: $old],
+                default => [null, []],
+            };
+            if ($checkTable && ! $viewer->isSuperAdmin && ! in_array($e->tenant_id, $viewer->adminTenantIds, true) && ! $this->visible($checkTable, $checkRow, $viewer)) {
                 continue;
             }
             // Mensagens internas: só quem enviou, quem recebeu ou quem é da equipe (não a empresa toda)

@@ -3834,6 +3834,7 @@ export type Database = {
           expiry_date: string | null
           font_family: string | null
           force_agent_signature: boolean | null
+          ticket_visibility: string
           id: string
           is_active: boolean | null
           login_bg_color: string | null
@@ -3865,6 +3866,7 @@ export type Database = {
           expiry_date?: string | null
           font_family?: string | null
           force_agent_signature?: boolean | null
+          ticket_visibility?: string
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null
@@ -3896,6 +3898,7 @@ export type Database = {
           expiry_date?: string | null
           font_family?: string | null
           force_agent_signature?: boolean | null
+          ticket_visibility?: string
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null
