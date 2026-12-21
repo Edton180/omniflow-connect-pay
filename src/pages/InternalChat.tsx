@@ -6,9 +6,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Search, Send, Users as UsersIcon, LogOut, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2, Headset } from "lucide-react";
+import { Search, Send, Users as UsersIcon, User, Settings, MessageCircle, RefreshCw, UserPlus, Building2, Headset } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useVoltar } from "@/hooks/useVoltar";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
@@ -20,7 +19,7 @@ import { StickerPicker } from "@/components/chat/StickerPicker";
 import { TeamDialog } from "@/components/chat/TeamDialog";
 import { TeamMembersDialog } from "@/components/chat/TeamMembersDialog";
 import { ChatConfigTab } from "@/components/chat/ChatConfigTab";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
 import { OnlineStatus } from "@/components/chat/OnlineStatus";
 import { usePresence } from "@/hooks/usePresence";
@@ -44,10 +43,9 @@ interface Tenant {
 
 export default function InternalChat() {
   const navigate = useNavigate();
-  const voltar = useVoltar("/dashboard");
   const [searchParams] = useSearchParams();
   const isSupportContext = searchParams.get("context") === "support";
-  const { signOut, user, isSuperAdmin, hasRole, effectiveTenantId } = useAuth();
+  const { user, isSuperAdmin, hasRole, effectiveTenantId } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<UserWithRoles[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
@@ -541,11 +539,6 @@ export default function InternalChat() {
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/");
-  };
-
   const handleRefresh = () => {
     if (isSupportContext) {
       loadSupportAdmins(true);
@@ -674,12 +667,10 @@ export default function InternalChat() {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <AppLayout>
+    <div className="h-[calc(100dvh-3.5rem)] flex flex-col bg-background">
       <header className="border-b bg-card h-14 flex items-center px-4 justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={voltar}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
           <h1 className="text-lg font-bold">{isSupportContext ? "Suporte ao Administrador" : "Chat Interno"}</h1>
           {isSupportContext && (
             <Badge variant="outline" className="ml-2 text-xs">
@@ -696,10 +687,6 @@ export default function InternalChat() {
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={handleRefresh} title="Atualizar">
             <RefreshCw className="h-4 w-4" />
-          </Button>
-          <ThemeToggle />
-          <Button variant="outline" size="icon" onClick={handleSignOut}>
-            <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </header>
@@ -1077,5 +1064,6 @@ export default function InternalChat() {
         )}
       </div>
     </div>
+    </AppLayout>
   );
 }

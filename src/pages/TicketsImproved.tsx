@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, LogOut, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -28,7 +28,7 @@ import { TicketPriorityIndicator } from "@/components/tickets/TicketPriorityIndi
 import { TicketTimer } from "@/components/tickets/TicketTimer";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,7 +40,7 @@ const BOARD_MODE_KEY = "omniflow:atendimentos:quadro";
 export default function TicketsImproved() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signOut, user, profile } = useAuth();
+  const { user, profile } = useAuth();
   const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading } = useTenantAccess();
   const { toast } = useToast();
   const [tickets, setTickets] = useState<any[]>([]);
@@ -98,16 +98,10 @@ export default function TicketsImproved() {
     setSearchParams(params, { replace: !abrindoQuadro, state: abrindoQuadro ? { fromChat: true } : null });
   };
 
-  // Voltar do cabeçalho: no quadro volta para o chat de Atendimentos; no chat volta para a tela anterior
-  // (ou para o painel, se o Atendimento foi aberto direto por um link)
+  // Voltar do quadro de tickets para o chat de Atendimentos (o menu lateral cuida do resto)
   const handleBack = () => {
-    if (view === "board") {
-      if ((location.state as { fromChat?: boolean } | null)?.fromChat) navigate(-1);
-      else setView("chat");
-      return;
-    }
-    if (window.history.state?.idx > 0) navigate(-1);
-    else navigate("/dashboard");
+    if ((location.state as { fromChat?: boolean } | null)?.fromChat) navigate(-1);
+    else setView("chat");
   };
 
   // "Novo ticket" vindo do Dashboard ou da paleta de comandos (?new=true)
@@ -548,11 +542,6 @@ export default function TicketsImproved() {
     return <Badge className={`${colors[status]} text-white`}>{labels[status] || status}</Badge>;
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
-  };
-
   const loadAgentsAndQueues = async () => {
     try {
       const { data: userRole } = await db
@@ -721,13 +710,16 @@ export default function TicketsImproved() {
   }, [forwardDialogOpen]);
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <AppLayout>
+    <div className="h-[calc(100dvh-3.5rem)] flex flex-col bg-background">
       {/* Header */}
       <header className="border-b bg-card min-h-14 flex flex-wrap items-center gap-2 px-2 sm:px-4 py-2 justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={handleBack} title={view === "board" ? "Voltar para Atendimentos" : "Voltar"} aria-label="Voltar">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+          {view === "board" && (
+            <Button variant="ghost" size="icon" onClick={handleBack} title="Voltar para Atendimentos" aria-label="Voltar para Atendimentos">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          )}
           <h1 className="text-lg font-bold">{view === "board" ? "Atendimentos · quadro de tickets" : "Atendimentos"}</h1>
           {/* Super Admin Tenant Selector */}
           {isSuperAdmin && tenants.length > 0 && (
@@ -750,10 +742,6 @@ export default function TicketsImproved() {
             aria-label={view === "board" ? "Voltar para o chat" : "Abrir quadro de tickets"}
           >
             {view === "board" ? <MessageCircle className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
-          </Button>
-          <ThemeToggle />
-          <Button variant="outline" size="icon" onClick={handleSignOut}>
-            <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </header>
@@ -1360,5 +1348,6 @@ export default function TicketsImproved() {
         </DialogContent>
       </Dialog>
     </div>
+    </AppLayout>
   );
 }

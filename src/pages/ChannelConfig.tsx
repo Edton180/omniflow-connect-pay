@@ -1,3 +1,4 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useVoltar } from "@/hooks/useVoltar";
@@ -12,7 +13,6 @@ import { ArrowLeft, Save, Settings, Clock, GitBranch, UserCog } from "lucide-rea
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { BusinessHoursConfig } from "@/components/channels/BusinessHoursConfig";
 import { MenuBuilder } from "@/components/channels/MenuBuilder";
 import { ChannelAccountPanel } from "@/components/channels/ChannelAccountPanel";
@@ -175,15 +175,17 @@ export default function ChannelConfig() {
 
   if (!channel) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <AppLayout>
+      <div className="flex items-center justify-center min-h-[60vh]">
         <p>Carregando...</p>
       </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
+    <AppLayout>
+      <header className="border-b bg-card sticky top-14 z-30">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={voltar}>
@@ -199,7 +201,6 @@ export default function ChannelConfig() {
               </p>
             </div>
           </div>
-          <ThemeToggle />
         </div>
       </header>
 
@@ -407,6 +408,6 @@ export default function ChannelConfig() {
           </TabsContent>
         </Tabs>
       </div>
-    </div>
+    </AppLayout>
   );
 }

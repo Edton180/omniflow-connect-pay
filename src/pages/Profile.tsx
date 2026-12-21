@@ -1,21 +1,18 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useVoltar } from "@/hooks/useVoltar";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AvatarUpload } from '@/components/common/AvatarUpload';
 import { TwoFactorCard } from '@/components/profile/TwoFactorCard';
 
 export default function Profile() {
   const { user, profile, refetchProfile } = useAuth();
-  const navigate = useNavigate();
-  const voltar = useVoltar("/dashboard");
   const [loading, setLoading] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [phone, setPhone] = useState(profile?.phone || '');
@@ -148,17 +145,8 @@ export default function Profile() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={voltar}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar
-          </Button>
-        </div>
-      </header>
-
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <AppLayout>
+      <div className="container mx-auto p-4 md:p-8 max-w-4xl">
         <h1 className="text-3xl font-bold mb-8">Meu Perfil</h1>
 
         <div className="space-y-6">
@@ -299,6 +287,6 @@ export default function Profile() {
           </Card>
         </div>
       </div>
-    </div>
+    </AppLayout>
   );
 }

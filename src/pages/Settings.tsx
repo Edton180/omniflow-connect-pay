@@ -1,13 +1,13 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useVoltar } from "@/hooks/useVoltar";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Save, Edit, Copy, CreditCard, Sparkles, Zap, Globe, Check } from 'lucide-react';
+import { Save, Edit, Copy, CreditCard, Sparkles, Zap, Globe, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
@@ -22,7 +22,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const voltar = useVoltar("/dashboard");
   const { roles } = useAuth();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
   const [loading, setLoading] = useState(false);
@@ -185,17 +184,8 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={voltar}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('common.back')}
-          </Button>
-        </div>
-      </header>
-
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <AppLayout>
+      <div className="container mx-auto p-4 md:p-8 max-w-4xl">
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">{t('settings.title')}</h1>
           <p className="text-muted-foreground">
@@ -679,6 +669,6 @@ export default function Settings() {
 
         </Tabs>
       </div>
-    </div>
+    </AppLayout>
   );
 }
