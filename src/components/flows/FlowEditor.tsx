@@ -45,19 +45,25 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const [channels, setChannels] = useState<{ id: string; name: string; type: string }[]>([]);
   const [aiAgents, setAiAgents] = useState<{ id: string; name: string }[]>([]);
   const [flows, setFlows] = useState<{ id: string; name: string }[]>([]);
+  const [columns, setColumns] = useState<{ id: string; name: string }[]>([]);
+  const [forms, setForms] = useState<{ id: string; name: string }[]>([]);
   const history = useRef<Snapshot[]>([]);
   const rf = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (async () => {
-      const [q, a, c, ai, f] = await Promise.all([
+      const [q, a, c, ai, f, col, wf] = await Promise.all([
         db.from("queues").select("id, name, is_active").eq("tenant_id", flow.tenant_id).order("name"),
         db.from("profiles").select("id, full_name").eq("tenant_id", flow.tenant_id).order("full_name"),
         db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
         db.functions.invoke("ai-agents", { body: { action: "list", tenant_id: flow.tenant_id } }),
         db.from("flows").select("id, name").eq("tenant_id", flow.tenant_id).neq("id", flow.id).order("name"),
+        db.from("crm_columns").select("id, name").eq("tenant_id", flow.tenant_id).order("position"),
+        db.functions.invoke("waba-flows", { body: { action: "list", tenant_id: flow.tenant_id } }),
       ]);
+      setForms(wf.data?.flows ?? []);
+      setColumns(col.data || []);
       setAiAgents(ai.data?.agents ?? []);
       setFlows(f.data || []);
       setQueues((q.data || []).filter((x: { is_active: boolean | null }) => x.is_active !== false));
@@ -71,7 +77,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
     agents: Object.fromEntries(agents.map((a) => [a.id, a.full_name])),
     aiAgents: Object.fromEntries(aiAgents.map((a) => [a.id, a.name])),
     flows: Object.fromEntries(flows.map((f) => [f.id, f.name])),
-  }), [queues, agents, aiAgents, flows]);
+    columns: Object.fromEntries(columns.map((c) => [c.id, c.name])),
+    forms: Object.fromEntries(forms.map((f) => [f.id, f.name])),
+  }), [queues, agents, aiAgents, flows, columns, forms]);
 
   /** Guarda o estado atual antes de uma mudança, para o Desfazer. */
   const remember = useCallback(() => {
@@ -146,6 +154,10 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       if (n.type === "ai" && !d.ai_agent_id) list.push("Transferir para IA: escolha o agente");
       if (n.type === "subflow" && !d.flow_id) list.push("Ir para outro fluxo: escolha o fluxo");
       if (n.type === "hours" && !(d.days || []).length) list.push("Horário: marque ao menos um dia");
+      if (n.type === "webhook" && !/^https?:\/\//.test(d.url || "")) list.push("Webhook: informe o endereço (http ou https)");
+      if (n.type === "waba_form" && !d.flow_id) list.push("Formulário do WhatsApp: escolha o formulário");
+      if (n.type === "crm" && !d.column_id) list.push("Oportunidade no CRM: escolha a coluna");
+      if ((n.type === "note" || n.type === "schedule" || n.type === "ai_reply") && !(d.text || "").trim()) list.push(`${BLOCKS[n.type!].label}: falta o texto`);
     }
     if (meta.trigger_type === "keyword" && !meta.trigger_value.trim()) list.push("Informe as palavras que iniciam o fluxo");
     return list;
@@ -190,7 +202,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
 
   const node = nodes.find((n) => n.id === selected);
   const d = node?.data || {};
-  const groups = ["Mensagens", "Perguntas", "Lógica", "Atendimento"] as const;
+  const groups = ["Mensagens", "Perguntas", "Lógica", "Atendimento", "Integrações"] as const;
 
   return (
     <div className="flex h-[calc(100vh-8rem)] min-h-[560px] flex-col gap-3">
@@ -288,9 +300,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                 </div>
               )}
 
-              {["message", "question", "menu", "queue", "agent", "end", "pix", "ai", "stop_bot"].includes(node.type!) && (
+              {["message", "question", "menu", "queue", "agent", "end", "pix", "ai", "stop_bot", "ai_reply", "note", "schedule", "task", "waba_form"].includes(node.type!) && (
                 <div className="space-y-1">
-                  <Label>{node.type === "question" ? "Pergunta" : "Mensagem"}</Label>
+                  <Label>{node.type === "question" ? "Pergunta" : node.type === "ai_reply" ? "Pedido para a IA" : node.type === "note" ? "Anotação" : node.type === "task" ? "Título da tarefa" : "Mensagem"}</Label>
                   <Textarea rows={4} value={d.text || ""} onChange={(e) => update({ text: e.target.value })} />
                   <p className="text-[11px] text-muted-foreground">Variáveis: {VARS}{node.type === "queue" ? " {queue_name}" : ""} e as do fluxo, como {"{nome}"}.</p>
                 </div>
@@ -331,8 +343,27 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                       <SelectItem value="none">Não salvar</SelectItem>
                       <SelectItem value="name">Nome</SelectItem>
                       <SelectItem value="email">E-mail</SelectItem>
+                      <SelectItem value="phone">Telefone</SelectItem>
+                      {d.save_to?.startsWith("custom:") && <SelectItem value={d.save_to}>Campo personalizado: {d.save_to.slice(7)}</SelectItem>}
+                      <SelectItem value="custom">Campo personalizado…</SelectItem>
                     </SelectContent>
                   </Select>
+                  {d.save_to?.startsWith("custom") && (
+                    <Input value={d.save_to.slice(7)} onChange={(e) => update({ save_to: `custom:${e.target.value}` })} placeholder="Nome do campo (ex.: cpf)" />
+                  )}
+                  <Label>Validar a resposta</Label>
+                  <Select value={d.validate || "none"} onValueChange={(v) => update({ validate: v === "none" ? "" : v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Aceitar qualquer resposta</SelectItem>
+                      <SelectItem value="email">E-mail</SelectItem>
+                      <SelectItem value="phone">Telefone</SelectItem>
+                      <SelectItem value="cpf">CPF</SelectItem>
+                      <SelectItem value="cnpj">CNPJ</SelectItem>
+                      <SelectItem value="number">Número</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">Resposta inválida pede de novo; na terceira, chama um atendente.</p>
                 </>
               )}
 
@@ -508,6 +539,82 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
 
               {node.type === "stop_bot" && (
                 <p className="text-[11px] text-muted-foreground">Desliga fluxos, menu e IA para este contato e passa a conversa para a fila de atendimento. Ligue de novo no painel do contato, em Atendimentos.</p>
+              )}
+
+              {node.type === "webhook" && (
+                <>
+                  <Label>Endereço</Label>
+                  <div className="flex gap-2">
+                    <Select value={d.method || "POST"} onValueChange={(v) => update({ method: v })}>
+                      <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="POST">POST</SelectItem><SelectItem value="GET">GET</SelectItem></SelectContent>
+                    </Select>
+                    <Input value={d.url || ""} onChange={(e) => update({ url: e.target.value })} placeholder="https://n8n.suaempresa.com/webhook/..." />
+                  </div>
+                  <Label>Guardar a resposta na variável (opcional)</Label>
+                  <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder="pedido" />
+                  <Input value={d.path || ""} onChange={(e) => update({ path: e.target.value })} placeholder="Campo do JSON, ex.: data.status (vazio = resposta inteira)" />
+                  <p className="text-[11px] text-muted-foreground">O POST leva o contato, o atendimento e as variáveis do fluxo em JSON. Só endereços públicos; 10 s de limite.</p>
+                </>
+              )}
+
+              {node.type === "ai_reply" && (
+                <>
+                  <Label>Guardar a resposta na variável</Label>
+                  <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder="resumo" />
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={!!d.send} onCheckedChange={(v) => update({ send: !!v })} />
+                    Enviar a resposta ao cliente
+                  </label>
+                  <p className="text-[11px] text-muted-foreground">Usa os provedores de IA da empresa (Chatbot › Provedores de IA).</p>
+                </>
+              )}
+
+              {node.type === "crm" && (
+                <>
+                  <Label>Coluna do CRM</Label>
+                  <Select value={d.column_id || ""} onValueChange={(v) => update({ column_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha a coluna" /></SelectTrigger>
+                    <SelectContent>{columns.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Label>Valor (R$, opcional)</Label>
+                  <Input type="number" min={0} step="0.01" value={d.value || ""} onChange={(e) => update({ value: e.target.value })} />
+                  <p className="text-[11px] text-muted-foreground">Cria a oportunidade do contato nessa coluna ou move a que já existe.</p>
+                </>
+              )}
+
+              {node.type === "schedule" && (
+                <>
+                  <Label>Enviar depois de (minutos)</Label>
+                  <Input type="number" min={1} max={525600} value={d.minutes ?? 1440} onChange={(e) => update({ minutes: Math.max(1, Number(e.target.value) || 1) })} />
+                  <p className="text-[11px] text-muted-foreground">1440 = 1 dia. A mensagem aparece em Mensagens agendadas e sai pelo mesmo canal.</p>
+                </>
+              )}
+
+              {node.type === "task" && (
+                <>
+                  <Label>Prazo (horas)</Label>
+                  <Input type="number" min={1} max={8760} value={d.hours ?? 24} onChange={(e) => update({ hours: Math.max(1, Number(e.target.value) || 1) })} />
+                  <Label>Responsável (opcional)</Label>
+                  <Select value={d.agent_id || "none"} onValueChange={(v) => update({ agent_id: v === "none" ? "" : v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Ninguém</SelectItem>
+                      {agents.map((a) => <SelectItem key={a.id} value={a.id}>{a.full_name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+
+              {node.type === "waba_form" && (
+                <>
+                  <Label>Formulário</Label>
+                  <Select value={d.flow_id || ""} onValueChange={(v) => update({ flow_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha o formulário" /></SelectTrigger>
+                    <SelectContent>{forms.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">Formulários de Ferramentas › WhatsApp Flows. Só funciona na conexão oficial em que o formulário foi criado.</p>
+                </>
               )}
 
               {node.type === "tag" && (

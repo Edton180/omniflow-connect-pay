@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.65.0] - 2026-12-21
+
+### Adicionado
+- **Fluxos do robô, integrações:** novo grupo "Integrações" no editor.
+  - **Webhook (n8n, Make…):** POST com contato, atendimento e variáveis em JSON (ou GET). Saídas "Deu certo" e "Falhou". Um campo da resposta (ex.: `data.status`) pode virar variável do fluxo. Só endereços públicos, sem seguir redirecionamento, 10 s de limite.
+  - **Pergunta à IA:** manda um pedido aos provedores de IA da empresa, guarda a resposta numa variável e, se marcado, envia ao cliente.
+  - **Oportunidade no CRM:** cria a oportunidade do contato na coluna escolhida (com valor) ou move a que já existe.
+  - **Anotação no contato:** grava uma anotação (com variáveis) no contato.
+  - **Agendar mensagem:** agenda uma mensagem para daqui a X minutos pelo mesmo canal (aparece em Mensagens agendadas).
+  - **Pesquisa de satisfação**, **Criar tarefa** e **Formulário do WhatsApp** (WhatsApp Flows) como blocos.
+  - **Pergunta** valida a resposta (e-mail, telefone, CPF, CNPJ, número; na terceira tentativa chama um atendente) e salva também em telefone ou campo personalizado do contato.
+  - No menu, "menu", "voltar" ou "0" voltam ao começo do fluxo.
+
+### Alterado
+- **Menus dos canais viraram fluxos:** a tela antiga de menu (Canais › Configurar › Menus) saiu. Na atualização, cada menu ligado é convertido num fluxo "Menu do canal …" com o mesmo comportamento (submenus, filas, atendente, mensagens, arquivos, coleta de dados, etiquetas, tarefas, webhook, IA, avaliação, formulário, encerrar) e o menu antigo fica desligado; os dados continuam no banco. A fila sem texto no bloco usa a mensagem de direcionamento da fila e avisa quando a fila está fora do horário.
+
 ## [12.64.0] - 2026-12-21
 
 ### Adicionado

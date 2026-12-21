@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, type LucideIcon } from "lucide-react";
+import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, Webhook, Sparkles, Kanban, StickyNote, CalendarClock, Star, ListTodo, FileText, type LucideIcon } from "lucide-react";
 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
@@ -33,6 +33,13 @@ export type BlockData = {
   end?: string;
   ai_agent_id?: string;
   flow_id?: string;
+  method?: string;
+  path?: string;
+  send?: boolean;
+  column_id?: string;
+  validate?: string;
+  hours?: number;
+  priority?: string;
 };
 
 export type FlowNode = Node<BlockData>;
@@ -41,7 +48,7 @@ type BlockDef = {
   label: string;
   icon: LucideIcon;
   color: string;
-  group: "Mensagens" | "Perguntas" | "Lógica" | "Atendimento";
+  group: "Mensagens" | "Perguntas" | "Lógica" | "Atendimento" | "Integrações";
   /** Saídas com nome (menu e condição); sem isso, uma saída só. */
   outputs?: (d: BlockData) => { id: string; label: string }[];
   /** Bloco que termina o robô (não tem saída). */
@@ -50,18 +57,20 @@ type BlockDef = {
   initial: () => BlockData;
 };
 
-export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string> };
+export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string>; columns?: Record<string, string>; forms?: Record<string, string> };
 
 /** Nomes de filas e atendentes para o resumo dos blocos. */
 export const SummaryContext = createContext<SummaryCtx>({ queues: {}, agents: {} });
 
 const OPS: Record<string, string> = { equals: "é igual a", not_equals: "é diferente de", contains: "contém", filled: "está preenchida", empty: "está vazia", has_tag: "tem a etiqueta", not_has_tag: "não tem a etiqueta" };
+const fmtMinutes = (m: number) => (m % 1440 === 0 ? `${m / 1440} dia(s)` : m % 60 === 0 ? `${m / 60} h` : `${m} min`);
 const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
   message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => d.text || "Escreva a mensagem", initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
   media: { label: "Arquivo ou mídia", icon: Image, color: "#0891b2", group: "Mensagens", summary: (d) => d.caption || d.url || "Escolha o arquivo", initial: () => ({ media_type: "image", url: "", caption: "" }) },
+  waba_form: { label: "Formulário do WhatsApp", icon: FileText, color: "#15803d", group: "Mensagens", summary: (d, c) => c.forms?.[d.flow_id || ""] || "Escolha o formulário", initial: () => ({ text: "" }) },
   location: { label: "Localização", icon: MapPin, color: "#0284c7", group: "Mensagens", summary: (d) => d.name || d.address || "Informe o endereço e as coordenadas", initial: () => ({ name: "", address: "", latitude: "", longitude: "" }) },
   contact: { label: "Cartão de contato", icon: Contact, color: "#4f46e5", group: "Mensagens", summary: (d) => [d.name, d.phone].filter(Boolean).join(" · ") || "Nome e telefone", initial: () => ({ name: "", phone: "" }) },
   pix: { label: "Cobrança Pix", icon: QrCode, color: "#059669", group: "Mensagens", summary: (d) => d.key ? `Chave ${d.key}` : "Informe a chave Pix", initial: () => ({ text: "Segue a chave Pix para pagamento:", key: "", key_type: "EVP", name: "" }) },
@@ -92,7 +101,19 @@ export const BLOCKS: Record<string, BlockDef> = {
   agent: { label: "Transferir para atendente", icon: UserCheck, color: "#0f766e", group: "Atendimento", final: true, summary: (d, c) => c.agents[d.agent_id || ""] || "Escolha o atendente", initial: () => ({ text: "Um atendente já vai falar com você." }) },
   ai: { label: "Transferir para IA", icon: Bot, color: "#6d28d9", group: "Atendimento", final: true, summary: (d, c) => c.aiAgents?.[d.ai_agent_id || ""] || "Escolha o agente de IA", initial: () => ({ text: "" }) },
   stop_bot: { label: "Desligar robô", icon: BotOff, color: "#475569", group: "Atendimento", final: true, summary: () => "Nenhum robô responde mais este contato", initial: () => ({ text: "" }) },
+  evaluation: { label: "Pesquisa de satisfação", icon: Star, color: "#d97706", group: "Atendimento", final: true, summary: () => "Envia a avaliação e encerra o robô", initial: () => ({}) },
+  task: { label: "Criar tarefa", icon: ListTodo, color: "#4d7c0f", group: "Atendimento", summary: (d, c) => `${d.text || "Retornar contato de {name}"} · ${d.hours || 24} h${d.agent_id && c.agents[d.agent_id] ? ` · ${c.agents[d.agent_id]}` : ""}`, initial: () => ({ text: "Retornar contato de {name}", hours: 24, priority: "medium" }) },
   tag: { label: "Etiquetar contato", icon: Tag, color: "#ca8a04", group: "Atendimento", summary: (d) => d.tags || "Etiquetas separadas por vírgula", initial: () => ({ tags: "" }) },
+  webhook: {
+    label: "Webhook (n8n, Make…)", icon: Webhook, color: "#be185d", group: "Integrações",
+    outputs: () => [{ id: "ok", label: "Deu certo" }, { id: "fail", label: "Falhou" }],
+    summary: (d) => `${d.method || "POST"} ${d.url || "Informe o endereço"}${d.variable ? ` → {${d.variable}}` : ""}`,
+    initial: () => ({ method: "POST", url: "", variable: "", path: "" }),
+  },
+  ai_reply: { label: "Pergunta à IA", icon: Sparkles, color: "#9333ea", group: "Integrações", summary: (d) => `${d.text || "Escreva o pedido"}${d.variable ? ` → {${d.variable}}` : ""}`, initial: () => ({ text: "Resuma em uma frase o pedido do cliente: {pedido}", variable: "resumo", send: false }) },
+  crm: { label: "Oportunidade no CRM", icon: Kanban, color: "#c2410c", group: "Integrações", summary: (d, c) => `${c.columns?.[d.column_id || ""] || "Escolha a coluna"}${d.value ? ` · R$ ${d.value}` : ""}`, initial: () => ({ value: "" }) },
+  note: { label: "Anotação no contato", icon: StickyNote, color: "#a16207", group: "Integrações", summary: (d) => d.text || "Escreva a anotação", initial: () => ({ text: "Interesse: {setor}" }) },
+  schedule: { label: "Agendar mensagem", icon: CalendarClock, color: "#0e7490", group: "Integrações", summary: (d) => `Daqui a ${fmtMinutes(d.minutes || 1440)}: ${d.text || "mensagem"}`, initial: () => ({ text: "Oi {first_name}, conseguiu resolver?", minutes: 1440 }) },
   end: { label: "Encerrar atendimento", icon: CircleStop, color: "#dc2626", group: "Atendimento", final: true, summary: (d) => d.reason ? `Motivo: ${d.reason}` : (d.text || "Encerra a conversa"), initial: () => ({ text: "Obrigado pelo contato! 👋", reason: "" }) },
 };
 
