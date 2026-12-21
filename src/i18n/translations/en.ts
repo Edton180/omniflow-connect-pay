@@ -288,6 +288,7 @@ export const en = {
     internalChat: 'Internal Chat',
     broadcast: 'Broadcast',
     scheduledMessages: 'Scheduled messages',
+    flows: 'Bot flows',
     whatsappCosts: 'WhatsApp costs',
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'AI agents',

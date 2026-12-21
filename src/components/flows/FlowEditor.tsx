@@ -1,0 +1,396 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ReactFlow, Background, Controls, addEdge, applyEdgeChanges, applyNodeChanges,
+  type Connection, type Edge, type EdgeChange, type NodeChange, type ReactFlowInstance,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { ArrowLeft, Download, LayoutGrid, Loader2, Plus, Save, Trash2, Undo2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/hooks/use-toast";
+import { db } from "@/lib/db";
+import { BLOCKS, SummaryContext, autoLayout, nodeTypes, type BlockData, type FlowNode } from "./flowBlocks";
+
+export type FlowRow = {
+  id: string;
+  tenant_id: string;
+  name: string;
+  is_active: boolean;
+  trigger_type: string | null;
+  trigger_value: string | null;
+  channel_ids: string[] | null;
+  nodes: FlowNode[] | null;
+  edges: Edge[] | null;
+};
+
+type Snapshot = { nodes: FlowNode[]; edges: Edge[] };
+
+const VARS = "{name} {first_name} {greeting} {protocol} {email} {phone}";
+
+/** Editor visual: blocos ligados por setas; o servidor segue o desenho (FlowRunner). */
+export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void }) {
+  const { toast } = useToast();
+  const [nodes, setNodes] = useState<FlowNode[]>(flow.nodes?.length ? flow.nodes : [{ id: "start", type: "start", position: { x: 0, y: 0 }, data: {} }]);
+  const [edges, setEdges] = useState<Edge[]>(flow.edges || []);
+  const [meta, setMeta] = useState({ name: flow.name, is_active: flow.is_active, trigger_type: flow.trigger_type || "new_ticket", trigger_value: flow.trigger_value || "", channel_ids: flow.channel_ids || [] });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [queues, setQueues] = useState<{ id: string; name: string }[]>([]);
+  const [agents, setAgents] = useState<{ id: string; full_name: string }[]>([]);
+  const [channels, setChannels] = useState<{ id: string; name: string; type: string }[]>([]);
+  const history = useRef<Snapshot[]>([]);
+  const rf = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    (async () => {
+      const [q, a, c] = await Promise.all([
+        db.from("queues").select("id, name").eq("tenant_id", flow.tenant_id).order("name"),
+        db.from("profiles").select("id, full_name").eq("tenant_id", flow.tenant_id).order("full_name"),
+        db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
+      ]);
+      setQueues(q.data || []);
+      setAgents(a.data || []);
+      setChannels(c.data || []);
+    })();
+  }, [flow.tenant_id]);
+
+  const ctx = useMemo(() => ({
+    queues: Object.fromEntries(queues.map((q) => [q.id, q.name])),
+    agents: Object.fromEntries(agents.map((a) => [a.id, a.full_name])),
+  }), [queues, agents]);
+
+  /** Guarda o estado atual antes de uma mudança, para o Desfazer. */
+  const remember = useCallback(() => {
+    history.current = [...history.current.slice(-49), { nodes, edges }];
+  }, [nodes, edges]);
+
+  const undo = () => {
+    const last = history.current.pop();
+    if (last) {
+      setNodes(last.nodes);
+      setEdges(last.edges);
+    }
+  };
+
+  const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
+    // Início não sai do quadro: o fluxo sempre começa por ele
+    const allowed = changes.filter((c) => !(c.type === "remove" && nodes.find((n) => n.id === c.id)?.type === "start"));
+    if (allowed.some((c) => c.type === "remove")) remember();
+    setNodes((ns) => applyNodeChanges(allowed, ns));
+  }, [nodes, remember]);
+
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    if (changes.some((c) => c.type === "remove")) remember();
+    setEdges((es) => applyEdgeChanges(changes, es));
+  }, [remember]);
+
+  const onConnect = useCallback((c: Connection) => {
+    remember();
+    // Cada saída leva a um bloco só: ligar de novo troca o destino
+    setEdges((es) => addEdge({ ...c, id: crypto.randomUUID() }, es.filter((e) => !(e.source === c.source && (e.sourceHandle || null) === (c.sourceHandle || null)))));
+  }, [remember]);
+
+  const add = (type: string) => {
+    remember();
+    const center = rf.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) || { x: 0, y: 0 };
+    const id = crypto.randomUUID();
+    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), { id, type, position: { x: center.x - 120 + Math.random() * 40, y: center.y - 40 + Math.random() * 40 }, data: BLOCKS[type].initial(), selected: true }]);
+    setSelected(id);
+  };
+
+  const update = (patch: Partial<BlockData>) => {
+    setNodes((ns) => ns.map((n) => (n.id === selected ? { ...n, data: { ...n.data, ...patch } } : n)));
+  };
+
+  const removeSelected = () => {
+    const node = nodes.find((n) => n.id === selected);
+    if (!node || node.type === "start") return;
+    remember();
+    setNodes((ns) => ns.filter((n) => n.id !== node.id));
+    setEdges((es) => es.filter((e) => e.source !== node.id && e.target !== node.id));
+    setSelected(null);
+  };
+
+  const organize = () => {
+    remember();
+    setNodes((ns) => autoLayout(ns, edges));
+    setTimeout(() => rf.current?.fitView({ padding: 0.2 }), 50);
+  };
+
+  const problems = useMemo(() => {
+    const list: string[] = [];
+    for (const n of nodes) {
+      const d = n.data;
+      if (n.type !== "start" && !edges.some((e) => e.target === n.id)) list.push(`"${BLOCKS[n.type!]?.label}" não está ligado a nada`);
+      if (n.type === "queue" && !d.queue_id) list.push("Transferir para fila: escolha a fila");
+      if (n.type === "agent" && !d.agent_id) list.push("Transferir para atendente: escolha o atendente");
+      if (n.type === "menu" && !(d.options || []).length) list.push("Menu sem opções");
+      if (n.type === "media" && !d.url) list.push("Arquivo ou mídia: falta o endereço do arquivo");
+    }
+    if (meta.trigger_type === "keyword" && !meta.trigger_value.trim()) list.push("Informe as palavras que iniciam o fluxo");
+    return list;
+  }, [nodes, edges, meta]);
+
+  const save = async () => {
+    if (!meta.name.trim()) {
+      toast({ title: "Dê um nome ao fluxo", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    const clean = nodes.map(({ id, type, position, data }) => ({ id, type, position, data }));
+    const lines = edges.map(({ id, source, target, sourceHandle }) => ({ id, source, target, sourceHandle: sourceHandle || null }));
+    const { error } = await db.from("flows").update({ ...meta, name: meta.name.trim(), nodes: clean, edges: lines, updated_at: new Date().toISOString() }).eq("id", flow.id);
+    setSaving(false);
+    toast(error ? { title: "Não foi possível salvar", description: error.message, variant: "destructive" } : { title: "Fluxo salvo" });
+  };
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify({ name: meta.name, trigger_type: meta.trigger_type, trigger_value: meta.trigger_value, nodes, edges }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${meta.name || "fluxo"}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importJson = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.nodes.some((n: FlowNode) => n.type === "start")) throw new Error("Arquivo sem blocos ou sem Início");
+      const valid = data.nodes.filter((n: FlowNode) => n.type && BLOCKS[n.type]);
+      remember();
+      setNodes(valid);
+      setEdges(data.edges);
+      setTimeout(() => rf.current?.fitView({ padding: 0.2 }), 50);
+      toast({ title: "Fluxo importado", description: "Confira e clique em Salvar." });
+    } catch (e) {
+      toast({ title: "Arquivo inválido", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
+  const node = nodes.find((n) => n.id === selected);
+  const d = node?.data || {};
+  const groups = ["Mensagens", "Perguntas", "Lógica", "Atendimento"] as const;
+
+  return (
+    <div className="flex h-[calc(100vh-8rem)] min-h-[560px] flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" />Fluxos</Button>
+        <Input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="h-9 w-64 font-semibold" aria-label="Nome do fluxo" />
+        <label className="flex items-center gap-2 text-sm"><Switch checked={meta.is_active} onCheckedChange={(v) => setMeta({ ...meta, is_active: v })} />Ativo</label>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={undo} disabled={!history.current.length}><Undo2 className="mr-1 h-4 w-4" />Desfazer</Button>
+          <Button variant="outline" size="sm" onClick={organize}><LayoutGrid className="mr-1 h-4 w-4" />Organizar</Button>
+          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="mr-1 h-4 w-4" />Importar</Button>
+          <Button variant="outline" size="sm" onClick={exportJson}><Download className="mr-1 h-4 w-4" />Exportar</Button>
+          <Button size="sm" onClick={save} disabled={saving}>{saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Salvar</Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
+        </div>
+      </div>
+
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[190px_1fr_290px]">
+        <aside className="space-y-3 overflow-y-auto rounded-xl border bg-card p-3">
+          {groups.map((g) => (
+            <div key={g}>
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g}</p>
+              {Object.entries(BLOCKS).filter(([k, b]) => b.group === g && k !== "start").map(([k, b]) => (
+                <button key={k} type="button" onClick={() => add(k)} className="mb-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                  <b.icon className="h-4 w-4" style={{ color: b.color }} />
+                  {b.label}
+                  <Plus className="ml-auto h-3 w-3 text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+          ))}
+        </aside>
+
+        <div className="min-h-[400px] overflow-hidden rounded-xl border bg-muted/30">
+          <SummaryContext.Provider value={ctx}>
+            <ReactFlow<FlowNode, Edge>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onNodeDragStart={remember}
+              onSelectionChange={({ nodes: sel }) => setSelected(sel[0]?.id ?? null)}
+              onInit={(inst) => { rf.current = inst; }}
+              defaultEdgeOptions={{ animated: true, style: { strokeWidth: 2 } }}
+              deleteKeyCode={["Delete", "Backspace"]}
+              fitView
+              fitViewOptions={{ padding: 0.2 }}
+            >
+              <Background gap={20} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </SummaryContext.Provider>
+        </div>
+
+        <aside className="space-y-3 overflow-y-auto rounded-xl border bg-card p-3 text-sm">
+          {!node ? (
+            <>
+              <p className="font-semibold">Quando o fluxo começa</p>
+              <Select value={meta.trigger_type} onValueChange={(v) => setMeta({ ...meta, trigger_type: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="new_ticket">Todo atendimento novo</SelectItem>
+                  <SelectItem value="keyword">Quando o cliente escreve uma palavra</SelectItem>
+                </SelectContent>
+              </Select>
+              {meta.trigger_type === "keyword" && (
+                <Input value={meta.trigger_value} onChange={(e) => setMeta({ ...meta, trigger_value: e.target.value })} placeholder="Palavras separadas por vírgula (ex.: promoção, cupom)" />
+              )}
+              <p className="pt-2 font-semibold">Conexões</p>
+              <p className="text-xs text-muted-foreground">Nenhuma marcada = vale para todas.</p>
+              {channels.map((c) => (
+                <label key={c.id} className="flex items-center gap-2">
+                  <Checkbox checked={meta.channel_ids.includes(c.id)} onCheckedChange={(v) => setMeta({ ...meta, channel_ids: v ? [...meta.channel_ids, c.id] : meta.channel_ids.filter((x) => x !== c.id) })} />
+                  {c.name} <span className="text-xs text-muted-foreground">({c.type})</span>
+                </label>
+              ))}
+              <p className="pt-2 font-semibold">Avisos</p>
+              {problems.length ? problems.map((p, i) => <p key={i} className="text-xs text-amber-600">⚠️ {p}</p>) : <p className="text-xs text-emerald-600">✓ Tudo ligado</p>}
+              <p className="pt-2 text-xs text-muted-foreground">Clique num bloco para editar. Arraste da bolinha de saída até outro bloco para ligar. Delete apaga o que estiver selecionado.</p>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="font-semibold">{BLOCKS[node.type!]?.label}</p>
+                {node.type !== "start" && <Button variant="ghost" size="icon" onClick={removeSelected} aria-label="Apagar bloco"><Trash2 className="h-4 w-4 text-destructive" /></Button>}
+              </div>
+
+              {node.type === "start" && (
+                <div className="space-y-1">
+                  <Label>Número de teste (opcional)</Label>
+                  <Input value={d.test_phone || ""} onChange={(e) => update({ test_phone: e.target.value })} placeholder="5511999990000" />
+                  <p className="text-xs text-muted-foreground">Preenchido, o fluxo só responde a esse número. Apague para liberar para todos.</p>
+                </div>
+              )}
+
+              {["message", "question", "menu", "queue", "agent", "end"].includes(node.type!) && (
+                <div className="space-y-1">
+                  <Label>{node.type === "question" ? "Pergunta" : "Mensagem"}</Label>
+                  <Textarea rows={4} value={d.text || ""} onChange={(e) => update({ text: e.target.value })} />
+                  <p className="text-[11px] text-muted-foreground">Variáveis: {VARS}{node.type === "queue" ? " {queue_name}" : ""} e as do fluxo, como {"{nome}"}.</p>
+                </div>
+              )}
+
+              {node.type === "media" && (
+                <>
+                  <Label>Tipo</Label>
+                  <Select value={d.media_type || "image"} onValueChange={(v) => update({ media_type: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="image">Imagem</SelectItem>
+                      <SelectItem value="video">Vídeo</SelectItem>
+                      <SelectItem value="audio">Áudio</SelectItem>
+                      <SelectItem value="document">Documento</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Label>Endereço do arquivo</Label>
+                  <Input value={d.url || ""} onChange={(e) => update({ url: e.target.value })} placeholder="https://..." />
+                  <Label>Legenda</Label>
+                  <Input value={d.caption || ""} onChange={(e) => update({ caption: e.target.value })} />
+                </>
+              )}
+
+              {(node.type === "question" || node.type === "menu") && (
+                <div className="space-y-1">
+                  <Label>Guardar a resposta como</Label>
+                  <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder={node.type === "menu" ? "setor (opcional)" : "nome"} />
+                </div>
+              )}
+
+              {node.type === "question" && (
+                <>
+                  <Label>Salvar também no contato</Label>
+                  <Select value={d.save_to || "none"} onValueChange={(v) => update({ save_to: v === "none" ? "" : v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Não salvar</SelectItem>
+                      <SelectItem value="name">Nome</SelectItem>
+                      <SelectItem value="email">E-mail</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+
+              {node.type === "menu" && (
+                <div className="space-y-1">
+                  <Label>Opções (cada uma tem a sua saída)</Label>
+                  {(d.options || []).map((o, i) => (
+                    <div key={o.id} className="flex gap-1">
+                      <span className="w-5 pt-2 text-xs text-muted-foreground">{i + 1}.</span>
+                      <Input value={o.label} onChange={(e) => update({ options: (d.options || []).map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)) })} />
+                      <Button variant="ghost" size="icon" aria-label="Remover opção" onClick={() => { update({ options: (d.options || []).filter((x) => x.id !== o.id) }); setEdges((es) => es.filter((e) => !(e.source === node.id && e.sourceHandle === o.id))); }}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                  ))}
+                  <Button variant="outline" size="sm" onClick={() => update({ options: [...(d.options || []), { id: crypto.randomUUID().slice(0, 8), label: `Opção ${(d.options || []).length + 1}` }] })}><Plus className="mr-1 h-4 w-4" />Opção</Button>
+                </div>
+              )}
+
+              {node.type === "condition" && (
+                <>
+                  <Label>Variável</Label>
+                  <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder="nome, email, phone, tags ou uma do fluxo" />
+                  <Select value={d.op || "equals"} onValueChange={(v) => update({ op: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="equals">é igual a</SelectItem>
+                      <SelectItem value="not_equals">é diferente de</SelectItem>
+                      <SelectItem value="contains">contém</SelectItem>
+                      <SelectItem value="filled">está preenchida</SelectItem>
+                      <SelectItem value="empty">está vazia</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {d.op !== "filled" && d.op !== "empty" && <Input value={d.value || ""} onChange={(e) => update({ value: e.target.value })} placeholder="Valor" />}
+                </>
+              )}
+
+              {node.type === "queue" && (
+                <>
+                  <Label>Fila</Label>
+                  <Select value={d.queue_id || ""} onValueChange={(v) => update({ queue_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha a fila" /></SelectTrigger>
+                    <SelectContent>{queues.map((q) => <SelectItem key={q.id} value={q.id}>{q.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </>
+              )}
+
+              {node.type === "agent" && (
+                <>
+                  <Label>Atendente</Label>
+                  <Select value={d.agent_id || ""} onValueChange={(v) => update({ agent_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha o atendente" /></SelectTrigger>
+                    <SelectContent>{agents.map((a) => <SelectItem key={a.id} value={a.id}>{a.full_name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </>
+              )}
+
+              {node.type === "tag" && (
+                <>
+                  <Label>Etiquetas</Label>
+                  <Input value={d.tags || ""} onChange={(e) => update({ tags: e.target.value })} placeholder="cliente-novo, interesse" />
+                </>
+              )}
+
+              {node.type === "end" && (
+                <>
+                  <Label>Motivo do encerramento</Label>
+                  <Input value={d.reason || ""} onChange={(e) => update({ reason: e.target.value })} placeholder="Ex.: Dúvida resolvida" />
+                </>
+              )}
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

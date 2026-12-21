@@ -4,7 +4,7 @@ import {
   Zap, ChevronLeft, ChevronDown, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,6 +45,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.contacts", href: "/contacts", icon: Users, section: "atendimento" },
   { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento", roles: ["super_admin", "tenant_admin", "supervisor"] },
   { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.flows", href: "/flows", icon: GitFork, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle, section: "atendimento" },
   { titleKey: "navigation.crm", href: "/crm", icon: Target, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas", roles: ["super_admin", "tenant_admin"] },

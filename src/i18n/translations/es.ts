@@ -288,6 +288,7 @@ export const es = {
     internalChat: 'Chat Interno',
     broadcast: 'Envío Masivo',
     scheduledMessages: 'Mensajes programados',
+    flows: 'Flujos del bot',
     whatsappCosts: 'Costos de WhatsApp',
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'Agentes de IA',
