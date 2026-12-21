@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.65.0] - 2026-12-21
+
+### Adicionado
+- **Fluxos do robô, integrações:** novo grupo "Integrações" no editor.
+  - **Webhook (n8n, Make…):** POST com contato, atendimento e variáveis em JSON (ou GET). Saídas "Deu certo" e "Falhou". Um campo da resposta (ex.: `data.status`) pode virar variável do fluxo. Só endereços públicos, sem seguir redirecionamento, 10 s de limite.
+  - **Pergunta à IA:** manda um pedido aos provedores de IA da empresa, guarda a resposta numa variável e, se marcado, envia ao cliente.
+  - **Oportunidade no CRM:** cria a oportunidade do contato na coluna escolhida (com valor) ou move a que já existe.
+  - **Anotação no contato:** grava uma anotação (com variáveis) no contato.
+  - **Agendar mensagem:** agenda uma mensagem para daqui a X minutos pelo mesmo canal (aparece em Mensagens agendadas).
+
 ## [12.64.0] - 2026-12-21
 
 ### Adicionado

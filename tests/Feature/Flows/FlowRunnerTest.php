@@ -7,10 +7,12 @@
 namespace Tests\Feature\Flows;
 
 use App\Data\Schema;
+use App\Services\AI\AiProviders;
 use App\Services\Flows\FlowRunner;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Fluxos do robô: o grafo desenhado conduz a conversa (menu, pergunta, condição, fila, encerrar). */
@@ -255,5 +257,47 @@ class FlowRunnerTest extends TestCase
         $this->assertFalse(FlowRunner::withinHours($data, $this->tenant, $monday->subDay()));
         DB::table('holidays')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'date' => '2026-12-14', 'name' => 'Teste', 'every_year' => false]);
         $this->assertFalse(FlowRunner::withinHours($data, $this->tenant, $monday));
+    }
+
+    public function test_webhook_ia_crm_anotacao_e_agendamento(): void
+    {
+        Http::fake(['https://hooks.exemplo.com/*' => Http::response(['data' => ['status' => 'pago']])]);
+        $ai = $this->createMock(AiProviders::class);
+        $ai->method('chain')->willReturn([]);
+        $ai->method('withFallback')->willReturn(['text' => 'Cliente quer trocar o tamanho', 'provider' => 'x', 'model' => 'y']);
+        $this->app->instance(AiProviders::class, $ai);
+        $admin = Schema::newId();
+        DB::table('users')->insert(['id' => $admin, 'name' => 'Chefe', 'email' => 'chefe@loja.dev', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('profiles')->insert(['id' => $admin, 'tenant_id' => $this->tenant, 'full_name' => 'Chefe']);
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $admin, 'tenant_id' => $this->tenant, 'role' => 'tenant_admin']);
+        $col = Schema::newId();
+        DB::table('crm_columns')->insert(['id' => $col, 'tenant_id' => $this->tenant, 'name' => 'Proposta', 'position' => 1]);
+        $channel = Schema::newId();
+        DB::table('channels')->insert(['id' => $channel, 'tenant_id' => $this->tenant, 'name' => 'Zap', 'type' => 'whatsapp_bob', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $this->graph([
+            ['id' => 's', 'type' => 'start', 'data' => []],
+            ['id' => 'w', 'type' => 'webhook', 'data' => ['url' => 'https://hooks.exemplo.com/pedido', 'variable' => 'pagamento', 'path' => 'data.status']],
+            ['id' => 'ok', 'type' => 'message', 'data' => ['text' => 'Pagamento {pagamento}']],
+            ['id' => 'ai', 'type' => 'ai_reply', 'data' => ['text' => 'Resuma', 'variable' => 'resumo', 'send' => true]],
+            ['id' => 'crm', 'type' => 'crm', 'data' => ['column_id' => $col, 'value' => '150']],
+            ['id' => 'n', 'type' => 'note', 'data' => ['text' => 'Resumo: {resumo}']],
+            ['id' => 'sc', 'type' => 'schedule', 'data' => ['text' => 'Oi {first_name}, deu certo?', 'minutes' => 60]],
+        ], [
+            ['source' => 's', 'target' => 'w'], ['source' => 'w', 'sourceHandle' => 'ok', 'target' => 'ok'], ['source' => 'ok', 'target' => 'ai'],
+            ['source' => 'ai', 'target' => 'crm'], ['source' => 'crm', 'target' => 'n'], ['source' => 'n', 'target' => 'sc'],
+        ]);
+        $t = $this->ticket();
+        $fresh = (array) DB::table('tickets')->where('id', $t['id'])->first();
+        app(FlowRunner::class)->handle(['id' => $channel, 'tenant_id' => $this->tenant], $fresh, $this->contact, 'oi', true, function (string $m) {
+            $this->sent[] = $m;
+        });
+
+        $this->assertSame(['Pagamento pago', 'Cliente quer trocar o tamanho'], $this->sent);
+        Http::assertSent(fn ($r) => $r['contact']['phone'] === '5511999990000' && $r['event'] === 'flow.webhook');
+        $lead = DB::table('crm_leads')->where('contact_id', $this->contact['id'])->first();
+        $this->assertSame([$col, 150.0], [$lead->column_id, (float) $lead->value]);
+        $this->assertSame('🤖 Resumo: Cliente quer trocar o tamanho', DB::table('contact_notes')->where('contact_id', $this->contact['id'])->value('content'));
+        $msg = DB::table('scheduled_messages')->first();
+        $this->assertSame(['Oi Maria, deu certo?', 'pending', $channel], [$msg->body, $msg->status, $msg->channel_id]);
     }
 }

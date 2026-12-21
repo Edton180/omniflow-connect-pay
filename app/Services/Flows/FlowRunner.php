@@ -8,13 +8,16 @@ namespace App\Services\Flows;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Services\AI\AiProviders;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\BusinessHours;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
+use App\Services\Events\EventBus;
 use App\Services\Tickets\TicketDistributor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -342,6 +345,58 @@ class FlowRunner
 
                         return true;
 
+                    case 'webhook':
+                        // Chamada HTTP (n8n, Make, sistema próprio): manda contato e variáveis; a resposta pode virar variável
+                        $ok = $this->callWebhook($flow, $data, $ticket, $contact, $vars, $session);
+                        $nodeId = $this->next($flow, $node['id'], $ok ? 'ok' : 'fail');
+
+                        continue 2;
+
+                    case 'ai_reply':
+                        $prompt = $say(trim((string) ($data['text'] ?? '')));
+                        if ($prompt !== '') {
+                            $ai = app(AiProviders::class);
+                            $answer = trim($ai->withFallback($ai->chain((string) $ticket['tenant_id']), 'Responda em português do Brasil, curto e direto.', $prompt, 600, 0.5)['text']);
+                            $var = self::slug((string) ($data['variable'] ?? ''));
+                            if ($var !== '') {
+                                $this->saveVars($session, [$var => $answer] + $vars);
+                            }
+                            if (! empty($data['send']) && $answer !== '') {
+                                $reply($answer);
+                            }
+                        }
+                        break;
+
+                    case 'crm':
+                        // Oportunidade no CRM: cria o lead do contato na coluna escolhida ou move o que já existe
+                        $column = ! empty($data['column_id']) ? DB::table('crm_columns')->where('id', $data['column_id'])->where('tenant_id', $ticket['tenant_id'])->value('id') : null;
+                        if ($column) {
+                            $lead = DB::table('crm_leads')->where('tenant_id', $ticket['tenant_id'])->where('contact_id', $contact['id'])->value('id');
+                            $value = is_numeric($data['value'] ?? null) ? (float) $data['value'] : null;
+                            $lead
+                                ? $this->db->update('crm_leads', $lead, array_filter(['column_id' => $column, 'value' => $value, 'ticket_id' => $ticket['id']], fn ($v) => $v !== null))
+                                : $this->db->insert('crm_leads', ['tenant_id' => $ticket['tenant_id'], 'column_id' => $column, 'contact_id' => $contact['id'], 'ticket_id' => $ticket['id'],
+                                    'name' => (string) ($contact['name'] ?? $contact['phone'] ?? 'Contato'), 'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null, 'value' => $value ?? 0, 'position' => 0]);
+                        }
+                        break;
+
+                    case 'note':
+                        // A anotação precisa de autor: fica no nome de quem administra a empresa
+                        $author = DB::table('user_roles')->where('user_roles.tenant_id', $ticket['tenant_id'])->where('user_roles.role', 'tenant_admin')->join('profiles', 'profiles.id', '=', 'user_roles.user_id')->value('profiles.id')
+                            ?? DB::table('profiles')->where('tenant_id', $ticket['tenant_id'])->value('id');
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '' && $author) {
+                            $this->db->insert('contact_notes', ['tenant_id' => $ticket['tenant_id'], 'contact_id' => $contact['id'], 'created_by' => $author, 'content' => '🤖 '.$say($t)]);
+                        }
+                        break;
+
+                    case 'schedule':
+                        // Mensagem agendada para depois (retorno, lembrete); sai pelo mesmo canal
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '' && ! empty($channel['id'])) {
+                            $this->db->insert('scheduled_messages', ['tenant_id' => $ticket['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $channel['id'], 'ticket_id' => $ticket['id'],
+                                'body' => $say($t), 'status' => 'pending', 'send_at' => now()->utc()->addMinutes(max(1, min(525600, (int) ($data['minutes'] ?? 1440))))->format('Y-m-d H:i:s')]);
+                        }
+                        break;
+
                     case 'tag':
                         $tags = array_values(array_filter(array_map('trim', is_array($data['tags'] ?? null) ? $data['tags'] : explode(',', (string) ($data['tags'] ?? '')))));
                         if ($tags) {
@@ -509,6 +564,34 @@ class FlowRunner
             'not_equals' => $v !== $want,
             default => $v === $want,
         };
+    }
+
+    /** Bloco "Webhook": POST (ou GET) para um endereço público; resposta JSON pode ir para uma variável. */
+    private function callWebhook(array $flow, array $data, array $ticket, array $contact, array $vars, array $session): bool
+    {
+        $url = trim((string) ($data['url'] ?? ''));
+        if ($url === '' || ! EventBus::allowedUrl($url)) {
+            return false;
+        }
+        $body = ['event' => 'flow.webhook', 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'variables' => $vars,
+            'contact' => ['id' => $contact['id'], 'name' => $contact['name'] ?? null, 'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null]];
+        try {
+            // Sem seguir redirecionamento: um endereço público que redireciona para a rede interna não passa
+            $http = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders(['User-Agent' => 'OmniFlow-Flows/1.0']);
+            $res = strtoupper((string) ($data['method'] ?? 'POST')) === 'GET' ? $http->get($url, ['ticket_id' => $ticket['id'], 'contact_id' => $contact['id']]) : $http->post($url, $body);
+        } catch (Throwable $e) {
+            Log::warning('Webhook do fluxo falhou', ['flow_id' => $flow['id'], 'error' => $e->getMessage()]);
+
+            return false;
+        }
+        $var = self::slug((string) ($data['variable'] ?? ''));
+        if ($res->successful() && $var !== '') {
+            $path = trim((string) ($data['path'] ?? ''));
+            $value = $path !== '' ? data_get($res->json(), $path) : $res->body();
+            $this->saveVars($session, [$var => mb_substr(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE), 0, 1000)] + $vars);
+        }
+
+        return $res->successful();
     }
 
     /** Bloco "Horário": dias marcados (0 = domingo) entre início e fim, no fuso da empresa; feriado conta como fechado. */
