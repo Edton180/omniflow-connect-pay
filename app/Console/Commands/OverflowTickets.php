@@ -33,10 +33,9 @@ class OverflowTickets extends Command
                 ->where('t.queue_id', $queue->id)
                 ->whereIn('t.status', ['open', 'in_progress', 'pending'])
                 ->whereNotNull('t.assigned_to')
-                // Dono sem presença online dentro do tempo da fila
+                // Dono sem sinal de presença dentro do tempo da fila (ao sair, last_seen marca a hora em que saiu)
                 ->whereNotExists(fn ($q) => $q->from('user_presence as up')
                     ->whereColumn('up.user_id', 't.assigned_to')
-                    ->where('up.is_online', true)
                     ->where('up.last_seen', '>=', $cutoff))
                 ->orderBy('t.updated_at')
                 ->limit($limit)

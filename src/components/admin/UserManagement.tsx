@@ -746,7 +746,7 @@ export const UserManagement = () => {
               </Label>
               <Select
                 value={formData.tenant_id}
-                onValueChange={(value) => setFormData({ ...formData, tenant_id: value })}
+                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, channel_ids: value === formData.tenant_id ? formData.channel_ids : [] })}
                 required={!selectedUser}
               >
                 <SelectTrigger>

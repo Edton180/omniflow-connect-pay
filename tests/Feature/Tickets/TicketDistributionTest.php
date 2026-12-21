@@ -146,4 +146,20 @@ class TicketDistributionTest extends TestCase
 
         $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
     }
+
+
+    public function test_transbordo_espera_o_tempo_depois_que_o_dono_sai(): void
+    {
+        DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
+        $ana = $this->agent('Ana');
+        $this->agent('Bia');
+        // Acabou de sair: offline, mas há menos de 5 minutos
+        DB::table('user_presence')->where('user_id', $ana)->update(['is_online' => false, 'last_seen' => now()->subMinute()]);
+        $t = $this->ticket($ana);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $t['id'], 'content' => 'Oi?', 'is_from_contact' => true, 'created_at' => now()]);
+
+        $this->artisan('tickets:overflow')->assertSuccessful();
+
+        $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
+    }
 }

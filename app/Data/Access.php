@@ -147,11 +147,11 @@ class Access
         $inMyQueues = fn (Builder $x) => $x->whereNull($p.'queue_id')->orWhereIn($p.'queue_id', $myQueues);
         $mode = fn (string $m) => fn (Builder $s) => $s->select('id')->from('tenants')->where('ticket_visibility', $m);
 
-        $q->where(function (Builder $w) use ($v, $p, $full, $me, $inMyQueues, $mode) {
+        $q->where(function (Builder $w) use ($v, $p, $full, $me, $inMyQueues, $myQueues, $mode) {
             if ($full) {
                 $w->whereIn($p.'tenant_id', $full);
             }
-            $w->orWhere(function (Builder $a) use ($v, $p, $me, $inMyQueues, $mode) {
+            $w->orWhere(function (Builder $a) use ($v, $p, $me, $inMyQueues, $myQueues, $mode) {
                 $a->whereIn($p.'tenant_id', $v->tenantIds)->where(fn (Builder $r) => $r->where($p.'assigned_to', $me)
                     ->orWhere(fn (Builder $o) => $o
                         // Conexões liberadas: sem nenhuma cadastrada, todas
@@ -161,7 +161,8 @@ class Access
                         ->where(fn (Builder $m) => $m
                             ->whereNotIn($p.'tenant_id', fn ($s) => $s->select('id')->from('tenants')->whereIn('ticket_visibility', ['queues', 'own']))
                             ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('queues'))->where($inMyQueues))
-                            ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('own'))->whereNull($p.'assigned_to')->where($inMyQueues)))));
+                            // Só os seus: além dos dele, apenas os que esperam alguém aceitar numa fila dele
+                            ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('own'))->whereNull($p.'assigned_to')->whereIn($p.'queue_id', $myQueues)))));
             });
         });
     }

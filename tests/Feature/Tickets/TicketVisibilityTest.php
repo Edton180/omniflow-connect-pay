@@ -100,8 +100,8 @@ class TicketVisibilityTest extends TestCase
     public function test_so_os_seus_mais_os_que_esperam_nas_suas_filas(): void
     {
         $this->mode('own');
-        $this->assertSame(['minha', 'sem_fila', 'vendas_livre'], $this->seen($this->ana));
-        $this->assertSame(['sem_fila', 'vendas_bia'], $this->seen($this->bia));
+        $this->assertSame(['minha', 'vendas_livre'], $this->seen($this->ana));
+        $this->assertSame(['vendas_bia'], $this->seen($this->bia));
     }
 
     public function test_conexoes_do_usuario_limitam_e_mensagens_seguem_o_atendimento(): void

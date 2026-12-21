@@ -62,6 +62,10 @@ class RealtimeController extends Controller
                 $e->table_name === 'tickets', $e->tenant_id === null => [$e->table_name, $record ?: $old],
                 default => [null, []],
             };
+            // Atendimento apagado: quem não é administrador recebe só o id, nunca a linha antiga inteira
+            if ($e->table_name === 'tickets' && $checkTable === null && ! $viewer->isSuperAdmin && ! in_array($e->tenant_id, $viewer->adminTenantIds, true)) {
+                $old = array_intersect_key($old, ['id' => true]);
+            }
             if ($checkTable && ! $viewer->isSuperAdmin && ! in_array($e->tenant_id, $viewer->adminTenantIds, true) && ! $this->visible($checkTable, $checkRow, $viewer)) {
                 continue;
             }
