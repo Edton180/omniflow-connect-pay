@@ -507,7 +507,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
               )}
 
               {node.type === "stop_bot" && (
-                <p className="text-[11px] text-muted-foreground">Desliga fluxos, menu e IA para este contato. Ligue de novo no painel do contato, em Atendimentos.</p>
+                <p className="text-[11px] text-muted-foreground">Desliga fluxos, menu e IA para este contato e passa a conversa para a fila de atendimento. Ligue de novo no painel do contato, em Atendimentos.</p>
               )}
 
               {node.type === "tag" && (

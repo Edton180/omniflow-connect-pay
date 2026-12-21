@@ -165,7 +165,7 @@ class InboundMessageService
             }
             // Fluxo desenhado (Fluxos do robô) tem a vez; sem fluxo para a conversa, vale o menu do canal
             $handled = $this->flows->handle($channel, $ticket, $contact, $in->text, $isNew, $reply)
-                ?? $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
+                ?? ($this->aiHandoff($ticket) ? null : $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply));
             if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
                 $handled = $this->aiAgent($channel, $ticket, $contact, $in->text, $reply)
                     ?? $this->chatbot($channel, $ticket, $in->text, $reply);
@@ -256,6 +256,12 @@ class InboundMessageService
         }
 
         return $this->agents->handle($agent, $channel, $ticket, $contact, $text, $reply);
+    }
+
+    /** Um fluxo passou a conversa para um agente de IA: o menu do canal não intercepta a próxima mensagem. */
+    private function aiHandoff(array $ticket): bool
+    {
+        return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', true)->whereNotNull('agent_id')->exists();
     }
 
     /** Robô de IA (Chatbot › Configurações): responde ou passa para um atendente. */

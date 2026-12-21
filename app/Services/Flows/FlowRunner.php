@@ -8,9 +8,11 @@ namespace App\Services\Flows;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\BusinessHours;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
+use App\Services\Tickets\TicketDistributor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -298,13 +300,18 @@ class FlowRunner
                         return true;
 
                     case 'stop_bot':
-                        // A partir daqui nenhum robô (fluxo, menu ou IA) responde este contato; só pessoas
+                        // A partir daqui nenhum robô (fluxo, menu ou IA) responde este contato; a conversa vai para a equipe
                         $this->db->update('contacts', $contact['id'], ['bot_disabled' => true]);
-                        $contact['bot_disabled'] = true;
                         if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
                             $reply($say($t));
                         }
-                        break;
+                        $this->finish($session, 'done');
+                        $fresh = $this->db->find('tickets', $ticket['id']) ?? $ticket;
+                        if (empty($fresh['assigned_to']) && app(TicketDistributor::class)->assign($fresh) === null) {
+                            app(AttendanceMessages::class)->onTicketOpened($fresh);
+                        }
+
+                        return true;
 
                     case 'queue':
                         $queue = ! empty($data['queue_id']) ? DB::table('queues')->where('id', $data['queue_id'])->where('tenant_id', $ticket['tenant_id'])

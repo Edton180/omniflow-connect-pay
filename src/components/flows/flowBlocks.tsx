@@ -91,7 +91,7 @@ export const BLOCKS: Record<string, BlockDef> = {
   queue: { label: "Transferir para fila", icon: Users, color: "#0d9488", group: "Atendimento", final: true, summary: (d, c) => c.queues[d.queue_id || ""] || "Escolha a fila", initial: () => ({ text: "Certo! Vou te passar para {queue_name}." }) },
   agent: { label: "Transferir para atendente", icon: UserCheck, color: "#0f766e", group: "Atendimento", final: true, summary: (d, c) => c.agents[d.agent_id || ""] || "Escolha o atendente", initial: () => ({ text: "Um atendente já vai falar com você." }) },
   ai: { label: "Transferir para IA", icon: Bot, color: "#6d28d9", group: "Atendimento", final: true, summary: (d, c) => c.aiAgents?.[d.ai_agent_id || ""] || "Escolha o agente de IA", initial: () => ({ text: "" }) },
-  stop_bot: { label: "Desligar robô", icon: BotOff, color: "#475569", group: "Atendimento", summary: () => "Nenhum robô responde mais este contato", initial: () => ({ text: "" }) },
+  stop_bot: { label: "Desligar robô", icon: BotOff, color: "#475569", group: "Atendimento", final: true, summary: () => "Nenhum robô responde mais este contato", initial: () => ({ text: "" }) },
   tag: { label: "Etiquetar contato", icon: Tag, color: "#ca8a04", group: "Atendimento", summary: (d) => d.tags || "Etiquetas separadas por vírgula", initial: () => ({ tags: "" }) },
   end: { label: "Encerrar atendimento", icon: CircleStop, color: "#dc2626", group: "Atendimento", final: true, summary: (d) => d.reason ? `Motivo: ${d.reason}` : (d.text || "Encerra a conversa"), initial: () => ({ text: "Obrigado pelo contato! 👋", reason: "" }) },
 };
