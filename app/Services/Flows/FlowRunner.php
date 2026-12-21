@@ -6,7 +6,9 @@
 
 namespace App\Services\Flows;
 
+use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +70,7 @@ class FlowRunner
         if (! $start) {
             return null;
         }
-        $id = \App\Data\Schema::newId();
+        $id = Schema::newId();
         DB::table('flow_sessions')->insert([
             'id' => $id, 'tenant_id' => $ticket['tenant_id'], 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
             'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode([]), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
@@ -216,8 +218,39 @@ class FlowRunner
                         return true;
 
                     case 'menu':
-                        $reply($this->menuText($node, $contact, $vars, $ticket));
+                        $this->sendMenu($node, $ticket, $contact, $vars, $reply);
                         $this->wait($session, $node['id']);
+
+                        return true;
+
+                    case 'location':
+                        if (is_numeric($data['latitude'] ?? null) && is_numeric($data['longitude'] ?? null)) {
+                            $this->rich($ticket, $contact, '📍 '.($data['name'] ?? 'Localização'), ['type' => 'location', 'location' => [
+                                'latitude' => (float) $data['latitude'], 'longitude' => (float) $data['longitude'], 'name' => (string) ($data['name'] ?? ''), 'address' => (string) ($data['address'] ?? ''),
+                            ]]);
+                        }
+                        break;
+
+                    case 'contact':
+                        if (trim((string) ($data['phone'] ?? '')) !== '') {
+                            $this->rich($ticket, $contact, '👤 '.($data['name'] ?? $data['phone']), ['type' => 'contact', 'contact' => ['name' => (string) ($data['name'] ?? ''), 'phone' => (string) $data['phone']]]);
+                        }
+                        break;
+
+                    case 'pix':
+                        if (trim((string) ($data['key'] ?? '')) !== '') {
+                            $this->rich($ticket, $contact, $say(trim((string) ($data['text'] ?? '')) ?: '💠 Pagamento por Pix'), ['type' => 'pix', 'pix' => [
+                                'key' => (string) $data['key'], 'key_type' => (string) ($data['key_type'] ?? 'EVP'), 'name' => (string) ($data['name'] ?? ''),
+                            ]]);
+                        }
+                        break;
+
+                    case 'wait':
+                        // Continua sozinho depois do tempo (comando flows:resume, de minuto em minuto)
+                        DB::table('flow_sessions')->where('id', $session['id'])->update([
+                            'status' => 'delayed', 'current_node' => $node['id'], 'updated_at' => now(),
+                            'resume_at' => now()->utc()->addMinutes(max(1, min(10080, (int) ($data['minutes'] ?? 1))))->format('Y-m-d H:i:s'),
+                        ]);
 
                         return true;
 
@@ -284,6 +317,73 @@ class FlowRunner
         return true;
     }
 
+    /**
+     * Retoma as conversas paradas num bloco "Esperar" cujo tempo passou. Atendente que assumiu ou
+     * atendimento encerrado no meio do caminho cancelam a continuação.
+     */
+    public function resumeDue(int $limit = 200): int
+    {
+        $cutoff = now()->utc()->format('Y-m-d H:i:s');
+        $done = 0;
+        foreach (DB::table('flow_sessions')->where('status', 'delayed')->where('resume_at', '<=', $cutoff)->orderBy('resume_at')->limit($limit)->get() as $row) {
+            // Marca antes de seguir: duas rodadas ao mesmo tempo não repetem as mensagens
+            if (! DB::table('flow_sessions')->where('id', $row->id)->where('status', 'delayed')->update(['status' => 'running', 'updated_at' => now()])) {
+                continue;
+            }
+            $session = (array) $row;
+            $ticket = $this->db->find('tickets', (string) $row->ticket_id);
+            $flow = $this->flow((string) $row->flow_id);
+            $contact = $ticket ? $this->db->find('contacts', (string) $ticket['contact_id']) : null;
+            $channels = app(ChannelManager::class);
+            $channel = $ticket ? $channels->channelFor($ticket) : null;
+            if (! $ticket || ! $flow || ! $contact || ! $channel || ! empty($ticket['assigned_to']) || ($ticket['status'] ?? '') === 'closed') {
+                $this->finish($session, 'stopped');
+
+                continue;
+            }
+            try {
+                $this->walk($flow, $session, $this->next($flow, (string) $row->current_node), $channel, $ticket, $contact, fn (string $t) => $channels->reply($ticket, $t));
+                $done++;
+            } catch (Throwable $e) {
+                Log::warning('Fluxo não retomou', ['session' => $row->id, 'error' => $e->getMessage()]);
+                $this->finish($session, 'failed');
+            }
+        }
+
+        return $done;
+    }
+
+    /** Menu em texto numerado, botões (até 3) ou lista, conforme o bloco. Canal sem suporte recebe o texto. */
+    private function sendMenu(array $node, array $ticket, array $contact, array $vars, callable $reply): void
+    {
+        $data = $node['data'] ?? [];
+        $options = array_values(is_array($data['options'] ?? null) ? $data['options'] : []);
+        $style = (string) ($data['style'] ?? 'text');
+        $head = $this->fill(trim((string) ($data['text'] ?? '')), $contact, $vars, $ticket) ?: 'Escolha uma opção:';
+        if ($style === 'buttons' && $options && count($options) <= 3) {
+            $this->rich($ticket, $contact, $head, ['type' => 'buttons', 'message' => $head,
+                'buttons' => array_map(fn ($o) => ['id' => (string) $o['id'], 'title' => mb_substr((string) ($o['label'] ?? ''), 0, 20)], $options)]);
+
+            return;
+        }
+        if ($style === 'list' && $options && count($options) <= 10) {
+            $this->rich($ticket, $contact, $head, ['type' => 'list', 'message' => $head, 'listButtonText' => mb_substr((string) ($data['button'] ?? '') ?: 'Ver opções', 0, 20),
+                'listSections' => [['title' => 'Opções', 'rows' => array_map(fn ($o) => ['id' => (string) $o['id'], 'title' => mb_substr((string) ($o['label'] ?? ''), 0, 24)], array_slice($options, 0, 10))]]]);
+
+            return;
+        }
+        $reply($this->menuText($node, $contact, $vars, $ticket));
+    }
+
+    /** Mensagem especial (botões, lista, localização, contato, Pix) pela fila de envio do canal. */
+    private function rich(array $ticket, array $contact, string $content, array $rich): void
+    {
+        $this->db->insert('messages', [
+            'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
+            'content' => $content, 'payload' => ['rich' => $rich],
+        ]);
+    }
+
     private function menuText(array $node, array $contact, array $vars, array $ticket): string
     {
         $data = $node['data'] ?? [];
@@ -304,12 +404,27 @@ class FlowRunner
         if ($t === '') {
             return null;
         }
+        // Clique em botão ou lista chega com o id da opção
+        foreach ($options as $opt) {
+            if (trim($text) === (string) ($opt['id'] ?? '')) {
+                return $opt;
+            }
+        }
         if (ctype_digit($t) && isset($options[(int) $t - 1])) {
             return $options[(int) $t - 1];
         }
         foreach ($options as $opt) {
             if (MenuRouter::normalize((string) ($opt['label'] ?? '')) === $t) {
                 return $opt;
+            }
+        }
+        // Botão (20) e lista (24) mostram o título cortado; o canal devolve esse título
+        foreach ([20, 24] as $len) {
+            foreach ($options as $opt) {
+                $label = (string) ($opt['label'] ?? '');
+                if (mb_strlen($label) > $len && MenuRouter::normalize(mb_substr($label, 0, $len)) === $t) {
+                    return $opt;
+                }
             }
         }
 

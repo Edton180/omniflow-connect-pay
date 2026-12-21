@@ -57,6 +57,8 @@ Schedule::command('channels:poll-email')->everyMinute()->withoutOverlapping(5);
 Schedule::command('tickets:auto-close')->everyFiveMinutes()->withoutOverlapping(10);
 // Transbordo das filas: dono offline com o cliente esperando passa para outro atendente online
 Schedule::command('tickets:overflow')->everyMinute()->withoutOverlapping(5);
+// Fluxos do robô: bloco "Esperar" continua sozinho quando o tempo passa
+Schedule::command('flows:resume')->everyMinute()->withoutOverlapping(5);
 // Parabéns no aniversário do contato: de hora em hora das 9h às 20h no fuso da empresa (continua o lote e tenta de novo o que falhou)
 Schedule::command('contacts:birthdays')->hourly()->between('9:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(60);
 

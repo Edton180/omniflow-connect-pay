@@ -144,4 +144,59 @@ class FlowRunnerTest extends TestCase
         $this->assertSame('⚠️ Fila indisponível no momento.', end($this->sent));
         $this->assertNull(DB::table('tickets')->where('id', $t['id'])->value('queue_id'));
     }
+
+    private function custom(array $nodes, array $edges): void
+    {
+        DB::table('flows')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'name' => 'X', 'is_active' => true, 'trigger_type' => 'new_ticket',
+            'channel_ids' => '[]', 'nodes' => json_encode($nodes), 'edges' => json_encode($edges), 'execution_count' => 0, 'priority' => 0, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_escolha_pelo_titulo_cortado_do_botao(): void
+    {
+        $opts = [['id' => 'a', 'label' => 'Segunda via do boleto bancário'], ['id' => 'b', 'label' => 'Falar com atendente']];
+        $this->assertSame('a', FlowRunner::choose($opts, mb_substr('Segunda via do boleto bancário', 0, 20))['id']);
+        $this->assertSame('a', FlowRunner::choose($opts, mb_substr('Segunda via do boleto bancário', 0, 24))['id']);
+        $this->assertSame('b', FlowRunner::choose($opts, 'Falar com atendente')['id']);
+        $this->assertNull(FlowRunner::choose($opts, 'Segunda'));
+    }
+
+    public function test_menu_com_botoes_e_pix(): void
+    {
+        $this->custom([
+            ['id' => 's', 'type' => 'start', 'data' => []],
+            ['id' => 'menu', 'type' => 'menu', 'data' => ['style' => 'buttons', 'text' => 'Pagar?', 'options' => [['id' => 'ok', 'label' => 'Quero pagar']]]],
+            ['id' => 'pix', 'type' => 'pix', 'data' => ['key' => 'loja@pix.dev', 'key_type' => 'EMAIL', 'text' => 'Chave para {first_name}']],
+        ], [['source' => 's', 'target' => 'menu'], ['source' => 'menu', 'sourceHandle' => 'ok', 'target' => 'pix']]);
+        $t = $this->ticket();
+        $this->say($t, 'oi', true);
+        $rich = json_decode((string) DB::table('messages')->where('ticket_id', $t['id'])->orderBy('created_at')->value('payload'), true)['rich'];
+        $this->assertSame('ok', $rich['buttons'][0]['id']);
+
+        $this->say($t, 'ok'); // clique no botão chega com o id
+        $pix = DB::table('messages')->where('ticket_id', $t['id'])->where('content', 'Chave para Maria')->first();
+        $this->assertNotNull($pix);
+        $this->assertSame('loja@pix.dev', json_decode((string) $pix->payload, true)['rich']['pix']['key']);
+    }
+
+    public function test_esperar_continua_depois_do_tempo(): void
+    {
+        $channel = Schema::newId();
+        DB::table('channels')->insert(['id' => $channel, 'tenant_id' => $this->tenant, 'name' => 'Site', 'type' => 'webchat', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $this->custom([
+            ['id' => 's', 'type' => 'start', 'data' => []],
+            ['id' => 'w', 'type' => 'wait', 'data' => ['minutes' => 5]],
+            ['id' => 'm', 'type' => 'message', 'data' => ['text' => 'Ainda está aí?']],
+        ], [['source' => 's', 'target' => 'w'], ['source' => 'w', 'target' => 'm']]);
+        $t = ['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'contact_id' => $this->contact['id'], 'channel_id' => $channel, 'channel' => 'webchat', 'status' => 'open'];
+        DB::table('tickets')->insert($t + ['created_at' => now(), 'updated_at' => now()]);
+        $this->say($t, 'oi', true);
+        $this->assertSame('delayed', DB::table('flow_sessions')->where('ticket_id', $t['id'])->value('status'));
+
+        $runner = app(FlowRunner::class);
+        $this->assertSame(0, $runner->resumeDue());
+        $this->travel(6)->minutes();
+        $this->assertSame(1, $runner->resumeDue());
+        $this->assertTrue(DB::table('messages')->where('ticket_id', $t['id'])->where('content', 'Ainda está aí?')->exists());
+        $this->assertSame('done', DB::table('flow_sessions')->where('ticket_id', $t['id'])->value('status'));
+    }
 }

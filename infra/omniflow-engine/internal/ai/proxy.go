@@ -34,7 +34,7 @@ var DefaultEndpoints = map[string]string{
 const AnthropicVersion = "2026-10-21"
 
 var DefaultModels = map[string]string{
-	"openai": "gpt-6-luna", "google": "gemini-4-hydrogen", "anthropic": "claude-sonnet-5-5", "xai": "grok-4.3",
+	"openai": "gpt-6-luna", "google": "gemini-4-hydrogen", "anthropic": "claude-sonnet-5-6", "xai": "grok-4.3",
 	"deepseek": "deepseek-flash", "mistral": "mistral-small-latest", "cohere": "command-a-03-2025", "groq": "openai/gpt-oss-20b",
 }
 

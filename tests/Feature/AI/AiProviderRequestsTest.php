@@ -28,7 +28,7 @@ class AiProviderRequestsTest extends TestCase
 
         $this->assertSame('oi openai', $ai->call('openai', 'k', 'gpt-6-luna', 's', 'u', 300, 0.3));
         $this->assertSame('oi groq', $ai->call('groq', 'k', 'openai/gpt-oss-20b', 's', 'u', 300, 0.3));
-        $this->assertSame('oi claude', $ai->call('anthropic', 'k', 'claude-sonnet-5-5', 's', 'u', 300, 0.3));
+        $this->assertSame('oi claude', $ai->call('anthropic', 'k', 'claude-sonnet-5-6', 's', 'u', 300, 0.3));
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.openai.com')
             && $r['max_completion_tokens'] === 300 && ! isset($r['max_tokens']) && ! isset($r['temperature']));
