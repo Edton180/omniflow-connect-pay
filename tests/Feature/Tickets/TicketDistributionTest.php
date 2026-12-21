@@ -162,4 +162,19 @@ class TicketDistributionTest extends TestCase
 
         $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
     }
+
+    public function test_pausado_nao_transborda(): void
+    {
+        DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
+        $ana = $this->agent('Ana');
+        $this->agent('Bia');
+        DB::table('user_presence')->where('user_id', $ana)->update(['last_seen' => now()->subMinutes(10)]);
+        $t = $this->ticket($ana);
+        DB::table('tickets')->where('id', $t['id'])->update(['paused_at' => now()]);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $t['id'], 'content' => 'Oi?', 'is_from_contact' => true, 'created_at' => now()]);
+
+        $this->artisan('tickets:overflow')->assertSuccessful();
+
+        $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
+    }
 }

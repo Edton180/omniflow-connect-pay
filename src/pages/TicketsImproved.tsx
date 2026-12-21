@@ -15,7 +15,7 @@ import { exportConversationPdf } from "@/components/tickets/exportConversation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning, MoreVertical, Download, Link2 } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning, MoreVertical, Download, Link2, Pause, Play } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -64,6 +64,8 @@ export default function TicketsImproved() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [chatSearch, setChatSearch] = useState<string | null>(null); // null = busca fechada
   const [resolveOpen, setResolveOpen] = useState(false);
+  // Motivos cadastrados pela empresa (Configurações › Atendimento); sem cadastro, os sugeridos
+  const [closeReasons, setCloseReasons] = useState<string[]>(CLOSE_REASONS);
   const [closeReason, setCloseReason] = useState("");
   const [selectMode, setSelectMode] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
@@ -456,13 +458,15 @@ export default function TicketsImproved() {
       
       const { data, error } = await db
         .from("tenants")
-        .select("allow_agent_signature, force_agent_signature")
+        .select("allow_agent_signature, force_agent_signature, require_close_reason")
         .eq("id", tenantIdToUse)
         .single();
       
       if (error) throw error;
 
       setTenant(data);
+      const { data: reasons } = await db.from("close_reasons").select("name").eq("tenant_id", tenantIdToUse).order("position");
+      setCloseReasons(reasons?.length ? reasons.map((r: any) => r.name) : CLOSE_REASONS);
       
       // Se force_agent_signature estiver ativo, força assinatura e desabilita toggle
       if (data?.force_agent_signature) {
@@ -697,6 +701,7 @@ export default function TicketsImproved() {
       updated_at: new Date().toISOString(),
       // Motivo antigo não vale para um novo encerramento nem para ticket reaberto
       close_reason: null,
+      paused_at: null,
       ...extra,
     };
     // Ao fechar registra o horário; ao reabrir limpa
@@ -726,6 +731,19 @@ export default function TicketsImproved() {
         variant: "destructive",
       });
     }
+  };
+
+  /** Pausar: o atendimento sai do transbordo e do encerramento automático até o cliente responder. */
+  const togglePause = async (ticket: any) => {
+    const updates = { paused_at: ticket.paused_at ? null : new Date().toISOString() };
+    const { error } = await db.from("tickets").update(updates).eq("id", ticket.id);
+    if (error) {
+      toast({ title: "Não foi possível pausar", description: error.message, variant: "destructive" });
+      return;
+    }
+    setSelectedTicket((prev: any) => prev?.id === ticket.id ? { ...prev, ...updates } : prev);
+    setTickets(prev => prev.map(t => t.id === ticket.id ? { ...t, ...updates } : t));
+    toast({ title: updates.paused_at ? "Atendimento pausado" : "Atendimento retomado", description: updates.paused_at ? "Volta sozinho quando o cliente responder." : undefined });
   };
 
   // Aceitar: o atendente assume o atendimento que estava aguardando (espiar é só abrir sem aceitar)
@@ -1035,6 +1053,9 @@ export default function TicketsImproved() {
                     </p>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       {getStatusBadge(ticket.status)}
+                      {ticket.paused_at && ticket.status !== "closed" && (
+                        <Badge variant="outline" className="gap-1 border-amber-500 text-[10px] text-amber-600"><Pause className="h-3 w-3" />Pausado</Badge>
+                      )}
                       {(ticket.channel || ticket.source_channel) && (
                         <TicketChannelBadge
                           channel={ticket.source_channel?.type || ticket.channel}
@@ -1120,6 +1141,9 @@ export default function TicketsImproved() {
                     <div className="flex items-center gap-2 min-w-0">
                       <h3 className="font-semibold truncate">{selectedTicket.contact?.name}</h3>
                       <span className="font-mono text-xs text-muted-foreground" title="Protocolo do atendimento">{ticketProtocol(selectedTicket.id)}</span>
+                      {selectedTicket.paused_at && selectedTicket.status !== "closed" && (
+                        <Badge variant="outline" className="gap-1 border-amber-500 text-amber-600"><Pause className="h-3 w-3" />Pausado</Badge>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {selectedTicket.contact?.phone && (
@@ -1172,6 +1196,11 @@ export default function TicketsImproved() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => setChatSearch("")}><Search className="mr-2 h-4 w-4" />Buscar na conversa</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setStatusDialogOpen(true)}><RefreshCw className="mr-2 h-4 w-4" />Mudar status</DropdownMenuItem>
+                      {selectedTicket.status !== "closed" && (
+                        <DropdownMenuItem onSelect={() => togglePause(selectedTicket)}>
+                          {selectedTicket.paused_at ? <><Play className="mr-2 h-4 w-4" />Retomar atendimento</> : <><Pause className="mr-2 h-4 w-4" />Pausar atendimento</>}
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem onSelect={() => {
                         const ok = exportConversationPdf({ contact: selectedTicket.contact?.name || "Contato", protocol: ticketProtocol(selectedTicket.id), company: selectedTicket.source_channel?.name || "", messages });
                         if (!ok) toast({ title: "Libere as janelas (pop-up) deste site para exportar", variant: "destructive" });
@@ -1528,16 +1557,16 @@ export default function TicketsImproved() {
           <div className="space-y-3">
             <Label>Motivo do encerramento</Label>
             <div className="flex flex-wrap gap-2">
-              {CLOSE_REASONS.map((r) => (
+              {closeReasons.map((r) => (
                 <Button key={r} type="button" size="sm" variant={closeReason === r ? "default" : "outline"} onClick={() => setCloseReason(r)}>{r}</Button>
               ))}
             </div>
-            <Input value={closeReason} onChange={(e) => setCloseReason(e.target.value.slice(0, 120))} placeholder="Ou escreva o motivo (opcional)" />
+            <Input value={closeReason} onChange={(e) => setCloseReason(e.target.value.slice(0, 120))} placeholder={tenant?.require_close_reason ? "Ou escreva o motivo (obrigatório)" : "Ou escreva o motivo (opcional)"} />
             <p className="text-xs text-muted-foreground">Ao encerrar, a avaliação é enviada ao cliente (se estiver ligada em Configurações).</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setResolveOpen(false)}>Cancelar</Button>
-            <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={async () => {
+            <Button className="bg-emerald-600 text-white hover:bg-emerald-700" disabled={!!tenant?.require_close_reason && !closeReason.trim()} onClick={async () => {
               await changeTicketStatus(selectedTicket, "closed", { close_reason: closeReason.trim() || null });
               setResolveOpen(false);
             }}>

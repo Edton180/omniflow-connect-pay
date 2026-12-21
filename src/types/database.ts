@@ -3835,6 +3835,7 @@ export type Database = {
           font_family: string | null
           force_agent_signature: boolean | null
           ticket_visibility: string
+          require_close_reason: boolean
           id: string
           is_active: boolean | null
           login_bg_color: string | null
@@ -3867,6 +3868,7 @@ export type Database = {
           font_family?: string | null
           force_agent_signature?: boolean | null
           ticket_visibility?: string
+          require_close_reason?: boolean
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null
@@ -3899,6 +3901,7 @@ export type Database = {
           font_family?: string | null
           force_agent_signature?: boolean | null
           ticket_visibility?: string
+          require_close_reason?: boolean
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null
@@ -4090,6 +4093,7 @@ export type Database = {
           channel: string
           closed_at: string | null
           close_reason: string | null
+          paused_at: string | null
           contact_id: string
           created_at: string | null
           evaluated_at: string | null
@@ -4109,6 +4113,7 @@ export type Database = {
           channel: string
           closed_at?: string | null
           close_reason?: string | null
+          paused_at?: string | null
           contact_id: string
           created_at?: string | null
           evaluated_at?: string | null
@@ -4128,6 +4133,7 @@ export type Database = {
           channel?: string
           closed_at?: string | null
           close_reason?: string | null
+          paused_at?: string | null
           contact_id?: string
           created_at?: string | null
           evaluated_at?: string | null

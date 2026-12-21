@@ -87,6 +87,7 @@ return [
             'wallet_suspended_status' => 'string',
             'parent_tenant_id' => 'uuid',
             'ticket_visibility' => 'string',
+            'require_close_reason' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -818,6 +819,19 @@ return [
             ],
         ],
     ],
+    'close_reasons' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'color' => 'string',
+            'position' => 'int',
+            'created_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
+    ],
     'user_channels' => [
         'pk' => 'id',
         'columns' => [
@@ -962,6 +976,7 @@ return [
             'evaluation_feedback' => 'string',
             'evaluated_at' => 'datetime',
             'close_reason' => 'string',
+            'paused_at' => 'datetime',
         ],
         'uuid_pk' => true,
         'fks' => [

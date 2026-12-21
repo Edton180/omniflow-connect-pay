@@ -71,6 +71,10 @@ class InboundMessageService
             $isNew = false;
             if ($ticket) {
                 $patch = ['last_message' => self::preview($in)];
+                // Cliente respondeu: o atendimento pausado volta para a fila de trabalho
+                if (! $in->fromMe && ! empty($ticket['paused_at'])) {
+                    $patch['paused_at'] = null;
+                }
                 if (empty($ticket['channel_id'])) {
                     $patch['channel_id'] = $channel['id'];
                 }

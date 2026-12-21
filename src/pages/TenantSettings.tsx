@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
+import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -47,6 +48,7 @@ export default function TenantSettings() {
     allow_agent_signature: true,
     force_agent_signature: false,
     ticket_visibility: 'all',
+    require_close_reason: false,
   });
 
   useEffect(() => {
@@ -97,6 +99,7 @@ export default function TenantSettings() {
         allow_agent_signature: data.allow_agent_signature ?? true,
         force_agent_signature: data.force_agent_signature ?? false,
         ticket_visibility: data.ticket_visibility || 'all',
+        require_close_reason: data.require_close_reason ?? false,
       });
     } catch (error: any) {
       toast.error('Erro ao carregar dados da empresa: ' + error.message);
@@ -123,6 +126,7 @@ export default function TenantSettings() {
           allow_agent_signature: formData.allow_agent_signature,
           force_agent_signature: formData.force_agent_signature,
           ticket_visibility: formData.ticket_visibility,
+          require_close_reason: formData.require_close_reason,
         })
         .eq('id', tenant.id);
 
@@ -291,21 +295,6 @@ export default function TenantSettings() {
                         />
                       </div>
 
-                      <div className="space-y-2">
-                        <Label className="text-base">Quem vê os atendimentos</Label>
-                        <Select value={formData.ticket_visibility} onValueChange={(v) => setFormData({ ...formData, ticket_visibility: v })}>
-                          <SelectTrigger aria-label="Quem vê os atendimentos" className="max-w-md"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Todos veem todos os atendimentos</SelectItem>
-                            <SelectItem value="queues">Atendente vê os seus, os das filas dele e os sem fila</SelectItem>
-                            <SelectItem value="own">Atendente vê só os seus e os que esperam nas filas dele</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <p className="text-sm text-muted-foreground">
-                          Vale na lista, no link, nas notificações e nas mensagens, e é conferido no servidor. Administrador e supervisor sempre veem todos. As conexões de cada pessoa ficam em Usuários.
-                        </p>
-                      </div>
-
                       {formData.allow_agent_signature && (
                         <div className="flex items-center justify-between space-x-2 pl-4 border-l-2 border-muted">
                           <div className="space-y-0.5">
@@ -325,6 +314,32 @@ export default function TenantSettings() {
                           />
                         </div>
                       )}
+
+                      <div className="space-y-2">
+                        <Label className="text-base">Quem vê os atendimentos</Label>
+                        <Select value={formData.ticket_visibility} onValueChange={(v) => setFormData({ ...formData, ticket_visibility: v })}>
+                          <SelectTrigger aria-label="Quem vê os atendimentos" className="max-w-md"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Todos veem todos os atendimentos</SelectItem>
+                            <SelectItem value="queues">Atendente vê os seus, os das filas dele e os sem fila</SelectItem>
+                            <SelectItem value="own">Atendente vê só os seus e os que esperam nas filas dele</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground">
+                          Vale na lista, no link, nas notificações e nas mensagens, e é conferido no servidor. Administrador e supervisor sempre veem todos. As conexões de cada pessoa ficam em Usuários.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between space-x-2">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="require_close_reason" className="text-base">Exigir motivo ao resolver</Label>
+                          <p className="text-sm text-muted-foreground">O atendente só encerra depois de escolher ou escrever o motivo.</p>
+                        </div>
+                        <Switch id="require_close_reason" checked={formData.require_close_reason}
+                          onCheckedChange={(checked) => setFormData({ ...formData, require_close_reason: checked })} />
+                      </div>
+
+                      <CloseReasonsEditor tenantId={tenant?.id} />
                     </div>
                   </div>
 

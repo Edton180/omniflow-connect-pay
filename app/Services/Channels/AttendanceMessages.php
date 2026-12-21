@@ -145,6 +145,7 @@ class AttendanceMessages
             $tickets = DB::table('tickets')
                 ->where('channel_id', $row->id)
                 ->whereIn('status', self::OPEN)
+                ->whereNull('paused_at') // pausado não encerra sozinho
                 ->where('updated_at', '<', $cutoff)
                 ->limit($limit - $closed)
                 ->pluck('id');

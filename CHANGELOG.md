@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.59.0] - 2026-12-21
+
+### Adicionado
+- **Pausar atendimento** (Atendimentos › ⋮ Mais ações › Pausar/Retomar): o atendimento pausado mostra a etiqueta "Pausado", não passa por transbordo nem é encerrado por inatividade e volta sozinho quando o cliente responde.
+- **Motivos de encerramento cadastráveis** (Configurações da empresa › Configurações de Atendimento): a empresa cadastra os próprios motivos, que aparecem como atalhos no Resolver. Sem cadastro, ficam os motivos sugeridos.
+- **Exigir motivo ao resolver**: com a chave ligada, o botão Resolver só encerra depois de escolher ou escrever o motivo.
+- Migração 000066: tabela `close_reasons`, `tenants.require_close_reason` e `tickets.paused_at`.
+
 ## [12.58.0] - 2026-12-21
 
 ### Adicionado
