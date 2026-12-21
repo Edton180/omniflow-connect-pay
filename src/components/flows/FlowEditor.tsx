@@ -50,11 +50,11 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   useEffect(() => {
     (async () => {
       const [q, a, c] = await Promise.all([
-        db.from("queues").select("id, name").eq("tenant_id", flow.tenant_id).order("name"),
+        db.from("queues").select("id, name, is_active").eq("tenant_id", flow.tenant_id).order("name"),
         db.from("profiles").select("id, full_name").eq("tenant_id", flow.tenant_id).order("full_name"),
         db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
       ]);
-      setQueues(q.data || []);
+      setQueues((q.data || []).filter((x: { is_active: boolean | null }) => x.is_active !== false));
       setAgents(a.data || []);
       setChannels(c.data || []);
     })();

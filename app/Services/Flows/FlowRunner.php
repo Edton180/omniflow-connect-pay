@@ -227,8 +227,12 @@ class FlowRunner
                         continue 2;
 
                     case 'queue':
-                        $queue = ! empty($data['queue_id']) ? DB::table('queues')->where('id', $data['queue_id'])->where('tenant_id', $ticket['tenant_id'])->first() : null;
-                        if ($queue) {
+                        $queue = ! empty($data['queue_id']) ? DB::table('queues')->where('id', $data['queue_id'])->where('tenant_id', $ticket['tenant_id'])
+                            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))->first() : null;
+                        if (! $queue) {
+                            // Fila apagada ou desativada depois de salvar o fluxo: avisa em vez de deixar o ticket parado nela
+                            $reply('⚠️ Fila indisponível no momento.');
+                        } else {
                             if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
                                 $reply($say(str_replace('{queue_name}', (string) $queue->name, $t)));
                             }

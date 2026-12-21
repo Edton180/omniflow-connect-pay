@@ -133,4 +133,15 @@ class FlowRunnerTest extends TestCase
         $this->assertNull($this->say($t, '1'));
         $this->assertSame('stopped', DB::table('flow_sessions')->where('ticket_id', $t['id'])->value('status'));
     }
+
+    public function test_fila_desativada_nao_recebe(): void
+    {
+        $this->flow();
+        DB::table('queues')->where('id', $this->queue)->update(['is_active' => false]);
+        $t = $this->ticket();
+        $this->say($t, 'oi', true);
+        $this->say($t, '1');
+        $this->assertSame('⚠️ Fila indisponível no momento.', end($this->sent));
+        $this->assertNull(DB::table('tickets')->where('id', $t['id'])->value('queue_id'));
+    }
 }
