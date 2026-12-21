@@ -7,6 +7,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Manual e proposta comercial:** capturas de todas as telas refeitas com o design novo (`docs/screenshots`, galeria do manual). A proposta ganhou a página "Fluxos do robô" e foi regerada em PDF (versão 12.65 na capa).
 
+### Corrigido
+- **Chat Interno** não abria ("Algo deu errado") quando um atendente estava em pausa: o indicador de presença agora entende "Em pausa" e qualquer estado novo.
+- **Assistente de configuração** e teste dos **Agentes de IA** quebravam no Chrome mais novo, em que rolar até a última mensagem devolve uma promessa.
+
 ## [12.65.0] - 2026-12-21
 
 ### Adicionado

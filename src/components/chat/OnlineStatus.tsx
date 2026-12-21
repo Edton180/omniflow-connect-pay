@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 
 interface OnlineStatusProps {
   isOnline: boolean;
-  status?: "available" | "busy" | "away";
+  status?: string;
 }
 
 export function OnlineStatus({ isOnline, status = "available" }: OnlineStatusProps) {
@@ -14,9 +14,11 @@ export function OnlineStatus({ isOnline, status = "available" }: OnlineStatusPro
     available: { label: "Online", color: "bg-green-500" },
     busy: { label: "Ocupado", color: "bg-red-500" },
     away: { label: "Ausente", color: "bg-yellow-500" },
+    paused: { label: "Em pausa", color: "bg-amber-500" },
   };
 
-  const config = statusConfig[status];
+  // A presença grava "online" ou "paused"; qualquer valor desconhecido conta como disponível
+  const config = statusConfig[status as keyof typeof statusConfig] ?? statusConfig.available;
 
   return (
     <div className="flex items-center gap-1">

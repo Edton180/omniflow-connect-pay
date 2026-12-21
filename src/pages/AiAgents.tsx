@@ -100,7 +100,7 @@ export default function AiAgents() {
     enabled: !!tenantId,
   });
 
-  useEffect(() => chatEnd.current?.scrollIntoView({ behavior: "smooth" }), [chat]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
 
   const agents = data?.agents ?? [];
   const noKey = data && data.own_keys.length === 0;
