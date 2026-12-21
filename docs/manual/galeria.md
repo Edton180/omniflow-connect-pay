@@ -25,7 +25,7 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![api whatsapp bob](../screenshots/barra-lateral/api-whatsapp-bob.png)<br>api whatsapp bob | ![assistente de configuracao](../screenshots/barra-lateral/assistente-de-configuracao.png)<br>assistente de configuracao |
 | ![atendimentos](../screenshots/barra-lateral/atendimentos.png)<br>atendimentos | ![atualizacao](../screenshots/barra-lateral/atualizacao.png)<br>atualizacao |
 | ![avaliacoes](../screenshots/barra-lateral/avaliacoes.png)<br>avaliacoes | ![backup restore](../screenshots/barra-lateral/backup-restore.png)<br>backup restore |
-| ![canais 5 6](../screenshots/barra-lateral/canais-5-6.png)<br>canais 5 6 | ![canais](../screenshots/barra-lateral/canais.png)<br>canais |
+| ![canais](../screenshots/barra-lateral/canais.png)<br>canais | |
 | ![central de suporte](../screenshots/barra-lateral/central-de-suporte.png)<br>central de suporte | ![chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png)<br>chamada em andamento |
 | ![chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png)<br>chamada na conversa | ![chamada tocando](../screenshots/barra-lateral/chamada-tocando.png)<br>chamada tocando |
 | ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas | ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno |
