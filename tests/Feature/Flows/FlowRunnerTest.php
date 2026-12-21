@@ -151,6 +151,15 @@ class FlowRunnerTest extends TestCase
             'channel_ids' => '[]', 'nodes' => json_encode($nodes), 'edges' => json_encode($edges), 'execution_count' => 0, 'priority' => 0, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_escolha_pelo_titulo_cortado_do_botao(): void
+    {
+        $opts = [['id' => 'a', 'label' => 'Segunda via do boleto bancário'], ['id' => 'b', 'label' => 'Falar com atendente']];
+        $this->assertSame('a', FlowRunner::choose($opts, mb_substr('Segunda via do boleto bancário', 0, 20))['id']);
+        $this->assertSame('a', FlowRunner::choose($opts, mb_substr('Segunda via do boleto bancário', 0, 24))['id']);
+        $this->assertSame('b', FlowRunner::choose($opts, 'Falar com atendente')['id']);
+        $this->assertNull(FlowRunner::choose($opts, 'Segunda'));
+    }
+
     public function test_menu_com_botoes_e_pix(): void
     {
         $this->custom([

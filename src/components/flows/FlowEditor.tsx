@@ -351,6 +351,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                     </SelectContent>
                   </Select>
                   {d.style === "buttons" && (d.options || []).length > 3 && <p className="text-xs text-amber-600">Mais de 3 opções: vai como texto numerado.</p>}
+                  {d.style === "list" && (d.options || []).length > 10 && <p className="text-xs text-amber-600">Mais de 10 opções: vai como texto numerado.</p>}
                   {d.style === "list" && <Input value={d.button || ""} onChange={(e) => update({ button: e.target.value })} placeholder="Texto do botão da lista (ex.: Ver opções)" />}
                   <p className="text-[11px] text-muted-foreground">Conexão que não aceita botões ou lista recebe as opções numeradas.</p>
                 </>

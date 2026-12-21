@@ -6,7 +6,9 @@
 
 namespace App\Services\Flows;
 
+use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +70,7 @@ class FlowRunner
         if (! $start) {
             return null;
         }
-        $id = \App\Data\Schema::newId();
+        $id = Schema::newId();
         DB::table('flow_sessions')->insert([
             'id' => $id, 'tenant_id' => $ticket['tenant_id'], 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
             'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode([]), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
@@ -332,7 +334,7 @@ class FlowRunner
             $ticket = $this->db->find('tickets', (string) $row->ticket_id);
             $flow = $this->flow((string) $row->flow_id);
             $contact = $ticket ? $this->db->find('contacts', (string) $ticket['contact_id']) : null;
-            $channels = app(\App\Services\Channels\ChannelManager::class);
+            $channels = app(ChannelManager::class);
             $channel = $ticket ? $channels->channelFor($ticket) : null;
             if (! $ticket || ! $flow || ! $contact || ! $channel || ! empty($ticket['assigned_to']) || ($ticket['status'] ?? '') === 'closed') {
                 $this->finish($session, 'stopped');
@@ -364,7 +366,7 @@ class FlowRunner
 
             return;
         }
-        if ($style === 'list' && $options) {
+        if ($style === 'list' && $options && count($options) <= 10) {
             $this->rich($ticket, $contact, $head, ['type' => 'list', 'message' => $head, 'listButtonText' => mb_substr((string) ($data['button'] ?? '') ?: 'Ver opções', 0, 20),
                 'listSections' => [['title' => 'Opções', 'rows' => array_map(fn ($o) => ['id' => (string) $o['id'], 'title' => mb_substr((string) ($o['label'] ?? ''), 0, 24)], array_slice($options, 0, 10))]]]);
 
@@ -414,6 +416,15 @@ class FlowRunner
         foreach ($options as $opt) {
             if (MenuRouter::normalize((string) ($opt['label'] ?? '')) === $t) {
                 return $opt;
+            }
+        }
+        // Botão (20) e lista (24) mostram o título cortado; o canal devolve esse título
+        foreach ([20, 24] as $len) {
+            foreach ($options as $opt) {
+                $label = (string) ($opt['label'] ?? '');
+                if (mb_strlen($label) > $len && MenuRouter::normalize(mb_substr($label, 0, $len)) === $t) {
+                    return $opt;
+                }
             }
         }
 
