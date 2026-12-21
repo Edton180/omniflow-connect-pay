@@ -272,7 +272,10 @@ export default function TenantSettings() {
                   </div>
 
                   <CompanyBrandCard tenantId={tenant.id} slug={tenant.slug ?? null} name={formData.name} logoUrl={formData.logo_url}
-                    onChange={(logo_url) => setFormData((f) => ({ ...f, logo_url }))} />
+                    fiscalLogoUrl={tenant.fiscal_logo_url ?? ''} onChange={(patch) => {
+                      if (patch.logo_url !== undefined) setFormData((f) => ({ ...f, logo_url: patch.logo_url ?? '' }));
+                      setTenant((t: any) => ({ ...t, ...patch }));
+                    }} />
 
                   {/* Cores, domínio, fonte e tela de login geral ficam em Marca Branca (Super Admin e revenda) */}
                   {isSuperAdmin && (

@@ -50,6 +50,7 @@ return [
             'name' => 'string',
             'slug' => 'string',
             'logo_url' => 'string',
+            'fiscal_logo_url' => 'string',
             'primary_color' => 'string',
             'secondary_color' => 'string',
             'is_active' => 'bool',
