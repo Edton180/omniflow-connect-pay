@@ -1,3 +1,4 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -7,14 +8,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { ArrowLeft, LogOut, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
+import { ArrowLeft, Save, Eye, PanelLeftClose, PanelLeft, Loader2, Plus, Trash2, Upload, Image, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
 import * as LucideIcons from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useVoltar } from "@/hooks/useVoltar";
-import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { LandingPreview } from "@/components/landing/LandingPreview";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -133,9 +131,7 @@ const LANDING_PRESETS = [
 ];
 
 export default function LandingPageEditor() {
-  const navigate = useNavigate();
   const voltar = useVoltar("/dashboard");
-  const { signOut } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -346,26 +342,24 @@ export default function LandingPageEditor() {
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/");
-  };
-
   const updateField = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <AppLayout>
+      <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="border-b bg-card sticky top-0 z-50">
+    <AppLayout>
+    <div className="flex flex-col">
+      <header className="border-b bg-card sticky top-14 z-30">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={voltar}>
@@ -377,7 +371,6 @@ export default function LandingPageEditor() {
             </div>
           </div>
           <div className="flex gap-2">
-            <ThemeToggle />
             <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
               {showPreview ? <PanelLeftClose className="h-4 w-4 mr-1" /> : <PanelLeft className="h-4 w-4 mr-1" />}
               {showPreview ? "Ocultar Preview" : "Mostrar Preview"}
@@ -389,9 +382,6 @@ export default function LandingPageEditor() {
             <Button size="sm" onClick={handleSave} disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
               Salvar
-            </Button>
-            <Button variant="outline" size="icon" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -1113,5 +1103,6 @@ export default function LandingPageEditor() {
         )}
       </div>
     </div>
+    </AppLayout>
   );
 }

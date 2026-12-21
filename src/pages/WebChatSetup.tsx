@@ -1,3 +1,4 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,14 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, LogOut, Globe, Copy, Check, Loader2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Globe, Copy, Check, Loader2, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useVoltar } from "@/hooks/useVoltar";
-import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { TenantSelector } from "@/components/common/TenantSelector";
 import { useServerDetection } from "@/hooks/useServerDetection";
 
@@ -28,7 +27,6 @@ const FIELD_MODES: { value: FieldMode; label: string }[] = [
 export default function WebChatSetup() {
   const navigate = useNavigate();
   const voltar = useVoltar("/channels");
-  const { signOut } = useAuth();
   const { tenantId, tenants, isSuperAdmin, setSelectedTenantId, loading: tenantLoading, hasAccess } = useTenantAccess();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -152,20 +150,22 @@ export default function WebChatSetup() {
     }
   };
 
-  if (tenantLoading) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  if (tenantLoading) return <AppLayout><div className="min-h-[60vh] flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div></AppLayout>;
   if (!hasAccess) return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <AppLayout>
+    <div className="min-h-[60vh] flex items-center justify-center">
       <div className="text-center">
         <h2 className="text-xl font-bold mb-2">Acesso Restrito</h2>
         <p className="text-muted-foreground">Você não tem permissão para acessar esta página.</p>
         <Button onClick={() => navigate("/dashboard")} className="mt-4">Voltar ao Dashboard</Button>
       </div>
     </div>
+    </AppLayout>
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
+    <AppLayout>
+      <header className="border-b bg-card sticky top-14 z-30">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={voltar}><ArrowLeft className="h-5 w-5" /></Button>
@@ -177,8 +177,6 @@ export default function WebChatSetup() {
           </div>
           <div className="flex items-center gap-2">
             {isSuperAdmin && tenants.length > 0 && <TenantSelector tenants={tenants} value={tenantId} onChange={setSelectedTenantId} />}
-            <ThemeToggle />
-            <Button variant="outline" size="icon" onClick={() => signOut()}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
@@ -330,6 +328,6 @@ export default function WebChatSetup() {
           </div>
         </div>
       </div>
-    </div>
+    </AppLayout>
   );
 }

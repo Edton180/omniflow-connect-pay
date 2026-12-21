@@ -468,7 +468,7 @@ export function AppSidebar() {
       {/* Mobile Menu Button */}
       <Button
         variant="ghost" size="icon" onClick={() => setMobileOpen(true)}
-        className="fixed top-4 left-4 z-50 md:hidden bg-primary text-primary-foreground shadow-lg"
+        className="fixed top-2 left-3 z-50 md:hidden bg-primary text-primary-foreground shadow-lg"
       >
         <Menu className="h-5 w-5" />
       </Button>

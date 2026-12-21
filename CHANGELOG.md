@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.50.0] - 2026-12-21
+
+### Alterado
+- **Design novo, etapa 1: todas as telas internas com o mesmo menu e a mesma barra superior.** Canais, Contatos, Filas, Atendimentos, Chat Interno, Disparos, Marca Branca, Configurações, Meu Perfil, Usuários, Web Chat, Editor da página inicial, Detalhes do ticket e Configurar canal tinham cabeçalho próprio e escondiam o menu lateral; agora ficam dentro do layout padrão como as demais.
+  - Barra superior: nome da empresa, **busca** (o mesmo Ctrl+K/⌘K, agora também com clique), **avisos** (atendimentos aguardando e minhas tarefas atrasadas, atualiza a cada minuto), tema e menu da conta (Meu perfil, Sair) com o indicador de online.
+  - Os botões Voltar, Tema e Sair repetidos em cada tela saíram (Voltar ficou só onde é uma subtela: Detalhes do ticket, Configurar canal, Web Chat, Editor da página inicial e quadro de tickets).
+  - Essas telas passam a respeitar os recursos do plano da empresa, como as outras dentro do layout.
+
 ## [12.49.1] - 2026-12-20
 
 ### Corrigido

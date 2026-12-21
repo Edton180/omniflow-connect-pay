@@ -28,6 +28,7 @@ import {
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { OPEN_COMMAND_PALETTE } from "@/components/layout/AppTopBar";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -43,8 +44,13 @@ export function CommandPalette() {
       }
     };
 
+    const openFromButton = () => setOpen(true);
     document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
+    window.addEventListener(OPEN_COMMAND_PALETTE, openFromButton);
+    return () => {
+      document.removeEventListener("keydown", down);
+      window.removeEventListener(OPEN_COMMAND_PALETTE, openFromButton);
+    };
   }, []);
 
   const handleLogout = async () => {

@@ -1,3 +1,4 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect, useRef } from "react";
 import { channelDisplayName, channelTypeLabel } from "@/lib/channels";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
@@ -24,7 +25,6 @@ import { ptBR } from "date-fns/locale";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { TicketStatusBadge } from "@/components/tickets/TicketStatusBadge";
 import { AISuggestions } from "@/components/tickets/AISuggestions";
 import { Switch } from "@/components/ui/switch";
@@ -431,9 +431,11 @@ export default function TicketDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <AppLayout>
+      <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
+      </AppLayout>
     );
   }
 
@@ -444,8 +446,9 @@ export default function TicketDetail() {
   const wabaWindowOpen = lastInbound > 0 && Date.now() - lastInbound < 24 * 3600 * 1000;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col relative z-10">
-      <header className="border-b bg-card sticky top-0 z-40">
+    <AppLayout>
+    <div className="flex flex-col relative z-10">
+      <header className="border-b bg-card sticky top-14 z-30">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -514,7 +517,6 @@ export default function TicketDetail() {
               </Select>
               <TicketStatusBadge status={ticket.status} />
               <DeleteConversationButton ticketId={id!} contactName={ticket.contact?.name} compact onDeleted={() => navigate("/view-tickets")} />
-              <ThemeToggle />
             </div>
           </div>
         </div>
@@ -876,5 +878,6 @@ export default function TicketDetail() {
         </DialogContent>
       </Dialog>
     </div>
+    </AppLayout>
   );
 }

@@ -1,4 +1,6 @@
+import { createContext, useContext } from "react";
 import { AppSidebar } from "./AppSidebar";
+import { AppTopBar } from "./AppTopBar";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Lock, Store } from "lucide-react";
@@ -11,7 +13,15 @@ interface AppLayoutProps {
   children: React.ReactNode;
 }
 
+// Evita menu e barra em dobro quando uma tela já dentro do layout usa <AppLayout> de novo.
+const InsideLayout = createContext(false);
+
 export function AppLayout({ children }: AppLayoutProps) {
+  if (useContext(InsideLayout)) return <>{children}</>;
+  return <InsideLayout.Provider value><AppShell>{children}</AppShell></InsideLayout.Provider>;
+}
+
+function AppShell({ children }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { isSuperAdmin } = useAuth();
@@ -23,9 +33,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <AppSidebar />
-      <main className="flex-1 overflow-y-auto pt-16 md:pt-0">
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <AppTopBar />
         {partnerClientId && (
-          <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
             <span className="flex items-center gap-2">
               <Store className="h-4 w-4" />
               Você está na empresa-cliente <strong>{client?.name ?? "…"}</strong>
@@ -43,7 +54,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               duration: 0.2,
               ease: [0.4, 0, 0.2, 1]
             }}
-            className="min-h-full"
+            className="flex-1"
           >
             {blocked ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">

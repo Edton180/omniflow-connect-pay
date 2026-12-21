@@ -4,7 +4,7 @@ O botão **Atalhos** no fim do menu lateral mostra a lista. Eles valem em todas 
 
 | Teclas | O que faz |
 |---|---|
-| Ctrl+K (⌘+K no Mac) | Abre a paleta de comandos: ir a qualquer tela, novo atendimento, novo contato, sair |
+| Ctrl+K (⌘+K no Mac) | Abre a paleta de comandos: ir a qualquer tela, novo atendimento, novo contato, sair (o campo "Buscar telas e ações" da barra superior abre a mesma paleta) |
 | G e depois D | Painel |
 | G e depois T | Atendimentos |
 | G e depois C | Contatos |

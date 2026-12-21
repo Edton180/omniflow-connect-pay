@@ -1,7 +1,7 @@
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from "react";
 import { channelTypeLabel } from "@/lib/channels";
 import { useNavigate } from "react-router-dom";
-import { useVoltar } from "@/hooks/useVoltar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,13 +20,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { db, engine } from "@/lib/db";
 import { 
-  ArrowLeft, Send, Users, Search, MessageSquare, 
+  Send, Users, Search, MessageSquare, 
   Phone, Mail, Loader2, CheckCircle2, XCircle, Clock, 
   Filter, Image, Paperclip, X, Calendar, History, 
   BarChart3, Play, Pause, RefreshCw, FileText, RotateCcw,
   Info, Eye, AlertCircle
 } from "lucide-react";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { SuperAdminTenantBar } from "@/components/common/SuperAdminTenantBar";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -81,7 +80,6 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat" |
 
 export default function BroadcastMessages() {
   const navigate = useNavigate();
-  const voltar = useVoltar("/dashboard");
   const { toast } = useToast();
   const { user, isSuperAdmin, effectiveTenantId, loading: authLoading } = useAuth();
   
@@ -495,20 +493,19 @@ export default function BroadcastMessages() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <AppLayout>
+      <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-40">
+    <AppLayout>
+      <header className="border-b bg-card sticky top-14 z-30">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={voltar}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
             <div className="h-10 w-10 rounded-lg bg-linear-to-br from-primary to-primary/70 flex items-center justify-center text-white shadow-lg">
               <Send className="h-5 w-5" />
             </div>
@@ -517,7 +514,6 @@ export default function BroadcastMessages() {
               <p className="text-xs text-muted-foreground">Envie mensagens para múltiplos contatos</p>
             </div>
           </div>
-          <ThemeToggle />
         </div>
       </header>
 
@@ -1019,6 +1015,6 @@ export default function BroadcastMessages() {
           </TabsContent>
         </Tabs>
       </div>
-    </div>
+    </AppLayout>
   );
 }
