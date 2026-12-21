@@ -3033,6 +3033,7 @@ export type Database = {
           routing_message: string | null
           distribution_mode: string
           max_tickets_per_agent: number | null
+          overflow_minutes: number | null
           sla_minutes: number | null
           tenant_id: string
           updated_at: string | null
@@ -3047,6 +3048,7 @@ export type Database = {
           routing_message?: string | null
           distribution_mode?: string
           max_tickets_per_agent?: number | null
+          overflow_minutes?: number | null
           sla_minutes?: number | null
           tenant_id: string
           updated_at?: string | null
@@ -3061,6 +3063,7 @@ export type Database = {
           routing_message?: string | null
           distribution_mode?: string
           max_tickets_per_agent?: number | null
+          overflow_minutes?: number | null
           sla_minutes?: number | null
           tenant_id?: string
           updated_at?: string | null

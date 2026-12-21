@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.57.0] - 2026-12-21
+
+### Adicionado
+- **Transbordo da fila.** Em Filas › Editar (com Rodízio ou Menor carga), o campo **Transbordo (minutos offline)** liga a regra: se o responsável ficar offline por esse tempo e a última mensagem for do cliente, o atendimento passa para outro membro online da fila. Fica uma nota interna na conversa dizendo de quem para quem passou. Vazio = desligado.
+  - Roda a cada minuto (`php artisan tickets:overflow`, já no agendador).
+  - Migração 000064: `queues.overflow_minutes`.
+
 ## [12.56.0] - 2026-12-21
 
 ### Adicionado

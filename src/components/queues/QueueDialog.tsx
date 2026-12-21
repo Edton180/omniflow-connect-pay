@@ -31,6 +31,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
     routing_message: "Você foi direcionado para: {queue_name}",
     distribution_mode: "manual",
     max_tickets_per_agent: null as number | null,
+    overflow_minutes: null as number | null,
   });
   const [tenantUsers, setTenantUsers] = useState<any[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -59,6 +60,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         routing_message: queue.routing_message || "Você foi direcionado para: {queue_name}",
         distribution_mode: queue.distribution_mode || "manual",
         max_tickets_per_agent: queue.max_tickets_per_agent ?? null,
+        overflow_minutes: queue.overflow_minutes ?? null,
       });
     } else {
       setFormData({
@@ -70,6 +72,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         routing_message: "Você foi direcionado para: {queue_name}",
         distribution_mode: "manual",
         max_tickets_per_agent: null,
+        overflow_minutes: null,
       });
     }
   }, [queue, open]);
@@ -247,9 +250,25 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
             </div>
           </div>
           {formData.distribution_mode !== "manual" && (
-            <p className="-mt-2 text-xs text-muted-foreground">
-              Novos atendimentos vão direto para um membro da fila que esteja online. Sem ninguém online ou com todos no limite, o atendimento espera na fila.
-            </p>
+            <>
+              <p className="-mt-2 text-xs text-muted-foreground">
+                Novos atendimentos vão direto para um membro da fila que esteja online. Sem ninguém online ou com todos no limite, o atendimento espera na fila.
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="overflow_minutes">Transbordo (minutos offline)</Label>
+                <Input
+                  id="overflow_minutes"
+                  type="number"
+                  min="1"
+                  placeholder="Desligado"
+                  value={formData.overflow_minutes ?? ""}
+                  onChange={(e) => setFormData({ ...formData, overflow_minutes: e.target.value ? parseInt(e.target.value) : null })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se o responsável ficar offline por esse tempo com o cliente esperando resposta, o atendimento passa para outro membro online da fila, com uma nota interna.
+                </p>
+              </div>
+            </>
           )}
 
           <div className="flex items-center space-x-2">

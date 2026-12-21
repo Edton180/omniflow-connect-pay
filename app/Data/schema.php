@@ -805,6 +805,7 @@ return [
             'last_assigned_agent_id' => 'uuid',
             'distribution_mode' => 'string',
             'max_tickets_per_agent' => 'int',
+            'overflow_minutes' => 'int',
         ],
         'uuid_pk' => true,
         'fks' => [

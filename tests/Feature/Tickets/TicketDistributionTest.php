@@ -113,4 +113,37 @@ class TicketDistributionTest extends TestCase
 
         $this->assertSame($a, DB::table('tickets')->where('id', $ticket['id'])->value('assigned_to'));
     }
+
+    public function test_transbordo_passa_para_online_quando_dono_offline_e_cliente_espera(): void
+    {
+        DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
+        $ana = $this->agent('Ana');
+        $bia = $this->agent('Bia');
+        DB::table('user_presence')->where('user_id', $ana)->update(['last_seen' => now()->subMinutes(10)]);
+        $esperando = $this->ticket($ana);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $esperando['id'], 'content' => 'Oi?', 'is_from_contact' => true, 'created_at' => now()]);
+        $respondido = $this->ticket($ana);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $respondido['id'], 'content' => 'Já já', 'is_from_contact' => false, 'created_at' => now()]);
+
+        $this->artisan('tickets:overflow')->assertSuccessful();
+
+        $this->assertSame($bia, DB::table('tickets')->where('id', $esperando['id'])->value('assigned_to'));
+        $this->assertSame($ana, DB::table('tickets')->where('id', $respondido['id'])->value('assigned_to'));
+        $nota = DB::table('messages')->where('ticket_id', $esperando['id'])->where('is_private', true)->value('content');
+        $this->assertStringContainsString('Transbordo', (string) $nota);
+    }
+
+    public function test_transbordo_desligado_ou_dono_online_nao_mexe(): void
+    {
+        $ana = $this->agent('Ana');
+        $this->agent('Bia');
+        $t = $this->ticket($ana);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $t['id'], 'content' => 'Oi?', 'is_from_contact' => true, 'created_at' => now()]);
+
+        $this->artisan('tickets:overflow')->assertSuccessful(); // fila sem transbordo
+        DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
+        $this->artisan('tickets:overflow')->assertSuccessful(); // Ana online
+
+        $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
+    }
 }
