@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { featureForPath, useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { usePartner } from "@/hooks/usePartner";
+import { usePresence } from "@/hooks/usePresence";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -24,7 +25,9 @@ export function AppLayout({ children }: AppLayoutProps) {
 function AppShell({ children }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, effectiveTenantId } = useAuth();
+  // Online em qualquer tela: a distribuição automática das filas só entrega a quem está online
+  usePresence(isSuperAdmin ? null : effectiveTenantId);
   const { hasFeature, loading } = useFeatureAccess();
   const feature = featureForPath(location.pathname);
   const { partnerClientId, client, enterPartnerClient } = usePartner();

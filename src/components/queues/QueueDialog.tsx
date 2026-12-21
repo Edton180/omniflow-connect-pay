@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { Loader2, Users } from "lucide-react";
@@ -28,6 +29,8 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
     sla_minutes: 30,
     is_active: true,
     routing_message: "Você foi direcionado para: {queue_name}",
+    distribution_mode: "manual",
+    max_tickets_per_agent: null as number | null,
   });
   const [tenantUsers, setTenantUsers] = useState<any[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -54,6 +57,8 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         sla_minutes: queue.sla_minutes || 30,
         is_active: queue.is_active ?? true,
         routing_message: queue.routing_message || "Você foi direcionado para: {queue_name}",
+        distribution_mode: queue.distribution_mode || "manual",
+        max_tickets_per_agent: queue.max_tickets_per_agent ?? null,
       });
     } else {
       setFormData({
@@ -63,6 +68,8 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
         sla_minutes: 30,
         is_active: true,
         routing_message: "Você foi direcionado para: {queue_name}",
+        distribution_mode: "manual",
+        max_tickets_per_agent: null,
       });
     }
   }, [queue, open]);
@@ -214,6 +221,37 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Distribuição</Label>
+              <Select value={formData.distribution_mode} onValueChange={(v) => setFormData({ ...formData, distribution_mode: v })}>
+                <SelectTrigger aria-label="Distribuição"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="manual">Manual (quem aceitar)</SelectItem>
+                  <SelectItem value="round_robin">Rodízio</SelectItem>
+                  <SelectItem value="least_busy">Menor carga</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_tickets_per_agent">Limite por atendente</Label>
+              <Input
+                id="max_tickets_per_agent"
+                type="number"
+                min="1"
+                placeholder="Sem limite"
+                disabled={formData.distribution_mode === "manual"}
+                value={formData.max_tickets_per_agent ?? ""}
+                onChange={(e) => setFormData({ ...formData, max_tickets_per_agent: e.target.value ? parseInt(e.target.value) : null })}
+              />
+            </div>
+          </div>
+          {formData.distribution_mode !== "manual" && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              Novos atendimentos vão direto para um membro da fila que esteja online. Sem ninguém online ou com todos no limite, o atendimento espera na fila.
+            </p>
+          )}
+
           <div className="flex items-center space-x-2">
             <Switch
               id="is_active"
@@ -235,7 +273,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Tickets serão distribuídos automaticamente entre os membros selecionados</p>
+              <p className="text-xs text-muted-foreground">Quem atende esta fila. Na distribuição automática, só membros online recebem.</p>
             </div>
           )}
 

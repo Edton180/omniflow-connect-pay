@@ -12,6 +12,7 @@ use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
 use App\Services\Privacy\PrivacyService;
+use App\Services\Tickets\TicketDistributor;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -154,8 +155,11 @@ class InboundMessageService
                 if ($greeting !== '') {
                     $reply(str_replace('{name}', (string) ($contact['name'] ?? ''), $greeting));
                 }
-                // Posição na fila de espera (Canais › Configurar › Atendimento)
-                app(AttendanceMessages::class)->onTicketOpened($ticket);
+                // Nenhum robô atendeu: a fila entrega a um atendente online; sem ninguém, avisa a posição na fila
+                if (app(TicketDistributor::class)->assign($ticket) === null) {
+                    // Posição na fila de espera (Canais › Configurar › Atendimento)
+                    app(AttendanceMessages::class)->onTicketOpened($ticket);
+                }
             } elseif (! $handled) {
                 // Ninguém respondeu (sem robô que entenda e sem atendente): resposta padrão
                 app(AttendanceMessages::class)->defaultReply($ticket, $in->text === '' && $in->mediaUrl !== null);

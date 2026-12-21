@@ -1,0 +1,112 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Tickets;
+
+use App\Data\Store;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Entrega um atendimento sem dono a um atendente da fila, conforme o modo da fila:
+ * rodízio (round_robin) ou menor carga (least_busy). Só recebe quem é membro da fila e está
+ * online (presença atualizada nos últimos 2 minutos) e não passou do limite de atendimentos.
+ */
+class TicketDistributor
+{
+    public const MODES = ['manual', 'round_robin', 'least_busy'];
+
+    private const ONLINE_SECONDS = 120;
+
+    private const OPEN = ['open', 'in_progress', 'pending'];
+
+    /** Retorna o id do atendente escolhido (já gravado no ticket) ou null se ficou na fila. */
+    public function assign(array $ticket): ?string
+    {
+        if (! empty($ticket['assigned_to']) || empty($ticket['queue_id']) || ! in_array($ticket['status'] ?? 'open', self::OPEN, true)) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($ticket) {
+            $queue = DB::table('queues')->where('id', $ticket['queue_id'])->lockForUpdate()->first();
+            if (! $queue || $queue->tenant_id !== $ticket['tenant_id'] || ($queue->is_active !== null && ! $queue->is_active)
+                || ! in_array($queue->distribution_mode ?? 'manual', ['round_robin', 'least_busy'], true)) {
+                return null;
+            }
+            // Outro processo pode ter dado dono ao ticket enquanto esperávamos a trava da fila
+            if (DB::table('tickets')->where('id', $ticket['id'])->lockForUpdate()->value('assigned_to')) {
+                return null;
+            }
+            $agentId = self::pick($queue->distribution_mode, $this->candidates($queue), $queue->last_assigned_agent_id);
+            if ($agentId === null) {
+                return null;
+            }
+            DB::table('queues')->where('id', $queue->id)->update(['last_assigned_agent_id' => $agentId]);
+            // Pelo Store, para valer a saudação de quem assumiu, o contador do atendente e o tempo real
+            Store::system()->update('tickets', $ticket['id'], ['assigned_to' => $agentId]);
+
+            return $agentId;
+        });
+    }
+
+    /** Atendentes aptos: id => atendimentos abertos, em ordem de id. */
+    private function candidates(object $queue): array
+    {
+        $members = DB::table('queue_members as m')
+            ->join('profiles as p', 'p.id', '=', 'm.user_id')
+            ->join('user_presence as up', 'up.user_id', '=', 'm.user_id')
+            ->where('m.queue_id', $queue->id)
+            ->where(fn ($q) => $q->whereNull('m.is_active')->orWhere('m.is_active', true))
+            ->where('p.tenant_id', $queue->tenant_id)
+            ->where('up.is_online', true)
+            ->where('up.last_seen', '>=', now()->subSeconds(self::ONLINE_SECONDS))
+            ->orderBy('m.user_id')
+            ->distinct()
+            ->pluck('m.user_id')
+            ->all();
+        if (! $members) {
+            return [];
+        }
+        $load = DB::table('tickets')
+            ->where('tenant_id', $queue->tenant_id)
+            ->whereIn('assigned_to', $members)
+            ->whereIn('status', self::OPEN)
+            ->groupBy('assigned_to')
+            ->selectRaw('assigned_to, count(*) as n')
+            ->pluck('n', 'assigned_to')
+            ->all();
+        $max = (int) ($queue->max_tickets_per_agent ?? 0);
+        $out = [];
+        foreach ($members as $id) {
+            $n = (int) ($load[$id] ?? 0);
+            if ($max <= 0 || $n < $max) {
+                $out[$id] = $n;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Escolhe entre os candidatos (id => carga, em ordem de id). */
+    public static function pick(string $mode, array $candidates, ?string $last): ?string
+    {
+        if (! $candidates) {
+            return null;
+        }
+        $ids = array_keys($candidates);
+        if ($mode === 'least_busy') {
+            $min = min($candidates);
+            // Empate: segue o rodízio entre os que têm a menor carga
+            $ids = array_keys(array_filter($candidates, fn ($n) => $n === $min));
+        }
+        foreach ($ids as $id) {
+            if ($last === null || strcmp((string) $id, $last) > 0) {
+                return (string) $id;
+            }
+        }
+
+        return (string) $ids[0];
+    }
+}

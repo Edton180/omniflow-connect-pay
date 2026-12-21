@@ -22,7 +22,6 @@ import { ChatConfigTab } from "@/components/chat/ChatConfigTab";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
 import { OnlineStatus } from "@/components/chat/OnlineStatus";
-import { usePresence } from "@/hooks/usePresence";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 
 interface UserWithRoles {
@@ -67,7 +66,6 @@ export default function InternalChat() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Presence and typing hooks
-  usePresence(tenantId);
   const { typingUsers, sendTypingIndicator } = useTypingIndicator({
     conversationUserId: selectedUser?.id,
     teamId: selectedTeam?.id,
