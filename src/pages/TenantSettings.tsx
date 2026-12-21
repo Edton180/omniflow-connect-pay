@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ export default function TenantSettings() {
     zip_code: '',
     allow_agent_signature: true,
     force_agent_signature: false,
+    ticket_visibility: 'all',
   });
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export default function TenantSettings() {
         zip_code: data.zip_code || '',
         allow_agent_signature: data.allow_agent_signature ?? true,
         force_agent_signature: data.force_agent_signature ?? false,
+        ticket_visibility: data.ticket_visibility || 'all',
       });
     } catch (error: any) {
       toast.error('Erro ao carregar dados da empresa: ' + error.message);
@@ -119,6 +122,7 @@ export default function TenantSettings() {
           zip_code: formData.zip_code || null,
           allow_agent_signature: formData.allow_agent_signature,
           force_agent_signature: formData.force_agent_signature,
+          ticket_visibility: formData.ticket_visibility,
         })
         .eq('id', tenant.id);
 
@@ -285,6 +289,21 @@ export default function TenantSettings() {
                             setFormData({ ...formData, allow_agent_signature: checked })
                           }
                         />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-base">Quem vê os atendimentos</Label>
+                        <Select value={formData.ticket_visibility} onValueChange={(v) => setFormData({ ...formData, ticket_visibility: v })}>
+                          <SelectTrigger aria-label="Quem vê os atendimentos" className="max-w-md"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Todos veem todos os atendimentos</SelectItem>
+                            <SelectItem value="queues">Atendente vê os seus, os das filas dele e os sem fila</SelectItem>
+                            <SelectItem value="own">Atendente vê só os seus e os que esperam nas filas dele</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground">
+                          Vale na lista, no link, nas notificações e nas mensagens, e é conferido no servidor. Administrador e supervisor sempre veem todos. As conexões de cada pessoa ficam em Usuários.
+                        </p>
                       </div>
 
                       {formData.allow_agent_signature && (

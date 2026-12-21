@@ -18,28 +18,67 @@ class TicketDistributor
 {
     public const MODES = ['manual', 'round_robin', 'least_busy'];
 
-    private const ONLINE_SECONDS = 120;
+    public const ONLINE_SECONDS = 120;
 
     private const OPEN = ['open', 'in_progress', 'pending'];
 
     /** Retorna o id do atendente escolhido (já gravado no ticket) ou null se ficou na fila. */
     public function assign(array $ticket): ?string
     {
-        if (! empty($ticket['assigned_to']) || empty($ticket['queue_id']) || ! in_array($ticket['status'] ?? 'open', self::OPEN, true)) {
+        if (! empty($ticket['assigned_to'])) {
             return null;
         }
 
-        return DB::transaction(function () use ($ticket) {
+        return $this->give($ticket, null);
+    }
+
+    /**
+     * Transbordo: o dono do ticket ficou offline com o cliente esperando. Passa para outro membro
+     * online da fila e deixa uma nota interna. Retorna o novo dono ou null (ninguém disponível).
+     */
+    public function overflow(array $ticket): ?string
+    {
+        $from = (string) ($ticket['assigned_to'] ?? '');
+        if ($from === '') {
+            return null;
+        }
+        $to = $this->give($ticket, $from);
+        if ($to !== null) {
+            $names = DB::table('profiles')->whereIn('id', [$from, $to])->pluck('full_name', 'id');
+            Store::system()->insert('messages', [
+                'ticket_id' => $ticket['id'],
+                'content' => sprintf('🔀 Transbordo: atendimento passou de %s para %s porque %s ficou offline com o cliente aguardando.',
+                    $names[$from] ?? 'atendente', $names[$to] ?? 'atendente', $names[$from] ?? 'o atendente'),
+                'is_from_contact' => false,
+                'is_private' => true,
+                'status' => 'sent',
+            ]);
+        }
+
+        return $to;
+    }
+
+    /** Escolhe e grava o dono; $from = dono atual que está saindo (transbordo) ou null (ticket sem dono). */
+    private function give(array $ticket, ?string $from): ?string
+    {
+        if (empty($ticket['queue_id']) || ! in_array($ticket['status'] ?? 'open', self::OPEN, true)) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($ticket, $from) {
             $queue = DB::table('queues')->where('id', $ticket['queue_id'])->lockForUpdate()->first();
             if (! $queue || $queue->tenant_id !== $ticket['tenant_id'] || ($queue->is_active !== null && ! $queue->is_active)
                 || ! in_array($queue->distribution_mode ?? 'manual', ['round_robin', 'least_busy'], true)) {
                 return null;
             }
-            // Outro processo pode ter dado dono ao ticket enquanto esperávamos a trava da fila
-            if (DB::table('tickets')->where('id', $ticket['id'])->lockForUpdate()->value('assigned_to')) {
+            // Outro processo pode ter mudado o dono enquanto esperávamos a trava da fila
+            $current = DB::table('tickets')->where('id', $ticket['id'])->lockForUpdate()->value('assigned_to');
+            if ($current !== $from) {
                 return null;
             }
-            $agentId = self::pick($queue->distribution_mode, $this->candidates($queue), $queue->last_assigned_agent_id);
+            $candidates = $this->candidates($queue);
+            unset($candidates[$from]);
+            $agentId = self::pick($queue->distribution_mode, $candidates, $queue->last_assigned_agent_id);
             if ($agentId === null) {
                 return null;
             }

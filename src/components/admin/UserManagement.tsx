@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -51,12 +52,14 @@ export const UserManagement = () => {
     tenant_id: "",
     role: "agent",
     queue_ids: [] as string[],
+    channel_ids: [] as string[],
     queue_role: "agent" as "agent" | "supervisor" | "admin",
     can_takeover_ai: false,
     avatar_url: "",
   });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [queues, setQueues] = useState<any[]>([]);
+  const [channels, setChannels] = useState<any[]>([]);
 
   const fetchTenants = async () => {
     try {
@@ -93,6 +96,22 @@ export const UserManagement = () => {
         description: error.message,
         variant: "destructive",
       });
+    }
+  };
+
+  const fetchChannels = async () => {
+    const { data } = await db.from("channels").select("id, name, type, tenant_id").order("name");
+    setChannels(data || []);
+  };
+
+  /** Conexões que o usuário atende (user_channels). Nenhuma marcada = todas. */
+  const saveUserChannels = async (userId: string, tenantId: string) => {
+    await db.from("user_channels").delete().eq("user_id", userId);
+    if (formData.channel_ids.length > 0 && tenantId) {
+      const { error } = await db.from("user_channels").insert(
+        formData.channel_ids.map((channel_id) => ({ user_id: userId, channel_id, tenant_id: tenantId })),
+      );
+      if (error) throw error;
     }
   };
 
@@ -175,6 +194,7 @@ export const UserManagement = () => {
     fetchUsers();
     fetchTenants();
     fetchQueues();
+    fetchChannels();
   }, []);
 
   const handleCreate = () => {
@@ -187,6 +207,7 @@ export const UserManagement = () => {
       tenant_id: "",
       role: "agent",
       queue_ids: [],
+      channel_ids: [],
       queue_role: "agent",
       can_takeover_ai: false,
       avatar_url: "",
@@ -199,9 +220,10 @@ export const UserManagement = () => {
     
     // Filas do usuário: quem está na fila vem de queue_members (a mesma lista da tela Filas e da distribuição);
     // user_queues guarda só o papel e a permissão de assumir a IA.
-    const [{ data: members }, { data: userQueues }] = await Promise.all([
+    const [{ data: members }, { data: userQueues }, { data: userChannels }] = await Promise.all([
       db.from("queue_members").select("queue_id").eq("user_id", user.id),
       db.from("user_queues").select("queue_id, role, can_takeover_ai").eq("user_id", user.id),
+      db.from("user_channels").select("channel_id").eq("user_id", user.id),
     ]);
 
     const queueIds: string[] = [...new Set<string>((members || []).map((q: any) => String(q.queue_id)))];
@@ -215,6 +237,7 @@ export const UserManagement = () => {
       tenant_id: user.tenant_id || "",
       role: user.roles[0]?.role || "agent",
       queue_ids: queueIds,
+      channel_ids: (userChannels || []).map((c: any) => String(c.channel_id)),
       queue_role: (firstQueue?.role as "agent" | "supervisor" | "admin") || "agent",
       can_takeover_ai: firstQueue?.can_takeover_ai || false,
       avatar_url: user.avatar_url || "",
@@ -338,6 +361,8 @@ export const UserManagement = () => {
           }
         }
 
+        await saveUserChannels(selectedUser.id, formData.tenant_id);
+
         toast({
           title: "Usuário atualizado",
           description: "As informações do usuário foram atualizadas com sucesso.",
@@ -372,6 +397,8 @@ export const UserManagement = () => {
           console.error("Function returned success=false:", data);
           throw new Error(data?.error || "Erro ao criar usuário");
         }
+
+        if (data?.user_id) await saveUserChannels(data.user_id, formData.tenant_id);
 
         toast({
           title: "Usuário criado",
@@ -719,7 +746,7 @@ export const UserManagement = () => {
               </Label>
               <Select
                 value={formData.tenant_id}
-                onValueChange={(value) => setFormData({ ...formData, tenant_id: value })}
+                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, channel_ids: value === formData.tenant_id ? formData.channel_ids : [] })}
                 required={!selectedUser}
               >
                 <SelectTrigger>
@@ -799,6 +826,37 @@ export const UserManagement = () => {
                   ))
                 )}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Conexões que atende</Label>
+              <div className="border rounded-md p-4 space-y-2 max-h-40 overflow-y-auto">
+                {channels.filter((c) => !formData.tenant_id || c.tenant_id === formData.tenant_id).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nenhuma conexão cadastrada</p>
+                ) : (
+                  channels
+                    .filter((c) => !formData.tenant_id || c.tenant_id === formData.tenant_id)
+                    .map((channel) => (
+                      <label key={channel.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={formData.channel_ids.includes(channel.id)}
+                          onCheckedChange={(on) =>
+                            setFormData({
+                              ...formData,
+                              channel_ids: on
+                                ? [...formData.channel_ids, channel.id]
+                                : formData.channel_ids.filter((id) => id !== channel.id),
+                            })
+                          }
+                        />
+                        {channel.name} <span className="text-xs text-muted-foreground">({channel.type})</span>
+                      </label>
+                    ))
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Nenhuma marcada: atende todas. Marcadas: o atendente só vê as conversas dessas conexões (administrador e supervisor veem todas).
+              </p>
             </div>
 
             {formData.queue_ids.length > 0 && (

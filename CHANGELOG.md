@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.58.0] - 2026-12-21
+
+### Adicionado
+- **Quem vê os atendimentos** (Configurações da empresa › Configurações de Atendimento):
+  - **Todos veem todos** (padrão, como antes).
+  - **Atendente vê os seus, os das filas dele e os sem fila.**
+  - **Atendente vê só os seus e os que esperam nas filas dele** (para poder aceitar).
+  - Administrador e supervisor sempre veem todos. A regra vale na lista, no link direto, no tempo real e nas mensagens, e é conferida no servidor.
+- **Conexões por usuário** (Usuários › Editar › Conexões que atende): marcadas, o atendente só vê as conversas dessas conexões. Nenhuma marcada = todas. O atendimento que já é dele continua visível.
+- Migração 000065: `tenants.ticket_visibility` e tabela `user_channels`.
+
+## [12.57.0] - 2026-12-21
+
+### Adicionado
+- **Transbordo da fila.** Em Filas › Editar (com Rodízio ou Menor carga), o campo **Transbordo (minutos offline)** liga a regra: se o responsável ficar offline por esse tempo e a última mensagem for do cliente, o atendimento passa para outro membro online da fila. Fica uma nota interna na conversa dizendo de quem para quem passou. Vazio = desligado.
+  - Roda a cada minuto (`php artisan tickets:overflow`, já no agendador).
+  - Migração 000064: `queues.overflow_minutes`.
+
 ## [12.56.0] - 2026-12-21
 
 ### Adicionado
