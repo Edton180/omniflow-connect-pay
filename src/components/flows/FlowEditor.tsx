@@ -43,17 +43,23 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const [queues, setQueues] = useState<{ id: string; name: string }[]>([]);
   const [agents, setAgents] = useState<{ id: string; full_name: string }[]>([]);
   const [channels, setChannels] = useState<{ id: string; name: string; type: string }[]>([]);
+  const [aiAgents, setAiAgents] = useState<{ id: string; name: string }[]>([]);
+  const [flows, setFlows] = useState<{ id: string; name: string }[]>([]);
   const history = useRef<Snapshot[]>([]);
   const rf = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (async () => {
-      const [q, a, c] = await Promise.all([
+      const [q, a, c, ai, f] = await Promise.all([
         db.from("queues").select("id, name, is_active").eq("tenant_id", flow.tenant_id).order("name"),
         db.from("profiles").select("id, full_name").eq("tenant_id", flow.tenant_id).order("full_name"),
         db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
+        db.functions.invoke("ai-agents", { body: { action: "list", tenant_id: flow.tenant_id } }),
+        db.from("flows").select("id, name").eq("tenant_id", flow.tenant_id).neq("id", flow.id).order("name"),
       ]);
+      setAiAgents(ai.data?.agents ?? []);
+      setFlows(f.data || []);
       setQueues((q.data || []).filter((x: { is_active: boolean | null }) => x.is_active !== false));
       setAgents(a.data || []);
       setChannels(c.data || []);
@@ -63,7 +69,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const ctx = useMemo(() => ({
     queues: Object.fromEntries(queues.map((q) => [q.id, q.name])),
     agents: Object.fromEntries(agents.map((a) => [a.id, a.full_name])),
-  }), [queues, agents]);
+    aiAgents: Object.fromEntries(aiAgents.map((a) => [a.id, a.name])),
+    flows: Object.fromEntries(flows.map((f) => [f.id, f.name])),
+  }), [queues, agents, aiAgents, flows]);
 
   /** Guarda o estado atual antes de uma mudança, para o Desfazer. */
   const remember = useCallback(() => {
@@ -135,6 +143,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       if (n.type === "location" && (!d.latitude || !d.longitude)) list.push("Localização: faltam as coordenadas");
       if (n.type === "contact" && !d.phone) list.push("Cartão de contato: falta o telefone");
       if (n.type === "pix" && !d.key) list.push("Cobrança Pix: falta a chave");
+      if (n.type === "ai" && !d.ai_agent_id) list.push("Transferir para IA: escolha o agente");
+      if (n.type === "subflow" && !d.flow_id) list.push("Ir para outro fluxo: escolha o fluxo");
+      if (n.type === "hours" && !(d.days || []).length) list.push("Horário: marque ao menos um dia");
     }
     if (meta.trigger_type === "keyword" && !meta.trigger_value.trim()) list.push("Informe as palavras que iniciam o fluxo");
     return list;
@@ -277,7 +288,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                 </div>
               )}
 
-              {["message", "question", "menu", "queue", "agent", "end", "pix"].includes(node.type!) && (
+              {["message", "question", "menu", "queue", "agent", "end", "pix", "ai", "stop_bot"].includes(node.type!) && (
                 <div className="space-y-1">
                   <Label>{node.type === "question" ? "Pergunta" : "Mensagem"}</Label>
                   <Textarea rows={4} value={d.text || ""} onChange={(e) => update({ text: e.target.value })} />
@@ -410,8 +421,12 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
 
               {node.type === "condition" && (
                 <>
-                  <Label>Variável</Label>
-                  <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder="nome, email, phone, tags ou uma do fluxo" />
+                  {d.op !== "has_tag" && d.op !== "not_has_tag" && (
+                    <>
+                      <Label>Variável</Label>
+                      <Input value={d.variable || ""} onChange={(e) => update({ variable: e.target.value })} placeholder="nome, email, phone, tags ou uma do fluxo" />
+                    </>
+                  )}
                   <Select value={d.op || "equals"} onValueChange={(v) => update({ op: v })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -420,9 +435,11 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                       <SelectItem value="contains">contém</SelectItem>
                       <SelectItem value="filled">está preenchida</SelectItem>
                       <SelectItem value="empty">está vazia</SelectItem>
+                      <SelectItem value="has_tag">contato tem a etiqueta</SelectItem>
+                      <SelectItem value="not_has_tag">contato não tem a etiqueta</SelectItem>
                     </SelectContent>
                   </Select>
-                  {d.op !== "filled" && d.op !== "empty" && <Input value={d.value || ""} onChange={(e) => update({ value: e.target.value })} placeholder="Valor" />}
+                  {d.op !== "filled" && d.op !== "empty" && <Input value={d.value || ""} onChange={(e) => update({ value: e.target.value })} placeholder={d.op === "has_tag" || d.op === "not_has_tag" ? "Etiqueta (ex.: cliente-vip)" : "Valor"} />}
                 </>
               )}
 
@@ -444,6 +461,53 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                     <SelectContent>{agents.map((a) => <SelectItem key={a.id} value={a.id}>{a.full_name}</SelectItem>)}</SelectContent>
                   </Select>
                 </>
+              )}
+
+              {node.type === "hours" && (
+                <>
+                  <Label>Dias</Label>
+                  <div className="flex flex-wrap gap-1">
+                    {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((day, i) => {
+                      const days = d.days || [1, 2, 3, 4, 5];
+                      const on = days.includes(i);
+                      return (
+                        <Button key={day} type="button" size="sm" variant={on ? "default" : "outline"} className="h-7 px-2 text-xs"
+                          onClick={() => update({ days: on ? days.filter((x) => x !== i) : [...days, i] })}>{day}</Button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1"><Label>Das</Label><Input type="time" value={d.start || "08:00"} onChange={(e) => update({ start: e.target.value })} /></div>
+                    <div className="space-y-1"><Label>Até</Label><Input type="time" value={d.end || "18:00"} onChange={(e) => update({ end: e.target.value })} /></div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Usa o fuso da empresa. Feriados cadastrados contam como fora do horário.</p>
+                </>
+              )}
+
+              {node.type === "subflow" && (
+                <>
+                  <Label>Fluxo</Label>
+                  <Select value={d.flow_id || ""} onValueChange={(v) => update({ flow_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha o fluxo" /></SelectTrigger>
+                    <SelectContent>{flows.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">A conversa continua a partir do Início do outro fluxo, mesmo que ele esteja desligado.</p>
+                </>
+              )}
+
+              {node.type === "ai" && (
+                <>
+                  <Label>Agente de IA</Label>
+                  <Select value={d.ai_agent_id || ""} onValueChange={(v) => update({ ai_agent_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha o agente" /></SelectTrigger>
+                    <SelectContent>{aiAgents.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">Os agentes ficam em Chatbot › Agentes de IA. Daqui em diante a IA responde o cliente.</p>
+                </>
+              )}
+
+              {node.type === "stop_bot" && (
+                <p className="text-[11px] text-muted-foreground">Desliga fluxos, menu e IA para este contato. Ligue de novo no painel do contato, em Atendimentos.</p>
               )}
 
               {node.type === "tag" && (

@@ -6,12 +6,12 @@
 
 namespace App\Services\Channels;
 
-use App\Services\Flows\FlowRunner;
 use App\Data\Schema;
 use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
+use App\Services\Flows\FlowRunner;
 use App\Services\Privacy\PrivacyService;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Database\QueryException;
@@ -152,6 +152,14 @@ class InboundMessageService
             }
             if (! BusinessHours::isOpen($channel) || BusinessHours::isHoliday($channel['tenant_id'] ?? null)) {
                 $reply(BusinessHours::offlineMessage($channel));
+
+                return;
+            }
+            // Robô desligado para este contato: nenhum robô responde, a conversa vai direto para a equipe
+            if (! empty($contact['bot_disabled'])) {
+                if ($isNew && app(TicketDistributor::class)->assign($ticket) === null) {
+                    app(AttendanceMessages::class)->onTicketOpened($ticket);
+                }
 
                 return;
             }

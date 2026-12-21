@@ -8,6 +8,7 @@ namespace Tests\Feature\Flows;
 
 use App\Data\Schema;
 use App\Services\Flows\FlowRunner;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -198,5 +199,61 @@ class FlowRunnerTest extends TestCase
         $this->assertSame(1, $runner->resumeDue());
         $this->assertTrue(DB::table('messages')->where('ticket_id', $t['id'])->where('content', 'Ainda está aí?')->exists());
         $this->assertSame('done', DB::table('flow_sessions')->where('ticket_id', $t['id'])->value('status'));
+    }
+
+    private function graph(array $nodes, array $edges, bool $active = true): string
+    {
+        $id = Schema::newId();
+        DB::table('flows')->insert(['id' => $id, 'tenant_id' => $this->tenant, 'name' => 'Fluxo '.substr($id, 0, 4), 'is_active' => $active, 'trigger_type' => 'new_ticket', 'trigger_value' => '',
+            'channel_ids' => json_encode([]), 'nodes' => json_encode($nodes), 'edges' => json_encode($edges), 'execution_count' => 0, 'priority' => $active ? 1 : 0, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    public function test_horario_etiqueta_desligar_robo_outro_fluxo_e_ia(): void
+    {
+        $agent = Schema::newId();
+        DB::table('ai_agents')->insert(['id' => $agent, 'tenant_id' => $this->tenant, 'name' => 'Vendedora', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $second = $this->graph([
+            ['id' => 's2', 'type' => 'start', 'data' => []],
+            ['id' => 'hi', 'type' => 'message', 'data' => ['text' => 'Segundo fluxo']],
+            ['id' => 'ai', 'type' => 'ai', 'data' => ['ai_agent_id' => $agent, 'text' => 'A IA continua']],
+        ], [['source' => 's2', 'target' => 'hi'], ['source' => 'hi', 'target' => 'ai']], false);
+        DB::table('contacts')->where('id', $this->contact['id'])->update(['tags' => json_encode(['VIP'])]);
+        $this->contact['tags'] = ['VIP'];
+        $this->graph([
+            ['id' => 's', 'type' => 'start', 'data' => []],
+            ['id' => 'h', 'type' => 'hours', 'data' => ['days' => [0, 1, 2, 3, 4, 5, 6], 'start' => '00:00', 'end' => '23:59']],
+            ['id' => 'closed', 'type' => 'message', 'data' => ['text' => 'Fechado']],
+            ['id' => 'tag', 'type' => 'condition', 'data' => ['op' => 'has_tag', 'value' => 'vip']],
+            ['id' => 'off', 'type' => 'stop_bot', 'data' => []],
+            ['id' => 'go', 'type' => 'subflow', 'data' => ['flow_id' => $second]],
+        ], [
+            ['source' => 's', 'target' => 'h'], ['source' => 'h', 'sourceHandle' => 'open', 'target' => 'tag'], ['source' => 'h', 'sourceHandle' => 'closed', 'target' => 'closed'],
+            ['source' => 'tag', 'sourceHandle' => 'yes', 'target' => 'go'], ['source' => 'tag', 'sourceHandle' => 'no', 'target' => 'off'],
+        ]);
+        $t = $this->ticket();
+        $this->say($t, 'oi', true);
+        $this->assertSame(['Segundo fluxo', 'A IA continua'], $this->sent);
+        $ai = DB::table('ticket_ai_sessions')->where('ticket_id', $t['id'])->first();
+        $this->assertSame($agent, $ai->agent_id);
+        $this->assertTrue((bool) $ai->is_ai_active);
+        $this->assertSame($second, DB::table('flow_sessions')->where('ticket_id', $t['id'])->value('flow_id'));
+
+        // Sem a etiqueta: o robô é desligado para o contato
+        $this->contact['tags'] = [];
+        $this->say($this->ticket(), 'oi', true);
+        $this->assertTrue((bool) DB::table('contacts')->where('id', $this->contact['id'])->value('bot_disabled'));
+    }
+
+    public function test_bloco_horario_respeita_dias_e_feriados(): void
+    {
+        $data = ['days' => [1, 2, 3, 4, 5], 'start' => '08:00', 'end' => '18:00'];
+        $monday = CarbonImmutable::parse('2026-12-14 10:00', 'America/Sao_Paulo');
+        $this->assertTrue(FlowRunner::withinHours($data, $this->tenant, $monday));
+        $this->assertFalse(FlowRunner::withinHours($data, $this->tenant, $monday->setTime(19, 0)));
+        $this->assertFalse(FlowRunner::withinHours($data, $this->tenant, $monday->subDay()));
+        DB::table('holidays')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'date' => '2026-12-14', 'name' => 'Teste', 'every_year' => false]);
+        $this->assertFalse(FlowRunner::withinHours($data, $this->tenant, $monday));
     }
 }

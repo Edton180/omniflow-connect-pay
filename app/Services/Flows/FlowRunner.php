@@ -8,6 +8,7 @@ namespace App\Services\Flows;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Channels\BusinessHours;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
 use Carbon\CarbonImmutable;
@@ -50,7 +51,7 @@ class FlowRunner
 
                 return null;
             }
-            $flow = $this->flow($session->flow_id);
+            $flow = $this->flow($session->flow_id, ! empty($this->vars((array) $session)['_sub']));
             if (! $flow) {
                 DB::table('flow_sessions')->where('id', $session->id)->update(['status' => 'stopped', 'updated_at' => now()]);
 
@@ -259,6 +260,52 @@ class FlowRunner
 
                         continue 2;
 
+                    case 'hours':
+                        $nodeId = $this->next($flow, $node['id'], self::withinHours($data, (string) $ticket['tenant_id']) ? 'open' : 'closed');
+
+                        continue 2;
+
+                    case 'subflow':
+                        // Outro fluxo da empresa continua a conversa a partir do Início dele
+                        $target = ! empty($data['flow_id']) && $data['flow_id'] !== $flow['id'] ? $this->flow((string) $data['flow_id'], true) : null;
+                        $targetStart = $target && $target['tenant_id'] === $ticket['tenant_id'] ? collect($target['nodes'])->firstWhere('type', 'start') : null;
+                        if (! $targetStart) {
+                            break;
+                        }
+                        // Fluxo chamado por outro pode estar desligado (só roda quando chamado): a marca _sub deixa a conversa seguir nele
+                        DB::table('flow_sessions')->where('id', $session['id'])->update(['flow_id' => $target['id'], 'variables' => json_encode($vars + ['_sub' => 1]), 'updated_at' => now()]);
+                        DB::table('flows')->where('id', $target['id'])->increment('execution_count');
+                        $flow = $target;
+                        $nodeId = $this->next($flow, $targetStart['id']);
+
+                        continue 2;
+
+                    case 'ai':
+                        // Passa a conversa para um agente de IA (Chatbot › Agentes de IA); o robô do fluxo sai
+                        $agent = ! empty($data['ai_agent_id']) ? DB::table('ai_agents')->where('id', $data['ai_agent_id'])->where('tenant_id', $ticket['tenant_id'])->first() : null;
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        if ($agent) {
+                            $now = now()->utc()->format('Y-m-d H:i:s.u');
+                            $values = ['agent_id' => $agent->id, 'is_ai_active' => true, 'reason' => 'flow', 'updated_at' => $now];
+                            DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->exists()
+                                ? DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update($values)
+                                : DB::table('ticket_ai_sessions')->insert($values + ['id' => Schema::newId(), 'ticket_id' => $ticket['id'], 'tenant_id' => $ticket['tenant_id'], 'created_at' => $now]);
+                        }
+                        $this->finish($session, 'done');
+
+                        return true;
+
+                    case 'stop_bot':
+                        // A partir daqui nenhum robô (fluxo, menu ou IA) responde este contato; só pessoas
+                        $this->db->update('contacts', $contact['id'], ['bot_disabled' => true]);
+                        $contact['bot_disabled'] = true;
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        break;
+
                     case 'queue':
                         $queue = ! empty($data['queue_id']) ? DB::table('queues')->where('id', $data['queue_id'])->where('tenant_id', $ticket['tenant_id'])
                             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))->first() : null;
@@ -332,7 +379,7 @@ class FlowRunner
             }
             $session = (array) $row;
             $ticket = $this->db->find('tickets', (string) $row->ticket_id);
-            $flow = $this->flow((string) $row->flow_id);
+            $flow = $this->flow((string) $row->flow_id, ! empty($this->vars((array) $row)['_sub']));
             $contact = $ticket ? $this->db->find('contacts', (string) $ticket['contact_id']) : null;
             $channels = app(ChannelManager::class);
             $channel = $ticket ? $channels->channelFor($ticket) : null;
@@ -444,13 +491,29 @@ class FlowRunner
         $v = mb_strtolower(trim($value));
         $want = mb_strtolower(trim((string) ($data['value'] ?? '')));
 
+        $tags = array_map(fn ($t) => mb_strtolower(trim((string) $t)), is_array($contact['tags'] ?? null) ? $contact['tags'] : []);
+
         return match ($data['op'] ?? 'equals') {
+            'has_tag' => $want !== '' && in_array($want, $tags, true),
+            'not_has_tag' => ! in_array($want, $tags, true),
             'contains' => $want !== '' && str_contains($v, $want),
             'filled' => $v !== '',
             'empty' => $v === '',
             'not_equals' => $v !== $want,
             default => $v === $want,
         };
+    }
+
+    /** Bloco "Horário": dias marcados (0 = domingo) entre início e fim, no fuso da empresa; feriado conta como fechado. */
+    public static function withinHours(array $data, string $tenantId, ?CarbonImmutable $now = null): bool
+    {
+        $days = array_map('intval', is_array($data['days'] ?? null) ? $data['days'] : [1, 2, 3, 4, 5]);
+        $bh = ['enabled' => true];
+        foreach (['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as $i => $day) {
+            $bh[$day] = ['enabled' => in_array($i, $days, true), 'start' => (string) ($data['start'] ?? '08:00'), 'end' => (string) ($data['end'] ?? '18:00')];
+        }
+
+        return BusinessHours::isOpen(['business_hours' => $bh], $now) && ! BusinessHours::isHoliday($tenantId, $now);
     }
 
     /** Variáveis: {name}, {first_name}, {email}, {phone}, {greeting}, {protocol}, campos personalizados e as do fluxo. */
@@ -497,9 +560,9 @@ class FlowRunner
         return null;
     }
 
-    private function flow(string $id): ?array
+    private function flow(string $id, bool $evenInactive = false): ?array
     {
-        $row = DB::table('flows')->where('id', $id)->where('is_active', true)->first();
+        $row = DB::table('flows')->where('id', $id)->when(! $evenInactive, fn ($q) => $q->where('is_active', true))->first();
 
         return $row ? $this->decode((array) $row) : null;
     }

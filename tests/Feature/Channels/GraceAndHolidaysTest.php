@@ -97,4 +97,18 @@ class GraceAndHolidaysTest extends TestCase
         $this->inbound('wamid.2', 'Voltei');
         $this->assertNull($this->tickets()[0]->paused_at);
     }
+
+    public function test_robo_desligado_para_o_contato_nao_responde(): void
+    {
+        Store::system()->update('channels', $this->channel['id'], ['chatbot_config' => ['greeting_message' => 'Oi! Sou o robô.']]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+        $this->inbound('wamid.1');
+        $this->assertSame(1, DB::table('messages')->where('is_from_contact', false)->count());
+
+        DB::table('contacts')->update(['bot_disabled' => true]);
+        DB::table('tickets')->update(['status' => 'closed', 'closed_at' => now()->subDay()]);
+        $this->inbound('wamid.2');
+        $this->assertCount(2, $this->tickets());
+        $this->assertSame(1, DB::table('messages')->where('is_from_contact', false)->count());
+    }
 }

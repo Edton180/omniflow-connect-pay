@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.64.0] - 2026-12-21
+
+### Adicionado
+- **Fluxos do robô, roteamento:** blocos novos no editor.
+  - **Horário:** dias da semana e faixa de horas, com saídas "Dentro do horário" e "Fora do horário". Usa o fuso da empresa e os feriados cadastrados contam como fora do horário.
+  - **Ir para outro fluxo:** a conversa continua no Início de outro fluxo da empresa (sub-fluxo). O fluxo chamado pode ficar desligado e só rodar quando chamado.
+  - **Transferir para IA:** passa a conversa para um agente de IA (Chatbot › Agentes de IA), com mensagem opcional.
+  - **Desligar robô:** nenhum robô (fluxo, menu do canal ou IA) responde mais o contato; a conversa vai direto para a equipe. No painel do contato, em Atendimentos, a linha "Robô" liga de novo (coluna `contacts.bot_disabled`).
+  - **Condição por etiqueta:** "contato tem a etiqueta" e "contato não tem a etiqueta", para separar públicos (ex.: clientes VIP).
+
 ## [12.63.0] - 2026-12-21
 
 ### Adicionado
