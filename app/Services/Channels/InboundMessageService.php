@@ -67,6 +67,10 @@ class InboundMessageService
             $open = ['tenant_id' => $channel['tenant_id'], 'contact_id' => $contact['id'], 'status' => self::OPEN_STATUSES];
             $ticket = $db->first('tickets', $open + ['channel_id' => $channel['id']], ['created_at' => 'desc'])
                 ?? $db->first('tickets', $open + ['channel_id' => null], ['created_at' => 'desc']);
+            // Carência pós-atendimento: cliente voltou logo depois do encerramento, reabre com quem atendeu
+            if (! $ticket && ! $in->fromMe) {
+                $ticket = $this->reopenInGrace($db, $channel, $contact);
+            }
 
             $isNew = false;
             if ($ticket) {
@@ -144,7 +148,7 @@ class InboundMessageService
             if (self::autoRepliesOff($channel)) {
                 return;
             }
-            if (! BusinessHours::isOpen($channel)) {
+            if (! BusinessHours::isOpen($channel) || BusinessHours::isHoliday($channel['tenant_id'] ?? null)) {
                 $reply(BusinessHours::offlineMessage($channel));
 
                 return;
@@ -171,6 +175,24 @@ class InboundMessageService
         } catch (Throwable $e) {
             Log::warning('Resposta automática falhou', ['ticket_id' => $ticket['id'], 'error' => $e->getMessage()]);
         }
+    }
+
+    /** Reabre o último atendimento encerrado há menos que a carência da empresa (não vale para chat do site e grupos). */
+    private function reopenInGrace(Store $db, array $channel, array $contact): ?array
+    {
+        $grace = (int) DB::table('tenants')->where('id', $channel['tenant_id'])->value('reopen_grace_minutes');
+        $isGroup = str_contains((string) ($contact['phone'] ?? ''), '@g.us') || ! empty($contact['metadata']['is_group']);
+        if ($grace <= 0 || ($channel['type'] ?? '') === 'webchat' || $isGroup) {
+            return null;
+        }
+        $last = DB::table('tickets')
+            ->where('tenant_id', $channel['tenant_id'])->where('contact_id', $contact['id'])->where('channel_id', $channel['id'])
+            ->where('status', 'closed')
+            ->where('closed_at', '>=', now()->utc()->subMinutes($grace)->format('Y-m-d H:i:s.u'))
+            ->orderByDesc('closed_at')
+            ->value('id');
+
+        return $last ? $db->update('tickets', $last, ['status' => 'open', 'closed_at' => null, 'close_reason' => null]) : null;
     }
 
     public static function autoRepliesOff(array $channel): bool

@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.60.0] - 2026-12-21
+
+### Adicionado
+- **Carência pós-atendimento** (Configurações da empresa › Configurações de Atendimento): se o cliente voltar a escrever até X minutos depois do encerramento, o mesmo atendimento reabre com quem atendeu, sem passar de novo pelo robô e pela fila. Não vale para o chat do site nem para grupos. Vazio = desligada.
+- **Horário da fila** (Filas › ícone de calendário): cada fila tem o seu horário (mesmo formato do horário do canal). Quem for direcionado pelo menu para uma fila fechada fica sabendo que o setor está fora do horário e que a resposta vem quando abrir.
+- **Feriados** (Configurações da empresa): datas avulsas ou que repetem todo ano. No feriado, o atendimento automático responde com a mensagem de fora do horário de cada canal.
+- Migração 000067: `tenants.reopen_grace_minutes`, `queues.business_hours` e tabela `holidays`.
+
 ## [12.59.0] - 2026-12-21
 
 ### Adicionado

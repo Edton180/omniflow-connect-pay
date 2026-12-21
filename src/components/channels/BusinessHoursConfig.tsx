@@ -27,7 +27,8 @@ const DAYS_OF_WEEK = [
   { key: "sunday", label: "Domingo" },
 ];
 
-export function BusinessHoursConfig({ channelId }: { channelId: string }) {
+/** Horário do canal (padrão) ou da fila (table="queues"): mesmo formato, guardado em business_hours. */
+export function BusinessHoursConfig({ channelId, table = "channels" }: { channelId: string; table?: "channels" | "queues" }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   // Antes não havia esta chave: os dias eram salvos, mas o servidor só aplica o horário com
@@ -47,12 +48,12 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
 
   useEffect(() => {
     loadBusinessHours();
-  }, [channelId]);
+  }, [channelId, table]);
 
   const loadBusinessHours = async () => {
     try {
       const { data, error } = await db
-        .from("channels")
+        .from(table)
         .select("business_hours")
         .eq("id", channelId)
         .single();
@@ -72,13 +73,13 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
     setLoading(true);
     try {
       const { data, error } = await db
-        .from("channels")
+        .from(table)
         .update({ business_hours: { ...hours, enabled: active } })
         .eq("id", channelId)
         .select("id");
 
       if (error) throw error;
-      if (!data?.length) throw new Error("o canal não foi alterado (sem permissão para editar este canal)");
+      if (!data?.length) throw new Error(table === "queues" ? "a fila não foi alterada (sem permissão)" : "o canal não foi alterado (sem permissão para editar este canal)");
       toast({ title: "Horários salvos com sucesso!" });
     } catch (error: any) {
       toast({
@@ -120,7 +121,7 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
           <div>
             <CardTitle>Horário de Atendimento</CardTitle>
             <CardDescription>
-              Configure os horários em que o canal estará disponível para atendimento
+              {table === "queues" ? "Horários em que esta fila (setor) atende" : "Configure os horários em que o canal estará disponível para atendimento"}
             </CardDescription>
           </div>
         </div>
@@ -131,8 +132,9 @@ export function BusinessHoursConfig({ channelId }: { channelId: string }) {
           <div className="space-y-1">
             <Label htmlFor="business-hours-active" className="cursor-pointer">Usar horário de atendimento</Label>
             <p className="text-xs text-muted-foreground">
-              Ligado, quem escrever fora destes horários recebe a mensagem de fora do horário (aba Comportamento).
-              Desligado, o canal atende a qualquer hora.
+              {table === "queues"
+                ? "Ligado, quem for direcionado para esta fila fora destes horários fica sabendo que o setor está fechado e que a resposta vem quando abrir."
+                : "Ligado, quem escrever fora destes horários recebe a mensagem de fora do horário (aba Comportamento). Desligado, o canal atende a qualquer hora."}
             </p>
           </div>
         </div>

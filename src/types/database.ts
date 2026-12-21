@@ -3034,6 +3034,7 @@ export type Database = {
           distribution_mode: string
           max_tickets_per_agent: number | null
           overflow_minutes: number | null
+          business_hours: Json | null
           sla_minutes: number | null
           tenant_id: string
           updated_at: string | null
@@ -3049,6 +3050,7 @@ export type Database = {
           distribution_mode?: string
           max_tickets_per_agent?: number | null
           overflow_minutes?: number | null
+          business_hours?: Json | null
           sla_minutes?: number | null
           tenant_id: string
           updated_at?: string | null
@@ -3064,6 +3066,7 @@ export type Database = {
           distribution_mode?: string
           max_tickets_per_agent?: number | null
           overflow_minutes?: number | null
+          business_hours?: Json | null
           sla_minutes?: number | null
           tenant_id?: string
           updated_at?: string | null
@@ -3836,6 +3839,7 @@ export type Database = {
           force_agent_signature: boolean | null
           ticket_visibility: string
           require_close_reason: boolean
+          reopen_grace_minutes: number | null
           id: string
           is_active: boolean | null
           login_bg_color: string | null
@@ -3869,6 +3873,7 @@ export type Database = {
           force_agent_signature?: boolean | null
           ticket_visibility?: string
           require_close_reason?: boolean
+          reopen_grace_minutes?: number | null
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null
@@ -3902,6 +3907,7 @@ export type Database = {
           force_agent_signature?: boolean | null
           ticket_visibility?: string
           require_close_reason?: boolean
+          reopen_grace_minutes?: number | null
           id?: string
           is_active?: boolean | null
           login_bg_color?: string | null

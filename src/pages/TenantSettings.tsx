@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
 import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
+import { HolidaysEditor } from '@/components/settings/HolidaysEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -49,6 +50,7 @@ export default function TenantSettings() {
     force_agent_signature: false,
     ticket_visibility: 'all',
     require_close_reason: false,
+    reopen_grace_minutes: null as number | null,
   });
 
   useEffect(() => {
@@ -100,6 +102,7 @@ export default function TenantSettings() {
         force_agent_signature: data.force_agent_signature ?? false,
         ticket_visibility: data.ticket_visibility || 'all',
         require_close_reason: data.require_close_reason ?? false,
+        reopen_grace_minutes: data.reopen_grace_minutes ?? null,
       });
     } catch (error: any) {
       toast.error('Erro ao carregar dados da empresa: ' + error.message);
@@ -127,6 +130,7 @@ export default function TenantSettings() {
           force_agent_signature: formData.force_agent_signature,
           ticket_visibility: formData.ticket_visibility,
           require_close_reason: formData.require_close_reason,
+          reopen_grace_minutes: formData.reopen_grace_minutes,
         })
         .eq('id', tenant.id);
 
@@ -340,6 +344,18 @@ export default function TenantSettings() {
                       </div>
 
                       <CloseReasonsEditor tenantId={tenant?.id} />
+
+                      <div className="space-y-2">
+                        <Label htmlFor="reopen_grace_minutes" className="text-base">Carência pós-atendimento (minutos)</Label>
+                        <Input id="reopen_grace_minutes" type="number" min="1" className="max-w-[12rem]" placeholder="Desligada"
+                          value={formData.reopen_grace_minutes ?? ""}
+                          onChange={(e) => setFormData({ ...formData, reopen_grace_minutes: e.target.value ? parseInt(e.target.value) : null })} />
+                        <p className="text-sm text-muted-foreground">
+                          Se o cliente voltar a escrever até esse tempo depois do encerramento, o mesmo atendimento reabre com quem atendeu, sem passar de novo pelo robô e pela fila. Não vale para o chat do site nem para grupos.
+                        </p>
+                      </div>
+
+                      <HolidaysEditor tenantId={tenant?.id} />
                     </div>
                   </div>
 

@@ -8,7 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { TenantSelector } from "@/components/common/TenantSelector";
-import { Loader2, Search, Plus, Pencil, Trash2, Clock, Users } from "lucide-react";
+import { Loader2, Search, Plus, Pencil, Trash2, Clock, Users, CalendarClock } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BusinessHoursConfig } from "@/components/channels/BusinessHoursConfig";
 import { QueueDialog } from "./QueueDialog";
 import {
   AlertDialog,
@@ -31,6 +33,7 @@ export const QueueList = () => {
   const [selectedQueue, setSelectedQueue] = useState<any>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [queueToDelete, setQueueToDelete] = useState<any>(null);
+  const [hoursQueue, setHoursQueue] = useState<any>(null);
 
   const fetchQueues = async () => {
     if (!tenantId) {
@@ -216,6 +219,9 @@ export const QueueList = () => {
                     </div>
                   </div>
                   <div className="flex gap-1">
+                    <Button size="icon" variant="ghost" title="Horário da fila" aria-label="Horário da fila" onClick={(e) => { e.stopPropagation(); setHoursQueue(queue); }}>
+                      <CalendarClock className="h-4 w-4" />
+                    </Button>
                     <Button size="icon" variant="ghost" onClick={(e) => handleEdit(queue, e)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -252,6 +258,15 @@ export const QueueList = () => {
         tenantId={tenantId}
         onSuccess={fetchQueues}
       />
+
+      <Dialog open={!!hoursQueue} onOpenChange={(o) => !o && setHoursQueue(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Horário da fila {hoursQueue?.name}</DialogTitle>
+          </DialogHeader>
+          {hoursQueue && <BusinessHoursConfig table="queues" channelId={hoursQueue.id} />}
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
