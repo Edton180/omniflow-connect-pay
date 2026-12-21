@@ -56,6 +56,13 @@ class ContactPrivacyTest extends TestCase
         DB::table('tickets')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'contact_id' => $this->contact, 'channel' => 'webchat', 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
         $this->assertSame('•••••••••4321', $this->read($agent, 'tickets', 'id, contact:contacts(phone)')['contact']['phone']);
 
+        // Apelido na consulta não escapa da máscara, nem a cópia no lead do CRM
+        $this->assertSame('•••••••••4321', $this->read($agent, 'contacts', 'id, raw:phone')['raw']);
+        $col = Schema::newId();
+        DB::table('crm_columns')->insert(['id' => $col, 'tenant_id' => $this->tenant, 'name' => 'Novo', 'position' => 0]);
+        DB::table('crm_leads')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'column_id' => $col, 'contact_id' => $this->contact, 'name' => 'Cliente', 'phone' => '5511987654321', 'email' => 'cliente@exemplo.com', 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertSame(['phone' => '•••••••••4321', 'email' => 'c•••@exemplo.com'], $this->read($agent, 'crm_leads', 'phone, email'));
+
         // A máscara não sobrescreve o valor real
         $this->actingAs($agent)->postJson('/api/data', [
             'table' => 'contacts', 'op' => 'update', 'values' => ['name' => 'Cliente Novo', 'phone' => '•••••••••4321'],

@@ -136,7 +136,7 @@ class RestQuery
                 }
                 $item[$c['alias']] = Schema::castOut($table, $name, $row[$name] ?? null);
             }
-            $out[] = $table === 'contacts' ? $this->maskContact($row, $item) : $item;
+            $out[] = in_array($table, ['contacts', 'crm_leads'], true) ? $this->maskContact($row, $item, $parsed) : $item;
         }
 
         foreach ($parsed['embeds'] as $e) {
@@ -166,18 +166,34 @@ class RestQuery
         return $out;
     }
 
-    /** LGPD: telefone e e-mail mascarados para atendentes quando a empresa pede (Access::maskedContactTenants). */
-    private function maskContact(array $row, array $item): array
+    /**
+     * LGPD: telefone e e-mail mascarados para atendentes quando a empresa pede (Access::maskedContactTenants).
+     * Vale para o contato e para a cópia no lead do CRM, e pela coluna de origem (um apelido não escapa).
+     */
+    private function maskContact(array $row, array $item, array $parsed): array
     {
         $this->maskedTenants ??= Access::maskedContactTenants($this->viewer);
         if (! in_array((string) ($row['tenant_id'] ?? ''), $this->maskedTenants, true)) {
             return $item;
         }
-        if (array_key_exists('phone', $item)) {
-            $item['phone'] = Access::maskPhone($item['phone']);
+        $keys = ['phone' => [], 'email' => []];
+        if ($parsed['star'] || (! $parsed['columns'] && ! $parsed['embeds'])) {
+            $keys = ['phone' => ['phone'], 'email' => ['email']];
         }
-        if (array_key_exists('email', $item)) {
-            $item['email'] = Access::maskEmail($item['email']);
+        foreach ($parsed['columns'] as $c) {
+            if (isset($keys[$c['name']])) {
+                $keys[$c['name']][] = $c['alias'];
+            }
+        }
+        foreach ($keys['phone'] as $k) {
+            if (array_key_exists($k, $item)) {
+                $item[$k] = Access::maskPhone($item[$k]);
+            }
+        }
+        foreach ($keys['email'] as $k) {
+            if (array_key_exists($k, $item)) {
+                $item[$k] = Access::maskEmail($item[$k]);
+            }
         }
 
         return $item;

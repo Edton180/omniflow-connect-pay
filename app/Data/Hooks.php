@@ -128,6 +128,7 @@ class Hooks
 
         switch ($table) {
             case 'contacts':
+            case 'crm_leads':
                 // Quem vê os dados mascarados não pode gravar a máscara por cima do valor real
                 if (in_array((string) ($old['tenant_id'] ?? ''), Access::maskedContactTenants($viewer), true)) {
                     unset($changes['phone'], $changes['email']);

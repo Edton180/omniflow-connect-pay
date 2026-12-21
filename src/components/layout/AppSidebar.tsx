@@ -367,7 +367,7 @@ export function AppSidebar() {
     queryFn: async () => {
       const { data } = await db.from("channels").select("status");
       const rows = (data || []) as { status: string | null }[];
-      return rows.length ? `${rows.filter((r) => r.status === "connected").length}/${rows.length}` : "";
+      return rows.length ? `${rows.filter((r) => r.status === "connected" || r.status === "active").length}/${rows.length}` : "";
     },
   });
   const counts = useMemo<Record<string, string>>(() => (channelCount ? { "/channels": channelCount } : {}), [channelCount]);
