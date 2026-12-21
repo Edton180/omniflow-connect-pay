@@ -6,6 +6,7 @@
 
 namespace App\Services\Channels;
 
+use App\Services\Flows\FlowRunner;
 use App\Data\Schema;
 use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
@@ -34,6 +35,7 @@ class InboundMessageService
     public function __construct(
         private readonly ChannelManager $channels,
         private readonly MenuRouter $menu,
+        private readonly FlowRunner $flows,
         private readonly EvaluationService $evaluations,
         private readonly AiAssistant $assistant,
         private readonly AiAgents $agents,
@@ -153,7 +155,9 @@ class InboundMessageService
 
                 return;
             }
-            $handled = $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
+            // Fluxo desenhado (Fluxos do robô) tem a vez; sem fluxo para a conversa, vale o menu do canal
+            $handled = $this->flows->handle($channel, $ticket, $contact, $in->text, $isNew, $reply)
+                ?? $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
             if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
                 $handled = $this->aiAgent($channel, $ticket, $contact, $in->text, $reply)
                     ?? $this->chatbot($channel, $ticket, $in->text, $reply);

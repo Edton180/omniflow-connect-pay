@@ -303,6 +303,7 @@ export const ptBR = {
     internalChat: 'Chat Interno',
     broadcast: 'Disparo em Massa',
     scheduledMessages: 'Mensagens agendadas',
+    flows: 'Fluxos do robô',
     whatsappCosts: 'Custos do WhatsApp',
     whatsappFlows: 'WhatsApp Flows',
     aiAgents: 'Agentes de IA',

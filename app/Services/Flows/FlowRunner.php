@@ -1,0 +1,432 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Flows;
+
+use App\Data\Store;
+use App\Services\Channels\MenuRouter;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Executa os fluxos desenhados em Fluxos do robô. O fluxo é um grafo (blocos e ligações) salvo em
+ * flows.nodes/edges; a posição de cada conversa fica em flow_sessions (bloco atual e variáveis).
+ *
+ * Blocos que esperam o cliente (pergunta e menu) param o fluxo até a próxima mensagem.
+ */
+class FlowRunner
+{
+    /** Blocos seguidos de uma vez, para um fluxo com laço não travar a conversa. */
+    private const MAX_STEPS = 40;
+
+    /** Opções inválidas no menu antes de seguir pela saída "Não entendeu" (ou chamar um atendente). */
+    private const MAX_INVALID = 3;
+
+    private Store $db;
+
+    public function __construct()
+    {
+        $this->db = Store::system();
+    }
+
+    /**
+     * @param  callable(string): void  $reply  envia um texto ao contato
+     * @return bool|null null quando nenhum fluxo cuida desta conversa (segue o menu antigo/IA)
+     */
+    public function handle(array $channel, array $ticket, array $contact, string $text, bool $isNew, callable $reply): ?bool
+    {
+        $session = DB::table('flow_sessions')->where('ticket_id', $ticket['id'])->where('status', 'waiting')->orderByDesc('created_at')->first();
+        if ($session) {
+            // Um atendente assumiu: o robô sai da conversa
+            if (! empty($ticket['assigned_to'])) {
+                DB::table('flow_sessions')->where('id', $session->id)->update(['status' => 'stopped', 'updated_at' => now()]);
+
+                return null;
+            }
+            $flow = $this->flow($session->flow_id);
+            if (! $flow) {
+                DB::table('flow_sessions')->where('id', $session->id)->update(['status' => 'stopped', 'updated_at' => now()]);
+
+                return null;
+            }
+
+            return $this->resume($flow, (array) $session, $channel, $ticket, $contact, $text, $reply);
+        }
+        if (! empty($ticket['assigned_to'])) {
+            return null;
+        }
+        $flow = $this->pick($channel, $contact, $text, $isNew);
+        if (! $flow) {
+            return null;
+        }
+        $start = collect($flow['nodes'])->firstWhere('type', 'start');
+        if (! $start) {
+            return null;
+        }
+        $id = \App\Data\Schema::newId();
+        DB::table('flow_sessions')->insert([
+            'id' => $id, 'tenant_id' => $ticket['tenant_id'], 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
+            'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode([]), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('flows')->where('id', $flow['id'])->increment('execution_count');
+        $session = (array) DB::table('flow_sessions')->where('id', $id)->first();
+
+        return $this->walk($flow, $session, $this->next($flow, $start['id']), $channel, $ticket, $contact, $reply);
+    }
+
+    /** Fluxo ativo que vale para esta conversa: palavra-chave primeiro, depois "todo atendimento novo". */
+    private function pick(array $channel, array $contact, string $text, bool $isNew): ?array
+    {
+        $rows = DB::table('flows')->where('tenant_id', $channel['tenant_id'])->where('is_active', true)
+            ->orderByDesc('priority')->orderBy('created_at')->get();
+        $word = MenuRouter::normalize($text);
+        $phone = preg_replace('/\D/', '', (string) ($contact['phone'] ?? ''));
+        $candidates = [];
+        foreach ($rows as $row) {
+            $flow = $this->decode((array) $row);
+            $channels = $flow['channel_ids'];
+            if ($channels && ! in_array($channel['id'], $channels, true)) {
+                continue;
+            }
+            $start = collect($flow['nodes'])->firstWhere('type', 'start');
+            // Número de teste: enquanto preenchido, o fluxo só roda para esse número
+            $test = preg_replace('/\D/', '', (string) ($start['data']['test_phone'] ?? ''));
+            if ($test !== '' && ! str_ends_with($phone, $test) && ! str_ends_with($test, $phone ?: '#')) {
+                continue;
+            }
+            if (($flow['trigger_type'] ?? 'new_ticket') === 'keyword') {
+                $keys = array_filter(array_map(fn ($k) => MenuRouter::normalize($k), explode(',', (string) ($flow['trigger_value'] ?? ''))));
+                if ($word !== '' && in_array($word, $keys, true)) {
+                    return $flow;
+                }
+            } elseif ($isNew) {
+                $candidates[] = $flow;
+            }
+        }
+
+        return $candidates[0] ?? null;
+    }
+
+    private function resume(array $flow, array $session, array $channel, array $ticket, array $contact, string $text, callable $reply): bool
+    {
+        $node = $this->node($flow, (string) $session['current_node']);
+        $vars = $this->vars($session);
+        if (! $node) {
+            $this->finish($session, 'done');
+
+            return false;
+        }
+        $data = $node['data'] ?? [];
+        DB::table('flow_sessions')->where('id', $session['id'])->update(['status' => 'running', 'updated_at' => now()]);
+
+        if ($node['type'] === 'question') {
+            $answer = trim($text);
+            $var = self::slug((string) ($data['variable'] ?? '')) ?: 'resposta';
+            $vars[$var] = $answer;
+            $this->saveVars($session, $vars);
+            $field = (string) ($data['save_to'] ?? '');
+            if ($answer !== '' && in_array($field, ['name', 'email'], true)) {
+                $this->db->update('contacts', $contact['id'], [$field => mb_substr($answer, 0, 190)]);
+                $contact[$field] = $answer;
+            }
+
+            return $this->walk($flow, $this->session($session['id']), $this->next($flow, $node['id']), $channel, $ticket, $contact, $reply);
+        }
+
+        if ($node['type'] === 'menu') {
+            $options = is_array($data['options'] ?? null) ? $data['options'] : [];
+            $choice = self::choose($options, $text);
+            if ($choice === null) {
+                $tries = (int) ($vars['_invalid'] ?? 0) + 1;
+                $vars['_invalid'] = $tries;
+                $this->saveVars($session, $vars);
+                if ($tries >= self::MAX_INVALID) {
+                    unset($vars['_invalid']);
+                    $this->saveVars($session, $vars);
+                    $target = $this->next($flow, $node['id'], 'invalid');
+                    if ($target) {
+                        return $this->walk($flow, $this->session($session['id']), $target, $channel, $ticket, $contact, $reply);
+                    }
+                    $reply('👨‍💼 Vou chamar um atendente para te ajudar.');
+                    $this->finish($session, 'done');
+
+                    return true;
+                }
+                $reply("❓ Não entendi. Responda com o número de uma opção.\n\n".$this->menuText($node, $contact, $vars, $ticket));
+                $this->wait($session, $node['id']);
+
+                return true;
+            }
+            unset($vars['_invalid']);
+            $var = self::slug((string) ($data['variable'] ?? ''));
+            if ($var !== '') {
+                $vars[$var] = (string) ($choice['label'] ?? '');
+            }
+            $this->saveVars($session, $vars);
+
+            return $this->walk($flow, $this->session($session['id']), $this->next($flow, $node['id'], (string) $choice['id']), $channel, $ticket, $contact, $reply);
+        }
+
+        return $this->walk($flow, $session, $this->next($flow, $node['id']), $channel, $ticket, $contact, $reply);
+    }
+
+    /** Segue os blocos a partir de $nodeId até um que espera o cliente ou até o fim. */
+    private function walk(array $flow, array $session, ?string $nodeId, array $channel, array $ticket, array $contact, callable $reply): bool
+    {
+        $steps = 0;
+        while ($nodeId !== null && $steps++ < self::MAX_STEPS) {
+            $node = $this->node($flow, $nodeId);
+            if (! $node) {
+                break;
+            }
+            $data = $node['data'] ?? [];
+            $vars = $this->vars($this->session($session['id']));
+            $say = fn (string $t) => $this->fill($t, $contact, $vars, $ticket);
+            DB::table('flow_sessions')->where('id', $session['id'])->update(['current_node' => $node['id'], 'steps' => DB::raw('steps + 1'), 'updated_at' => now()]);
+
+            try {
+                switch ($node['type']) {
+                    case 'message':
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        break;
+
+                    case 'media':
+                        $url = trim((string) ($data['url'] ?? ''));
+                        if ($url !== '') {
+                            $this->db->insert('messages', [
+                                'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
+                                'content' => $say(trim((string) ($data['caption'] ?? ''))) ?: '📎',
+                                'media_url' => $url,
+                                'media_type' => in_array($data['media_type'] ?? '', ['image', 'video', 'audio', 'document'], true) ? $data['media_type'] : 'document',
+                            ]);
+                        }
+                        break;
+
+                    case 'question':
+                        $reply($say(trim((string) ($data['text'] ?? '')) ?: 'Pode me responder, por favor?'));
+                        $this->wait($session, $node['id']);
+
+                        return true;
+
+                    case 'menu':
+                        $reply($this->menuText($node, $contact, $vars, $ticket));
+                        $this->wait($session, $node['id']);
+
+                        return true;
+
+                    case 'condition':
+                        $nodeId = $this->next($flow, $node['id'], self::test($data, $vars, $contact) ? 'yes' : 'no');
+
+                        continue 2;
+
+                    case 'queue':
+                        $queue = ! empty($data['queue_id']) ? DB::table('queues')->where('id', $data['queue_id'])->where('tenant_id', $ticket['tenant_id'])
+                            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))->first() : null;
+                        if (! $queue) {
+                            // Fila apagada ou desativada depois de salvar o fluxo: avisa em vez de deixar o ticket parado nela
+                            $reply('⚠️ Fila indisponível no momento.');
+                        } else {
+                            if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                                $reply($say(str_replace('{queue_name}', (string) $queue->name, $t)));
+                            }
+                            // Pelo Store: a distribuição automática da fila entra em ação (Hooks)
+                            $this->db->update('tickets', $ticket['id'], ['queue_id' => $queue->id]);
+                        }
+                        $this->finish($session, 'done');
+
+                        return true;
+
+                    case 'agent':
+                        $agent = ! empty($data['agent_id']) ? DB::table('profiles')->where('id', $data['agent_id'])->where('tenant_id', $ticket['tenant_id'])->first() : null;
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        if ($agent) {
+                            $this->db->update('tickets', $ticket['id'], ['assigned_to' => $agent->id, 'status' => 'in_progress']);
+                        }
+                        $this->finish($session, 'done');
+
+                        return true;
+
+                    case 'tag':
+                        $tags = array_values(array_filter(array_map('trim', is_array($data['tags'] ?? null) ? $data['tags'] : explode(',', (string) ($data['tags'] ?? '')))));
+                        if ($tags) {
+                            $fresh = $this->db->find('contacts', $contact['id']) ?? $contact;
+                            $current = is_array($fresh['tags'] ?? null) ? $fresh['tags'] : [];
+                            $contact['tags'] = array_values(array_unique(array_merge($current, $tags)));
+                            $this->db->update('contacts', $contact['id'], ['tags' => $contact['tags']]);
+                        }
+                        break;
+
+                    case 'end':
+                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        $this->db->update('tickets', $ticket['id'], ['status' => 'closed', 'closed_at' => now(), 'close_reason' => trim((string) ($data['reason'] ?? '')) ?: null]);
+                        $this->finish($session, 'done');
+
+                        return true;
+                }
+            } catch (Throwable $e) {
+                Log::warning('Bloco do fluxo falhou', ['flow_id' => $flow['id'], 'node' => $node['id'], 'error' => $e->getMessage()]);
+            }
+            $nodeId = $this->next($flow, $node['id']);
+        }
+        $this->finish($session, 'done');
+
+        return true;
+    }
+
+    private function menuText(array $node, array $contact, array $vars, array $ticket): string
+    {
+        $data = $node['data'] ?? [];
+        $lines = [];
+        foreach (array_values(is_array($data['options'] ?? null) ? $data['options'] : []) as $i => $opt) {
+            $lines[] = ($i + 1).'. '.trim((string) ($opt['label'] ?? ''));
+        }
+        $head = $this->fill(trim((string) ($data['text'] ?? '')), $contact, $vars, $ticket);
+
+        return trim($head."\n\n".implode("\n", $lines));
+    }
+
+    /** Opção escolhida pelo número ("2", "2️⃣") ou pelo texto ("Financeiro"). */
+    public static function choose(array $options, string $text): ?array
+    {
+        $options = array_values($options);
+        $t = MenuRouter::normalize($text);
+        if ($t === '') {
+            return null;
+        }
+        if (ctype_digit($t) && isset($options[(int) $t - 1])) {
+            return $options[(int) $t - 1];
+        }
+        foreach ($options as $opt) {
+            if (MenuRouter::normalize((string) ($opt['label'] ?? '')) === $t) {
+                return $opt;
+            }
+        }
+
+        return null;
+    }
+
+    /** Condição do bloco "Se": variável (ou campo do contato) comparada a um valor. */
+    public static function test(array $data, array $vars, array $contact): bool
+    {
+        $key = (string) ($data['variable'] ?? '');
+        $value = match ($key) {
+            'name', 'email', 'phone' => (string) ($contact[$key] ?? ''),
+            'tags' => implode(',', is_array($contact['tags'] ?? null) ? $contact['tags'] : []),
+            default => (string) ($vars[self::slug($key)] ?? ''),
+        };
+        // Só maiúsculas/minúsculas e espaços: "@" e números precisam valer na comparação
+        $v = mb_strtolower(trim($value));
+        $want = mb_strtolower(trim((string) ($data['value'] ?? '')));
+
+        return match ($data['op'] ?? 'equals') {
+            'contains' => $want !== '' && str_contains($v, $want),
+            'filled' => $v !== '',
+            'empty' => $v === '',
+            'not_equals' => $v !== $want,
+            default => $v === $want,
+        };
+    }
+
+    /** Variáveis: {name}, {first_name}, {email}, {phone}, {greeting}, {protocol}, campos personalizados e as do fluxo. */
+    public function fill(string $text, array $contact, array $vars, array $ticket): string
+    {
+        $name = trim((string) ($contact['name'] ?? ''));
+        $hour = CarbonImmutable::now()->setTimezone(config('app.business_timezone', 'America/Sao_Paulo'))->hour;
+        $map = [
+            '{name}' => $name, '{first_name}' => explode(' ', $name)[0] ?? '', '{email}' => (string) ($contact['email'] ?? ''),
+            '{phone}' => (string) ($contact['phone'] ?? ''), '{greeting}' => $hour < 12 ? 'Bom dia' : ($hour < 18 ? 'Boa tarde' : 'Boa noite'),
+            '{protocol}' => strtoupper(substr((string) ($ticket['id'] ?? ''), 0, 8)),
+        ];
+        foreach ((is_array($contact['custom_fields'] ?? null) ? $contact['custom_fields'] : []) as $k => $v) {
+            $map['{'.$k.'}'] = is_scalar($v) ? (string) $v : '';
+        }
+        foreach ($vars as $k => $v) {
+            if (! str_starts_with((string) $k, '_')) {
+                $map['{'.$k.'}'] = is_scalar($v) ? (string) $v : '';
+            }
+        }
+
+        return strtr($text, $map);
+    }
+
+    private function next(array $flow, string $from, ?string $handle = null): ?string
+    {
+        foreach ($flow['edges'] as $e) {
+            if (($e['source'] ?? null) === $from && ($handle === null || ($e['sourceHandle'] ?? null) === $handle)) {
+                return (string) $e['target'];
+            }
+        }
+
+        return null;
+    }
+
+    private function node(array $flow, string $id): ?array
+    {
+        foreach ($flow['nodes'] as $n) {
+            if (($n['id'] ?? null) === $id) {
+                return $n;
+            }
+        }
+
+        return null;
+    }
+
+    private function flow(string $id): ?array
+    {
+        $row = DB::table('flows')->where('id', $id)->where('is_active', true)->first();
+
+        return $row ? $this->decode((array) $row) : null;
+    }
+
+    private function decode(array $row): array
+    {
+        foreach (['nodes', 'edges', 'channel_ids'] as $k) {
+            $row[$k] = is_string($row[$k] ?? null) ? (json_decode($row[$k], true) ?: []) : ($row[$k] ?? []);
+        }
+
+        return $row;
+    }
+
+    private function session(string $id): array
+    {
+        return (array) DB::table('flow_sessions')->where('id', $id)->first();
+    }
+
+    private function vars(array $session): array
+    {
+        $v = $session['variables'] ?? null;
+
+        return is_string($v) ? (json_decode($v, true) ?: []) : (is_array($v) ? $v : []);
+    }
+
+    private function saveVars(array $session, array $vars): void
+    {
+        DB::table('flow_sessions')->where('id', $session['id'])->update(['variables' => json_encode($vars, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
+    }
+
+    private function wait(array $session, string $nodeId): void
+    {
+        DB::table('flow_sessions')->where('id', $session['id'])->update(['status' => 'waiting', 'current_node' => $nodeId, 'updated_at' => now()]);
+    }
+
+    private function finish(array $session, string $status): void
+    {
+        DB::table('flow_sessions')->where('id', $session['id'])->update(['status' => $status, 'updated_at' => now()]);
+    }
+
+    public static function slug(string $v): string
+    {
+        return trim((string) preg_replace('/[^a-z0-9_]+/', '_', MenuRouter::normalize($v)), '_');
+    }
+}

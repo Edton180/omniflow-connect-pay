@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.61.0] - 2026-12-21
+
+### Adicionado
+- **Fluxos do robô** (menu Atendimento › Fluxos do robô): editor visual em que a conversa é desenhada com blocos ligados por setas. Blocos: Início, Mensagem, Arquivo ou mídia, Pergunta (guarda a resposta numa variável e, se quiser, no nome ou e-mail do contato), Menu de opções (uma saída por opção e outra para quando o cliente não entende 3 vezes), Condição (se), Transferir para fila, Transferir para atendente, Etiquetar contato e Encerrar atendimento (com motivo).
+- No editor: Desfazer, Organizar (arruma os blocos em camadas), Importar e Exportar em JSON, avisos de blocos soltos ou incompletos, escolha das conexões e do gatilho (todo atendimento novo ou palavras-chave) e número de teste (enquanto preenchido, o fluxo só responde a esse número).
+- Lista de fluxos com situação, número de blocos e conversas, duplicar e apagar. "Trazer menu de uma conexão" transforma o menu atual de uma conexão em fluxo (rascunho).
+- Variáveis nas mensagens: `{name}`, `{first_name}`, `{greeting}` (bom dia/boa tarde/boa noite), `{protocol}`, `{email}`, `{phone}`, campos personalizados e as criadas no fluxo.
+- Servidor: `App\Services\Flows\FlowRunner` segue o desenho (tabelas `flows` e `flow_sessions`, que já existiam). Fluxo ativo da conexão tem a vez; sem fluxo, vale o menu da conexão como antes. Quando um atendente assume, o robô sai da conversa.
+
+### Segurança
+- Dependências de desenvolvimento atualizadas (`npm audit fix`: vite e semver).
+
 ## [12.60.0] - 2026-12-21
 
 ### Adicionado
