@@ -353,9 +353,9 @@ All colors MUST be HSL.
     --brand-accent: 25 95% 53%;
     --brand-font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     
-    --shadow-sm: 0 2px 8px hsl(262 83% 58% / 0.1);
-    --shadow-md: 0 8px 24px hsl(262 83% 58% / 0.15);
-    --shadow-lg: 0 16px 48px hsl(262 83% 58% / 0.2);
+    --shadow-sm: 0 1px 3px hsl(220 30% 20% / 0.06);
+    --shadow-md: 0 4px 16px hsl(220 30% 20% / 0.08);
+    --shadow-lg: 0 12px 40px hsl(220 30% 20% / 0.12);
     --shadow-glow: 0 0 40px hsl(262 83% 58% / 0.3);
 
     --sidebar-background: 0 0% 100%;
@@ -415,9 +415,9 @@ All colors MUST be HSL.
     --brand-accent: 25 95% 53%;
     --brand-font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     
-    --shadow-sm: 0 2px 8px hsl(262 83% 58% / 0.2);
-    --shadow-md: 0 8px 24px hsl(262 83% 58% / 0.3);
-    --shadow-lg: 0 16px 48px hsl(262 83% 58% / 0.4);
+    --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.3);
+    --shadow-md: 0 4px 16px hsl(0 0% 0% / 0.4);
+    --shadow-lg: 0 12px 40px hsl(0 0% 0% / 0.5);
     --shadow-glow: 0 0 40px hsl(262 83% 58% / 0.5);
 
     --sidebar-background: 240 8% 8%;

@@ -1,10 +1,10 @@
 import { 
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  LogOut, Zap, ChevronLeft, TrendingUp, Building2, Shield, ShieldCheck,
+  Zap, ChevronLeft, ChevronDown, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, UserCog, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,6 @@ try { savedNavScroll = Number(sessionStorage.getItem("sidebar-scroll") || 0); } 
 
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -163,16 +162,17 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
     <NavLink
       to={item.href}
       className={cn(
-        "relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150",
+        "relative flex items-center gap-3 px-3 py-2 rounded-lg transition-colors duration-150",
         isActive
-          ? "bg-primary-foreground/20 text-primary-foreground font-medium shadow-sm backdrop-blur-xs"
-          : "hover:bg-primary-foreground/10 text-primary-foreground/80 hover:text-primary-foreground"
+          ? "bg-primary/10 text-primary font-medium"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
       )}
+      data-active={isActive || undefined}
     >
       {isActive && (
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-primary-foreground rounded-r-full" />
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-primary rounded-r-full" />
       )}
-      <item.icon className="h-5 w-5 shrink-0" />
+      <item.icon className="h-[18px] w-[18px] shrink-0" />
       {!collapsed && (
         <span className="whitespace-nowrap overflow-hidden text-ellipsis flex-1 text-sm">
           {t(item.titleKey)}
@@ -198,13 +198,31 @@ function SimpleNavLink({ item, collapsed, isActive }: { item: NavItem; collapsed
   return content;
 }
 
-function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
-  if (collapsed) return <div className="my-2 mx-3 border-t border-primary-foreground/10" />;
+/** Grupo do menu: título que recolhe/abre os itens (o grupo da tela aberta fica sempre aberto). */
+function NavGroup({ label, items, collapsed, closed, onToggle, isActive }: {
+  label: string; items: NavItem[]; collapsed: boolean; closed: boolean;
+  onToggle: (label: string) => void; isActive: (href: string) => boolean;
+}) {
+  const hasActive = items.some((i) => isActive(i.href));
+  const open = collapsed || hasActive || !closed;
   return (
-    <div className="px-3 py-2 mt-3 first:mt-0">
-      <span className="text-[10px] font-bold text-primary-foreground/50 uppercase tracking-widest select-none">
-        {label}
-      </span>
+    <div>
+      {collapsed ? (
+        <div className="my-2 mx-3 border-t" />
+      ) : (
+        <button
+          type="button"
+          onClick={() => onToggle(label)}
+          aria-expanded={open}
+          className="mt-3 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/80 hover:text-foreground select-none"
+        >
+          {label}
+          <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
+        </button>
+      )}
+      {open && items.map((item) => (
+        <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isActive(item.href)} />
+      ))}
     </div>
   );
 }
@@ -220,11 +238,20 @@ export function AppSidebar() {
       return next;
     });
   }, []);
+  const [closedGroups, setClosedGroups] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sidebar_closed_groups') || '[]'); } catch { return []; }
+  });
+  const toggleGroup = useCallback((label: string) => {
+    setClosedGroups((prev) => {
+      const next = prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label];
+      try { localStorage.setItem('sidebar_closed_groups', JSON.stringify(next)); } catch { /* sem storage */ }
+      return next;
+    });
+  }, []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const { branding } = useBranding();
-  const { hasRole, isSuperAdmin, signOut } = useAuth();
+  const { hasRole, isSuperAdmin } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   const { hasFeature } = useFeatureAccess();
@@ -255,12 +282,6 @@ export function AppSidebar() {
     };
     return (nested[href] || []).some((p) => location.pathname.startsWith(p));
   }, [location.pathname]);
-
-  const handleSignOut = useCallback(async () => {
-    if (isSigningOut) return;
-    setIsSigningOut(true);
-    try { await signOut(); } catch (error) { console.error('Sign out error:', error); } finally { setIsSigningOut(false); }
-  }, [signOut, isSigningOut]);
 
   const sectionLabels: Record<string, string> = useMemo(() => ({
     atendimento: "Atendimento",
@@ -308,7 +329,7 @@ export function AppSidebar() {
     initialScrollDone.current = true;
     if (savedNavScroll > 0) return; // já existe uma posição salva: mantém onde o usuário deixou
     requestAnimationFrame(() => {
-      const active = navRef.current?.querySelector('a[class*="bg-primary-foreground/20"]');
+      const active = navRef.current?.querySelector('a[data-active]');
       if (active) active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     });
   }, []);
@@ -318,12 +339,12 @@ export function AppSidebar() {
       <aside
         style={{ width: collapsed ? 72 : 264 }}
         className={cn(
-          "flex flex-col h-full bg-linear-to-b from-primary to-primary-dark text-primary-foreground",
-          "backdrop-blur-xl border-r border-primary-foreground/10 transition-[width] duration-200"
+          "flex flex-col h-full bg-card text-foreground",
+          "border-r transition-[width] duration-200"
         )}
       >
         {/* Header */}
-        <div className="p-4 flex items-center justify-between border-b border-primary-foreground/10">
+        <div className="h-14 px-3 flex items-center justify-between border-b">
           {!collapsed && (
             <div className="flex items-center gap-3 min-w-0">
               {branding.logo_url ? (
@@ -334,23 +355,15 @@ export function AppSidebar() {
               <div className="min-w-0">
                 <span className="font-bold text-sm block truncate">{branding.name}</span>
                 {isSuperAdmin && (
-                  <span className="text-[9px] text-primary-foreground/50 uppercase tracking-wider">Super Admin</span>
+                  <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Super Admin</span>
                 )}
               </div>
             </div>
           )}
-          <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="hover:bg-primary-foreground/10 text-primary-foreground shrink-0">
+          <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="text-muted-foreground shrink-0">
             <ChevronLeft className={cn("h-4 w-4 transition-transform duration-200", collapsed && "rotate-180")} />
           </Button>
         </div>
-
-        {/* Profile quick link */}
-        {!collapsed && (
-          <NavLink to="/profile" className="mx-2 mt-2 flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-primary-foreground/10 transition-colors">
-            <UserCog className="h-4 w-4 text-primary-foreground/60" />
-            <span className="text-xs text-primary-foreground/70 truncate">Meu Perfil</span>
-          </NavLink>
-        )}
 
         {/* Navigation */}
         <nav
@@ -375,87 +388,44 @@ export function AppSidebar() {
             savedNavScroll = e.currentTarget.scrollTop;
             try { sessionStorage.setItem("sidebar-scroll", String(savedNavScroll)); } catch { /* sem storage */ }
           }}
-          className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
-          {/* Main nav items with section headers */}
-          {(() => {
-            let currentSection = "";
-            return filteredNavItems.map((item) => {
-              const showSection = item.section && item.section !== currentSection;
-              if (item.section) currentSection = item.section;
-              return (
-                <div key={item.href}>
-                  {showSection && <SectionLabel label={sectionLabels[item.section!] || item.section!} collapsed={collapsed} />}
-                  <SimpleNavLink item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
-                </div>
-              );
-            });
-          })()}
-
-          {/* Tenant Admin Sections */}
-          {filteredAdminSections.map((section) => (
-            <div key={section.label}>
-              <SectionLabel label={section.label} collapsed={collapsed} />
-              {section.items.map((item) => (
-                <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
-              ))}
-            </div>
+          className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
+          {/* Itens sem grupo (Painel) e depois os grupos recolhíveis */}
+          {filteredNavItems.filter((item) => !item.section).map((item) => (
+            <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
           ))}
-
-          {/* Super Admin Sections */}
-          {filteredSuperAdminSections.map((section) => (
-            <div key={section.label}>
-              <SectionLabel label={section.label} collapsed={collapsed} />
-              {section.items.map((item) => (
-                <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} />
-              ))}
-            </div>
+          {[
+            ...Object.keys(sectionLabels).map((key) => ({ label: sectionLabels[key], items: filteredNavItems.filter((item) => item.section === key) })),
+            ...filteredAdminSections,
+            ...filteredSuperAdminSections,
+          ].filter((g) => g.items.length > 0).map((g) => (
+            <NavGroup key={g.label} label={g.label} items={g.items} collapsed={collapsed}
+              closed={closedGroups.includes(g.label)} onToggle={toggleGroup} isActive={isNavItemActive} />
           ))}
         </nav>
 
-        {/* Footer */}
-        <div className="p-2 border-t border-primary-foreground/10 space-y-1">
+        {/* Rodapé (tema, perfil e sair ficam na barra superior) */}
+        <div className="p-2 border-t space-y-1">
           {!collapsed && (
             <div className="px-2 py-1">
-              <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground" />
+              <LanguageSelector variant="ghost" size="sm" className="w-full justify-start text-muted-foreground" />
             </div>
           )}
-          <div className={cn("flex items-center gap-2", collapsed ? "justify-center" : "px-2")}>
-            <ThemeToggle />
-            {!collapsed && <span className="text-sm text-primary-foreground/80">{t('navigation.theme')}</span>}
-          </div>
-          
           {collapsed ? (
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-center px-2 hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
+                <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-center px-2 text-muted-foreground">
                   <Keyboard className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">{t('navigation.shortcuts')}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-start hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
+            <Button variant="ghost" onClick={() => setShowShortcutsHelp(true)} className="w-full justify-start text-muted-foreground">
               <Keyboard className="h-5 w-5 shrink-0" />
               <span className="ml-3">{t('navigation.shortcuts')}</span>
             </Button>
           )}
-          
-          {collapsed ? (
-            <Tooltip delayDuration={0}>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-center px-2 hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
-                  <LogOut className="h-5 w-5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{t('navigation.logout')}</TooltipContent>
-            </Tooltip>
-          ) : (
-            <Button variant="ghost" onClick={handleSignOut} disabled={isSigningOut} className="w-full justify-start hover:bg-primary-foreground/10 text-primary-foreground hover:text-primary-foreground">
-              <LogOut className="h-5 w-5 shrink-0" />
-              <span className="ml-3">{isSigningOut ? "Saindo..." : t('navigation.logout')}</span>
-            </Button>
-          )}
-          {!collapsed && <AuthorCredit className="px-2 pt-1 text-primary-foreground/60 [&_a]:text-primary-foreground/80" />}
+          {!collapsed && <AuthorCredit className="px-2 pt-1 text-muted-foreground" />}
         </div>
 
         <KeyboardShortcutsHelp open={showShortcutsHelp} onOpenChange={setShowShortcutsHelp} />
@@ -487,7 +457,7 @@ export function AppSidebar() {
           <div className="relative h-full">
             <Button
               variant="ghost" size="icon" onClick={() => setMobileOpen(false)}
-              className="absolute top-4 right-4 z-10 text-primary-foreground hover:bg-primary-foreground/10"
+              className="absolute top-2 right-2 z-10 text-muted-foreground"
             >
               <X className="h-5 w-5" />
             </Button>
