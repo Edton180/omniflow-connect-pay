@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
 import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
 import { HolidaysEditor } from '@/components/settings/HolidaysEditor';
+import { AccessProfilesEditor } from '@/components/settings/AccessProfilesEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -50,6 +51,7 @@ export default function TenantSettings() {
     force_agent_signature: false,
     ticket_visibility: 'all',
     require_close_reason: false,
+    hide_contact_data: false,
     reopen_grace_minutes: null as number | null,
   });
 
@@ -102,6 +104,7 @@ export default function TenantSettings() {
         force_agent_signature: data.force_agent_signature ?? false,
         ticket_visibility: data.ticket_visibility || 'all',
         require_close_reason: data.require_close_reason ?? false,
+        hide_contact_data: data.hide_contact_data ?? false,
         reopen_grace_minutes: data.reopen_grace_minutes ?? null,
       });
     } catch (error: any) {
@@ -130,6 +133,7 @@ export default function TenantSettings() {
           force_agent_signature: formData.force_agent_signature,
           ticket_visibility: formData.ticket_visibility,
           require_close_reason: formData.require_close_reason,
+          hide_contact_data: formData.hide_contact_data,
           reopen_grace_minutes: formData.reopen_grace_minutes,
         })
         .eq('id', tenant.id);
@@ -345,6 +349,15 @@ export default function TenantSettings() {
 
                       <CloseReasonsEditor tenantId={tenant?.id} />
 
+                      <div className="flex items-center justify-between space-x-2">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="hide_contact_data" className="text-base">Esconder telefone e e-mail dos atendentes (LGPD)</Label>
+                          <p className="text-sm text-muted-foreground">Atendentes veem só os 4 últimos números e a primeira letra do e-mail, e não conseguem trocá-los. Administradores continuam vendo tudo. Conferido no servidor.</p>
+                        </div>
+                        <Switch id="hide_contact_data" checked={formData.hide_contact_data}
+                          onCheckedChange={(checked) => setFormData({ ...formData, hide_contact_data: checked })} />
+                      </div>
+
                       <div className="space-y-2">
                         <Label htmlFor="reopen_grace_minutes" className="text-base">Carência pós-atendimento (minutos)</Label>
                         <Input id="reopen_grace_minutes" type="number" min="1" className="max-w-[12rem]" placeholder="Desligada"
@@ -379,7 +392,12 @@ export default function TenantSettings() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="users">
+          <TabsContent value="users" className="space-y-6">
+            <Card>
+              <CardContent className="pt-6">
+                <AccessProfilesEditor tenantId={tenant?.id} />
+              </CardContent>
+            </Card>
             <UserManagement />
           </TabsContent>
 

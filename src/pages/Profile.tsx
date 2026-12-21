@@ -16,6 +16,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [phone, setPhone] = useState(profile?.phone || '');
+  const [birthDate, setBirthDate] = useState<string>((profile as { birth_date?: string | null } | null)?.birth_date?.slice(0, 10) || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || '');
   const [email, setEmail] = useState(user?.email || '');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -34,6 +35,7 @@ export default function Profile() {
         .update({
           full_name: fullName,
           phone: phone || null,
+          birth_date: birthDate || null,
           avatar_url: avatarUrl || null,
         })
         .eq('id', user.id);
@@ -179,6 +181,11 @@ export default function Profile() {
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="(00) 00000-0000"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="birth_date">Aniversário</Label>
+                <Input id="birth_date" type="date" className="max-w-[12rem]" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                <p className="text-xs text-muted-foreground">A equipe recebe um aviso no sino no dia.</p>
               </div>
               <Button onClick={handleUpdateProfile} disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

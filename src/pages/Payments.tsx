@@ -18,7 +18,7 @@ export default function Payments() {
       <div className="p-4 md:p-8">
         <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold mb-1">Pagamentos</h1>
+            <h1 className="text-2xl md:text-2xl font-bold mb-1">Pagamentos</h1>
             <p className="text-muted-foreground text-sm">Gerencie gateways, planos e cobranças via WhatsApp</p>
           </div>
           <div className="flex gap-2">

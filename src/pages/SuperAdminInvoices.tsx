@@ -169,11 +169,9 @@ export default function SuperAdminInvoices() {
       <div className="p-8 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow">
-              <FileText className="w-6 h-6" />
-            </div>
+            <FileText className="h-6 w-6 text-primary" />
             <div>
-              <h1 className="text-2xl font-bold">Faturas - Super Admin</h1>
+              <h1 className="text-2xl font-bold">Faturas</h1>
               <p className="text-sm text-muted-foreground">{filteredInvoices.length} faturas encontradas</p>
             </div>
           </div>

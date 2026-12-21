@@ -251,7 +251,7 @@ export default function AdvancedAnalytics() {
       <div className="space-y-6 p-4 md:p-6">
         <div className="page-head flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold">Relatórios</h1>
+            <h1 className="text-2xl font-bold">Relatórios</h1>
             <p className="text-muted-foreground">Métricas detalhadas de atendimento</p>
           </div>
           <Select value={dateRange} onValueChange={setDateRange}>

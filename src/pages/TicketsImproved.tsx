@@ -44,6 +44,14 @@ import { NewTicketDialog } from "@/components/tickets/NewTicketDialog";
 
 const BOARD_MODE_KEY = "omniflow:atendimentos:quadro";
 
+/** Grupo (WhatsApp @g.us ou marcado no contato), robô (aberto, sem fila e sem atendente) ou individual. */
+function ticketKind(t: any): "single" | "group" | "bot" {
+  const phone = String(t.contact?.phone || "");
+  if (phone.includes("@g.us") || t.contact?.metadata?.is_group) return "group";
+  if (t.status !== "closed" && !t.assigned_to && !t.queue_id) return "bot";
+  return "single";
+}
+
 const CLOSE_REASONS = ["Resolvido", "Venda feita", "Dúvida respondida", "Sem resposta do cliente", "Encaminhado a outro setor", "Spam ou engano"];
 
 export default function TicketsImproved() {
@@ -62,6 +70,8 @@ export default function TicketsImproved() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  // Tipo de conversa: individuais, grupos ou com o robô (ainda sem fila e sem atendente)
+  const [kindFilter, setKindFilter] = useState<"all" | "single" | "group" | "bot">("all");
   const [chatSearch, setChatSearch] = useState<string | null>(null); // null = busca fechada
   const [resolveOpen, setResolveOpen] = useState(false);
   // Motivos cadastrados pela empresa (Configurações › Atendimento); sem cadastro, os sugeridos
@@ -192,7 +202,7 @@ export default function TicketsImproved() {
 
   useEffect(() => {
     filterTickets();
-  }, [tickets, searchTerm, statusFilter, queueFilter, unreadOnly, marks.pinned, marks.seen]);
+  }, [tickets, searchTerm, statusFilter, queueFilter, unreadOnly, kindFilter, marks.pinned, marks.seen]);
 
   useEffect(() => { if (!loadingTickets) marks.seedIfEmpty(tickets); }, [tickets, loadingTickets, marks.seedIfEmpty]);
 
@@ -415,6 +425,10 @@ export default function TicketsImproved() {
 
     if (unreadOnly) {
       filtered = filtered.filter(t => isUnread(t, marks.seen));
+    }
+
+    if (kindFilter !== "all") {
+      filtered = filtered.filter(t => ticketKind(t) === kindFilter);
     }
 
     // Fixadas primeiro (a ordem de cada grupo continua a da mais recente)
@@ -972,6 +986,15 @@ export default function TicketsImproved() {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            <div className="flex items-center gap-1" role="group" aria-label="Tipo de conversa">
+              {([["all", "Todas"], ["single", "Individuais"], ["group", "Grupos"], ["bot", "Robô"]] as const).map(([k, label]) => (
+                <Button key={k} size="sm" variant={kindFilter === k ? "secondary" : "ghost"} className="h-7 px-2 text-xs" aria-pressed={kindFilter === k} onClick={() => setKindFilter(k)}>
+                  {label}
+                  {k !== "all" && (() => { const n = tickets.filter(t => t.status !== "closed" && ticketKind(t) === k).length; return n > 0 ? <span className="ml-1 font-semibold">{n}</span> : null; })()}
+                </Button>
+              ))}
+            </div>
 
             <div className="flex items-center gap-2">
               <Button size="sm" variant={unreadOnly ? "secondary" : "ghost"} className="h-7 px-2 text-xs" onClick={() => setUnreadOnly(!unreadOnly)} aria-pressed={unreadOnly}>

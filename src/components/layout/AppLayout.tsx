@@ -62,8 +62,8 @@ function AppShell({ children }: AppLayoutProps) {
             {blocked ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
                 <Lock className="h-10 w-10 text-muted-foreground" />
-                <h1 className="text-xl font-semibold">Este recurso não faz parte do seu plano</h1>
-                <p className="max-w-md text-sm text-muted-foreground">Fale com o suporte para ampliar o plano e liberar esta tela.</p>
+                <h1 className="text-xl font-semibold">Esta tela não está liberada para você</h1>
+                <p className="max-w-md text-sm text-muted-foreground">Ela não faz parte do plano da empresa ou do seu perfil de acesso. Fale com o administrador da empresa.</p>
                 <Button variant="outline" onClick={() => navigate("/dashboard")}>Voltar ao painel</Button>
               </div>
             ) : children}

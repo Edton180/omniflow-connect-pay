@@ -102,7 +102,7 @@ export default function WebhookConfig() {
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold">Webhooks de saída</h1>
+            <h1 className="text-2xl font-bold">Webhooks de saída</h1>
             <p className="text-muted-foreground">Avise outro sistema automaticamente quando algo acontecer no OmniFlow.</p>
           </div>
           <Button onClick={() => setForm({ ...empty, webhook_token: newToken() })}><Plus className="h-4 w-4 mr-2" />Novo webhook</Button>

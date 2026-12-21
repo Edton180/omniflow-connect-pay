@@ -169,7 +169,7 @@ export default function WebChatSetup() {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={voltar}><ArrowLeft className="h-5 w-5" /></Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow"><Globe className="w-6 h-6" /></div>
+            <Globe className="h-6 w-6 text-primary" />
             <div>
               <h1 className="text-xl font-bold">Web Chat</h1>
               <p className="text-xs text-foreground/60">Configure o chat para seu site</p>

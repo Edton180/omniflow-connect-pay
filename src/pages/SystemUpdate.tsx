@@ -136,7 +136,7 @@ export default function SystemUpdate() {
       <div className="container mx-auto p-6 space-y-6 max-w-4xl">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold">Atualização do sistema</h1>
+            <h1 className="text-2xl font-bold">Atualização do sistema</h1>
             <p className="text-muted-foreground">Sempre pelo último código do GitHub, sem esperar versão nova. Com backup, volta automática e sem derrubar os canais.</p>
           </div>
           <Button variant="outline" onClick={() => load("check")}><RefreshCw className="h-4 w-4 mr-2" />Procurar atualização</Button>

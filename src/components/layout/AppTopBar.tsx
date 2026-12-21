@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CheckSquare, LogOut, MessageSquare, Search, User } from "lucide-react";
+import { Bell, Cake, CheckSquare, Coffee, LogOut, MessageSquare, Plus, Search, User, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -19,6 +19,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/hooks/useAuth";
 import { useBranding } from "@/hooks/useBranding";
 import { db } from "@/lib/db";
+import { getPresenceStatus, setPresenceStatus, PRESENCE_EVENT, type PresenceStatus } from "@/hooks/usePresence";
 
 /** Abre a paleta de comandos (a mesma do Ctrl+K) de qualquer lugar. */
 export const OPEN_COMMAND_PALETTE = "omniflow:command-palette";
@@ -32,18 +33,24 @@ function initials(name: string) {
 
 function useAvisos() {
   const { user, effectiveTenantId } = useAuth();
-  const [counts, setCounts] = useState({ waiting: 0, lateTasks: 0 });
+  const [counts, setCounts] = useState({ waiting: 0, lateTasks: 0, birthdays: [] as string[] });
 
   const load = useCallback(async () => {
     if (!user?.id || !effectiveTenantId) return;
-    const [waiting, late] = await Promise.all([
+    const today = new Date();
+    const md = `-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const [waiting, late, team] = await Promise.all([
       db.from("tickets").select("*", { count: "exact", head: true })
         .eq("tenant_id", effectiveTenantId).eq("status", "pending"),
       db.from("tasks").select("*", { count: "exact", head: true })
         .eq("tenant_id", effectiveTenantId).eq("assigned_to", user.id).eq("status", "pending")
         .lt("due_at", new Date().toISOString()),
+      // Aniversário da equipe: compara mês e dia no navegador (poucas linhas por empresa)
+      db.from("profiles").select("full_name, birth_date").eq("tenant_id", effectiveTenantId).not("birth_date", "is", null),
     ]);
-    setCounts({ waiting: waiting.count ?? 0, lateTasks: late.count ?? 0 });
+    const birthdays = ((team.data || []) as { full_name: string | null; birth_date: string | null }[])
+      .filter((p) => String(p.birth_date || "").slice(4, 10) === md).map((p) => p.full_name || "Alguém da equipe");
+    setCounts({ waiting: waiting.count ?? 0, lateTasks: late.count ?? 0, birthdays });
   }, [user?.id, effectiveTenantId]);
 
   useEffect(() => {
@@ -59,9 +66,18 @@ export function AppTopBar() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
   const { branding } = useBranding();
-  const { waiting, lateTasks, reload } = useAvisos();
-  const total = waiting + lateTasks;
+  const { waiting, lateTasks, birthdays, reload } = useAvisos();
+  const total = waiting + lateTasks + birthdays.length;
   const name = profile?.full_name || user?.email || "";
+  // Abre a janela de novo atendimento da tela Atendimentos (a mesma do Painel e do Ctrl+K)
+  const novaConversa = () => navigate("/view-tickets?new=true");
+  const [presence, setPresence] = useState<PresenceStatus>(getPresenceStatus);
+  useEffect(() => {
+    const on = (e: Event) => setPresence((e as CustomEvent<PresenceStatus>).detail);
+    window.addEventListener(PRESENCE_EVENT, on);
+    return () => window.removeEventListener(PRESENCE_EVENT, on);
+  }, []);
+  const paused = presence === "paused";
 
   const sair = async () => {
     try { await signOut(); } finally { navigate("/auth"); }
@@ -83,6 +99,12 @@ export function AppTopBar() {
       </button>
 
       <div className="ml-auto flex items-center gap-1">
+        <Button size="sm" className="hidden gap-1 sm:inline-flex" onClick={novaConversa}>
+          <Plus className="h-4 w-4" />Nova conversa
+        </Button>
+        <Button size="icon" variant="ghost" className="sm:hidden" onClick={novaConversa} aria-label="Nova conversa">
+          <Plus className="h-5 w-5" />
+        </Button>
         <Popover onOpenChange={(open) => { if (open) reload().catch(() => undefined); }}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon" className="relative" aria-label={total ? `Avisos: ${total}` : "Avisos"}>
@@ -106,6 +128,12 @@ export function AppTopBar() {
               <span className="flex-1">Minhas tarefas atrasadas</span>
               <span className="font-semibold">{lateTasks}</span>
             </Link>
+            {birthdays.map((n) => (
+              <div key={n} className="flex items-center gap-3 rounded-md px-2 py-2 text-sm">
+                <Cake className="h-4 w-4 text-pink-500" />
+                <span className="flex-1">Hoje é aniversário de {n} 🎉</span>
+              </div>
+            ))}
           </PopoverContent>
         </Popover>
 
@@ -119,7 +147,7 @@ export function AppTopBar() {
                   {profile?.avatar_url && <AvatarImage src={profile.avatar_url} alt={name} />}
                   <AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
                 </Avatar>
-                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" title="Online" />
+                <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${paused ? "bg-amber-500" : "bg-emerald-500"}`} title={paused ? "Em pausa" : "Online"} />
               </span>
               <span className="hidden max-w-[10rem] truncate text-sm xl:block">{name}</span>
             </Button>
@@ -127,8 +155,14 @@ export function AppTopBar() {
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="truncate font-normal">
               <span className="block truncate font-medium">{name}</span>
-              <span className="text-xs text-emerald-600">● Online</span>
+              <span className={`text-xs ${paused ? "text-amber-600" : "text-emerald-600"}`}>● {paused ? "Em pausa" : "Online"}</span>
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {paused ? (
+              <DropdownMenuItem onSelect={() => setPresenceStatus("online")}><Zap className="mr-2 h-4 w-4 text-emerald-600" />Ficar online</DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => setPresenceStatus("paused")}><Coffee className="mr-2 h-4 w-4 text-amber-600" />Pausar (não receber novos)</DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => navigate("/profile")}><User className="mr-2 h-4 w-4" />Meu perfil</DropdownMenuItem>
             <DropdownMenuItem onSelect={sair}><LogOut className="mr-2 h-4 w-4" />Sair</DropdownMenuItem>

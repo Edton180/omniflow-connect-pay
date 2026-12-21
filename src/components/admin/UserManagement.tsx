@@ -10,7 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { db, ownFolder } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
-import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload } from "lucide-react";
+import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload, Search, MoreHorizontal } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +34,7 @@ interface UserWithProfile {
   tenant_id: string | null;
   tenant_name: string | null;
   avatar_url: string | null;
+  access_profile_id: string | null;
   roles: Array<{ role: string; tenant_id: string | null }>;
 }
 
@@ -38,6 +43,9 @@ export const UserManagement = () => {
   const { user: currentUser, isSuperAdmin } = useAuth();
   const [users, setUsers] = useState<UserWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [tenantFilter, setTenantFilter] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserWithProfile | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -56,10 +64,12 @@ export const UserManagement = () => {
     queue_role: "agent" as "agent" | "supervisor" | "admin",
     can_takeover_ai: false,
     avatar_url: "",
+    access_profile_id: "",
   });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [queues, setQueues] = useState<any[]>([]);
   const [channels, setChannels] = useState<any[]>([]);
+  const [accessProfiles, setAccessProfiles] = useState<{ id: string; name: string; tenant_id: string }[]>([]);
 
   const fetchTenants = async () => {
     try {
@@ -78,6 +88,11 @@ export const UserManagement = () => {
         variant: "destructive",
       });
     }
+  };
+
+  const fetchAccessProfiles = async () => {
+    const { data } = await db.from("access_profiles").select("id, name, tenant_id").order("name");
+    setAccessProfiles(data || []);
   };
 
   const fetchQueues = async () => {
@@ -160,7 +175,7 @@ export const UserManagement = () => {
           // Buscar avatar do perfil
           const { data: profileData } = await db
             .from("profiles")
-            .select("avatar_url")
+            .select("avatar_url, access_profile_id")
             .eq("id", userData.id)
             .single();
 
@@ -172,6 +187,7 @@ export const UserManagement = () => {
             tenant_id: userData.tenant_id,
             tenant_name: userData.tenant_name,
             avatar_url: profileData?.avatar_url || null,
+            access_profile_id: profileData?.access_profile_id || null,
             roles: rolesData || [],
           };
         })
@@ -195,9 +211,11 @@ export const UserManagement = () => {
     fetchTenants();
     fetchQueues();
     fetchChannels();
+    fetchAccessProfiles();
   }, []);
 
   const handleCreate = () => {
+    fetchAccessProfiles();
     setSelectedUser(null);
     setFormData({
       full_name: "",
@@ -211,11 +229,13 @@ export const UserManagement = () => {
       queue_role: "agent",
       can_takeover_ai: false,
       avatar_url: "",
+      access_profile_id: "",
     });
     setDialogOpen(true);
   };
 
   const handleEdit = async (user: UserWithProfile) => {
+    fetchAccessProfiles();
     setSelectedUser(user);
     
     // Filas do usuário: quem está na fila vem de queue_members (a mesma lista da tela Filas e da distribuição);
@@ -241,6 +261,7 @@ export const UserManagement = () => {
       queue_role: (firstQueue?.role as "agent" | "supervisor" | "admin") || "agent",
       can_takeover_ai: firstQueue?.can_takeover_ai || false,
       avatar_url: user.avatar_url || "",
+      access_profile_id: user.access_profile_id || "",
     });
     setDialogOpen(true);
   };
@@ -268,6 +289,7 @@ export const UserManagement = () => {
             phone: formData.phone || null,
             tenant_id: formData.tenant_id || null,
             avatar_url: formData.avatar_url || null,
+            access_profile_id: formData.access_profile_id || null,
           })
           .eq("id", selectedUser.id);
 
@@ -399,6 +421,9 @@ export const UserManagement = () => {
         }
 
         if (data?.user_id) await saveUserChannels(data.user_id, formData.tenant_id);
+        if (data?.user_id && formData.access_profile_id) {
+          await db.from("profiles").update({ access_profile_id: formData.access_profile_id }).eq("id", data.user_id);
+        }
 
         toast({
           title: "Usuário criado",
@@ -451,20 +476,17 @@ export const UserManagement = () => {
     }
   };
 
+  const ROLE_LABEL: Record<string, [string, StatusTone]> = {
+    super_admin: ["Admin do sistema", "danger"],
+    tenant_admin: ["Admin da empresa", "info"],
+    supervisor: ["Supervisor", "info"],
+    manager: ["Gerente", "info"],
+    agent: ["Atendente", "neutral"],
+    user: ["Usuário", "neutral"],
+  };
   const getRoleBadge = (role: string) => {
-    const variants: Record<string, 'default' | 'secondary' | 'destructive'> = {
-      super_admin: 'destructive',
-      tenant_admin: 'default',
-      manager: 'secondary',
-      agent: 'secondary',
-      user: 'secondary',
-    };
-
-    return (
-      <Badge variant={variants[role] || 'secondary'}>
-        {role.replace('_', ' ').toUpperCase()}
-      </Badge>
-    );
+    const [label, tone] = ROLE_LABEL[role] || [role, "neutral"];
+    return <StatusBadge label={label} tone={tone} />;
   };
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>, userId?: string) => {
@@ -551,100 +573,109 @@ export const UserManagement = () => {
     );
   }
 
+  const q = search.trim().toLowerCase();
+  const shown = users.filter((u) =>
+    (!q || `${u.full_name || ""} ${u.email || ""} ${u.tenant_name || ""}`.toLowerCase().includes(q))
+    && (roleFilter === "all" || u.roles.some((r) => r.role === roleFilter))
+    && (tenantFilter === "all" || u.tenant_id === tenantFilter));
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold">Gerenciar Usuários</h2>
-          <p className="text-muted-foreground">
-            {isSuperAdmin ? "Todos os usuários do sistema" : "Usuários da sua empresa"}
-          </p>
+      <PageHeader
+        icon={Users}
+        title="Usuários"
+        description={isSuperAdmin ? `${users.length} usuários em todas as empresas` : `${users.length} usuários da sua empresa`}
+        actions={<Button onClick={handleCreate}><Plus className="mr-2 h-4 w-4" />Novo usuário</Button>}
+      />
+
+      <div className="flex flex-col gap-3 md:flex-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Buscar por nome, e-mail ou empresa…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
         </div>
-        <Button onClick={handleCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          Novo Usuário
-        </Button>
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="w-full md:w-[190px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os papéis</SelectItem>
+            {Object.entries(ROLE_LABEL).filter(([k]) => isSuperAdmin || k !== "super_admin").map(([k, [l]]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {isSuperAdmin && (
+          <Select value={tenantFilter} onValueChange={setTenantFilter}>
+            <SelectTrigger className="w-full md:w-[210px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as empresas</SelectItem>
+              {tenants.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {users.map((user) => (
-          <Card key={user.id} className="gradient-card hover-scale">
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="relative">
-                    {user.avatar_url ? (
-                      <img 
-                        src={user.avatar_url} 
-                        alt={user.full_name}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-primary"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground font-bold">
-                        {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      {user.full_name}
-                    </CardTitle>
-                    <CardDescription className="flex items-center gap-2 mt-1 text-xs">
-                      <Mail className="h-3 w-3" />
-                      {user.email}
-                    </CardDescription>
-                  </div>
-                </div>
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" onClick={() => handleEdit(user)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  {user.id !== currentUser?.id && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleDeleteClick(user)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {user.phone && (
-                <p className="text-sm text-muted-foreground">
-                  📱 {user.phone}
-                </p>
-              )}
-              {user.tenant_name && (
-                <p className="text-sm font-medium text-primary">
-                  🏢 {user.tenant_name}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {user.roles.map((roleData, idx) => (
-                  <div key={idx}>{getRoleBadge(roleData.role)}</div>
-                ))}
-                {user.roles.length === 0 && (
-                  <Badge variant="secondary">SEM ROLE</Badge>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {users.length === 0 && (
+      {shown.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center h-64">
-            <Users className="h-16 w-16 text-muted-foreground mb-4" />
-            <p className="text-lg font-medium mb-2">Nenhum usuário encontrado</p>
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Criar Primeiro Usuário
-            </Button>
+          <CardContent className="flex h-56 flex-col items-center justify-center text-center">
+            <Users className="mb-4 h-12 w-12 text-muted-foreground" />
+            <p className="font-medium">{users.length === 0 ? "Nenhum usuário cadastrado" : "Nenhum usuário encontrado"}</p>
+            {users.length === 0 && <Button className="mt-4" onClick={handleCreate}><Plus className="mr-2 h-4 w-4" />Criar primeiro usuário</Button>}
           </CardContent>
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                {isSuperAdmin && <TableHead>Empresa</TableHead>}
+                <TableHead>Papel</TableHead>
+                <TableHead>Telefone</TableHead>
+                <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((user) => (
+                <TableRow key={user.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      {user.avatar_url ? (
+                        <img src={user.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
+                      ) : (
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
+                          {user.full_name?.charAt(0)?.toUpperCase() || "U"}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{user.full_name}{user.id === currentUser?.id && <span className="ml-1 text-xs font-normal text-muted-foreground">(você)</span>}</p>
+                        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Mail className="h-3 w-3" />{user.email}</p>
+                      </div>
+                    </div>
+                  </TableCell>
+                  {isSuperAdmin && <TableCell className="text-sm">{user.tenant_name || "—"}</TableCell>}
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {user.roles.length ? user.roles.map((r, idx) => <span key={idx}>{getRoleBadge(r.role)}</span>) : <StatusBadge label="Sem papel" tone="warning" />}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{user.phone || "—"}</TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={`Ações de ${user.full_name}`}><MoreHorizontal className="h-4 w-4" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => handleEdit(user)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
+                        {user.id !== currentUser?.id && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => handleDeleteClick(user)}><Trash2 className="mr-2 h-4 w-4" />Excluir</DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
@@ -746,7 +777,7 @@ export const UserManagement = () => {
               </Label>
               <Select
                 value={formData.tenant_id}
-                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, channel_ids: value === formData.tenant_id ? formData.channel_ids : [] })}
+                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, ...(value === formData.tenant_id ? {} : { channel_ids: [], access_profile_id: "" }) })}
                 required={!selectedUser}
               >
                 <SelectTrigger>
@@ -784,6 +815,27 @@ export const UserManagement = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            {formData.role !== "super_admin" && formData.role !== "tenant_admin" && (
+              <div className="space-y-2">
+                <Label htmlFor="access_profile">Perfil de acesso</Label>
+                <Select
+                  value={formData.access_profile_id || "none"}
+                  onValueChange={(value) => setFormData({ ...formData, access_profile_id: value === "none" ? "" : value })}
+                >
+                  <SelectTrigger id="access_profile">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem perfil (tudo o que o plano libera)</SelectItem>
+                    {accessProfiles.filter((p) => p.tenant_id === formData.tenant_id).map((p) => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Os perfis são criados em Configurações › Usuários.</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="queues">Filas de Atendimento</Label>

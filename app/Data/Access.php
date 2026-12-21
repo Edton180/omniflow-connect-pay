@@ -168,6 +168,46 @@ class Access
     }
 
     /** Confere se os registros (pela chave primária) passam na regra da operação. */
+    /**
+     * Empresas em que este usuário vê os dados do cliente mascarados (Configurações › Atendimento ›
+     * Esconder telefone e e-mail dos atendentes). Administrador da empresa e do sistema veem tudo.
+     *
+     * @return list<string>
+     */
+    public static function maskedContactTenants(Viewer $viewer): array
+    {
+        if ($viewer->isSuperAdmin || $viewer->isService || ! $viewer->tenantIds) {
+            return [];
+        }
+        $plain = array_intersect($viewer->tenantIds, $viewer->adminTenantIds);
+        $rest = array_values(array_diff($viewer->tenantIds, $plain));
+
+        return $rest ? DB::table('tenants')->whereIn('id', $rest)->where('hide_contact_data', true)->pluck('id')->map(fn ($v) => (string) $v)->all() : [];
+    }
+
+    /** Telefone com só os 4 últimos dígitos à mostra (o sufixo de grupo, como @g.us, continua). */
+    public static function maskPhone(?string $v): ?string
+    {
+        if ($v === null || $v === '') {
+            return $v;
+        }
+        [$num, $suffix] = array_pad(explode('@', $v, 2), 2, null);
+        $digits = preg_replace('/\D+/', '', $num) ?? '';
+        $masked = str_repeat('•', max(0, strlen($digits) - 4)).substr($digits, -4);
+
+        return $suffix !== null ? $masked.'@'.$suffix : $masked;
+    }
+
+    public static function maskEmail(?string $v): ?string
+    {
+        if ($v === null || ! str_contains($v, '@')) {
+            return $v;
+        }
+        [$user, $domain] = explode('@', $v, 2);
+
+        return mb_substr($user, 0, 1).'•••@'.$domain;
+    }
+
     public static function verify(string $table, string $op, Viewer $viewer, array $ids): void
     {
         if ($viewer->isSuperAdmin || ! $ids) {

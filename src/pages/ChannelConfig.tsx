@@ -191,9 +191,7 @@ export default function ChannelConfig() {
             <Button variant="ghost" size="icon" onClick={voltar}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground shadow-glow">
-              <Settings className="w-6 h-6" />
-            </div>
+            <Settings className="h-6 w-6 text-primary" />
             <div>
               <h1 className="text-xl font-bold">Configurar Canal: {channel.name}</h1>
               <p className="text-xs text-muted-foreground">

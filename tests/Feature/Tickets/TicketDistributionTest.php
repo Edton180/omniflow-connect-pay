@@ -6,7 +6,10 @@
 
 namespace Tests\Feature\Tickets;
 
+use App\Data\DataException;
+use App\Data\Hooks;
 use App\Data\Schema;
+use App\Data\Viewer;
 use App\Models\User;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +93,35 @@ class TicketDistributionTest extends TestCase
         $this->assertNull($svc->assign($this->ticket()));
     }
 
+    public function test_carteira_entrega_ao_dono_do_contato(): void
+    {
+        $a = $this->agent('Ana');
+        $b = $this->agent('Bia');
+        $owner = max($a, $b); // o rodízio daria o primeiro id; a carteira manda para o outro
+        $ticket = $this->ticket();
+        DB::table('contacts')->where('id', $ticket['contact_id'])->update(['owner_id' => $owner]);
+        $this->assertSame($owner, app(TicketDistributor::class)->assign($ticket));
+
+        // Dono em pausa: segue o rodízio normal
+        DB::table('user_presence')->where('user_id', $owner)->update(['status' => 'paused']);
+        $ticket = $this->ticket();
+        DB::table('contacts')->where('id', $ticket['contact_id'])->update(['owner_id' => $owner]);
+        $this->assertSame(min($a, $b), app(TicketDistributor::class)->assign($ticket));
+    }
+
+    public function test_atendente_em_pausa_nao_recebe(): void
+    {
+        $a = $this->agent('Ana');
+        $b = $this->agent('Bia');
+        DB::table('user_presence')->where('user_id', $a)->update(['status' => 'paused']);
+        $svc = app(TicketDistributor::class);
+
+        $this->assertSame($b, $svc->assign($this->ticket()));
+        $this->assertSame($b, $svc->assign($this->ticket()));
+        DB::table('user_presence')->where('user_id', $b)->update(['status' => 'paused']);
+        $this->assertNull($svc->assign($this->ticket()));
+    }
+
     public function test_manual_e_presenca_antiga_nao_distribuem(): void
     {
         $a = $this->agent('Ana');
@@ -147,7 +179,6 @@ class TicketDistributionTest extends TestCase
         $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
     }
 
-
     public function test_transbordo_espera_o_tempo_depois_que_o_dono_sai(): void
     {
         DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
@@ -191,15 +222,15 @@ class TicketDistributionTest extends TestCase
     {
         DB::table('tenants')->where('id', $this->tenant)->update(['require_close_reason' => true]);
         $old = $this->ticket();
-        $viewer = new \App\Data\Viewer($this->agent('Ana'));
+        $viewer = new Viewer($this->agent('Ana'));
 
         try {
-            \App\Data\Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => null], $old, $viewer);
+            Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => null], $old, $viewer);
             $this->fail('Encerrou sem motivo');
-        } catch (\App\Data\DataException $e) {
+        } catch (DataException $e) {
             $this->assertSame('close_reason_required', $e->codeName);
         }
-        $ok = \App\Data\Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => 'Venda feita'], $old, $viewer);
+        $ok = Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => 'Venda feita'], $old, $viewer);
         $this->assertSame('closed', $ok['status']);
     }
 }
