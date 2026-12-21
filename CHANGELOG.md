@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.52.0] - 2026-12-21
+
+### Adicionado
+- **Atendimentos: nota interna.** Botão do cadeado ao lado do microfone: a mensagem fica só para a equipe (bolha amarela "Nota interna"), não vai para o cliente e não muda a última mensagem do atendimento. Antes só existia em Detalhes do ticket.
+- **Atendimentos: janela de 24 h do WhatsApp oficial.** Faixa acima da caixa de texto com o horário em que a janela fecha (ou o aviso de que fechou) e os botões **Template** e **Flow**, que antes só apareciam em Detalhes do ticket.
+
+### Alterado
+- **Conversa mais fácil de ler** (Atendimentos e Detalhes do ticket): separador de dia ("Hoje", "Ontem", "segunda-feira, 21 de dezembro") e a hora exata em cada mensagem (14:32; a data completa aparece ao parar o mouse em cima), no lugar de "há 3 horas".
+
 ## [12.51.0] - 2026-12-21
 
 ### Alterado

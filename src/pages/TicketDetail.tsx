@@ -1,4 +1,5 @@
 import { AppLayout } from "@/components/layout/AppLayout";
+import { MessageTime, PrivateNoteLabel, WabaWindowStrip, WithDaySeparators, privateNoteBubble, wabaWindow } from "@/components/tickets/ChatTimeline";
 import { useState, useEffect, useRef } from "react";
 import { channelDisplayName, channelTypeLabel } from "@/lib/channels";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
@@ -17,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { DeleteConversationButton } from "@/components/tickets/DeleteConversation";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, ArrowRight, UserCheck, FileText, Lock, Bot } from "lucide-react";
+import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, ArrowRight, UserCheck, FileText, Bot } from "lucide-react";
 import { AITakeoverButton } from "@/components/tickets/AITakeoverButton";
 import { CallButtons } from "@/components/calls/CallButtons";
 import { formatDistanceToNow } from "date-fns";
@@ -441,9 +442,7 @@ export default function TicketDetail() {
 
   if (!ticket) return null;
 
-  const isWaba = ["whatsapp", "waba"].includes(ticket.channel);
-  const lastInbound = messages.filter((m) => m.is_from_contact).reduce((max: number, m) => Math.max(max, new Date(m.created_at).getTime()), 0);
-  const wabaWindowOpen = lastInbound > 0 && Date.now() - lastInbound < 24 * 3600 * 1000;
+  const { isWaba, windowOpen: wabaWindowOpen, closesAt: wabaClosesAt } = wabaWindow(ticket.channel, messages);
 
   return (
     <AppLayout>
@@ -534,26 +533,20 @@ export default function TicketDetail() {
                     <p className="text-muted-foreground">Nenhuma mensagem ainda</p>
                   </div>
                 ) : (
-                  messages.map((message) => (
+                  <WithDaySeparators messages={messages}>{(message) => (
                     <div
-                      key={message.id}
                       className={`group flex items-start gap-1 ${message.is_from_contact ? "justify-start" : "justify-end flex-row-reverse"}`}
                     >
                       <div
                         className={`max-w-[70%] rounded-lg p-3 ${
                           message.is_private
-                            ? "bg-yellow-100 dark:bg-yellow-900 border-l-4 border-yellow-500"
+                            ? privateNoteBubble
                             : message.is_from_contact
                             ? "bg-muted"
                             : "bg-primary text-primary-foreground"
                         }`}
                       >
-                        {message.is_private && (
-                          <div className="flex items-center gap-1 text-xs text-yellow-700 dark:text-yellow-300 mb-1">
-                            <Lock className="h-3 w-3" />
-                            <span>Nota Privada</span>
-                          </div>
-                        )}
+                        {message.is_private && <PrivateNoteLabel />}
                         <MessageExtras message={message} all={messages} position="top" />
                         {message.media_url && !message.deleted_at && (
                           <div className="mb-2">
@@ -600,20 +593,13 @@ export default function TicketDetail() {
                           ? <p className="text-sm italic opacity-70">Mensagem apagada</p>
                           : <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>}
                         <MessageExtras message={message} all={messages} position="bottom" />
-                        <p
-                          className={`text-xs mt-1 ${
-                            message.is_from_contact ? "text-muted-foreground" : "opacity-70"
-                          }`}
-                        >
-                          {formatDistanceToNow(new Date(message.created_at), {
-                            addSuffix: true,
-                            locale: ptBR,
-                          })}
-                        </p>
+                        <div className="mt-1 text-right">
+                          <MessageTime at={message.created_at} className={message.is_from_contact ? "text-muted-foreground" : "opacity-70"} />
+                        </div>
                       </div>
                       <MessageMenu message={message} caps={caps} onReply={setReplyTo} onChanged={fetchMessages} />
                     </div>
-                  ))
+                  )}</WithDaySeparators>
                 )}
                 <div ref={messagesEndRef} />
               </div>
@@ -639,9 +625,7 @@ export default function TicketDetail() {
                       </div>
                     )}
                     {isWaba && !replyTo && (
-                      <p className={`flex-1 text-xs ${wabaWindowOpen ? "text-muted-foreground" : "text-destructive"}`}>
-                        {wabaWindowOpen ? "Janela de 24 h aberta: pode enviar mensagens livres." : "Janela de 24 h fechada: envie um template aprovado para retomar a conversa."}
-                      </p>
+                      <WabaWindowStrip windowOpen={wabaWindowOpen} closesAt={wabaClosesAt} />
                     )}
                     {isWaba && ticket.channel_id && <TemplateSender ticket={ticket} windowOpen={wabaWindowOpen} onSent={fetchMessages} />}
                     {isWaba && ticket.channel_id && <FlowSender ticket={ticket} windowOpen={wabaWindowOpen} onSent={fetchMessages} />}

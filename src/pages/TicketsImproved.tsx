@@ -12,13 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, Mail, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
-import { MessageExtras, MessageMenu, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
+import { MessageExtras, MessageMenu, TemplateSender, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { QuickReplies } from "@/components/tickets/QuickReplies";
 import { TagsManager } from "@/components/contacts/TagsManager";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -29,6 +29,8 @@ import { TicketTimer } from "@/components/tickets/TicketTimer";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { MessageTime, PrivateNoteLabel, WabaWindowStrip, WithDaySeparators, privateNoteBubble, wabaWindow } from "@/components/tickets/ChatTimeline";
+import { FlowSender } from "@/components/flows/FlowSender";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -68,6 +70,7 @@ export default function TicketsImproved() {
   const [queueFilter, setQueueFilter] = useState<string>("all");
   const [tenant, setTenant] = useState<any>(null);
   const [isSignatureEnabled, setIsSignatureEnabled] = useState(false);
+  const [isPrivateNote, setIsPrivateNote] = useState(false);
   const [canToggleSignature, setCanToggleSignature] = useState(true);
   const [loadingTickets, setLoadingTickets] = useState(true);
   const stateReloadDone = useRef<Set<string>>(new Set());
@@ -166,6 +169,9 @@ export default function TicketsImproved() {
       loadMessages(selectedTicket.id);
     }
   }, [selectedTicket]);
+
+  // Trocar de conversa volta para mensagem ao cliente (a nota interna não passa de uma para outra)
+  useEffect(() => { setIsPrivateNote(false); }, [selectedTicket?.id]);
 
   // Realtime subscription for tickets
   useEffect(() => {
@@ -469,16 +475,29 @@ export default function TicketsImproved() {
             sender_id: user.id,
             content: finalMessage || '[Mídia]',
             is_from_contact: false,
+            is_private: isPrivateNote,
             media_url: mediaUrl,
             media_type: mediaType,
             status: 'sending',
-            ...(replyTo ? { payload: { reply_to_message_id: replyTo.id } } : {}),
+            ...(replyTo && !isPrivateNote ? { payload: { reply_to_message_id: replyTo.id } } : {}),
           },
         ])
         .select()
         .single();
 
       if (insertError) throw insertError;
+
+      // Nota interna não sai do sistema e não vira a última mensagem do atendimento
+      if (isPrivateNote) {
+        await db.from("messages").update({ status: "sent" }).eq("id", insertedMessage.id);
+        setIsPrivateNote(false);
+        setMessageText("");
+        setMediaUrl(null);
+        setMediaType(null);
+        setReplyTo(null);
+        await loadMessages(selectedTicket.id);
+        return;
+      }
 
       // Update ticket
       await db
@@ -708,6 +727,8 @@ export default function TicketsImproved() {
       loadAgentsAndQueues();
     }
   }, [forwardDialogOpen]);
+
+  const waba = wabaWindow(selectedTicket?.channel, messages);
 
   return (
     <AppLayout>
@@ -1027,18 +1048,20 @@ export default function TicketsImproved() {
 
             {/* Mensagens */}
             <div id="chat-messages" className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/20">
-              {messages.map((message) => (
+              <WithDaySeparators messages={messages}>{(message) => (
                 <div
-                  key={message.id}
                   className={`flex ${message.is_from_contact ? "justify-start" : "justify-end"} group`}
                 >
                   <div
                     className={`max-w-[70%] rounded-2xl px-4 py-2 relative ${
-                      message.is_from_contact
+                      message.is_private
+                        ? privateNoteBubble
+                        : message.is_from_contact
                         ? "bg-card text-card-foreground shadow-sm border"
                         : "bg-primary text-primary-foreground"
                     }`}
                   >
+                    {message.is_private && <PrivateNoteLabel />}
                     <MessageExtras message={message} all={messages} position="top" />
                     {message.media_url && !message.deleted_at && (
                       <div className="mb-2">
@@ -1087,17 +1110,9 @@ export default function TicketsImproved() {
                         message.content
                       )}
                     </p>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3 opacity-70" />
-                        <span className="text-xs opacity-70">
-                          {formatDistanceToNow(new Date(message.created_at), {
-                            addSuffix: true,
-                            locale: ptBR,
-                          })}
-                        </span>
-                      </div>
-                      {!message.is_from_contact && !message.deleted_at && (
+                    <div className="flex items-center justify-end gap-1 mt-1">
+                      <MessageTime at={message.created_at} className="opacity-70" />
+                      {!message.is_from_contact && !message.is_private && !message.deleted_at && (
                         <div className="flex items-center gap-1">
                           {message.status === 'sending' && (
                             <Loader2 className="h-3 w-3 animate-spin opacity-70" />
@@ -1109,7 +1124,7 @@ export default function TicketsImproved() {
                             <CheckCheck className="h-3 w-3 opacity-70" />
                           )}
                           {message.status === 'read' && (
-                            <CheckCheck className="h-3 w-3 text-blue-500" />
+                            <CheckCheck className={`h-3 w-3 ${message.is_from_contact ? "text-sky-500" : "text-sky-300"}`} />
                           )}
                           {message.status === 'failed' && (
                             <X className="h-3 w-3 text-red-500" />
@@ -1123,11 +1138,18 @@ export default function TicketsImproved() {
                     </div>
                   </div>
                 </div>
-              ))}
+              )}</WithDaySeparators>
             </div>
 
             {/* Input de Mensagem */}
-            <div className="border-t p-4 bg-card">
+            <div className={`border-t p-4 ${isPrivateNote ? "bg-amber-50 dark:bg-amber-950/30" : "bg-card"}`}>
+              {waba.isWaba && !replyTo && (
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <WabaWindowStrip windowOpen={waba.windowOpen} closesAt={waba.closesAt} />
+                  {selectedTicket.channel_id && <TemplateSender ticket={selectedTicket} windowOpen={waba.windowOpen} onSent={() => loadMessages(selectedTicket.id)} />}
+                  {selectedTicket.channel_id && <FlowSender ticket={selectedTicket} windowOpen={waba.windowOpen} onSent={() => loadMessages(selectedTicket.id)} />}
+                </div>
+              )}
               {replyTo && (
                 <div className="mb-2 flex items-center gap-2 rounded-md border-l-4 border-primary bg-muted px-3 py-1 text-sm">
                   <span className="flex-1 line-clamp-1">Respondendo: {replyTo.content || "[Mídia]"}</span>
@@ -1173,6 +1195,17 @@ export default function TicketsImproved() {
                   setMediaUrl(url);
                   setMediaType("audio");
                 }} />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={isPrivateNote ? "default" : "outline"}
+                  className={isPrivateNote ? "bg-amber-500 text-white hover:bg-amber-600" : ""}
+                  onClick={() => setIsPrivateNote(!isPrivateNote)}
+                  title={isPrivateNote ? "Voltar a mensagem para o cliente" : "Nota interna (só a equipe vê)"}
+                  aria-pressed={isPrivateNote}
+                >
+                  <Lock className="h-4 w-4" />
+                </Button>
                 {tenant?.allow_agent_signature && profile?.full_name && canToggleSignature && (
                   <Button
                     type="button"
@@ -1200,7 +1233,7 @@ export default function TicketsImproved() {
                       handleSendMessage();
                     }
                   }}
-                  placeholder="Digite sua mensagem..."
+                  placeholder={isPrivateNote ? "Nota interna: só a equipe vê, não vai para o cliente" : "Digite sua mensagem..."}
                   className="resize-none"
                   rows={1}
                   disabled={selectedTicket.status === "closed"}
