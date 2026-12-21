@@ -116,7 +116,7 @@ async function sidebarItems(page) {
         await closed.nth(i).click({ timeout: 1000 }).catch(() => {});
         await page.waitForTimeout(150);
     }
-    const items = await page.$$eval('aside a[href^="/"]', (links) => links.map((a) => ({ href: a.getAttribute('href'), label: a.innerText.trim() })));
+    const items = await page.$$eval('aside a[href^="/"]', (links) => links.map((a) => ({ href: a.getAttribute('href'), label: a.innerText.split('\n')[0].trim() })));
     const seen = new Set();
     return items.filter((i) => i.label && !seen.has(i.href) && seen.add(i.href));
 }

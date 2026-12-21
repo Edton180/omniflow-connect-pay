@@ -59,7 +59,7 @@ export default function AiSetupAssistant() {
     enabled: !!tenantId,
   });
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [lines, thinking]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [lines, thinking]);
   useEffect(() => setLines([]), [tenantId]);
 
   const send = async (text?: string) => {

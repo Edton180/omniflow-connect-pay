@@ -25,17 +25,18 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![api whatsapp bob](../screenshots/barra-lateral/api-whatsapp-bob.png)<br>api whatsapp bob | ![assistente de configuracao](../screenshots/barra-lateral/assistente-de-configuracao.png)<br>assistente de configuracao |
 | ![atendimentos](../screenshots/barra-lateral/atendimentos.png)<br>atendimentos | ![atualizacao](../screenshots/barra-lateral/atualizacao.png)<br>atualizacao |
 | ![avaliacoes](../screenshots/barra-lateral/avaliacoes.png)<br>avaliacoes | ![backup restore](../screenshots/barra-lateral/backup-restore.png)<br>backup restore |
-| ![canais](../screenshots/barra-lateral/canais.png)<br>canais | ![central de suporte](../screenshots/barra-lateral/central-de-suporte.png)<br>central de suporte |
-| ![chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png)<br>chamada em andamento | ![chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png)<br>chamada na conversa |
-| ![chamada tocando](../screenshots/barra-lateral/chamada-tocando.png)<br>chamada tocando | ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas |
-| ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno | ![chatbot com ia](../screenshots/barra-lateral/chatbot-com-ia.png)<br>chatbot com ia |
-| ![comprovantes](../screenshots/barra-lateral/comprovantes.png)<br>comprovantes | ![config webhooks](../screenshots/barra-lateral/config-webhooks.png)<br>config webhooks |
-| ![configuracoes do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)<br>configuracoes do sistema | ![contas a receber](../screenshots/barra-lateral/contas-a-receber.png)<br>contas a receber |
-| ![contatos](../screenshots/barra-lateral/contatos.png)<br>contatos | ![cozinha](../screenshots/barra-lateral/cozinha.png)<br>cozinha |
-| ![crm kanban](../screenshots/barra-lateral/crm-kanban.png)<br>crm kanban | ![custos do whatsapp](../screenshots/barra-lateral/custos-do-whatsapp.png)<br>custos do whatsapp |
-| ![dashboard](../screenshots/barra-lateral/dashboard.png)<br>dashboard | ![delivery e retirada](../screenshots/barra-lateral/delivery-e-retirada.png)<br>delivery e retirada |
-| ![disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)<br>disparo em massa | ![dominios e ssl](../screenshots/barra-lateral/dominios-e-ssl.png)<br>dominios e ssl |
-| ![evolution go](../screenshots/barra-lateral/evolution-go.png)<br>evolution go | ![filas](../screenshots/barra-lateral/filas.png)<br>filas |
+| ![canais](../screenshots/barra-lateral/canais.png)<br>canais | |
+| ![central de suporte](../screenshots/barra-lateral/central-de-suporte.png)<br>central de suporte | ![chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png)<br>chamada em andamento |
+| ![chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png)<br>chamada na conversa | ![chamada tocando](../screenshots/barra-lateral/chamada-tocando.png)<br>chamada tocando |
+| ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas | ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno |
+| ![chatbot com ia](../screenshots/barra-lateral/chatbot-com-ia.png)<br>chatbot com ia | ![comprovantes](../screenshots/barra-lateral/comprovantes.png)<br>comprovantes |
+| ![config webhooks](../screenshots/barra-lateral/config-webhooks.png)<br>config webhooks | ![configuracoes do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)<br>configuracoes do sistema |
+| ![contas a receber](../screenshots/barra-lateral/contas-a-receber.png)<br>contas a receber | ![contatos](../screenshots/barra-lateral/contatos.png)<br>contatos |
+| ![cozinha](../screenshots/barra-lateral/cozinha.png)<br>cozinha | ![crm kanban](../screenshots/barra-lateral/crm-kanban.png)<br>crm kanban |
+| ![custos do whatsapp](../screenshots/barra-lateral/custos-do-whatsapp.png)<br>custos do whatsapp | ![dashboard](../screenshots/barra-lateral/dashboard.png)<br>dashboard |
+| ![delivery e retirada](../screenshots/barra-lateral/delivery-e-retirada.png)<br>delivery e retirada | ![disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)<br>disparo em massa |
+| ![dominios e ssl](../screenshots/barra-lateral/dominios-e-ssl.png)<br>dominios e ssl | ![evolution go](../screenshots/barra-lateral/evolution-go.png)<br>evolution go |
+| ![filas](../screenshots/barra-lateral/filas.png)<br>filas | ![fluxos do robo](../screenshots/barra-lateral/fluxos-do-robo.png)<br>fluxos do robo |
 | ![integracao n8n](../screenshots/barra-lateral/integracao-n8n.png)<br>integracao n8n | ![landing page](../screenshots/barra-lateral/landing-page.png)<br>landing page |
 | ![logs de auditoria](../screenshots/barra-lateral/logs-de-auditoria.png)<br>logs de auditoria | ![marca branca](../screenshots/barra-lateral/marca-branca.png)<br>marca branca |
 | ![mensagens agendadas](../screenshots/barra-lateral/mensagens-agendadas.png)<br>mensagens agendadas | ![mesas e comandas](../screenshots/barra-lateral/mesas-e-comandas.png)<br>mesas e comandas |
