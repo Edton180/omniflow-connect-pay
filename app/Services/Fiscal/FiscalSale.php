@@ -34,6 +34,8 @@ final class FiscalSale
         public readonly ?string $document = null,
         public readonly ?string $name = null,
         public readonly array $customer = [],
+        /** CBS/IBS calculados pela calculadora da Receita: items por número do item e totals. Vazio = não vai na nota. */
+        public readonly array $ibsCbs = [],
     ) {}
 
     public function isCompany(): bool

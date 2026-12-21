@@ -175,6 +175,48 @@ class PdvTest extends TestCase
         app(FiscalService::class)->cancel($sale['id'], 'curto');
     }
 
+    public function test_nfce_leva_cbs_e_ibs_da_calculadora_da_receita(): void
+    {
+        config(['services.rtc.url' => 'http://rtc.test/api']);
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe',
+            'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true, 'regime_tributario' => 'lucro_presumido',
+            'codigo_municipio_ibge' => '3550308', 'endereco' => json_encode(['state' => 'SP'])]);
+        DB::table('products')->update(['cclass_trib' => '000001']);
+        Http::fake([
+            'rtc.test/api/calculadora/dados-abertos/versao' => Http::response(['versaoApp' => '1.7.3']),
+            'rtc.test/api/calculadora/observabilidade/regime-geral' => Http::response(['objetos' => [['nObj' => 1, 'estadoItem' => 'CALCULADO',
+                'tribCalc' => ['IBSCBS' => ['gIBSCBS' => ['gCBS' => ['pCBS' => '0.90', 'vCBS' => '0.36'], 'gIBSUF' => ['pIBSUF' => '0.10', 'vIBSUF' => '0.04'],
+                    'gIBSMun' => ['pIBSMun' => '0.00', 'vIBSMun' => '0.00'], 'vIBS' => '0.04']]]]]]),
+            'homologacao.focusnfe.com.br/*' => Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'chave_nfe' => 'NFe1', 'numero' => '1', 'serie' => '1'], 201),
+        ]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 40]], 3, 5);
+
+        app(FiscalService::class)->issue($sale['id']);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/regime-geral') && $r->data()['itens'][0]['baseCalculo'] == 40);
+        Http::assertSent(function (Request $r) {
+            $b = $r->data();
+            $i = $b['items'][0] ?? [];
+
+            return str_contains($r->url(), '/v2/nfce') && $i['ibs_cbs_situacao_tributaria'] === '000' && $i['ibs_cbs_classificacao_tributaria'] === '000001'
+                && $i['ibs_cbs_base_calculo'] == 40 && $i['cbs_aliquota'] == 0.9 && $i['cbs_valor'] == 0.36 && $i['ibs_uf_aliquota'] == 0.1
+                && $i['ibs_uf_valor'] == 0.04 && $i['ibs_mun_valor'] == 0 && $i['ibs_valor_total'] == 0.04
+                && $b['cbs_valor_total'] == 0.36 && $b['ibs_valor_total'] == 0.04 && $b['ibs_cbs_base_calculo'] == 40;
+        });
+    }
+
+    public function test_nfce_do_simples_nao_leva_cbs_e_ibs(): void
+    {
+        config(['services.rtc.url' => 'http://rtc.test/api']);
+        DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe',
+            'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true, 'regime_tributario' => 'simples_nacional']);
+        Http::fake(['homologacao.focusnfe.com.br/*' => Http::response(['status' => 'autorizado', 'status_sefaz' => '100', 'chave_nfe' => 'NFe1', 'numero' => '1', 'serie' => '1'], 201)]);
+        $sale = $this->sale([['method' => 'cash', 'amount' => 45]]);
+
+        app(FiscalService::class)->issue($sale['id']);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'rtc.test'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v2/nfce') && ! isset($r->data()['cbs_valor_total']) && ! isset($r->data()['items'][0]['cbs_valor']));
+    }
+
     public function test_nfce_sem_comunicacao_fica_pendente_e_o_retry_autoriza(): void
     {
         DB::table('fiscal_config')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'cnpj' => '12345678000123', 'nfe_provider' => 'focus_nfe', 'nfe_api_key' => 'tok', 'ambiente' => 'homologacao', 'is_active' => true]);
