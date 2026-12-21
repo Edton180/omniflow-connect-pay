@@ -215,6 +215,7 @@ export const UserManagement = () => {
   }, []);
 
   const handleCreate = () => {
+    fetchAccessProfiles();
     setSelectedUser(null);
     setFormData({
       full_name: "",
@@ -234,6 +235,7 @@ export const UserManagement = () => {
   };
 
   const handleEdit = async (user: UserWithProfile) => {
+    fetchAccessProfiles();
     setSelectedUser(user);
     
     // Filas do usuário: quem está na fila vem de queue_members (a mesma lista da tela Filas e da distribuição);
