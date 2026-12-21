@@ -34,6 +34,7 @@ interface UserWithProfile {
   tenant_id: string | null;
   tenant_name: string | null;
   avatar_url: string | null;
+  access_profile_id: string | null;
   roles: Array<{ role: string; tenant_id: string | null }>;
 }
 
@@ -63,10 +64,12 @@ export const UserManagement = () => {
     queue_role: "agent" as "agent" | "supervisor" | "admin",
     can_takeover_ai: false,
     avatar_url: "",
+    access_profile_id: "",
   });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [queues, setQueues] = useState<any[]>([]);
   const [channels, setChannels] = useState<any[]>([]);
+  const [accessProfiles, setAccessProfiles] = useState<{ id: string; name: string; tenant_id: string }[]>([]);
 
   const fetchTenants = async () => {
     try {
@@ -85,6 +88,11 @@ export const UserManagement = () => {
         variant: "destructive",
       });
     }
+  };
+
+  const fetchAccessProfiles = async () => {
+    const { data } = await db.from("access_profiles").select("id, name, tenant_id").order("name");
+    setAccessProfiles(data || []);
   };
 
   const fetchQueues = async () => {
@@ -167,7 +175,7 @@ export const UserManagement = () => {
           // Buscar avatar do perfil
           const { data: profileData } = await db
             .from("profiles")
-            .select("avatar_url")
+            .select("avatar_url, access_profile_id")
             .eq("id", userData.id)
             .single();
 
@@ -179,6 +187,7 @@ export const UserManagement = () => {
             tenant_id: userData.tenant_id,
             tenant_name: userData.tenant_name,
             avatar_url: profileData?.avatar_url || null,
+            access_profile_id: profileData?.access_profile_id || null,
             roles: rolesData || [],
           };
         })
@@ -202,6 +211,7 @@ export const UserManagement = () => {
     fetchTenants();
     fetchQueues();
     fetchChannels();
+    fetchAccessProfiles();
   }, []);
 
   const handleCreate = () => {
@@ -218,6 +228,7 @@ export const UserManagement = () => {
       queue_role: "agent",
       can_takeover_ai: false,
       avatar_url: "",
+      access_profile_id: "",
     });
     setDialogOpen(true);
   };
@@ -248,6 +259,7 @@ export const UserManagement = () => {
       queue_role: (firstQueue?.role as "agent" | "supervisor" | "admin") || "agent",
       can_takeover_ai: firstQueue?.can_takeover_ai || false,
       avatar_url: user.avatar_url || "",
+      access_profile_id: user.access_profile_id || "",
     });
     setDialogOpen(true);
   };
@@ -275,6 +287,7 @@ export const UserManagement = () => {
             phone: formData.phone || null,
             tenant_id: formData.tenant_id || null,
             avatar_url: formData.avatar_url || null,
+            access_profile_id: formData.access_profile_id || null,
           })
           .eq("id", selectedUser.id);
 
@@ -406,6 +419,9 @@ export const UserManagement = () => {
         }
 
         if (data?.user_id) await saveUserChannels(data.user_id, formData.tenant_id);
+        if (data?.user_id && formData.access_profile_id) {
+          await db.from("profiles").update({ access_profile_id: formData.access_profile_id }).eq("id", data.user_id);
+        }
 
         toast({
           title: "Usuário criado",
@@ -759,7 +775,7 @@ export const UserManagement = () => {
               </Label>
               <Select
                 value={formData.tenant_id}
-                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, channel_ids: value === formData.tenant_id ? formData.channel_ids : [] })}
+                onValueChange={(value) => setFormData({ ...formData, tenant_id: value, ...(value === formData.tenant_id ? {} : { channel_ids: [], access_profile_id: "" }) })}
                 required={!selectedUser}
               >
                 <SelectTrigger>
@@ -797,6 +813,27 @@ export const UserManagement = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            {formData.role !== "super_admin" && formData.role !== "tenant_admin" && (
+              <div className="space-y-2">
+                <Label htmlFor="access_profile">Perfil de acesso</Label>
+                <Select
+                  value={formData.access_profile_id || "none"}
+                  onValueChange={(value) => setFormData({ ...formData, access_profile_id: value === "none" ? "" : value })}
+                >
+                  <SelectTrigger id="access_profile">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sem perfil (tudo o que o plano libera)</SelectItem>
+                    {accessProfiles.filter((p) => p.tenant_id === formData.tenant_id).map((p) => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Os perfis são criados em Configurações › Usuários.</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="queues">Filas de Atendimento</Label>

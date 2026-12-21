@@ -122,6 +122,7 @@ return [
             'current_ticket_count' => 'int',
             'department_id' => 'uuid',
             'birth_date' => 'date',
+            'access_profile_id' => 'uuid',
         ],
         'uuid_pk' => false,
         'fks' => [
@@ -832,6 +833,19 @@ return [
             'name' => 'string',
             'every_year' => 'bool',
             'created_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
+    ],
+    'access_profiles' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'modules' => 'json',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
         ],
         'uuid_pk' => true,
         'fks' => [],

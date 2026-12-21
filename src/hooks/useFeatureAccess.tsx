@@ -65,7 +65,9 @@ interface FeatureAccessState {
 }
 
 export function useFeatureAccess(): FeatureAccessState {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, hasRole, profile } = useAuth();
+  // Perfil de acesso só restringe quem não administra a empresa
+  const accessProfileId: string | null = hasRole("tenant_admin") ? null : ((profile as any)?.access_profile_id ?? null);
   const { tenantId } = useTenantAccess();
   const [enabledModules, setEnabledModules] = useState<Set<string>>(
     () => new Set(ALL_MODULES.map((m) => m.key)) // Default: all enabled to prevent flicker
@@ -85,9 +87,10 @@ export function useFeatureAccess(): FeatureAccessState {
       return;
     }
 
-    // Don't re-fetch if tenantId hasn't changed
-    if (prevTenantId.current === tenantId) return;
-    prevTenantId.current = tenantId;
+    // Don't re-fetch if tenant/perfil de acesso didn't change
+    const key = `${tenantId}:${accessProfileId ?? ""}`;
+    if (prevTenantId.current === key) return;
+    prevTenantId.current = key;
 
     const load = async () => {
       try {
@@ -135,6 +138,13 @@ export function useFeatureAccess(): FeatureAccessState {
           if (enabled) result.add(mod.key);
         }
 
+        // 4. Perfil de acesso do atendente: só as telas marcadas no perfil (dentro do que o plano libera)
+        if (accessProfileId) {
+          const { data: ap } = await db.from("access_profiles").select("modules").eq("id", accessProfileId).maybeSingle();
+          const allowed = Array.isArray(ap?.modules) ? (ap!.modules as string[]) : null;
+          if (allowed) for (const k of [...result]) if (!allowed.includes(k)) result.delete(k);
+        }
+
         setEnabledModules(result);
       } catch (err) {
         console.error("Error loading feature access:", err);
@@ -146,7 +156,7 @@ export function useFeatureAccess(): FeatureAccessState {
     };
 
     load();
-  }, [tenantId, isSuperAdmin]);
+  }, [tenantId, isSuperAdmin, accessProfileId]);
 
   const hasFeature = useCallback(
     (key: ModuleKey) => {

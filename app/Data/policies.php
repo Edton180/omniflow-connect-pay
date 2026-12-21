@@ -79,6 +79,7 @@ return [
     'profiles' => ['select' => ['profiles'], 'insert' => ['tenant_admin'], 'update' => ['self:id', 'tenant_admin'], 'delete' => []],
     'queue_members' => ['all' => ['tenant']],
     'holidays' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'access_profiles' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'close_reasons' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'user_channels' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'queues' => ['all' => ['tenant']],

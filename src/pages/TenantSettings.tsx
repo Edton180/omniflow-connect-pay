@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { UserManagement } from '@/components/admin/UserManagement';
 import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
 import { HolidaysEditor } from '@/components/settings/HolidaysEditor';
+import { AccessProfilesEditor } from '@/components/settings/AccessProfilesEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -391,7 +392,12 @@ export default function TenantSettings() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="users">
+          <TabsContent value="users" className="space-y-6">
+            <Card>
+              <CardContent className="pt-6">
+                <AccessProfilesEditor tenantId={tenant?.id} />
+              </CardContent>
+            </Card>
             <UserManagement />
           </TabsContent>
 

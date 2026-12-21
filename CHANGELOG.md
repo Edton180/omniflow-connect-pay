@@ -11,6 +11,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Carteira do atendente:** no painel do contato, o administrador escolhe o atendente dono do cliente. Atendimento novo desse cliente vai primeiro para ele, se estiver online e livre na fila; senão segue o rodízio normal (coluna `contacts.owner_id`).
 - **LGPD, esconder dados do cliente:** em Configurações › Atendimento, "Esconder telefone e e-mail dos atendentes". O servidor manda só os 4 últimos números e a primeira letra do e-mail para atendentes (também dentro do atendimento) e não deixa a máscara sobrescrever o valor real. Administradores veem tudo (`tenants.hide_contact_data`).
 - **Aniversário da equipe:** data de aniversário em Meu perfil; no dia, a equipe recebe o aviso no sino (`profiles.birth_date`).
+- **Perfis de acesso:** em Configurações › Usuários, a empresa cria perfis (ex.: "Vendas", "Financeiro") marcando as telas liberadas e escolhe o perfil de cada atendente ou supervisor. O menu esconde as outras telas e o endereço direto mostra "Esta tela não está liberada para você". Administradores da empresa sempre veem tudo; o atendente não troca o próprio perfil (tabela `access_profiles`, coluna `profiles.access_profile_id`). O bloqueio é de telas; o que cada papel pode gravar continua nas regras do servidor.
 
 ### Alterado
 - **Super Admin repaginado:** Empresas e Usuários viram tabelas com busca, filtros (situação, papel e empresa) e ações no menu ⋯; textos em português ("Empresas", "Admin da empresa", "Atendente").

@@ -133,6 +133,12 @@ class Hooks
                     unset($changes['phone'], $changes['email']);
                 }
                 break;
+            case 'profiles':
+                // O próprio atendente edita o perfil, mas o perfil de acesso só quem administra a empresa troca
+                if (array_key_exists('access_profile_id', $changes) && ! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
+                    unset($changes['access_profile_id']);
+                }
+                break;
             case 'invoices':
                 $merged = array_merge($old, $changes);
                 $computed = self::markOverdue($merged);
