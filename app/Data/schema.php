@@ -943,6 +943,7 @@ return [
             'birth_date' => 'date',
             'credit_limit' => 'float',
             'owner_id' => 'uuid',
+            'bot_disabled' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [

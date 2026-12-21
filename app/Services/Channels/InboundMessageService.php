@@ -6,12 +6,12 @@
 
 namespace App\Services\Channels;
 
-use App\Services\Flows\FlowRunner;
 use App\Data\Schema;
 use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
+use App\Services\Flows\FlowRunner;
 use App\Services\Privacy\PrivacyService;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Database\QueryException;
@@ -155,9 +155,17 @@ class InboundMessageService
 
                 return;
             }
+            // Robô desligado para este contato: nenhum robô responde, a conversa vai direto para a equipe
+            if (! empty($contact['bot_disabled'])) {
+                if ($isNew && app(TicketDistributor::class)->assign($ticket) === null) {
+                    app(AttendanceMessages::class)->onTicketOpened($ticket);
+                }
+
+                return;
+            }
             // Fluxo desenhado (Fluxos do robô) tem a vez; sem fluxo para a conversa, vale o menu do canal
             $handled = $this->flows->handle($channel, $ticket, $contact, $in->text, $isNew, $reply)
-                ?? $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply);
+                ?? ($this->aiHandoff($ticket) ? null : $this->menu->handle($channel, $ticket, $contact, $in->text, $isNew, $reply));
             if (! $handled && empty($ticket['assigned_to']) && $in->text !== '') {
                 $handled = $this->aiAgent($channel, $ticket, $contact, $in->text, $reply)
                     ?? $this->chatbot($channel, $ticket, $in->text, $reply);
@@ -248,6 +256,12 @@ class InboundMessageService
         }
 
         return $this->agents->handle($agent, $channel, $ticket, $contact, $text, $reply);
+    }
+
+    /** Um fluxo passou a conversa para um agente de IA: o menu do canal não intercepta a próxima mensagem. */
+    private function aiHandoff(array $ticket): bool
+    {
+        return DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->where('is_ai_active', true)->whereNotNull('agent_id')->exists();
     }
 
     /** Robô de IA (Chatbot › Configurações): responde ou passa para um atendente. */

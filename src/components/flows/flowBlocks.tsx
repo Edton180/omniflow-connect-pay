@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, type LucideIcon } from "lucide-react";
+import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, type LucideIcon } from "lucide-react";
 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
@@ -28,6 +28,11 @@ export type BlockData = {
   key?: string;
   key_type?: string;
   minutes?: number;
+  days?: number[];
+  start?: string;
+  end?: string;
+  ai_agent_id?: string;
+  flow_id?: string;
 };
 
 export type FlowNode = Node<BlockData>;
@@ -45,12 +50,13 @@ type BlockDef = {
   initial: () => BlockData;
 };
 
-export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string> };
+export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string> };
 
 /** Nomes de filas e atendentes para o resumo dos blocos. */
 export const SummaryContext = createContext<SummaryCtx>({ queues: {}, agents: {} });
 
-const OPS: Record<string, string> = { equals: "é igual a", not_equals: "é diferente de", contains: "contém", filled: "está preenchida", empty: "está vazia" };
+const OPS: Record<string, string> = { equals: "é igual a", not_equals: "é diferente de", contains: "contém", filled: "está preenchida", empty: "está vazia", has_tag: "tem a etiqueta", not_has_tag: "não tem a etiqueta" };
+const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
@@ -69,12 +75,23 @@ export const BLOCKS: Record<string, BlockDef> = {
   condition: {
     label: "Condição (se)", icon: GitBranch, color: "#ea580c", group: "Lógica",
     outputs: () => [{ id: "yes", label: "Sim" }, { id: "no", label: "Não" }],
-    summary: (d) => `{${d.variable || "variável"}} ${OPS[d.op || "equals"]}${d.op === "filled" || d.op === "empty" ? "" : ` "${d.value || ""}"`}`,
+    summary: (d) => d.op === "has_tag" || d.op === "not_has_tag"
+      ? `Contato ${OPS[d.op]} "${d.value || ""}"`
+      : `{${d.variable || "variável"}} ${OPS[d.op || "equals"]}${d.op === "filled" || d.op === "empty" ? "" : ` "${d.value || ""}"`}`,
     initial: () => ({ variable: "", op: "equals", value: "" }),
   },
+  hours: {
+    label: "Horário", icon: Clock, color: "#0369a1", group: "Lógica",
+    outputs: () => [{ id: "open", label: "Dentro do horário" }, { id: "closed", label: "Fora do horário" }],
+    summary: (d) => `${(d.days || [1, 2, 3, 4, 5]).slice().sort().map((i) => DAY_SHORT[i]).join(", ")} · ${d.start || "08:00"} às ${d.end || "18:00"}`,
+    initial: () => ({ days: [1, 2, 3, 4, 5], start: "08:00", end: "18:00" }),
+  },
+  subflow: { label: "Ir para outro fluxo", icon: Workflow, color: "#7c2d12", group: "Lógica", final: true, summary: (d, c) => c.flows?.[d.flow_id || ""] || "Escolha o fluxo", initial: () => ({}) },
   wait: { label: "Esperar", icon: Timer, color: "#64748b", group: "Lógica", summary: (d) => `Espera ${d.minutes || 1} min e continua`, initial: () => ({ minutes: 5 }) },
   queue: { label: "Transferir para fila", icon: Users, color: "#0d9488", group: "Atendimento", final: true, summary: (d, c) => c.queues[d.queue_id || ""] || "Escolha a fila", initial: () => ({ text: "Certo! Vou te passar para {queue_name}." }) },
   agent: { label: "Transferir para atendente", icon: UserCheck, color: "#0f766e", group: "Atendimento", final: true, summary: (d, c) => c.agents[d.agent_id || ""] || "Escolha o atendente", initial: () => ({ text: "Um atendente já vai falar com você." }) },
+  ai: { label: "Transferir para IA", icon: Bot, color: "#6d28d9", group: "Atendimento", final: true, summary: (d, c) => c.aiAgents?.[d.ai_agent_id || ""] || "Escolha o agente de IA", initial: () => ({ text: "" }) },
+  stop_bot: { label: "Desligar robô", icon: BotOff, color: "#475569", group: "Atendimento", final: true, summary: () => "Nenhum robô responde mais este contato", initial: () => ({ text: "" }) },
   tag: { label: "Etiquetar contato", icon: Tag, color: "#ca8a04", group: "Atendimento", summary: (d) => d.tags || "Etiquetas separadas por vírgula", initial: () => ({ tags: "" }) },
   end: { label: "Encerrar atendimento", icon: CircleStop, color: "#dc2626", group: "Atendimento", final: true, summary: (d) => d.reason ? `Motivo: ${d.reason}` : (d.text || "Encerra a conversa"), initial: () => ({ text: "Obrigado pelo contato! 👋", reason: "" }) },
 };

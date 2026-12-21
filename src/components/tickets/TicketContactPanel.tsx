@@ -13,6 +13,7 @@ import { format } from "date-fns";
 import { ExternalLink, Mail, Phone, User, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { TagsManager } from "@/components/contacts/TagsManager";
 import { ContactNotes } from "@/components/contacts/ContactNotes";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
@@ -53,6 +54,24 @@ function WalletOwner({ contactId }: { contactId: string }) {
         {data?.team.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Robô desligado para o contato (bloco "Desligar robô" dos fluxos): aqui a equipe liga de novo. */
+function BotSwitch({ contactId }: { contactId: string }) {
+  const qc = useQueryClient();
+  const { data: off } = useQuery({
+    queryKey: ["contact-bot", contactId],
+    queryFn: async () => !!((await db.from("contacts").select("bot_disabled").eq("id", contactId).maybeSingle()).data as { bot_disabled?: boolean } | null)?.bot_disabled,
+  });
+  return (
+    <label className="flex items-center gap-2">
+      <Switch checked={!off} aria-label="Robô responde este contato" onCheckedChange={async (on) => {
+        await db.from("contacts").update({ bot_disabled: !on }).eq("id", contactId);
+        qc.invalidateQueries({ queryKey: ["contact-bot", contactId] });
+      }} />
+      <span className="text-xs">{off ? "Desligado" : "Ligado"}</span>
+    </label>
   );
 }
 
@@ -103,6 +122,7 @@ export function TicketContactPanel({ ticket, onClose, onTagsChange }: { ticket: 
         <Row label="Fila">{ticket.queue?.name || "Sem fila"}</Row>
         <Row label="Responsável">{ticket.assigned_user?.full_name || "Ninguém"}</Row>
         {ticket.contact_id && <Row label="Carteira"><WalletOwner contactId={ticket.contact_id} /></Row>}
+        {ticket.contact_id && <Row label="Robô"><BotSwitch contactId={ticket.contact_id} /></Row>}
         {ticket.status === "closed" && ticket.close_reason && <Row label="Motivo do encerramento">{ticket.close_reason}</Row>}
         <Button variant="link" size="sm" className="h-auto px-0 pt-2" asChild>
           <Link to={`/tickets/${ticket.id}`} state={{ from: "chat" }}><ExternalLink className="mr-1 h-3 w-3" />Detalhes do ticket</Link>
