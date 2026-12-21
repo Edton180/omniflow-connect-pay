@@ -7,6 +7,7 @@
 namespace App\Services\Channels;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /** Horário de atendimento configurado no canal (aba "Horário" da tela de canais). */
 class BusinessHours
@@ -43,6 +44,20 @@ class BusinessHours
         $minutes = $now->hour * 60 + $now->minute;
 
         return $minutes >= $sh * 60 + $sm && $minutes <= $eh * 60 + $em;
+    }
+
+    /** Hoje é feriado cadastrado pela empresa (data exata ou "todo ano" no mesmo dia e mês)? */
+    public static function isHoliday(?string $tenantId, ?CarbonImmutable $now = null): bool
+    {
+        if (! $tenantId) {
+            return false;
+        }
+        $today = ($now ?? CarbonImmutable::now())->setTimezone((string) config('app.business_timezone', 'America/Sao_Paulo'));
+
+        return DB::table('holidays')->where('tenant_id', $tenantId)
+            ->where(fn ($q) => $q->whereDate('date', $today->toDateString())
+                ->orWhere(fn ($y) => $y->where('every_year', true)->whereMonth('date', $today->month)->whereDay('date', $today->day)))
+            ->exists();
     }
 
     public static function offlineMessage(array $channel): string

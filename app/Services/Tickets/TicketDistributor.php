@@ -7,6 +7,7 @@
 namespace App\Services\Tickets;
 
 use App\Data\Store;
+use App\Services\Channels\BusinessHours;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -68,7 +69,9 @@ class TicketDistributor
         return DB::transaction(function () use ($ticket, $from) {
             $queue = DB::table('queues')->where('id', $ticket['queue_id'])->lockForUpdate()->first();
             if (! $queue || $queue->tenant_id !== $ticket['tenant_id'] || ($queue->is_active !== null && ! $queue->is_active)
-                || ! in_array($queue->distribution_mode ?? 'manual', ['round_robin', 'least_busy'], true)) {
+                || ! in_array($queue->distribution_mode ?? 'manual', ['round_robin', 'least_busy'], true)
+                // Fila fora do horário (Filas › Horário): fica aguardando o setor abrir
+                || ! BusinessHours::isOpen(['business_hours' => is_string($queue->business_hours ?? null) ? json_decode($queue->business_hours, true) : null])) {
                 return null;
             }
             // Outro processo pode ter mudado o dono enquanto esperávamos a trava da fila

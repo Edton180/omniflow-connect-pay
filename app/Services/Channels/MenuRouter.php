@@ -129,6 +129,10 @@ class MenuRouter
                 $this->saveMeta($ticket, ['routed_to' => 'queue', 'routed_target_id' => $queue['id'], 'conversation_state' => 'routed_to_queue']);
                 $name = self::text($queue['name'] ?? '') ?: self::text($item['option_label'] ?? '') ?: 'fila';
                 $reply('✅ '.str_replace('{queue_name}', $name, $queue['routing_message'] ?: '🔀 Você foi direcionado para a fila {queue_name}.'));
+                // Horário da fila (Filas › Horário): fora dele o cliente fica sabendo que a resposta vem depois
+                if (! BusinessHours::isOpen(['business_hours' => $queue['business_hours'] ?? null])) {
+                    $reply(self::text($queue['business_hours']['offline_message'] ?? '') ?: "🌙 {$name} está fora do horário agora. Sua mensagem fica na fila e respondemos assim que o setor abrir.");
+                }
 
                 return true;
 

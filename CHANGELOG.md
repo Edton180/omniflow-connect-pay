@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.60.0] - 2026-12-21
+
+### Adicionado
+- **Carência pós-atendimento** (Configurações da empresa › Configurações de Atendimento): se o cliente voltar a escrever até X minutos depois do encerramento, o mesmo atendimento reabre com quem atendeu, sem passar de novo pelo robô e pela fila. Não vale para o chat do site nem para grupos. Vazio = desligada.
+- **Horário da fila** (Filas › ícone de calendário): cada fila tem o seu horário (mesmo formato do horário do canal). Quem for direcionado pelo menu para uma fila fechada fica sabendo que o setor está fora do horário e que a resposta vem quando abrir.
+- **Feriados** (Configurações da empresa): datas avulsas ou que repetem todo ano. No feriado, o atendimento automático responde com a mensagem de fora do horário de cada canal.
+- Migração 000067: `tenants.reopen_grace_minutes`, `queues.business_hours` e tabela `holidays`.
+
+## [12.59.0] - 2026-12-21
+
+### Adicionado
+- **Pausar atendimento** (Atendimentos › ⋮ Mais ações › Pausar/Retomar): o atendimento pausado mostra a etiqueta "Pausado", não passa por transbordo nem é encerrado por inatividade e volta sozinho quando o cliente responde.
+- **Motivos de encerramento cadastráveis** (Configurações da empresa › Configurações de Atendimento): a empresa cadastra os próprios motivos, que aparecem como atalhos no Resolver. Sem cadastro, ficam os motivos sugeridos.
+- **Exigir motivo ao resolver**: com a chave ligada, o botão Resolver só encerra depois de escolher ou escrever o motivo.
+- Migração 000066: tabela `close_reasons`, `tenants.require_close_reason` e `tickets.paused_at`.
+
 ## [12.58.0] - 2026-12-21
 
 ### Adicionado

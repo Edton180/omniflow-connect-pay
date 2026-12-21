@@ -33,6 +33,7 @@ class OverflowTickets extends Command
                 ->where('t.queue_id', $queue->id)
                 ->whereIn('t.status', ['open', 'in_progress', 'pending'])
                 ->whereNotNull('t.assigned_to')
+                ->whereNull('t.paused_at') // pausado fica com quem pausou
                 // Dono sem sinal de presença dentro do tempo da fila (ao sair, last_seen marca a hora em que saiu)
                 ->whereNotExists(fn ($q) => $q->from('user_presence as up')
                     ->whereColumn('up.user_id', 't.assigned_to')

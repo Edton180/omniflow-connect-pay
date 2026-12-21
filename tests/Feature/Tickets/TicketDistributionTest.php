@@ -162,4 +162,44 @@ class TicketDistributionTest extends TestCase
 
         $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
     }
+
+    public function test_pausado_nao_transborda(): void
+    {
+        DB::table('queues')->where('id', $this->queue)->update(['overflow_minutes' => 5]);
+        $ana = $this->agent('Ana');
+        $this->agent('Bia');
+        DB::table('user_presence')->where('user_id', $ana)->update(['last_seen' => now()->subMinutes(10)]);
+        $t = $this->ticket($ana);
+        DB::table('tickets')->where('id', $t['id'])->update(['paused_at' => now()]);
+        DB::table('messages')->insert(['id' => Schema::newId(), 'ticket_id' => $t['id'], 'content' => 'Oi?', 'is_from_contact' => true, 'created_at' => now()]);
+
+        $this->artisan('tickets:overflow')->assertSuccessful();
+
+        $this->assertSame($ana, DB::table('tickets')->where('id', $t['id'])->value('assigned_to'));
+    }
+
+    public function test_fila_fora_do_horario_nao_distribui(): void
+    {
+        $days = array_fill_keys(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], ['enabled' => false]);
+        DB::table('queues')->where('id', $this->queue)->update(['business_hours' => json_encode(['enabled' => true] + $days)]);
+        $this->agent('Ana');
+
+        $this->assertNull(app(TicketDistributor::class)->assign($this->ticket()));
+    }
+
+    public function test_motivo_obrigatorio_vale_no_servidor(): void
+    {
+        DB::table('tenants')->where('id', $this->tenant)->update(['require_close_reason' => true]);
+        $old = $this->ticket();
+        $viewer = new \App\Data\Viewer($this->agent('Ana'));
+
+        try {
+            \App\Data\Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => null], $old, $viewer);
+            $this->fail('Encerrou sem motivo');
+        } catch (\App\Data\DataException $e) {
+            $this->assertSame('close_reason_required', $e->codeName);
+        }
+        $ok = \App\Data\Hooks::beforeUpdate('tickets', ['status' => 'closed', 'close_reason' => 'Venda feita'], $old, $viewer);
+        $this->assertSame('closed', $ok['status']);
+    }
 }
