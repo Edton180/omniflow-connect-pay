@@ -66,6 +66,7 @@ export function TicketContactPanel({ ticket, onClose, onTagsChange }: { ticket: 
         )}
         <Row label="Fila">{ticket.queue?.name || "Sem fila"}</Row>
         <Row label="Responsável">{ticket.assigned_user?.full_name || "Ninguém"}</Row>
+        {ticket.status === "closed" && ticket.close_reason && <Row label="Motivo do encerramento">{ticket.close_reason}</Row>}
         <Button variant="link" size="sm" className="h-auto px-0 pt-2" asChild>
           <Link to={`/tickets/${ticket.id}`} state={{ from: "chat" }}><ExternalLink className="mr-1 h-3 w-3" />Detalhes do ticket</Link>
         </Button>
