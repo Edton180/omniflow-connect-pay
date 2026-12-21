@@ -170,6 +170,9 @@ export default function TicketsImproved() {
     }
   }, [selectedTicket]);
 
+  // Trocar de conversa volta para mensagem ao cliente (a nota interna não passa de uma para outra)
+  useEffect(() => { setIsPrivateNote(false); }, [selectedTicket?.id]);
+
   // Realtime subscription for tickets
   useEffect(() => {
     if (!user?.id) return;
@@ -487,6 +490,7 @@ export default function TicketsImproved() {
       // Nota interna não sai do sistema e não vira a última mensagem do atendimento
       if (isPrivateNote) {
         await db.from("messages").update({ status: "sent" }).eq("id", insertedMessage.id);
+        setIsPrivateNote(false);
         setMessageText("");
         setMediaUrl(null);
         setMediaType(null);
