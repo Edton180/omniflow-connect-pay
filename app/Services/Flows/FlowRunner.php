@@ -405,7 +405,9 @@ class FlowRunner
                         // Oportunidade no CRM: cria o lead do contato na coluna escolhida ou move o que já existe
                         $column = ! empty($data['column_id']) ? DB::table('crm_columns')->where('id', $data['column_id'])->where('tenant_id', $ticket['tenant_id'])->value('id') : null;
                         if ($column) {
-                            $lead = DB::table('crm_leads')->where('tenant_id', $ticket['tenant_id'])->where('contact_id', $contact['id'])->value('id');
+                            // Lead do ticket atual (criado junto com o ticket); sem ele, o mais recente do contato
+                            $leads = DB::table('crm_leads')->where('tenant_id', $ticket['tenant_id'])->where('contact_id', $contact['id']);
+                            $lead = (clone $leads)->where('ticket_id', $ticket['id'])->value('id') ?? $leads->orderByDesc('created_at')->value('id');
                             $value = is_numeric($data['value'] ?? null) ? (float) $data['value'] : null;
                             $lead
                                 ? $this->db->update('crm_leads', $lead, array_filter(['column_id' => $column, 'value' => $value, 'ticket_id' => $ticket['id']], fn ($v) => $v !== null))

@@ -287,14 +287,21 @@ class FlowRunnerTest extends TestCase
             ['source' => 'ai', 'target' => 'crm'], ['source' => 'crm', 'target' => 'n'], ['source' => 'n', 'target' => 'sc'],
         ]);
         $t = $this->ticket();
+        $other = Schema::newId();
+        DB::table('crm_columns')->insert(['id' => $other, 'tenant_id' => $this->tenant, 'name' => 'Antigo', 'position' => 0]);
+        $old = Schema::newId();
+        DB::table('crm_leads')->insert(['id' => $old, 'tenant_id' => $this->tenant, 'column_id' => $other, 'contact_id' => $this->contact['id'], 'name' => 'Antigo', 'value' => 0, 'position' => 0, 'created_at' => now()->subDay(), 'updated_at' => now()->subDay()]);
+        DB::table('crm_leads')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'column_id' => $other, 'contact_id' => $this->contact['id'], 'ticket_id' => $t['id'], 'name' => 'Maria', 'value' => 0, 'position' => 0, 'created_at' => now()->subDays(2), 'updated_at' => now()->subDays(2)]);
         $fresh = (array) DB::table('tickets')->where('id', $t['id'])->first();
         app(FlowRunner::class)->handle(['id' => $channel, 'tenant_id' => $this->tenant], $fresh, $this->contact, 'oi', true, function (string $m) {
             $this->sent[] = $m;
         });
 
         $this->assertSame(['Pagamento pago', 'Cliente quer trocar o tamanho'], $this->sent);
+        // O lead de outro atendimento fica onde estava
+        $this->assertSame($other, DB::table('crm_leads')->where('id', $old)->value('column_id'));
         Http::assertSent(fn ($r) => $r['contact']['phone'] === '5511999990000' && $r['event'] === 'flow.webhook');
-        $lead = DB::table('crm_leads')->where('contact_id', $this->contact['id'])->first();
+        $lead = DB::table('crm_leads')->where('ticket_id', $t['id'])->first();
         $this->assertSame([$col, 150.0], [$lead->column_id, (float) $lead->value]);
         $this->assertSame('🤖 Resumo: Cliente quer trocar o tamanho', DB::table('contact_notes')->where('contact_id', $this->contact['id'])->value('content'));
         $msg = DB::table('scheduled_messages')->first();
