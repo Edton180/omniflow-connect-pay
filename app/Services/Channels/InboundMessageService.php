@@ -84,6 +84,9 @@ class InboundMessageService
                 if (empty($ticket['channel_id'])) {
                     $patch['channel_id'] = $channel['id'];
                 }
+                if (! empty($in->payload['referral']) && empty($ticket['ad_referral'])) {
+                    $patch['ad_referral'] = $in->payload['referral'];
+                }
                 $ticket = $db->update('tickets', $ticket['id'], $patch);
             } else {
                 $isNew = true;
@@ -96,7 +99,7 @@ class InboundMessageService
                     'status' => 'open',
                     'priority' => 'medium',
                     'last_message' => self::preview($in),
-                ]);
+                ] + (! empty($in->payload['referral']) ? ['ad_referral' => $in->payload['referral']] : []));
             }
 
             return [$ticket, $contact, $isNew];
@@ -151,7 +154,10 @@ class InboundMessageService
                 return;
             }
             if (! BusinessHours::isOpen($channel) || BusinessHours::isHoliday($channel['tenant_id'] ?? null)) {
-                $reply(BusinessHours::offlineMessage($channel));
+                // Fluxo com gatilho "fora do horário" (ou já em andamento) substitui o aviso padrão
+                if (! empty($contact['bot_disabled']) || ! $this->flows->handle($channel, $ticket, $contact, $in->text, $isNew, $reply, ['off_hours' => true])) {
+                    $reply(BusinessHours::offlineMessage($channel));
+                }
 
                 return;
             }

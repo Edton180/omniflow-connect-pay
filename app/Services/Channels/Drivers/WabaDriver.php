@@ -7,6 +7,7 @@
 namespace App\Services\Channels\Drivers;
 
 use App\Services\Channels\ChannelException;
+use App\Services\Channels\AdReferral;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\WebhookResult;
 use App\Services\Channels\WabaFlows;
@@ -523,6 +524,9 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             case 'reaction':
                 $text = (string) ($m['reaction']['emoji'] ?? '');
                 break;
+        }
+        if ($ad = AdReferral::fromWaba($m)) {
+            $payload['referral'] = $ad;
         }
 
         $phone = self::digits($m['from'] ?? '');
