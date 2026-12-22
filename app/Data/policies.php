@@ -124,4 +124,12 @@ return [
     'privacy_requests' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['tenant_admin'], 'delete' => []],
     // O histórico de consentimento é prova: grava pelo servidor e nunca muda nem é apagado pela tela.
     'consents' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    // Segurança do Trabalho: a equipe da clínica/consultoria lê e grava; cadastro de profissionais só o administrador.
+    'sst_companies' => ['all' => ['tenant']],
+    'sst_units' => ['all' => ['tenant']],
+    'sst_sectors' => ['all' => ['tenant']],
+    'sst_roles' => ['all' => ['tenant']],
+    'sst_ghes' => ['all' => ['tenant']],
+    'sst_employees' => ['all' => ['tenant']],
+    'sst_professionals' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
 ];
