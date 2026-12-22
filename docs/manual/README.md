@@ -581,6 +581,10 @@ as faturas no menu **Faturas**.
 **Para que serve:** as faturas do plano da empresa, com pagamento por Pix, boleto ou cartão, ou envio de
 comprovante quando o pagamento é manual.
 
+**Pix Automático:** com o Asaas ativo, o administrador ativa no quadro **Pix Automático**: paga a
+fatura aberta por um QR Code e autoriza no app do banco. As próximas renovações são pagas sozinhas.
+Dá para cancelar no mesmo quadro. Detalhes em [Pix Automático](../pagamentos/pix-automatico.md).
+
 ### Assinatura vencida
 
 | Administrador da empresa | Funcionário |
