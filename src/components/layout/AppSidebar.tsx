@@ -299,14 +299,15 @@ export function useMenuSections() {
     if (!isTenantAdmin) return [];
     const sections = adminSections.map(section => ({
       ...section,
-      items: section.items.filter(checkAccess),
+      // Telas ligadas a um módulo do plano (ex.: WebChat) somem quando o plano não inclui
+      items: section.items.filter((item) => checkAccess(item) && (() => { const f = featureForPath(item.href); return !f || hasFeature(f); })()),
     })).filter(s => s.items.length > 0);
     // Revenda: a empresa parceira ganha a tela "Meus clientes"
     if (partner) {
       sections.unshift({ label: "Revenda", items: [{ titleKey: "navigation.partnerClients", href: "/partner/clients", icon: Store }] });
     }
     return sections;
-  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner]);
+  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner, hasFeature]);
 
   const filteredSuperAdminSections = useMemo(() => {
     if (!isSuperAdmin) return [];
