@@ -18,6 +18,7 @@ use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
+use App\Services\Sst\SstRules;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,6 +50,8 @@ class Hooks
         'webhook_configs', 'n8n_configs', 'system_settings',
         // privacidade
         'privacy_settings', 'privacy_requests',
+        // segurança do trabalho
+        'sst_companies', 'sst_employees', 'sst_professionals',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -81,6 +84,10 @@ class Hooks
             if (Schema::hasColumn($table, $col) && empty($row[$col])) {
                 $row[$col] = $now;
             }
+        }
+
+        if (str_starts_with($table, 'sst_')) {
+            $row = SstRules::apply($table, $row, $row);
         }
 
         switch ($table) {
@@ -128,6 +135,10 @@ class Hooks
         self::guardTenant($table, $changes, $old, $viewer);
         if (Schema::hasColumn($table, 'updated_at') && ! array_key_exists('updated_at', $changes)) {
             $changes['updated_at'] = self::now();
+        }
+
+        if (str_starts_with($table, 'sst_')) {
+            $changes = SstRules::apply($table, $changes, array_merge($old, $changes));
         }
 
         switch ($table) {
@@ -189,7 +200,12 @@ class Hooks
         return $changes;
     }
 
-    public static function beforeDelete(string $table, array $old, Viewer $viewer): void {}
+    public static function beforeDelete(string $table, array $old, Viewer $viewer): void
+    {
+        if (str_starts_with($table, 'sst_')) {
+            SstRules::checkDelete($table, $old);
+        }
+    }
 
     // ------------------------------------------------------------------ depois
 

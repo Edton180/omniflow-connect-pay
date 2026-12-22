@@ -31,6 +31,7 @@ export const CATEGORIAS = [
   "Fluxos e robô",
   "Inteligência artificial",
   "Vendas e CRM",
+  "Segurança do Trabalho",
   "Ferramentas",
   "Empresa",
   "Integrações",
