@@ -14,6 +14,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
 
+## [12.70.0] - 2026-12-22
+
+### Corrigido
+- **Telas que existiam mas não apareciam no menu:**
+  - Super admin: novo grupo **Minha empresa** com **Configurações da empresa** (atendimento, perfis de acesso, feriados, motivos de encerramento, Sua marca, fiscal) e **Central de ajuda**, e o item **Configurações do sistema** (e-mail SMTP, boas-vindas, verificação em duas etapas obrigatória) no grupo Sistema.
+  - Administrador da empresa: **Privacidade** (LGPD) em Administração e **WebChat** em Integrações.
+  - No painel do super admin, o atalho "Secrets de Pagamento" passou a se chamar **Configurações do sistema**, que é a tela que ele abre.
+- **Busca da barra de cima (Ctrl+K):** acha todas as telas do menu da pessoa pelo nome, e não só cinco. Itens repetidos saíram, e "Relatórios de Agentes" só aparece para quem abre essa tela.
+
 ## [12.69.0] - 2026-12-22
 
 ### Adicionado
