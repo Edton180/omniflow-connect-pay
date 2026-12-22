@@ -36,6 +36,23 @@ empresa; profissionais só o administrador grava.
 - Menu, liberação por plano e perfis de acesso usam o mesmo mecanismo dos outros módulos
   (`src/hooks/useFeatureAccess.tsx`, chave `sst`, marcada como opcional).
 
+## Etapa 1b (12.79.0): grupo, terceirizadas, histórico e dimensionamento
+
+- **Grupo econômico** (`sst_companies.group_name`) e **terceirizada** (`contractor_company_id`, a empresa
+  contratante, da mesma conta e nunca ela mesma). A contratante com terceirizada vinculada não é excluída.
+- **Histórico de lotação** (`sst_employee_history`): a cada inclusão do funcionário, ou mudança de
+  empresa, unidade, setor, cargo ou GHE, `SstRules::recordHistory` (chamado nos hooks depois de gravar)
+  fecha o período aberto na data de hoje e abre outro. O primeiro começa na admissão. A tela só lê;
+  setor, cargo, unidade e GHE que aparecem no histórico não são excluídos.
+- **Importação pelo XML do eSocial**: o diálogo de importação aceita um ou mais XML de admissão
+  (S-2200) ou de início de TSV (S-2300), também em lote; lê nome, CPF, nascimento, sexo, matrícula,
+  admissão, cargo, CBO, telefone e e-mail.
+- **Dimensionamento do SESMT (NR-4, Anexo II) e da CIPA (NR-5, Quadro I)** em
+  `src/lib/sst-dimensioning.ts`, pela empresa toda e por unidade, contando quem não está desligado.
+  É uma conta de referência: a tela avisa que a norma conta por estabelecimento.
+
+Migração `2026_01_01_000082_sst_groups_history.php`.
+
 ## Próximas etapas
 
 Riscos e inventário (PGR), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
