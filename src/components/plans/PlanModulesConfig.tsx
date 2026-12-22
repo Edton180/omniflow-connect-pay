@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ALL_MODULES } from "@/hooks/useFeatureAccess";
+import { ALL_MODULES, isOptionalModule } from "@/hooks/useFeatureAccess";
 
 interface PlanModulesConfigProps {
   modules: Record<string, boolean>;
@@ -9,7 +9,7 @@ interface PlanModulesConfigProps {
 
 export function PlanModulesConfig({ modules, onChange }: PlanModulesConfigProps) {
   const toggle = (key: string) => {
-    onChange({ ...modules, [key]: !modules[key] });
+    onChange({ ...modules, [key]: !(modules[key] ?? !isOptionalModule(key)) });
   };
 
   return (
@@ -20,7 +20,7 @@ export function PlanModulesConfig({ modules, onChange }: PlanModulesConfigProps)
           <div key={mod.key} className="flex items-center gap-2">
             <Checkbox
               id={`mod-${mod.key}`}
-              checked={modules[mod.key] ?? true}
+              checked={modules[mod.key] ?? !isOptionalModule(mod.key)}
               onCheckedChange={() => toggle(mod.key)}
             />
             <Label htmlFor={`mod-${mod.key}`} className="text-sm cursor-pointer">
