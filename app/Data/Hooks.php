@@ -10,6 +10,7 @@ use App\Jobs\RegisterChannelWebhook;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
+use App\Services\Channels\SendDelay;
 use App\Services\Events\EventBus;
 use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
@@ -117,6 +118,7 @@ class Hooks
                 if (! isset($row['status']) || $row['status'] === null) {
                     $row['status'] = ! empty($row['is_from_contact']) ? 'received' : 'sent';
                 }
+                $row = SendDelay::hold($row);
                 break;
         }
 
@@ -500,7 +502,7 @@ class Hooks
             $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->first(['channel_id', 'channel']);
             $type = $ticket?->channel_id ? DB::table('channels')->where('id', $ticket->channel_id)->value('type') : ($ticket->channel ?? null);
             if (ChannelManager::supports($type)) {
-                ChannelManager::queue($msg['id']);
+                ChannelManager::queue($msg['id'], SendDelay::remaining($msg));
             }
         }
 
