@@ -48,6 +48,7 @@ class FinanceTest extends TestCase
         $cats = collect($this->f->categories($this->tenant));
         $this->assertSame(count(FinanceService::DEFAULT_CATEGORIES['income']) + count(FinanceService::DEFAULT_CATEGORIES['expense']), $cats->count());
         $this->assertCount($cats->count(), $this->f->categories($this->tenant), 'não duplica ao listar de novo');
+        $this->assertSame(1, DB::table('finance_categories')->where('tenant_id', $this->tenant)->where('name', 'Aluguel')->count());
 
         $rent = $this->expense();
         $this->f->savePayable($this->owner, $this->tenant, ['description' => 'Aluguel', 'amount' => 1500, 'due_date' => '2026-12-10', 'category_id' => $rent]);
@@ -72,6 +73,9 @@ class FinanceTest extends TestCase
         $paid = $this->f->payPayable($this->tenant, $rows[0]['id'], ['paid_amount' => 35, 'payment_method' => 'pix', 'paid_date' => '2027-01-30']);
         $this->assertSame('paid', $paid['status']);
         $this->assertSame(35.0, (float) $paid['paid_amount']);
+        $this->travelTo('2026-12-22 10:00:00');
+        $this->assertSame(0.0, $this->f->payables($this->tenant, [])['totals']['paid_month'], 'pagamento com data no mês que vem não entra no mês de hoje');
+        $this->travelBack();
         try {
             $this->f->savePayable($this->owner, $this->tenant, ['id' => $rows[0]['id'], 'description' => 'Y', 'amount' => 1, 'due_date' => '2027-01-31']);
             $this->fail('conta paga não pode ser editada');

@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import AccountsReceivable from "./AccountsReceivable";
 
@@ -63,6 +64,16 @@ function useCategories() {
 export default function Finance() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("aba") || "pagar";
+  const { hasRole } = useAuth();
+  if (!hasRole("super_admin") && !hasRole("tenant_admin")) {
+    return (
+      <AppLayout>
+        <div className="p-4 md:p-6">
+          <Card><CardContent className="p-12 text-center text-muted-foreground">Só o administrador da empresa pode abrir o Financeiro.</CardContent></Card>
+        </div>
+      </AppLayout>
+    );
+  }
   return (
     <AppLayout>
       <div className="p-4 md:p-6 space-y-6">

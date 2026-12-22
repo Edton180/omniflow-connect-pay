@@ -34,12 +34,19 @@ class FinanceService
     public function categories(string $tenantId): array
     {
         if (! DB::table('finance_categories')->where('tenant_id', $tenantId)->exists()) {
-            $now = $this->now();
-            foreach (self::DEFAULT_CATEGORIES as $kind => $names) {
-                foreach ($names as $name) {
-                    DB::table('finance_categories')->insert(['id' => Schema::newId(), 'tenant_id' => $tenantId, 'name' => $name, 'kind' => $kind, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+            // A trava na linha da empresa evita que duas abas abertas criem as sugestões duas vezes.
+            DB::transaction(function () use ($tenantId) {
+                DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
+                if (DB::table('finance_categories')->where('tenant_id', $tenantId)->exists()) {
+                    return;
                 }
-            }
+                $now = $this->now();
+                foreach (self::DEFAULT_CATEGORIES as $kind => $names) {
+                    foreach ($names as $name) {
+                        DB::table('finance_categories')->insert(['id' => Schema::newId(), 'tenant_id' => $tenantId, 'name' => $name, 'kind' => $kind, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+                    }
+                }
+            });
         }
 
         return DB::table('finance_categories')->where('tenant_id', $tenantId)->orderBy('kind')->orderBy('name')->get()->map(fn ($r) => (array) $r)->all();
@@ -140,7 +147,7 @@ class FinanceService
             'today' => round((float) (clone $open)->where('due_date', $today)->sum('amount'), 2),
             'next7' => round((float) (clone $open)->whereBetween('due_date', [$today, CarbonImmutable::parse($today)->addDays(7)->toDateString()])->sum('amount'), 2),
             'paid_month' => round((float) DB::table('accounts_payable')->where('tenant_id', $tenantId)->where('status', 'paid')
-                ->where('paid_at', '>=', $month.'-01 00:00:00')->sum(DB::raw('coalesce(paid_amount, amount)')), 2),
+                ->where('paid_at', '>=', $month.'-01 00:00:00')->where('paid_at', '<', CarbonImmutable::parse($month.'-01')->addMonth()->format('Y-m-d 00:00:00'))->sum(DB::raw('coalesce(paid_amount, amount)')), 2),
         ]];
     }
 

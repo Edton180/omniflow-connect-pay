@@ -12,6 +12,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useAuth } from "@/hooks/useAuth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText, QrCode, Send, RefreshCw, Copy, ExternalLink, CreditCard } from "lucide-react";
 import { format } from "date-fns";
@@ -28,6 +29,8 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
   const queryClient = useQueryClient();
+  const { hasRole } = useAuth();
+  const canCategorize = hasRole("super_admin") || hasRole("tenant_admin");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [payDialog, setPayDialog] = useState<any>(null);
@@ -67,7 +70,7 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
       if (error) throw error;
       return (data?.categories || []) as Array<{ id: string; name: string; kind: string; is_active: boolean }>;
     },
-    enabled: !!tenantId,
+    enabled: !!tenantId && canCategorize,
     select: (all) => all.filter((c) => c.kind === "income"),
   });
 
@@ -318,13 +321,13 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
                             <QrCode className="h-3 w-3" /> Cobrança {r.sent_count > 0 ? `enviada ${r.sent_count}x` : "gerada"}
                           </Badge>
                         )}
-                        <Select value={r.category_id || "none"} onValueChange={(v) => setCategory(r, v)}>
+                        {canCategorize && <Select value={r.category_id || "none"} onValueChange={(v) => setCategory(r, v)}>
                           <SelectTrigger className="h-6 w-auto gap-1 px-2 text-xs" aria-label="Categoria da receita"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none">Sem categoria</SelectItem>
                             {incomeCategories.filter((c) => c.is_active || c.id === r.category_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                           </SelectContent>
-                        </Select>
+                        </Select>}
                         {r.notes && <span className="text-xs italic">{r.notes}</span>}
                       </div>
                     </div>
