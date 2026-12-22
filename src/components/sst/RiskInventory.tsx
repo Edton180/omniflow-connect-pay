@@ -19,7 +19,7 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { fmtDate, type SstCompany, type StructureItem } from "@/lib/sst";
-import { EXPOSURES, HAZARD_TYPES, evaluate, pickMatrix, toMatrix, type RiskMatrixData, type SstRisk } from "@/lib/sst-risk";
+import { EXPOSURES, HAZARD_TYPES, INSALUBRITY, NR15_ANNEXES, NR16_ANNEXES, evaluate, pickMatrix, toMatrix, type RiskMatrixData, type SstRisk } from "@/lib/sst-risk";
 
 const NONE = "__none";
 const ALL = "__all";
@@ -83,6 +83,7 @@ export function RiskInventory({ company, tenantId, onCompanyChanged }: { company
       limit_value: edit.assessment === "quantitativa" ? num(edit.limit_value) : null,
       unit: edit.assessment === "quantitativa" ? edit.unit || null : null,
       exposure_time: edit.exposure_time || null, special_activity: !!edit.special_activity,
+      insalubrity: edit.insalubrity || null, insalubrity_annex: edit.insalubrity ? edit.insalubrity_annex || null : null, danger_annex: edit.danger_annex || null,
       matrix_id: matrix?.id ?? null, probability: edit.probability || null, severity: edit.severity || null,
       controls: edit.controls || null, epc: edit.epc || null, epi: edit.epi || null,
       assessed_at: edit.assessed_at || null, assessor_id: edit.assessor_id || null, is_active: edit.is_active ?? true,
@@ -168,7 +169,7 @@ export function RiskInventory({ company, tenantId, onCompanyChanged }: { company
                     <div className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: HAZARD_TYPES[r.hazard_type]?.color }} title={HAZARD_TYPES[r.hazard_type]?.label} />
                       <div className="min-w-0">
-                        <p className="font-medium">{r.hazard}{r.special_activity && <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-600">aposentadoria especial</span>}</p>
+                        <p className="font-medium">{r.hazard}{r.special_activity && <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-600">aposentadoria especial</span>}{r.insalubrity && <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-600">insalubre</span>}{r.danger_annex && <span className="ml-2 text-[10px] uppercase tracking-wide text-red-600">perigoso</span>}</p>
                         <p className="text-xs text-muted-foreground">{HAZARD_TYPES[r.hazard_type]?.label}{r.source ? ` · ${r.source}` : ""}</p>
                       </div>
                     </div>
@@ -249,6 +250,11 @@ export function RiskInventory({ company, tenantId, onCompanyChanged }: { company
                 <div className="grid gap-3 sm:grid-cols-2 items-end">
                   {select("Avaliado por", edit.assessor_id, lists.pros, (v) => setEdit({ ...edit, assessor_id: v }), "—")}
                   <div className="flex items-center gap-2 pb-2"><Switch id="rk-special" checked={!!edit.special_activity} onCheckedChange={(v) => setEdit({ ...edit, special_activity: v })} /><Label htmlFor="rk-special">Atividade especial (aposentadoria especial)</Label></div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {select("Insalubridade (NR-15)", edit.insalubrity, Object.entries(INSALUBRITY).map(([id, name]) => ({ id, name })), (v) => setEdit({ ...edit, insalubrity: v as SstRisk["insalubrity"] }), "Não insalubre")}
+                  {select("Anexo da NR-15", edit.insalubrity_annex, NR15_ANNEXES.map((a) => ({ id: a, name: a })), (v) => setEdit({ ...edit, insalubrity_annex: v }), "—")}
+                  {select("Periculosidade (NR-16)", edit.danger_annex, NR16_ANNEXES.map((a) => ({ id: a, name: a })), (v) => setEdit({ ...edit, danger_annex: v }), "Não perigoso")}
                 </div>
               </section>
 
