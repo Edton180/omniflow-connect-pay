@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.127.0] - 2026-12-26
+
+### Adicionado
+- **Testar o fluxo** (Fluxos do robô › Testar): conversa com o desenho atual, mesmo sem salvar, como se
+  fosse o cliente. Nada é enviado nem gravado; ações aparecem descritas.
+- **Menu com opções de outro sistema:** as opções vêm de uma lista em JSON buscada na hora (até 30), com
+  saídas "Escolheu uma opção" e "Sem opções"; a escolha e o valor ficam em variáveis.
+- **Bloco Modelo do WhatsApp** com variáveis do contato e do fluxo, texto para outras conexões e
+  **Novo modelo** para criar e mandar para aprovação sem sair do fluxo.
+
 ## [12.126.0] - 2026-12-26
 
 ### Adicionado
