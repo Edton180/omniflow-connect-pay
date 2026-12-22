@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { useAuth } from "@/hooks/useAuth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText, QrCode, Send, RefreshCw, Copy, ExternalLink, CreditCard } from "lucide-react";
 import { format } from "date-fns";
@@ -22,11 +23,14 @@ const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4
 /** Formas de cobrança que os gateways aceitam. */
 const METHOD_LABELS: Record<string, string> = { pix: "⚡ Pix", boleto: "📄 Boleto", card: "💳 Cartão", crypto: "₿ Cripto" };
 
-export default function AccountsReceivable() {
+/** embedded: aba "A receber" dentro da tela Financeiro (sem o menu e o título da página). */
+export default function AccountsReceivable({ embedded = false }: { embedded?: boolean }) {
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
   const queryClient = useQueryClient();
+  const { hasRole } = useAuth();
+  const canCategorize = hasRole("super_admin") || hasRole("tenant_admin");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [payDialog, setPayDialog] = useState<any>(null);
@@ -58,7 +62,25 @@ export default function AccountsReceivable() {
   });
   const activeGateways = gateways.filter((g) => g.is_active);
 
+  // Categorias de receita (Financeiro › Categorias)
+  const { data: incomeCategories = [] } = useQuery({
+    queryKey: ["finance-categories", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "categories" } });
+      if (error) throw error;
+      return (data?.categories || []) as Array<{ id: string; name: string; kind: string; is_active: boolean }>;
+    },
+    enabled: !!tenantId && canCategorize,
+    select: (all) => all.filter((c) => c.kind === "income"),
+  });
+
   const reload = () => queryClient.invalidateQueries({ queryKey: ["accounts_receivable"] });
+
+  const setCategory = async (r: any, categoryId: string) => {
+    const { error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "receivable_category", id: r.id, category_id: categoryId === "none" ? null : categoryId } });
+    if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
+    reload();
+  };
 
   /** Chama a função de cobranças e devolve os dados (ou avisa o erro). */
   const run = async (id: string, body: Record<string, unknown>) => {
@@ -151,15 +173,17 @@ export default function AccountsReceivable() {
 
   const uniqueClients = new Set(filtered.map((r: any) => r.contact_id)).size;
 
+  const Wrap = embedded ? Fragment : AppLayout;
+
   return (
-    <AppLayout>
-      <div className="p-4 md:p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <Wrap>
+      <div className={embedded ? "space-y-6" : "p-4 md:p-6 space-y-6"}>
+        {!embedded && <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2"><DollarSign className="h-6 w-6 text-primary" /> Contas a Receber</h1>
             <p className="text-muted-foreground text-sm">Carnê e crediário — parcelas dos clientes</p>
           </div>
-        </div>
+        </div>}
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -297,6 +321,13 @@ export default function AccountsReceivable() {
                             <QrCode className="h-3 w-3" /> Cobrança {r.sent_count > 0 ? `enviada ${r.sent_count}x` : "gerada"}
                           </Badge>
                         )}
+                        {canCategorize && <Select value={r.category_id || "none"} onValueChange={(v) => setCategory(r, v)}>
+                          <SelectTrigger className="h-6 w-auto gap-1 px-2 text-xs" aria-label="Categoria da receita"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Sem categoria</SelectItem>
+                            {incomeCategories.filter((c) => c.is_active || c.id === r.category_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>}
                         {r.notes && <span className="text-xs italic">{r.notes}</span>}
                       </div>
                     </div>
@@ -403,6 +434,6 @@ export default function AccountsReceivable() {
           </div>
         </DialogContent>
       </Dialog>
-    </AppLayout>
+    </Wrap>
   );
 }

@@ -42,6 +42,7 @@ class FunctionsController extends Controller
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
+        'finance' => Functions\Finance::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,

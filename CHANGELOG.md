@@ -14,6 +14,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   supervisor veem todos.
 - **Contatos duplicados** (Contatos › Duplicados): acha contatos com o mesmo telefone (com ou sem o nono
   dígito) ou e-mail e junta num só, levando conversas, negócios, tarefas, agendamentos e etiquetas.
+## [12.101.0] - 2026-12-22
+
+### Adicionado
+- **Financeiro:** o item "Contas a Receber" do menu virou **Financeiro**, com as abas A pagar, A receber, Contas fixas, Categorias e Aviso no WhatsApp. O endereço antigo abre a aba A receber.
+- **Contas a pagar:** lançamento com fornecedor, categoria, documento (nota, boleto ou Pix) e parcelas mensais. Totais de vencidas, de hoje, dos próximos 7 dias e do pago no mês. Pagar (com valor, data e forma), editar, cancelar e desfazer.
+- **Contas fixas:** aluguel, internet e salário são lançados sozinhos todo mês no dia escolhido. Se o dia já passou, a primeira conta é lançada no mês seguinte.
+- **Categorias de receita e despesa**, criadas já com sugestões. Categoria com lançamentos é desativada, e não apagada. As parcelas a receber também ganham categoria.
+- **Aviso de vencimento no WhatsApp** dos administradores, uma vez por dia a partir das 8h, com as contas vencidas e as que vão vencer (antecedência de 0 a 15 dias). Comando `finance:daily`. Doc: `docs/pdv/financeiro.md`.
+
 
 ## [12.100.0] - 2026-12-22
 
@@ -30,6 +39,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Alterado
 - **Proposta comercial:** o slide do PDV passa a citar orçamentos (PDF, WhatsApp e faturamento em partes), tabelas de preço, comissão por produto, consignado e o aviso automático ao cliente nas ordens de serviço. PDF refeito.
+
 ## [12.98.0] - 2026-12-22
 
 ### Adicionado

@@ -97,6 +97,8 @@ if (config('omniflow.engine.enabled')) {
 Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(5);
 // Sequências: próxima etapa de cada contato inscrito, dentro da janela de horário
 Schedule::command('sequences:run')->everyMinute()->withoutOverlapping(5);
+// Financeiro: contas fixas do mês e aviso de vencimento no WhatsApp do dono (de hora em hora das 8h às 21h; o aviso sai uma vez por dia).
+Schedule::command('finance:daily')->hourly()->between('8:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(30);
 // CRM: perda automática por inatividade e lixeira de 30 dias
 Schedule::command('crm:housekeeping')->hourly()->withoutOverlapping(30);
 
