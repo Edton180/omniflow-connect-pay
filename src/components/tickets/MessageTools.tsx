@@ -264,8 +264,31 @@ export function MessageExtras({ message, all, position }: { message: any; all: a
       {p.edited_at && !message.deleted_at && <span className="text-[10px] opacity-70">editada</span>}
       {p.forwarded_from && <span className="text-[10px] opacity-70 inline-flex items-center gap-0.5"><Forward className="h-3 w-3" />encaminhada</span>}
       {message.status === "sending" && !message.deleted_at && p.hold_until && <HeldSend message={message} />}
+      {String(message.media_type || "").startsWith("audio") && message.media_url && !message.deleted_at && <Transcription message={message} />}
       {message.status === "failed" && <span className="text-[11px] font-medium text-red-200 dark:text-red-300 bg-red-700/80 rounded px-1.5" title={message.error_message || ""}>Falhou{message.error_message ? `: ${String(message.error_message).slice(0, 140)}` : ""}</span>}
     </div>
+  );
+}
+
+/** Texto do áudio (IA da empresa): mostra a transcrição ou o botão para pedir. */
+function Transcription({ message }: { message: any }) {
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const saved = messagePayload(message).transcription?.text ?? text;
+  if (saved !== null && saved !== undefined) {
+    return <p className="w-full text-xs italic opacity-80 whitespace-pre-wrap" title="Transcrição feita pela IA">{saved || "(sem fala no áudio)"}</p>;
+  }
+  const run = async () => {
+    setBusy(true);
+    const { data, error } = await db.functions.invoke("message-action", { body: { action: "transcribe", messageId: message.id } });
+    setBusy(false);
+    if (error || data?.success === false) { toast.error(error?.message || data?.error || "Não foi possível transcrever."); return; }
+    setText(data.text ?? "");
+  };
+  return (
+    <button type="button" onClick={run} disabled={busy} className="inline-flex items-center gap-1 text-[11px] underline opacity-80 hover:opacity-100 disabled:opacity-50">
+      <FileText className="h-3 w-3" />{busy ? "Transcrevendo..." : "Transcrever"}
+    </button>
   );
 }
 

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.74.0] - 2026-12-22
+## [12.77.0] - 2026-12-22
 
 ### Adicionado
 - **Módulo Segurança do Trabalho (opcional, etapa 1: cadastros):** nova seção do menu, liberada por plano ou por empresa. Painel com números e pendências de cadastro; empresas atendidas (CNPJ, CPF, CAEPF ou CNO conferidos, CNAE, grau de risco, endereço pelo CEP, médico coordenador do PCMSO e responsável pelos registros ambientais); ficha da empresa com unidades, setores, cargos (CBO e descrição das atividades) e GHE; funcionários com matrícula, admissão, situação e importação de planilha (.xlsx ou .csv, com prévia dos erros); profissionais responsáveis com conselho e registro. Regras no servidor: documentos validados, vínculos só dentro da mesma empresa e da mesma conta, e cadastro em uso não pode ser excluído. Doc: `docs/sst/modulo.md`.
@@ -12,6 +12,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - **Planos › Módulos Habilitados:** desmarcar um módulo num plano sem configuração salva desligava também os outros; agora o plano grava todos os módulos explicitamente.
+
+## [12.76.0] - 2026-12-22
+
+### Adicionado
+- **Transcrever áudio:** cada áudio da conversa ganhou o botão "Transcrever"; o texto aparece embaixo do áudio para todos da equipe. Usa a chave da OpenAI (modelo `gpt-transcribe`) ou da Groq (`whisper-large-v3-turbo`) cadastrada em Configurações › IA.
+- **Transcrição automática:** em Configurações da empresa, "Transcrever áudios recebidos" transcreve sozinho todo áudio que o cliente manda.
+- Só são transcritos arquivos guardados no próprio servidor, até 25 MB, respeitando quem pode ver a conversa.
 
 ## [12.73.1] - 2026-12-22
 

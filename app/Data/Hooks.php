@@ -7,6 +7,8 @@
 namespace App\Data;
 
 use App\Jobs\RegisterChannelWebhook;
+use App\Jobs\TranscribeAudio;
+use App\Services\AI\Transcriber;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
@@ -515,6 +517,11 @@ class Hooks
                 $new = (array) DB::table('tickets')->where('id', $ticket->id)->first();
                 self::afterUpdate('tickets', $new, $old, Viewer::service());
             }
+        }
+        // Áudio do cliente: transcrição automática, se a empresa ligou (Configurações da empresa)
+        if (! empty($msg['is_from_contact']) && Transcriber::isAudio($msg) && ! empty($msg['ticket_id'])
+            && DB::table('tickets')->join('tenants', 'tenants.id', '=', 'tickets.tenant_id')->where('tickets.id', $msg['ticket_id'])->value('tenants.auto_transcribe')) {
+            TranscribeAudio::dispatch($msg['id']);
         }
         // Mensagem do contato: atualiza "visto por último"
         if (! empty($msg['is_from_contact']) && ! empty($msg['contact_id'])) {

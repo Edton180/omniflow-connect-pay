@@ -93,6 +93,7 @@ return [
             'hide_contact_data' => 'bool',
             'send_delay_seconds' => 'int',
             'send_delay_group' => 'bool',
+            'auto_transcribe' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [
