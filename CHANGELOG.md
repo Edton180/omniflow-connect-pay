@@ -7,6 +7,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Adicionado
 - **Orçamentos no PDV:** botão "Orçamento" no rodapé da venda guarda a venda da tela como orçamento, com validade em dias e observações para o cliente, sem mexer no estoque nem no caixa. Botão "Orçamentos" no topo do PDV lista os orçamentos (abertos, enviados, aprovados, vencidos e que viraram venda) com envio pelo WhatsApp, impressão ou PDF, aprovado/recusado e cancelar. "Abrir na venda" leva o orçamento para a tela: ao finalizar (ou quando o caixa fechar a pré-venda) ele vira venda; salvar de novo cria a versão seguinte com o mesmo número. Doc: `docs/pdv/orcamentos.md`.
 
+## [12.82.0] - 2026-12-22
+
+### Adicionado
+- **Ações em massa nos atendimentos:** em Relatórios › Exportar, o administrador filtra atendimentos por situação, fila, canal e período, vê quantos são e pode exportar as mensagens em um arquivo .zip (um .txt por atendimento, até 500 por vez) ou encerrar todos de uma vez (até 5.000), sem despedida e sem pesquisa de satisfação.
+- **Código de confirmação por e-mail:** encerrar em massa exige um código de 6 dígitos enviado ao e-mail do administrador, válido por 10 minutos, com até 5 tentativas e uso único.
+
 ## [12.81.0] - 2026-12-22
 
 ### Adicionado
