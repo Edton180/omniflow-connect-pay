@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.82.1] - 2026-12-22
+
+### Documentação
+- Manual: tempo de segurança, encaminhar, transcrever áudio, "Enviar e encerrar", nota em atendimento encerrado e ações em massa, com capturas em `docs/screenshots/atendimento/`.
+- Proposta comercial (HTML, Markdown e PDF) com as novidades do atendimento.
+
 ## [12.82.0] - 2026-12-22
 
 ### Adicionado
