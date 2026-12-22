@@ -145,4 +145,22 @@ class SendDelayTest extends TestCase
         $this->assertSame($this->agent->id, $copy->sender_id);
         $this->assertSame($m['id'], json_decode($copy->payload, true)['forwarded_from']);
     }
+
+    public function test_nao_encaminha_para_conversa_que_o_atendente_nao_ve(): void
+    {
+        $db = Store::system();
+        DB::table('tenants')->where('id', $this->tenant)->update(['ticket_visibility' => 'own']);
+        DB::table('profiles')->insert(['id' => $this->agent->id, 'tenant_id' => $this->tenant, 'full_name' => 'Ana']);
+        DB::table('tickets')->where('id', $this->ticket)->update(['assigned_to' => $this->agent->id]);
+        $m = $db->insert('messages', ['ticket_id' => $this->ticket, 'content' => 'Oi', 'is_from_contact' => true, 'status' => 'received']);
+        $c2 = $db->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'De outro', 'phone' => '5511966665555']);
+        $hidden = $db->insert('tickets', ['tenant_id' => $this->tenant, 'contact_id' => $c2['id'], 'channel' => 'zapi', 'status' => 'open']);
+
+        try {
+            $this->act(['action' => 'forward', 'messageId' => $m['id'], 'ticketId' => $hidden['id']]);
+            $this->fail('Encaminhou para conversa escondida');
+        } catch (FunctionException) {
+        }
+        $this->assertSame(0, DB::table('messages')->where('ticket_id', $hidden['id'])->count());
+    }
 }

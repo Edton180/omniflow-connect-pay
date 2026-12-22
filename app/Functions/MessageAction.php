@@ -162,8 +162,10 @@ class MessageAction extends ServerFunction
     private function forward(array $message, array $ticket, string $targetId, Viewer $viewer): array
     {
         $db = Store::system();
-        $target = $db->find('tickets', $targetId);
-        if (! $target || $target['tenant_id'] !== $ticket['tenant_id'] || ! $viewer->canAccessTenant($target['tenant_id'])) {
+        // Pelo Store do usuário: respeita a visibilidade de atendimentos (só os próprios / só das filas)
+        $mine = Store::as($viewer);
+        $target = $mine->find('tickets', $targetId);
+        if (! $target || $target['tenant_id'] !== $ticket['tenant_id'] || ! $mine->find('tickets', $ticket['id'])) {
             $this->fail('Conversa de destino não encontrada.', 404);
         }
         if (! empty($message['is_private'])) {
