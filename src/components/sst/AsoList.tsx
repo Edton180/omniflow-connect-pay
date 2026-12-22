@@ -200,7 +200,7 @@ export function AsoList({ companyId, tenantId, defaultDoctor }: { companyId: str
                     <span className="flex-1 min-w-40">{examName(r.exam_id)}</span>
                     <Input type="date" className="w-40" aria-label={`Data de ${examName(r.exam_id)}`} value={r.performed_at} onChange={(e) => change({ rows: form.rows.map((x, j) => j === i ? { ...x, performed_at: e.target.value } : x) })} />
                     <Select value={r.result || NONE} onValueChange={(v) => change({ rows: form.rows.map((x, j) => j === i ? { ...x, result: v === NONE ? "" : v as Row["result"] } : x) })}>
-                      <SelectTrigger className="w-32" aria-label={`Resultado de ${examName(r.exam_id)}`}><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-40" aria-label={`Resultado de ${examName(r.exam_id)}`}><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value={NONE}>Sem resultado</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="alterado">Alterado</SelectItem></SelectContent>
                     </Select>
                     <Button size="icon" variant="ghost" aria-label={`Tirar ${examName(r.exam_id)}`} onClick={() => change({ rows: form.rows.filter((_, j) => j !== i) })}><X className="h-4 w-4" /></Button>

@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.103.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3a:** tela **Exames** com o catálogo de exames da clínica (com botão para adicionar os exames mais comuns) e a lista de exames vencidos ou que vencem em 30 dias de todas as empresas atendidas.
+- Aba **PCMSO** na ficha da empresa: que exames cada cargo ou GHE faz, em que tipo de ASO e a periodicidade. Mostra a situação dos exames de cada funcionário (em dia, vencendo, vencido ou pendente); o vencimento é calculado sozinho.
+- Aba **ASO**: atestado com os exames sugeridos pelo PCMSO, resultado de cada exame, médico e conclusão (apto, apto com restrição ou inapto). Emitido, fica travado e sai em PDF com os riscos, os exames e os campos de assinatura.
+- Tutorial "Exames, PCMSO e ASO", com vídeo.
+
 ## [12.98.0] - 2026-12-22
 
 ### Adicionado

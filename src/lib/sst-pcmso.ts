@@ -92,7 +92,7 @@ export function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: 
       ${s.exams.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(fmtDate(x.performed_at))}</td><td>${esc(x.result === "alterado" ? "Alterado" : x.result === "normal" ? "Normal" : "")}</td></tr>`).join("") || `<tr><td colspan="3">Nenhum exame registrado.</td></tr>`}
     </table>
     <h3>Conclusão</h3>
-    <p>${box(a.result === "apto", "Apto")} ${box(a.result === "apto_restricao", "Apto com restrição")} ${box(a.result === "inapto", "Inapto")} para a função.</p>
+    <p>Para a função: ${box(a.result === "apto", "Apto")} ${box(a.result === "apto_restricao", "Apto com restrição")} ${box(a.result === "inapto", "Inapto")}</p>
     ${a.restrictions ? `<p><b>Restrições / observações:</b> ${esc(a.restrictions)}</p>` : ""}
     <p>Data do exame: ${esc(fmtDate(a.exam_date))} · Emitido em ${esc(fmtDate(a.issued_at))}</p>
     <div class="sign">
