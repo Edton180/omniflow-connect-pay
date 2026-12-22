@@ -35,6 +35,8 @@ Reúne os trabalhadores de todas as empresas atendidas. Cada funcionário fica l
 
 Ao abrir um funcionário com o **lápis**, o fim da janela mostra o **Histórico de lotação**: cada período com a unidade, o setor, o cargo e o GHE, de quando até quando. O sistema grava sozinho: sempre que você muda um desses campos e salva, o período anterior é fechado na data de hoje e um novo começa. O primeiro período começa na data de admissão. Esse histórico é a base do PPP e dos exames por mudança de função.
 
+O botão **PPP** de cada linha (ícone de documento) gera o Perfil Profissiográfico Previdenciário em PDF. Ele junta os dados da empresa e do funcionário, os períodos do histórico de lotação, os riscos de cada período (com intensidade, EPC, EPI e insalubridade), os exames, as CATs emitidas e os responsáveis pelos registros ambientais e pela monitoração biológica.
+
 ![Histórico de lotação](midia/seguranca-do-trabalho/funcionarios-3.jpg)
 
 ## Importar de planilha ou do eSocial

@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.525
+Afastamentos e acidentes mostra quem está afastado hoje, quantos já são pagos pelo INSS, as CATs a emitir e os dias de afastamento no ano.
+
+2
+00:00:09.525 --> 00:00:18.857
+Quem ficou 30 dias ou mais afastado precisa de exame de retorno. O botão Agendar retorno já abre a Agenda de exames com o funcionário.
+
+3
+00:00:18.857 --> 00:00:39.931
+Para lançar um afastamento, clique em Novo afastamento, escolha a empresa, o funcionário, o motivo, o CID e o início. O retorno fica em branco até a pessoa voltar.
+
+4
+00:00:39.931 --> 00:00:48.119
+Clique em Salvar. O sistema conta os dias e avisa quando passar dos 15 dias pagos pela empresa.
+
+5
+00:00:48.119 --> 00:01:16.532
+Para um acidente, clique em Registrar acidente e preencha o que aconteceu: data e hora, tipo, local, parte do corpo, agente causador, lesão e CID.
+
+6
+00:01:16.532 --> 00:01:27.739
+Ao salvar, entra em Tarefas a tarefa Emitir CAT, com o prazo legal. Na aba Acidentes e CAT, o botão CAT gera o PDF.
+
+7
+00:01:27.739 --> 00:01:38.641
+No Simulador do FAP, informe o RAT, a folha e os percentis do extrato. Ele mostra o FAP, o RAT ajustado e quanto a empresa economiza ou paga a mais.
+
+8
+00:01:38.641 --> 00:01:48.875
+Em CNAE × CID, os afastamentos aparecem agrupados pela atividade da empresa e pelo capítulo da CID, com dias e casos ligados ao trabalho.
