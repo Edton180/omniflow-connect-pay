@@ -395,7 +395,9 @@ cupom sai na hora para entregar ao cliente e é transmitido quando a SEFAZ volta
 A empresa também pode emitir **direto na SEFAZ, sem provedor**: escolhe "SEFAZ direto" em Configurações › Fiscal,
 envia o **certificado digital A1** (guardado criptografado) e testa a conexão com a SEFAZ do estado. O sistema monta,
 assina e transmite a NFC-e e a NF-e pelos web services oficiais e gratuitos, gera o DANFE com a logo da nota e faz
-cancelamento, carta de correção, inutilização e contingência offline da NFC-e.
+cancelamento, carta de correção, inutilização e contingência offline da NFC-e. A **NFS-e** sai pelo emissor nacional
+do governo (Sefin Nacional), com o mesmo certificado: basta o código de tributação nacional do serviço e, se o
+município pedir, a inscrição municipal.
 
 Com a calculadora da Receita ligada no servidor, a venda e a ordem de serviço mostram abaixo do total os
 **impostos da reforma (CBS e IBS)** estimados item por item. Para isso a empresa informa em Configurações ›
