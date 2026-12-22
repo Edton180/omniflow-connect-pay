@@ -8,6 +8,7 @@ namespace Tests\Feature\Finance;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Services\Finance\BusinessPanelService;
 use App\Services\Finance\FinanceReportService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\LedgerService;
@@ -59,5 +60,18 @@ class FinanceReportTest extends TestCase
         $this->assertGreaterThanOrEqual(30.0, $cf['days'][0]['out'], 'aluguel vence hoje');
         $this->assertGreaterThanOrEqual(2, count(array_filter($cf['days'], fn ($d) => collect($d['items'])->contains('description', 'Internet (conta fixa)'))));
         $this->assertNotNull($cf['first_negative']);
+
+        DB::table('service_orders')->where('id', $order)->update(['payment_details' => json_encode([['method' => 'pix_manual', 'amount' => 90]])]);
+        DB::table('service_order_items')->insert(['id' => Schema::newId(), 'service_order_id' => $order, 'product_id' => $product, 'description' => 'Caneca', 'quantity' => 2, 'unit_price' => 50, 'total' => 90]);
+        DB::table('products')->where('id', $product)->update(['stock_min' => 3]);
+        $panel = app(BusinessPanelService::class);
+        $p = $panel->summary($tenant);
+        $this->assertSame([1, 90.0, 90.0], [$p['today']['count'], $p['today']['total'], $p['today']['average']]);
+        $this->assertSame('Pix', $p['methods'][0]['label']);
+        $this->assertSame('Caneca', $p['top_products'][0]['name']);
+        $this->assertSame(1, $p['low_stock']['count']);
+        $this->assertSame(30.0, $p['payable_today']['total']);
+        $this->assertStringContainsString('1 venda(s), R$ 90,00', $panel->text($p));
+        $this->assertStringContainsString('1. Caneca: 2 un', $panel->text($p, 'top'));
     }
 }
