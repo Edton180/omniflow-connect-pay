@@ -360,7 +360,8 @@ class AiAgents
         AgentLog::write($agent, $ticket, 'handoff', self::REASONS[$reason] ?? $reason);
         $now = now()->utc()->format('Y-m-d H:i:s.u');
         DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => $reason, 'updated_at' => $now]);
-        if (! empty($agent['handoff_queue_id']) && empty($ticket['queue_id'])) {
+        // Lê a fila de novo: a habilidade "transferir" pode ter acabado de escolher uma
+        if (! empty($agent['handoff_queue_id']) && empty(DB::table('tickets')->where('id', $ticket['id'])->value('queue_id'))) {
             Store::system()->update('tickets', $ticket['id'], ['queue_id' => $agent['handoff_queue_id']]);
         }
         $db = Store::system();

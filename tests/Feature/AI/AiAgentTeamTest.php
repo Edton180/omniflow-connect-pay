@@ -131,7 +131,10 @@ class AiAgentTeamTest extends TestCase
 
     public function test_transferir_concluir_e_agente_silencioso(): void
     {
-        $a = $this->save(['name' => 'Atendente', 'channel_ids' => [$this->channel['id']], 'skills' => [
+        // fila padrão da transferência configurada: a fila escolhida pela habilidade tem de valer
+        $geral = Schema::newId();
+        DB::table('queues')->insert(['id' => $geral, 'tenant_id' => $this->tenant, 'name' => 'Geral']);
+        $a = $this->save(['name' => 'Atendente', 'channel_ids' => [$this->channel['id']], 'handoff_queue_id' => $geral, 'skills' => [
             ['type' => 'transfer', 'queue_ids' => [$this->queue]], ['type' => 'close'],
         ]]);
         // uma resposta da IA para cada parte do teste
