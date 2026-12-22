@@ -670,8 +670,8 @@ export default function TicketDetail() {
                   <Input
                     value={messageText}
                     onChange={(e) => setMessageText(e.target.value)}
-                    placeholder="Digite sua mensagem..."
-                    disabled={sending || ticket.status === "closed"}
+                    placeholder={ticket.status === "closed" && !isPrivateNote ? "Atendimento encerrado: ligue a nota privada para anotar" : "Digite sua mensagem..."}
+                    disabled={sending || (ticket.status === "closed" && !isPrivateNote)}
                     className="flex-1"
                     onKeyPress={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -680,7 +680,7 @@ export default function TicketDetail() {
                       }
                     }}
                   />
-                  <Button type="submit" disabled={sending || (!messageText.trim() && !mediaUrl) || ticket.status === "closed"}>
+                  <Button type="submit" disabled={sending || (!messageText.trim() && !mediaUrl) || (ticket.status === "closed" && !isPrivateNote)}>
                     {sending ? (
                       <Loader2 className="h-5 w-5 animate-spin" />
                     ) : (

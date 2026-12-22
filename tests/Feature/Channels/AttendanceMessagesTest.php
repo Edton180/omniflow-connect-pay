@@ -123,6 +123,31 @@ class AttendanceMessagesTest extends TestCase
         $this->assertSame('Obrigado pelo contato, Bruno!', last($this->sent($ticket['id'])));
     }
 
+    public function test_atendimento_oculto_encerra_sem_despedida_e_o_proximo_encerramento_volta_a_ter(): void
+    {
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        $db = Store::system();
+        $db->update('tickets', $ticket['id'], ['status' => 'closed', 'bot_state' => ['hidden_at' => '2026-12-22T10:00:00Z']]);
+        $this->assertNotContains('Obrigado pelo contato, Bruno!', $this->sent($ticket['id']));
+
+        // Reaberto e encerrado de novo do jeito normal: despedida volta
+        $db->update('tickets', $ticket['id'], ['status' => 'open']);
+        $db->update('tickets', $ticket['id'], ['status' => 'closed']);
+        $this->assertSame('Obrigado pelo contato, Bruno!', last($this->sent($ticket['id'])));
+    }
+
+    public function test_nota_interna_nao_assume_a_conversa(): void
+    {
+        $ticket = $this->inbound('wamid.1', '5511999990001', 'Bruno');
+        $db = Store::system();
+        $db->update('tickets', $ticket['id'], ['assigned_to' => null]);
+        $db->insert('messages', ['ticket_id' => $ticket['id'], 'sender_id' => $this->agent, 'content' => 'Cliente VIP', 'is_private' => true, 'is_from_contact' => false, 'status' => 'sent']);
+        $this->assertNull(DB::table('tickets')->where('id', $ticket['id'])->value('assigned_to'));
+
+        $db->insert('messages', ['ticket_id' => $ticket['id'], 'sender_id' => $this->agent, 'content' => 'Oi!', 'is_from_contact' => false, 'status' => 'sent']);
+        $this->assertSame($this->agent, DB::table('tickets')->where('id', $ticket['id'])->value('assigned_to'));
+    }
+
     public function test_encerra_sozinho_a_conversa_parada_uma_vez_so(): void
     {
         $stale = $this->inbound('wamid.1', '5511999990001', 'Bruno');
