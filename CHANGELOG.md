@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.113.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
+
 ## [12.106.0] - 2026-12-22
 
 ### Adicionado

@@ -80,9 +80,14 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 
 ## Gestão
 
-| Painel | Análises e relatórios |
+| Painel | Financeiro |
 |---|---|
-| ![Painel](../screenshots/barra-lateral/dashboard.png) | ![Análises](../screenshots/barra-lateral/analises-e-relatorios.png) |
+| ![Painel](../screenshots/barra-lateral/dashboard.png) | ![Financeiro](../screenshots/abas/financeiro--caixa-e-bancos.png) |
+
+**Financeiro completo:** contas a pagar e a receber, contas fixas mensais, categorias de receita e despesa, aviso de
+vencimento no WhatsApp do dono, caixa e bancos com extrato e transferências, fechamento do caixa do PDV lançado na conta,
+taxa da maquininha por bandeira e parcelas, multa e juros no atraso e ficha financeira do cliente. Análises por canal,
+fila e atendente, CSAT e relatórios em PDF, CSV e Excel.
 
 ## Segurança do Trabalho (módulo opcional)
 
