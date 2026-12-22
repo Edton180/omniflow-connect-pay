@@ -14,6 +14,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
 
+## [12.73.1] - 2026-12-22
+
+### Corrigido
+- **Super admin sem o papel de administrador da empresa** voltava ao painel ao abrir Configurações da empresa e outras telas da empresa; agora abre todas, como o menu mostra.
+- **Revenda › Abrir painel › Entrar:** o super admin entra de fato na empresa-cliente escolhida (antes ficava na empresa que estava selecionada).
+- **WebChat no menu do administrador** some quando o plano da empresa não inclui o módulo, como os outros itens.
+
 ## [12.73.0] - 2026-12-22
 
 ### Adicionado
