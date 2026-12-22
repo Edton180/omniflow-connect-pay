@@ -188,6 +188,25 @@ final class FocusNfeDriver extends FiscalDriver
             if ($i['desconto'] > 0) {
                 $row['valor_desconto'] = $i['desconto'];
             }
+            if ($t = $sale->ibsCbs['items'][$i['numero']] ?? null) {
+                $row += [
+                    'ibs_cbs_situacao_tributaria' => $t['cst'],
+                    'ibs_cbs_classificacao_tributaria' => $t['cclass_trib'],
+                    'ibs_cbs_base_calculo' => $t['base'],
+                    'cbs_aliquota' => $t['nominal']['cbs'],
+                    'cbs_valor' => $t['cbs'],
+                    'ibs_uf_aliquota' => $t['nominal']['ibs_uf'],
+                    'ibs_uf_valor' => $t['ibs_uf'],
+                    'ibs_mun_aliquota' => $t['nominal']['ibs_mun'],
+                    'ibs_mun_valor' => $t['ibs_mun'],
+                    'ibs_valor_total' => $t['ibs'],
+                ];
+                // CST 200: grupo de redução (percentual e alíquota efetiva de cada imposto)
+                foreach ($t['reducao'] ?? [] as $k => $r) {
+                    $row[$k.'_percentual_reducao_aliquota'] = $r['percentual'];
+                    $row[$k.'_aliquota_efetiva'] = $r['efetiva'];
+                }
+            }
             $items[] = $row;
         }
 
@@ -223,6 +242,15 @@ final class FocusNfeDriver extends FiscalDriver
             'items' => $items,
             'formas_pagamento' => $pays,
         ];
+        // Grupo da reforma tributária (CBS/IBS), só quando a calculadora da Receita calculou.
+        if ($tot = $sale->ibsCbs['totals'] ?? null) {
+            $body += [
+                'ibs_cbs_base_calculo' => $tot['base'],
+                'cbs_valor_total' => $tot['cbs'],
+                'ibs_uf_valor_total' => $tot['ibs_uf'],
+                'ibs_valor_total' => $tot['ibs'],
+            ];
+        }
 
         return $body + $this->destinatario($sale, $model);
     }

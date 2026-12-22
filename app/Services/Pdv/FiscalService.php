@@ -13,6 +13,7 @@ use App\Services\Fiscal\FiscalCodes;
 use App\Services\Fiscal\FiscalDriver;
 use App\Services\Fiscal\FiscalSale;
 use App\Services\Fiscal\FocusNfeDriver;
+use App\Services\Fiscal\Rtc\TaxEstimator;
 use App\Services\Fiscal\WebmaniaDriver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -299,6 +300,7 @@ class FiscalService
         $discount = (float) $order->discount_value;
         $left = round($discount, 2);
         $rows = [];
+        $forTax = [];
         foreach ($items->values() as $n => $i) {
             $value = round((float) $i->quantity * (float) $i->unit_price, 2);
             $itemDiscount = round((float) ($i->discount ?? 0), 2);
@@ -328,6 +330,8 @@ class FiscalService
                 'cst' => (string) ($i->cst ?: '102'),
                 'gtin' => in_array(strlen($gtin), [8, 12, 13, 14], true) ? $gtin : null,
             ];
+            $forTax[] = ['product_id' => $i->product_id, 'description' => $i->description, 'quantity' => (float) $i->quantity,
+                'total' => round($value - ($share > 0 ? $share : 0), 2)];
         }
 
         $payments = [];
@@ -379,7 +383,43 @@ class FiscalService
             document: $doc,
             name: $name,
             customer: $customer,
+            ibsCbs: $this->ibsCbs((string) $order->tenant_id, $config, $forTax),
         );
+    }
+
+    /**
+     * CBS e IBS de cada item pela calculadora oficial da Receita, para irem na nota.
+     * Só no regime regular (no Simples vão dentro do DAS). Nunca trava a nota: se a
+     * calculadora não responder ou algum item não puder ir, a nota sai sem o grupo, como antes.
+     *
+     * @return array{items?: array<int, array<string, mixed>>, totals?: array<string, float>}
+     */
+    private function ibsCbs(string $tenantId, object $config, array $items): array
+    {
+        if (in_array($config->regime_tributario ?? null, TaxEstimator::SIMPLES, true)) {
+            return [];
+        }
+        try {
+            $est = app(TaxEstimator::class)->estimate($tenantId, $items);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
+        $out = ['items' => [], 'totals' => ['base' => 0.0, 'cbs' => 0.0, 'ibs_uf' => 0.0, 'ibs_mun' => 0.0, 'ibs' => 0.0]];
+        foreach ($est['items'] ?? [] as $l) {
+            // Tudo ou nada: um item sem cálculo deixaria os totais da nota errados. E só
+            // CST 000 (tributação integral) e 200 (alíquota reduzida), que o sistema sabe montar.
+            if (($l['status'] ?? '') !== 'calculado' || ! in_array($l['cst'], ['000', '200'], true) || ($l['cst'] === '200' && empty($l['reducao']))) {
+                return [];
+            }
+            $out['items'][(int) $l['numero']] = $l;
+            foreach (['base', 'cbs', 'ibs_uf', 'ibs_mun', 'ibs'] as $k) {
+                $out['totals'][$k] = round($out['totals'][$k] + (float) $l[$k], 2);
+            }
+        }
+
+        return $out['items'] ? $out : [];
     }
 
     /** Só os campos de endereço conhecidos, sem vazio. */

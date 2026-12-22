@@ -18,10 +18,10 @@ use InvalidArgumentException;
  * Estimativa de CBS e IBS (reforma tributária do consumo) de uma venda ou de um
  * orçamento, feita pela calculadora oficial da Receita Federal.
  *
- * É uma estimativa para o lojista e para o cliente verem o imposto: quem calcula
- * o imposto que vai na nota continua sendo o provedor fiscal (Focus NFe ou
- * Webmania). Nada aqui trava a venda: sem calculadora, sem regime ou sem
- * classificação, a resposta só explica o que falta.
+ * Na tela é uma estimativa para o lojista e o cliente; na nota da Focus NFe os
+ * mesmos valores vão no grupo de CBS/IBS (FiscalService::ibsCbs). Nada aqui
+ * trava a venda: sem calculadora, sem regime ou sem classificação, a resposta só
+ * explica o que falta.
  */
 class TaxEstimator
 {
@@ -173,8 +173,16 @@ class TaxEstimator
                     $lines[$n]['ibs_mun'] = (float) ($g['gIBSMun']['vIBSMun'] ?? 0);
                     $lines[$n]['ibs'] = (float) ($g['vIBS'] ?? ($lines[$n]['ibs_uf'] + $lines[$n]['ibs_mun']));
                     $lines[$n]['aliquota_cbs'] = (float) ($g['gCBS']['gRed']['pAliqEfet'] ?? $g['gCBS']['pCBS'] ?? 0);
-                    $lines[$n]['aliquota_ibs'] = (float) ($g['gIBSUF']['gRed']['pAliqEfet'] ?? $g['gIBSUF']['pIBSUF'] ?? 0)
-                        + (float) ($g['gIBSMun']['gRed']['pAliqEfet'] ?? $g['gIBSMun']['pIBSMun'] ?? 0);
+                    $lines[$n]['aliquota_ibs_uf'] = (float) ($g['gIBSUF']['gRed']['pAliqEfet'] ?? $g['gIBSUF']['pIBSUF'] ?? 0);
+                    $lines[$n]['aliquota_ibs_mun'] = (float) ($g['gIBSMun']['gRed']['pAliqEfet'] ?? $g['gIBSMun']['pIBSMun'] ?? 0);
+                    $lines[$n]['aliquota_ibs'] = $lines[$n]['aliquota_ibs_uf'] + $lines[$n]['aliquota_ibs_mun'];
+                    // Para a nota: alíquota cheia e, quando há redução (CST 200), o percentual e a alíquota efetiva
+                    foreach (['cbs' => ['gCBS', 'pCBS'], 'ibs_uf' => ['gIBSUF', 'pIBSUF'], 'ibs_mun' => ['gIBSMun', 'pIBSMun']] as $k => [$grp, $tag]) {
+                        $lines[$n]['nominal'][$k] = (float) ($g[$grp][$tag] ?? 0);
+                        if (isset($g[$grp]['gRed'])) {
+                            $lines[$n]['reducao'][$k] = ['percentual' => (float) ($g[$grp]['gRed']['pRedAliq'] ?? 0), 'efetiva' => (float) ($g[$grp]['gRed']['pAliqEfet'] ?? 0)];
+                        }
+                    }
                     if ($state === 'CALCULO_SIMULADO') {
                         $base['simulated'] = true;
                     }
@@ -251,7 +259,7 @@ class TaxEstimator
                 'unit' => strtoupper((string) ($p->unit ?? 'UN')) ?: 'UN',
                 'base' => round($gross[$k] * $factor, 2),
                 'cbs' => 0.0, 'ibs' => 0.0, 'ibs_uf' => 0.0, 'ibs_mun' => 0.0,
-                'aliquota_cbs' => null, 'aliquota_ibs' => null,
+                'aliquota_cbs' => null, 'aliquota_ibs' => null, 'aliquota_ibs_uf' => null, 'aliquota_ibs_mun' => null,
                 'status' => 'pendente', 'message' => null,
             ];
             if (strlen((string) $class) !== 6) {

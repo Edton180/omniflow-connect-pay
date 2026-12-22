@@ -7,10 +7,11 @@ tributária do consumo, LC 214/2025) existe em cada venda e em cada ordem de
 serviço ou orçamento. A conta é feita pela **Calculadora de Tributos oficial da
 Receita Federal**, que roda junto do sistema.
 
-É uma **estimativa** para o lojista e para o cliente. O imposto que vai na nota
-continua sendo calculado pelo provedor fiscal (Focus NFe ou Webmania, ver
-[nota-fiscal.md](nota-fiscal.md)). Nada disto trava uma venda: sem calculadora,
-sem regime ou sem classificação, a tela só explica o que falta.
+Na tela é uma **estimativa** para o lojista e para o cliente. Na **nota pela
+Focus NFe** (NFC-e e NF-e), os mesmos valores vão no grupo de CBS/IBS de cada
+item e nos totais da nota (ver "Na nota fiscal" abaixo). Nada disto trava uma
+venda: sem calculadora, sem regime ou sem classificação, a tela só explica o que
+falta e a nota sai sem o grupo, como antes.
 
 ## A calculadora
 
@@ -73,6 +74,29 @@ Configurações › Fiscal mostra a versão e as tabelas em uso.
   cada item que ficou de fora (sem classificação, NCM não vinculada à
   classificação etc.).
 - **Venda finalizada**: a mesma estimativa, já com os itens gravados.
+
+## Na nota fiscal (Focus NFe)
+
+Ao emitir a NFC-e ou a NF-e, o sistema calcula de novo cada item na calculadora
+e manda para a Focus NFe, em cada item: situação tributária e classificação de
+CBS/IBS, base de cálculo, alíquota e valor da CBS, do IBS estadual e do IBS
+municipal e o total do IBS. Na raiz vão a base e os totais de CBS e IBS.
+
+- Só no regime regular. Simples Nacional e MEI ficam de fora (CBS/IBS no DAS).
+- Tudo ou nada: se algum item ficar sem cálculo (sem classificação ou com erro),
+  a nota inteira sai sem o grupo, para os totais não ficarem errados. A tela do
+  PDV já avisa qual item é.
+- Vão as classificações de CST 000 (tributação integral) e 200 (alíquota
+  reduzida). Na 200 vai também o grupo de redução: percentual e alíquota efetiva
+  de CBS, IBS estadual e IBS municipal. A alíquota de cada imposto é a cheia.
+  Outros CST (diferimento, monofásico etc.) ainda deixam a nota sem o grupo.
+- Se a calculadora estiver fora do ar, a nota sai sem o grupo. A venda e a nota
+  nunca travam por causa disso.
+- A Focus não calcula esses valores: quem calcula é a calculadora da Receita.
+- A Webmania ainda não recebe o grupo.
+
+Código: `FiscalService::ibsCbs()` e `FocusNfeDriver::payload()`. Testes em
+`tests/Feature/Pdv/PdvTest.php` (`test_nfce_leva_cbs_e_ibs_...`).
 
 ## Como a conta é montada
 

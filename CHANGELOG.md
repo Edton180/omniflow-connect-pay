@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.67.0] - 2026-12-21
+
+### Adicionado
+- **CBS e IBS na nota fiscal (Focus NFe):** ao emitir NFC-e ou NF-e no regime regular, cada item leva situação tributária, classificação, base, alíquotas e valores de CBS, IBS estadual e IBS municipal, com os totais da nota. Quem calcula é a calculadora oficial da Receita. Simples Nacional e MEI ficam de fora. Se a calculadora não responder, a nota sai como antes.
+- **Sua marca:** botão "Enviar à nota" para mandar a logo ao provedor fiscal depois de ativar a emissão, e aviso quando a emissão está desligada.
+
 ## [12.66.0] - 2026-12-21
 
 ### Adicionado
