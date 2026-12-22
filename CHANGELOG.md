@@ -2,6 +2,25 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.94.0] - 2026-12-22
+
+### Adicionado
+- **Vários painéis no CRM** (botão **Painéis**): cada painel tem as próprias etapas e é de **vendas**
+  (valor, ganho e perda) ou de **gestão** (processos como entregas, suporte e implantação, sem valor).
+  Dá para criar, renomear, **duplicar** (copia as etapas) e mandar para a lixeira.
+- **Ganhar e perder**: botões no card; ao perder, escolha o motivo (com cadastro rápido) e uma
+  observação. Abas **Em aberto, Ganhos, Perdidos e Todos**; os indicadores usam o que foi ganho de fato.
+- **Comemoração** com confete ao ganhar um negócio.
+- **Perda automática**: no painel de vendas, cards parados há 7, 15, 30, 45, 60 ou 90 dias viram
+  perdidos com a observação "Sem movimentação há N dias".
+- **Lixeira de 30 dias** para cards e painéis, com **Restaurar**; depois disso somem de vez.
+- Fluxos: o bloco do CRM mostra as etapas com o nome do painel e abre um card novo quando o anterior do
+  contato já foi ganho, perdido ou está na lixeira.
+
+### Alterado
+- Empresas que já usavam o CRM ganham o painel "Funil de vendas" com as etapas que já tinham. Cards
+  criados automaticamente pelo atendimento entram na primeira etapa do primeiro painel de vendas.
+
 ## [12.91.0] - 2026-12-22
 
 ### Adicionado
