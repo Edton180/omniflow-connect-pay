@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.112.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4b:** nova tela **Afastamentos e acidentes**, com painel de afastados hoje, de quem já recebe pelo INSS (a partir do 16º dia), CATs a emitir e dias de afastamento no ano.
+- Lista de quem precisa de **exame de retorno** (afastamento de 30 dias ou mais), com atalho para a Agenda de exames.
+- **Acidentes com a CAT**: cadastro completo, PDF da CAT e tarefa "Emitir CAT" criada em Tarefas com o prazo legal (primeiro dia útil seguinte ou no mesmo dia em caso de óbito), concluída quando a CAT é marcada como emitida.
+- **Simulador do FAP** com RAT ajustado e economia ou custo extra por mês, e relatório de afastamentos por **CNAE e capítulo da CID**.
+- **PPP** em PDF na lista de funcionários, montado com o histórico de lotação, os riscos de cada período, os exames e as CATs.
+- Tutorial "Afastamentos, acidentes e CAT", com vídeo.
+
 ## [12.111.0] - 2026-12-22
 
 ### Adicionado
