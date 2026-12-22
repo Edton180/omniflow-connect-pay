@@ -35,7 +35,7 @@ export function InvoicesContent() {
   const [payInvoiceId, setPayInvoiceId] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { effectiveTenantId, isSuperAdmin } = useAuth();
+  const { effectiveTenantId, isSuperAdmin, hasRole } = useAuth();
 
   useEffect(() => {
     if (effectiveTenantId) loadInvoices();
@@ -167,7 +167,7 @@ export function InvoicesContent() {
         </div>
       </div>
 
-      {effectiveTenantId && <PixAutomaticCard tenantId={effectiveTenantId} onChange={loadInvoices} />}
+      {effectiveTenantId && (isSuperAdmin || hasRole("tenant_admin")) && <PixAutomaticCard tenantId={effectiveTenantId} onChange={loadInvoices} />}
 
       {invoices.length === 0 ? (
         <Card>
