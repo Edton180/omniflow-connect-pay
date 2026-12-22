@@ -12,6 +12,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
 
+## [12.107.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide de Vendas e CRM passa a citar os vários painéis (quadro, lista e calendário),
+  ganho e perda com motivo, prazos, campos personalizados, relatório de vendas, automações por etapa com
+  follow-up, carteira de clientes e junção de contatos duplicados. PDF refeito.
+
 ## [12.106.0] - 2026-12-22
 
 ### Adicionado
