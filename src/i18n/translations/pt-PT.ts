@@ -243,7 +243,7 @@ export const ptPT = {
     sstRiskMatrix: 'Matriz de risco',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
-    accountsReceivable: 'Contas a Receber',
+    accountsReceivable: 'Financeiro',
     support: 'Central de Suporte',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',
