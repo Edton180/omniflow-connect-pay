@@ -60,13 +60,16 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
         db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
         db.functions.invoke("ai-agents", { body: { action: "list", tenant_id: flow.tenant_id } }),
         db.from("flows").select("id, name").eq("tenant_id", flow.tenant_id).neq("id", flow.id).order("name"),
-        db.from("crm_columns").select("id, name").eq("tenant_id", flow.tenant_id).order("position"),
+        db.from("crm_columns").select("id, name, pipeline:crm_pipelines(name, deleted_at)").eq("tenant_id", flow.tenant_id).order("position"),
         db.functions.invoke("waba-flows", { body: { action: "list", tenant_id: flow.tenant_id } }),
         db.from("sequences").select("id, name").eq("tenant_id", flow.tenant_id).order("name"),
       ]);
       setSequences(sq.data || []);
       setForms(wf.data?.flows ?? []);
-      setColumns(col.data || []);
+      // Etapas de todos os painéis ativos, com o nome do painel na frente
+      setColumns((col.data || [])
+        .filter((x: { pipeline?: { deleted_at: string | null } | null }) => !x.pipeline?.deleted_at)
+        .map((x: { id: string; name: string; pipeline?: { name: string } | null }) => ({ id: x.id, name: x.pipeline ? `${x.pipeline.name} › ${x.name}` : x.name })));
       setAiAgents(ai.data?.agents ?? []);
       setFlows(f.data || []);
       setQueues((q.data || []).filter((x: { is_active: boolean | null }) => x.is_active !== false));

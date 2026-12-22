@@ -47,7 +47,7 @@ class DashboardStats extends ServerFunction
             'messages_today' => $msgs()->where('m.created_at', '>=', $todayUtc)->count(),
             'messages_week' => $msgs()->where('m.created_at', '>=', $weekUtc)->count(),
             'contacts' => $t('contacts')->count(),
-            'leads' => $t('crm_leads')->count(),
+            'leads' => $t('crm_leads')->whereNull('deleted_at')->count(),
             'products' => $t('products')->count(),
             'service_orders' => $t('service_orders')->count(),
             'channels' => $t('channels')->count(),
