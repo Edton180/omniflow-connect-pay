@@ -19,7 +19,11 @@ use InvalidArgumentException;
  */
 class LoyaltyService
 {
-    private const DEFAULTS = ['cashback_percent' => 0.0, 'cashback_min_purchase' => 0.0, 'cashback_notify' => false, 'service_fee_percent' => 0.0];
+    private const DEFAULTS = ['cashback_percent' => 0.0, 'cashback_min_purchase' => 0.0, 'cashback_notify' => false, 'service_fee_percent' => 0.0,
+        'pix_key' => '', 'pix_name' => '', 'pix_city' => '', 'shortcuts' => []];
+
+    /** Ações do caixa que aceitam tecla de atalho (ver PdvShortcutsDialog.tsx). */
+    public const SHORTCUT_ACTIONS = ['help', 'finish', 'customer', 'discount', 'product', 'hold', 'held', 'payment', 'remove_last', 'details'];
 
     public function settings(string $tenantId): array
     {
@@ -30,7 +34,11 @@ class LoyaltyService
             'cashback_min_purchase' => (float) $row->cashback_min_purchase,
             'cashback_notify' => (bool) $row->cashback_notify,
             'service_fee_percent' => (float) ($row->service_fee_percent ?? 0),
-        ] : self::DEFAULTS;
+            'pix_key' => (string) ($row->pix_key ?? ''),
+            'pix_name' => (string) ($row->pix_name ?? ''),
+            'pix_city' => (string) ($row->pix_city ?? ''),
+            'shortcuts' => (object) (json_decode((string) ($row->shortcuts ?? ''), true) ?: []),
+        ] : ['shortcuts' => (object) []] + self::DEFAULTS;
     }
 
     public function save(string $tenantId, array $in): array
@@ -47,7 +55,8 @@ class LoyaltyService
         if ($fee < 0 || $fee > 30) {
             throw new InvalidArgumentException('A taxa de serviço deve ficar entre 0% e 30%.');
         }
-        $fields = ['cashback_percent' => $percent, 'cashback_min_purchase' => $min, 'cashback_notify' => ! empty($in['cashback_notify']), 'service_fee_percent' => $fee, 'updated_at' => now()];
+        $fields = ['cashback_percent' => $percent, 'cashback_min_purchase' => $min, 'cashback_notify' => ! empty($in['cashback_notify']), 'service_fee_percent' => $fee, 'updated_at' => now()]
+            + $this->pixFields($in) + ['shortcuts' => $this->shortcuts($in['shortcuts'] ?? [])];
         if (DB::table('pdv_settings')->where('tenant_id', $tenantId)->exists()) {
             DB::table('pdv_settings')->where('tenant_id', $tenantId)->update($fields);
         } else {
@@ -55,6 +64,42 @@ class LoyaltyService
         }
 
         return $this->settings($tenantId);
+    }
+
+    /** Chave, nome e cidade do Pix do caixa. Os limites são os do QR Code do Pix (nome 25, cidade 15). */
+    private function pixFields(array $in): array
+    {
+        $key = trim((string) ($in['pix_key'] ?? ''));
+        $name = trim((string) ($in['pix_name'] ?? ''));
+        $city = trim((string) ($in['pix_city'] ?? ''));
+        if ($key === '') {
+            return ['pix_key' => null, 'pix_name' => null, 'pix_city' => null];
+        }
+        if (mb_strlen($key) > 77 || $name === '' || $city === '' || mb_strlen($name) > 25 || mb_strlen($city) > 15) {
+            throw new InvalidArgumentException('Pix do caixa: informe a chave (até 77 caracteres), o nome do recebedor (até 25) e a cidade (até 15).');
+        }
+
+        return ['pix_key' => $key, 'pix_name' => $name, 'pix_city' => $city];
+    }
+
+    /** Teclas escolhidas: só F1 a F12 (não atrapalham a digitação nem o leitor) e sem repetir. */
+    private function shortcuts(mixed $in): ?string
+    {
+        $out = [];
+        foreach (is_array($in) ? $in : [] as $action => $key) {
+            if (! in_array($action, self::SHORTCUT_ACTIONS, true) || ! is_string($key) || $key === '') {
+                continue;
+            }
+            if (! preg_match('/^F([1-9]|1[0-2])$/', $key)) {
+                throw new InvalidArgumentException('Atalho do caixa: use só as teclas F1 a F12.');
+            }
+            if (in_array($key, $out, true)) {
+                throw new InvalidArgumentException("Atalho do caixa: a tecla {$key} está em duas ações.");
+            }
+            $out[$action] = $key;
+        }
+
+        return $out ? json_encode($out) : null;
     }
 
     /**

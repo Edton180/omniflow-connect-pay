@@ -180,6 +180,33 @@ class PromotionsLoyaltyTest extends TestCase
         app(LoyaltyService::class)->save($this->tenant, ['cashback_percent' => 80]);
     }
 
+    public function test_pix_do_caixa_e_teclas_de_atalho(): void
+    {
+        $loyalty = app(LoyaltyService::class);
+        $s = $loyalty->save($this->tenant, ['pix_key' => ' loja@exemplo.com ', 'pix_name' => 'Mercado Bom', 'pix_city' => 'Curitiba', 'shortcuts' => ['finish' => 'F12', 'payment' => 'F2', 'xx' => 'F3']]);
+        $this->assertSame('loja@exemplo.com', $s['pix_key']);
+        $this->assertSame(['finish' => 'F12', 'payment' => 'F2'], (array) $s['shortcuts']); // ação desconhecida é ignorada
+
+        // sem chave, nome e cidade são limpos; sem atalhos volta ao padrão
+        $s = $loyalty->save($this->tenant, []);
+        $this->assertSame('', $s['pix_name']);
+        $this->assertSame([], (array) $s['shortcuts']);
+
+        foreach ([
+            ['pix_key' => 'x@y.com', 'pix_name' => '', 'pix_city' => 'Rio'], // falta o nome
+            ['pix_key' => 'x@y.com', 'pix_name' => 'Loja', 'pix_city' => 'Cidade com nome grande'], // cidade passa de 15
+            ['shortcuts' => ['finish' => 'A']], // só F1 a F12
+            ['shortcuts' => ['finish' => 'F2', 'payment' => 'F2']], // tecla repetida
+        ] as $bad) {
+            try {
+                $loyalty->save($this->tenant, $bad);
+                $this->fail('Deveria recusar: '.json_encode($bad));
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_relatorio_de_vendas_com_comissao_e_curva_abc(): void
     {
         $seller = $this->person(['can_create_sale' => true, 'commission_percent' => 2]);
