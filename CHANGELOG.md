@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.93.0] - 2026-12-22
+## [12.95.0] - 2026-12-22
 
 ### Adicionado
 - **Segurança do Trabalho, etapa 2b:** aba **Programas** na ficha da empresa, com PGR, PGRTR (rural), PAE, declaração de ausência de risco e levantamento preliminar de perigos. O texto vem de um modelo editável por seções; a matriz, o inventário de riscos e o plano de ação entram sozinhos.

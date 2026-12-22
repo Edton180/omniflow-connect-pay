@@ -88,7 +88,8 @@ Para clínicas e consultorias de saúde e segurança do trabalho: empresas atend
 conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, setores, cargos com CBO, GHE,
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
 dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
-inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa) e plano de ação ligado às Tarefas.
+inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa), plano de ação ligado às Tarefas
+e documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF.
 Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |

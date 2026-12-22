@@ -72,7 +72,7 @@ Migração `2026_01_01_000082_sst_groups_history.php`.
 Migração `2026_01_01_000089_sst_risks.php`. Telas: `/sst/matriz` e as abas Riscos e Plano de ação da
 ficha da empresa.
 
-## Etapa 2b (12.93.0): programas PGR, PGRTR e PAE
+## Etapa 2b (12.95.0): programas PGR, PGRTR e PAE
 
 - **Programas e documentos** (`sst_programs`): tipos `pgr`, `pgrtr`, `pae`, `ausencia` (declaração de
   ausência de risco) e `preliminar` (levantamento preliminar de perigos). Título, seções de texto
@@ -89,7 +89,7 @@ ficha da empresa.
   e sai com a marca RASCUNHO.
 - Empresa ou profissional usados em programas não são excluídos.
 
-Migração `2026_01_01_000090_sst_programs.php`. Tela: aba Programas da ficha da empresa.
+Migração `2026_01_01_000092_sst_programs.php`. Tela: aba Programas da ficha da empresa.
 
 ## Próximas etapas
 
