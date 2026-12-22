@@ -20,7 +20,7 @@ function Result({ title, grade, employees }: { title: string; grade: number; emp
         <div>
           <p className="text-xs text-muted-foreground mb-1">SESMT (NR-4)</p>
           {s.length ? (
-            <ul className="space-y-0.5">{s.map((l) => <li key={l.role}>{l.count} {l.role}{l.partTime && <span className="text-muted-foreground"> (tempo parcial, mín. 3 h)</span>}</li>)}</ul>
+            <ul className="space-y-0.5">{s.map((l) => <li key={l.role}>{l.count} {l.role}{l.partTime > 0 && <span className="text-muted-foreground"> ({l.partTime === l.count ? "tempo parcial" : `${l.partTime} em tempo parcial`}, mín. 3 h)</span>}</li>)}</ul>
           ) : <p className="text-muted-foreground">Não obrigatório para este grau e número de funcionários.</p>}
         </div>
         <div>
@@ -49,7 +49,7 @@ export function DimensioningCard({ companyId, grade, units }: { companyId: strin
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">Dimensionamento do SESMT e da CIPA</CardTitle>
-        <CardDescription>Conta de referência pelos quadros da NR-4 e da NR-5. As normas contam por estabelecimento: se as unidades são estabelecimentos separados, vale a conta de cada uma. Casos especiais (SESMT comum, por exemplo) seguem o texto oficial.</CardDescription>
+        <CardDescription>Conta de referência pelos quadros da NR-4 e da NR-5. As normas contam por estabelecimento: se as unidades são estabelecimentos separados, vale a conta de cada uma. Casos especiais (SESMT comum, por exemplo) seguem o texto oficial. Hospitais, clínicas, ambulatórios e similares com mais de 500 trabalhadores precisam também de um enfermeiro do trabalho em tempo integral.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {!grade ? (

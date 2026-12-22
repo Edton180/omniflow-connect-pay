@@ -19,7 +19,8 @@ const SESMT: Record<number, number[][]> = {
   4: [[1, 2, 3, 4, 5, 8, 10, 3], [0, -1, -1, 1, 1, 2, 3, 1], [0, 0, 0, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 1, 1, 0], [0, -1, -1, 1, 1, 2, 3, 1]],
 };
 
-export interface SesmtLine { role: string; count: number; partTime: boolean }
+/** partTime = quantos dos `count` podem ser em tempo parcial (mínimo de 3 horas). */
+export interface SesmtLine { role: string; count: number; partTime: number }
 
 /** Profissionais exigidos (só os que têm quantidade). Lista vazia = SESMT não obrigatório. */
 export function sesmt(grade: number, employees: number): SesmtLine[] {
@@ -33,7 +34,8 @@ export function sesmt(grade: number, employees: number): SesmtLine[] {
     const base = row[col];
     const add = Math.abs(row[7]) * extra;
     const count = Math.abs(base) + add;
-    return count ? [{ role: SESMT_ROLES[i], count, partTime: base < 0 && add === 0 }] : [];
+    const partTime = (base < 0 ? Math.abs(base) : 0) + (row[7] < 0 ? add : 0);
+    return count ? [{ role: SESMT_ROLES[i], count, partTime }] : [];
   });
 }
 
