@@ -19,6 +19,7 @@ import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import AccountsReceivable from "./AccountsReceivable";
+import { ReconcileTab } from "@/components/finance/ReconcileTab";
 
 type Category = { id: string; name: string; kind: "income" | "expense"; color?: string | null; is_active: boolean };
 type Payable = {
@@ -102,6 +103,7 @@ export default function Finance() {
             <TabsTrigger value="pagar">A pagar</TabsTrigger>
             <TabsTrigger value="receber">A receber</TabsTrigger>
             <TabsTrigger value="bancos">Caixa e bancos</TabsTrigger>
+            <TabsTrigger value="conciliacao">Conciliação</TabsTrigger>
             <TabsTrigger value="fixas">Contas fixas</TabsTrigger>
             <TabsTrigger value="categorias">Categorias</TabsTrigger>
             <TabsTrigger value="aviso">Ajustes</TabsTrigger>
@@ -109,6 +111,7 @@ export default function Finance() {
           <TabsContent value="pagar" className="mt-4"><PayablesTab /></TabsContent>
           <TabsContent value="receber" className="mt-4"><AccountsReceivable embedded /></TabsContent>
           <TabsContent value="bancos" className="mt-4"><BanksTab /></TabsContent>
+          <TabsContent value="conciliacao" className="mt-4">{tab === "conciliacao" && <ReconcileTabWrap />}</TabsContent>
           <TabsContent value="fixas" className="mt-4"><RecurringTab /></TabsContent>
           <TabsContent value="categorias" className="mt-4"><CategoriesTab /></TabsContent>
           <TabsContent value="aviso" className="mt-4"><AlertTab /></TabsContent>
@@ -344,6 +347,12 @@ function PayablesTab() {
 // ---------------- Caixa e bancos ----------------
 
 const KIND: Record<Account["kind"], string> = { cash: "Caixa (gaveta)", bank: "Banco", other: "Outra" };
+
+function ReconcileTabWrap() {
+  const { data: accounts = [] } = useAccounts();
+  const { data: categories = [] } = useCategories();
+  return <ReconcileTab accounts={accounts} categories={categories} />;
+}
 
 function BanksTab() {
   const { tenantId } = useTenantAccess();
