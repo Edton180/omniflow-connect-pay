@@ -21,7 +21,7 @@ class CrmRules
     /** Cards no lixo há mais que isso somem de vez (comando crm:housekeeping). */
     public const TRASH_DAYS = 30;
 
-    public static function apply(string $table, array $changes, array $merged, bool $insert = false): array
+    public static function apply(string $table, array $changes, array $merged, bool $insert = false, array $old = []): array
     {
         $tenant = (string) ($merged['tenant_id'] ?? '');
         if ($table === 'crm_columns' && $insert && empty($changes['pipeline_id']) && $tenant !== '') {
@@ -33,11 +33,19 @@ class CrmRules
         if (in_array($table, ['crm_columns', 'crm_fields'], true) && array_key_exists('pipeline_id', $changes) && ! $same('crm_pipelines', $changes['pipeline_id'])) {
             throw new DataException('Painel não encontrado.', 422, 'invalid_pipeline');
         }
+        if ($table === 'crm_columns') {
+            $changes = CrmAutomations::validate($changes, $tenant);
+        }
         if ($table === 'crm_fields') {
             return self::field($changes, $merged);
         }
         if ($table !== 'crm_leads') {
             return $changes;
+        }
+        if ($insert || (array_key_exists('column_id', $changes) && $changes['column_id'] !== ($old['column_id'] ?? null))) {
+            // Entrou numa etapa: conta o tempo na etapa de novo e libera o follow-up dela
+            $changes['stage_entered_at'] = now()->utc()->format('Y-m-d H:i:s');
+            $changes['follow_up_at'] = null;
         }
         $custom = $changes['custom'] ?? null;
         if ($custom !== null && ! is_array(is_string($custom) ? json_decode($custom, true) : $custom)) {

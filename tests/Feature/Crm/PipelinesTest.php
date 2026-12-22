@@ -9,6 +9,7 @@ namespace Tests\Feature\Crm;
 use App\Data\Hooks;
 use App\Data\Schema;
 use App\Models\User;
+use App\Services\Crm\CrmAutomations;
 use App\Services\Crm\CrmRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -146,5 +147,57 @@ class PipelinesTest extends TestCase
         $this->assertSame('Site', $lead['custom'][$field['id']]);
         $this->assertStringStartsWith('2026-12-30', (string) $lead['due_date']);
         $this->data($u, 'update', 'crm_leads', ['values' => ['custom' => 'texto'], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertStatus(422);
+    }
+
+    public function test_automacoes_da_etapa_e_follow_up(): void
+    {
+        $t = $this->tenant('Loja');
+        $u = $this->user($t, 'Vendedor');
+        $channel = Schema::newId();
+        DB::table('channels')->insert(['id' => $channel, 'tenant_id' => $t, 'name' => 'Zap', 'type' => 'zapi', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $contact = Schema::newId();
+        DB::table('contacts')->insert(['id' => $contact, 'tenant_id' => $t, 'name' => 'Ana', 'phone' => '5511999990000', 'tags' => json_encode(['cliente']), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('tickets')->insert(['id' => Schema::newId(), 'tenant_id' => $t, 'contact_id' => $contact, 'channel_id' => $channel, 'channel' => 'whatsapp', 'status' => 'closed', 'created_at' => now(), 'updated_at' => now()]);
+        $seq = Schema::newId();
+        DB::table('sequences')->insert(['id' => $seq, 'tenant_id' => $t, 'channel_id' => $channel, 'name' => 'Proposta', 'is_active' => true, 'exit_on_reply' => true, 'on_finish' => 'finish', 'window_start' => '00:00', 'window_end' => '23:59', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('sequence_steps')->insert(['id' => Schema::newId(), 'sequence_id' => $seq, 'position' => 0, 'delay_minutes' => 60, 'message' => 'Viu a proposta?', 'sent_count' => 0, 'created_at' => now(), 'updated_at' => now()]);
+
+        $novo = $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'Novo', 'position' => 0]])->json('data.0');
+        // Regras: tipo conhecido, completo, sequência da empresa, follow-up de 1 a 90 dias
+        $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'X', 'position' => 1, 'automations' => [['type' => 'email']]]])->assertStatus(422);
+        $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'X', 'position' => 1, 'automations' => [['type' => 'message', 'text' => ' ']]]])->assertStatus(422);
+        $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'X', 'position' => 1, 'automations' => [['type' => 'sequence', 'sequence_id' => Schema::newId()]]]])->assertStatus(422);
+        $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'X', 'position' => 1, 'follow_up_days' => 120]])->assertStatus(422);
+        $proposta = $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'Proposta', 'position' => 1, 'follow_up_days' => 3, 'follow_up_message' => 'Oi {{primeiro_nome}}, conseguiu ver?',
+            'automations' => [['type' => 'message', 'text' => 'Proposta enviada, {{primeiro_nome}}!'], ['type' => 'sequence', 'sequence_id' => $seq], ['type' => 'task', 'title' => 'Ligar para o cliente', 'days' => 2], ['type' => 'tag', 'tag' => 'proposta']]]])
+            ->assertOk()->json('data.0');
+
+        $lead = $this->data($u, 'insert', 'crm_leads', ['values' => ['tenant_id' => $t, 'column_id' => $novo['id'], 'contact_id' => $contact, 'name' => 'Ana', 'position' => 0]])->json('data.0');
+        $this->assertSame(0, DB::table('scheduled_messages')->count(), 'etapa sem automação não faz nada');
+        $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $proposta['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+
+        $msg = DB::table('scheduled_messages')->first();
+        $this->assertSame('Proposta enviada, {{primeiro_nome}}!', $msg->body);
+        $this->assertSame($channel, $msg->channel_id);
+        $this->assertSame('active', DB::table('sequence_enrollments')->where('contact_id', $contact)->value('status'));
+        $this->assertSame('Ligar para o cliente', DB::table('tasks')->where('lead_id', $lead['id'])->value('title'));
+        $this->assertSame(['cliente', 'proposta'], json_decode(DB::table('contacts')->where('id', $contact)->value('tags'), true));
+
+        // Follow-up: só depois do prazo, uma vez, e não se o cliente respondeu
+        $this->assertSame(0, CrmAutomations::followUps());
+        DB::table('crm_leads')->where('id', $lead['id'])->update(['stage_entered_at' => now()->subDays(4)]);
+        $ticket = DB::table('tickets')->where('contact_id', $contact)->value('id');
+        $reply = Schema::newId();
+        DB::table('messages')->insert(['id' => $reply, 'ticket_id' => $ticket, 'contact_id' => $contact, 'content' => 'Vi sim', 'is_from_contact' => true, 'created_at' => now()->subDay()]);
+        $this->assertSame(0, CrmAutomations::followUps(), 'cliente respondeu depois de entrar na etapa');
+        DB::table('messages')->where('id', $reply)->delete();
+        $this->assertSame(1, CrmAutomations::followUps());
+        $this->assertSame(0, CrmAutomations::followUps());
+        $this->assertSame(2, DB::table('scheduled_messages')->count());
+
+        // Voltar de etapa tira da sequência da etapa anterior
+        $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $novo['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+        $this->assertSame('removed', DB::table('sequence_enrollments')->where('contact_id', $contact)->value('status'));
+        $this->assertNull(DB::table('crm_leads')->where('id', $lead['id'])->value('follow_up_at'));
     }
 }

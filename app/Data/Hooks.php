@@ -13,6 +13,7 @@ use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\SendDelay;
+use App\Services\Crm\CrmAutomations;
 use App\Services\Crm\CrmRules;
 use App\Services\Events\EventBus;
 use App\Services\EvolutionGo\EvolutionGoService;
@@ -153,7 +154,7 @@ class Hooks
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
-            $changes = CrmRules::apply($table, $changes, array_merge($old, $changes));
+            $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
         }
 
         switch ($table) {
@@ -251,6 +252,9 @@ class Hooks
                         RegisterChannelWebhook::enqueue($row['id']);
                     }
                     break;
+                case 'crm_leads':
+                    CrmAutomations::onStageEnter($row, null);
+                    break;
                 case 'sst_employees':
                     SstRules::recordHistory($row, null);
                     break;
@@ -271,6 +275,11 @@ class Hooks
         }
         self::safely(function () use ($table, $new, $old, $viewer) {
             switch ($table) {
+                case 'crm_leads':
+                    if (($new['column_id'] ?? null) !== ($old['column_id'] ?? null)) {
+                        CrmAutomations::onStageEnter($new, $old['column_id'] ?? null);
+                    }
+                    break;
                 case 'sst_employees':
                     SstRules::recordHistory($new, $old);
                     break;
@@ -526,7 +535,7 @@ class Hooks
             return;
         }
         $now = self::now();
-        DB::table('crm_leads')->insert([
+        $lead = [
             'id' => Schema::newId(),
             'tenant_id' => $ticket['tenant_id'],
             'column_id' => $columnId,
@@ -536,9 +545,12 @@ class Hooks
             'email' => $contact->email,
             'phone' => $contact->phone,
             'position' => (int) DB::table('crm_leads')->where('column_id', $columnId)->max('position') + 1,
+            'stage_entered_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
+        DB::table('crm_leads')->insert($lead);
+        CrmAutomations::onStageEnter($lead, null);
     }
 
     private static function afterMessage(array $msg): void
