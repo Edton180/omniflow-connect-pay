@@ -9,13 +9,13 @@ video: seguranca-do-trabalho/programas-pgr-e-pae
 ---
 ## Para que serve
 
-A aba **Programas** da empresa atendida guarda os documentos de gerenciamento de riscos:
+A aba **Programas e laudos** da empresa atendida guarda os documentos de gerenciamento de riscos:
 
 - **PGR** (NR-1) e **PGRTR** (NR-31, trabalho rural): texto, matriz de risco, inventário de riscos e plano de ação.
 - **PAE**: plano de atendimento a emergências.
 - **Declaração de ausência de risco** e **Levantamento preliminar de perigos**.
 
-Abra **Segurança do Trabalho › Empresas atendidas**, clique na empresa e na aba **Programas**. Documentos vencidos aparecem em vermelho e os que vencem em até 60 dias, em laranja.
+Abra **Segurança do Trabalho › Empresas atendidas**, clique na empresa e na aba **Programas e laudos**. Documentos vencidos aparecem em vermelho e os que vencem em até 60 dias, em laranja.
 
 ![Aba Programas](midia/seguranca-do-trabalho/programas-pgr-e-pae-1.jpg)
 

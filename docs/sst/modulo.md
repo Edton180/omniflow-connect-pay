@@ -133,7 +133,18 @@ Migração `2026_01_01_000099_sst_pcmso.php`. Telas: Exames, abas PCMSO e ASO da
 
 Migração `2026_01_01_000100_sst_exam_schedules.php`.
 
+## Etapa 4a (12.111.0): laudos
+
+- `sst_programs.kind` ganhou `ltcat`, `ltip` (insalubridade e periculosidade), `aep`, `aet`, `ppr` e
+  `pca`, com modelos de texto em `src/lib/sst-programs.ts`. O LTCAT e o LTIP têm quadro de conclusão
+  por risco no PDF; AEP, AET, PPR e PCA mostram inventário e plano de ação. Sem vigência padrão.
+- `sst_risks`: `insalubrity` (`minimo|medio|maximo`), `insalubrity_annex` (NR-15) e `danger_annex` (NR-16).
+- `sst_programs.auth_code`: código de autenticidade de 10 caracteres, único, gerado pelo servidor na
+  emissão; aparece na lista e no rodapé do PDF.
+
+Migração `2026_01_01_000106_sst_reports.php`. A aba da empresa passou a se chamar Programas e laudos.
+
 ## Próximas etapas
 
-Documentos e
+PPP, CAT, afastamentos, simulador do FAP, nexo CNAE × CID, documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.

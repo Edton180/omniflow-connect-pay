@@ -101,6 +101,9 @@ export interface SstRisk {
   unit: string | null;
   exposure_time: string | null;
   special_activity: boolean;
+  insalubrity: "minimo" | "medio" | "maximo" | null;
+  insalubrity_annex: string | null;
+  danger_annex: string | null;
   matrix_id: string | null;
   probability: number | null;
   severity: number | null;
@@ -146,3 +149,9 @@ export const textOn = (hex: string) => {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#111827" : "#ffffff";
 };
+
+/** Grau de insalubridade (NR-15) e o adicional sobre o salário mínimo. */
+export const INSALUBRITY: Record<"minimo" | "medio" | "maximo", string> = { minimo: "Grau mínimo (10%)", medio: "Grau médio (20%)", maximo: "Grau máximo (40%)" };
+/** Anexos da NR-15 (insalubridade) e da NR-16 (periculosidade). */
+export const NR15_ANNEXES = ["1 - Ruído contínuo", "2 - Ruído de impacto", "3 - Calor", "5 - Radiações ionizantes", "6 - Pressões anormais", "7 - Radiações não ionizantes", "8 - Vibrações", "9 - Frio", "10 - Umidade", "11 - Agentes químicos (limite)", "12 - Poeiras minerais", "13 - Agentes químicos (qualitativo)", "14 - Agentes biológicos"];
+export const NR16_ANNEXES = ["1 - Explosivos", "2 - Inflamáveis", "3 - Segurança pessoal e patrimonial", "4 - Energia elétrica", "5 - Motocicleta", "Radiações ionizantes"];

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SstPrograms
 {
-    public const KINDS = ['pgr', 'pgrtr', 'pae', 'ausencia', 'preliminar'];
+    public const KINDS = ['pgr', 'pgrtr', 'pae', 'ausencia', 'preliminar', 'ltcat', 'ltip', 'aep', 'aet', 'ppr', 'pca'];
 
     /** Programas com validade padrão de 2 anos (NR-1: revisão do PGR a cada dois anos, no máximo). */
     private const TWO_YEARS = ['pgr', 'pgrtr'];
@@ -32,7 +32,7 @@ class SstPrograms
             throw new DataException('Situação do documento inválida.', 422, 'invalid_value');
         }
         // O que o servidor preenche não vem da tela
-        unset($changes['snapshot'], $changes['issued_at'], $changes['issued_by']);
+        unset($changes['snapshot'], $changes['issued_at'], $changes['issued_by'], $changes['auth_code']);
 
         if ($old === null) {
             $changes['status'] = 'draft';
@@ -77,6 +77,11 @@ class SstPrograms
             $changes['snapshot'] = json_encode(self::snapshot($merged), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $changes['issued_at'] = now()->toDateTimeString();
             $changes['issued_by'] = $userId;
+            // Código para conferir a autenticidade do documento impresso
+            do {
+                $code = substr(str_replace(['0', 'O', '1', 'I'], '', strtoupper(bin2hex(random_bytes(8)))), 0, 10);
+            } while (strlen($code) < 10 || DB::table('sst_programs')->where('auth_code', $code)->exists());
+            $changes['auth_code'] = $code;
         }
 
         return $changes;
@@ -135,7 +140,8 @@ class SstPrograms
                 'source' => $r->source, 'damage' => $r->damage, 'exposure' => $r->exposure, 'assessment' => $r->assessment,
                 'technique' => $r->technique, 'measured_value' => $r->measured_value !== null ? (float) $r->measured_value : null,
                 'limit_value' => $r->limit_value !== null ? (float) $r->limit_value : null, 'unit' => $r->unit, 'exposure_time' => $r->exposure_time,
-                'special_activity' => (bool) $r->special_activity, 'probability' => $r->probability, 'severity' => $r->severity,
+                'special_activity' => (bool) $r->special_activity,
+                'insalubrity' => $r->insalubrity, 'insalubrity_annex' => $r->insalubrity_annex, 'danger_annex' => $r->danger_annex, 'probability' => $r->probability, 'severity' => $r->severity,
                 'score' => $r->score, 'level' => $r->level, 'level_color' => $r->level_color,
                 'controls' => $r->controls, 'epc' => $r->epc, 'epi' => $r->epi, 'assessed_at' => $r->assessed_at,
             ])->all(),

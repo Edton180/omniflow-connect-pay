@@ -12,6 +12,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
 
+## [12.111.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4a:** laudos na aba **Programas e laudos** da empresa: LTCAT, laudo de insalubridade e periculosidade, AEP e AET (NR-17), PPR e PCA, com modelos de texto, versões e renovação.
+- Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
+- **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
+- Tutorial "Laudos", com vídeo.
+
 ## [12.107.0] - 2026-12-22
 
 ### Alterado
