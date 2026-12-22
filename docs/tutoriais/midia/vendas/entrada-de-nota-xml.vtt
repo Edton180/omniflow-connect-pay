@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.942
+Chegou mercadoria com nota? Entrada de nota (XML) lança tudo no estoque de uma vez.
+
+2
+00:00:06.942 --> 00:00:12.591
+Envie o arquivo XML da NF-e que o fornecedor mandou.
+
+3
+00:00:12.591 --> 00:00:19.808
+O sistema liga cada item ao produto cadastrado pelo código de barras ou pelo código do fornecedor.
+
+4
+00:00:19.808 --> 00:00:24.841
+Item novo vira produto novo, ou escolha o produto certo na lista.
+
+5
+00:00:24.841 --> 00:00:30.876
+Novo preço de venda é opcional. Em branco, o preço fica como está.
+
+6
+00:00:30.876 --> 00:00:39.684
+Clique em Dar entrada no estoque. O custo médio é recalculado e a mesma nota não entra duas vezes.

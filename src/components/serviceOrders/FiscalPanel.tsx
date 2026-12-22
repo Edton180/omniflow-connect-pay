@@ -5,6 +5,7 @@
  * é escolhido em Configurações › Fiscal, então o painel não fala o nome de
  * nenhum deles: ele mostra a situação que o sistema normaliza.
  */
+import { usePrompt } from "@/components/common/usePrompt";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +56,7 @@ type Endereco = { nome: string; logradouro: string; numero: string; bairro: stri
 const ENDERECO_VAZIO: Endereco = { nome: "", logradouro: "", numero: "", bairro: "", municipio: "", uf: "", cep: "", ie: "" };
 
 export function FiscalPanel({ order, onChange, defaultDocument = "", large = false, autoIssue = false, onAutoIssueDone }: { order: any; onChange: (f: Fiscal) => void; defaultDocument?: string; large?: boolean; autoIssue?: boolean; onAutoIssueDone?: () => void }) {
+  const [perguntar, janela] = usePrompt();
   const fiscal: Fiscal = (typeof order.fiscal_data === "string" ? JSON.parse(order.fiscal_data || "{}") : order.fiscal_data) || {};
   const [doc, setDoc] = useState(defaultDocument);
   const [busy, setBusy] = useState<string | null>(null);
@@ -107,16 +109,16 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
   const emitida = fiscal.status === "autorizado" || fiscal.status === "contingencia";
   // Prazo de cancelamento da SEFAZ: NFC-e em 30 minutos; NF-e em 24 horas na maioria dos estados
   const prazo = (fiscal.modelo || model) === "nfce" ? "até 30 minutos" : (fiscal.modelo || model) === "nfe" ? "em geral até 24 horas" : "no prazo da prefeitura";
-  const cancelar = () => {
-    const reason = prompt(`Justificativa do cancelamento (mínimo 15 caracteres). A SEFAZ só aceita ${prazo} após a emissão da ${nome}:`);
+  const cancelar = async () => {
+    const reason = await perguntar(`Justificativa do cancelamento. A SEFAZ só aceita ${prazo} após a emissão da ${nome}.`, { minimo: 15, longo: true, confirmar: "Cancelar nota" });
     if (reason) run("fiscal_cancel", { reason });
   };
   const cartas = (fiscal.cartas_correcao || []).filter((c) => c.status === "autorizado");
   const corrigir = async () => {
-    const text = prompt(
-      "Carta de correção da NF-e (15 a 1000 caracteres).\n\nServe para corrigir texto: endereço, dados de transporte, dados adicionais, descrição sem mudar o imposto. "
-      + "Não corrige valor, quantidade, imposto, quem vende ou quem compra (aí é cancelar ou devolver).\n\nA última carta substitui as anteriores: escreva todas as correções que valem.",
-      cartas.length ? cartas[cartas.length - 1].texto || "" : "",
+    const text = await perguntar(
+      "Carta de correção da NF-e. Corrige texto (endereço, transporte, dados adicionais, descrição sem mudar o imposto); "
+      + "não corrige valor, quantidade, imposto, quem vende ou quem compra. A última carta substitui as anteriores: escreva todas as correções que valem.",
+      { inicial: cartas.length ? cartas[cartas.length - 1].texto || "" : "", minimo: 15, longo: true, confirmar: "Enviar carta" },
     );
     if (!text) return;
     setBusy("fiscal_correct");
@@ -129,6 +131,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
 
   return (
     <div className="border rounded-lg p-2 space-y-2 text-xs">
+      {janela}
       <div className="flex items-center justify-between">
         <span className="font-semibold flex items-center gap-1"><FileText className="h-3 w-3" /> Nota fiscal ({nome})</span>
         {fiscal.status && <Badge className={`${color} text-white`}>{label}</Badge>}
