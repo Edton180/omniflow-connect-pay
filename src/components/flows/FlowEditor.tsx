@@ -47,13 +47,14 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const [flows, setFlows] = useState<{ id: string; name: string }[]>([]);
   const [columns, setColumns] = useState<{ id: string; name: string }[]>([]);
   const [forms, setForms] = useState<{ id: string; name: string }[]>([]);
+  const [sequences, setSequences] = useState<{ id: string; name: string }[]>([]);
   const history = useRef<Snapshot[]>([]);
   const rf = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (async () => {
-      const [q, a, c, ai, f, col, wf] = await Promise.all([
+      const [q, a, c, ai, f, col, wf, sq] = await Promise.all([
         db.from("queues").select("id, name, is_active").eq("tenant_id", flow.tenant_id).order("name"),
         db.from("profiles").select("id, full_name").eq("tenant_id", flow.tenant_id).order("full_name"),
         db.from("channels").select("id, name, type").eq("tenant_id", flow.tenant_id).order("name"),
@@ -61,7 +62,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
         db.from("flows").select("id, name").eq("tenant_id", flow.tenant_id).neq("id", flow.id).order("name"),
         db.from("crm_columns").select("id, name").eq("tenant_id", flow.tenant_id).order("position"),
         db.functions.invoke("waba-flows", { body: { action: "list", tenant_id: flow.tenant_id } }),
+        db.from("sequences").select("id, name").eq("tenant_id", flow.tenant_id).order("name"),
       ]);
+      setSequences(sq.data || []);
       setForms(wf.data?.flows ?? []);
       setColumns(col.data || []);
       setAiAgents(ai.data?.agents ?? []);
@@ -79,7 +82,8 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
     flows: Object.fromEntries(flows.map((f) => [f.id, f.name])),
     columns: Object.fromEntries(columns.map((c) => [c.id, c.name])),
     forms: Object.fromEntries(forms.map((f) => [f.id, f.name])),
-  }), [queues, agents, aiAgents, flows, columns, forms]);
+    sequences: Object.fromEntries(sequences.map((s) => [s.id, s.name])),
+  }), [queues, agents, aiAgents, flows, columns, forms, sequences]);
 
   /** Guarda o estado atual antes de uma mudança, para o Desfazer. */
   const remember = useCallback(() => {
@@ -156,6 +160,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       if (n.type === "hours" && !(d.days || []).length) list.push("Horário: marque ao menos um dia");
       if (n.type === "webhook" && !/^https?:\/\//.test(d.url || "")) list.push("Webhook: informe o endereço (http ou https)");
       if (n.type === "waba_form" && !d.flow_id) list.push("Formulário do WhatsApp: escolha o formulário");
+      if (n.type === "sequence" && !d.sequence_id) list.push("Inscrever em sequência: escolha a sequência");
       if (n.type === "crm" && !d.column_id) list.push("Oportunidade no CRM: escolha a coluna");
       if ((n.type === "note" || n.type === "schedule" || n.type === "ai_reply") && !(d.text || "").trim()) list.push(`${BLOCKS[n.type!].label}: falta o texto`);
     }
@@ -614,6 +619,17 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                     <SelectContent>{forms.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
                   </Select>
                   <p className="text-[11px] text-muted-foreground">Formulários de Ferramentas › WhatsApp Flows. Só funciona na conexão oficial em que o formulário foi criado.</p>
+                </>
+              )}
+
+              {node.type === "sequence" && (
+                <>
+                  <Label>Sequência</Label>
+                  <Select value={d.sequence_id || ""} onValueChange={(v) => update({ sequence_id: v })}>
+                    <SelectTrigger><SelectValue placeholder={sequences.length ? "Escolha a sequência" : "Nenhuma sequência criada"} /></SelectTrigger>
+                    <SelectContent>{sequences.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">Sequências ficam em Disparos › Sequências. Quem já está na sequência continua de onde parou.</p>
                 </>
               )}
 

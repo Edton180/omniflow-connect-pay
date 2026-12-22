@@ -36,8 +36,9 @@ código por e-mail.
 
 ## Marketing no WhatsApp
 
-Disparos em massa enviados pelo servidor (com pausa, retomada e histórico), mensagens agendadas, modelos
-aprovados da Meta, WhatsApp Flows e controle dos custos do WhatsApp oficial.
+Disparos em massa enviados pelo servidor (com pausa, retomada e histórico), sequências de mensagens em
+etapas (param quando o cliente responde), mensagens agendadas pela conversa ou pelo CRM (texto ou fluxo do
+robô), modelos aprovados da Meta, WhatsApp Flows e controle dos custos do WhatsApp oficial.
 
 ![Disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)
 

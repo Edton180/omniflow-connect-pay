@@ -95,6 +95,8 @@ if (config('omniflow.engine.enabled')) {
 
 // Mensagens agendadas para contatos
 Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(5);
+// Sequências: próxima etapa de cada contato inscrito, dentro da janela de horário
+Schedule::command('sequences:run')->everyMinute()->withoutOverlapping(5);
 
 // WhatsApp oficial: custo real do mês na Meta e avisos de franquia (1.000 respostas grátis) e limite de gastos
 Schedule::command('waba:costs-sync')->everyThreeHours()->withoutOverlapping(30);

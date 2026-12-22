@@ -30,6 +30,8 @@ const ENDPOINTS: [string, string, string][] = [
   ["POST", "/contatos", "Cria ou atualiza um contato: name, phone ou email, tags."],
   ["GET", "/tickets?status=open", "Lista os tickets (open, pending, in_progress, closed)."],
   ["PATCH", "/tickets/{id}", "Muda o status de um ticket, ex.: {\"status\": \"closed\"}."],
+  ["GET", "/sequencias", "Lista as sequências (Disparos › Sequências)."],
+  ["POST", "/sequencias/{id}/inscrever", "Inscreve um contato: {\"contact_id\": \"...\"} ou {\"to\": \"5511999999999\", \"name\": \"Maria\"}."],
 ];
 
 export default function ApiTokens() {
