@@ -774,6 +774,10 @@ Dá para cancelar no mesmo quadro. Detalhes em [Pix Automático](../pagamentos/p
 - Provedor e modelo de IA (OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere, Groq) com a chave
   da própria empresa; se um falhar, o próximo com chave responde.
 - Intenções, base de conhecimento (perguntas e documentos) e quando transferir para um atendente.
+- **Base de conhecimento › Enviar arquivo:** PDF, Word (.docx), TXT, Excel (.xlsx) e CSV, até 8 MB, com
+  categoria. Texto vira consulta da IA; planilhas viram **tabelas** (a primeira linha são os títulos) e a IA
+  recebe só os trechos e as linhas ligados ao que o cliente escreveu. PDF escaneado (só imagem) não tem texto:
+  copie o conteúdo num documento.
 
 | | |
 |---|---|
@@ -812,6 +816,8 @@ passam a conversa para um atendente quando preciso.
   tentativas, e depois manda a mensagem final (pode concluir o atendimento).
 - **Modo silencioso:** o agente só usa as habilidades (por exemplo, etiquetar o interesse do cliente) e não
   responde. O atendimento segue normal.
+- **Categorias da base:** em "Usar a base de conhecimento", marque as categorias que o agente usa (nenhuma
+  marcada = toda a base).
 - **Histórico da IA:** tudo o que os agentes fizeram (respostas, habilidades, passagens, ações bloqueadas
   e erros), com link para a conversa.
 

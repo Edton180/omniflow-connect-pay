@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.118.0] - 2026-12-23
+
+### Adicionado
+- **Base de conhecimento com arquivos** (Chatbot › Base de conhecimento › Enviar arquivo): PDF, Word (.docx),
+  TXT, Excel (.xlsx) e CSV. Texto vira consulta da IA; planilhas viram tabelas e a IA recebe só as linhas
+  ligadas à conversa (ex.: preço e estoque do produto citado).
+- **Categorias da base por agente**: cada agente de IA usa só as categorias marcadas.
+- O chatbot e os agentes recebem os trechos dos arquivos ligados ao que o cliente escreveu.
+
 ## [12.117.0] - 2026-12-23
 
 ### Adicionado

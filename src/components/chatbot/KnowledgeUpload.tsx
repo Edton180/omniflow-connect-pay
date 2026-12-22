@@ -17,8 +17,9 @@ const MAX = 8 * 1024 * 1024;
 
 async function pdfText(buf: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
-  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  // worker empacotado como .js (servidores antigos não entregam .mjs como JavaScript)
+  const { default: PdfWorker } = await import("pdfjs-dist/build/pdf.worker.min.mjs?worker");
+  pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
   const pages: string[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, 500); i++) {
