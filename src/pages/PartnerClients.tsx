@@ -8,6 +8,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { usePartner } from "@/hooks/usePartner";
+import { useAuth } from "@/hooks/useAuth";
+import { Link, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +43,20 @@ const EMPTY = { name: "", admin_name: "", admin_email: "", admin_password: "", w
 const NO_PLAN = "none";
 
 export default function PartnerClients() {
-  const { partner, enterPartnerClient } = usePartner();
+  const { partner: own, enterPartnerClient } = usePartner();
+  const { isSuperAdmin } = useAuth();
+  // Super admin abre o painel de qualquer parceiro por Revenda › Abrir painel (?parceiro=<id>)
+  const [params] = useSearchParams();
+  const asAdmin = isSuperAdmin ? params.get("parceiro") : null;
+  const { data: viewed } = useQuery({
+    queryKey: ["partner-viewed", asAdmin],
+    queryFn: async () => {
+      const { data } = await db.from("tenants").select("id, name, is_partner").eq("id", asAdmin!).maybeSingle();
+      return data?.is_partner ? { id: data.id as string, name: data.name as string } : null;
+    },
+    enabled: !!asAdmin,
+  });
+  const partner = asAdmin ? viewed ?? null : own;
   const queryClient = useQueryClient();
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -119,7 +134,9 @@ export default function PartnerClients() {
   if (!partner) {
     return (
       <AppLayout>
-        <div className="p-6"><Alert><AlertTitle>Sem acesso</AlertTitle><AlertDescription>Esta tela é das empresas parceiras (revenda). Fale com o administrador do sistema.</AlertDescription></Alert></div>
+        <div className="p-6"><Alert><AlertTitle>Sem acesso</AlertTitle><AlertDescription>{isSuperAdmin
+          ? <>Escolha o parceiro em <Link to="/admin/revenda" className="underline">Revenda</Link> e clique em Abrir painel.</>
+          : "Esta tela é das empresas parceiras (revenda). Fale com o administrador do sistema."}</AlertDescription></Alert></div>
       </AppLayout>
     );
   }
@@ -129,8 +146,8 @@ export default function PartnerClients() {
       <div className="space-y-6 p-4 md:p-6">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Building2 className="h-6 w-6" /> Meus clientes</h1>
-            <p className="text-muted-foreground">Empresas que usam o sistema com a marca da {partner.name}.</p>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><Building2 className="h-6 w-6" /> {asAdmin ? `Clientes de ${partner.name}` : "Meus clientes"}</h1>
+            <p className="text-muted-foreground">Empresas que usam o sistema com a marca da {partner.name}.{asAdmin && <> <Link to="/admin/revenda" className="underline">Voltar para Revenda</Link></>}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Button variant="outline" disabled={!clients.length || busy !== null} onClick={() => run("brand", { action: "apply_brand" })}>

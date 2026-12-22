@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.71.0] - 2026-12-22
+## [12.72.0] - 2026-12-22
 
 ### Adicionado
 - **Tutoriais de vendas (20):** CRM e funil, PDV (nova venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório/cashback/permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
@@ -13,6 +13,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.71.0] - 2026-12-22
+
+### Adicionado
+- **Revenda no super admin** (menu Gestão › Revenda, `/admin/revenda`): lista das empresas parceiras com clientes (usados / limite), taxa da plataforma, modo de recebimento, saldo da carteira e situação. Botões para tornar uma empresa parceira (com limite e taxa), editar, desligar a revenda e **Abrir painel**, que mostra ao super admin os clientes, planos, faturas e a carteira do parceiro, com o ajuste manual de saldo (antes essa opção existia, mas nenhuma tela levava até ela).
+
+### Corrigido
+- **Faturas aberta por um atendente:** o quadro do Pix Automático só aparece para o administrador, e a tela não pede mais ao servidor um dado que o atendente não pode ver (erro 403 escondido).
 
 ## [12.70.0] - 2026-12-22
 
