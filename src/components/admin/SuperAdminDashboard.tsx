@@ -316,7 +316,7 @@ export const SuperAdminDashboard = () => {
             <Card>
               <CardContent className="grid gap-2 sm:grid-cols-2 pt-4">
                 {[
-                  { label: "Secrets de Pagamento", icon: Key, nav: '/admin/settings' },
+                  { label: "Configurações do sistema", icon: Key, nav: '/admin/settings' },
                   { label: "Configurar Chatbot IA", icon: Bot, nav: '/chatbot-settings' },
                   { label: "Logs de Auditoria", icon: Activity, nav: '/audit-logs' },
                   { label: "Backup & Restauração", icon: Archive, nav: '/admin/backup' },
