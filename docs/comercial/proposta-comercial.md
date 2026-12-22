@@ -27,6 +27,8 @@ perder cliente e dinheiro. O OmniFlow junta tudo numa tela, com histórico, resp
 WhatsApp (Evolution Go, API WhatsApp BOB, API oficial da Meta, Z-API, Twilio), Instagram, Facebook, Telegram,
 e-mail e chat do site. Filas por setor, distribuição automática, transferência, notas internas, respostas
 rápidas, etiquetas, quadro Kanban e chamadas de voz e vídeo do WhatsApp pelo navegador.
+Áudio transcrito pela IA, tempo para cancelar o envio, "Enviar e encerrar" e encerramento em massa com
+código por e-mail.
 
 | Conversa com a ficha do cliente | Quadro Kanban |
 |---|---|
@@ -82,8 +84,9 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 ## Segurança do Trabalho (módulo opcional)
 
 Para clínicas e consultorias de saúde e segurança do trabalho: empresas atendidas (CNPJ, CPF, CAEPF ou CNO
-conferidos, CNAE, grau de risco), unidades, setores, cargos com CBO, GHE, funcionários com importação de
-planilha e profissionais responsáveis. Contratado à parte, em qualquer plano.
+conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, setores, cargos com CBO, GHE,
+funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
+dimensionamento do SESMT (NR-4) e da CIPA (NR-5) e profissionais responsáveis. Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |
 |---|---|

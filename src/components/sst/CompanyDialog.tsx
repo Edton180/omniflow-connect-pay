@@ -29,6 +29,7 @@ export function CompanyDialog({ open, onOpenChange, company, onSaved }: {
   const { effectiveTenantId } = useAuth();
   const [f, setF] = useState<Partial<SstCompany>>(EMPTY);
   const [pros, setPros] = useState<{ id: string; name: string; kind: string }[]>([]);
+  const [others, setOthers] = useState<{ id: string; name: string; group_name: string | null }[]>([]);
   const [saving, setSaving] = useState(false);
   const set = (k: keyof SstCompany, v: unknown) => setF((p) => ({ ...p, [k]: v }));
 
@@ -38,6 +39,8 @@ export function CompanyDialog({ open, onOpenChange, company, onSaved }: {
     if (effectiveTenantId) {
       db.from("sst_professionals").select("id, name, kind").eq("tenant_id", effectiveTenantId).eq("is_active", true).order("name")
         .then(({ data }) => setPros((data as any[]) || []));
+      db.from("sst_companies").select("id, name, group_name").eq("tenant_id", effectiveTenantId).order("name")
+        .then(({ data }) => setOthers(((data as any[]) || []).filter((c) => c.id !== company?.id)));
     }
   }, [open, company, effectiveTenantId]);
 
@@ -60,7 +63,8 @@ export function CompanyDialog({ open, onOpenChange, company, onSaved }: {
     if (!validCompanyDoc(type, f.document || "")) { toast.error(`${DOC_TYPES[type].split(" ")[0]} inválido.`); return; }
     setSaving(true);
     const values = {
-      name: f.name.trim(), trade_name: f.trade_name?.trim() || null, doc_type: type, document: type === "cnpj" ? docChars(f.document) : onlyDigits(f.document),
+      name: f.name.trim(), trade_name: f.trade_name?.trim() || null, group_name: f.group_name?.trim() || null,
+      contractor_company_id: f.contractor_company_id || null, doc_type: type, document: type === "cnpj" ? docChars(f.document) : onlyDigits(f.document),
       cnae: onlyDigits(f.cnae) || null, risk_grade: f.risk_grade || null,
       zip: onlyDigits(f.zip) || null, address: f.address || null, number: f.number || null, complement: f.complement || null,
       district: f.district || null, city: f.city || null, state: f.state || null,
@@ -98,6 +102,21 @@ export function CompanyDialog({ open, onOpenChange, company, onSaved }: {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2"><Label>Razão social *</Label><Input value={f.name || ""} onChange={(e) => set("name", e.target.value)} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Nome fantasia</Label><Input value={f.trade_name || ""} onChange={(e) => set("trade_name", e.target.value)} /></div>
+          <div className="space-y-1">
+            <Label>Grupo econômico</Label>
+            <Input list="sst-groups" placeholder="Ex.: Grupo Norte" value={f.group_name || ""} onChange={(e) => set("group_name", e.target.value)} />
+            <datalist id="sst-groups">{[...new Set(others.map((c) => c.group_name).filter(Boolean))].map((g) => <option key={g} value={g!} />)}</datalist>
+          </div>
+          <div className="space-y-1">
+            <Label>Terceirizada, presta serviço para</Label>
+            <Select value={f.contractor_company_id || NONE} onValueChange={(v) => set("contractor_company_id", v === NONE ? null : v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Não é terceirizada</SelectItem>
+                {others.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-1">
             <Label>Tipo de documento</Label>
             <Select value={f.doc_type || "cnpj"} onValueChange={(v) => set("doc_type", v)}>

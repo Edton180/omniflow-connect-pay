@@ -8,6 +8,7 @@ namespace App\Services\Sst;
 
 use App\Data\DataException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Regras de gravação das tabelas de Segurança e Saúde do Trabalho (sst_*), chamadas pelos Hooks:
@@ -22,6 +23,7 @@ class SstRules
     /** Vínculos: coluna => [tabela, precisa ser da mesma empresa atendida]. */
     private const REFS = [
         'company_id' => ['sst_companies', false],
+        'contractor_company_id' => ['sst_companies', false],
         'unit_id' => ['sst_units', true],
         'sector_id' => ['sst_sectors', true],
         'role_id' => ['sst_roles', true],
@@ -59,6 +61,10 @@ class SstRules
             throw new DataException('Situação do funcionário inválida.', 422);
         }
 
+        if ($table === 'sst_companies' && ! empty($changes['contractor_company_id']) && $changes['contractor_company_id'] === ($merged['id'] ?? null)) {
+            throw new DataException('A empresa não pode ser contratante dela mesma.', 422, 'invalid_reference');
+        }
+
         $tenant = (string) ($merged['tenant_id'] ?? '');
         // Mudou a empresa: unidade, setor, cargo e GHE que ficaram também precisam ser da nova
         $companyChanged = array_key_exists('company_id', $changes);
@@ -80,11 +86,11 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
-            'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id']],
-            'sst_sectors' => [['sst_employees', 'sector_id']],
-            'sst_roles' => [['sst_employees', 'role_id']],
-            'sst_ghes' => [['sst_employees', 'ghe_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
+            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id']],
+            'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id']],
+            'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id']],
             'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id']],
             default => [],
         };
@@ -93,6 +99,35 @@ class SstRules
                 throw new DataException('Este cadastro está em uso e não pode ser excluído. Inative-o.', 409, 'in_use');
             }
         }
+    }
+
+    /** Colunas cuja mudança abre um novo período no histórico do funcionário. */
+    private const HISTORY = ['company_id', 'unit_id', 'sector_id', 'role_id', 'ghe_id'];
+
+    /**
+     * Histórico de lotação do funcionário (chamado depois de gravar): fecha o período aberto e abre
+     * outro quando unidade, setor, cargo ou GHE mudam. O primeiro período começa na admissão.
+     */
+    public static function recordHistory(array $new, ?array $old): void
+    {
+        if ($old !== null && ! array_filter(self::HISTORY, fn ($c) => ($new[$c] ?? null) !== ($old[$c] ?? null))) {
+            return;
+        }
+        $today = now()->toDateString();
+        if ($old !== null) {
+            DB::table('sst_employee_history')->where('employee_id', $new['id'])->whereNull('ended_at')->update(['ended_at' => $today]);
+        }
+        DB::table('sst_employee_history')->insert([
+            'id' => (string) Str::uuid(),
+            'tenant_id' => $new['tenant_id'],
+            'employee_id' => $new['id'],
+            'company_id' => $new['company_id'],
+            'unit_id' => $new['unit_id'] ?? null,
+            'sector_id' => $new['sector_id'] ?? null,
+            'role_id' => $new['role_id'] ?? null,
+            'ghe_id' => $new['ghe_id'] ?? null,
+            'started_at' => $old === null && ! empty($new['admission_date']) ? substr((string) $new['admission_date'], 0, 10) : $today,
+        ]);
     }
 
     public static function validCpf(string $cpf): bool

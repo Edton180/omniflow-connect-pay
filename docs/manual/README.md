@@ -86,6 +86,21 @@ tickets (lista e kanban) na mesma tela.
 - **Responder, reagir, editar e apagar:** no menu **⋮** de cada mensagem. **Apagar para mim** tira a
   mensagem só do OmniFlow (o cliente continua vendo); **Apagar para todos** apaga também no WhatsApp,
   Telegram ou Messenger, quando a API do canal permite.
+- **Tempo de segurança:** com ele ligado em Configurações da empresa, a mensagem do atendente espera
+  alguns segundos antes de sair, com contador e botão **Cancelar envio**. **Juntar mensagens seguidas**
+  manda os textos desse intervalo numa mensagem só.
+- **Encaminhar mensagem:** no menu **⋮** da mensagem, **Encaminhar** manda a mensagem para outra
+  conversa. Os áudios tocam em 1x, 1,5x ou 2x.
+- **Transcrever áudio:** o botão **Transcrever** embaixo do áudio mostra o texto do que o cliente
+  falou. Com **Transcrever áudios recebidos** ligado, isso acontece sozinho. Usa a chave da OpenAI ou da
+  Groq cadastrada em IA.
+- **Enviar e encerrar:** o botão laranja com olho riscado, ao lado de Enviar, manda a mensagem e
+  encerra o atendimento na hora, sem despedida e sem pesquisa de satisfação (motivo "Atendimento
+  oculto"). A conversa só volta para a fila se o cliente responder.
+- **Nota em atendimento encerrado:** com o cadeado (nota interna) ligado, dá para anotar também em
+  conversas já encerradas. Uma nota não faz o atendente assumir a conversa.
+
+![Enviar e encerrar](../screenshots/atendimento/enviar-e-encerrar.png)
 - **Quadro de tickets:** o botão discreto **▦** no topo da tela (ao lado do tema) troca o chat pelo
   quadro; o mesmo botão volta para o chat. A chave **Lista / Kanban** escolhe a visão, e o sistema lembra
   a última usada. Busca e filtro de fila valem para as duas.
@@ -596,6 +611,11 @@ as faturas no menu **Faturas**.
 | ![Usuários](../screenshots/abas/configuracoes-da-empresa--usuarios.png) | ![Avaliações](../screenshots/abas/configuracoes-da-empresa--avaliacoes.png) |
 | ![Fiscal](../screenshots/abas/configuracoes-da-empresa--fiscal.png) | ![Pagamentos do PDV](../screenshots/abas/configuracoes-da-empresa--pagamentos-pdv.png) |
 
+Na aba geral ficam também o **tempo de segurança no envio**, **juntar mensagens seguidas** e
+**transcrever áudios recebidos**:
+
+![Tempo de segurança e transcrição](../screenshots/atendimento/tempo-de-seguranca-e-transcricao.png)
+
 **Quem vê:** administrador da empresa.
 
 ### Faturas da empresa
@@ -800,6 +820,13 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 - **Agentes:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente
   (era "Relatórios de agentes").
 - **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
+- **Ações em massa (só administrador):** na aba Exportar, filtre por situação, fila, conexão e
+  período. **Contar atendimentos** mostra quantos são, **Exportar mensagens (.zip)** baixa um arquivo de
+  texto por atendimento (até 500) e **Encerrar atendimentos** fecha todos de uma vez (até 5.000), sem
+  despedida e sem pesquisa. Para encerrar, o sistema manda um código de 6 dígitos ao e-mail do
+  administrador (vale 10 minutos).
+
+![Ações em massa](../screenshots/atendimento/acoes-em-massa.png)
 
 | | |
 |---|---|

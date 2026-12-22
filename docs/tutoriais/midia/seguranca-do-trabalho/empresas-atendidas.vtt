@@ -1,65 +1,73 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.129
+00:00:00.000 --> 00:00:08.215
 Segurança do Trabalho é um módulo opcional. Com ele liberado no plano, o menu ganha a seção Segurança do Trabalho.
 
 2
-00:00:08.129 --> 00:00:14.849
+00:00:08.215 --> 00:00:14.992
 O Painel SST mostra quantas empresas, funcionários ativos, afastados e profissionais você tem.
 
 3
-00:00:14.849 --> 00:00:25.333
+00:00:14.992 --> 00:00:25.546
 Pendências de cadastro avisa o que falta para os próximos passos, como empresa sem médico coordenador ou cargo sem CBO. Clique para ir direto ao cadastro.
 
 4
-00:00:25.333 --> 00:00:31.919
+00:00:25.546 --> 00:00:32.165
 Em Empresas atendidas ficam os clientes da sua clínica ou consultoria.
 
 5
-00:00:31.919 --> 00:00:37.531
-Busque por nome, CNPJ ou cidade e filtre ativas e inativas.
+00:00:32.165 --> 00:00:42.799
+Busque por nome, CNPJ, cidade ou grupo e filtre ativas e inativas. Empresas do mesmo grupo e terceirizadas aparecem indicadas abaixo do nome.
 
 6
-00:00:37.531 --> 00:00:43.453
+00:00:42.799 --> 00:00:48.760
 Para cadastrar, clique em Nova empresa.
 
 7
-00:00:43.454 --> 00:00:57.812
+00:00:48.760 --> 00:01:03.420
 Preencha a razão social e o documento. O sistema aceita CNPJ, CPF, CAEPF ou CNO e confere se o número é válido.
 
 8
-00:00:57.812 --> 00:01:06.285
-CNAE e grau de risco ajudam a dimensionar o atendimento. Ao digitar o CEP, o endereço é preenchido sozinho.
+00:01:03.420 --> 00:01:14.576
+Grupo econômico junta empresas do mesmo dono. Se esta empresa for prestadora de serviço de outra cliente sua, escolha a contratante em Terceirizada.
 
 9
-00:01:06.285 --> 00:01:14.510
-Escolha o médico coordenador do PCMSO e o responsável pelos registros ambientais entre os profissionais cadastrados.
+00:01:14.576 --> 00:01:23.139
+CNAE e grau de risco ajudam a dimensionar o atendimento. Ao digitar o CEP, o endereço é preenchido sozinho.
 
 10
-00:01:14.510 --> 00:01:20.431
-Clique em Salvar. A ficha da empresa nova abre em seguida.
+00:01:23.139 --> 00:01:31.466
+Escolha o médico coordenador do PCMSO e o responsável pelos registros ambientais entre os profissionais cadastrados.
 
 11
-00:01:20.431 --> 00:01:28.999
-Volte para a lista e clique numa empresa para abrir a ficha completa.
+00:01:31.466 --> 00:01:37.367
+Clique em Salvar. A ficha da empresa nova abre em seguida.
 
 12
-00:01:28.999 --> 00:01:35.635
-A ficha tem os dados da empresa e abas para funcionários, setores, cargos, GHE e unidades.
+00:01:37.367 --> 00:01:46.041
+Volte para a lista e clique numa empresa para abrir a ficha completa.
 
 13
-00:01:35.635 --> 00:01:43.735
-Em Setores, cadastre as áreas da empresa. O número ao lado mostra quantos funcionários estão em cada uma.
+00:01:46.041 --> 00:01:52.784
+A ficha tem os dados da empresa e abas para funcionários, setores, cargos, GHE e unidades.
 
 14
-00:01:43.735 --> 00:01:51.666
-Em Cargos, informe o código CBO e a descrição das atividades, que vão para o PCMSO e para os laudos.
+00:01:52.784 --> 00:02:00.957
+Em Setores, cadastre as áreas da empresa. O número ao lado mostra quantos funcionários estão em cada uma.
 
 15
-00:01:51.666 --> 00:02:02.250
-GHE agrupa quem tem a mesma exposição a riscos. Unidades são as filiais ou obras, cada uma com o próprio CNPJ ou CNO.
+00:02:00.957 --> 00:02:09.040
+Em Cargos, informe o código CBO e a descrição das atividades, que vão para o PCMSO e para os laudos.
 
 16
-00:02:02.250 --> 00:02:09.732
+00:02:09.040 --> 00:02:19.700
+GHE agrupa quem tem a mesma exposição a riscos. Unidades são as filiais ou obras, cada uma com o próprio CNPJ ou CNO.
+
+17
+00:02:19.700 --> 00:02:27.223
 Um cadastro em uso não pode ser excluído, para não perder o histórico. Nesse caso, edite e desmarque Ativo.
+
+18
+00:02:27.223 --> 00:02:38.184
+A aba SESMT e CIPA calcula o dimensionamento pela NR-4 e pela NR-5, com o grau de risco e o número de funcionários da empresa e de cada unidade.
