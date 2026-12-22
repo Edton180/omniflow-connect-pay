@@ -12,7 +12,7 @@ O orçamento é a venda montada na tela e guardada para o cliente aprovar. Não 
 
 ## Lista de orçamentos
 
-Botão **Orçamentos** no topo do PDV. Filtros: Abertos, Enviados, Aprovados, Vencidos e Viraram venda. A busca acha por cliente, título ou número.
+Botão **Orçamentos** no topo do PDV. Filtros: Abertos, Enviados, Aprovados, Vencidos, Faturados em parte e Viraram venda. A busca acha por cliente, título ou número.
 
 Em cada orçamento:
 
@@ -23,6 +23,7 @@ Em cada orçamento:
   - **Finalizar** (com caixa aberto): a venda é gravada e o orçamento vira **Virou venda**;
   - **Enviar ao caixa** (sem caixa aberto): vai como pré-venda e, quando o caixa fechar a venda, o orçamento vira venda do mesmo jeito;
   - mudar itens ou preços e clicar em **Orçamento** de novo: isso cria a **versão seguinte** (v2, v3...) com o mesmo número. A versão anterior sai da lista.
+- **Faturar em partes:** abra na venda e tire (ou diminua) o que o cliente vai levar depois. Ao finalizar, o orçamento fica **Faturado em parte** com só o que falta, e o valor dele passa a ser o restante (o desconto geral cai na mesma proporção). Abra de novo quando for entregar o resto: quando tudo for vendido, ele vira **Virou venda**. A lista mostra quantas vendas o orçamento já gerou. Um orçamento faturado em parte só pode ser cancelado (o que já foi vendido continua vendido).
 - **Cancelar:** só quem fez o orçamento, o administrador ou quem pode cancelar vendas.
 
 Depois da data de validade, o orçamento aparece como **Vencido**. Ainda dá para abrir e revisar: a nova versão ganha validade nova.
