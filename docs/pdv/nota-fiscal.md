@@ -13,8 +13,79 @@ a tela, o relatório e o reenvio automático não sabem de quem é a nota.
 | --- | --- | --- | --- |
 | **Focus NFe** | NFC-e (modelo 65) e NF-e (modelo 55) | Não | Token da API |
 | **Webmania** | NFC-e (65), NF-e (55) e NFS-e | **Sim, automática** | Consumer Key, Consumer Secret, Access Token, Access Token Secret e a classe de imposto; a NFS-e tem token próprio |
+| **SEFAZ direto** | NFC-e (65) e NF-e (55) | **Sim, da NFC-e** | Certificado A1 da empresa e, na NFC-e, o CSC |
 
-O certificado A1 fica sempre no painel do provedor, nunca neste sistema.
+Na Focus NFe e na Webmania o certificado A1 fica no painel do provedor. Na
+emissão **SEFAZ direto** não há provedor: o certificado fica no sistema,
+criptografado.
+
+### SEFAZ direto (sem provedor)
+
+O sistema monta o XML da nota (leiaute 4.00, já com o grupo da reforma
+tributária), valida no schema oficial, assina com o **certificado A1 da própria
+empresa** e envia aos web services da SEFAZ do estado, que são gratuitos. O
+DANFE (NF-e) e o DANFCE (NFC-e) são gerados aqui, com a **logo da nota** de
+Configurações › Sua marca (ou a logo da empresa). XML e PDF ficam guardados no
+servidor com nome aleatório.
+
+O que a empresa preenche em Configurações › Fiscal:
+
+- CNPJ, inscrição estadual, razão social e endereço completo, com o **estado**;
+- **regime tributário** e **código IBGE do município** (no quadro da reforma
+  tributária);
+- o **certificado A1** (.pfx ou .p12) e a senha, no quadro *Certificado digital
+  A1*. Arquivo e senha são guardados criptografados com a chave do sistema e não
+  voltam para a tela: ela mostra só o titular e a validade, e avisa quando faltam
+  menos de 30 dias. Certificados com criptografia antiga são convertidos sozinhos
+  para o formato atual;
+- na NFC-e, o **CSC** e o **ID do CSC**, gerados no site da SEFAZ do estado;
+- série e próximo número da NFC-e e da NF-e.
+
+O botão **Testar conexão com a SEFAZ** consulta o status do serviço do estado e
+mostra até quando o certificado vale.
+
+Impostos que o sistema monta sozinho (o resto vira uma mensagem clara antes do
+envio, para o cadastro ser ajustado com o contador):
+
+| Regime | ICMS | PIS e COFINS |
+| --- | --- | --- |
+| Simples Nacional e MEI (CRT 1 e 4) | CSOSN 102, 103, 300, 400 ou 500 | Sem destaque (CST 49) |
+| Lucro Presumido (CRT 3) | CST 00 (com a alíquota de ICMS da empresa), 40, 41, 50 ou 60 | CST 01, 0,65% e 3% |
+| Lucro Real (CRT 3) | Igual ao Presumido | CST 01, 1,65% e 7,6% |
+
+CBS e IBS vão na nota quando a calculadora da Receita calculou, como na Focus
+NFe. Na NF-e para outro estado, o CFOP 5xxx vira 6xxx e o código IBGE da cidade
+do cliente vem do CEP (consulta pública ViaCEP), quando não é a mesma cidade da
+loja.
+
+**Numeração.** Cada venda recebe um número por modelo e ele é reaproveitado em
+todas as tentativas: nota rejeitada volta com o mesmo número depois de corrigida,
+e o sistema nunca pula nem repete número. Se a resposta da SEFAZ se perder, o
+reenvio consulta a nota pela chave antes de mandar de novo, e uma duplicidade
+também vira consulta.
+
+**Contingência offline da NFC-e.** Se a SEFAZ não responder na hora da venda, a
+NFC-e sai em contingência (tpEmis 9), com DANFCE e QR Code para entregar ao
+cliente, e o reenvio automático (`fiscal:retry`, a cada 10 minutos) transmite a
+mesma nota quando a SEFAZ voltar. A NF-e não tem contingência offline: fica
+pendente e é reenviada.
+
+**Cancelamento, carta de correção e inutilização** também vão direto à SEFAZ, e
+o XML de cada evento fica guardado.
+
+**Responsável técnico.** Alguns estados exigem o grupo do responsável técnico na
+nota. Ele vem das variáveis `OMNIFLOW_FISCAL_RESP_CNPJ`, `_CONTATO`, `_EMAIL` e
+`_FONE` do servidor; vazias, o grupo não vai.
+
+| DANFCE (NFC-e) | DANFE (NF-e) |
+| --- | --- |
+| ![DANFCE gerado pelo sistema](../screenshots/empresa/danfce-sefaz-direto.png) | ![DANFE gerado pelo sistema](../screenshots/empresa/danfe-sefaz-direto.png) |
+
+![Certificado A1 em Configurações › Fiscal](../screenshots/empresa/sefaz-direto.png)
+
+**Testes.** A homologação da SEFAZ é feita por cada empresa com o certificado
+dela. Os testes automáticos do sistema usam uma SEFAZ simulada e um certificado
+gerado na hora (`tests/Feature/Pdv/SefazDirectTest.php`).
 
 ### Focus NFe
 
@@ -167,6 +238,11 @@ cancelamento continuam indo para o lugar certo.
 
 ## O que ainda não entrou
 
+- **NFS-e no SEFAZ direto** (padrão nacional): por enquanto a nota de serviço
+  sai pela Webmania.
+- **Contingência da NF-e** (SVC e EPEC) no SEFAZ direto: a NF-e fica pendente e
+  é reenviada quando a SEFAZ volta.
+
 - **NFS-e pela Focus NFe**: a API dela é por município, com campos de cada
   prefeitura. Quem emite serviço usa a Webmania.
 - **Lote de RPS** na NFS-e: o sistema emite uma nota por venda, que é o caso do
@@ -181,5 +257,5 @@ cancelamento continuam indo para o lugar certo.
 
 A estimativa de CBS e IBS de cada venda, feita pela calculadora oficial da
 Receita Federal, está em [reforma-tributaria.md](reforma-tributaria.md). Na Focus
-NFe, os valores calculados também vão na nota (grupo de CBS/IBS de cada item e
-totais), só no regime regular.
+NFe e no SEFAZ direto, os valores calculados também vão na nota (grupo de CBS/IBS
+de cada item e totais), só no regime regular.

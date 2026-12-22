@@ -39,7 +39,7 @@ LABEL org.opencontainers.image.title="OmniFlow" \
       org.opencontainers.image.vendor="Edton Braz"
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_mysql intl zip gd bcmath exif opcache pcntl redis \
+RUN install-php-extensions pdo_mysql intl zip gd bcmath exif opcache pcntl redis soap \
  && a2enmod rewrite headers expires remoteip proxy proxy_http proxy_wstunnel \
  && a2dissite 000-default
 
