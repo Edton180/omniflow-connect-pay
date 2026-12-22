@@ -910,7 +910,7 @@ class FlowRunner
     private function rich(array $ticket, array $contact, string $content, array $rich): void
     {
         if ($this->dry) {
-            $this->dryReply?->__invoke(trim($content."\n".implode("\n", array_map(fn ($b) => '[ '.($b['title'] ?? '').' ]', $rich['buttons'] ?? $rich['listSections'][0]['rows'] ?? []))));
+            $this->dryReply?->__invoke(trim($content."\n".implode("\n", array_map(fn ($b, $i) => ($i + 1).'. '.($b['title'] ?? ''), $items = array_values($rich['buttons'] ?? $rich['listSections'][0]['rows'] ?? []), array_keys($items)))));
 
             return;
         }
