@@ -40,7 +40,7 @@ export function HeldSalesDialog({ open, onOpenChange, sales, onResume, onDiscard
           <DialogDescription>Retome uma venda que ficou de lado. Se houver uma venda na tela, ela vai para a espera.</DialogDescription>
         </DialogHeader>
         {sales.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma venda em espera. Use F6 na venda para pôr de lado.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma venda em espera. Use a tecla de espera (padrão F6) na venda para pôr de lado.</p>
         ) : (
           <div className="divide-y rounded-md border">
             {sales.map((s) => (

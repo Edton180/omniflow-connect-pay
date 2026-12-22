@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { ClipboardCheck, Loader2 } from "lucide-react";
+import { Camera, ClipboardCheck, Loader2 } from "lucide-react";
+import { CameraScanner, cameraScanSupported } from "@/components/common/CameraScanner";
 
 type Props = {
   open: boolean;
@@ -32,6 +33,14 @@ export function InventoryCountDialog({ open, onOpenChange, tenantId, products, s
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [camera, setCamera] = useState(false);
+  // Contagem por bipagem (câmera): cada leitura soma 1 no produto do código
+  const countScan = (code: string) => {
+    const p = products.find((x) => [x.sku, x.barcode, x.gtin].includes(code));
+    if (!p) return toast.error(`Código ${code} não encontrado`);
+    setCounts((c) => ({ ...c, [p.id]: String((Number((c[p.id] || "0").replace(",", ".")) || 0) + 1) }));
+    toast.success(`${p.name}: +1`);
+  };
 
   useEffect(() => { if (open) { setCounts({}); setSearch(""); setResult(null); setStoreId("none"); } }, [open]);
 
@@ -94,7 +103,10 @@ export function InventoryCountDialog({ open, onOpenChange, tenantId, products, s
                   </Select>
                 </div>
               )}
-              <div className={stores.length ? "" : "col-span-2"}><Label>Buscar (nome, SKU ou código de barras)</Label><Input value={search} onChange={(e) => setSearch(e.target.value)} autoFocus /></div>
+              <div className={stores.length ? "" : "col-span-2"}><Label>Buscar (nome, SKU ou código de barras)</Label>
+                <div className="flex gap-2"><Input value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
+                  {cameraScanSupported() && <Button type="button" variant="outline" size="icon" title="Contar pela câmera" aria-label="Contar pela câmera" onClick={() => setCamera(true)}><Camera className="h-4 w-4" /></Button>}
+                </div></div>
             </div>
             <ScrollArea className="max-h-[50vh] border rounded">
               <table className="w-full text-sm">
@@ -123,6 +135,7 @@ export function InventoryCountDialog({ open, onOpenChange, tenantId, products, s
           </>
         )}
       </DialogContent>
+      <CameraScanner open={camera} onOpenChange={setCamera} onCode={countScan} keepOpen title="Contar pela câmera" />
     </Dialog>
   );
 }

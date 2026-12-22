@@ -279,8 +279,10 @@ serviço.
 ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédito na loja (devolução e
 cashback), o limite do crediário e as parcelas vencidas. Promoções do produto (oferta, atacarejo, leve X pague
 Y) entram sozinhas, a etiqueta da balança é lida pelo leitor, **F6** põe a venda em espera e **F7** retoma.
-O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Cashback e balança** configura o
-cashback e a etiqueta. Detalhes em [Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md).
+O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Configurações do caixa** configura o
+cashback, a etiqueta, o Pix do caixa (QR Code com o valor da venda e QR fixo do balcão) e as teclas de atalho.
+O botão de câmera na busca de produto lê o código de barras pelo celular. Detalhes em
+[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md) e [Caixa mais rápido](../pdv/caixa-rapido.md).
 Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente
