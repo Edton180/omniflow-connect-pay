@@ -27,6 +27,8 @@ perder cliente e dinheiro. O OmniFlow junta tudo numa tela, com histórico, resp
 WhatsApp (Evolution Go, API WhatsApp BOB, API oficial da Meta, Z-API, Twilio), Instagram, Facebook, Telegram,
 e-mail e chat do site. Filas por setor, distribuição automática, transferência, notas internas, respostas
 rápidas, etiquetas, quadro Kanban e chamadas de voz e vídeo do WhatsApp pelo navegador.
+Áudio transcrito pela IA, tempo para cancelar o envio, "Enviar e encerrar" e encerramento em massa com
+código por e-mail.
 
 | Conversa com a ficha do cliente | Quadro Kanban |
 |---|---|
