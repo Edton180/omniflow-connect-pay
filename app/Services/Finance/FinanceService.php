@@ -324,7 +324,8 @@ class FinanceService
         $s = DB::table('finance_settings')->where('tenant_id', $tenantId)->first();
 
         return ['alert_whatsapp' => $s ? (bool) $s->alert_whatsapp : true, 'alert_days' => $s ? (int) $s->alert_days : 1,
-            'pdv_cash_account_id' => $s->pdv_cash_account_id ?? null, 'pdv_bank_account_id' => $s->pdv_bank_account_id ?? null];
+            'pdv_cash_account_id' => $s->pdv_cash_account_id ?? null, 'pdv_bank_account_id' => $s->pdv_bank_account_id ?? null,
+            'late_fee_percent' => (float) ($s->late_fee_percent ?? 0), 'late_interest_percent' => (float) ($s->late_interest_percent ?? 0)];
     }
 
     /** Grava só as chaves enviadas (o aviso e as contas do fechamento do PDV ficam em abas diferentes). */
@@ -337,6 +338,12 @@ class FinanceService
         }
         if (array_key_exists('alert_days', $in)) {
             $row['alert_days'] = max(0, min(15, (int) $in['alert_days']));
+        }
+        // Multa até 2% e juros até 1% ao mês são o teto do Código de Defesa do Consumidor; o sistema aceita até 10% para outros casos.
+        foreach (['late_fee_percent', 'late_interest_percent'] as $k) {
+            if (array_key_exists($k, $in)) {
+                $row[$k] = round(max(0, min(10, (float) $in[$k])), 2);
+            }
         }
         foreach (['pdv_cash_account_id', 'pdv_bank_account_id'] as $k) {
             if (array_key_exists($k, $in)) {

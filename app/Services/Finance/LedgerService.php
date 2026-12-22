@@ -196,7 +196,7 @@ class LedgerService
      * Fechamento do caixa do PDV: o dinheiro das vendas entra na conta da gaveta e o resto
      * (Pix, cartões, transferência) na conta do banco, se a empresa escolheu as contas.
      * Devoluções em dinheiro e estornos aprovados no cartão saem como lançamentos próprios.
-     * Sem taxa da maquininha por enquanto (fica para a parte 3).
+     * A taxa da maquininha (finance_card_fees) sai da conta do banco num lançamento à parte.
      */
     public function postRegisterClose(string $registerId, array $summary): void
     {
@@ -215,12 +215,80 @@ class LedgerService
             [$s->pdv_cash_account_id, 'out', round((float) ($summary['refunds_cash'] ?? 0), 2), $label.' (devoluções em dinheiro)'],
             [$s->pdv_bank_account_id, 'in', round(array_sum(array_intersect_key($by, array_flip(self::PDV_BANK_METHODS))), 2), $label.' (Pix, cartões e transferências)'],
             [$s->pdv_bank_account_id, 'out', round((float) ($summary['tef']['refunds'] ?? 0), 2), $label.' (estornos no cartão)'],
+            [$s->pdv_bank_account_id, 'out', $s->pdv_bank_account_id ? $this->registerCardFees($reg['tenant_id'], $registerId) : 0.0, 'Taxa da maquininha'.($store ? " · {$store}" : '')],
         ];
         foreach ($lines as [$account, $direction, $amount, $text]) {
             if ($account && $amount > 0 && DB::table('finance_accounts')->where('id', $account)->where('is_active', true)->exists()) {
                 $this->post($reg['tenant_id'], $account, $direction, $amount, $text, $date, ['source' => 'pdv_close', 'source_id' => $registerId]);
             }
         }
+    }
+
+    // ---------- Taxa da maquininha ----------
+
+    public function cardFees(string $tenantId): array
+    {
+        return DB::table('finance_card_fees')->where('tenant_id', $tenantId)->orderBy('method')->orderByRaw('brand is null desc')->orderBy('brand')
+            ->orderBy('installments_from')->get()->map(fn ($r) => (array) $r)->all();
+    }
+
+    /** Troca a tabela inteira de taxas pela enviada. */
+    public function saveCardFees(string $tenantId, array $rows): array
+    {
+        $clean = [];
+        foreach (array_values(array_filter($rows, 'is_array')) as $i => $r) {
+            $method = in_array($r['method'] ?? '', ['credit', 'debit'], true) ? $r['method'] : throw new InvalidArgumentException('Linha '.($i + 1).': escolha crédito ou débito.');
+            $from = max(1, min(48, (int) ($r['installments_from'] ?? 1)));
+            $to = $method === 'debit' ? 1 : max($from, min(48, (int) ($r['installments_to'] ?? $from)));
+            $percent = round((float) ($r['percent'] ?? 0), 2);
+            $fixed = round((float) ($r['fixed_amount'] ?? 0), 2);
+            if ($percent < 0 || $percent > 30 || $fixed < 0) {
+                throw new InvalidArgumentException('Linha '.($i + 1).': a taxa vai de 0% a 30%.');
+            }
+            $brand = mb_strtolower(trim((string) ($r['brand'] ?? '')));
+            $clean[] = ['id' => Schema::newId(), 'tenant_id' => $tenantId, 'method' => $method, 'brand' => $brand !== '' && $brand !== 'all' ? mb_substr($brand, 0, 40) : null,
+                'installments_from' => $method === 'debit' ? 1 : $from, 'installments_to' => $to, 'percent' => $percent, 'fixed_amount' => $fixed,
+                'created_at' => $this->now(), 'updated_at' => $this->now()];
+        }
+        DB::transaction(function () use ($tenantId, $clean) {
+            DB::table('finance_card_fees')->where('tenant_id', $tenantId)->delete();
+            if ($clean) {
+                DB::table('finance_card_fees')->insert($clean);
+            }
+        });
+
+        return $this->cardFees($tenantId);
+    }
+
+    /** Taxa de um pagamento: a linha da bandeira vence a de "todas"; sem linha, zero. */
+    public function cardFee(string $tenantId, string $method, ?string $brand, int $installments, float $amount, ?array $table = null): float
+    {
+        $kind = $method === 'debit_card' ? 'debit' : 'credit';
+        $brand = $brand ? mb_strtolower(trim($brand)) : null;
+        $rows = collect($table ?? $this->cardFees($tenantId))->where('method', $kind)
+            ->filter(fn ($r) => $installments >= (int) $r['installments_from'] && $installments <= (int) $r['installments_to']);
+        $row = ($brand ? $rows->firstWhere('brand', $brand) : null) ?? $rows->firstWhere('brand', null);
+
+        return $row ? round($amount * (float) $row['percent'] / 100 + (float) $row['fixed_amount'], 2) : 0.0;
+    }
+
+    /** Soma das taxas dos pagamentos com cartão das vendas do caixa. */
+    public function registerCardFees(string $tenantId, string $registerId): float
+    {
+        $table = $this->cardFees($tenantId);
+        if (! $table) {
+            return 0.0;
+        }
+        $total = 0.0;
+        foreach (DB::table('service_orders')->where('cash_register_id', $registerId)->where('status', '!=', 'cancelled')->pluck('payment_details') as $raw) {
+            foreach ((array) json_decode((string) $raw, true) as $p) {
+                if (in_array($p['method'] ?? '', ['credit_card', 'credit_installments', 'debit_card'], true)) {
+                    $total += $this->cardFee($tenantId, $p['method'], $p['tef_brand'] ?? null, (int) ($p['installments'] ?? 1), (float) ($p['amount'] ?? 0), $table);
+                }
+            }
+        }
+
+        return round($total, 2);
     }
 
     private function account(string $tenantId, string $id): object
