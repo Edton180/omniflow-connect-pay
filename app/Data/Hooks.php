@@ -51,7 +51,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -236,6 +236,9 @@ class Hooks
                 case 'sst_employees':
                     SstRules::recordHistory($row, null);
                     break;
+                case 'sst_risk_matrices':
+                    SstRules::afterMatrixSaved($row);
+                    break;
             }
         });
         self::safely(fn () => self::emitInsert($table, $row));
@@ -252,6 +255,15 @@ class Hooks
             switch ($table) {
                 case 'sst_employees':
                     SstRules::recordHistory($new, $old);
+                    break;
+                case 'sst_risk_matrices':
+                    SstRules::afterMatrixSaved($new);
+                    break;
+                case 'sst_actions':
+                    SstRules::syncActionTask($new, $old);
+                    break;
+                case 'tasks':
+                    SstRules::syncTaskAction($new, $old);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
