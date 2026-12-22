@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.83.0] - 2026-12-22
+## [12.86.0] - 2026-12-22
 
 ### Adicionado
 - **Segurança do Trabalho, etapa 1b:** empresa atendida com **grupo econômico** (filtro na lista) e **terceirizada** (escolhe a empresa contratante; a ficha da contratante lista quem a atende).
@@ -10,6 +10,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Importar funcionários pelo XML do eSocial:** o botão Importar aceita, além da planilha, um ou mais XML de admissão (S-2200) ou de início de trabalhador sem vínculo (S-2300).
 - **Dimensionamento do SESMT (NR-4) e da CIPA (NR-5):** nova aba "SESMT e CIPA" na ficha da empresa, pelo grau de risco e pelos funcionários da empresa e de cada unidade.
 - Tutoriais de empresas atendidas e de funcionários atualizados, com vídeo.
+
+## [12.84.0] - 2026-12-22
+
+### Adicionado
+- **Orçamentos no PDV:** botão "Orçamento" no rodapé da venda guarda a venda da tela como orçamento, com validade em dias e observações para o cliente, sem mexer no estoque nem no caixa. Botão "Orçamentos" no topo do PDV lista os orçamentos (abertos, enviados, aprovados, vencidos e que viraram venda) com envio pelo WhatsApp, impressão ou PDF, aprovado/recusado e cancelar. "Abrir na venda" leva o orçamento para a tela: ao finalizar (ou quando o caixa fechar a pré-venda) ele vira venda; salvar de novo cria a versão seguinte com o mesmo número. Doc: `docs/pdv/orcamentos.md`.
+
+## [12.82.0] - 2026-12-22
+
+### Adicionado
+- **Ações em massa nos atendimentos:** em Relatórios › Exportar, o administrador filtra atendimentos por situação, fila, canal e período, vê quantos são e pode exportar as mensagens em um arquivo .zip (um .txt por atendimento, até 500 por vez) ou encerrar todos de uma vez (até 5.000), sem despedida e sem pesquisa de satisfação.
+- **Código de confirmação por e-mail:** encerrar em massa exige um código de 6 dígitos enviado ao e-mail do administrador, válido por 10 minutos, com até 5 tentativas e uso único.
 
 ## [12.81.0] - 2026-12-22
 

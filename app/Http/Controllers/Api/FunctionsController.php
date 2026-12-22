@@ -44,6 +44,7 @@ class FunctionsController extends Controller
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,
+        'tickets-bulk' => Functions\TicketsBulk::class,
         'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,
         'audit-logs' => Functions\AuditLogs::class,

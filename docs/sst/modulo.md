@@ -36,7 +36,7 @@ empresa; profissionais só o administrador grava.
 - Menu, liberação por plano e perfis de acesso usam o mesmo mecanismo dos outros módulos
   (`src/hooks/useFeatureAccess.tsx`, chave `sst`, marcada como opcional).
 
-## Etapa 1b (12.83.0): grupo, terceirizadas, histórico e dimensionamento
+## Etapa 1b (12.86.0): grupo, terceirizadas, histórico e dimensionamento
 
 - **Grupo econômico** (`sst_companies.group_name`) e **terceirizada** (`contractor_company_id`, a empresa
   contratante, da mesma conta e nunca ela mesma). A contratante com terceirizada vinculada não é excluída.
