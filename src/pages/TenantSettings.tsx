@@ -54,6 +54,10 @@ export default function TenantSettings() {
     ticket_visibility: 'all',
     require_close_reason: false,
     hide_contact_data: false,
+    wallet_mode: 'single',
+    wallet_auto: 'none',
+    wallet_months: 0,
+    wallet_restrict: false,
     send_delay_seconds: 0,
     send_delay_group: false,
     auto_transcribe: false,
@@ -110,6 +114,10 @@ export default function TenantSettings() {
         ticket_visibility: data.ticket_visibility || 'all',
         require_close_reason: data.require_close_reason ?? false,
         hide_contact_data: data.hide_contact_data ?? false,
+        wallet_mode: data.wallet_mode || 'single',
+        wallet_auto: data.wallet_auto || 'none',
+        wallet_months: data.wallet_months ?? 0,
+        wallet_restrict: data.wallet_restrict ?? false,
         send_delay_seconds: data.send_delay_seconds ?? 0,
         send_delay_group: data.send_delay_group ?? false,
         auto_transcribe: data.auto_transcribe ?? false,
@@ -142,6 +150,10 @@ export default function TenantSettings() {
           ticket_visibility: formData.ticket_visibility,
           require_close_reason: formData.require_close_reason,
           hide_contact_data: formData.hide_contact_data,
+          wallet_mode: formData.wallet_mode,
+          wallet_auto: formData.wallet_auto,
+          wallet_months: formData.wallet_months,
+          wallet_restrict: formData.wallet_restrict,
           send_delay_seconds: formData.send_delay_seconds,
           send_delay_group: formData.send_delay_group,
           auto_transcribe: formData.auto_transcribe,
@@ -376,6 +388,50 @@ export default function TenantSettings() {
                         </div>
                         <Switch id="hide_contact_data" checked={formData.hide_contact_data}
                           onCheckedChange={(checked) => setFormData({ ...formData, hide_contact_data: checked })} />
+                      </div>
+
+                      <div className="space-y-4 rounded-lg border p-4" data-testid="wallet-settings">
+                        <div>
+                          <p className="text-base font-medium">Carteira de clientes</p>
+                          <p className="text-sm text-muted-foreground">O dono do contato recebe primeiro os atendimentos novos dele, quando está online na fila. O dono também pode ser escolhido à mão no painel do contato, na conversa.</p>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-3">
+                          <div className="space-y-2">
+                            <Label htmlFor="wallet_mode">Tipo de carteira</Label>
+                            <select id="wallet_mode" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                              value={formData.wallet_mode} onChange={(e) => setFormData({ ...formData, wallet_mode: e.target.value })}>
+                              <option value="single">Única (um dono por contato)</option>
+                              <option value="multiple">Múltipla (um dono por fila)</option>
+                            </select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="wallet_auto">Carteirização automática</Label>
+                            <select id="wallet_auto" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                              value={formData.wallet_auto} onChange={(e) => setFormData({ ...formData, wallet_auto: e.target.value })}>
+                              <option value="none">Desligada (só à mão)</option>
+                              <option value="first_ticket">Quem assumir o atendimento</option>
+                              <option value="won">Quem ganhar o negócio no CRM</option>
+                            </select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="wallet_months">Prazo da carteira</Label>
+                            <select id="wallet_months" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                              value={formData.wallet_months} onChange={(e) => setFormData({ ...formData, wallet_months: parseInt(e.target.value) })}>
+                              {Array.from({ length: 13 }, (_, m) => <option key={m} value={m}>{m ? `${m} ${m > 1 ? "meses" : "mês"}` : "Sem prazo"}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Única: bom para pré-venda, o contato é de um vendedor só. Múltipla: bom para pós-venda, cada fila (vendas, suporte, financeiro) tem o seu dono. A carteirização automática só preenche carteira vazia ou vencida; no fim do prazo, o contato volta a ficar sem dono.
+                        </p>
+                        <div className="flex items-center justify-between space-x-2">
+                          <div className="space-y-0.5">
+                            <Label htmlFor="wallet_restrict" className="text-base">Atendente só vê os contatos da carteira dele</Label>
+                            <p className="text-sm text-muted-foreground">Contatos de outro dono somem da lista para o atendente. Ele continua vendo os sem dono, os dos atendimentos dele e os que esperam na fila. Administrador e supervisor veem todos. Conferido no servidor.</p>
+                          </div>
+                          <Switch id="wallet_restrict" checked={formData.wallet_restrict}
+                            onCheckedChange={(checked) => setFormData({ ...formData, wallet_restrict: checked })} />
+                        </div>
                       </div>
 
                       <div className="space-y-2">
