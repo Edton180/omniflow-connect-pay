@@ -11,6 +11,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Corrigido
 - **Nota interna não assume a conversa:** escrever uma nota num atendimento novo (sem ninguém) não faz mais o atendente assumir a conversa; só uma resposta ao cliente assume.
 
+## [12.78.1] - 2026-12-22
+
+### Documentação
+- **Proposta comercial:** o slide do PDV cita o Pix com QR Code no caixa, a câmera do celular como leitor, a pré-venda e a aprovação de desconto pelo gerente; PDF refeito.
+
 ## [12.78.0] - 2026-12-22
 
 ### Adicionado
