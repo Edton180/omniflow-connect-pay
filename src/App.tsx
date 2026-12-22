@@ -102,7 +102,7 @@ const ProductCatalog = lazy(() => import("./pages/ProductCatalog"));
 const FiscalReports = lazy(() => import("./pages/FiscalReports"));
 const SuperAdminServiceOrders = lazy(() => import("./pages/SuperAdminServiceOrders"));
 const SuperAdminProducts = lazy(() => import("./pages/SuperAdminProducts"));
-const AccountsReceivable = lazy(() => import("./pages/AccountsReceivable"));
+const Finance = lazy(() => import("./pages/Finance"));
 const SupportHub = lazy(() => import("./pages/SupportHub"));
 const SupportTutorial = lazy(() => import("./pages/SupportTutorial"));
 const TypebotIntegration = lazy(() => import("./pages/TypebotIntegration"));
@@ -270,7 +270,8 @@ const App = () => (
             <Route path="/fiscal-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><FiscalReports /></AuthGuard>} />
             <Route path="/admin/all-service-orders" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminServiceOrders /></AuthGuard>} />
             <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
-            <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
+            <Route path="/financeiro" element={<AuthGuard requireAuth><Finance /></AuthGuard>} />
+            <Route path="/accounts-receivable" element={<Navigate to="/financeiro?aba=receber" replace />} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
             <Route path="/support/tutorial/*" element={<AuthGuard requireAuth><SupportTutorial /></AuthGuard>} />
             <Route path="/typebot-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TypebotIntegration /></AuthGuard>} />

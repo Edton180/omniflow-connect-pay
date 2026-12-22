@@ -3,13 +3,13 @@ titulo: Contas a receber (crediário)
 resumo: Parcelas do crediário e do carnê, cobrança por Pix, boleto ou link no WhatsApp e baixa de pagamento.
 categoria: Vendas e CRM
 ordem: 40
-telas: /accounts-receivable
+telas: /financeiro
 perfil: admin
 video: vendas/contas-a-receber
 ---
 ## Para que serve
 
-**Contas a Receber** reúne as parcelas das vendas no crediário e no carnê. No topo: total pendente, total vencido, total pago e quantos clientes devem.
+No menu **Financeiro**, a aba **A receber** reúne as parcelas das vendas no crediário e no carnê. No topo: total pendente, total vencido, total pago e quantos clientes devem.
 
 ![Contas a receber](midia/vendas/contas-a-receber-1.jpg)
 

@@ -2356,6 +2356,7 @@ return [
             'sent_at' => 'datetime',
             'sent_count' => 'int',
             'description' => 'string',
+            'category_id' => 'uuid',
             'metadata' => 'json',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
