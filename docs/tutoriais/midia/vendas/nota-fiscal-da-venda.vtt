@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.001 --> 00:00:06.921
+A nota fiscal de cada venda fica dentro da venda. Abra uma venda da lista.
+
+2
+00:00:06.921 --> 00:00:16.403
+O quadro Nota fiscal mostra a situação, o número, a série e a chave de acesso. Imprimir DANFE aparece quando o provedor manda o arquivo.
+
+3
+00:00:16.403 --> 00:00:24.302
+Cancelar pede a justificativa (mínimo 15 letras). A SEFAZ só aceita o cancelamento dentro do prazo.
+
+4
+00:00:24.302 --> 00:00:31.714
+Escreva o motivo e confirme. Aqui fechamos sem cancelar.
+
+5
+00:00:31.714 --> 00:00:39.760
+Na NF-e autorizada aparece também Carta de correção, para corrigir dados que não mudam valor nem imposto.
+
+6
+00:00:39.760 --> 00:00:45.312
+Venda sem nota mostra onde emitir. Abra outra venda.
+
+7
+00:00:45.312 --> 00:00:52.479
+Escolha o modelo (NFC-e, NF-e), informe o CPF ou CNPJ do cliente se ele quiser e clique em Emitir.
+
+8
+00:00:52.479 --> 00:00:58.311
+Consultar atualiza a situação na SEFAZ. A emissão é ligada em Configurações › Fiscal.

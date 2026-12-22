@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nota de compra FICTÍCIA, só para gravar o tutorial de entrada de nota. Não é documento fiscal. -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe00000000000000000000550010000012341000012340" versao="4.00">
+      <ide><nNF>1234</nNF><serie>1</serie><dhEmi>2026-12-18T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>00000000000191</CNPJ><xNome>Tecelagem Exemplo LTDA</xNome></emit>
+      <det nItem="1">
+        <prod><cProd>BM-1001</cProd><cEAN>SEM GTIN</cEAN><xProd>Vestido midi azul</xProd><NCM>61044200</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10.0000</qCom><vUnCom>82.5000</vUnCom><vProd>825.00</vProd></prod>
+      </det>
+      <det nItem="2">
+        <prod><cProd>TX-778</cProd><cEAN>SEM GTIN</cEAN><xProd>Cardigan de lã</xProd><NCM>61103000</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>8.0000</qCom><vUnCom>69.9000</vUnCom><vProd>559.20</vProd></prod>
+      </det>
+    </infNFe>
+  </NFe>
+</nfeProc>

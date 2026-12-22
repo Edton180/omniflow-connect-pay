@@ -18,6 +18,7 @@ use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
+use App\Services\Sequences\SequenceService;
 use App\Services\Sst\SstRules;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
@@ -538,6 +539,13 @@ class Hooks
                 DB::table('tickets')->where('id', $ticket->id)->update(['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()]);
                 $new = (array) DB::table('tickets')->where('id', $ticket->id)->first();
                 self::afterUpdate('tickets', $new, $old, Viewer::service());
+            }
+        }
+        // Cliente respondeu: sai das sequências que param na resposta
+        if (! empty($msg['is_from_contact']) && ! empty($msg['ticket_id'])) {
+            $contactId = DB::table('tickets')->where('id', $msg['ticket_id'])->value('contact_id');
+            if ($contactId) {
+                SequenceService::replied((string) $contactId);
             }
         }
         // Áudio do cliente: transcrição automática, se a empresa ligou (Configurações da empresa)

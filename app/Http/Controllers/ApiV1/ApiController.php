@@ -9,6 +9,7 @@ namespace App\Http\Controllers\ApiV1;
 use App\Data\Store;
 use App\Http\Controllers\Controller;
 use App\Services\Outbound\OutboundService;
+use App\Services\Sequences\SequenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +148,37 @@ class ApiController extends Controller
         $row = Store::system()->update('tickets', $id, ['status' => $data['status'], 'closed_at' => $data['status'] === 'closed' ? now() : null]);
 
         return response()->json(['data' => ['id' => $row['id'], 'status' => $row['status']]]);
+    }
+
+    /** GET /api/v1/sequencias */
+    public function sequences(Request $r): JsonResponse
+    {
+        return $this->page($r, DB::table('sequences')->where('tenant_id', $this->tenant($r))->orderBy('name'), ['id', 'name', 'is_active', 'created_at']);
+    }
+
+    /** POST /api/v1/sequencias/{id}/inscrever: contact_id ou to (telefone/e-mail; cria o contato se não existir) */
+    public function enrollSequence(Request $r, string $id): JsonResponse
+    {
+        $data = $r->validate([
+            'contact_id' => ['nullable', 'uuid', 'required_without:to'],
+            'to' => ['nullable', 'string', 'max:190'],
+            'name' => ['nullable', 'string', 'max:190'],
+        ]);
+        $tenant = $this->tenant($r);
+        if (! DB::table('sequences')->where('id', $id)->where('tenant_id', $tenant)->exists()) {
+            return response()->json(['error' => 'Sequência não encontrada.'], 404);
+        }
+        try {
+            $contactId = $data['contact_id'] ?? $this->outbound->contact($tenant, (string) $data['to'], $data['name'] ?? null)['id'];
+            if (! DB::table('contacts')->where('id', $contactId)->where('tenant_id', $tenant)->exists()) {
+                return response()->json(['error' => 'Contato não encontrado.'], 404);
+            }
+            $done = app(SequenceService::class)->enroll($id, [$contactId], 'api');
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => ['contact_id' => $contactId, 'enrolled' => $done === 1]], 201);
     }
 
     private function channel(string $tenant, ?string $id, bool $email): array

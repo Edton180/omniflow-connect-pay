@@ -9,6 +9,32 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Inventário de riscos** na ficha da empresa (aba Riscos): perigo ou agente por setor, GHE ou cargo, exposição, avaliação qualitativa ou quantitativa (técnica, instrumento, valor medido e limite), código do eSocial, atividade especial, medidas de controle, EPC e EPI. O nível sai clicando na matriz e é calculado pelo servidor.
 - **Plano de ação** (aba Plano de ação): medidas pela hierarquia da NR-1, com responsável, prazo e atrasadas em destaque. A ação pode virar tarefa em Tarefas: concluir uma conclui a outra.
 - Tutoriais "Inventário de riscos e plano de ação" e "Matriz de risco", com vídeo.
+## [12.91.0] - 2026-12-22
+
+### Adicionado
+- **Sequências** (Disparo em massa › Sequências): mensagens em etapas para cada contato, com intervalo
+  entre as etapas (minutos, horas ou dias), mensagem ou fluxo do robô em cada etapa, horário e dias de
+  envio, parada quando o cliente responde e opção de recomeçar no fim (no mínimo um dia depois).
+- Inscrição por contatos escolhidos, por etiqueta, pelo bloco **Inscrever em sequência** do fluxo e pela
+  API (`GET /api/v1/sequencias`, `POST /api/v1/sequencias/{id}/inscrever`).
+- WhatsApp oficial: cada etapa pode ter um modelo aprovado para quem está fora da janela de 24 h; sem
+  modelo, a etapa falha para esse contato com o motivo e não conta como enviada.
+- Acompanhamento: contagem por situação (em andamento, concluiu, respondeu, falhou), envios por etapa e
+  lista de inscritos com a etapa atual, o próximo envio e o botão **Tirar**.
+- Manual: Sequências e Mensagens agendadas (conversa, CRM, fluxo, painel) com capturas novas.
+
+## [12.90.0] - 2026-12-22
+
+### Adicionado
+- **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
+- **Banco de demonstração:** produtos de cafeteria que vão para a cozinha (mesas, cozinha e delivery) e parcelas de crediário (contas a receber).
+
+### Corrigido
+- **Janelas de texto no lugar do aviso do navegador:** cancelar nota, carta de correção, criar/renomear loja e motivo de cancelamento no delivery e no PDV agora abrem uma janela do sistema, com mínimo de letras quando a SEFAZ exige.
+- **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
+- **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
+- **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
 ## [12.89.0] - 2026-12-22
 
 ### Adicionado
