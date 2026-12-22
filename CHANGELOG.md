@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.104.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3b:** tela **Agenda de exames** em quadro (agendados, realizados, faltas e cancelados).
+- Cada agendamento entra na **Agenda** do sistema e, se o funcionário tem WhatsApp, agenda um **lembrete no WhatsApp** para a véspera. Remarcar move os dois; cancelar apaga o lembrete que ainda não saiu.
+- Botão **Agendar** nos exames vencidos ou a vencer da tela Exames.
+- Tutorial "Agenda de exames", com vídeo.
+
 ## [12.103.0] - 2026-12-22
 
 ### Adicionado
