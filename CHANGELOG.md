@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.98.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2c:** aba **Máquinas** na ficha da empresa atendida, com o inventário de máquinas e equipamentos da NR-12 (tipo, setor, série, ano, energia, manual, capacitação dos operadores e última inspeção).
+- **Não conformidades** por assunto da NR-12 e gravidade. Cada uma pode virar ação do plano de ação: concluir a ação corrige a não conformidade. A situação da máquina (adequada, com pendências ou interditada) se atualiza sozinha.
+- Tutorial "Máquinas e equipamentos (NR-12)", com vídeo.
 ## [12.97.0] - 2026-12-22
 
 ### Adicionado

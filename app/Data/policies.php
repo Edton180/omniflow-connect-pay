@@ -145,4 +145,6 @@ return [
     'sst_actions' => ['all' => ['tenant']],
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
+    'sst_machines' => ['all' => ['tenant']],
+    'sst_machine_findings' => ['all' => ['tenant']],
 ];
