@@ -36,25 +36,27 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![crm kanban](../screenshots/barra-lateral/crm-kanban.png)<br>crm kanban | ![custos do whatsapp](../screenshots/barra-lateral/custos-do-whatsapp.png)<br>custos do whatsapp |
 | ![dashboard](../screenshots/barra-lateral/dashboard.png)<br>dashboard | ![delivery e retirada](../screenshots/barra-lateral/delivery-e-retirada.png)<br>delivery e retirada |
 | ![disparo em massa](../screenshots/barra-lateral/disparo-em-massa.png)<br>disparo em massa | ![dominios e ssl](../screenshots/barra-lateral/dominios-e-ssl.png)<br>dominios e ssl |
-| ![evolution go](../screenshots/barra-lateral/evolution-go.png)<br>evolution go | ![filas](../screenshots/barra-lateral/filas.png)<br>filas |
-| ![fluxos do robo](../screenshots/barra-lateral/fluxos-do-robo.png)<br>fluxos do robo | ![integracao n8n](../screenshots/barra-lateral/integracao-n8n.png)<br>integracao n8n |
+| ![empresas atendidas](../screenshots/barra-lateral/empresas-atendidas.png)<br>empresas atendidas | ![evolution go](../screenshots/barra-lateral/evolution-go.png)<br>evolution go |
+| ![filas](../screenshots/barra-lateral/filas.png)<br>filas | ![fluxos do robo](../screenshots/barra-lateral/fluxos-do-robo.png)<br>fluxos do robo |
+| ![funcionarios](../screenshots/barra-lateral/funcionarios.png)<br>funcionarios | ![integracao n8n](../screenshots/barra-lateral/integracao-n8n.png)<br>integracao n8n |
 | ![landing page](../screenshots/barra-lateral/landing-page.png)<br>landing page | ![logs de auditoria](../screenshots/barra-lateral/logs-de-auditoria.png)<br>logs de auditoria |
 | ![marca branca](../screenshots/barra-lateral/marca-branca.png)<br>marca branca | ![mensagens agendadas](../screenshots/barra-lateral/mensagens-agendadas.png)<br>mensagens agendadas |
 | ![mesas e comandas](../screenshots/barra-lateral/mesas-e-comandas.png)<br>mesas e comandas | ![meu perfil](../screenshots/barra-lateral/meu-perfil.png)<br>meu perfil |
 | ![ordens de servico](../screenshots/barra-lateral/ordens-de-servico.png)<br>ordens de servico | ![pagamentos](../screenshots/barra-lateral/pagamentos.png)<br>pagamentos |
-| ![pdv acoes do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png)<br>pdv acoes do caixa | ![pdv atalhos](../screenshots/barra-lateral/pdv-atalhos.png)<br>pdv atalhos |
-| ![pdv caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png)<br>pdv caixas das lojas | ![pdv comprovante](../screenshots/barra-lateral/pdv-comprovante.png)<br>pdv comprovante |
-| ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao | ![pdv configuracoes do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)<br>pdv configuracoes do caixa |
-| ![pdv descontos para aprovar](../screenshots/barra-lateral/pdv-descontos-para-aprovar.png)<br>pdv descontos para aprovar | ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca |
-| ![pdv esperando gerente](../screenshots/barra-lateral/pdv-esperando-gerente.png)<br>pdv esperando gerente | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa |
-| ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas |
-| ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada | ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal |
-| ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha | ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha |
-| ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code | ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo |
-| ![pdv pre venda no caixa](../screenshots/barra-lateral/pdv-pre-venda-no-caixa.png)<br>pdv pre venda no caixa | ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa |
-| ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa | ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda |
-| ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota | ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa |
-| ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade | ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos |
+| ![painel sst](../screenshots/barra-lateral/painel-sst.png)<br>painel sst | ![pdv acoes do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png)<br>pdv acoes do caixa |
+| ![pdv atalhos](../screenshots/barra-lateral/pdv-atalhos.png)<br>pdv atalhos | ![pdv caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png)<br>pdv caixas das lojas |
+| ![pdv comprovante](../screenshots/barra-lateral/pdv-comprovante.png)<br>pdv comprovante | ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao |
+| ![pdv configuracoes do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)<br>pdv configuracoes do caixa | ![pdv descontos para aprovar](../screenshots/barra-lateral/pdv-descontos-para-aprovar.png)<br>pdv descontos para aprovar |
+| ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca | ![pdv esperando gerente](../screenshots/barra-lateral/pdv-esperando-gerente.png)<br>pdv esperando gerente |
+| ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa | ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda |
+| ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas | ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada |
+| ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal | ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha |
+| ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha | ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code |
+| ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo | ![pdv pre venda no caixa](../screenshots/barra-lateral/pdv-pre-venda-no-caixa.png)<br>pdv pre venda no caixa |
+| ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa | ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa |
+| ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda | ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota |
+| ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa | ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade |
+| ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos | ![profissionais](../screenshots/barra-lateral/profissionais.png)<br>profissionais |
 | ![receita](../screenshots/barra-lateral/receita.png)<br>receita | ![relatorios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png)<br>relatorios fiscais |
 | ![revenda](../screenshots/barra-lateral/revenda.png)<br>revenda | ![saude do sistema](../screenshots/barra-lateral/saude-do-sistema.png)<br>saude do sistema |
 | ![tarefas](../screenshots/barra-lateral/tarefas.png)<br>tarefas | ![temas globais](../screenshots/barra-lateral/temas-globais.png)<br>temas globais |
@@ -85,7 +87,9 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![configuracoes do sistema › idioma](../screenshots/abas/configuracoes-do-sistema--idioma.png)<br>configuracoes do sistema › idioma | ![dashboard › financeiro](../screenshots/abas/dashboard--financeiro.png)<br>dashboard › financeiro |
 | ![dashboard › integracoes](../screenshots/abas/dashboard--integracoes.png)<br>dashboard › integracoes | ![dashboard › relatorios](../screenshots/abas/dashboard--relatorios.png)<br>dashboard › relatorios |
 | ![dashboard › sistema ia](../screenshots/abas/dashboard--sistema-ia.png)<br>dashboard › sistema ia | ![dashboard › visual](../screenshots/abas/dashboard--visual.png)<br>dashboard › visual |
-| ![disparo em massa › historico](../screenshots/abas/disparo-em-massa--historico.png)<br>disparo em massa › historico | ![integracao n8n › documentacao](../screenshots/abas/integracao-n8n--documentacao.png)<br>integracao n8n › documentacao |
+| ![disparo em massa › historico](../screenshots/abas/disparo-em-massa--historico.png)<br>disparo em massa › historico | ![empresas atendidas › inativas](../screenshots/abas/empresas-atendidas--inativas.png)<br>empresas atendidas › inativas |
+| ![funcionarios › afastados](../screenshots/abas/funcionarios--afastados.png)<br>funcionarios › afastados | ![funcionarios › desligados](../screenshots/abas/funcionarios--desligados.png)<br>funcionarios › desligados |
+| ![funcionarios › todos](../screenshots/abas/funcionarios--todos.png)<br>funcionarios › todos | ![integracao n8n › documentacao](../screenshots/abas/integracao-n8n--documentacao.png)<br>integracao n8n › documentacao |
 | ![landing page › banners](../screenshots/abas/landing-page--banners.png)<br>landing page › banners | ![landing page › beneficios](../screenshots/abas/landing-page--beneficios.png)<br>landing page › beneficios |
 | ![landing page › cta](../screenshots/abas/landing-page--cta.png)<br>landing page › cta | ![landing page › depoimentos](../screenshots/abas/landing-page--depoimentos.png)<br>landing page › depoimentos |
 | ![landing page › estilo](../screenshots/abas/landing-page--estilo.png)<br>landing page › estilo | ![landing page › links](../screenshots/abas/landing-page--links.png)<br>landing page › links |
@@ -106,24 +110,16 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![typebot › aparencia](../screenshots/abas/typebot--aparencia.png)<br>typebot › aparencia | ![typebot › canais](../screenshots/abas/typebot--canais.png)<br>typebot › canais |
 | ![typebot › documentacao](../screenshots/abas/typebot--documentacao.png)<br>typebot › documentacao | ![typebot › embed](../screenshots/abas/typebot--embed.png)<br>typebot › embed |
 
-## Segurança do Trabalho
-
-| | |
-|---|---|
-| ![painel sst](../screenshots/barra-lateral/painel-sst.png)<br>painel sst | ![empresas atendidas](../screenshots/barra-lateral/empresas-atendidas.png)<br>empresas atendidas |
-| ![empresas atendidas › inativas](../screenshots/abas/empresas-atendidas--inativas.png)<br>empresas atendidas › inativas | ![funcionarios](../screenshots/barra-lateral/funcionarios.png)<br>funcionarios |
-| ![funcionarios › afastados](../screenshots/abas/funcionarios--afastados.png)<br>funcionarios › afastados | ![funcionarios › desligados](../screenshots/abas/funcionarios--desligados.png)<br>funcionarios › desligados |
-| ![funcionarios › todos](../screenshots/abas/funcionarios--todos.png)<br>funcionarios › todos | ![profissionais](../screenshots/barra-lateral/profissionais.png)<br>profissionais |
-| ![ficha da empresa](../screenshots/../tutoriais/midia/seguranca-do-trabalho/empresas-atendidas-6.jpg)<br>ficha da empresa |  |
-
 ## Empresa
 
 | | |
 |---|---|
 | ![assinatura vencida admin](../screenshots/empresa/assinatura-vencida-admin.png)<br>assinatura vencida admin | ![assinatura vencida funcionario](../screenshots/empresa/assinatura-vencida-funcionario.png)<br>assinatura vencida funcionario |
 | ![central de ajuda](../screenshots/empresa/central-de-ajuda.png)<br>central de ajuda | ![configuracoes da empresa](../screenshots/empresa/configuracoes-da-empresa.png)<br>configuracoes da empresa |
+| ![danfce sefaz direto](../screenshots/empresa/danfce-sefaz-direto.png)<br>danfce sefaz direto | ![danfe sefaz direto](../screenshots/empresa/danfe-sefaz-direto.png)<br>danfe sefaz direto |
 | ![faturas da empresa](../screenshots/empresa/faturas-da-empresa.png)<br>faturas da empresa | ![login da empresa](../screenshots/empresa/login-da-empresa.png)<br>login da empresa |
-| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |
+| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sefaz direto](../screenshots/empresa/sefaz-direto.png)<br>sefaz direto |
+| ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |  |
 
 ## Páginas públicas
 

@@ -14,6 +14,7 @@ use App\Services\Fiscal\FiscalDriver;
 use App\Services\Fiscal\FiscalSale;
 use App\Services\Fiscal\FocusNfeDriver;
 use App\Services\Fiscal\Rtc\TaxEstimator;
+use App\Services\Fiscal\SefazDriver;
 use App\Services\Fiscal\WebmaniaDriver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +40,10 @@ class FiscalService
     public const DRIVERS = [
         'focus_nfe' => FocusNfeDriver::class,
         'webmania' => WebmaniaDriver::class,
+        'sefaz_direto' => SefazDriver::class,
     ];
 
-    public const PROVIDERS = ['focus_nfe', 'webmania'];
+    public const PROVIDERS = ['focus_nfe', 'webmania', 'sefaz_direto'];
 
     /** Situações em que a nota ainda pode andar sozinha (contingência e reenvio). */
     public const RETRY_STATUSES = ['pendente_comunicacao', 'processando_autorizacao', 'contingencia'];
@@ -96,7 +98,7 @@ class FiscalService
     }
 
     /** Campos do destinatário que a NF-e e a NFS-e pedem, guardados no contato. */
-    public const ADDRESS_FIELDS = ['logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'uf', 'cep', 'ie', 'im', 'email', 'telefone'];
+    public const ADDRESS_FIELDS = ['logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'codigo_municipio', 'uf', 'cep', 'ie', 'im', 'email', 'telefone'];
 
     /**
      * Emite a nota da venda. CPF/CNPJ do consumidor é opcional na NFC-e e

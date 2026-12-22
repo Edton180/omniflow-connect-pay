@@ -42,4 +42,15 @@ return [
         // Conexão do Redis (config/database.php › redis) usada para falar com o motor
         'redis_connection' => env('OMNIFLOW_ENGINE_REDIS', 'engine'),
     ],
+
+    // Emissão direta na SEFAZ: responsável técnico pelo sistema (grupo infRespTec da nota).
+    // Alguns estados exigem; vazio, o grupo não vai na nota.
+    'fiscal' => [
+        'responsavel_tecnico' => [
+            'cnpj' => env('OMNIFLOW_FISCAL_RESP_CNPJ'),
+            'contato' => env('OMNIFLOW_FISCAL_RESP_CONTATO'),
+            'email' => env('OMNIFLOW_FISCAL_RESP_EMAIL'),
+            'fone' => env('OMNIFLOW_FISCAL_RESP_FONE'),
+        ],
+    ],
 ];

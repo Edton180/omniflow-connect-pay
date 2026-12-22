@@ -61,6 +61,14 @@ maquininha integrada com conciliação das taxas; NFC-e, NF-e e NFS-e com contin
 tributária (CBS e IBS); Pix com QR Code no caixa, câmera do celular como leitor (Chrome e Edge), pré-venda do vendedor e
 desconto acima do limite aprovado pelo gerente pelo WhatsApp.
 
+**Nota direto na SEFAZ, sem intermediário:** o sistema monta, assina com o certificado A1 da própria empresa e
+envia a NFC-e e a NF-e aos web services oficiais e gratuitos da SEFAZ do estado, com DANFE e DANFCE gerados
+pelo sistema, cancelamento, carta de correção, inutilização e contingência offline da NFC-e.
+
+| Certificado A1 e SEFAZ direto | DANFCE gerado pelo sistema |
+|---|---|
+| ![SEFAZ direto](../screenshots/empresa/sefaz-direto.png) | ![DANFCE](../screenshots/empresa/danfce-sefaz-direto.png) |
+
 | Tela de venda | Finalizar venda |
 |---|---|
 | ![Tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png) | ![Finalizar](../screenshots/barra-lateral/pdv-finalizar-venda.png) |

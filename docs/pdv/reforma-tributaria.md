@@ -75,10 +75,10 @@ Configurações › Fiscal mostra a versão e as tabelas em uso.
   classificação etc.).
 - **Venda finalizada**: a mesma estimativa, já com os itens gravados.
 
-## Na nota fiscal (Focus NFe)
+## Na nota fiscal (Focus NFe e SEFAZ direto)
 
 Ao emitir a NFC-e ou a NF-e, o sistema calcula de novo cada item na calculadora
-e manda para a Focus NFe, em cada item: situação tributária e classificação de
+e manda na nota (para a Focus NFe, ou no XML do SEFAZ direto, grupo IBSCBS), em cada item: situação tributária e classificação de
 CBS/IBS, base de cálculo, alíquota e valor da CBS, do IBS estadual e do IBS
 municipal e o total do IBS. Na raiz vão a base e os totais de CBS e IBS.
 
