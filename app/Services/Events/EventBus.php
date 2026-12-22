@@ -31,6 +31,7 @@ class EventBus
         'task.created' => null,
         'sale.completed' => null,
         'sale.returned' => null,
+        'order.status_changed' => null,
     ];
 
     /** Agenda o envio só quando a empresa tem algum destino ativo. */

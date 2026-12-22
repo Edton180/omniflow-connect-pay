@@ -8,6 +8,7 @@ namespace Tests\Feature\Pdv;
 
 use App\Data\Schema;
 use App\Data\Viewer;
+use App\Services\Pdv\LoyaltyService;
 use App\Services\Pdv\PdvService;
 use App\Services\Pdv\QuoteService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,5 +133,59 @@ class QuoteTest extends TestCase
         $q = $this->quotes->save($seller, $this->tenant, ['state' => ['items' => $this->items()], 'total' => 100]);
         $this->expectExceptionMessage('Escolha o cliente');
         $this->quotes->send($seller, $this->tenant, $q['id']);
+    }
+
+    public function test_faturamento_em_partes(): void
+    {
+        $seller = $this->person(['can_create_sale' => true, 'can_give_discount' => true]);
+        $state = ['items' => [['product_id' => $this->product, 'quantity' => 10, 'unit_price' => 10, 'discount' => 10],
+            ['description' => 'Instalação', 'quantity' => 1, 'unit_price' => 50, 'discount' => 0]], 'discount' => 15];
+        $q = $this->quotes->save($seller, $this->tenant, ['state' => $state, 'total' => 125]);
+        $pay = fn (float $v) => [['method' => 'pix_manual', 'amount' => $v]];
+
+        // 1ª venda: 4 camisas. Fica o resto, com os descontos proporcionais
+        $s1 = $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'quote_id' => $q['id'], 'discount' => 0,
+            'items' => [['product_id' => $this->product, 'quantity' => 4, 'unit_price' => 10, 'discount' => 4]], 'payments' => $pay(36)]);
+        $got = $this->quotes->get($this->tenant, $q['id']);
+        $this->assertSame('partial', $got['status']);
+        $this->assertEquals([6, 6], [$got['state']['items'][0]['quantity'], $got['state']['items'][0]['discount']]);
+        $this->assertSame('Instalação', $got['state']['items'][1]['description']);
+        $this->assertEquals(11, $got['state']['discount']); // 15 × 110/150 (bruto que sobrou ÷ bruto do orçamento)
+        $this->assertEquals(93, $got['total']); // 54 + 50 − 11
+        $this->assertSame([$s1['id']], $got['billed_orders']);
+        $this->assertSame([$q['id']], array_column($this->quotes->list($this->tenant, 'partial', null), 'id'));
+        try {
+            $this->quotes->setStatus($seller, $this->tenant, $q['id'], 'approved');
+            $this->fail('faturado em parte só pode ser cancelado');
+        } catch (InvalidArgumentException) {
+        }
+
+        // 2ª venda leva o resto: vira venda, com as duas vendas ligadas
+        $s2 = $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'quote_id' => $q['id'], 'discount' => 0,
+            'items' => [['product_id' => $this->product, 'quantity' => 6, 'unit_price' => 10, 'discount' => 6], ['description' => 'instalação', 'quantity' => 1, 'unit_price' => 50]],
+            'payments' => $pay(104)]);
+        $row = $this->quotes->get($this->tenant, $q['id']);
+        $this->assertSame(['converted', $s2['id'], [$s1['id'], $s2['id']]], [$row['status'], $row['order_id'], $row['billed_orders']]);
+    }
+
+    public function test_aviso_automatico_por_situacao(): void
+    {
+        $admin = $this->person(['can_create_sale' => true]);
+        $loyalty = app(LoyaltyService::class);
+        $saved = $loyalty->save($this->tenant, ['status_actions' => [
+            'completed' => ['auto' => true, 'message' => 'Oi {nome}, a OS {numero} ficou pronta: {valor}'], 'nada' => ['auto' => true], 'open' => ['auto' => false],
+        ]]);
+        $this->assertSame(['completed'], array_keys((array) $saved['status_actions']));
+        // Salvar sem mandar os avisos (tela antiga) não apaga o que foi configurado
+        $this->assertSame(['completed'], array_keys((array) $loyalty->save($this->tenant, [])['status_actions']));
+
+        $os = $this->pdv->saveSale($admin, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'status' => 'open', 'items' => $this->items(), 'discount' => 0, 'payments' => [['method' => 'pix_manual', 'amount' => 100]]]);
+        $open = $this->pdv->saveSale($admin, ['id' => $os['id'], 'tenant_id' => $this->tenant, 'store_id' => $this->store, 'status' => 'in_progress', 'items' => $this->items(), 'discount' => 0, 'payments' => [['method' => 'pix_manual', 'amount' => 100]]]);
+        $this->assertArrayNotHasKey('notified', $open); // situação sem aviso automático
+        $done = $this->pdv->saveSale($admin, ['id' => $os['id'], 'tenant_id' => $this->tenant, 'store_id' => $this->store, 'status' => 'completed', 'items' => $this->items(), 'discount' => 0, 'payments' => [['method' => 'pix_manual', 'amount' => 100]]]);
+        $this->assertFalse($done['notified']); // tentou avisar sozinho (sem cliente, não manda)
+
+        $this->expectExceptionMessage('até 1.000 caracteres');
+        $loyalty->save($this->tenant, ['status_actions' => ['completed' => ['auto' => true, 'message' => str_repeat('a', 1001)]]]);
     }
 }

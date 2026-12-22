@@ -21,7 +21,7 @@ use InvalidArgumentException;
 class QuoteService
 {
     /** Situações em que o orçamento ainda vale (pode virar venda ou ganhar versão nova). */
-    public const LIVE = ['open', 'sent', 'approved'];
+    public const LIVE = ['open', 'sent', 'approved', 'partial'];
 
     public function __construct(private readonly PdvService $pdv) {}
 
@@ -60,6 +60,7 @@ class QuoteService
                 }
                 DB::table('pdv_quotes')->where('id', $old->id)->update(['status' => 'replaced', 'updated_at' => now()]);
                 [$number, $version] = [$old->number, $old->version + 1];
+                $row['billed_orders'] = $old->billed_orders;
             } else {
                 $number = (int) DB::table('pdv_quotes')->where('tenant_id', $tenantId)->lockForUpdate()->max('number') + 1;
                 $version = 1;
@@ -129,6 +130,9 @@ class QuoteService
         if (! in_array($r->status, self::LIVE, true)) {
             throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
         }
+        if ($r->status === 'partial' && $status !== 'cancelled') {
+            throw new InvalidArgumentException('Este orçamento já foi faturado em parte: só dá para cancelar o que falta.');
+        }
         if ($status === 'cancelled' && $r->created_by !== $viewer->id && ! $viewer->isAdminOf($tenantId) && ! $this->pdv->permissions($viewer, $tenantId)['can_cancel_sale']) {
             throw new InvalidArgumentException('Só quem fez o orçamento ou quem pode cancelar vendas cancela este orçamento.');
         }
@@ -137,18 +141,77 @@ class QuoteService
         return $this->row($this->find($tenantId, $id));
     }
 
-    /** Chamado pelo save_sale dentro da transação da venda: só um caixa consegue converter o orçamento. */
-    public function claim(string $tenantId, string $id): bool
+    /**
+     * Chamado pelo save_sale dentro da transação da venda: só um caixa consegue faturar o orçamento por vez.
+     * Venda com menos itens ou quantidades fatura em parte: o orçamento fica com o que falta e pode virar outra venda.
+     */
+    public function claim(string $tenantId, string $id, array $items): bool
     {
-        return DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', self::LIVE)
-            ->update(['status' => 'converted', 'updated_at' => now()]) > 0;
+        $q = DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', self::LIVE)->lockForUpdate()->first();
+        if (! $q) {
+            return false;
+        }
+        $state = json_decode((string) $q->state, true) ?: [];
+        [$rest, $total] = self::remaining($state, $items);
+        if (! $rest) {
+            DB::table('pdv_quotes')->where('id', $id)->update(['status' => 'converted', 'updated_at' => now()]);
+
+            return true;
+        }
+        $gross = fn (array $list) => array_sum(array_map(fn ($i) => (float) ($i['quantity'] ?? 1) * (float) ($i['unit_price'] ?? 0), $list));
+        $before = $gross((array) ($state['items'] ?? []));
+        $state['discount'] = $before > 0 ? round((float) ($state['discount'] ?? 0) * $gross($rest) / $before, 2) : 0;
+        $state['items'] = $rest;
+        DB::table('pdv_quotes')->where('id', $id)->update(['status' => 'partial', 'state' => json_encode($state),
+            'total' => max(0, round($total - $state['discount'], 2)), 'updated_at' => now()]);
+
+        return true;
     }
 
-    /** Liga o orçamento convertido à venda gravada. */
+    /**
+     * Itens do orçamento que a venda ainda não levou (mesmo produto, ou mesma descrição quando é item avulso),
+     * com o desconto de cada item proporcional ao que sobrou. Devolve [itens, soma dos itens].
+     */
+    public static function remaining(array $state, array $sold): array
+    {
+        $key = fn (array $i) => ! empty($i['product_id']) ? 'p:'.$i['product_id'] : 'd:'.mb_strtolower(trim((string) ($i['description'] ?? '')));
+        $pool = [];
+        foreach ($sold as $i) {
+            $pool[$key($i)] = ($pool[$key($i)] ?? 0) + (float) ($i['quantity'] ?? 0);
+        }
+        $rest = [];
+        $total = 0.0;
+        foreach ((array) ($state['items'] ?? []) as $i) {
+            $qty = (float) ($i['quantity'] ?? 1);
+            $took = min($qty, $pool[$key($i)] ?? 0);
+            $pool[$key($i)] = ($pool[$key($i)] ?? 0) - $took;
+            $left = round($qty - $took, 3);
+            if ($left <= 0.0005) {
+                continue;
+            }
+            $i['discount'] = round((float) ($i['discount'] ?? 0) * $left / $qty, 2);
+            $i['quantity'] = $left;
+            $rest[] = $i;
+            $total += round($left * (float) ($i['unit_price'] ?? 0) - $i['discount'], 2);
+        }
+
+        return [$rest, round($total, 2)];
+    }
+
+    /** Liga a venda gravada ao orçamento (a última fica em order_id; todas em billed_orders). */
     public function link(string $tenantId, string $id, string $orderId): void
     {
-        DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->where('status', 'converted')->whereNull('order_id')
-            ->update(['order_id' => $orderId, 'updated_at' => now()]);
+        DB::transaction(function () use ($tenantId, $id, $orderId) {
+            $q = DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', ['converted', 'partial'])->lockForUpdate()->first();
+            if (! $q) {
+                return;
+            }
+            $billed = json_decode((string) $q->billed_orders, true) ?: [];
+            if (! in_array($orderId, $billed, true)) {
+                $billed[] = $orderId;
+            }
+            DB::table('pdv_quotes')->where('id', $id)->update(['order_id' => $orderId, 'billed_orders' => json_encode($billed), 'updated_at' => now()]);
+        });
     }
 
     private function text(array $q): string
@@ -198,6 +261,7 @@ class QuoteService
             'expired' => in_array($r->status, self::LIVE, true) && $valid && $valid < now()->toDateString(),
             'store_id' => $r->store_id, 'seller_name' => $r->seller_name, 'created_by' => $r->created_by,
             'contact_id' => $r->contact_id, 'contact_name' => $r->contact_name, 'title' => $r->title, 'total' => (float) $r->total,
-            'valid_until' => $valid, 'notes' => $r->notes, 'order_id' => $r->order_id, 'sent_at' => $r->sent_at, 'created_at' => $r->created_at];
+            'valid_until' => $valid, 'notes' => $r->notes, 'order_id' => $r->order_id,
+            'billed_orders' => json_decode((string) ($r->billed_orders ?? ''), true) ?: [], 'sent_at' => $r->sent_at, 'created_at' => $r->created_at];
     }
 }
