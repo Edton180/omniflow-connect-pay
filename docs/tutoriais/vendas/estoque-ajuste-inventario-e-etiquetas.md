@@ -22,7 +22,7 @@ O saldo não é editado no cadastro. Use **Ajustar** no cartão do produto, para
 Depois de contar a prateleira, **Inventário** acerta vários produtos de uma vez.
 
 1. Escolha a loja onde foi feita a contagem e busque os produtos.
-2. Digite a quantidade contada de cada um. A diferença aparece em unidades e em reais.
+2. Digite a quantidade contada de cada um. No Chrome e no Edge, o botão de **câmera** conta por bipagem: cada leitura do código de barras soma 1 no produto. A diferença aparece em unidades e em reais.
 3. Clique em **Acertar estoque** para gravar tudo.
 
 ![Inventário](midia/vendas/estoque-ajuste-inventario-e-etiquetas-2.jpg)

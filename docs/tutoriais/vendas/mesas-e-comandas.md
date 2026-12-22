@@ -60,5 +60,5 @@ Ao fechar a janela, a mesa continua aberta no quadro.
 
 ## Dicas
 
-- A taxa de serviço é configurada no PDV, em **Cashback e balança**.
+- A taxa de serviço é configurada no PDV, em **Configurações do caixa**.
 - Só aparecem no cardápio digital os produtos com a chave **Mostrar no cardápio digital** ligada.

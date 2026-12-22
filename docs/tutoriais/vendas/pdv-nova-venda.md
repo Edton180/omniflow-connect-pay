@@ -20,7 +20,7 @@ Menu **Vendas e CRM › Ordens de Serviço**. No alto aparece o selo verde **Cai
 ## Passo a passo
 
 1. Clique em **Nova Venda** (atalho **Alt + N**).
-2. No campo de busca, digite o nome ou o código (SKU) do produto, ou passe o leitor de código de barras.
+2. No campo de busca, digite o nome ou o código (SKU) do produto, ou passe o leitor de código de barras. No Chrome e no Edge, o botão de **câmera** dentro do campo usa a câmera do celular ou do computador como leitor.
 
 ![Buscar produto](midia/vendas/pdv-nova-venda-2.jpg)
 
@@ -39,14 +39,18 @@ Menu **Vendas e CRM › Ordens de Serviço**. No alto aparece o selo verde **Cai
 ## Receber o pagamento
 
 - Clique na forma de pagamento: Pix, cartão de crédito ou débito, dinheiro, carnê, boleto, transferência, crédito parcelado ou crédito interno. Para dividir, escolha mais de uma e ajuste o valor de cada uma.
+- Em **PIX (Manual)**, clique em **Mostrar QR Code do Pix**. O QR já traz o valor: o cliente lê com o app do banco e só confirma. Vire a tela para ele ou clique em **Imprimir**, e confira o Pix no celular da loja antes de fechar. A chave fica em **Configurações do caixa › Pix do caixa**.
+
+![QR Code do Pix](midia/vendas/pdv-nova-venda-5.jpg)
+
 - Em **Dinheiro**, informe em **Recebido** quanto o cliente entregou. O troco aparece embaixo.
 
-![Pagamento em dinheiro](midia/vendas/pdv-nova-venda-5.jpg)
+![Pagamento em dinheiro](midia/vendas/pdv-nova-venda-6.jpg)
 
 - Em **Ao fechar a venda**, deixe **Imprimir comprovante** marcado para o comprovante abrir sozinho. A **forma de pagamento padrão** já entra marcada nas próximas vendas.
 - Clique em **Fechar venda (F2)**.
 
-![Comprovante](midia/vendas/pdv-nova-venda-6.jpg)
+![Comprovante](midia/vendas/pdv-nova-venda-7.jpg)
 
 O comprovante não fiscal sai para a impressora de bobina (80 mm). Com a emissão fiscal ativa em Configurações › Fiscal, a NFC-e e o DANFE saem daqui também.
 
@@ -54,4 +58,5 @@ O comprovante não fiscal sai para a impressora de bobina (80 mm). Com a emissã
 
 - Com uma maquininha ativa, o cartão só entra na venda depois de aprovado nela.
 - Se a internet cair, o caixa continua vendendo em dinheiro, cartão na maquininha e Pix conferido. As vendas são enviadas quando a conexão volta.
+- O PIX (Manual) não confirma sozinho. Para confirmação automática, use **PIX (Gateway)** com um meio de pagamento ligado em Configurações › Pagamentos.
 - Promoções do produto (oferta, atacarejo, leve X pague Y) entram sozinhas na venda.

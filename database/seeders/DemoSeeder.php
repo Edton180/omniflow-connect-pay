@@ -226,6 +226,9 @@ class DemoSeeder extends Seeder
             'idempotency_key' => 'demo-'.substr(md5('tx3'), 0, 20), 'started_at' => $this->now->copy()->subHours(2),
             'finished_at' => $this->now->copy()->subHours(2)->addSeconds(15), 'created_at' => $this->now->copy()->subHours(2), 'created_by' => $admin]);
 
+        // Pix do caixa: QR Code com o valor da venda na forma PIX (Manual); chave de exemplo
+        $this->row('pdv_settings', ['tenant_id' => $tenant, 'pix_key' => 'pix@bellamoda.exemplo', 'pix_name' => 'Bella Moda', 'pix_city' => 'Sao Paulo']);
+
         $this->row('fiscal_config', ['tenant_id' => $tenant, 'cnpj' => '00.000.000/0001-00', 'inscricao_estadual' => '110042490114',
             'razao_social' => 'Bella Moda Atacado LTDA', 'nome_fantasia' => 'Bella Moda', 'nfe_provider' => 'webmania',
             'webmania_classe_imposto' => 'REF000000', 'ambiente' => 'homologacao', 'serie_nfce' => 1, 'numero_nfce' => 14,
