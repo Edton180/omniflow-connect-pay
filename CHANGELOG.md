@@ -9,6 +9,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
 - **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
 - Tutorial "Laudos", com vídeo.
+## [12.106.0] - 2026-12-22
+
+### Adicionado
+- **Taxas da maquininha** (Financeiro › Caixa e bancos): taxa por forma (crédito ou débito), bandeira e faixa de parcelas, em % e com valor fixo. No fechamento do caixa, a soma das taxas sai da conta do banco num lançamento à parte, e reabrir o caixa tira esse lançamento também.
+- **Multa e juros no atraso** (Financeiro › Ajustes, novo nome da aba Aviso no WhatsApp): a multa entra uma vez, e os juros ao mês contam por dia. A lista A receber mostra "Com multa e juros" nas parcelas vencidas.
+- **Ficha financeira do cliente:** mostra o que está em aberto, as vencidas com multa e juros, o maior atraso, o limite disponível, o crédito na loja, as parcelas e as últimas compras. Ela abre pelo cadastro do contato, pelo PDV (ao escolher o cliente) e pelo nome do cliente em A receber.
+
+## [12.105.0] - 2026-12-22
+
+### Adicionado
+- **Financeiro, caixa e bancos:** nova aba com as contas da empresa (gaveta, banco e outras), com saldo inicial e saldo atual. O extrato por período mostra o saldo antes do período e o saldo a cada linha. Também traz lançamentos de entrada e saída com categoria e transferências entre contas. Conta com lançamentos é desativada, e não apagada.
+- **Pagar uma conta** pergunta de qual conta saiu o dinheiro, já com a conta padrão escolhida. Desfazer o pagamento tira o lançamento do extrato.
+- **Fechamento do caixa do PDV:** o dinheiro das vendas entra na conta da gaveta, e Pix, cartões e transferência entram na conta do banco escolhida. Boleto, crediário, carnê e crédito da loja ficam de fora (viram contas a receber). Devoluções em dinheiro e estornos no cartão saem como lançamentos próprios. Reabrir o caixa desfaz o lançamento, e fechar de novo não duplica.
 
 ## [12.104.0] - 2026-12-22
 
@@ -650,7 +663,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.39.0] - 2026-12-19
 
 ### Novo
-- **PDV, rodada 4 (comparação com GestãoClick, TOTVS, Bling, MarketUP, Olist, vhsys, Kyte, Linx e outros).**
+- **PDV, rodada 4.**
   Promoções no produto (oferta por período, atacarejo e leve X pague Y) aplicadas sozinhas no caixa e
   conferidas pelo servidor; etiqueta de balança (preço ou peso); venda em espera (F6/F7); limite de crédito do
   cliente no crediário, com parcelas vencidas na aba Cliente; limite de desconto e comissão por operador;

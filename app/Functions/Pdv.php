@@ -7,6 +7,7 @@
 namespace App\Functions;
 
 use App\Data\Viewer;
+use App\Services\Finance\CustomerSheetService;
 use App\Services\Fiscal\Sefaz\SefazCertificate;
 use App\Services\Pdv\BatchService;
 use App\Services\Pdv\ConsignmentService;
@@ -30,7 +31,7 @@ use InvalidArgumentException;
 
 /**
  * pdv {action}: permissions, open_register, movement, close_register, summary,
- * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance, customer_status,
+ * reopen_register, save_sale, get_sale, last_sale, cancel_sale, return_sale, credit_balance, customer_status, customer_sheet,
  * settings, settings_save (cashback), send_receipt, sales_report,
  * tabs, tab_get, tab_open, tab_update, tab_add_items, tab_item_status, tab_transfer, tab_close, tab_cancel, kitchen (mesas e comandas),
  * menu_settings, menu_settings_save, menu_requests, menu_accept, menu_reject (cardápio digital por QR Code),
@@ -98,6 +99,7 @@ class Pdv extends ServerFunction
                 'delivery_settings_save' => ['settings' => $this->delivery->saveSettings($this->admin($viewer, $in), $in)],
                 'send_receipt' => ['sent' => $this->pdv->sendReceipt($this->order($viewer, $in))],
                 'sales_report' => ['report' => $this->reports->sales($this->reportTenant($viewer, $in), (string) ($in['from'] ?? ''), (string) ($in['to'] ?? ''), $in['store_id'] ?? null)],
+                'customer_sheet' => ['sheet' => app(CustomerSheetService::class)->sheet($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'customer_status' => ['status' => $this->pdv->customerStatus($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'settings' => ['settings' => $this->loyalty->settings($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'presale_send' => ['presale' => $this->counter->presaleSend($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],

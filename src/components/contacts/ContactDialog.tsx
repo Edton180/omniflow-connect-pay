@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContactNotes } from "./ContactNotes";
 import { CustomFieldInputs, missingRequired, useContactFields } from "./customFields";
+import { CustomerFinanceDialog } from "@/components/finance/CustomerFinanceDialog";
 
 interface ContactDialogProps {
   open: boolean;
@@ -26,6 +27,7 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
   const [tagInput, setTagInput] = useState("");
   const [custom, setCustom] = useState<Record<string, unknown>>({});
   const { fields } = useContactFields(contact?.tenant_id || profile?.tenant_id);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -186,6 +188,8 @@ export const ContactDialog = ({ open, onOpenChange, contact, onSuccess }: Contac
             onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value })}
           />
           <p className="text-xs text-muted-foreground">Máximo em aberto no carnê, boleto e crédito interno.</p>
+          {contact?.id && <Button type="button" variant="outline" size="sm" onClick={() => setSheetOpen(true)}>Ficha financeira</Button>}
+          <CustomerFinanceDialog contactId={sheetOpen && contact?.id ? contact.id : null} onClose={() => setSheetOpen(false)} />
         </div>
       </div>
 

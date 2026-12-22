@@ -48,6 +48,7 @@ import { TefPaymentDialog, type TefTransaction } from "@/components/serviceOrder
 import { TefReconciliationDialog } from "@/components/serviceOrders/TefReconciliationDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CustomerFinanceDialog } from "@/components/finance/CustomerFinanceDialog";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 interface ServiceOrderItem {
@@ -182,6 +183,7 @@ export default function ServiceOrders() {
   const [items, setItems] = useState<ServiceOrderItem[]>([]);
   const [payments, setPayments] = useState<PaymentSplit[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [sheetContactId, setSheetContactId] = useState<string | null>(null);
   const [discount, setDiscount] = useState(0);
   const [assignedTo, setAssignedTo] = useState("");
   const [notifyCustomer, setNotifyCustomer] = useState(false);
@@ -1491,6 +1493,7 @@ export default function ServiceOrders() {
                           <AlertCircle className="h-4 w-4" /> {customerStatus.overdue_count} parcela(s) vencida(s): R$ {customerStatus.overdue.toFixed(2)}
                         </p>
                       )}
+                      <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setSheetContactId(selectedContact.id)}>Ver ficha financeira</Button>
                       {contactReservations.length > 0 && (
                         <div className="mt-2 space-y-1 border-t pt-2">
                           <p className="text-xs font-semibold uppercase text-muted-foreground">Reservado para este cliente</p>
@@ -2227,6 +2230,7 @@ export default function ServiceOrders() {
         onFiscalChange={() => queryClient.invalidateQueries({ queryKey: ["service_orders"] })}
       />
       <ReceiptPrinter open={receiptOpen} onOpenChange={setReceiptOpen} order={editingOrder} items={items} tenant={tenant} fiscalConfig={fiscalConfig} type={receiptType} payments={payments} />
+      <CustomerFinanceDialog contactId={sheetContactId} onClose={() => setSheetContactId(null)} />
     </AppLayout>
   );
 }
