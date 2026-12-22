@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { useSearchParams } from "react-router-dom";
 import { ReportExporter } from "@/components/reports/ReportExporter";
+import { BulkTickets } from "@/components/reports/BulkTickets";
 import AgentReports from "./AgentReports";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, AreaChart, Area } from "recharts";
@@ -342,7 +343,10 @@ export default function AdvancedAnalytics() {
 
           <TabsContent value="export">
             {exportTenantId ? (
-              <ReportExporter tenantId={exportTenantId} tenantName={profile?.full_name || "Empresa"} />
+              <div className="space-y-4">
+                <ReportExporter tenantId={exportTenantId} tenantName={profile?.full_name || "Empresa"} />
+                {(isSuperAdmin || roles.some((r) => r.tenant_id === exportTenantId && r.role === "tenant_admin")) && <BulkTickets tenantId={exportTenantId} />}
+              </div>
             ) : (
               <Card><CardContent className="p-6 text-muted-foreground">Escolha uma empresa para exportar os relatórios.</CardContent></Card>
             )}
