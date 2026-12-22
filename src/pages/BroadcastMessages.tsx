@@ -24,13 +24,14 @@ import {
   Phone, Mail, Loader2, CheckCircle2, XCircle, Clock, 
   Filter, Image, Paperclip, X, Calendar, History, 
   BarChart3, Play, Pause, RefreshCw, FileText, RotateCcw,
-  Info, Eye, AlertCircle
+  Info, Eye, AlertCircle, ListOrdered
 } from "lucide-react";
 import { SuperAdminTenantBar } from "@/components/common/SuperAdminTenantBar";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { TemplateSelector } from "@/components/broadcast/TemplateSelector";
 import { InteractiveMessageBuilder, InteractiveButton } from "@/components/broadcast/InteractiveMessageBuilder";
+import { SequencesPanel } from "@/components/sequences/SequencesPanel";
 
 interface Contact {
   id: string;
@@ -529,6 +530,10 @@ export default function BroadcastMessages() {
               <History className="h-4 w-4" />
               Histórico
             </TabsTrigger>
+            <TabsTrigger value="sequences" className="flex items-center gap-2">
+              <ListOrdered className="h-4 w-4" />
+              Sequências
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="send">
@@ -1012,6 +1017,10 @@ export default function BroadcastMessages() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="sequences">
+            <SequencesPanel tenantId={tenantId} channels={channels} contacts={contacts} tags={availableTags} />
           </TabsContent>
         </Tabs>
       </div>
