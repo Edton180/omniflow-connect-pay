@@ -15,7 +15,7 @@ import { exportConversationPdf } from "@/components/tickets/exportConversation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, ListChecks, MailWarning, MoreVertical, Download, Link2, Pause, Play } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, EyeOff, ListChecks, MailWarning, MoreVertical, Download, Link2, Pause, Play } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -515,7 +515,8 @@ export default function TicketsImproved() {
     }
   };
 
-  const handleSendMessage = async () => {
+  // hide = "Enviar e encerrar" (atendimento oculto): sai a mensagem e a conversa encerra sem despedida nem pesquisa
+  const handleSendMessage = async (hide = false) => {
     if ((!messageText.trim() && !mediaUrl) || !selectedTicket || !user) return;
 
     setSending(true);
@@ -561,13 +562,27 @@ export default function TicketsImproved() {
       }
 
       // Update ticket
-      await db
+      const now = new Date().toISOString();
+      const hidden = hide ? {
+        status: "closed", closed_at: now, close_reason: "Atendimento oculto",
+        bot_state: { ...(typeof selectedTicket.bot_state === "object" && selectedTicket.bot_state ? selectedTicket.bot_state : {}), hidden_at: now },
+      } : {};
+      const { error: closeError } = await db
         .from("tickets")
         .update({ 
           last_message: finalMessage || '[Mídia enviada]',
-          updated_at: new Date().toISOString()
+          updated_at: now,
+          ...hidden,
         })
         .eq("id", selectedTicket.id);
+      if (hide && closeError) {
+        // A mensagem já saiu; só o encerramento foi recusado (ex.: o canal exige etiqueta)
+        toast({ title: "Mensagem enviada, mas o atendimento não foi encerrado", description: closeError.message, variant: "destructive" });
+      } else if (hide) {
+        setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, ...hidden } : t));
+        setSelectedTicket((prev: any) => prev?.id === selectedTicket.id ? { ...prev, ...hidden } : prev);
+        toast({ title: "Enviada e encerrada", description: "A conversa só volta para a fila se o cliente responder." });
+      }
 
       // O servidor envia pelo canal do ticket (status "sending" → enviada/falhou em tempo real)
 
@@ -1452,16 +1467,30 @@ export default function TicketsImproved() {
                       handleSendMessage();
                     }
                   }}
-                  placeholder={isPrivateNote ? "Nota interna: só a equipe vê, não vai para o cliente" : "Digite sua mensagem..."}
+                  placeholder={isPrivateNote ? "Nota interna: só a equipe vê, não vai para o cliente" : selectedTicket.status === "closed" ? "Atendimento encerrado: use o cadeado para deixar uma nota interna" : "Digite sua mensagem..."}
                   className="resize-none"
                   rows={1}
-                  disabled={selectedTicket.status === "closed"}
+                  disabled={selectedTicket.status === "closed" && !isPrivateNote}
                 />
+                {!isPrivateNote && selectedTicket.status !== "closed" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0 ml-auto"
+                    onClick={() => handleSendMessage(true)}
+                    disabled={sending || (!messageText.trim() && !mediaUrl)}
+                    title="Enviar e encerrar (atendimento oculto): sem despedida nem pesquisa; a conversa só volta para a fila se o cliente responder"
+                    aria-label="Enviar e encerrar"
+                  >
+                    <EyeOff className="h-5 w-5" />
+                  </Button>
+                )}
                 <Button
-                  onClick={handleSendMessage}
-                  disabled={sending || (!messageText.trim() && !mediaUrl) || selectedTicket.status === "closed"}
+                  onClick={() => handleSendMessage()}
+                  disabled={sending || (!messageText.trim() && !mediaUrl) || (selectedTicket.status === "closed" && !isPrivateNote)}
                   size="icon"
-                  className="shrink-0 ml-auto"
+                  className={!isPrivateNote && selectedTicket.status !== "closed" ? "shrink-0" : "shrink-0 ml-auto"}
                 >
                   <Send className="h-5 w-5" />
                 </Button>

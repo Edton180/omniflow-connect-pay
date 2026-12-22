@@ -260,11 +260,12 @@ class Hooks
                     $attendance->onTicketChanged($ticket, self::decode('tickets', $old));
                     // Pesquisa automática ao encerrar (quando ativada), depois da despedida
                     if (($new['status'] ?? null) === 'closed' && ($old['status'] ?? null) !== 'closed') {
-                        if (! AttendanceMessages::autoClosed($ticket)) {
+                        $hidden = AttendanceMessages::hiddenClose($ticket, self::decode('tickets', $old));
+                        if (! $hidden && ! AttendanceMessages::autoClosed($ticket)) {
                             $attendance->onTicketClosed($ticket);
                         }
                         $svc = app(EvaluationService::class);
-                        if (($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
+                        if (! $hidden && ($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
                             $svc->send(self::decode('tickets', $new));
                         }
                     }
@@ -517,8 +518,8 @@ class Hooks
             }
         }
 
-        // Resposta do atendente: assume o ticket se ninguém assumiu
-        if (empty($msg['is_from_contact']) && ! empty($msg['sender_id']) && ! empty($msg['ticket_id'])) {
+        // Resposta do atendente: assume o ticket se ninguém assumiu (nota interna não assume)
+        if (empty($msg['is_from_contact']) && empty($msg['is_private']) && ! empty($msg['sender_id']) && ! empty($msg['ticket_id'])) {
             $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->whereNull('assigned_to')->first();
             if ($ticket) {
                 $old = (array) $ticket;
