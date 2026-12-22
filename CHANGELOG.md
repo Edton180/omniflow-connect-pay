@@ -9,6 +9,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
 - **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
 - Tutorial "Laudos", com vídeo.
+## [12.107.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide de Vendas e CRM passa a citar os vários painéis (quadro, lista e calendário),
+  ganho e perda com motivo, prazos, campos personalizados, relatório de vendas, automações por etapa com
+  follow-up, carteira de clientes e junção de contatos duplicados. PDF refeito.
+
 ## [12.106.0] - 2026-12-22
 
 ### Adicionado
