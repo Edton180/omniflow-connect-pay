@@ -97,9 +97,6 @@ class AiAgentTeamTest extends TestCase
             ]]);
         $this->save(['name' => 'Suporte', 'description' => 'Problemas com pedidos', 'channel_ids' => [$this->channel['id']]]);
         $sup = $this->save(['name' => 'Recepção', 'role' => 'supervisor', 'team_ids' => [$vendas['id']], 'channel_ids' => [$this->channel['id']]]);
-        // o primeiro agente ativo do canal é por ordem de nome: deixa só o supervisor no canal até a passagem
-        DB::table('ai_agents')->whereIn('name', ['Suporte'])->update(['is_active' => false]);
-        DB::table('ai_agents')->where('id', $vendas['id'])->update(['channel_ids' => json_encode(['outro'])]);
         $this->assertSame('supervisor', $sup['role']);
         $this->assertSame([$vendas['id']], $sup['team_ids']);
 

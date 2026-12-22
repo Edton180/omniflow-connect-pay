@@ -18,7 +18,7 @@ const KINDS: Record<string, { label: string; variant: "default" | "secondary" | 
   reply: { label: "Resposta", variant: "secondary" },
   action: { label: "Habilidade", variant: "default" },
   route: { label: "Supervisor", variant: "outline" },
-  handoff: { label: "Atendente", variant: "outline" },
+  handoff: { label: "Para humano", variant: "outline" },
   blocked: { label: "Bloqueada", variant: "destructive" },
   error: { label: "Erro", variant: "destructive" },
 };

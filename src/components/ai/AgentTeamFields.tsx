@@ -31,7 +31,7 @@ export function AgentTeamFields<T extends TeamFields>({ tenantId, draft, setDraf
         db.from("crm_pipelines").select("id, name").eq("tenant_id", tenantId),
       ]);
       const pipe = new Map(((pipes ?? []) as Opt[]).map((p) => [p.id, p.name]));
-      return ((cols ?? []) as (Opt & { pipeline_id: string | null })[]).map((c) => ({ id: c.id, name: c.pipeline_id && pipe.get(c.pipeline_id) ? `${pipe.get(c.pipeline_id)} › ${c.name}` : c.name }));
+      return ((cols ?? []) as (Opt & { pipeline_id: string | null })[]).map((c) => ({ id: c.id, name: c.pipeline_id && pipe.get(c.pipeline_id) ? `${pipe.get(c.pipeline_id)} › ${c.name}` : c.name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     },
     enabled: !!tenantId,
   });

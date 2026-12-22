@@ -130,7 +130,7 @@ class AiAgents
 
     /**
      * Agente que atende este ticket: o que já conversa com o cliente, o escolhido numa opção do
-     * menu (Encaminhar para o chatbot) ou o primeiro ativo do canal.
+     * menu (Encaminhar para o chatbot), o supervisor do canal ou o primeiro ativo do canal.
      */
     public static function pick(array $channel, array $ticket): ?array
     {
@@ -146,7 +146,9 @@ class AiAgents
         if ($meta && in_array($meta->routed_to, ['forward_to_bot', 'assistant_gpt', 'assistant_gemini', 'assistant_grok'], true) && ($a = $active($meta->routed_target_id))) {
             return $a;
         }
-        foreach (self::list($channel['tenant_id']) as $a) {
+        // o supervisor do canal tem a vez: ele escolhe o agente da equipe
+        $agents = collect(self::list($channel['tenant_id']))->sortBy(fn ($a) => $a['role'] === 'supervisor' ? 0 : 1)->values();
+        foreach ($agents as $a) {
             if ($a['is_active'] && (! $a['channel_ids'] || in_array($channel['id'], $a['channel_ids'], true))) {
                 return $a;
             }
