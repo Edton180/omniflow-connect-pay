@@ -22,6 +22,7 @@ use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
+use App\Services\Sst\SstPcmso;
 use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstRules;
 use App\Services\Tickets\TicketDistributor;
@@ -56,7 +57,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -96,6 +97,7 @@ class Hooks
             if ($table === 'sst_programs') {
                 $row = SstPrograms::beforeSave($row, null, $viewer->id);
             }
+            $row = SstPcmso::beforeSave($table, $row, null);
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
@@ -153,6 +155,7 @@ class Hooks
             if ($table === 'sst_programs') {
                 $changes = SstPrograms::beforeSave($changes, $old, $viewer->id);
             }
+            $changes = SstPcmso::beforeSave($table, $changes, $old);
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
@@ -234,6 +237,7 @@ class Hooks
             if ($table === 'sst_programs') {
                 SstPrograms::checkDelete($old);
             }
+            SstPcmso::checkDelete($table, $old);
         }
     }
 
@@ -400,6 +404,9 @@ class Hooks
             }
             if ($table === 'sst_machine_findings') {
                 SstRules::refreshMachine($old['machine_id'] ?? null);
+            }
+            if ($table === 'sst_asos') {
+                DB::table('sst_employee_exams')->where('aso_id', $old['id'])->delete();
             }
             if ($table === 'channels' && in_array($old['type'] ?? null, ['evolution_go', 'whatsapp_bob'], true)) {
                 EvolutionGoService::forChannel($old)->onChannelDeleted(self::decode('channels', $old));

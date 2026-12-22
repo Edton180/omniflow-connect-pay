@@ -241,6 +241,7 @@ export const ptPT = {
     sstEmployees: 'Funcionários',
     sstProfessionals: 'Profissionais',
     sstRiskMatrix: 'Matriz de risco',
+    sstExams: 'Exames',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
     accountsReceivable: 'Financeiro',
