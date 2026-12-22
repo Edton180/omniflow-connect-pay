@@ -13,12 +13,20 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
+import { CustomerFinanceDialog } from "@/components/finance/CustomerFinanceDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, Users, FileText, QrCode, Send, RefreshCw, Copy, ExternalLink, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4444", "#10B981", "#8B5CF6"];
+
+/** Multa (uma vez) e juros ao mês proporcionais aos dias de atraso; o mesmo cálculo de CustomerSheetService::updatedAmount. */
+function updatedAmount(amount: number, due: string, fee: number, interest: number): number {
+  const days = Math.floor((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(due.slice(0, 10))) / 86400000);
+  if (days <= 0) return amount;
+  return Math.round((amount + amount * fee / 100 + amount * interest / 100 / 30 * days) * 100) / 100;
+}
 
 /** Formas de cobrança que os gateways aceitam. */
 const METHOD_LABELS: Record<string, string> = { pix: "⚡ Pix", boleto: "📄 Boleto", card: "💳 Cartão", crypto: "₿ Cripto" };
@@ -73,6 +81,18 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
     enabled: !!tenantId && canCategorize,
     select: (all) => all.filter((c) => c.kind === "income"),
   });
+
+  // Multa e juros do atraso (Financeiro › Ajustes)
+  const { data: late } = useQuery({
+    queryKey: ["finance-late", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "settings" } });
+      if (error) throw error;
+      return { fee: Number(data.settings.late_fee_percent) || 0, interest: Number(data.settings.late_interest_percent) || 0 };
+    },
+    enabled: !!tenantId && canCategorize,
+  });
+  const [sheetContactId, setSheetContactId] = useState<string | null>(null);
 
   const reload = () => queryClient.invalidateQueries({ queryKey: ["accounts_receivable"] });
 
@@ -307,7 +327,9 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
                   <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex-1">
                       <div className="font-semibold flex items-center gap-2">
-                        {r.contacts?.name || "Cliente não identificado"}
+                        {r.contact_id ? (
+                          <button type="button" className="hover:underline text-left" onClick={() => setSheetContactId(r.contact_id)} title="Abrir a ficha financeira">{r.contacts?.name || "Cliente"}</button>
+                        ) : "Cliente não identificado"}
                         {r.contacts?.phone && <span className="text-xs text-muted-foreground font-normal">({r.contacts.phone})</span>}
                       </div>
                       <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap mt-1">
@@ -334,6 +356,9 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
                     <div className="flex items-center gap-3">
                       <div className="text-right">
                         <span className="text-lg font-bold">R$ {Number(r.amount).toFixed(2)}</span>
+                        {isOverdue && late && (late.fee > 0 || late.interest > 0) && (
+                          <div className="text-xs text-destructive">Com multa e juros: R$ {updatedAmount(Number(r.amount), r.due_date, late.fee, late.interest).toFixed(2)}</div>
+                        )}
                         {r.paid_at && <div className="text-xs text-muted-foreground">Pago: {format(new Date(r.paid_at), "dd/MM/yy")}</div>}
                       </div>
                       {r.status === "paid" ? (
@@ -434,6 +459,7 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
           </div>
         </DialogContent>
       </Dialog>
+      <CustomerFinanceDialog contactId={sheetContactId} onClose={() => setSheetContactId(null)} />
     </Wrap>
   );
 }
