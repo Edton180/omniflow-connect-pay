@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { usePartner } from "@/hooks/usePartner";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,8 @@ const NO_PLAN = "none";
 
 export default function PartnerClients() {
   const { partner: own, enterPartnerClient } = usePartner();
-  const { isSuperAdmin, setSelectedTenantId } = useAuth();
+  const { isSuperAdmin } = useAuth();
+  const { setSelectedTenantId } = useTenantAccess();
   // Super admin entra no cliente pela troca de empresa dele (a de parceiro não vale para o super admin)
   const enter = (id: string) => {
     if (!isSuperAdmin) return enterPartnerClient(id);
