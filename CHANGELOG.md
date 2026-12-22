@@ -8,6 +8,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Avisos automáticos por situação do pedido (PDV):** em Configurações do caixa › Avisos de cada situação do pedido, o administrador escolhe em quais situações (Aberta, Em andamento, Aguardando peças, Pronta, Entregue) o cliente recebe a mensagem no WhatsApp sozinho, com texto próprio e os campos `{nome}`, `{numero}`, `{equipamento}`, `{valor}` e `{situacao}`. Cada mudança de situação gera o evento `order.status_changed` para webhooks e n8n. Doc: `docs/pdv/situacoes-do-pedido.md`.
 - **Faturamento do orçamento em partes:** ao finalizar a venda de um orçamento com menos itens ou quantidades, ele fica "Faturado em parte" com só o que falta (o desconto geral já usado sai do restante) e pode virar outras vendas; quando tudo é vendido, vira venda. A lista mostra as vendas já geradas.
 
+## [12.91.0] - 2026-12-22
+
+### Adicionado
+- **Sequências** (Disparo em massa › Sequências): mensagens em etapas para cada contato, com intervalo
+  entre as etapas (minutos, horas ou dias), mensagem ou fluxo do robô em cada etapa, horário e dias de
+  envio, parada quando o cliente responde e opção de recomeçar no fim (no mínimo um dia depois).
+- Inscrição por contatos escolhidos, por etiqueta, pelo bloco **Inscrever em sequência** do fluxo e pela
+  API (`GET /api/v1/sequencias`, `POST /api/v1/sequencias/{id}/inscrever`).
+- WhatsApp oficial: cada etapa pode ter um modelo aprovado para quem está fora da janela de 24 h; sem
+  modelo, a etapa falha para esse contato com o motivo e não conta como enviada.
+- Acompanhamento: contagem por situação (em andamento, concluiu, respondeu, falhou), envios por etapa e
+  lista de inscritos com a etapa atual, o próximo envio e o botão **Tirar**.
+- Manual: Sequências e Mensagens agendadas (conversa, CRM, fluxo, painel) com capturas novas.
+
 ## [12.90.0] - 2026-12-22
 
 ### Adicionado

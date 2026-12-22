@@ -452,6 +452,30 @@ As **ordens de serviço** (botão **Nova OS** no PDV) seguem o mesmo caixa:
 
 ![Histórico de disparos](../screenshots/abas/disparo-em-massa--historico.png)
 
+**Sequências** (aba de Disparo em massa): mensagens em etapas para cada contato, como pós-venda, retorno
+de orçamento ou boas-vindas.
+
+- **Nova sequência:** nome, canal que envia, horário (ex.: das 8h às 18h) e dias da semana. Cada etapa
+  tem um intervalo (minutos, horas ou dias) e uma mensagem ou um fluxo do robô. A primeira etapa sai
+  depois do intervalo dela, contado da inscrição; as outras, depois da anterior. Fora do horário ou num
+  dia não marcado, a etapa espera o próximo horário permitido.
+- **WhatsApp oficial:** mensagem livre só vai para quem escreveu nas últimas 24 horas. Para os demais,
+  escolha em cada etapa um **modelo aprovado** (com as variáveis, que aceitam `{{primeiro_nome}}` etc.);
+  sem modelo, a etapa falha para esse contato, com o motivo em **Inscritos**, e não conta como enviada.
+- **Parar quando o cliente responder** (ligado por padrão): a resposta do cliente tira ele da sequência.
+  **No fim da última etapa:** encerrar ou recomeçar (no mínimo um dia depois).
+- **Inscrever contatos:** escolha os contatos ou uma etiqueta. Também dá para inscrever pelo bloco
+  **Inscrever em sequência** do fluxo do robô e pela API (`POST /api/v1/sequencias/{id}/inscrever`).
+  Quem já está em andamento continua de onde parou; quem concluiu ou respondeu volta ao começo.
+- Cada sequência mostra quantos estão em andamento, concluíram, responderam ou falharam e quantas
+  mensagens cada etapa já enviou. **Inscritos** mostra em que etapa cada contato está e quando sai a
+  próxima, com o botão **Tirar**. A chave ao lado do nome pausa a sequência sem perder a vez de ninguém.
+
+| | |
+|---|---|
+| ![Sequências](../screenshots/disparos/sequencias.png) | ![Etapas da sequência](../screenshots/disparos/sequencia-etapas.png) |
+| ![Inscrever por etiqueta](../screenshots/disparos/sequencia-inscrever.png) | ![Inscritos](../screenshots/disparos/sequencia-inscritos.png) |
+
 **Quem vê:** administrador da empresa.
 
 ### Mensagens agendadas
@@ -460,7 +484,18 @@ As **ordens de serviço** (botão **Nova OS** no PDV) seguem o mesmo caixa:
 
 **Para que serve:** agendar uma mensagem para um contato (lembrete de horário, cobrança, retorno).
 Escolha o contato, o canal, a data e a hora. O servidor envia no horário e a conversa aparece em
-Atendimentos. As abas mostram as próximas, as enviadas e as que falharam, com o motivo.
+Atendimentos. As abas mostram as próximas, as enviadas, as que falharam (com o motivo) e as canceladas.
+
+- **Agendar pela conversa** (menu ⋮ › **Agendar mensagem**) ou **pelo card do CRM** (botão de relógio ao
+  passar o mouse), com atalhos de data: em 1 hora, amanhã às 9h, em 3 dias, próxima segunda, em 30 dias.
+- Em vez de texto, agende um **fluxo do robô**: no horário, o fluxo começa na conversa do contato.
+- O card do CRM mostra o agendamento: azul (agendada), laranja (falhou) ou cinza (enviada).
+- No painel: busca, filtro por canal, **Cancelar selecionadas** e **Reagendar**.
+
+| | |
+|---|---|
+| ![Agendar pela conversa](../screenshots/agendadas/conversa.png) | ![Indicador no CRM](../screenshots/agendadas/crm.png) |
+| ![Painel](../screenshots/agendadas/painel.png) |  |
 
 | | |
 |---|---|
@@ -775,6 +810,8 @@ ações dele. A aba **Documentação** traz os eventos e exemplos.
 | POST | `/contatos` | Cria ou atualiza contato: `name`, `phone` ou `email`, `tags` |
 | GET | `/tickets?status=open` | Lista tickets |
 | PATCH | `/tickets/{id}` | Muda o status, ex.: `{"status": "closed"}` |
+| GET | `/sequencias` | Lista as sequências (Disparos › Sequências) |
+| POST | `/sequencias/{id}/inscrever` | Inscreve um contato: `{"contact_id": "..."}` ou `{"to": "5511999999999", "name": "Maria"}` (cria o contato se não existir) |
 
 ```bash
 curl -X POST https://SEU-DOMINIO/api/v1/mensagens \

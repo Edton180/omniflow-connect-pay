@@ -109,6 +109,8 @@ Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\Authent
         Route::post('contatos', 'saveContact');
         Route::get('tickets', 'tickets');
         Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
+        Route::get('sequencias', 'sequences');
+        Route::post('sequencias/{id}/inscrever', 'enrollSequence')->whereUuid('id');
     });
 
 Route::middleware('web')->group(function () {

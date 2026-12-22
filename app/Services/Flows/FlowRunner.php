@@ -16,6 +16,7 @@ use App\Services\Channels\EvaluationService;
 use App\Services\Channels\MenuRouter;
 use App\Services\Channels\WabaFlows;
 use App\Services\Events\EventBus;
+use App\Services\Sequences\SequenceService;
 use App\Services\Tickets\TicketDistributor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -488,6 +489,17 @@ class FlowRunner
                         if (($t = trim((string) ($data['text'] ?? ''))) !== '' && ! empty($channel['id'])) {
                             $this->db->insert('scheduled_messages', ['tenant_id' => $ticket['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $channel['id'], 'ticket_id' => $ticket['id'],
                                 'body' => $say($t), 'status' => 'pending', 'send_at' => now()->utc()->addMinutes(max(1, min(525600, (int) ($data['minutes'] ?? 1440))))->format('Y-m-d H:i:s')]);
+                        }
+                        break;
+
+                    case 'sequence':
+                        // Inscreve o contato na sequência (Disparos › Sequências), só da mesma empresa
+                        if (! empty($data['sequence_id']) && DB::table('sequences')->where('id', $data['sequence_id'])->where('tenant_id', $ticket['tenant_id'])->exists()) {
+                            try {
+                                app(SequenceService::class)->enroll((string) $data['sequence_id'], [$contact['id']], 'flow');
+                            } catch (\InvalidArgumentException) {
+                                // sequência sem etapas: segue o fluxo
+                            }
                         }
                         break;
 

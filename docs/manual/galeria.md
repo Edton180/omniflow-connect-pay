@@ -47,9 +47,10 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![pdv atalhos](../screenshots/barra-lateral/pdv-atalhos.png)<br>pdv atalhos | ![pdv avisos por situacao](../screenshots/barra-lateral/pdv-avisos-por-situacao.png)<br>pdv avisos por situacao |
 | ![pdv caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png)<br>pdv caixas das lojas | ![pdv comprovante](../screenshots/barra-lateral/pdv-comprovante.png)<br>pdv comprovante |
 | ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao | ![pdv configuracoes do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)<br>pdv configuracoes do caixa |
-| ![pdv descontos para aprovar](../screenshots/barra-lateral/pdv-descontos-para-aprovar.png)<br>pdv descontos para aprovar | ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca |
-| ![pdv esperando gerente](../screenshots/barra-lateral/pdv-esperando-gerente.png)<br>pdv esperando gerente | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa |
-| ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas |
+| ![pdv consignados](../screenshots/barra-lateral/pdv-consignados.png)<br>pdv consignados | ![pdv descontos para aprovar](../screenshots/barra-lateral/pdv-descontos-para-aprovar.png)<br>pdv descontos para aprovar |
+| ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca | ![pdv esperando gerente](../screenshots/barra-lateral/pdv-esperando-gerente.png)<br>pdv esperando gerente |
+| ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa | ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda |
+| ![pdv mandar consignado](../screenshots/barra-lateral/pdv-mandar-consignado.png)<br>pdv mandar consignado | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas |
 | ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada | ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal |
 | ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha | ![pdv orcamentos](../screenshots/barra-lateral/pdv-orcamentos.png)<br>pdv orcamentos |
 | ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha | ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code |
