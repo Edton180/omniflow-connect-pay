@@ -86,6 +86,7 @@ class FunctionsController extends Controller
         'process-invoice-payment' => Functions\PaymentFunctions::class,
         'manual-payment-webhook' => Functions\PaymentFunctions::class,
         'test-gateway' => Functions\PaymentFunctions::class,
+        'pix-automatic' => Functions\PaymentFunctions::class,
         'payment-gateways' => Functions\PaymentFunctions::class,
         'customer-charges' => Functions\CustomerChargesFunction::class,
         'billing-status' => Functions\BillingStatus::class,

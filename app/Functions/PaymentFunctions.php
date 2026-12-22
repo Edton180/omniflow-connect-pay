@@ -11,8 +11,10 @@ use App\Data\Viewer;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\PaymentManager;
+use App\Services\Payments\PixAutomatic;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Pagamentos das faturas da plataforma:
@@ -36,6 +38,7 @@ class PaymentFunctions extends ServerFunction
                 'process-invoice-payment' => $this->processInvoice($request, $viewer),
                 'manual-payment-webhook' => $this->manualProof($request, $viewer),
                 'test-gateway' => $this->testGateway($request, $viewer),
+                'pix-automatic' => $this->pixAutomatic($request, $viewer),
                 default => $this->gateways($request, $viewer),
             };
         } catch (PaymentException $e) {
@@ -109,6 +112,26 @@ class PaymentFunctions extends ServerFunction
         return ['success' => true, 'message' => 'Fatura marcada como paga e assinatura renovada.'];
     }
 
+    /** Pix Automático do plano: ver, ativar (QR Code da fatura aberta) e cancelar. Só o administrador da empresa. */
+    private function pixAutomatic(Request $r, Viewer $viewer): array
+    {
+        $tenantId = (string) $r->input('tenant_id', '');
+        if (! $viewer->isAdminOf($tenantId)) {
+            $this->fail('Só o administrador da empresa pode mexer no Pix Automático.', 403);
+        }
+        $pix = app(PixAutomatic::class);
+
+        $action = (string) $r->input('action', 'state');
+        if ($action === 'start') {
+            return ['success' => true] + $pix->start($tenantId);
+        }
+        if ($action === 'cancel') {
+            $pix->cancel($tenantId);
+        }
+
+        return ['success' => true] + $pix->state($tenantId);
+    }
+
     private function manualProof(Request $r, Viewer $viewer): array
     {
         $invoice = $this->invoice($r, $viewer);
@@ -135,7 +158,7 @@ class PaymentFunctions extends ServerFunction
             $tenant = (string) DB::table('tenants')->where('id', $invoice['tenant_id'])->value('name');
             $link = rtrim((string) config('app.url'), '/').'/admin/payment-proofs';
             try {
-                \Illuminate\Support\Facades\Mail::raw(
+                Mail::raw(
                     "A empresa {$tenant} enviou o comprovante da fatura de ".number_format((float) $invoice['amount'], 2, ',', '.')." {$invoice['currency']}.\n\nRevise e aprove em: {$link}",
                     fn ($m) => $m->to($to)->subject('Comprovante de pagamento enviado - '.$tenant)
                 );
