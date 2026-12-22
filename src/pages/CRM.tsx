@@ -18,14 +18,17 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw
+  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw, LayoutGrid, List, CalendarDays, BarChart3, SlidersHorizontal, CalendarX
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { RecordTasks } from "@/components/tasks/TicketTasks";
 import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
+import { FieldsDialog, FieldInput, LeadsTable, LeadsCalendar, SalesReport, isOverdue, dueOf, fmtDate, type CrmField } from "@/components/crm/CrmViews";
 import { PipelinesDialog, LoseDialog, TrashDialog, StatusTabs, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
 
 const PIPELINE_KEY = "crm.pipeline";
+const VIEW_KEY = "crm.view";
+const EMPTY_FORM = { name: "", email: "", phone: "", value: "", notes: "", contact_id: "", due_date: "", custom: {} as Record<string, unknown> };
 
 export default function CRM() {
   const { toast } = useToast();
@@ -39,7 +42,7 @@ export default function CRM() {
   const [selectedColumnId, setSelectedColumnId] = useState("");
   const [draggedLead, setDraggedLead] = useState<any>(null);
   const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ name: "", email: "", phone: "", value: "", notes: "", contact_id: "" });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [columnForm, setColumnForm] = useState({ name: "", color: "#6366F1" });
   const [searchQuery, setSearchQuery] = useState("");
   const [filterColumn, setFilterColumn] = useState("all");
@@ -47,6 +50,10 @@ export default function CRM() {
   const [pipelinesOpen, setPipelinesOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [loseLead, setLoseLead] = useState<any>(null);
+  const [view, setView] = useState<string>(() => localStorage.getItem(VIEW_KEY) || "board");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [pickedPipeline, setPickedPipeline] = useState<string>(() => localStorage.getItem(PIPELINE_KEY) || "");
 
   const { data: pipelines = [], isLoading: loadingPipelines } = useQuery({
@@ -83,6 +90,18 @@ export default function CRM() {
     enabled: !!tenantId && !!pipeline,
   });
   const isLoading = loadingPipelines || loadingColumns;
+
+  const { data: allFields = [] } = useQuery({
+    queryKey: ["crm_fields", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.from("crm_fields").select("*").eq("tenant_id", tenantId!).order("position");
+      if (error) throw error;
+      return (data || []) as CrmField[];
+    },
+    enabled: !!tenantId,
+  });
+  const fields = allFields.filter((f) => !f.pipeline_id || f.pipeline_id === pipeline?.id);
+  const pickView = (v: string) => { localStorage.setItem(VIEW_KEY, v); setView(v); };
 
   const { data: leads = [] } = useQuery({
     queryKey: ["crm_leads", tenantId],
@@ -155,6 +174,7 @@ export default function CRM() {
   }, [leads, columns]);
   const filteredLeads = useMemo(() => {
     let result = boardLeads.filter((l: any) => statusFilter === "all" || (l.status || "open") === statusFilter);
+    if (overdueOnly) result = result.filter(isOverdue);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter((l: any) =>
@@ -168,7 +188,14 @@ export default function CRM() {
       result = result.filter((l: any) => l.column_id === filterColumn);
     }
     return result;
-  }, [boardLeads, statusFilter, searchQuery, filterColumn]);
+  }, [boardLeads, statusFilter, overdueOnly, searchQuery, filterColumn]);
+  const overdueCount = boardLeads.filter(isOverdue).length;
+
+  const updateLead = async (lead: any, patch: Record<string, unknown>) => {
+    const { error } = await db.from("crm_leads").update(patch).eq("id", lead.id);
+    if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
+    queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
+  };
 
   // Pipeline metrics with conversion rates
   const pipelineMetrics = useMemo(() => {
@@ -255,6 +282,8 @@ export default function CRM() {
         value: parseFloat(formData.value) || null,
         notes: formData.notes?.trim() || null,
         contact_id: formData.contact_id || null,
+        due_date: formData.due_date || null,
+        custom: Object.keys(formData.custom).length ? formData.custom : null,
         position: editingLead ? editingLead.position : leads.filter((l: any) => l.column_id === selectedColumnId).length,
       };
       if (editingLead) {
@@ -312,7 +341,7 @@ export default function CRM() {
     setLeadDialog(false);
     setEditingLead(null);
     setSelectedColumnId("");
-    setFormData({ name: "", email: "", phone: "", value: "", notes: "", contact_id: "" });
+    setFormData(EMPTY_FORM);
   };
 
   const openNewLead = (columnId: string) => {
@@ -331,6 +360,8 @@ export default function CRM() {
       value: lead.value?.toString() || "",
       notes: lead.notes || "",
       contact_id: lead.contact_id || "",
+      due_date: dueOf(lead) || "",
+      custom: lead.custom || {},
     });
     setLeadDialog(true);
   };
@@ -420,6 +451,14 @@ export default function CRM() {
             <Button variant="outline" size="sm" onClick={() => setColumnDialog(true)}>
               <Settings2 className="h-4 w-4 mr-2" /> Etapas
             </Button>
+            <Button variant="outline" size="sm" onClick={() => setFieldsOpen(true)}>
+              <SlidersHorizontal className="h-4 w-4 mr-2" /> Campos
+            </Button>
+            {isSales && (
+              <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>
+                <BarChart3 className="h-4 w-4 mr-2" /> Relatório
+              </Button>
+            )}
             <Button size="sm" onClick={() => { resetLeadForm(); setSelectedColumnId(columns[0]?.id || ""); setLeadDialog(true); }}>
               <Plus className="h-4 w-4 mr-2" /> Novo Lead
             </Button>
@@ -546,10 +585,25 @@ export default function CRM() {
               {filteredLeads.length} resultado(s)
             </Badge>
           )}
+          {(overdueCount > 0 || overdueOnly) && (
+            <Button size="sm" variant={overdueOnly ? "destructive" : "outline"} className={overdueOnly ? "" : "text-destructive border-destructive/40"} onClick={() => setOverdueOnly(!overdueOnly)} aria-pressed={overdueOnly}>
+              <CalendarX className="h-4 w-4 mr-1" /> {overdueCount} atrasado{overdueCount === 1 ? "" : "s"}
+            </Button>
+          )}
+          <div className="flex rounded-md border p-0.5 sm:ml-auto" role="group" aria-label="Modo de visualização">
+            {([["board", LayoutGrid, "Quadro"], ["list", List, "Lista"], ["calendar", CalendarDays, "Calendário"]] as const).map(([v, Icon, label]) => (
+              <Button key={v} size="sm" variant={view === v ? "secondary" : "ghost"} className="h-8" onClick={() => pickView(v)} aria-pressed={view === v}>
+                <Icon className="h-4 w-4 mr-1" /> {label}
+              </Button>
+            ))}
+          </div>
         </div>
 
+        {view === "list" && <LeadsTable leads={filteredLeads} columns={columns} fields={fields} isSales={isSales} onUpdate={updateLead} onOpen={openEditLead} />}
+        {view === "calendar" && <LeadsCalendar leads={filteredLeads} onOpen={openEditLead} />}
+
         {/* Kanban Board */}
-        <div className="flex gap-3 overflow-x-auto pb-4 -mx-2 px-2">
+        {view === "board" && <div className="flex gap-3 overflow-x-auto pb-4 -mx-2 px-2">
           {columns.map((col: any) => {
             const colLeads = filteredLeads.filter((l: any) => l.column_id === col.id);
             const colTotal = colLeads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
@@ -667,6 +721,17 @@ export default function CRM() {
                           </p>
                         )}
 
+                        {dueOf(lead) && (
+                          <p className={`mt-1 text-[10px] flex items-center gap-1 ${isOverdue(lead) ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
+                            <CalendarDays className="h-3 w-3" />{isOverdue(lead) ? "Atrasado · " : "Prazo "}{fmtDate(dueOf(lead)!)}
+                          </p>
+                        )}
+                        {fields.filter((f) => lead.custom?.[f.id] != null && lead.custom[f.id] !== "" && lead.custom[f.id] !== false).slice(0, 3).map((f) => (
+                          <p key={f.id} className="text-[10px] text-muted-foreground truncate">
+                            {f.label}: <span className="text-foreground">{f.type === "checkbox" ? "Sim" : f.type === "date" ? fmtDate(String(lead.custom[f.id])) : String(lead.custom[f.id])}</span>
+                          </p>
+                        ))}
+
                         {leadSchedules[lead.id] && (() => {
                           const info = leadSchedules[lead.id];
                           const look = {
@@ -720,7 +785,7 @@ export default function CRM() {
               </div>
             );
           })}
-        </div>
+        </div>}
 
         {/* Column Management Dialog */}
         <Dialog open={columnDialog} onOpenChange={setColumnDialog}>
@@ -822,6 +887,20 @@ export default function CRM() {
                   </Select>
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="lead-due">Prazo</Label>
+                  <Input id="lead-due" type="date" value={formData.due_date} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} />
+                </div>
+                {fields.map((f) => (
+                  <div key={f.id} className="space-y-2">
+                    <Label>{f.label}</Label>
+                    <div className={f.type === "checkbox" ? "h-10 flex items-center" : ""}>
+                      <FieldInput key={editingLead?.id || "novo"} field={f} value={formData.custom[f.id]} onChange={(v) => setFormData((fd) => ({ ...fd, custom: { ...fd.custom, [f.id]: v } }))} />
+                    </div>
+                  </div>
+                ))}
+              </div>
               <div className="space-y-2">
                 <Label>Observações</Label>
                 <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={2} placeholder="Notas sobre o lead..." />
@@ -850,6 +929,8 @@ export default function CRM() {
         <>
           <PipelinesDialog open={pipelinesOpen} onOpenChange={setPipelinesOpen} tenantId={tenantId} pipelines={pipelines} onChanged={refreshPipelines} onSelect={selectPipeline} />
           <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} tenantId={tenantId} onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_leads"] })} />
+          <FieldsDialog open={fieldsOpen} onOpenChange={setFieldsOpen} tenantId={tenantId} pipelineId={pipeline?.id} fields={fields} onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_fields"] })} />
+          <SalesReport open={reportOpen} onOpenChange={setReportOpen} leads={boardLeads} columns={columns} pipelineName={pipeline?.name} />
           <LoseDialog lead={loseLead} tenantId={tenantId} onClose={() => setLoseLead(null)} onDone={() => { setLoseLead(null); queryClient.invalidateQueries({ queryKey: ["crm_leads"] }); }} />
         </>
       )}

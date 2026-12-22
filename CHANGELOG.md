@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.97.0] - 2026-12-22
+
+### Adicionado
+- **CRM em lista** com edição direto na célula: etapa, valor, prazo e campos personalizados.
+- **Calendário** do CRM: os cards aparecem no dia do prazo; atrasados em vermelho.
+- **Prazo do card** e **alerta de atraso**: o card mostra o prazo e fica vermelho quando vence; o botão
+  "N atrasados" filtra só esses.
+- **Campos personalizados** (botão **Campos**): texto, número, data, lista de opções ou sim/não, para o
+  painel aberto ou para todos. Aparecem no card, no cadastro e na lista.
+- **Relatório de vendas** do painel: ganhos e perdidos no período (7, 30, 90 dias ou 12 meses), taxa de
+  ganho, ticket médio, tempo médio até fechar, motivos de perda e o que está em aberto por etapa.
+
 ## [12.94.0] - 2026-12-22
 
 ### Adicionado
