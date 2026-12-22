@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { DOC_TYPES, RISK_GRADES, UFS, formatDoc, onlyDigits, validCompanyDoc, type DocType, type SstCompany } from "@/lib/sst";
+import { DOC_TYPES, RISK_GRADES, UFS, docChars, formatDoc, onlyDigits, validCompanyDoc, type DocType, type SstCompany } from "@/lib/sst";
 
 const EMPTY: Partial<SstCompany> = { doc_type: "cnpj", is_active: true };
 const NONE = "__none";
@@ -60,7 +60,7 @@ export function CompanyDialog({ open, onOpenChange, company, onSaved }: {
     if (!validCompanyDoc(type, f.document || "")) { toast.error(`${DOC_TYPES[type].split(" ")[0]} inválido.`); return; }
     setSaving(true);
     const values = {
-      name: f.name.trim(), trade_name: f.trade_name?.trim() || null, doc_type: type, document: onlyDigits(f.document),
+      name: f.name.trim(), trade_name: f.trade_name?.trim() || null, doc_type: type, document: type === "cnpj" ? docChars(f.document) : onlyDigits(f.document),
       cnae: onlyDigits(f.cnae) || null, risk_grade: f.risk_grade || null,
       zip: onlyDigits(f.zip) || null, address: f.address || null, number: f.number || null, complement: f.complement || null,
       district: f.district || null, city: f.city || null, state: f.state || null,

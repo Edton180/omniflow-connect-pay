@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class SstRules
 {
     /** Colunas que guardam só dígitos. */
-    private const DIGITS = ['cpf', 'document', 'zip', 'cbo', 'cnae'];
+    private const DIGITS = ['cpf', 'zip', 'cbo', 'cnae'];
 
     /** Vínculos: coluna => [tabela, precisa ser da mesma empresa atendida]. */
     private const REFS = [
@@ -43,6 +43,11 @@ class SstRules
                 $merged[$col] = $changes[$col];
             }
         }
+        // Documento da empresa ou da unidade: o CNPJ alfanumérico (Receita, desde 07/2026) tem letras
+        if (array_key_exists('document', $changes) && $changes['document'] !== null) {
+            $changes['document'] = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $changes['document'])) ?: null;
+            $merged['document'] = $changes['document'];
+        }
 
         if (array_key_exists('cpf', $changes) && $changes['cpf'] !== null && ! self::validCpf($changes['cpf'])) {
             throw new DataException('CPF inválido.', 422, 'invalid_cpf');
@@ -55,11 +60,14 @@ class SstRules
         }
 
         $tenant = (string) ($merged['tenant_id'] ?? '');
+        // Mudou a empresa: unidade, setor, cargo e GHE que ficaram também precisam ser da nova
+        $companyChanged = array_key_exists('company_id', $changes);
         foreach (self::REFS as $col => [$refTable, $sameCompany]) {
-            if (! array_key_exists($col, $changes) || $changes[$col] === null || $changes[$col] === '') {
+            $value = array_key_exists($col, $changes) ? $changes[$col] : ($companyChanged && $sameCompany ? ($merged[$col] ?? null) : null);
+            if ($value === null || $value === '') {
                 continue;
             }
-            $ref = DB::table($refTable)->where('id', $changes[$col])->first($sameCompany ? ['tenant_id', 'company_id'] : ['tenant_id']);
+            $ref = DB::table($refTable)->where('id', $value)->first($sameCompany ? ['tenant_id', 'company_id'] : ['tenant_id']);
             if (! $ref || (string) $ref->tenant_id !== $tenant || ($sameCompany && (string) $ref->company_id !== (string) ($merged['company_id'] ?? ''))) {
                 throw new DataException('Vínculo inválido: o registro escolhido não pertence a esta empresa.', 422, 'invalid_reference');
             }
@@ -107,14 +115,14 @@ class SstRules
 
     public static function validCnpj(string $cnpj): bool
     {
-        if (! preg_match('/^\d{14}$/', $cnpj) || preg_match('/^(\d)\1{13}$/', $cnpj)) {
+        if (! preg_match('/^[A-Z0-9]{12}\d{2}$/', $cnpj) || preg_match('/^(\d)\1{13}$/', $cnpj)) {
             return false;
         }
         foreach ([12, 13] as $len) {
             $sum = 0;
             $weight = $len - 7;
             for ($i = 0; $i < $len; $i++) {
-                $sum += (int) $cnpj[$i] * $weight;
+                $sum += (ord($cnpj[$i]) - 48) * $weight; // letra vale código ASCII - 48 (CNPJ alfanumérico)
                 $weight = $weight === 2 ? 9 : $weight - 1;
             }
             $digit = $sum % 11 < 2 ? 0 : 11 - $sum % 11;

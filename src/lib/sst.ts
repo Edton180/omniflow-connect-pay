@@ -6,6 +6,8 @@
  */
 
 export const onlyDigits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+/** Documento de empresa: CNPJ pode ter letras (formato alfanumérico da Receita, desde 07/2026). */
+export const docChars = (v: string | null | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export function validCpf(v: string): boolean {
   const c = onlyDigits(v);
@@ -19,13 +21,13 @@ export function validCpf(v: string): boolean {
 }
 
 export function validCnpj(v: string): boolean {
-  const c = onlyDigits(v);
-  if (!/^\d{14}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false;
+  const c = docChars(v);
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false;
   for (const len of [12, 13]) {
     let sum = 0;
     let w = len - 7;
     for (let i = 0; i < len; i++) {
-      sum += Number(c[i]) * w;
+      sum += (c.charCodeAt(i) - 48) * w; // letra vale código ASCII − 48 (regra do CNPJ alfanumérico)
       w = w === 2 ? 9 : w - 1;
     }
     const d = sum % 11 < 2 ? 0 : 11 - (sum % 11);
@@ -38,17 +40,17 @@ export type DocType = "cnpj" | "cpf" | "caepf" | "cno";
 export const DOC_TYPES: Record<DocType, string> = { cnpj: "CNPJ", cpf: "CPF", caepf: "CAEPF (produtor rural)", cno: "CNO (obra)" };
 
 export function validCompanyDoc(type: DocType, doc: string): boolean {
+  if (type === "cnpj") return validCnpj(doc);
   const d = onlyDigits(doc);
-  if (type === "cnpj") return validCnpj(d);
   if (type === "cpf") return validCpf(d);
   if (type === "caepf") return /^\d{14}$/.test(d);
   return /^\d{12}$/.test(d);
 }
 
 export function formatDoc(doc: string | null | undefined, type: DocType = "cnpj"): string {
-  const d = onlyDigits(doc);
+  const d = type === "cnpj" ? docChars(doc) : onlyDigits(doc);
   if (type === "cpf" || d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
-  if (type === "cnpj" && d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  if (type === "cnpj" && d.length === 14) return d.replace(/^(\w{2})(\w{3})(\w{3})(\w{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   return d;
 }
 

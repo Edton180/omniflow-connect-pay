@@ -16,7 +16,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { UFS, formatCbo, onlyDigits, type StructureItem, type StructureTable } from "@/lib/sst";
+import { UFS, docChars, formatCbo, onlyDigits, type StructureItem, type StructureTable } from "@/lib/sst";
 
 const NONE = "__none";
 
@@ -62,7 +62,7 @@ export function StructureList({ table, companyId, tenantId, units = [], onChange
     if (table === "sst_roles" && edit.cbo && onlyDigits(edit.cbo).length !== 6) { toast.error("O CBO tem 6 números (ex.: 7243-15)."); return; }
     setSaving(true);
     const values: Record<string, unknown> = { name: edit.name.trim(), description: edit.description || null, is_active: edit.is_active ?? true };
-    if (table === "sst_units") Object.assign(values, { document: onlyDigits(edit.document) || null, city: edit.city || null, state: edit.state || null, address: edit.address || null });
+    if (table === "sst_units") Object.assign(values, { document: docChars(edit.document) || null, city: edit.city || null, state: edit.state || null, address: edit.address || null });
     if (table === "sst_sectors") values.unit_id = edit.unit_id || null;
     if (table === "sst_roles") values.cbo = onlyDigits(edit.cbo) || null;
     if (table === "sst_ghes") values.code = edit.code || null;

@@ -49,6 +49,9 @@ class SstCadastrosTest extends TestCase
         $this->assertFalse(SstRules::validCpf('11111111111'));
         $this->assertTrue(SstRules::validCnpj('11222333000181'));
         $this->assertFalse(SstRules::validCnpj('11222333000180'));
+        // CNPJ alfanumérico (exemplo da Receita: 12.ABC.345/01DE-35)
+        $this->assertTrue(SstRules::validCnpj('12ABC34501DE35'));
+        $this->assertFalse(SstRules::validCnpj('12ABC34501DE36'));
 
         $t = $this->tenant('Clinica');
         $u = $this->user($t, 'Tecnico');
@@ -72,6 +75,16 @@ class SstCadastrosTest extends TestCase
 
         // Setor da empresa B não serve para funcionário da empresa A
         $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $a, 'sector_id' => $sectorB, 'name' => 'Ana', 'cpf' => '52998224725'])->assertStatus(422);
+
+        // Trocar só a empresa não deixa o funcionário com o setor da empresa antiga
+        $emp = $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $b, 'sector_id' => $sectorB, 'name' => 'Bia', 'cpf' => '52998224725'])->assertOk()->json('data.0.id');
+        $this->actingAs($u)->postJson('/api/data', ['table' => 'sst_employees', 'op' => 'update', 'values' => ['company_id' => $a],
+            'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $emp]]])->assertStatus(422);
+        $this->assertSame($b, DB::table('sst_employees')->where('id', $emp)->value('company_id'));
+
+        // CNPJ alfanumérico é aceito e gravado em maiúsculas, sem pontuação
+        $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'C', 'document' => '12.abc.345/01de-35'])->assertOk();
+        $this->assertTrue(DB::table('sst_companies')->where('document', '12ABC34501DE35')->exists());
 
         // Empresa de outra clínica não pode ser usada
         $foreign = Schema::newId();
