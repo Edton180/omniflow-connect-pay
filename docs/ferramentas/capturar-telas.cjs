@@ -172,6 +172,18 @@ async function system(browser) {
         await page.evaluate(() => window.scrollBy(0, -100));
         await shot(page, 'empresa/sua-marca.png');
     } else skipped.push('empresa/sua-marca.png (quadro não encontrado)');
+    // Nota fiscal direto na SEFAZ: provedor e certificado A1, na aba Fiscal
+    const fiscalTab = page.locator('[role=tab]', { hasText: /^Fiscal$/ });
+    if (await fiscalTab.count()) {
+        await fiscalTab.first().click();
+        await page.waitForTimeout(800);
+        const cert = page.getByText('Certificado digital A1', { exact: true });
+        if (await cert.count()) {
+            await cert.first().scrollIntoViewIfNeeded();
+            await page.evaluate(() => window.scrollBy(0, -360));
+            await shot(page, 'empresa/sefaz-direto.png');
+        } else skipped.push('empresa/sefaz-direto.png (empresa sem o provedor SEFAZ direto)');
+    }
     await open(page, '/sales-funnel', '08-funil-de-vendas.png');
     await open(page, '/profile', '09-perfil.png');
     await open(page, '/scheduled-messages', '16-mensagens-agendadas.png');

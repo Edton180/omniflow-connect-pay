@@ -214,6 +214,8 @@ class StorageController extends Controller
         if ($bucket === 'branding') {
             abort(403, 'Somente o administrador do sistema altera a identidade visual.');
         }
+        // XML e DANFE das notas são gravados só pelo sistema, nunca pela tela
+        abort_if($bucket === 'notas-fiscais', 403, 'As notas fiscais são gravadas só pelo sistema.');
         $first = explode('/', $path)[0];
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $first)) {
             abort_unless($first === $viewer->id || in_array($first, $viewer->tenantIds, true), 403, 'Sem permissão para esta pasta.');
