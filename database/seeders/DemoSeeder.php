@@ -114,8 +114,9 @@ class DemoSeeder extends Seeder
         }
 
         $columns = [];
+        $pipeline = $this->row('crm_pipelines', ['tenant_id' => $tenant, 'name' => 'Funil de vendas', 'kind' => 'sales', 'position' => 0]);
         foreach ([['Novo lead', '#3b82f6'], ['Em negociação', '#f59e0b'], ['Proposta enviada', '#8b5cf6'], ['Fechado', '#22c55e']] as $p => [$name, $color]) {
-            $columns[] = $this->row('crm_columns', ['tenant_id' => $tenant, 'name' => $name, 'color' => $color, 'position' => $p]);
+            $columns[] = $this->row('crm_columns', ['tenant_id' => $tenant, 'pipeline_id' => $pipeline, 'name' => $name, 'color' => $color, 'position' => $p]);
             $stage = $this->row('sales_funnel_stages', ['tenant_id' => $tenant, 'name' => $name, 'color' => $color, 'position' => $p, 'is_active' => true]);
             foreach (array_slice($contacts, $p * 2, 2) as $k => $c) {
                 $this->row('sales_opportunities', ['tenant_id' => $tenant, 'stage_id' => $stage, 'contact_id' => $c, 'assigned_to' => $agents[$k], 'title' => 'Pedido atacado '.($p * 2 + $k + 1), 'value' => 800 + $p * 650 + $k * 320, 'probability' => 20 + $p * 25, 'status' => 'open']);
@@ -228,6 +229,19 @@ class DemoSeeder extends Seeder
         $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Partes móveis sem proteção'], 'title' => 'Instalar proteção fixa no torno', 'control' => 'engenharia', 'responsible' => 'Manutenção', 'due_date' => $this->now->copy()->addDays(10)->toDateString(), 'status' => 'pending', 'task_id' => $task]);
         $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Ruído contínuo'], 'title' => 'Enclausurar o compressor da usinagem', 'control' => 'engenharia', 'responsible' => 'Eng. Roberto Lins', 'due_date' => $this->now->copy()->subDays(3)->toDateString(), 'status' => 'doing']);
         $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Fumos metálicos'], 'title' => 'Treinar soldadores no uso do respirador', 'control' => 'epi', 'responsible' => 'Téc. Sandra Melo', 'due_date' => $this->now->copy()->subDays(8)->toDateString(), 'status' => 'done', 'completed_at' => $this->now->copy()->subDays(9)]);
+
+        // PGR emitido há quase 2 anos (vence em breve, pronto para renovar) e um PAE em rascunho
+        $pgr = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pgr', 'title' => 'Programa de Gerenciamento de Riscos', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
+            'valid_from' => $this->now->copy()->subDays(700)->toDateString(), 'valid_until' => $this->now->copy()->addDays(30)->toDateString(), 'issued_at' => $this->now->copy()->subDays(700),
+            'sections' => json_encode(array_map(fn ($t) => ['title' => $t[0], 'body' => $t[1]], [
+                ['Objetivo', 'Este programa reúne o inventário de riscos ocupacionais e o plano de ação da organização, conforme o gerenciamento de riscos ocupacionais previsto na NR-1.'],
+                ['Responsabilidades', 'A organização implementa as medidas de prevenção, informa os trabalhadores sobre os riscos e as medidas adotadas e acompanha a execução do plano de ação.'],
+                ['Metodologia', 'Os perigos foram identificados por setor, grupo de exposição e cargo. O nível de cada risco resulta da combinação da probabilidade com a severidade.'],
+            ]), JSON_UNESCAPED_UNICODE)];
+        $pgr['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->row('sst_programs', $pgr);
+        $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
+            'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */

@@ -235,6 +235,30 @@ Fechado). Arraste o cartão para mudar de etapa; cada cartão tem valor, contato
 
 **Quem vê:** administrador da empresa.
 
+**Painéis:** no seletor ao lado de **Painéis** você troca de painel. Em **Painéis** crie quantos quiser:
+
+- **Vendas**: tem valor, ganho e perda. Escolha a **perda automática** (7 a 90 dias parado) ou deixe sem.
+- **Gestão**: para processos sem valor (pós-venda, entregas, suporte, implantação).
+- **Duplicar** copia as etapas; a lixeira guarda o painel por 30 dias, com **Restaurar**.
+
+![Painéis do CRM](../screenshots/crm/paineis.png)
+
+**Ganhar e perder:** passe o mouse no card e use o troféu (ganhou, com confete) ou o polegar para baixo
+(perdeu). Ao perder, escolha o motivo (cadastre os seus, como Preço ou Sem resposta) e escreva uma
+observação. **Reabrir** volta o card para em aberto. As abas **Em aberto, Ganhos, Perdidos e Todos** filtram
+o quadro, e os números do topo contam só o que foi ganho de fato.
+
+![Ganho com comemoração](../screenshots/crm/ganho.png)
+
+![Perder com motivo](../screenshots/crm/perder.png)
+
+![Cards ganhos e perdidos](../screenshots/crm/quadro.png)
+
+**Lixeira:** o X do card manda para a lixeira (botão com a lixeira no topo). O card fica lá 30 dias e
+pode ser restaurado; depois some de vez.
+
+![Lixeira do CRM](../screenshots/crm/lixeira.png)
+
 ### Funil de vendas
 
 ![Funil de vendas](../screenshots/08-funil-de-vendas.png)

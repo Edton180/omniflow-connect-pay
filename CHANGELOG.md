@@ -7,6 +7,32 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Adicionado
 - **Consignado (PDV):** botão "Consignado" no rodapé da venda manda os produtos com o cliente (revendedora, sacoleira) sem ser venda: eles saem do estoque na hora, com data do acerto e observações. Em "Consignados" (topo do PDV): filtros Com o cliente, Atrasados, Acertados e Tudo voltou; romaneio para imprimir e o cliente assinar; "Acertar no caixa" abre os produtos na venda, o operador tira o que voltou e finaliza (só o vendido é cobrado e baixado); "Tudo voltou" encerra sem venda e devolve tudo ao estoque. Doc: `docs/pdv/consignado.md`.
 
+## [12.95.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2b:** aba **Programas** na ficha da empresa, com PGR, PGRTR (rural), PAE, declaração de ausência de risco e levantamento preliminar de perigos. O texto vem de um modelo editável por seções; a matriz, o inventário de riscos e o plano de ação entram sozinhos.
+- **Emitir** grava o inventário e o plano daquele dia no documento, que não muda mais. **Renovar** cria a próxima versão com o texto da anterior; vencidos e a vencer em 60 dias aparecem em destaque.
+- PDF com capa e logo da conta, histórico de revisões e assinatura do responsável técnico; o rascunho sai com a marca RASCUNHO.
+- Tutorial "Programas (PGR, PGRTR e PAE)", com vídeo.
+## [12.94.0] - 2026-12-22
+
+### Adicionado
+- **Vários painéis no CRM** (botão **Painéis**): cada painel tem as próprias etapas e é de **vendas**
+  (valor, ganho e perda) ou de **gestão** (processos como entregas, suporte e implantação, sem valor).
+  Dá para criar, renomear, **duplicar** (copia as etapas) e mandar para a lixeira.
+- **Ganhar e perder**: botões no card; ao perder, escolha o motivo (com cadastro rápido) e uma
+  observação. Abas **Em aberto, Ganhos, Perdidos e Todos**; os indicadores usam o que foi ganho de fato.
+- **Comemoração** com confete ao ganhar um negócio.
+- **Perda automática**: no painel de vendas, cards parados há 7, 15, 30, 45, 60 ou 90 dias viram
+  perdidos com a observação "Sem movimentação há N dias".
+- **Lixeira de 30 dias** para cards e painéis, com **Restaurar**; depois disso somem de vez.
+- Fluxos: o bloco do CRM mostra as etapas com o nome do painel e abre um card novo quando o anterior do
+  contato já foi ganho, perdido ou está na lixeira.
+
+### Alterado
+- Empresas que já usavam o CRM ganham o painel "Funil de vendas" com as etapas que já tinham. Cards
+  criados automaticamente pelo atendimento entram na primeira etapa do primeiro painel de vendas.
+
 ## [12.93.0] - 2026-12-22
 
 ### Adicionado

@@ -432,10 +432,14 @@ class FlowRunner
 
                     case 'crm':
                         // Oportunidade no CRM: cria o lead do contato na coluna escolhida ou move o que já existe
-                        $column = ! empty($data['column_id']) ? DB::table('crm_columns')->where('id', $data['column_id'])->where('tenant_id', $ticket['tenant_id'])->value('id') : null;
+                        // Etapa de painel na lixeira não vale: o card sumiria do CRM e seria apagado com o painel
+                        $column = ! empty($data['column_id']) ? DB::table('crm_columns')->leftJoin('crm_pipelines', 'crm_pipelines.id', '=', 'crm_columns.pipeline_id')
+                            ->where('crm_columns.id', $data['column_id'])->where('crm_columns.tenant_id', $ticket['tenant_id'])
+                            ->whereNull('crm_pipelines.deleted_at')->value('crm_columns.id') : null;
                         if ($column) {
                             // Lead do ticket atual (criado junto com o ticket); sem ele, o mais recente do contato
-                            $leads = DB::table('crm_leads')->where('tenant_id', $ticket['tenant_id'])->where('contact_id', $contact['id']);
+                            // Ignora cards na lixeira e negócios já ganhos/perdidos: aí abre um novo
+                            $leads = DB::table('crm_leads')->where('tenant_id', $ticket['tenant_id'])->where('contact_id', $contact['id'])->whereNull('deleted_at')->where('status', 'open');
                             $lead = (clone $leads)->where('ticket_id', $ticket['id'])->value('id') ?? $leads->orderByDesc('created_at')->value('id');
                             $value = is_numeric($data['value'] ?? null) ? (float) $data['value'] : null;
                             $lead
