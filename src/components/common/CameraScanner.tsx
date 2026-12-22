@@ -54,9 +54,13 @@ export function CameraScanner({ open, onOpenChange, onCode, keepOpen, title = "L
         if (v.readyState < 2) return;
         const found = await detector.detect(v).catch(() => []);
         const code = found[0]?.rawValue?.trim();
-        // O mesmo código seguido só conta de novo depois de 1,5 s (a câmera lê várias vezes por segundo)
-        if (!code || (code === lastCode && Date.now() - lastAt < 1500)) return;
-        lastCode = code; lastAt = Date.now();
+        if (!code) return;
+        // O mesmo código só conta de novo depois de sair da frente da câmera por 1 s:
+        // parado na frente, ele é lido várias vezes por segundo e não pode somar de novo na contagem
+        const now = Date.now();
+        const again = code === lastCode && now - lastAt < 1000;
+        lastCode = code; lastAt = now;
+        if (again) return;
         setLast(code);
         navigator.vibrate?.(80);
         onCodeRef.current(code);
