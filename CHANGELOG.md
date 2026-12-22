@@ -2,11 +2,19 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.87.0] - 2026-12-22
+## [12.89.0] - 2026-12-22
 
 ### Adicionado
 - **Tabelas de preço (PDV):** em Configurações do caixa › Tabelas de preço, o administrador cria tabelas (ex.: Revenda, Atacado) com ajuste em % sobre o preço do produto, preço próprio por produto e os clientes da tabela (um cliente por tabela). Ao escolher o cliente na venda, os produtos entram pelo preço da tabela e aparece a etiqueta "Tabela: nome"; se a promoção do produto for mais barata, vale a promoção. O servidor aceita o preço da tabela sem a permissão de alterar preço. Doc: `docs/pdv/tabelas-de-preco.md`.
 - **Comissão por produto:** campo "Comissão do vendedor neste produto (%)" no cadastro do produto (aba Financeiro). No Relatório de vendas, a comissão soma a % do produto nos produtos que têm comissão própria e a % do vendedor no resto, considerando desconto e devoluções.
+
+## [12.88.0] - 2026-12-22
+
+### Adicionado
+- **Agendar mensagem pela conversa e pelo card do CRM:** "Agendar mensagem" no menu ⋮ da conversa e botão de calendário no card do CRM, com datas rápidas (em 1 hora, amanhã às 9h, em 3 dias, próxima segunda, em 30 dias), escolha do canal, texto com {{nome}} e {{primeiro_nome}}, resposta rápida ou um fluxo do robô.
+- **Agendar um fluxo do robô:** no horário, o fluxo escolhido começa na conversa do contato, mesmo desligado em Fluxos do robô.
+- **Painel de Mensagens agendadas:** busca por contato ou mensagem, filtro por canal, aba Canceladas, cancelar várias de uma vez e reagendar (também as que falharam ou foram canceladas).
+- **Indicador no card do CRM:** azul quando há mensagem agendada, laranja quando falhou e cinza quando já foi enviada.
 
 ## [12.86.0] - 2026-12-22
 

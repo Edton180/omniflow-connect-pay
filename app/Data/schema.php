@@ -1365,6 +1365,8 @@ return [
             'status' => 'string',
             'error_message' => 'string',
             'sent_at' => 'datetime',
+            'flow_id' => 'uuid',
+            'lead_id' => 'uuid',
             'created_by' => 'uuid',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
@@ -1374,6 +1376,8 @@ return [
             ['name' => 'scheduled_messages_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
             ['name' => 'scheduled_messages_contact_id_foreign', 'column' => 'contact_id', 'table' => 'contacts', 'ref' => 'id'],
             ['name' => 'scheduled_messages_channel_id_foreign', 'column' => 'channel_id', 'table' => 'channels', 'ref' => 'id'],
+            ['name' => 'scheduled_messages_flow_id_foreign', 'column' => 'flow_id', 'table' => 'flows', 'ref' => 'id'],
+            ['name' => 'scheduled_messages_lead_id_foreign', 'column' => 'lead_id', 'table' => 'crm_leads', 'ref' => 'id'],
         ],
     ],
     'quick_replies' => [
