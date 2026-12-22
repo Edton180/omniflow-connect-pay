@@ -47,9 +47,13 @@ class DemoSeeder extends Seeder
             $agents[] = $this->user($email, $name, $tenant, 'agent');
         }
 
+        $demoTenants = [];
         foreach ([['Loja do Centro', 'Ativa'], ['Pet Feliz', 'Ativa'], ['Clínica Sorriso', 'Teste']] as $i => [$name]) {
-            $this->row('tenants', ['name' => $name, 'slug' => 'demo-'.$i, 'is_active' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
+            $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => 'demo-'.$i, 'is_active' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
         }
+        // Revenda: a Loja do Centro é parceira (taxa paga pela carteira) e a Pet Feliz é cliente dela
+        DB::table('tenants')->where('id', $demoTenants[0])->update(['is_partner' => true, 'partner_max_clients' => 10, 'partner_fee_percent' => 10, 'partner_wallet_balance' => 180]);
+        DB::table('tenants')->where('id', $demoTenants[1])->update(['parent_tenant_id' => $demoTenants[0]]);
 
         $queues = [];
         foreach ([['Vendas', '#22c55e'], ['Suporte', '#3b82f6'], ['Financeiro', '#f59e0b']] as [$name, $color]) {

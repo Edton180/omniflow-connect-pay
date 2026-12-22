@@ -25,7 +25,7 @@ não conta como desconto dele.
 ## Etiqueta da balança
 
 A balança imprime um código de 13 números que começa com **2**: `2` + código do produto + preço total
-(ou peso) + dígito verificador. Em **PDV › Cashback e balança**, escolha neste computador:
+(ou peso) + dígito verificador. Em **PDV › Configurações do caixa**, escolha neste computador:
 
 - **Números do código do produto** (4, 5 ou 6, conforme a configuração da balança);
 - **A etiqueta traz** o preço total (R$) ou o peso (kg).
@@ -59,7 +59,7 @@ Em **PDV › engrenagem (Permissões do PDV)**, duas colunas novas:
 
 ## Cashback
 
-Em **PDV › Cashback e balança** (só o administrador muda): % de cashback, compra mínima e aviso pelo
+Em **PDV › Configurações do caixa** (só o administrador muda): % de cashback, compra mínima e aviso pelo
 WhatsApp. Na venda concluída com cliente, a % volta como crédito na loja (`customer_credits`,
 `kind = cashback`), usado na próxima compra pela forma **Crédito de devolução**. A parte paga com crédito não
 gera cashback. Cancelar a venda tira o cashback dela; na devolução sai o cashback da parte devolvida. Com o

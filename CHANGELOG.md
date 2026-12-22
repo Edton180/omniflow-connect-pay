@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.72.0] - 2026-12-22
+## [12.75.0] - 2026-12-22
 
 ### Adicionado
 - **Tutoriais de vendas (20):** CRM e funil, PDV (nova venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório/cashback/permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
@@ -13,6 +13,32 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.73.0] - 2026-12-22
+
+### Adicionado
+- **Pix do caixa (PDV):** em Configurações do caixa, a empresa informa a chave Pix, o nome e a cidade. No pagamento "Pix (manual)" aparece "Mostrar QR Code do Pix" com o valor da venda (copia e cola e imprimir), e há um QR Code fixo, sem valor, para imprimir e deixar no balcão. O código segue o padrão do Banco Central.
+- **Câmera como leitor de código de barras:** botão de câmera na busca de produtos do PDV e na contagem de estoque (cada leitura soma 1). Funciona no Chrome e no Edge, inclusive no celular Android.
+- **Teclas de atalho da empresa:** em Configurações do caixa, cada ação do PDV (ajuda, finalizar, cliente, desconto, produto, espera, pagamento etc.) pode usar qualquer tecla de F1 a F12; a ajuda (F1 por padrão) mostra as teclas escolhidas.
+
+### Alterado
+- **PDV:** o botão "Cashback e balança" virou "Configurações do caixa". Doc: `docs/pdv/caixa-rapido.md`.
+
+## [12.72.0] - 2026-12-22
+
+### Adicionado
+- **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
+- **Juntar mensagens seguidas:** com o tempo de segurança ligado, textos que o atendente manda em sequência na mesma conversa saem numa mensagem só (cada texto novo reinicia a contagem). Arquivos e respostas citadas continuam saindo separados.
+- **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
+- **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
+
+## [12.71.1] - 2026-12-22
+
+### Documentação
+- **Capturas de todas as telas refeitas** com o menu novo (Minha empresa, Configurações do sistema, Revenda) e a galeria do manual.
+- **Manual:** Revenda no super admin e o grupo Minha empresa explicados.
+- **Proposta comercial:** o slide de revenda fala dos revendedores (clientes, planos, divisão automática e carteira) e mostra a tela Revenda; PDF regerado.
+- **Banco de demonstração:** a Loja do Centro é empresa parceira e a Pet Feliz é cliente dela, para as capturas e os tutoriais mostrarem a revenda.
 
 ## [12.71.0] - 2026-12-22
 

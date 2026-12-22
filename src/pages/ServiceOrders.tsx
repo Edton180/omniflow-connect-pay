@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
@@ -26,7 +26,9 @@ import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsD
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
 import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
-import { PdvShortcutsDialog } from "@/components/serviceOrders/PdvShortcutsDialog";
+import { PdvShortcutsDialog, shortcutAction, shortcutKeys, type ShortcutMap } from "@/components/serviceOrders/PdvShortcutsDialog";
+import { CameraScanner, cameraScanSupported } from "@/components/common/CameraScanner";
+import { PixQrDialog, pixReady, type PixSettings } from "@/components/serviceOrders/PixQrDialog";
 import { HeldSalesDialog, heldSales, type HeldSale } from "@/components/serviceOrders/HeldSalesDialog";
 import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvExtrasDialog";
 import { OfflineSalesBar } from "@/components/serviceOrders/OfflineSalesBar";
@@ -109,6 +111,8 @@ export default function ServiceOrders() {
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [saleTab, setSaleTab] = useState("product");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [pixAmount, setPixAmount] = useState<number | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [heldList, setHeldList] = useState<HeldSale[]>([]);
   const [extrasOpen, setExtrasOpen] = useState(false);
@@ -195,6 +199,14 @@ export default function ServiceOrders() {
   };
 
   // ========== QUERIES ==========
+  // Configurações do caixa da empresa: Pix do caixa e teclas de atalho (Configurações do caixa)
+  const { data: pdvConfig } = useQuery({
+    queryKey: ["pdv_config", tenantId],
+    queryFn: async () => (await pdv<{ settings: PixSettings & { shortcuts?: ShortcutMap } }>({ action: "settings", tenant_id: tenantId })).settings,
+    enabled: !!tenantId,
+    staleTime: 5 * 60_000,
+  });
+  const sk = shortcutKeys(pdvConfig?.shortcuts);
   const { data: userPermissions } = useQuery({
     queryKey: ["pdv_permissions", tenantId],
     queryFn: async () => {
@@ -649,7 +661,7 @@ export default function ServiceOrders() {
   };
   const holdAndClose = () => {
     if (!holdSale()) { toast({ title: "Nada para pôr em espera", description: "Lance ao menos um item numa venda nova." }); return; }
-    toast({ title: "Venda em espera", description: "Retome em Vendas em espera (F7)." });
+    toast({ title: "Venda em espera", description: `Retome em Vendas em espera (${sk.held}).` });
     resetForm("sale");
   };
   const resumeHeld = (h: HeldSale) => {
@@ -712,30 +724,31 @@ export default function ServiceOrders() {
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keysRef.current = (e: KeyboardEvent) => {
     const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-    const isF = /^F([1-9]|10)$/.test(e.key);
+    const isF = /^F([1-9]|1[0-2])$/.test(e.key);
     if (!isF && inField) return;
     const focusSoon = (fn: () => void) => setTimeout(fn, 50);
     if (e.altKey && e.key.toLowerCase() === "p") { e.preventDefault(); setSaleTab("product"); focusSoon(() => document.getElementById("product-search")?.focus()); return; }
     if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); handleNewOrder("sale"); return; }
     if (!isF) return;
-    switch (e.key) {
-      case "F1": e.preventDefault(); setShortcutsOpen(true); return;
-      case "F2": e.preventDefault(); f2Ref.current(); return;
-      case "F6":
-      case "F7":
-        if (dialogOpen && !paymentOpen) { e.preventDefault(); if (e.key === "F6") holdAndClose(); else { refreshHeld(); setHeldOpen(true); } return; }
+    const action = shortcutAction(e.key, pdvConfig?.shortcuts);
+    switch (action) {
+      case "help": e.preventDefault(); setShortcutsOpen(true); return;
+      case "finish": e.preventDefault(); f2Ref.current(); return;
+      case "hold":
+      case "held":
+        if (dialogOpen && !paymentOpen) { e.preventDefault(); if (action === "hold") holdAndClose(); else { refreshHeld(); setHeldOpen(true); } return; }
         if (!currentCashRegister || dialogOpen) return;
-        e.preventDefault(); setMovementType(e.key === "F6" ? "withdrawal" : "supplement"); setMovementDialog(true); return;
+        e.preventDefault(); setMovementType(action === "hold" ? "withdrawal" : "supplement"); setMovementDialog(true); return;
     }
-    if (!dialogOpen || paymentOpen) return;
+    if (!action || !dialogOpen || paymentOpen) return;
     e.preventDefault();
-    switch (e.key) {
-      case "F3": setSaleTab("customer"); return;
-      case "F4": focusSoon(() => (document.querySelector("#sale-discount input") as HTMLInputElement | null)?.focus()); return;
-      case "F5": setSaleTab("product"); focusSoon(() => document.getElementById("product-search")?.focus()); return;
-      case "F8": openPayment(); return;
-      case "F9": if (items.length) removeItem(items.length - 1); return;
-      case "F10": setSaleTab("details"); return;
+    switch (action) {
+      case "customer": setSaleTab("customer"); return;
+      case "discount": focusSoon(() => (document.querySelector("#sale-discount input") as HTMLInputElement | null)?.focus()); return;
+      case "product": setSaleTab("product"); focusSoon(() => document.getElementById("product-search")?.focus()); return;
+      case "payment": openPayment(); return;
+      case "remove_last": if (items.length) removeItem(items.length - 1); return;
+      case "details": setSaleTab("details"); return;
     }
   };
 
@@ -949,8 +962,8 @@ export default function ServiceOrders() {
             <Button size="sm" variant="outline" onClick={() => setReportOpen(true)} className="gap-1" title="Vendas por período, comissão e curva ABC">
               <BarChart3 className="h-4 w-4" /> Relatório
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setExtrasOpen(true)} className="gap-1" title="Cashback e etiqueta da balança">
-              <Gift className="h-4 w-4" /> Cashback e balança
+            <Button size="sm" variant="outline" onClick={() => setExtrasOpen(true)} className="gap-1" title="Cashback, taxa de serviço, Pix do caixa, teclas de atalho e balança">
+              <Settings className="h-4 w-4" /> Configurações do caixa
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
               <Settings className="h-4 w-4" />
@@ -1159,15 +1172,15 @@ export default function ServiceOrders() {
             <div className="flex items-center gap-2 text-xs">
               {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
               {!editingOrder && (
-                <button type="button" onClick={holdAndClose} title="Pôr esta venda de lado e atender o próximo (F6)">
-                  <Badge variant="secondary" className="gap-1 cursor-pointer"><PauseCircle className="h-3 w-3" />F6 espera</Badge>
+                <button type="button" onClick={holdAndClose} title={`Pôr esta venda de lado e atender o próximo (${sk.hold})`}>
+                  <Badge variant="secondary" className="gap-1 cursor-pointer"><PauseCircle className="h-3 w-3" />{sk.hold} espera</Badge>
                 </button>
               )}
-              <button type="button" onClick={() => { refreshHeld(); setHeldOpen(true); }} title="Vendas em espera (F7)">
-                <Badge variant="secondary" className="gap-1 cursor-pointer">F7 em espera ({heldList.length})</Badge>
+              <button type="button" onClick={() => { refreshHeld(); setHeldOpen(true); }} title={`Vendas em espera (${sk.held})`}>
+                <Badge variant="secondary" className="gap-1 cursor-pointer">{sk.held} em espera ({heldList.length})</Badge>
               </button>
               <button type="button" onClick={() => setShortcutsOpen(true)} title="Ver todas as teclas de atalho">
-                <Badge variant="secondary" className="gap-1 cursor-pointer"><Keyboard className="h-3 w-3" />F1 atalhos · F2 finalizar</Badge>
+                <Badge variant="secondary" className="gap-1 cursor-pointer"><Keyboard className="h-3 w-3" />{sk.help} atalhos · {sk.finish} finalizar</Badge>
               </button>
             </div>
           </div>
@@ -1201,8 +1214,13 @@ export default function ServiceOrders() {
                           if (pick) { if (exact) { addItem(exact); setProductSearch(""); } else selectProduct(pick); }
                         }
                       }}
-                      className="h-11 pl-10 text-base bg-background"
+                      className={`h-11 pl-10 text-base bg-background ${cameraScanSupported() ? "pr-12" : ""}`}
                     />
+                    {cameraScanSupported() && (
+                      <Button type="button" size="icon" variant="ghost" className="absolute right-1 top-1 h-9 w-9" title="Ler código pela câmera" aria-label="Ler código pela câmera" onClick={() => setCameraOpen(true)}>
+                        <Camera className="h-5 w-5" />
+                      </Button>
+                    )}
                     {productSearch.trim() && (
                       <div className="absolute z-20 mt-1 w-full rounded-md border bg-popover shadow-lg max-h-72 overflow-auto">
                         {filteredProducts.slice(0, 30).map((product: any) => (
@@ -1460,7 +1478,7 @@ export default function ServiceOrders() {
                       <Printer className="h-4 w-4 mr-1" /> Imprimir
                     </Button>
                     <Button className="h-12 px-8 text-base" onClick={openPayment} disabled={!formData.title || (items.length === 0 && !editingOrder)}>
-                      {editingOrder ? "Atualizar" : "Finalizar"} (F2)
+                      {editingOrder ? "Atualizar" : "Finalizar"} ({sk.finish})
                     </Button>
                   </div>
                 </div>
@@ -1557,6 +1575,11 @@ export default function ServiceOrders() {
                         </Select>
                       )}
                     </div>
+                    {p.method === "pix_manual" && pixReady(pdvConfig) && p.amount > 0 && (
+                      <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => setPixAmount(Math.round(p.amount * 100) / 100)}>
+                        <QrCode className="mr-1 h-3 w-3" /> Mostrar QR Code do Pix
+                      </Button>
+                    )}
                     {p.method === "cash" && (
                       <div className="space-y-1 pt-1">
                         <div className="flex items-center gap-2">
@@ -1653,7 +1676,7 @@ export default function ServiceOrders() {
             <Button variant="outline" onClick={() => setPaymentOpen(false)}>Voltar (Esc)</Button>
             <Button className="h-11 text-base" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
               {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {editingOrder ? "Salvar alterações" : "Fechar venda"} (F2)
+              {editingOrder ? "Salvar alterações" : "Fechar venda"} ({sk.finish})
             </Button>
           </div>
         </DialogContent>
@@ -1979,7 +2002,9 @@ export default function ServiceOrders() {
         </DialogContent>
       </Dialog>
 
-      <PdvShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <PdvShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} custom={pdvConfig?.shortcuts} />
+      <CameraScanner open={cameraOpen} onOpenChange={setCameraOpen} onCode={handleBarcodeScan} />
+      <PixQrDialog open={pixAmount !== null} onOpenChange={(o) => { if (!o) setPixAmount(null); }} settings={pdvConfig} amount={pixAmount ?? undefined} />
       <HeldSalesDialog open={heldOpen} onOpenChange={setHeldOpen} sales={heldList} onResume={resumeHeld} onDiscard={discardHeld} />
       <PdvExtrasDialog open={extrasOpen} onOpenChange={setExtrasOpen} tenantId={tenantId} isAdmin={isTenantAdmin} />
       <SalesReportDialog open={reportOpen} onOpenChange={setReportOpen} tenantId={tenantId} stores={stores} />

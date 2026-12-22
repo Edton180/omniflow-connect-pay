@@ -2,7 +2,8 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Recursos das APIs dos canais na conversa: responder citando, reagir, editar,
- * apagar (quando o canal permite) e enviar template aprovado do WhatsApp oficial.
+ * apagar (quando o canal permite), encaminhar, cancelar no tempo de segurança,
+ * tocar áudio em outra velocidade e enviar template aprovado do WhatsApp oficial.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { Copy, FileText, FileX, Loader2, MoreVertical, Pencil, Reply, Trash2 } from "lucide-react";
+import { Copy, FileText, FileX, Forward, Loader2, MoreVertical, Pencil, Reply, Search, Timer, Trash2 } from "lucide-react";
 
 export type Capabilities = { local: boolean; react: boolean; delete: boolean; edit: boolean; read: boolean; channel_type: string | null };
 
@@ -53,6 +54,7 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(message.content || "");
   const [busy, setBusy] = useState(false);
+  const [forwarding, setForwarding] = useState(false);
   if (message.deleted_at || message.is_private) return null;
   const mine = !message.is_from_contact;
   const onChannel = !!caps?.local || !!message.external_message_id;
@@ -88,6 +90,7 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
         </DropdownMenuTrigger>
         <DropdownMenuContent align={mine ? "end" : "start"}>
           <DropdownMenuItem onClick={() => onReply(message)}><Reply className="h-4 w-4 mr-2" />Responder</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setForwarding(true)}><Forward className="h-4 w-4 mr-2" />Encaminhar</DropdownMenuItem>
           {!!message.content && !message.media_url && (
             <DropdownMenuItem onClick={() => navigator.clipboard?.writeText(message.content).then(() => toast.success("Texto copiado."))}>
               <Copy className="h-4 w-4 mr-2" />Copiar
@@ -118,6 +121,7 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {forwarding && <ForwardDialog message={message} onClose={() => setForwarding(false)} />}
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogHeader><DialogTitle>Editar mensagem</DialogTitle></DialogHeader>
@@ -129,6 +133,103 @@ export function MessageMenu({ message, caps, onReply, onChanged }: { message: an
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Texto de uma mensagem apagada, conforme quem apagou. */
+export const deletedLabel = (message: any) => {
+  const scope = messagePayload(message).deleted_scope;
+  return scope === "me" ? "Você apagou esta mensagem (só no sistema)" : scope === "cancelled" ? "Envio cancelado" : "Mensagem apagada";
+};
+
+/** Escolhe outra conversa da empresa e encaminha o texto e o arquivo da mensagem. */
+function ForwardDialog({ message, onClose }: { message: any; onClose: () => void }) {
+  const [term, setTerm] = useState("");
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      let q = db.from("tickets").select("id, status, contact:contacts(name, phone)").neq("id", message.ticket_id)
+        .neq("status", "closed").order("updated_at", { ascending: false }).limit(30);
+      if (term.trim()) {
+        const { data: found } = await db.from("contacts").select("id").ilike("name", `%${term.trim()}%`).limit(50);
+        if (!found?.length) { setRows([]); return; }
+        q = q.in("contact_id", found.map((c: any) => c.id));
+      }
+      const { data } = await q;
+      setRows((data || []).filter((r: any) => r.contact));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [term, message.ticket_id]);
+  const send = async (ticketId: string) => {
+    setBusy(ticketId);
+    const done = await act({ action: "forward", messageId: message.id, ticketId });
+    setBusy(null);
+    if (done) { toast.success("Mensagem encaminhada."); onClose(); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Encaminhar mensagem</DialogTitle>
+          <DialogDescription>Escolha a conversa em andamento que vai receber a mensagem. Ela sai pelo canal daquela conversa.</DialogDescription>
+        </DialogHeader>
+        <div className="relative">
+          <Search className="h-4 w-4 absolute left-2.5 top-2.5 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Buscar pelo nome do contato" value={term} onChange={(e) => setTerm(e.target.value)} autoFocus />
+        </div>
+        <div className="max-h-72 overflow-y-auto divide-y rounded-md border">
+          {rows === null ? <div className="p-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
+            : rows.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa em andamento encontrada.</p>
+            : rows.map((r) => (
+              <button key={r.id} type="button" disabled={!!busy} onClick={() => send(r.id)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted disabled:opacity-60">
+                <span className="min-w-0"><span className="block truncate text-sm font-medium">{r.contact.name || r.contact.phone}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{r.contact.phone}</span></span>
+                {busy === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Forward className="h-4 w-4 text-muted-foreground" />}
+              </button>
+            ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Contagem do tempo de segurança com o botão para cancelar o envio. */
+function HeldSend({ message }: { message: any }) {
+  const until = Date.parse(messagePayload(message).hold_until);
+  const [left, setLeft] = useState(() => Math.ceil((until - Date.now()) / 1000));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setLeft(Math.ceil((until - Date.now()) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [until]);
+  if (!Number.isFinite(until) || left <= 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] bg-background/80 text-foreground rounded-full pl-1.5 pr-0.5 py-0.5">
+      <Timer className="h-3 w-3" />Envia em {left}s
+      <button type="button" disabled={busy} className="rounded-full px-1.5 font-medium text-destructive hover:bg-destructive/10 disabled:opacity-60"
+        onClick={async () => { setBusy(true); if (await act({ action: "cancel_send", messageId: message.id })) toast.success("Envio cancelado."); setBusy(false); }}>
+        Cancelar envio
+      </button>
+    </span>
+  );
+}
+
+const SPEEDS = [1, 1.5, 2];
+
+/** Áudio da conversa com botão de velocidade (1x, 1,5x, 2x). */
+export function AudioPlayer({ src }: { src: string }) {
+  const [speed, setSpeed] = useState(1);
+  const ref = useCallback((el: HTMLAudioElement | null) => { if (el) el.playbackRate = speed; }, [speed]);
+  return (
+    <div className="flex items-center gap-1">
+      <audio ref={ref} controls className="w-full min-w-0" src={src} />
+      <button type="button" className="shrink-0 rounded-full bg-background/80 text-foreground text-[11px] font-semibold px-2 py-1"
+        title="Velocidade do áudio" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}>
+        {String(speed).replace(".", ",")}x
+      </button>
+    </div>
   );
 }
 
@@ -161,6 +262,8 @@ export function MessageExtras({ message, all, position }: { message: any; all: a
       {p.agent_reaction && <span className="text-sm bg-background/70 rounded-full px-1.5" title="Sua reação">{p.agent_reaction}</span>}
       {p.contact_reaction && <span className="text-sm bg-background/70 rounded-full px-1.5" title="Reação do cliente">{p.contact_reaction}</span>}
       {p.edited_at && !message.deleted_at && <span className="text-[10px] opacity-70">editada</span>}
+      {p.forwarded_from && <span className="text-[10px] opacity-70 inline-flex items-center gap-0.5"><Forward className="h-3 w-3" />encaminhada</span>}
+      {message.status === "sending" && !message.deleted_at && p.hold_until && <HeldSend message={message} />}
       {message.status === "failed" && <span className="text-[11px] font-medium text-red-200 dark:text-red-300 bg-red-700/80 rounded px-1.5" title={message.error_message || ""}>Falhou{message.error_message ? `: ${String(message.error_message).slice(0, 140)}` : ""}</span>}
     </div>
   );
