@@ -4,7 +4,7 @@ import {
   Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,7 @@ const adminSections = [
       { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["tenant_admin"] },
       { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["tenant_admin"] },
       { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["tenant_admin"] },
+      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {
@@ -85,6 +86,7 @@ const adminSections = [
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
       { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
       { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["tenant_admin"] },
+      { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {
@@ -108,6 +110,14 @@ const superAdminSections = [
       { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: ["super_admin"] },
       { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: ["super_admin"] },
       { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: ["super_admin"] },
+    ] as NavItem[],
+  },
+  {
+    // A empresa do próprio super admin: atendimento, perfis de acesso, feriados, Sua marca, fiscal...
+    label: "Minha empresa",
+    items: [
+      { titleKey: "navigation.companySettings", href: "/tenant/settings", icon: Settings, roles: ["super_admin"] },
+      { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["super_admin"] },
     ] as NavItem[],
   },
   {
@@ -144,6 +154,7 @@ const superAdminSections = [
     items: [
       { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: ["super_admin"] },
       { titleKey: "navigation.whatsappBob", href: "/admin/whatsapp-bob", icon: Smartphone, roles: ["super_admin"] },
+      { titleKey: "navigation.systemSettings", href: "/admin/settings", icon: SlidersHorizontal, roles: ["super_admin"] },
       { titleKey: "navigation.systemHealth", href: "/admin/saude", icon: HeartPulse, roles: ["super_admin"] },
       { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: ["super_admin"] },
       { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
@@ -151,7 +162,7 @@ const superAdminSections = [
       { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["super_admin"] },
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
-      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin", "tenant_admin"] },
+      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin"] },
       { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
       { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: ["super_admin"] },
     ] as NavItem[],
@@ -251,72 +262,18 @@ function NavGroup({ label, items, collapsed, closed, onToggle, isActive, pinned,
   );
 }
 
-export function AppSidebar() {
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem('sidebar_collapsed') === 'true'; } catch { return false; }
-  });
-  const toggleCollapsed = useCallback(() => {
-    setCollapsed(prev => {
-      const next = !prev;
-      try { localStorage.setItem('sidebar_collapsed', String(next)); } catch {}
-      return next;
-    });
-  }, []);
-  const [closedGroups, setClosedGroups] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem('sidebar_closed_groups') || '[]'); } catch { return []; }
-  });
-  const toggleGroup = useCallback((label: string) => {
-    setClosedGroups((prev) => {
-      const next = prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label];
-      try { localStorage.setItem('sidebar_closed_groups', JSON.stringify(next)); } catch { /* sem storage */ }
-      return next;
-    });
-  }, []);
-  // Itens fixados pelo usuário aparecem no topo do menu (grupo "Fixados")
-  const [pinned, setPinned] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem('sidebar_pinned') || '[]'); } catch { return []; }
-  });
-  const togglePin = useCallback((href: string) => {
-    setPinned((prev) => {
-      const next = prev.includes(href) ? prev.filter((h) => h !== href) : [...prev, href];
-      try { localStorage.setItem('sidebar_pinned', JSON.stringify(next)); } catch { /* sem storage */ }
-      return next;
-    });
-  }, []);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
-  const { branding } = useBranding();
+/** Telas que a pessoa vê no menu (também usadas pela busca Ctrl+K). */
+export function useMenuSections() {
   const { hasRole, isSuperAdmin } = useAuth();
-  const { t } = useLanguage();
-  const location = useLocation();
   const { hasFeature } = useFeatureAccess();
   const { partner } = usePartner();
-  const navRef = useRef<HTMLElement>(null);
-  const initialScrollDone = useRef(false);
-  
-  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
-
-  // Stable role checks — computed once and cached
   const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
-  // Atalhos de teclado (G+D, G+T, G+C, G+S, / e ?) em todas as telas com o menu lateral
-  const openShortcutsHelp = useCallback(() => setShowShortcutsHelp(true), []);
-  useKeyboardShortcuts({ canOpenSettings: isSuperAdmin || isTenantAdmin, onHelp: openShortcutsHelp });
 
   const checkAccess = useCallback((item: NavItem) => {
     if (!item.roles || item.roles.length === 0) return true;
     if (isSuperAdmin) return true;
     return item.roles.some(role => hasRole(role as any));
   }, [hasRole, isSuperAdmin]);
-
-  const isNavItemActive = useCallback((href: string) => {
-    if (location.pathname === href) return true;
-    const nested: Record<string, string[]> = {
-      '/channels': ['/channels/'],
-      '/view-tickets': ['/tickets/'],
-      '/crm': ['/sales-funnel'],
-    };
-    return (nested[href] || []).some((p) => location.pathname.startsWith(p));
-  }, [location.pathname]);
 
   const sectionLabels: Record<string, string> = useMemo(() => ({
     atendimento: "Atendimento",
@@ -357,6 +314,69 @@ export function AppSidebar() {
       items: section.items.filter(checkAccess),
     })).filter(s => s.items.length > 0);
   }, [isSuperAdmin, checkAccess]);
+
+  return { filteredNavItems, filteredAdminSections, filteredSuperAdminSections, sectionLabels };
+}
+
+export function AppSidebar() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('sidebar_collapsed') === 'true'; } catch { return false; }
+  });
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(prev => {
+      const next = !prev;
+      try { localStorage.setItem('sidebar_collapsed', String(next)); } catch {}
+      return next;
+    });
+  }, []);
+  const [closedGroups, setClosedGroups] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sidebar_closed_groups') || '[]'); } catch { return []; }
+  });
+  const toggleGroup = useCallback((label: string) => {
+    setClosedGroups((prev) => {
+      const next = prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label];
+      try { localStorage.setItem('sidebar_closed_groups', JSON.stringify(next)); } catch { /* sem storage */ }
+      return next;
+    });
+  }, []);
+  // Itens fixados pelo usuário aparecem no topo do menu (grupo "Fixados")
+  const [pinned, setPinned] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sidebar_pinned') || '[]'); } catch { return []; }
+  });
+  const togglePin = useCallback((href: string) => {
+    setPinned((prev) => {
+      const next = prev.includes(href) ? prev.filter((h) => h !== href) : [...prev, href];
+      try { localStorage.setItem('sidebar_pinned', JSON.stringify(next)); } catch { /* sem storage */ }
+      return next;
+    });
+  }, []);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const { branding } = useBranding();
+  const { hasRole, isSuperAdmin } = useAuth();
+  const { t } = useLanguage();
+  const location = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  const initialScrollDone = useRef(false);
+  
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+
+  // Stable role checks — computed once and cached
+  const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
+  // Atalhos de teclado (G+D, G+T, G+C, G+S, / e ?) em todas as telas com o menu lateral
+  const openShortcutsHelp = useCallback(() => setShowShortcutsHelp(true), []);
+  useKeyboardShortcuts({ canOpenSettings: isSuperAdmin || isTenantAdmin, onHelp: openShortcutsHelp });
+
+  const isNavItemActive = useCallback((href: string) => {
+    if (location.pathname === href) return true;
+    const nested: Record<string, string[]> = {
+      '/channels': ['/channels/'],
+      '/view-tickets': ['/tickets/'],
+      '/crm': ['/sales-funnel'],
+    };
+    return (nested[href] || []).some((p) => location.pathname.startsWith(p));
+  }, [location.pathname]);
+  const { filteredNavItems, filteredAdminSections, filteredSuperAdminSections, sectionLabels } = useMenuSections();
 
   // Contador de conexões (conectadas / total) ao lado de Canais
   const canSeeChannels = isSuperAdmin || isTenantAdmin;

@@ -11,30 +11,29 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import {
-  Home,
   Ticket,
-  Users,
-  Settings,
   LogOut,
   Plus,
   BarChart3,
-  MessageSquare,
-  FolderKanban,
-  Zap,
   FileText,
-  Shield,
-  Wand2,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { OPEN_COMMAND_PALETTE } from "@/components/layout/AppTopBar";
+import { useMenuSections } from "@/components/layout/AppSidebar";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isSuperAdmin, hasRole } = useAuth();
+  const { t } = useLanguage();
+  const { filteredNavItems, filteredAdminSections, filteredSuperAdminSections } = useMenuSections();
+  // Todas as telas do menu da pessoa, uma vez cada (a busca acha qualquer uma pelo nome)
+  const screens = [...filteredNavItems, ...filteredAdminSections.flatMap((g) => g.items), ...filteredSuperAdminSections.flatMap((g) => g.items)]
+    .filter((item, i, all) => all.findIndex((o) => o.href === item.href) === i);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -73,36 +72,24 @@ export function CommandPalette() {
       <CommandList>
         <CommandEmpty>Nenhum resultado encontrado.</CommandEmpty>
         
-        <CommandGroup heading="Navegação">
-          <CommandItem onSelect={() => runCommand(() => navigate("/dashboard"))}>
-            <Home className="mr-2 h-4 w-4" />
-            <span>Dashboard</span>
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => navigate("/view-tickets"))}>
-            <Ticket className="mr-2 h-4 w-4" />
-            <span>Atendimentos</span>
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => navigate("/contacts"))}>
-            <Users className="mr-2 h-4 w-4" />
-            <span>Contatos</span>
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => navigate("/crm"))}>
-            <FolderKanban className="mr-2 h-4 w-4" />
-            <span>CRM</span>
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => navigate("/internal-chat"))}>
-            <MessageSquare className="mr-2 h-4 w-4" />
-            <span>Chat Interno</span>
-          </CommandItem>
+        <CommandGroup heading="Telas">
+          {screens.map((item) => (
+            <CommandItem key={item.href} value={`${t(item.titleKey)} ${item.href}`} onSelect={() => runCommand(() => navigate(item.href))}>
+              <item.icon className="mr-2 h-4 w-4" />
+              <span>{t(item.titleKey)}</span>
+            </CommandItem>
+          ))}
         </CommandGroup>
 
         <CommandSeparator />
 
         <CommandGroup heading="Relatórios">
-          <CommandItem onSelect={() => runCommand(() => navigate("/advanced-analytics?aba=agentes"))}>
-            <BarChart3 className="mr-2 h-4 w-4" />
-            <span>Relatórios de Agentes</span>
-          </CommandItem>
+          {(isSuperAdmin || hasRole("tenant_admin")) && (
+            <CommandItem onSelect={() => runCommand(() => navigate("/advanced-analytics?aba=agentes"))}>
+              <BarChart3 className="mr-2 h-4 w-4" />
+              <span>Relatórios de Agentes</span>
+            </CommandItem>
+          )}
           {/* Relatórios Financeiros apenas para Super Admin */}
           {isSuperAdmin && (
             <CommandItem onSelect={() => runCommand(() => navigate("/admin/revenue?aba=relatorios"))}>
@@ -128,23 +115,6 @@ export function CommandPalette() {
         <CommandSeparator />
 
         <CommandGroup heading="Sistema">
-          <CommandItem onSelect={() => runCommand(() => navigate("/tenant/settings"))}>
-            <Settings className="mr-2 h-4 w-4" />
-            <span>Configurações</span>
-          </CommandItem>
-          {(isSuperAdmin || hasRole("tenant_admin")) && (
-            <CommandItem onSelect={() => runCommand(() => navigate("/ai-setup"))}>
-              <Wand2 className="mr-2 h-4 w-4" />
-              <span>Assistente de configuração (IA)</span>
-            </CommandItem>
-          )}
-          {/* Logs de Auditoria apenas para Super Admin */}
-          {isSuperAdmin && (
-            <CommandItem onSelect={() => runCommand(() => navigate("/audit-logs"))}>
-              <Shield className="mr-2 h-4 w-4" />
-              <span>Logs de Auditoria</span>
-            </CommandItem>
-          )}
           <CommandItem onSelect={() => runCommand(handleLogout)}>
             <LogOut className="mr-2 h-4 w-4" />
             <span>Sair</span>
