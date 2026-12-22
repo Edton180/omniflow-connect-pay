@@ -35,6 +35,7 @@ class SstRules
         'matrix_id' => ['sst_risk_matrices', false],
         'assessor_id' => ['sst_professionals', false],
         'risk_id' => ['sst_risks', true],
+        'task_id' => ['tasks', false],
     ];
 
     /** Valores aceitos por coluna (null sempre aceito). */
@@ -172,7 +173,11 @@ class SstRules
             return;
         }
         $done = $new['status'] === 'done';
-        DB::table('tasks')->where('id', $new['task_id'])->where('status', $done ? '!=' : '=', 'done')
+        // Cancelar não reabre a tarefa; só voltar para A fazer ou Em andamento reabre
+        if (! $done && $new['status'] === 'canceled') {
+            return;
+        }
+        DB::table('tasks')->where('id', $new['task_id'])->where('tenant_id', $new['tenant_id'])->where('status', $done ? '!=' : '=', 'done')
             ->update(['status' => $done ? 'done' : 'pending', 'completed_at' => $done ? now() : null, 'updated_at' => now()]);
     }
 
@@ -182,7 +187,7 @@ class SstRules
             return;
         }
         $done = ($new['status'] ?? null) === 'done';
-        $q = DB::table('sst_actions')->where('task_id', $new['id']);
+        $q = DB::table('sst_actions')->where('task_id', $new['id'])->where('tenant_id', $new['tenant_id'] ?? null);
         $done
             ? $q->whereNotIn('status', ['done', 'canceled'])->update(['status' => 'done', 'completed_at' => now(), 'updated_at' => now()])
             : $q->where('status', 'done')->update(['status' => 'pending', 'completed_at' => null, 'updated_at' => now()]);

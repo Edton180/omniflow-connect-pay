@@ -127,6 +127,18 @@ class SstRisksTest extends TestCase
         $this->assertSame('pending', DB::table('tasks')->where('id', $task)->value('status'));
         $this->assertNull(DB::table('sst_actions')->where('id', $action)->value('completed_at'));
 
+        // Cancelar a ação não reabre a tarefa concluída
+        $this->call_('update', 'tasks', ['status' => 'done'], $task, $this->agent)->assertOk();
+        $this->call_('update', 'sst_actions', ['status' => 'canceled'], $action, $this->agent)->assertOk();
+        $this->assertSame('done', DB::table('tasks')->where('id', $task)->value('status'));
+
+        // Tarefa de outra conta não pode ser ligada
+        $other = Schema::newId();
+        DB::table('tenants')->insert(['id' => $other, 'name' => 'Outra', 'slug' => 'outra', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $foreign = Schema::newId();
+        DB::table('tasks')->insert(['id' => $foreign, 'tenant_id' => $other, 'title' => 'Alheia', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        $this->call_('update', 'sst_actions', ['task_id' => $foreign], $action, $this->agent)->assertStatus(422);
+
         // Risco com ação não é excluído
         $this->call_('delete', 'sst_risks', [], $risk, $this->agent)->assertStatus(409);
     }
