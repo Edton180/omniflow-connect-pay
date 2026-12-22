@@ -1308,7 +1308,7 @@ export default function ServiceOrders() {
               <div className="min-w-0">
                 <h2 className="font-bold leading-tight truncate">{formData.title}</h2>
                 <p className="text-xs opacity-90 truncate">
-                  {statusMap[formData.status]?.label} · {currentStore?.name || "Loja"} · {format(new Date(), "dd/MM/yyyy HH:mm")}
+                  {editingOrder ? statusMap[formData.status]?.label : formData.status === "completed" ? "Nova venda" : "Nova"} · {currentStore?.name || "Loja"} · {format(new Date(), "dd/MM/yyyy HH:mm")}
                 </p>
               </div>
             </div>
@@ -1543,7 +1543,7 @@ export default function ServiceOrders() {
                   )}
                   <div className="space-y-1"><Label className="text-xs">Observações</Label><Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} /></div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1"><Label className="text-xs">Status</Label>
+                    <div className="space-y-1"><Label className="text-xs">{editingOrder ? "Status" : "Status ao salvar"}</Label>
                       <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
                         <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                         <SelectContent>{Object.entries(statusMap).filter(([k]) => k !== "cancelled").map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>

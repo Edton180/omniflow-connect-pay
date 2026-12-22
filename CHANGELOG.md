@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.114.0] - 2026-12-22
+
+### Corrigido
+- **PDV:** a venda que acabou de ser aberta mostrava "Concluída" no topo antes de ser salva. Agora mostra "Nova venda" (ou "Nova" na OS), e o campo de situação diz "Status ao salvar".
+
 ## [12.113.0] - 2026-12-22
 
 ### Alterado
