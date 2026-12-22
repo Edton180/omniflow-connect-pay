@@ -2,6 +2,10 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.99.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide do PDV passa a citar orçamentos (PDF, WhatsApp e faturamento em partes), tabelas de preço, comissão por produto, consignado e o aviso automático ao cliente nas ordens de serviço. PDF refeito.
 ## [12.98.0] - 2026-12-22
 
 ### Adicionado
