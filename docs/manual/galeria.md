@@ -45,26 +45,27 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![pdv acoes do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png)<br>pdv acoes do caixa | ![pdv atalhos](../screenshots/barra-lateral/pdv-atalhos.png)<br>pdv atalhos |
 | ![pdv caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png)<br>pdv caixas das lojas | ![pdv comprovante](../screenshots/barra-lateral/pdv-comprovante.png)<br>pdv comprovante |
 | ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao | ![pdv configuracoes do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)<br>pdv configuracoes do caixa |
-| ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa |
+| ![pdv descontos para aprovar](../screenshots/barra-lateral/pdv-descontos-para-aprovar.png)<br>pdv descontos para aprovar | ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca |
+| ![pdv esperando gerente](../screenshots/barra-lateral/pdv-esperando-gerente.png)<br>pdv esperando gerente | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa |
 | ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas |
 | ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada | ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal |
 | ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha | ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha |
 | ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code | ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo |
-| ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa | ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa |
-| ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda | ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota |
-| ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa | ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade |
-| ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos | ![receita](../screenshots/barra-lateral/receita.png)<br>receita |
-| ![relatorios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png)<br>relatorios fiscais | ![revenda](../screenshots/barra-lateral/revenda.png)<br>revenda |
-| ![saude do sistema](../screenshots/barra-lateral/saude-do-sistema.png)<br>saude do sistema | ![tarefas](../screenshots/barra-lateral/tarefas.png)<br>tarefas |
-| ![temas globais](../screenshots/barra-lateral/temas-globais.png)<br>temas globais | ![templates whatsapp](../screenshots/barra-lateral/templates-whatsapp.png)<br>templates whatsapp |
-| ![todas empresas](../screenshots/barra-lateral/todas-empresas.png)<br>todas empresas | ![todas faturas](../screenshots/barra-lateral/todas-faturas.png)<br>todas faturas |
-| ![todas ordens de servico](../screenshots/barra-lateral/todas-ordens-de-servico.png)<br>todas ordens de servico | ![todos canais](../screenshots/barra-lateral/todos-canais.png)<br>todos canais |
-| ![todos leads crm](../screenshots/barra-lateral/todos-leads-crm.png)<br>todos leads crm | ![todos produtos](../screenshots/barra-lateral/todos-produtos.png)<br>todos produtos |
-| ![todos tickets](../screenshots/barra-lateral/todos-tickets.png)<br>todos tickets | ![todos usuarios](../screenshots/barra-lateral/todos-usuarios.png)<br>todos usuarios |
-| ![typebot](../screenshots/barra-lateral/typebot.png)<br>typebot | ![webchat setup](../screenshots/barra-lateral/webchat-setup.png)<br>webchat setup |
-| ![webhooks dashboard](../screenshots/barra-lateral/webhooks-dashboard.png)<br>webhooks dashboard | ![whatsapp bob chamadas](../screenshots/barra-lateral/whatsapp-bob-chamadas.png)<br>whatsapp bob chamadas |
-| ![whatsapp bob conectar](../screenshots/barra-lateral/whatsapp-bob-conectar.png)<br>whatsapp bob conectar | ![whatsapp bob](../screenshots/barra-lateral/whatsapp-bob.png)<br>whatsapp bob |
-| ![whatsapp flows](../screenshots/barra-lateral/whatsapp-flows.png)<br>whatsapp flows |  |
+| ![pdv pre venda no caixa](../screenshots/barra-lateral/pdv-pre-venda-no-caixa.png)<br>pdv pre venda no caixa | ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa |
+| ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa | ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda |
+| ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota | ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa |
+| ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade | ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos |
+| ![receita](../screenshots/barra-lateral/receita.png)<br>receita | ![relatorios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png)<br>relatorios fiscais |
+| ![revenda](../screenshots/barra-lateral/revenda.png)<br>revenda | ![saude do sistema](../screenshots/barra-lateral/saude-do-sistema.png)<br>saude do sistema |
+| ![tarefas](../screenshots/barra-lateral/tarefas.png)<br>tarefas | ![temas globais](../screenshots/barra-lateral/temas-globais.png)<br>temas globais |
+| ![templates whatsapp](../screenshots/barra-lateral/templates-whatsapp.png)<br>templates whatsapp | ![todas empresas](../screenshots/barra-lateral/todas-empresas.png)<br>todas empresas |
+| ![todas faturas](../screenshots/barra-lateral/todas-faturas.png)<br>todas faturas | ![todas ordens de servico](../screenshots/barra-lateral/todas-ordens-de-servico.png)<br>todas ordens de servico |
+| ![todos canais](../screenshots/barra-lateral/todos-canais.png)<br>todos canais | ![todos leads crm](../screenshots/barra-lateral/todos-leads-crm.png)<br>todos leads crm |
+| ![todos produtos](../screenshots/barra-lateral/todos-produtos.png)<br>todos produtos | ![todos tickets](../screenshots/barra-lateral/todos-tickets.png)<br>todos tickets |
+| ![todos usuarios](../screenshots/barra-lateral/todos-usuarios.png)<br>todos usuarios | ![typebot](../screenshots/barra-lateral/typebot.png)<br>typebot |
+| ![webchat setup](../screenshots/barra-lateral/webchat-setup.png)<br>webchat setup | ![webhooks dashboard](../screenshots/barra-lateral/webhooks-dashboard.png)<br>webhooks dashboard |
+| ![whatsapp bob chamadas](../screenshots/barra-lateral/whatsapp-bob-chamadas.png)<br>whatsapp bob chamadas | ![whatsapp bob conectar](../screenshots/barra-lateral/whatsapp-bob-conectar.png)<br>whatsapp bob conectar |
+| ![whatsapp bob](../screenshots/barra-lateral/whatsapp-bob.png)<br>whatsapp bob | ![whatsapp flows](../screenshots/barra-lateral/whatsapp-flows.png)<br>whatsapp flows |
 
 ## Abas de cada tela
 
