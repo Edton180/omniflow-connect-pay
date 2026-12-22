@@ -372,6 +372,10 @@ class PdvService
             if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'], $items, $discount)) {
                 throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
             }
+            // Acerto do consignado: tudo volta ao estoque e esta venda baixa só o vendido
+            if (! empty($d['consignment_id']) && ! $existing && ! app(ConsignmentService::class)->claim($tenantId, (string) $d['consignment_id'], $items, $viewer)) {
+                throw new InvalidArgumentException('Este consignado já foi acertado ou encerrado.');
+            }
             $now = $this->now();
             $fields = [
                 'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
@@ -468,6 +472,9 @@ class PdvService
         }
         if (! empty($d['quote_id']) && ! $existing) {
             app(QuoteService::class)->link($tenantId, (string) $d['quote_id'], $id);
+        }
+        if (! empty($d['consignment_id']) && ! $existing) {
+            app(ConsignmentService::class)->link($tenantId, (string) $d['consignment_id'], $id, $total);
         }
 
         $sale = $this->sale($id);

@@ -337,6 +337,26 @@ async function pdv(browser) {
         await page.waitForTimeout(1000);
     });
     await home();
+    await step('pdv-mandar-consignado', async () => {
+        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.waitForTimeout(800);
+        await add('Vestido midi');
+        await add('Camisa');
+        await page.getByRole('tab', { name: /Cliente/ }).click();
+        await page.locator('[role=dialog] button[role=combobox]').first().click();
+        await page.getByRole('option').nth(1).click();
+        await page.getByRole('button', { name: /^Consignado$/ }).click();
+        await page.waitForTimeout(500);
+        await dialog().locator('textarea').fill('Comissão de 30% sobre o vendido. Troca só com etiqueta.');
+    });
+    await dialog().getByRole('button', { name: 'Mandar em consignado' }).click().catch(() => {});
+    await page.waitForTimeout(1000);
+    await home();
+    await step('pdv-consignados', async () => {
+        await page.getByRole('button', { name: 'Consignados' }).click();
+        await page.waitForTimeout(1000);
+    });
+    await home();
     await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
     await page.keyboard.press('Escape');
     await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).first().click());
