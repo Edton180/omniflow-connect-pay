@@ -124,7 +124,7 @@ class FiscalService
         if (! in_array($model, $driver->models, true)) {
             throw new InvalidArgumentException($driver->label.' não emite '.mb_strtoupper($model).' neste sistema. Escolha outro provedor em Configurações › Fiscal.');
         }
-        $sale = $this->sale($order, $c, $document, $destinatario);
+        $sale = $this->sale($order, $c, $document, $destinatario, $model);
         try {
             $result = $driver->issue($sale, $model);
         } catch (ConnectionException) {
@@ -288,12 +288,12 @@ class FiscalService
     // ------------------------------------------------------------------ venda
 
     /** Monta a venda no formato que os drivers entendem (itens, desconto rateado, pagamentos). */
-    public function sale(object $order, object $config, ?string $document, array $destinatario = []): FiscalSale
+    public function sale(object $order, object $config, ?string $document, array $destinatario = [], string $model = 'nfce'): FiscalSale
     {
         $items = DB::table('service_order_items as i')
             ->leftJoin('products as p', 'p.id', '=', 'i.product_id')
             ->where('i.service_order_id', $order->id)
-            ->get(['i.*', 'p.ncm', 'p.cfop', 'p.cst', 'p.origin', 'p.sku', 'p.internal_code', 'p.gtin', 'p.barcode']);
+            ->get(['i.*', 'p.ncm', 'p.cfop', 'p.cst', 'p.origin', 'p.sku', 'p.internal_code', 'p.gtin', 'p.barcode', 'p.nbs']);
         if ($items->isEmpty()) {
             throw new InvalidArgumentException('A venda não tem itens.');
         }
@@ -312,7 +312,8 @@ class FiscalService
             $left = round($left - $share, 2);
             $share = round($share + $itemDiscount, 2);
             $ncm = FiscalCodes::digits((string) $i->ncm);
-            if (strlen($ncm) !== 8) {
+            // Serviço (NFS-e) não tem NCM: o código dele é o da lista de serviços, na configuração fiscal.
+            if (strlen($ncm) !== 8 && $model !== 'nfse') {
                 throw new InvalidArgumentException('O item "'.$i->description.'" está sem NCM (8 dígitos). Preencha no cadastro do produto.');
             }
             $gtin = FiscalCodes::digits((string) ($i->gtin ?: $i->barcode));
@@ -331,6 +332,7 @@ class FiscalService
                 'origem' => preg_match('/^[0-8]$/', (string) $i->origin) ? (string) $i->origin : (in_array($i->origin, ['imported', 'foreign'], true) ? '1' : '0'),
                 'cst' => (string) ($i->cst ?: '102'),
                 'gtin' => in_array(strlen($gtin), [8, 12, 13, 14], true) ? $gtin : null,
+                'nbs' => FiscalCodes::digits((string) ($i->nbs ?? '')) ?: null,
             ];
             $forTax[] = ['product_id' => $i->product_id, 'description' => $i->description, 'quantity' => (float) $i->quantity,
                 'total' => round($value - ($share > 0 ? $share : 0), 2)];
