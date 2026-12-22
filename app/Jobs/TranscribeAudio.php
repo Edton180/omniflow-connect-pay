@@ -14,7 +14,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Throwable;
+use RuntimeException;
 
 /** Transcrição automática dos áudios recebidos (Configurações da empresa). */
 class TranscribeAudio implements ShouldQueue
@@ -23,7 +23,9 @@ class TranscribeAudio implements ShouldQueue
 
     public int $tries = 2;
 
-    public int $timeout = 150;
+    public int $timeout = 75;
+
+    public int $backoff = 60;
 
     public function __construct(public readonly string $messageId)
     {
@@ -38,7 +40,10 @@ class TranscribeAudio implements ShouldQueue
         }
         try {
             $transcriber->transcribe($message);
-        } catch (Throwable $e) {
+        } catch (RuntimeException $e) {
+            if ($e->getCode() === Transcriber::TEMPORARY && $this->attempts() < $this->tries) {
+                throw $e; // a fila tenta de novo depois do backoff
+            }
             Log::info('Áudio não transcrito', ['message_id' => $this->messageId, 'error' => $e->getMessage()]);
         }
     }

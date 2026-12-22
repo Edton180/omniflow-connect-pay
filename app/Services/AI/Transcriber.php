@@ -8,6 +8,7 @@ namespace App\Services\AI;
 
 use App\Data\Store;
 use App\Support\MediaStorage;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -27,6 +28,12 @@ class Transcriber
 
     /** Limite de arquivo das duas APIs. */
     public const MAX_BYTES = 25 * 1024 * 1024;
+
+    /** Segundos de espera pela API: menor que o retry_after da fila (90 s), para o job não rodar em dobro. */
+    public const TIMEOUT = 60;
+
+    /** Código das falhas que vale repetir (rede, limite de uso, erro do provedor). */
+    public const TEMPORARY = 503;
 
     public static function isAudio(array $message): bool
     {
@@ -56,11 +63,17 @@ class Transcriber
             throw new RuntimeException('Áudio grande demais para transcrever (limite de 25 MB).');
         }
         [$url, $model] = self::PROVIDERS[$provider];
-        $res = Http::timeout(120)->withToken($key)
-            ->attach('file', $disk->get($path), basename($path))
-            ->post($url, ['model' => $model]);
+        try {
+            $res = Http::timeout(self::TIMEOUT)->withToken($key)
+                ->attach('file', $disk->get($path), basename($path))
+                ->post($url, ['model' => $model]);
+        } catch (ConnectionException) {
+            throw new RuntimeException('A IA demorou para responder. Tente de novo.', self::TEMPORARY);
+        }
         if (! $res->successful()) {
-            throw new RuntimeException('A IA não conseguiu transcrever: '.mb_substr((string) ($res->json('error.message') ?? $res->status()), 0, 200));
+            // 429 e 5xx passam; 4xx (chave errada, arquivo inválido) não adianta repetir
+            $code = ($res->status() === 429 || $res->serverError()) ? self::TEMPORARY : 0;
+            throw new RuntimeException('A IA não conseguiu transcrever: '.mb_substr((string) ($res->json('error.message') ?? $res->status()), 0, 200), $code);
         }
         $text = trim((string) $res->json('text'));
         $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);

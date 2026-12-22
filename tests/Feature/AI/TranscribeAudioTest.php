@@ -46,7 +46,6 @@ class TranscribeAudioTest extends TestCase
         $this->agent = new Viewer;
         $this->agent->id = Schema::newId();
         $this->agent->tenantIds = [$this->tenant];
-        Http::fake(['api.openai.com/*' => Http::response(['text' => 'Quero o boleto de dezembro'])]);
     }
 
     private function audio(string $url): array
@@ -67,6 +66,7 @@ class TranscribeAudioTest extends TestCase
 
     public function test_transcreve_com_a_chave_da_empresa_e_guarda_o_texto(): void
     {
+        Http::fake(['api.openai.com/*' => Http::response(['text' => 'Quero o boleto de dezembro'])]);
         DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'provider' => 'openai', 'api_key_encrypted' => 'sk-empresa', 'is_active' => true]);
         $m = $this->audio($this->localAudio());
 
@@ -88,6 +88,7 @@ class TranscribeAudioTest extends TestCase
     public function test_nao_baixa_arquivo_de_outro_servidor(): void
     {
         DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'provider' => 'openai', 'api_key_encrypted' => 'sk-empresa', 'is_active' => true]);
+        Http::fake();
         $m = $this->audio('http://169.254.169.254/latest/meta-data');
         try {
             $this->act(['action' => 'transcribe', 'messageId' => $m['id']]);
@@ -106,5 +107,26 @@ class TranscribeAudioTest extends TestCase
         DB::table('tenants')->where('id', $this->tenant)->update(['auto_transcribe' => true]);
         $this->audio($this->localAudio());
         Queue::assertPushed(TranscribeAudio::class, 1);
+    }
+
+    public function test_falha_temporaria_volta_para_a_fila(): void
+    {
+        DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'provider' => 'openai', 'api_key_encrypted' => 'sk-empresa', 'is_active' => true]);
+        Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Rate limit']], 429)]);
+        $m = $this->audio($this->localAudio());
+
+        $job = new TranscribeAudio($m['id']);
+        $this->expectException(\RuntimeException::class);
+        app()->call([$job, 'handle']);
+    }
+
+    public function test_erro_definitivo_nao_repete(): void
+    {
+        DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'provider' => 'openai', 'api_key_encrypted' => 'sk-errada', 'is_active' => true]);
+        Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Invalid key']], 401)]);
+        $m = $this->audio($this->localAudio());
+
+        app()->call([new TranscribeAudio($m['id']), 'handle']);
+        $this->assertArrayNotHasKey('transcription', Store::system()->find('messages', $m['id'])['payload'] ?? []);
     }
 }
