@@ -120,7 +120,20 @@ Migração `2026_01_01_000095_sst_machines.php`. Tela: aba Máquinas da ficha da
 
 Migração `2026_01_01_000099_sst_pcmso.php`. Telas: Exames, abas PCMSO e ASO da ficha da empresa.
 
+## Etapa 3b (12.104.0): agenda de exames
+
+- **Agendamentos** (`sst_exam_schedules`): funcionário, tipo do ASO, `scheduled_at` (UTC), duração,
+  local, `scheduled|done|missed|canceled` e `remind`. Tela `/sst/agenda` em quadro; o botão Agendar
+  em Exames abre já com o funcionário.
+- `SstSchedule::sync` (depois de gravar): liga o funcionário a um contato pelo telefone (cria se
+  preciso), mantém um compromisso em `appointments` (cancelado/concluído conforme a situação) e uma
+  mensagem em `scheduled_messages` para a véspera pelo canal de WhatsApp ativo. Sem lembrete, grava
+  o motivo em `reminder_note`. Excluir o agendamento tira da Agenda e apaga o lembrete pendente.
+- `contact_id`, `appointment_id`, `reminder_id` e `reminder_note` só o servidor grava.
+
+Migração `2026_01_01_000100_sst_exam_schedules.php`.
+
 ## Próximas etapas
 
-Agenda de exames integrada à Agenda e lembretes no WhatsApp, documentos e
+Documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.

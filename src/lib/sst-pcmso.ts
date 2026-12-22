@@ -103,3 +103,16 @@ export function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: 
   </body></html>`);
   w.document.close();
 }
+
+export type ScheduleStatus = "scheduled" | "done" | "missed" | "canceled";
+export interface SstExamSchedule {
+  id: string; company_id: string; employee_id: string; kind: AsoKind; scheduled_at: string; duration_minutes: number;
+  place: string | null; notes: string | null; status: ScheduleStatus; remind: boolean; contact_id: string | null;
+  appointment_id: string | null; reminder_id: string | null; reminder_note: string | null;
+}
+export const SCHEDULE_STATUS: Record<ScheduleStatus, { label: string; tone: string }> = {
+  scheduled: { label: "Agendados", tone: "border-t-blue-500" },
+  done: { label: "Realizados", tone: "border-t-emerald-500" },
+  missed: { label: "Faltaram", tone: "border-t-amber-500" },
+  canceled: { label: "Cancelados", tone: "border-t-muted-foreground" },
+};

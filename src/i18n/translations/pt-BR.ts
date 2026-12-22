@@ -364,6 +364,7 @@ export const ptBR = {
     sstProfessionals: 'Profissionais',
     sstRiskMatrix: 'Matriz de risco',
     sstExams: 'Exames',
+    sstExamSchedules: 'Agenda de exames',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
     accountsReceivable: 'Financeiro',

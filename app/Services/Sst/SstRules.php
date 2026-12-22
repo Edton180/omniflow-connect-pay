@@ -69,6 +69,10 @@ class SstRules
             'status' => ['draft', 'issued'],
         ],
         'sst_employee_exams' => ['result' => ['normal', 'alterado']],
+        'sst_exam_schedules' => [
+            'kind' => ['admissional', 'periodico', 'retorno', 'mudanca', 'demissional', 'monitoracao'],
+            'status' => ['scheduled', 'done', 'missed', 'canceled'],
+        ],
         'sst_machine_findings' => [
             'topic' => self::NR12_TOPICS,
             'severity' => ['low', 'medium', 'high'],
@@ -263,7 +267,7 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_exam_schedules', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
             'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id'], ['sst_machines', 'sector_id']],
             'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id'], ['sst_exam_rules', 'role_id']],
@@ -274,7 +278,7 @@ class SstRules
             'sst_machines' => [['sst_machine_findings', 'machine_id']],
             'sst_actions' => [['sst_machine_findings', 'action_id']],
             'sst_exams' => [['sst_exam_rules', 'exam_id'], ['sst_employee_exams', 'exam_id']],
-            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id']],
+            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {

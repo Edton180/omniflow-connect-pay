@@ -62,6 +62,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope, section: "sst" },
   { titleKey: "navigation.sstRiskMatrix", href: "/sst/matriz", icon: Grid3x3, section: "sst" },
   { titleKey: "navigation.sstExams", href: "/sst/exames", icon: Stethoscope, section: "sst" },
+  { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
