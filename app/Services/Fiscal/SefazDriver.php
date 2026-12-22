@@ -75,7 +75,15 @@ final class SefazDriver extends FiscalDriver
 
         // Já foi assinada e enviada antes (resposta perdida): consulta antes de mandar de novo.
         if ($number->chave && $number->xml) {
-            $found = $this->byKey($tools, $c, $model, $number, $number->xml);
+            try {
+                $found = $this->byKey($tools, $c, $model, $number, $number->xml);
+            } catch (ConnectionException $e) {
+                // NF-e fica pendente; a NFC-e segue para o envio, que cai na contingência offline
+                if ($model !== 'nfce') {
+                    throw $e;
+                }
+                $found = null;
+            }
             if ($found) {
                 return $found;
             }
@@ -268,7 +276,12 @@ final class SefazDriver extends FiscalDriver
     /** Consulta a nota pela chave. Devolve null quando a SEFAZ não a conhece. */
     private function byKey(Tools $tools, object $c, string $model, object $number, ?string $signed, ?string $key = null): ?array
     {
-        $response = $tools->sefazConsultaChave($key ?? (string) $number->chave);
+        try {
+            $response = $tools->sefazConsultaChave($key ?? (string) $number->chave);
+        } catch (SoapException $e) {
+            // SEFAZ sem resposta também na consulta: a nota fica pendente e o reenvio tenta de novo
+            throw new ConnectionException('SEFAZ sem resposta: '.$e->getMessage());
+        }
         $stat = (string) $this->value($response, 'retConsSitNFe', 'cStat');
         $reason = (string) $this->value($response, 'retConsSitNFe', 'xMotivo');
         if (in_array($stat, ['101', '151', '155'], true)) {

@@ -160,11 +160,15 @@ class SefazDirectTest extends TestCase
         $f = app(FiscalService::class)->issue($sale['id'], '12345678909', 'nfe', $dest);
         $this->assertSame('pendente_comunicacao', $f['status']);
 
+        // SEFAZ ainda fora do ar também na consulta: o reenvio automático não quebra, a nota segue pendente
+        $this->sefaz->mode = 'down';
+        $this->assertSame(1, app(FiscalService::class)->retryPending()['pendentes']);
+
         $this->sefaz->mode = 'ok';
         $f = app(FiscalService::class)->issue($sale['id'], '12345678909', 'nfe', $dest);
         $this->assertSame('autorizado', $f['status'], $f['mensagem'] ?? '');
         $this->assertSame(1, $this->sefaz->count('enviNFe'));
-        $this->assertSame(1, $this->sefaz->count('consSitNFe'));
+        $this->assertSame(2, $this->sefaz->count('consSitNFe'));
     }
 
     public function test_cancelamento_carta_de_correcao_e_inutilizacao_direto_na_sefaz(): void
@@ -248,6 +252,9 @@ class FakeSefaz extends SoapFake
                 ."<nProt>135260000000001</nProt><digVal>{$d[1]}</digVal><cStat>{$stat[0]}</cStat><xMotivo>{$stat[1]}</xMotivo></infProt></protNFe></retEnviNFe>";
         }
         if (str_contains($request, '<consSitNFe')) {
+            if ($this->mode === 'down') {
+                throw SoapException::soapFault('Timeout', 0);
+            }
             preg_match('#<chNFe>(\d{44})</chNFe>#', $request, $c);
             if (isset($this->authorized[$c[1]])) {
                 return "<retConsSitNFe $ns versao=\"4.00\"><tpAmb>2</tpAmb><verAplic>T</verAplic><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><cUF>35</cUF><chNFe>{$c[1]}</chNFe>"
