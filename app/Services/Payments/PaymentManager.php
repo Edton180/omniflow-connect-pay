@@ -17,8 +17,8 @@ use App\Services\Payments\Drivers\MercadoPagoDriver;
 use App\Services\Payments\Drivers\OpenPixDriver;
 use App\Services\Payments\Drivers\PagarmeDriver;
 use App\Services\Payments\Drivers\PagBankDriver;
-use App\Services\Payments\Drivers\PayPalDriver;
 use App\Services\Payments\Drivers\PaymentDriver;
+use App\Services\Payments\Drivers\PayPalDriver;
 use App\Services\Payments\Drivers\StripeDriver;
 use App\Services\Payments\Drivers\SumUpDriver;
 use Illuminate\Support\Carbon;
@@ -173,7 +173,7 @@ class PaymentManager
      *
      * @return array{gateway:string, method:string, external_id:string, checkout_url:?string, qr_code:?string, qr_code_image:?string, boleto_url:?string, boleto_line:?string, expires_at:?string}
      */
-    public function checkout(array $invoice, string $gateway, ?string $method = null): array
+    public function checkout(array $invoice, string $gateway, ?string $method = null, ?string $pixAuthorization = null): array
     {
         if (in_array($invoice['status'] ?? '', ['paid', 'cancelled'], true)) {
             throw new PaymentException($invoice['status'] === 'paid' ? 'Esta fatura já está paga.' : 'Esta fatura foi cancelada.');
@@ -191,7 +191,7 @@ class PaymentManager
         $recent = DB::table('checkout_sessions')->where('invoice_id', $invoice['id'])->where('gateway', $gateway)
             ->where('status', 'pending')->where('created_at', '>=', now()->utc()->subHours(12)->format('Y-m-d H:i:s.u'))
             ->orderByDesc('created_at')->first();
-        if ($recent && $gateway !== 'manual') {
+        if ($recent && $gateway !== 'manual' && $pixAuthorization === null) {
             $meta = GatewayConfig::decode($recent->metadata);
             $notExpired = empty($recent->expires_at) || strtotime($recent->expires_at.' UTC') > time() + 300;
             if (($meta['method'] ?? null) === $method && $notExpired && (float) ($meta['amount'] ?? 0) === (float) $invoice['amount']) {
@@ -204,7 +204,7 @@ class PaymentManager
             'percent' => $account['partner_percent'],
             'amount' => round((float) $invoice['amount'] * $account['partner_percent'] / 100, 2),
         ] : null;
-        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway, $owner, $split));
+        $charge = $driver->charge($config, $this->context($invoice, $method, $gateway, $owner, $split, $pixAuthorization));
         $meta = [
             'method' => $method,
             'amount' => (float) $invoice['amount'],
@@ -249,7 +249,7 @@ class PaymentManager
     }
 
     /** Monta os dados do pagador a partir da empresa e do seu administrador. */
-    public function context(array $invoice, string $method, string $gateway, ?string $owner = null, ?array $split = null): PaymentContext
+    public function context(array $invoice, string $method, string $gateway, ?string $owner = null, ?array $split = null, ?string $pixAuthorization = null): PaymentContext
     {
         $tenant = DB::table('tenants')->where('id', $invoice['tenant_id'])->first();
         if (! $tenant) {
@@ -283,6 +283,7 @@ class PaymentManager
             dueDate: $due->format('Y-m-d'),
             address: array_filter(['street' => $tenant->address, 'city' => $tenant->city, 'state' => $tenant->state, 'zip' => preg_replace('/\D+/', '', (string) $tenant->zip_code)]),
             split: $split,
+            pixAuthorization: $pixAuthorization,
         );
     }
 

@@ -33,6 +33,8 @@ final class PaymentContext
          * @var array{account: string, percent: float, amount: float}|null
          */
         public readonly ?array $split = null,
+        /** Pix Automático: cobrança da renovação dentro da autorização que a empresa deu no banco */
+        public readonly ?string $pixAuthorization = null,
     ) {}
 
     public function cents(): int

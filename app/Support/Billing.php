@@ -7,7 +7,9 @@
 namespace App\Support;
 
 use App\Data\Store;
+use App\Data\Viewer;
 use App\Services\Payments\PartnerWallet;
+use App\Services\Payments\PixAutomatic;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -47,7 +49,7 @@ class Billing
     }
 
     /** Todas as empresas do usuário estão bloqueadas? (Super Admin nunca é bloqueado.) */
-    public static function viewerBlocked(\App\Data\Viewer $viewer): ?string
+    public static function viewerBlocked(Viewer $viewer): ?string
     {
         if ($viewer->isSuperAdmin || $viewer->isGuest() || ! $viewer->tenantIds) {
             return null;
@@ -155,6 +157,7 @@ class Billing
         }
 
         $out['wallet_suspended'] = PartnerWallet::enforce();
+        $out['pix_automatic'] = app(PixAutomatic::class)->schedule();
 
         return $out;
     }
