@@ -11,6 +11,7 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Functions\AiAgentsFunction;
 use App\Functions\FunctionException;
+use App\Services\AI\AiAgents;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,7 +118,7 @@ class AiAgentTeamTest extends TestCase
         $this->assertSame($vendas['id'], DB::table('ticket_ai_sessions')->where('ticket_id', $ticket->id)->value('agent_id'));
         $this->assertNotSame('closed', $ticket->status);
 
-        $system = Http::recorded(fn (Request $r) => str_contains($r->url(), 'api.openai.com'))[1][0]['messages'][0]['content'];
+        $system = Http::recorded(fn (Request $r) => str_contains($r->url(), 'api.openai.com'))->values()[1][0]['messages'][0]['content'];
         $this->assertStringContainsString('formal e cordial', $system);
         $this->assertStringContainsString('Quando pedir orçamento', $system);
         $this->assertStringNotContainsString('"type":"close"', $system);
@@ -191,5 +192,93 @@ class AiAgentTeamTest extends TestCase
             'messages' => [['role' => 'cliente', 'text' => 'Sou cliente antigo']]]);
         $this->assertSame([['type' => 'tag', 'add' => ['vip']]], $res['actions']);
         $this->assertSame(0, DB::table('ai_agent_logs')->count());
+    }
+
+    public function test_chamar_api_e_responder_com_o_resultado(): void
+    {
+        $this->save(['name' => 'Pedidos', 'channel_ids' => [$this->channel['id']], 'skills' => [['type' => 'api', 'apis' => [
+            ['name' => 'Pedido', 'description' => 'Situação do pedido pelo número', 'method' => 'GET', 'url' => 'https://erp.exemplo.com/pedido', 'header_name' => 'X-Token', 'header_value' => 'segredo'],
+        ]]]]);
+        $seq = Http::sequence()
+            ->push(['choices' => [['message' => ['content' => '{"reply": "Vou ver.", "handoff": false, "actions": [{"type":"api","name":"pedido","params":{"numero":"123"}}]}']]]])
+            ->push(['choices' => [['message' => ['content' => '{"reply": "Seu pedido 123 saiu para entrega!", "handoff": false}']]]]);
+        Http::fake(['api.openai.com/*' => $seq, 'erp.exemplo.com/*' => Http::response(['status' => 'saiu para entrega']), '*' => Http::response(['messages' => [['id' => 'wamid.OUT']]])]);
+
+        $this->inbound('wamid.1', 'Cadê meu pedido 123?');
+        $this->assertSame(['Seu pedido 123 saiu para entrega!'], $this->botMessages());
+        Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'https://erp.exemplo.com/pedido?numero=123') && $r->hasHeader('X-Token', 'segredo'));
+        $second = Http::recorded(fn (Request $r) => str_contains($r->url(), 'api.openai.com'))->values()[1][0]['messages'][0]['content'];
+        $this->assertStringContainsString('saiu para entrega', $second);
+        $this->assertTrue(DB::table('ai_agent_logs')->where('summary', 'Consultou a API pedido')->exists());
+
+        // quem não é administrador não vê a chave
+        $agentView = new Viewer(Schema::newId());
+        $agentView->tenantIds = [$this->tenant];
+        $req = HttpRequest::create('/', 'POST', ['action' => 'list', 'tenant_id' => $this->tenant]);
+        $route = (new Route('POST', '/api/functions/{name}', []))->bind($req);
+        $route->setParameter('name', 'ai-agents');
+        $req->setRouteResolver(fn () => $route);
+        $list = app(AiAgentsFunction::class)->handle($req, $agentView);
+        $this->assertArrayNotHasKey('header_value', $list['agents'][0]['skills'][0]['apis'][0]);
+    }
+
+    public function test_servidor_mcp_e_iniciar_fluxo(): void
+    {
+        $flow = Schema::newId();
+        DB::table('flows')->insert(['id' => $flow, 'tenant_id' => $this->tenant, 'name' => 'Segunda via', 'is_active' => false, 'trigger_type' => 'keyword', 'trigger_value' => 'zzz',
+            'channel_ids' => '[]', 'nodes' => json_encode([['id' => 's', 'type' => 'start', 'data' => []], ['id' => 'm', 'type' => 'message', 'data' => ['text' => 'Mensagem do fluxo']]]),
+            'edges' => json_encode([['source' => 's', 'target' => 'm']]), 'execution_count' => 0, 'priority' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->save(['name' => 'Agenda', 'channel_ids' => [$this->channel['id']], 'skills' => [
+            ['type' => 'mcp', 'url' => 'https://mcp.exemplo.com/mcp', 'token' => 'tk'], ['type' => 'flow', 'flow_ids' => [$flow]],
+        ]]);
+        $seq = Http::sequence()
+            ->push(['choices' => [['message' => ['content' => '{"reply": "", "handoff": false, "actions": [{"type":"mcp","tool":"horarios","arguments":{"dia":"sexta"}}]}']]]])
+            ->push(['choices' => [['message' => ['content' => '{"reply": "Sexta tem 14h e 16h.", "handoff": false}']]]])
+            ->push(['choices' => [['message' => ['content' => '{"reply": "Já te mando.", "handoff": false, "actions": [{"type":"flow","flow_id":"'.$flow.'"}]}']]]]);
+        Http::fake(function (Request $r) use ($seq) {
+            if (str_contains($r->url(), 'api.openai.com')) {
+                return $seq($r);
+            }
+            if (str_contains($r->url(), 'mcp.exemplo.com')) {
+                return match ($r['method']) {
+                    'initialize' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18']], 200, ['Mcp-Session-Id' => 'S1']),
+                    'tools/list' => Http::response("event: message\ndata: ".json_encode(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [['name' => 'horarios', 'description' => 'Horários livres', 'inputSchema' => ['properties' => ['dia' => ['type' => 'string']]]]]]])."\n\n", 200, ['Content-Type' => 'text/event-stream']),
+                    'tools/call' => Http::response(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['content' => [['type' => 'text', 'text' => 'livres: 14h, 16h']]]]),
+                    default => Http::response('', 202),
+                };
+            }
+
+            return Http::response(['messages' => [['id' => 'wamid.OUT']]]);
+        });
+
+        $this->inbound('wamid.1', 'Tem horário sexta?');
+        $this->assertSame(['Sexta tem 14h e 16h.'], $this->botMessages());
+        Http::assertSent(fn (Request $r) => ($r['method'] ?? '') === 'tools/call' && data_get($r->data(), 'params.name') === 'horarios' && $r->hasHeader('Mcp-Session-Id', 'S1') && $r->hasHeader('Authorization', 'Bearer tk'));
+        $this->assertStringContainsString('horarios', Http::recorded(fn (Request $r) => str_contains($r->url(), 'api.openai.com'))->values()[0][0]['messages'][0]['content']);
+
+        $this->inbound('wamid.2', 'Quero a segunda via');
+        $this->assertContains('Mensagem do fluxo', $this->botMessages());
+        $this->assertNotContains('Já te mando.', $this->botMessages());
+        $this->assertFalse((bool) DB::table('ticket_ai_sessions')->value('is_ai_active'));
+    }
+
+    public function test_follow_up_retoma_e_conclui(): void
+    {
+        $this->save(['name' => 'Vendas', 'channel_ids' => [$this->channel['id']],
+            'follow_up' => ['enabled' => true, 'minutes' => 10, 'attempts' => 1, 'final_message' => 'Vou encerrar por aqui. Qualquer coisa, é só chamar!', 'close' => true]]);
+        $this->ai('{"reply": "Qual sabor você quer?", "handoff": false}', '{"reply": "Oi Bruno, ainda quer a pizza?", "handoff": false}');
+        $this->inbound('wamid.1', 'Quero uma pizza');
+        $this->assertNotNull(DB::table('ticket_ai_sessions')->value('follow_up_at'));
+
+        $agents = app(AiAgents::class);
+        $this->assertSame(0, $agents->runFollowUps());
+        $this->travel(11)->minutes();
+        $this->assertSame(1, $agents->runFollowUps());
+        $this->assertContains('Oi Bruno, ainda quer a pizza?', $this->botMessages());
+        $this->travel(11)->minutes();
+        $this->assertSame(1, $agents->runFollowUps());
+        $this->assertContains('Vou encerrar por aqui. Qualquer coisa, é só chamar!', $this->botMessages());
+        $this->assertSame('closed', DB::table('tickets')->value('status'));
+        $this->assertSame(0, $agents->runFollowUps());
     }
 }
