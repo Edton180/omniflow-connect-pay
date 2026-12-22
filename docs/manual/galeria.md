@@ -120,8 +120,8 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![central de ajuda](../screenshots/empresa/central-de-ajuda.png)<br>central de ajuda | ![configuracoes da empresa](../screenshots/empresa/configuracoes-da-empresa.png)<br>configuracoes da empresa |
 | ![danfce sefaz direto](../screenshots/empresa/danfce-sefaz-direto.png)<br>danfce sefaz direto | ![danfe sefaz direto](../screenshots/empresa/danfe-sefaz-direto.png)<br>danfe sefaz direto |
 | ![faturas da empresa](../screenshots/empresa/faturas-da-empresa.png)<br>faturas da empresa | ![login da empresa](../screenshots/empresa/login-da-empresa.png)<br>login da empresa |
-| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sefaz direto](../screenshots/empresa/sefaz-direto.png)<br>sefaz direto |
-| ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |  |
+| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![nfse nacional](../screenshots/empresa/nfse-nacional.png)<br>nfse nacional |
+| ![sefaz direto](../screenshots/empresa/sefaz-direto.png)<br>sefaz direto | ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |
 
 ## Páginas públicas
 

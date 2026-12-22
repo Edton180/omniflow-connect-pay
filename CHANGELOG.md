@@ -8,6 +8,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Tabelas de preço (PDV):** em Configurações do caixa › Tabelas de preço, o administrador cria tabelas (ex.: Revenda, Atacado) com ajuste em % sobre o preço do produto, preço próprio por produto e os clientes da tabela (um cliente por tabela). Ao escolher o cliente na venda, os produtos entram pelo preço da tabela e aparece a etiqueta "Tabela: nome"; se a promoção do produto for mais barata, vale a promoção. O servidor aceita o preço da tabela sem a permissão de alterar preço. Doc: `docs/pdv/tabelas-de-preco.md`.
 - **Comissão por produto:** campo "Comissão do vendedor neste produto (%)" no cadastro do produto (aba Financeiro). No Relatório de vendas, a comissão soma a % do produto nos produtos que têm comissão própria e a % do vendedor no resto, considerando desconto e devoluções.
 
+## [12.85.0] - 2026-12-22
+
+### Adicionado
+- **NFS-e pelo emissor nacional, sem provedor:** no "SEFAZ direto", a nota de serviço vai à Sefin Nacional com o certificado A1 da própria empresa. O sistema monta a DPS (leiaute 1.01), assina, valida no schema oficial e envia; guarda o XML da NFS-e e o DANFSe oficial. Cancelamento por evento assinado. Resposta perdida vira consulta da DPS antes de reenviar, para a nota não sair duas vezes. A competência é o dia do serviço.
+- **Configurações › Fiscal:** inscrição municipal, código de tributação nacional, código municipal, série e próximo número da DPS e alíquota do ISS (fora do Simples).
+
+### Corrigido
+- Serviço na NFS-e não pede mais NCM no cadastro do produto (vale também para a Webmania).
+
 ## [12.84.0] - 2026-12-22
 
 ### Adicionado

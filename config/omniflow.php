@@ -52,5 +52,7 @@ return [
             'email' => env('OMNIFLOW_FISCAL_RESP_EMAIL'),
             'fone' => env('OMNIFLOW_FISCAL_RESP_FONE'),
         ],
+        // Versão do leiaute da DPS enviada à Sefin Nacional (a produção restrita pode pedir uma mais nova).
+        'nfse_versao' => env('OMNIFLOW_NFSE_VERSAO', '1.01'),
     ],
 ];

@@ -44,6 +44,7 @@ export function FiscalConfigTab() {
     regime_tributario: "", codigo_municipio_ibge: "", cclass_trib_padrao: "",
     aliquota_cbs: "", aliquota_ibs_uf: "", aliquota_ibs_mun: "",
     serie_nfe: "1", numero_nfe: "1", aliquota_icms: "",
+    inscricao_municipal: "", nfse_ctribnac: "", nfse_ctribmun: "", nfse_aliquota_iss: "", serie_nfse: "1", numero_nfse: "1",
   });
   const { data: rtcStatus } = useRtcStatus();
   const num = (v: unknown) => (v === null || v === undefined || v === "" ? "" : String(v));
@@ -77,6 +78,9 @@ export function FiscalConfigTab() {
         aliquota_ibs_mun: num((config as any).aliquota_ibs_mun),
         serie_nfe: (config as any).serie_nfe?.toString() || "1", numero_nfe: (config as any).numero_nfe?.toString() || "1",
         aliquota_icms: num((config as any).aliquota_icms),
+        inscricao_municipal: (config as any).inscricao_municipal || "", nfse_ctribnac: (config as any).nfse_ctribnac || "",
+        nfse_ctribmun: (config as any).nfse_ctribmun || "", nfse_aliquota_iss: num((config as any).nfse_aliquota_iss),
+        serie_nfse: (config as any).serie_nfse?.toString() || "1", numero_nfse: (config as any).numero_nfse?.toString() || "1",
       });
     }
   }, [config]);
@@ -103,6 +107,9 @@ export function FiscalConfigTab() {
         cclass_trib_padrao: form.cclass_trib_padrao || null,
         aliquota_cbs: dec(form.aliquota_cbs), aliquota_ibs_uf: dec(form.aliquota_ibs_uf), aliquota_ibs_mun: dec(form.aliquota_ibs_mun),
         serie_nfe: parseInt(form.serie_nfe) || 1, numero_nfe: parseInt(form.numero_nfe) || 1, aliquota_icms: dec(form.aliquota_icms),
+        inscricao_municipal: form.inscricao_municipal.trim() || null,
+        nfse_ctribnac: form.nfse_ctribnac.replace(/\D/g, "") || null, nfse_ctribmun: form.nfse_ctribmun.replace(/\D/g, "") || null,
+        nfse_aliquota_iss: dec(form.nfse_aliquota_iss), serie_nfse: parseInt(form.serie_nfse) || 1, numero_nfse: parseInt(form.numero_nfse) || 1,
       };
       if (config) {
         const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
@@ -188,7 +195,7 @@ export function FiscalConfigTab() {
                 e o DANFE sai com a logo da nota (Configurações › Sua marca). Use "Homologação" para testar, sem valor fiscal.</>
               : <>Com Focus NFe ou Webmania a conta é criada no provedor, e o certificado digital A1 (e o CSC da NFC-e) ficam no painel
                 dele; aqui vão só as credenciais da API. Use "Homologação" para testar, sem valor fiscal.</>}
-            {" "}Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.
+            {" "}Cada produto precisa de NCM (o serviço da NFS-e, não); CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.
           </AlertDescription></Alert>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -199,7 +206,7 @@ export function FiscalConfigTab() {
                   <SelectItem value="none">{t("fiscal.nfeProviders.none")}</SelectItem>
                   <SelectItem value="focus_nfe">Focus NFe (NFC-e e NF-e)</SelectItem>
                   <SelectItem value="webmania">Webmania (NFC-e, NF-e e NFS-e, com contingência offline)</SelectItem>
-                  <SelectItem value="sefaz_direto">SEFAZ direto, sem provedor (NFC-e e NF-e, com contingência offline)</SelectItem>
+                  <SelectItem value="sefaz_direto">SEFAZ direto, sem provedor (NFC-e, NF-e e NFS-e nacional)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -223,6 +230,32 @@ export function FiscalConfigTab() {
               <p className="col-span-3 text-xs text-muted-foreground">
                 Simples Nacional e MEI: ICMS pelo CSOSN do produto (102, 103, 300, 400 ou 500), sem destaque de PIS e COFINS.
                 Lucro Presumido e Real: ICMS pelo CST do produto (00, 40, 41, 50 ou 60) e PIS/COFINS pela alíquota do regime. Confirme com o contador.
+              </p>
+              <div className="col-span-3 border-t pt-4">
+                <p className="text-sm font-medium">NFS-e (nota de serviço) pelo emissor nacional</p>
+                <p className="text-xs text-muted-foreground">
+                  Vai direto à Sefin Nacional com o mesmo certificado A1. O município da empresa precisa ter aderido ao emissor nacional
+                  e a empresa precisa estar habilitada nele (para testar, também na produção restrita).
+                </p>
+              </div>
+              <div className="space-y-2"><Label>Inscrição municipal</Label><Input value={form.inscricao_municipal} onChange={(e) => setForm({ ...form, inscricao_municipal: e.target.value })} placeholder="Se o município exigir" /></div>
+              <div className="space-y-2">
+                <Label>Código de tributação nacional</Label>
+                <Input value={form.nfse_ctribnac} maxLength={8} inputMode="numeric" onChange={(e) => setForm({ ...form, nfse_ctribnac: e.target.value })} placeholder="6 números, ex.: 060101" />
+              </div>
+              <div className="space-y-2">
+                <Label>Código municipal (opcional)</Label>
+                <Input value={form.nfse_ctribmun} maxLength={3} inputMode="numeric" onChange={(e) => setForm({ ...form, nfse_ctribmun: e.target.value })} placeholder="3 números" />
+              </div>
+              <div className="space-y-2"><Label>Série da DPS</Label><Input type="number" min={1} value={form.serie_nfse} onChange={(e) => setForm({ ...form, serie_nfse: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Próximo número da DPS</Label><Input type="number" min={1} value={form.numero_nfse} onChange={(e) => setForm({ ...form, numero_nfse: e.target.value })} /></div>
+              <div className="space-y-2">
+                <Label>Alíquota do ISS (%)</Label>
+                <Input value={form.nfse_aliquota_iss} inputMode="decimal" onChange={(e) => setForm({ ...form, nfse_aliquota_iss: e.target.value })} placeholder="Fora do Simples; vazio = do município" />
+              </div>
+              <p className="col-span-3 text-xs text-muted-foreground">
+                O código de tributação nacional é o item da lista de serviços (LC 116) com subitem e desdobro. O NBS de cada serviço vem do
+                cadastro do produto. Itens de serviço não precisam de NCM.
               </p>
             </div>
           )}

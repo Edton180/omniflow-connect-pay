@@ -183,6 +183,12 @@ async function system(browser) {
             await page.evaluate(() => window.scrollBy(0, -360));
             await shot(page, 'empresa/sefaz-direto.png');
         } else skipped.push('empresa/sefaz-direto.png (empresa sem o provedor SEFAZ direto)');
+        const nfse = page.getByText('NFS-e (nota de serviço) pelo emissor nacional', { exact: true });
+        if (await nfse.count()) {
+            await nfse.first().scrollIntoViewIfNeeded();
+            await page.evaluate(() => window.scrollBy(0, -260));
+            await shot(page, 'empresa/nfse-nacional.png');
+        } else skipped.push('empresa/nfse-nacional.png (empresa sem o provedor SEFAZ direto)');
     }
     await open(page, '/sales-funnel', '08-funil-de-vendas.png');
     await open(page, '/profile', '09-perfil.png');
