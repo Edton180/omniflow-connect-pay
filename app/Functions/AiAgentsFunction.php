@@ -92,7 +92,7 @@ class AiAgentsFunction extends ServerFunction
         $agent = array_merge(['name' => 'Assistente', 'instructions' => null, 'model' => null, 'use_knowledge' => true, 'temperature' => 0.4,
             'handoff_keywords' => AiAgents::DEFAULT_KEYWORDS, 'tenant_id' => $tenant, 'role' => 'agent', 'team_ids' => [], 'skills' => []], $agent ?? [],
             array_intersect_key($data, array_flip(['name', 'instructions', 'model', 'use_knowledge', 'temperature', 'handoff_keywords', 'description',
-                'role', 'team_ids', 'skills', 'tone', 'reply_length', 'split_messages', 'silent', 'follow_up'])));
+                'role', 'team_ids', 'skills', 'tone', 'reply_length', 'split_messages', 'silent', 'follow_up', 'knowledge_categories'])));
         $history = [];
         foreach (array_slice((array) $request->input('messages', []), -20) as $m) {
             $text = trim((string) ($m['text'] ?? ''));
