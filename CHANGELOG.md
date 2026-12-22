@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.71.1] - 2026-12-22
+
+### Documentação
+- **Capturas de todas as telas refeitas** com o menu novo (Minha empresa, Configurações do sistema, Revenda) e a galeria do manual.
+- **Manual:** Revenda no super admin e o grupo Minha empresa explicados.
+- **Proposta comercial:** o slide de revenda fala dos revendedores (clientes, planos, divisão automática e carteira) e mostra a tela Revenda; PDF regerado.
+- **Banco de demonstração:** a Loja do Centro é empresa parceira e a Pet Feliz é cliente dela, para as capturas e os tutoriais mostrarem a revenda.
+
 ## [12.71.0] - 2026-12-22
 
 ### Adicionado
