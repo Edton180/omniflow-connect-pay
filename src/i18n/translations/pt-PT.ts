@@ -240,6 +240,7 @@ export const ptPT = {
     sstCompanies: 'Empresas atendidas',
     sstEmployees: 'Funcionários',
     sstProfessionals: 'Profissionais',
+    sstRiskMatrix: 'Matriz de risco',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
     accountsReceivable: 'Contas a Receber',
