@@ -142,6 +142,71 @@ class DemoSeeder extends Seeder
 
         $this->wabaDemo($tenant, $contacts, $queues['Vendas']);
         $this->pdvDemo($tenant, $admin, $agents, $contacts, $products);
+        $this->sstDemo($tenant);
+    }
+
+    /**
+     * Segurança do Trabalho de demonstração: o módulo é opcional, então a empresa de demonstração
+     * ganha a liberação e alguns cadastros (profissionais, empresas atendidas, estrutura e funcionários).
+     */
+    private function sstDemo(string $tenant): void
+    {
+        $this->row('tenant_feature_overrides', ['tenant_id' => $tenant, 'feature_key' => 'sst', 'enabled' => true]);
+        $doctor = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dra. Helena Prado', 'kind' => 'medico', 'cpf' => $this->cpf('529982247'), 'council' => 'CRM', 'council_number' => '123456', 'council_state' => 'SP', 'email' => 'helena.prado@exemplo.com.br', 'is_active' => true]);
+        $engineer = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Eng. Roberto Lins', 'kind' => 'engenheiro', 'cpf' => $this->cpf('111444777'), 'council' => 'CREA', 'council_number' => '5060708090', 'council_state' => 'SP', 'is_active' => true]);
+        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Téc. Sandra Melo', 'kind' => 'tecnico', 'council' => 'MTE', 'council_number' => 'SP/04512', 'council_state' => 'SP', 'is_active' => true]);
+
+        $companies = [
+            ['Metalúrgica Horizonte Ltda', 'Metalúrgica Horizonte', '112223330001', '2599399', 3, 'Guarulhos', ['Usinagem' => ['Torneiro mecânico', '722310'], 'Solda' => ['Soldador', '724315'], 'Administrativo' => ['Assistente administrativo', '411010']]],
+            ['Construtora Vale Verde S.A.', 'Vale Verde', '445556660001', '4120400', 3, 'São Paulo', ['Obra' => ['Pedreiro', '715210'], 'Almoxarifado' => ['Almoxarife', '414105']]],
+            ['Padaria Pão Dourado Ltda', 'Pão Dourado', '778889990001', '1091102', 2, 'São Paulo', ['Produção' => ['Padeiro', '848305'], 'Atendimento' => ['Atendente de balcão', '521140']]],
+        ];
+        $names = ['Adriano Costa', 'Beatriz Fonseca', 'Carlos Eduardo Reis', 'Daniela Barros', 'Elias Moura', 'Fernanda Lopes', 'Gustavo Prates', 'Helena Antunes', 'Igor Sampaio', 'Juliana Freitas', 'Kleber Nogueira', 'Luana Batista', 'Márcio Teles', 'Natália Cunha'];
+        $n = 0;
+        foreach ($companies as $ci => [$name, $trade, $cnpj, $cnae, $grade, $city, $structure]) {
+            $company = $this->row('sst_companies', ['tenant_id' => $tenant, 'name' => $name, 'trade_name' => $trade, 'doc_type' => 'cnpj', 'document' => $this->cnpj($cnpj), 'cnae' => $cnae, 'risk_grade' => $grade, 'city' => $city, 'state' => 'SP', 'contact_name' => 'RH '.$trade, 'phone' => '551130'.str_pad((string) (400000 + $ci * 1111), 6, '0'), 'pcmso_doctor_id' => $ci < 2 ? $doctor : null, 'environment_responsible_id' => $ci < 2 ? $engineer : null, 'is_active' => true]);
+            $unit = $this->row('sst_units', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => 'Matriz', 'city' => $city, 'state' => 'SP', 'is_active' => true]);
+            $ghe = $this->row('sst_ghes', ['tenant_id' => $tenant, 'company_id' => $company, 'code' => 'GHE 01', 'name' => 'Operacional', 'is_active' => true]);
+            foreach ($structure as $sector => [$role, $cbo]) {
+                $sectorId = $this->row('sst_sectors', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'name' => $sector, 'is_active' => true]);
+                $roleId = $this->row('sst_roles', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => $role, 'cbo' => $ci === 2 && $sector === 'Atendimento' ? null : $cbo, 'is_active' => true]);
+                for ($k = 0; $k < 2 && $n < count($names); $k++, $n++) {
+                    $this->row('sst_employees', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $roleId, 'ghe_id' => $sector === 'Administrativo' || $sector === 'Atendimento' ? null : $ghe, 'name' => $names[$n], 'cpf' => $this->cpf((string) (200000000 + $n * 7654321)), 'birth_date' => $this->now->copy()->subYears(24 + $n * 2)->subDays($n * 40)->toDateString(), 'gender' => $n % 2 ? 'F' : 'M', 'registration' => (string) (1000 + $n), 'admission_date' => $this->now->copy()->subMonths(3 + $n * 5)->toDateString(), 'phone' => '55119'.(76540000 + $n * 311), 'status' => $n === 4 ? 'away' : 'active']);
+                }
+            }
+        }
+    }
+
+    /** CPF de demonstração válido a partir de 9 dígitos. */
+    private function cpf(string $base): string
+    {
+        $d = substr(str_pad($base, 9, '0', STR_PAD_LEFT), 0, 9);
+        foreach ([10, 11] as $w) {
+            $sum = 0;
+            for ($i = 0; $i < $w - 1; $i++) {
+                $sum += (int) $d[$i] * ($w - $i);
+            }
+            $r = ($sum * 10) % 11;
+            $d .= $r === 10 ? '0' : (string) $r;
+        }
+
+        return $d;
+    }
+
+    /** CNPJ de demonstração válido a partir de 12 dígitos. */
+    private function cnpj(string $base): string
+    {
+        $d = $base;
+        foreach ([[5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]] as $weights) {
+            $sum = 0;
+            foreach ($weights as $i => $w) {
+                $sum += (int) $d[$i] * $w;
+            }
+            $r = $sum % 11;
+            $d .= $r < 2 ? '0' : (string) (11 - $r);
+        }
+
+        return $d;
     }
 
     /**
