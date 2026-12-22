@@ -7,7 +7,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Adicionado
 - **Financeiro, caixa e bancos:** nova aba com as contas da empresa (gaveta, banco e outras), com saldo inicial e saldo atual. O extrato por período mostra o saldo antes do período e o saldo a cada linha. Também traz lançamentos de entrada e saída com categoria e transferências entre contas. Conta com lançamentos é desativada, e não apagada.
 - **Pagar uma conta** pergunta de qual conta saiu o dinheiro, já com a conta padrão escolhida. Desfazer o pagamento tira o lançamento do extrato.
-- **Fechamento do caixa do PDV:** o dinheiro das vendas entra na conta da gaveta, e Pix, cartões, transferência e boleto entram na conta do banco escolhida. Crediário, carnê e crédito da loja ficam de fora. Reabrir o caixa desfaz o lançamento, e fechar de novo não duplica.
+- **Fechamento do caixa do PDV:** o dinheiro das vendas entra na conta da gaveta, e Pix, cartões e transferência entram na conta do banco escolhida. Boleto, crediário, carnê e crédito da loja ficam de fora (viram contas a receber). Devoluções em dinheiro e estornos no cartão saem como lançamentos próprios. Reabrir o caixa desfaz o lançamento, e fechar de novo não duplica.
 
 ## [12.101.0] - 2026-12-22
 

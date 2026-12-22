@@ -82,7 +82,7 @@ class FinanceService
     public function deleteCategory(string $tenantId, string $id): string
     {
         $q = fn ($table) => DB::table($table)->where('tenant_id', $tenantId)->where('category_id', $id)->exists();
-        if ($q('accounts_payable') || $q('accounts_receivable') || $q('finance_recurring')) {
+        if ($q('accounts_payable') || $q('accounts_receivable') || $q('finance_recurring') || $q('finance_transactions')) {
             DB::table('finance_categories')->where('tenant_id', $tenantId)->where('id', $id)->update(['is_active' => false, 'updated_at' => $this->now()]);
 
             return 'disabled';

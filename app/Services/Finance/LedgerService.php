@@ -18,8 +18,8 @@ use InvalidArgumentException;
  */
 class LedgerService
 {
-    /** Formas do PDV que caem na conta do banco no fechamento; dinheiro vai para a conta da gaveta. Crediário, carnê e crédito da loja não são dinheiro recebido. */
-    public const PDV_BANK_METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'credit_installments', 'debit_card', 'transfer', 'boleto'];
+    /** Formas do PDV que caem na conta do banco no fechamento; dinheiro vai para a conta da gaveta. Crediário, carnê, boleto e crédito da loja viram contas a receber, não dinheiro recebido. */
+    public const PDV_BANK_METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'credit_installments', 'debit_card', 'transfer'];
 
     public function accounts(string $tenantId): array
     {
@@ -87,6 +87,8 @@ class LedgerService
         $to = $this->isDate($to) ? $to : '9999-12-31';
         $net = "sum(case when direction = 'in' then amount else -amount end)";
         $before = (float) $acc->opening_balance + (float) DB::table('finance_transactions')->where('account_id', $accountId)->where('date', '<', $from)->value(DB::raw($net));
+        // O saldo final soma o período inteiro, mesmo quando a lista abaixo é cortada em 2000 linhas.
+        $closing = $before + (float) DB::table('finance_transactions')->where('account_id', $accountId)->whereBetween('date', [$from, $to])->value(DB::raw($net));
         $running = $before;
         $rows = DB::table('finance_transactions as t')->leftJoin('finance_categories as c', 'c.id', '=', 't.category_id')
             ->where('t.account_id', $accountId)->whereBetween('t.date', [$from, $to])
@@ -99,7 +101,7 @@ class LedgerService
                 return $r;
             })->all();
 
-        return ['account' => (array) $acc, 'from' => $from, 'opening' => round($before, 2), 'closing' => round($running, 2), 'transactions' => $rows];
+        return ['account' => (array) $acc, 'from' => $from, 'opening' => round($before, 2), 'closing' => round($closing, 2), 'transactions' => $rows];
     }
 
     /** Lançamento manual de entrada ou saída. */
@@ -192,7 +194,8 @@ class LedgerService
 
     /**
      * Fechamento do caixa do PDV: o dinheiro das vendas entra na conta da gaveta e o resto
-     * (Pix, cartões, transferência, boleto) na conta do banco, se a empresa escolheu as contas.
+     * (Pix, cartões, transferência) na conta do banco, se a empresa escolheu as contas.
+     * Devoluções em dinheiro e estornos aprovados no cartão saem como lançamentos próprios.
      * Sem taxa da maquininha por enquanto (fica para a parte 3).
      */
     public function postRegisterClose(string $registerId, array $summary): void
@@ -208,12 +211,14 @@ class LedgerService
         $store = DB::table('stores')->where('id', $reg['store_id'] ?? '')->value('name');
         $label = 'Fechamento do caixa'.($store ? " · {$store}" : '');
         $lines = [
-            [$s->pdv_cash_account_id, round((float) ($by['cash'] ?? 0) - (float) ($summary['refunds_cash'] ?? 0), 2), $label.' (dinheiro)'],
-            [$s->pdv_bank_account_id, round(array_sum(array_intersect_key($by, array_flip(self::PDV_BANK_METHODS))), 2), $label.' (Pix, cartões e transferências)'],
+            [$s->pdv_cash_account_id, 'in', round((float) ($by['cash'] ?? 0), 2), $label.' (dinheiro)'],
+            [$s->pdv_cash_account_id, 'out', round((float) ($summary['refunds_cash'] ?? 0), 2), $label.' (devoluções em dinheiro)'],
+            [$s->pdv_bank_account_id, 'in', round(array_sum(array_intersect_key($by, array_flip(self::PDV_BANK_METHODS))), 2), $label.' (Pix, cartões e transferências)'],
+            [$s->pdv_bank_account_id, 'out', round((float) ($summary['tef']['refunds'] ?? 0), 2), $label.' (estornos no cartão)'],
         ];
-        foreach ($lines as [$account, $amount, $text]) {
+        foreach ($lines as [$account, $direction, $amount, $text]) {
             if ($account && $amount > 0 && DB::table('finance_accounts')->where('id', $account)->where('is_active', true)->exists()) {
-                $this->post($reg['tenant_id'], $account, 'in', $amount, $text, $date, ['source' => 'pdv_close', 'source_id' => $registerId]);
+                $this->post($reg['tenant_id'], $account, $direction, $amount, $text, $date, ['source' => 'pdv_close', 'source_id' => $registerId]);
             }
         }
     }

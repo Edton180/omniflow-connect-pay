@@ -66,6 +66,22 @@ class LedgerTest extends TestCase
         $this->assertSame(1000.0, $this->balance($bank['id']), 'apagar a transferência apaga as duas pontas');
 
         $this->assertSame('disabled', $this->l->deleteAccount($this->tenant, $drawer['id']), 'conta com lançamento só desativa');
+
+        $cat = app(FinanceService::class)->saveCategory($this->tenant, ['name' => 'Tarifa', 'kind' => 'expense']);
+        $this->l->addManual($this->tenant, null, ['account_id' => $bank['id'], 'direction' => 'out', 'amount' => 5, 'description' => 'Tarifa do mês', 'category_id' => $cat['id'], 'date' => '2026-12-12']);
+        $this->assertSame('disabled', app(FinanceService::class)->deleteCategory($this->tenant, $cat['id']), 'categoria usada no extrato só desativa');
+
+        // Mais de 2000 lançamentos no período: a lista é cortada, mas o saldo final soma todos
+        $rows = [];
+        for ($i = 0; $i < 2001; $i++) {
+            $rows[] = ['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'account_id' => $bank['id'], 'direction' => 'in', 'amount' => 1, 'description' => 'x', 'date' => '2026-11-15', 'source' => 'manual'];
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('finance_transactions')->insert($chunk);
+        }
+        $st = $this->l->statement($this->tenant, $bank['id'], '2026-11-01', '2026-11-30');
+        $this->assertCount(2000, $st['transactions']);
+        $this->assertSame(3001.0, $st['closing']);
         $this->expectException(InvalidArgumentException::class);
         $this->l->transfer($this->tenant, null, ['from_account_id' => $bank['id'], 'to_account_id' => $bank['id'], 'amount' => 1]);
     }
@@ -101,15 +117,21 @@ class LedgerTest extends TestCase
         $reg = $pdv->openRegister($this->owner, $this->tenant, $store, 100);
         DB::table('service_orders')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'title' => 'Venda', 'order_number' => 1, 'status' => 'completed',
             'cash_register_id' => $reg['id'], 'total_value' => 300, 'payment_details' => json_encode([
-                ['method' => 'cash', 'amount' => 80], ['method' => 'pix_manual', 'amount' => 100], ['method' => 'credit_card', 'amount' => 40], ['method' => 'credit_installments', 'amount' => 30], ['method' => 'carne', 'amount' => 50]])]);
+                ['method' => 'cash', 'amount' => 80], ['method' => 'pix_manual', 'amount' => 100], ['method' => 'credit_card', 'amount' => 40], ['method' => 'credit_installments', 'amount' => 30], ['method' => 'carne', 'amount' => 50], ['method' => 'boleto', 'amount' => 20]])]);
+        // Devolução em dinheiro maior que as vendas em dinheiro e um estorno aprovado no cartão
+        DB::table('cash_movements')->insert(['id' => Schema::newId(), 'cash_register_id' => $reg['id'], 'type' => 'refund', 'amount' => 90, 'created_by' => $this->owner->id, 'created_at' => now()]);
+        $terminal = Schema::newId();
+        DB::table('tef_terminals')->insert(['id' => $terminal, 'tenant_id' => $this->tenant, 'name' => 'Maquininha', 'provider' => 'simulado']);
+        DB::table('tef_transactions')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'terminal_id' => $terminal, 'cash_register_id' => $reg['id'],
+            'kind' => 'refund', 'status' => 'approved', 'method' => 'credit', 'amount' => 40]);
 
-        $pdv->closeRegister($this->owner, $reg['id'], 180, null);
-        $this->assertSame(80.0, $this->balance($drawer['id']));
-        $this->assertSame(170.0, $this->balance($bank['id']), 'carnê não é dinheiro recebido');
+        $pdv->closeRegister($this->owner, $reg['id'], 90, null);
+        $this->assertSame(-10.0, $this->balance($drawer['id']), 'a devolução sai da gaveta mesmo maior que as vendas em dinheiro');
+        $this->assertSame(130.0, $this->balance($bank['id']), 'carnê e boleto não são dinheiro recebido; o estorno no cartão sai do banco');
 
         $pdv->reopenRegister($this->owner, $reg['id']);
         $this->assertSame(0.0, $this->balance($bank['id']), 'reabrir o caixa desfaz o lançamento');
-        $pdv->closeRegister($this->owner, $reg['id'], 180, null);
-        $this->assertSame(170.0, $this->balance($bank['id']), 'fechar de novo não duplica');
+        $pdv->closeRegister($this->owner, $reg['id'], 90, null);
+        $this->assertSame(130.0, $this->balance($bank['id']), 'fechar de novo não duplica');
     }
 }
