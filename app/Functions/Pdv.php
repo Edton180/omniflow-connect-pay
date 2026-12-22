@@ -7,6 +7,7 @@
 namespace App\Functions;
 
 use App\Data\Viewer;
+use App\Services\Fiscal\Sefaz\SefazCertificate;
 use App\Services\Pdv\BatchService;
 use App\Services\Pdv\DeliveryService;
 use App\Services\Pdv\FiscalService;
@@ -36,7 +37,8 @@ use InvalidArgumentException;
  * purchase_order_receive, purchase_orders_from_restock, product_batches, kit_get, kit_save, variations,
  * variations_generate, reservations, reservation_create, reservation_cancel, stock_overview,
  * supplier_return, supplier_returns, save_store, delete_store, fiscal_issue (nfce_issue),
- * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers.
+ * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers,
+ * fiscal_certificate, fiscal_certificate_remove.
  */
 class Pdv extends ServerFunction
 {
@@ -126,6 +128,9 @@ class Pdv extends ServerFunction
                 'fiscal_correct' => ['fiscal' => $this->fiscal->correct($this->order($viewer, $in), (string) ($in['text'] ?? ''))],
                 'fiscal_disable' => ['disablement' => $this->fiscal->disable($this->tenant($viewer, $in['tenant_id'] ?? null), $viewer->id ?: null, (string) ($in['model'] ?? ''), (string) ($in['serie'] ?? ''), (int) ($in['from'] ?? 0), (int) ($in['to'] ?? 0), (string) ($in['reason'] ?? ''))],
                 'fiscal_disablements' => ['disablements' => $this->fiscal->disablements($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'fiscal_certificate' => ['certificate' => app(SefazCertificate::class)->store($this->admin($viewer, $in), (string) ($in['pfx'] ?? ''), (string) ($in['password'] ?? ''))],
+                'fiscal_certificate_remove' => ['certificate' => app(SefazCertificate::class)->remove($this->admin($viewer, $in))],
+                'fiscal_test' => ['test' => $this->fiscal->test($this->admin($viewer, $in))],
                 'fiscal_logo' => ['logo' => $this->fiscal->sendLogo($this->admin($viewer, $in), isset($in['png']) ? (string) $in['png'] : null)],
                 'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
                 default => $this->fail('Ação inválida.'),
