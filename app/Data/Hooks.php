@@ -22,6 +22,7 @@ use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
+use App\Services\Sst\SstLeaves;
 use App\Services\Sst\SstPcmso;
 use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstPrograms;
@@ -58,7 +59,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -101,6 +102,9 @@ class Hooks
             $row = SstPcmso::beforeSave($table, $row, null);
             if ($table === 'sst_exam_schedules') {
                 $row = SstSchedule::beforeSave($row, null);
+            }
+            if ($table === 'sst_accidents' || $table === 'sst_leaves') {
+                $row = SstLeaves::beforeSave($table, $row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -162,6 +166,9 @@ class Hooks
             $changes = SstPcmso::beforeSave($table, $changes, $old);
             if ($table === 'sst_exam_schedules') {
                 $changes = SstSchedule::beforeSave($changes, $old);
+            }
+            if ($table === 'sst_accidents' || $table === 'sst_leaves') {
+                $changes = SstLeaves::beforeSave($table, $changes, $old);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -290,6 +297,9 @@ class Hooks
                 case 'sst_exam_schedules':
                     SstSchedule::sync($row);
                     break;
+                case 'sst_accidents':
+                    SstLeaves::syncAccident($row);
+                    break;
             }
         });
         self::safely(fn () => self::emitInsert($table, $row));
@@ -339,6 +349,9 @@ class Hooks
                     break;
                 case 'sst_exam_schedules':
                     SstSchedule::sync($new);
+                    break;
+                case 'sst_accidents':
+                    SstLeaves::syncAccident($new);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
@@ -421,6 +434,9 @@ class Hooks
             if ($table === 'sst_asos') {
                 DB::table('sst_employee_exams')->where('aso_id', $old['id'])->delete();
                 DB::table('sst_exam_schedules')->where('aso_id', $old['id'])->update(['aso_id' => null]);
+            }
+            if ($table === 'sst_accidents') {
+                SstLeaves::accidentRemoved($old);
             }
             if ($table === 'sst_exam_schedules') {
                 SstSchedule::removed($old);
