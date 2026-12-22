@@ -170,6 +170,7 @@ export function ProgramList({ companyId, tenantId, defaultResponsible }: { compa
                     {replaced && <span>Substituído pela v{next.version}</span>}
                     {proName(p.responsible_id) && <span>Responsável: {proName(p.responsible_id)}</span>}
                     {p.revision_note && <span>Revisão: {p.revision_note}</span>}
+                    {p.auth_code && <span>Código de autenticidade: {p.auth_code}</span>}
                   </p>
                 </div>
                 <span className={cn("rounded-full px-2 py-0.5 text-xs", PROGRAM_STATUS[p.status].tone)}>{PROGRAM_STATUS[p.status].label}</span>
