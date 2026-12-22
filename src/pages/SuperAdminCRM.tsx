@@ -65,7 +65,8 @@ export default function SuperAdminCRM() {
           tenant_id,
           crm_columns!inner(name, color),
           tenants!inner(name)
-        `);
+        `)
+        .is("deleted_at", null);
 
       if (selectedTenant !== "all") {
         query = query.eq("tenant_id", selectedTenant);
