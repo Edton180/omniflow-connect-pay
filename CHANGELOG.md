@@ -2,12 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.72.1] - 2026-12-22
+## [12.73.1] - 2026-12-22
 
 ### Corrigido
 - **Super admin sem o papel de administrador da empresa** voltava ao painel ao abrir Configurações da empresa e outras telas da empresa; agora abre todas, como o menu mostra.
 - **Revenda › Abrir painel › Entrar:** o super admin entra de fato na empresa-cliente escolhida (antes ficava na empresa que estava selecionada).
 - **WebChat no menu do administrador** some quando o plano da empresa não inclui o módulo, como os outros itens.
+
+## [12.73.0] - 2026-12-22
+
+### Adicionado
+- **Pix do caixa (PDV):** em Configurações do caixa, a empresa informa a chave Pix, o nome e a cidade. No pagamento "Pix (manual)" aparece "Mostrar QR Code do Pix" com o valor da venda (copia e cola e imprimir), e há um QR Code fixo, sem valor, para imprimir e deixar no balcão. O código segue o padrão do Banco Central.
+- **Câmera como leitor de código de barras:** botão de câmera na busca de produtos do PDV e na contagem de estoque (cada leitura soma 1). Funciona no Chrome e no Edge, inclusive no celular Android.
+- **Teclas de atalho da empresa:** em Configurações do caixa, cada ação do PDV (ajuda, finalizar, cliente, desconto, produto, espera, pagamento etc.) pode usar qualquer tecla de F1 a F12; a ajuda (F1 por padrão) mostra as teclas escolhidas.
+
+### Alterado
+- **PDV:** o botão "Cashback e balança" virou "Configurações do caixa". Doc: `docs/pdv/caixa-rapido.md`.
 
 ## [12.72.0] - 2026-12-22
 

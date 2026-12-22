@@ -1,28 +1,39 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Painel de ajuda com as teclas de atalho do caixa (PDV). Abre com F1.
- * A lista é a mesma usada pelo tratamento das teclas em ServiceOrders.tsx.
+ * Teclas de atalho do caixa (PDV): as ações, as teclas padrão e o painel de ajuda (abre com a tecla de "help").
+ * A empresa troca as teclas em Configurações do caixa (pdv_settings.shortcuts); o tratamento fica em ServiceOrders.tsx.
  */
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Keyboard } from "lucide-react";
 
-export const PDV_SHORTCUTS: { keys: string; label: string; group: "Venda" | "Caixa" }[] = [
-  { keys: "F1", label: "Mostrar esta ajuda", group: "Venda" },
-  { keys: "F2", label: "Finalizar a venda / confirmar o pagamento", group: "Venda" },
-  { keys: "F3", label: "Escolher o cliente", group: "Venda" },
-  { keys: "F4", label: "Desconto na venda", group: "Venda" },
-  { keys: "F5", label: "Buscar produto (também Alt+P)", group: "Venda" },
-  { keys: "F8", label: "Ir para o pagamento", group: "Venda" },
-  { keys: "F9", label: "Tirar o último item da lista", group: "Venda" },
-  { keys: "F10", label: "Observações e detalhes da venda", group: "Venda" },
-  { keys: "F6", label: "Pôr a venda em espera (atender o próximo)", group: "Venda" },
-  { keys: "F7", label: "Vendas em espera (retomar)", group: "Venda" },
-  { keys: "Esc", label: "Fechar a janela aberta", group: "Venda" },
-  { keys: "Alt+N", label: "Nova venda", group: "Caixa" },
-  { keys: "F6", label: "Sangria (retirada de dinheiro), fora da venda", group: "Caixa" },
-  { keys: "F7", label: "Suprimento (entrada de dinheiro), fora da venda", group: "Caixa" },
+export type ShortcutAction = "help" | "finish" | "customer" | "discount" | "product" | "hold" | "held" | "payment" | "remove_last" | "details";
+export type ShortcutMap = Partial<Record<ShortcutAction, string>>;
+
+/** Mesma lista de ações que LoyaltyService::SHORTCUT_ACTIONS. */
+export const SHORTCUT_ACTIONS: { id: ShortcutAction; key: string; label: string }[] = [
+  { id: "help", key: "F1", label: "Mostrar esta ajuda" },
+  { id: "finish", key: "F2", label: "Finalizar a venda / confirmar o pagamento" },
+  { id: "customer", key: "F3", label: "Escolher o cliente" },
+  { id: "discount", key: "F4", label: "Desconto na venda" },
+  { id: "product", key: "F5", label: "Buscar produto" },
+  { id: "hold", key: "F6", label: "Pôr a venda em espera · fora da venda: sangria" },
+  { id: "held", key: "F7", label: "Vendas em espera · fora da venda: suprimento" },
+  { id: "payment", key: "F8", label: "Ir para o pagamento" },
+  { id: "remove_last", key: "F9", label: "Tirar o último item da lista" },
+  { id: "details", key: "F10", label: "Observações e detalhes da venda" },
 ];
+
+/** Tecla de cada ação: a escolhida pela empresa ou a padrão. */
+export function shortcutKeys(custom?: ShortcutMap | null): Record<ShortcutAction, string> {
+  return Object.fromEntries(SHORTCUT_ACTIONS.map((a) => [a.id, custom?.[a.id] || a.key])) as Record<ShortcutAction, string>;
+}
+
+/** Ação da tecla apertada (só F1 a F12). */
+export function shortcutAction(key: string, custom?: ShortcutMap | null): ShortcutAction | null {
+  const keys = shortcutKeys(custom);
+  return (Object.keys(keys) as ShortcutAction[]).find((a) => keys[a] === key) ?? null;
+}
 
 export function Kbd({ children }: { children: string }) {
   return (
@@ -32,30 +43,28 @@ export function Kbd({ children }: { children: string }) {
   );
 }
 
-export function PdvShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const groups: ("Venda" | "Caixa")[] = ["Venda", "Caixa"];
+export function PdvShortcutsDialog({ open, onOpenChange, custom }: { open: boolean; onOpenChange: (o: boolean) => void; custom?: ShortcutMap | null }) {
+  const keys = shortcutKeys(custom);
+  const fixed = [
+    { keys: "Alt+P", label: "Buscar produto" },
+    { keys: "Alt+N", label: "Nova venda" },
+    { keys: "Esc", label: "Fechar a janela aberta" },
+  ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Keyboard className="h-5 w-5" /> Teclas de atalho do caixa</DialogTitle>
-          <DialogDescription>Venda sem tirar a mão do teclado. O leitor de código de barras funciona a qualquer momento.</DialogDescription>
+          <DialogDescription>Venda sem tirar a mão do teclado. O administrador troca as teclas em Configurações do caixa.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          {groups.map((g) => (
-            <div key={g}>
-              <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{g}</p>
-              <ul className="divide-y rounded-md border">
-                {PDV_SHORTCUTS.filter((s) => s.group === g).map((s) => (
-                  <li key={s.keys} className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
-                    <span>{s.label}</span>
-                    <Kbd>{s.keys}</Kbd>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <ul className="divide-y rounded-md border">
+          {[...SHORTCUT_ACTIONS.map((a) => ({ keys: keys[a.id], label: a.label })), ...fixed].map((s) => (
+            <li key={s.keys + s.label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
+              <span>{s.label}</span>
+              <Kbd>{s.keys}</Kbd>
+            </li>
           ))}
-        </div>
+        </ul>
       </DialogContent>
     </Dialog>
   );
