@@ -53,7 +53,7 @@ empresa; profissionais só o administrador grava.
 
 Migração `2026_01_01_000082_sst_groups_history.php`.
 
-## Etapa 2a (12.90.0): matriz de risco, inventário e plano de ação
+## Etapa 2a (12.92.0): matriz de risco, inventário e plano de ação
 
 - **Matriz de risco** (`sst_risk_matrices`): nomes dos níveis de probabilidade e de severidade (2 a 10
   cada), fórmula (`multiply` ou `sum`) e faixas `[{max, label, color}]` crescentes até a nota máxima.

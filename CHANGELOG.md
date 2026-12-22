@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.90.0] - 2026-12-22
+## [12.92.0] - 2026-12-22
 
 ### Adicionado
 - **Segurança do Trabalho, etapa 2a:** **matriz de risco** configurável em Segurança do Trabalho › Matriz de risco (2 a 10 níveis de probabilidade e severidade, nota P × S ou P + S, faixas com nome e cor, uma matriz padrão e outra por empresa, se quiser).
