@@ -21,6 +21,7 @@ import { db } from "@/lib/db";
 import AccountsReceivable from "./AccountsReceivable";
 import { ReconcileTab } from "@/components/finance/ReconcileTab";
 import { FinanceReportsTab } from "@/components/finance/FinanceReportsTab";
+import { BusinessPanelTab } from "@/components/finance/BusinessPanelTab";
 
 type Category = { id: string; name: string; kind: "income" | "expense"; color?: string | null; is_active: boolean };
 type Payable = {
@@ -81,7 +82,7 @@ function useAccounts() {
 
 export default function Finance() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("aba") || "pagar";
+  const tab = params.get("aba") || "resumo";
   const { hasRole } = useAuth();
   if (!hasRole("super_admin") && !hasRole("tenant_admin")) {
     return (
@@ -97,10 +98,11 @@ export default function Finance() {
       <div className="p-4 md:p-6 space-y-6">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2"><Wallet className="h-6 w-6 text-primary" /> Financeiro</h1>
-          <p className="text-muted-foreground text-sm">Contas a pagar e a receber, contas fixas do mês e categorias</p>
+          <p className="text-muted-foreground text-sm">Resumo do negócio, contas a pagar e a receber, caixa e bancos, conciliação, DRE e fluxo de caixa</p>
         </div>
         <Tabs value={tab} onValueChange={(v) => setParams({ aba: v }, { replace: true })}>
           <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="resumo">Resumo</TabsTrigger>
             <TabsTrigger value="pagar">A pagar</TabsTrigger>
             <TabsTrigger value="receber">A receber</TabsTrigger>
             <TabsTrigger value="bancos">Caixa e bancos</TabsTrigger>
@@ -110,6 +112,7 @@ export default function Finance() {
             <TabsTrigger value="categorias">Categorias</TabsTrigger>
             <TabsTrigger value="aviso">Ajustes</TabsTrigger>
           </TabsList>
+          <TabsContent value="resumo" className="mt-4">{tab === "resumo" && <BusinessPanelTab />}</TabsContent>
           <TabsContent value="pagar" className="mt-4"><PayablesTab /></TabsContent>
           <TabsContent value="receber" className="mt-4"><AccountsReceivable embedded /></TabsContent>
           <TabsContent value="bancos" className="mt-4"><BanksTab /></TabsContent>

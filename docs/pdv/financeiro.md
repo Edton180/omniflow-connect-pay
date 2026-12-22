@@ -2,6 +2,7 @@
 
 O menu **Financeiro** (só para o administrador da empresa) junta o que entra e o que sai do dinheiro da empresa. Ele fica no lugar do antigo item "Contas a Receber". As abas são estas:
 
+- **Resumo** (abre primeiro): o painel do dono, com as vendas de hoje e do mês, o que vence hoje, o saldo e o estoque baixo.
 - **A pagar:** boletos, notas de fornecedor, impostos e outras despesas.
 - **A receber:** as parcelas do crediário e do carnê, como antes. Veja o tutorial "Contas a receber".
 - **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
@@ -14,6 +15,18 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 O endereço antigo `/accounts-receivable` continua funcionando e abre a aba A receber.
 
 ![Financeiro, aba A pagar](../screenshots/barra-lateral/financeiro.png)
+
+## Resumo (painel do dono)
+
+A primeira aba mostra o negócio numa tela só, e se atualiza sozinha a cada 2 minutos:
+
+- **Vendas hoje** (quantidade, total e ticket médio) e **vendas no mês**, com a comparação com o mês
+  passado até o mesmo dia (ex.: dia 1 a 22 contra dia 1 a 22);
+- **saldo nas contas** do Caixa e bancos;
+- **a receber** e **a pagar hoje**, com o que já está vencido;
+- **orçamentos em aberto** e **pedidos para separar**;
+- gráfico das vendas dos últimos 30 dias, **formas de pagamento** do mês, os 5 **mais vendidos** e os
+  produtos com **estoque baixo** (abaixo do mínimo do cadastro).
 
 ## Contas a pagar
 
