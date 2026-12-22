@@ -121,10 +121,21 @@ class PriceTableTest extends TestCase
     {
         $other = Schema::newId();
         DB::table('products')->insert(['id' => $other, 'tenant_id' => $this->tenant, 'name' => 'Relógio', 'unit_price' => 100, 'stock_quantity' => 10, 'is_active' => true, 'commission_percent' => 10]);
-        $seller = $this->person(['can_create_sale' => true, 'commission_percent' => 2]);
+        $seller = $this->person(['can_create_sale' => true, 'can_cancel_sale' => true, 'commission_percent' => 2]);
         $this->sell($seller, null, 10);           // 2% de 10 = 0,20
         $this->sell($seller, null, 100, $other);  // 10% de 100 = 10,00
         $report = app(SalesReportService::class)->sales($this->tenant, now()->toDateString(), now()->toDateString());
         $this->assertEqualsWithDelta(10.20, $report['by_seller'][0]['commission'], 0.001);
+
+        // Devolver um item sem comissão própria não mexe na comissão do produto que ficou
+        $mixed = $this->pdv->saveSale($seller, [
+            'tenant_id' => $this->tenant, 'store_id' => $this->store, 'discount' => 0, 'contact_id' => $this->contact(),
+            'items' => [['product_id' => $this->product, 'quantity' => 10, 'unit_price' => 10, 'discount' => 0], ['product_id' => $other, 'quantity' => 1, 'unit_price' => 100, 'discount' => 0]],
+            'payments' => [['method' => 'pix_manual', 'amount' => 200]],
+        ]);
+        $plain = DB::table('service_order_items')->where('service_order_id', $mixed['id'])->where('product_id', $this->product)->value('id');
+        $this->pdv->returnSale($seller, $mixed['id'], [['item_id' => $plain, 'quantity' => 10]], 'store_credit', null, null);
+        $report = app(SalesReportService::class)->sales($this->tenant, now()->toDateString(), now()->toDateString());
+        $this->assertEqualsWithDelta(20.20, $report['by_seller'][0]['commission'], 0.001); // 10,20 + 10% de 100
     }
 }

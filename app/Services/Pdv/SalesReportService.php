@@ -35,12 +35,20 @@ class SalesReportService
             ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
             ->get(['id', 'total_value', 'discount_value', 'completed_at', 'assigned_to', 'created_by']);
         $ids = $orders->pluck('id')->all();
-        $returns = $ids ? DB::table('sale_returns')->whereIn('service_order_id', $ids)->get(['service_order_id', 'total']) : collect();
+        $returns = $ids ? DB::table('sale_returns')->whereIn('service_order_id', $ids)->get(['service_order_id', 'total', 'items']) : collect();
         $returnedByOrder = $returns->groupBy('service_order_id')->map(fn ($r) => (float) $r->sum('total'));
 
         // Itens com comissão própria do produto (o resto usa a comissão do vendedor)
         $items = $ids ? DB::table('service_order_items as i')->leftJoin('products as p', 'p.id', '=', 'i.product_id')->whereIn('i.service_order_id', $ids)
-            ->get(['i.service_order_id', 'i.total', 'p.commission_percent'])->groupBy('service_order_id') : collect();
+            ->get(['i.id', 'i.service_order_id', 'i.total', 'p.commission_percent'])->groupBy('service_order_id') : collect();
+
+        // Valor devolvido de cada item (a devolução de um item não mexe na comissão dos outros)
+        $returnedByItem = [];
+        foreach ($returns as $r) {
+            foreach ((array) json_decode((string) $r->items, true) as $ri) {
+                $returnedByItem[$ri['item_id'] ?? ''] = ($returnedByItem[$ri['item_id'] ?? ''] ?? 0) + (float) ($ri['value'] ?? 0);
+            }
+        }
 
         $byDay = [];
         $bySeller = [];
@@ -57,10 +65,11 @@ class SalesReportService
             // Parte da venda com comissão do produto: [valor líquido, % do produto]; o que sobra fica com a % do vendedor
             $its = $items[$o->id] ?? collect();
             $itemsGross = (float) $its->sum('total');
-            $factor = $itemsGross > 0 ? $net / $itemsGross : 0;
+            // Desconto da venda repartido pelos itens, como na devolução
+            $factor = $itemsGross > 0 ? (float) $o->total_value / $itemsGross : 0;
             foreach ($its as $it) {
                 if ($it->commission_percent !== null) {
-                    $saleShares[$key][] = [(float) $it->total * $factor, (float) $it->commission_percent];
+                    $saleShares[$key][] = [max(0, (float) $it->total * $factor - ($returnedByItem[$it->id] ?? 0)), (float) $it->commission_percent];
                 }
             }
         }

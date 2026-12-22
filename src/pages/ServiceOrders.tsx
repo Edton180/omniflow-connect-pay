@@ -655,7 +655,8 @@ export default function ServiceOrders() {
   const addReservation = (r: any) => {
     if (reservationIds.includes(r.id)) return;
     const product = products.find((p: any) => p.id === r.product_id);
-    setItems((prev) => [...prev, { description: r.product_name, quantity: Number(r.quantity), unit_price: Number(product?.unit_price ?? r.unit_price) || 0, product_id: r.product_id }]);
+    // auto: a reserva também segue a promoção e a tabela de preço do cliente
+    setItems((prev) => [...prev, priced({ description: r.product_name, quantity: Number(r.quantity), unit_price: Number(product?.unit_price ?? r.unit_price) || 0, product_id: r.product_id, auto: !!product })]);
     setReservationIds((prev) => [...prev, r.id]);
     toast({ title: "Reserva na venda", description: `${r.product_name} × ${Number(r.quantity)}` });
   };
