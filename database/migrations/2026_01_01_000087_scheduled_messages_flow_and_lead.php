@@ -14,16 +14,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('scheduled_messages', function (Blueprint $table) {
-            $table->uuid('flow_id')->nullable();
-            $table->uuid('lead_id')->nullable()->index();
+            $table->foreignUuid('flow_id')->nullable()->constrained('flows')->nullOnDelete();
+            $table->foreignUuid('lead_id')->nullable()->constrained('crm_leads')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
         Schema::table('scheduled_messages', function (Blueprint $table) {
-            $table->dropIndex(['lead_id']);
-            $table->dropColumn(['flow_id', 'lead_id']);
+            $table->dropConstrainedForeignId('flow_id');
+            $table->dropConstrainedForeignId('lead_id');
         });
     }
 };
