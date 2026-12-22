@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.82.0] - 2026-12-22
+## [12.85.0] - 2026-12-22
 
 ### Adicionado
 - **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
@@ -13,6 +13,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.84.0] - 2026-12-22
+
+### Adicionado
+- **Orçamentos no PDV:** botão "Orçamento" no rodapé da venda guarda a venda da tela como orçamento, com validade em dias e observações para o cliente, sem mexer no estoque nem no caixa. Botão "Orçamentos" no topo do PDV lista os orçamentos (abertos, enviados, aprovados, vencidos e que viraram venda) com envio pelo WhatsApp, impressão ou PDF, aprovado/recusado e cancelar. "Abrir na venda" leva o orçamento para a tela: ao finalizar (ou quando o caixa fechar a pré-venda) ele vira venda; salvar de novo cria a versão seguinte com o mesmo número. Doc: `docs/pdv/orcamentos.md`.
+
+## [12.82.0] - 2026-12-22
+
+### Adicionado
+- **Ações em massa nos atendimentos:** em Relatórios › Exportar, o administrador filtra atendimentos por situação, fila, canal e período, vê quantos são e pode exportar as mensagens em um arquivo .zip (um .txt por atendimento, até 500 por vez) ou encerrar todos de uma vez (até 5.000), sem despedida e sem pesquisa de satisfação.
+- **Código de confirmação por e-mail:** encerrar em massa exige um código de 6 dígitos enviado ao e-mail do administrador, válido por 10 minutos, com até 5 tentativas e uso único.
 
 ## [12.81.0] - 2026-12-22
 

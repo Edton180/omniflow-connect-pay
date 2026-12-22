@@ -51,9 +51,10 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa | ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda |
 | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas | ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada |
 | ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal | ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha |
-| ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha | ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code |
-| ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo | ![pdv pre venda no caixa](../screenshots/barra-lateral/pdv-pre-venda-no-caixa.png)<br>pdv pre venda no caixa |
-| ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa | ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa |
+| ![pdv orcamentos](../screenshots/barra-lateral/pdv-orcamentos.png)<br>pdv orcamentos | ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha |
+| ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code | ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo |
+| ![pdv pre venda no caixa](../screenshots/barra-lateral/pdv-pre-venda-no-caixa.png)<br>pdv pre venda no caixa | ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa |
+| ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa | ![pdv salvar orcamento](../screenshots/barra-lateral/pdv-salvar-orcamento.png)<br>pdv salvar orcamento |
 | ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda | ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota |
 | ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa | ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade |
 | ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos | ![profissionais](../screenshots/barra-lateral/profissionais.png)<br>profissionais |
