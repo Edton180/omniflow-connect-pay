@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Bell, Building2, CalendarClock, CheckCircle, Clock, Landmark, Loader2, Pencil, Plus, Repeat, RotateCcw, Search, Tags, Trash2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, MessageSquare, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Bell, Building2, CalendarClock, CheckCircle, Clock, Landmark, Loader2, Pencil, Plus, Repeat, RotateCcw, Search, Tags, Trash2, Wallet, XCircle } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -836,11 +836,11 @@ function AlertTab() {
         db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "alert_preview" } }),
       ]);
       if (s.error) throw s.error;
-      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }, preview: (p.data?.text as string | null) ?? null };
+      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number; assistant_whatsapp: boolean; daily_summary: boolean; daily_summary_hour: number }, preview: (p.data?.text as string | null) ?? null };
     },
     enabled: !!tenantId,
   });
-  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }>) => {
+  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number; assistant_whatsapp: boolean; daily_summary: boolean; daily_summary_hour: number }>) => {
     if (await call({ action: "settings_save", ...patch })) {
       toast({ title: "Ajuste salvo" });
       qc.invalidateQueries({ queryKey: ["finance-settings"] });
@@ -870,6 +870,29 @@ function AlertTab() {
           {data.preview
             ? <pre className="whitespace-pre-wrap text-sm rounded bg-muted p-3 font-sans">{data.preview}</pre>
             : <p className="text-sm text-muted-foreground">Nenhuma conta vencida ou perto de vencer. Hoje não sai aviso.</p>}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><MessageSquare className="h-4 w-4" /> Assistente do dono no WhatsApp</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Do telefone do seu perfil, mande para o WhatsApp da empresa: <b>#resumo</b>, <b>#hoje</b>, <b>#mes</b>, <b>#saldo</b>, <b>#contas</b>, <b>#top</b> ou <b>#estoque</b>. A resposta chega na hora e a mensagem não abre atendimento. <b>#ajuda</b> mostra a lista.</p>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="fa-assist">Responder aos comandos dos administradores</Label>
+            <Switch id="fa-assist" checked={data.settings.assistant_whatsapp} onCheckedChange={(on) => save({ assistant_whatsapp: on })} />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="fa-summary">Mandar o resumo do dia todo dia</Label>
+            <Switch id="fa-summary" checked={data.settings.daily_summary} onCheckedChange={(on) => save({ daily_summary: on })} />
+          </div>
+          {data.settings.daily_summary && (
+            <div className="flex items-center justify-between gap-3">
+              <Label>Horário do resumo</Label>
+              <Select value={String(data.settings.daily_summary_hour)} onValueChange={(v) => save({ daily_summary_hour: Number(v) })}>
+                <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+                <SelectContent>{Array.from({ length: 13 }, (_, i) => i + 8).map((h) => <SelectItem key={h} value={String(h)}>{h}h</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
         </CardContent>
       </Card>
       <Card>

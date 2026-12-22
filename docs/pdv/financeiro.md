@@ -10,7 +10,7 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 - **DRE e fluxo de caixa:** o resultado do mês e a previsão do saldo.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
-- **Ajustes:** o aviso diário das contas que vencem e a multa e os juros das parcelas atrasadas.
+- **Ajustes:** o aviso diário das contas que vencem, o assistente do dono no WhatsApp e a multa e os juros das parcelas atrasadas.
 
 O endereço antigo `/accounts-receivable` continua funcionando e abre a aba A receber.
 
@@ -187,3 +187,26 @@ São no máximo 10 contas na lista, com o total no fim e o link do Financeiro. O
 ![Ajustes](../screenshots/abas/financeiro--ajustes.png)
 
 Para o servidor, a rotina é o comando `php artisan finance:daily`, que o agendador roda de hora em hora entre 8h e 21h. Ele também lança as contas fixas do mês.
+
+## Assistente do dono no WhatsApp
+
+Do telefone do seu perfil (o mesmo do aviso de vencimento), mande para o WhatsApp da empresa uma
+mensagem que comece com **#**:
+
+| Mensagem | Resposta |
+|---|---|
+| `#resumo` | vendas de hoje e do mês, saldo e contas do dia |
+| `#hoje` | vendas de hoje, com ticket médio |
+| `#mes` | vendas do mês por forma de pagamento, comparadas com o mês passado |
+| `#saldo` | saldo de cada conta do Caixa e bancos |
+| `#contas` | a pagar e a receber hoje, e o que está vencido |
+| `#top` | os 5 produtos mais vendidos do mês |
+| `#estoque` | produtos abaixo do estoque mínimo |
+| `#ajuda` | a lista acima |
+
+A resposta sai pelo mesmo número e a mensagem **não abre atendimento**. Só responde aos administradores
+da empresa (pelo telefone do perfil); de qualquer outro número, a mensagem segue o caminho normal.
+
+Na aba **Ajustes** dá para desligar o assistente e ligar o **resumo do dia**, que chega todo dia no
+horário escolhido (das 8h às 20h).
+
