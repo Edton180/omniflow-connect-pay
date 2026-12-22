@@ -5,11 +5,12 @@
  * esperando o usuário (tickets aguardando e tarefas vencidas), tema e menu da conta.
  * Antes cada tela tinha o próprio cabeçalho com Voltar/Tema/Sair repetidos.
  */
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Cake, CheckSquare, Coffee, LogOut, MessageSquare, Plus, Search, User, Zap } from "lucide-react";
+import { Bell, Cake, CheckSquare, Coffee, HelpCircle, Loader2, LogOut, MessageSquare, Plus, Search, User, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -24,6 +25,9 @@ import { getPresenceStatus, setPresenceStatus, PRESENCE_EVENT, type PresenceStat
 /** Abre a paleta de comandos (a mesma do Ctrl+K) de qualquer lugar. */
 export const OPEN_COMMAND_PALETTE = "omniflow:command-palette";
 export const openCommandPalette = () => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE));
+
+// Tutoriais da tela aberta: textos carregados só quando o "?" é clicado
+const HelpPanel = lazy(() => import("@/components/help/HelpPanel"));
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -78,6 +82,7 @@ export function AppTopBar() {
     return () => window.removeEventListener(PRESENCE_EVENT, on);
   }, []);
   const paused = presence === "paused";
+  const [ajuda, setAjuda] = useState(false);
 
   const sair = async () => {
     try { await signOut(); } finally { navigate("/auth"); }
@@ -136,6 +141,20 @@ export function AppTopBar() {
             ))}
           </PopoverContent>
         </Popover>
+
+        <Button variant="ghost" size="icon" onClick={() => setAjuda(true)} aria-label="Ajuda desta tela" title="Ajuda desta tela">
+          <HelpCircle className="h-5 w-5" />
+        </Button>
+        <Sheet open={ajuda} onOpenChange={setAjuda}>
+          <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+            <SheetTitle className="sr-only">Ajuda desta tela</SheetTitle>
+            {ajuda && (
+              <Suspense fallback={<Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin" />}>
+                <HelpPanel onClose={() => setAjuda(false)} />
+              </Suspense>
+            )}
+          </SheetContent>
+        </Sheet>
 
         <ThemeToggle />
 

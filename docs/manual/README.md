@@ -536,6 +536,19 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 
 **Para que serve:** a empresa fala com o administrador do sistema; tutoriais e perguntas frequentes.
 
+- **Tutoriais do sistema:** cada tela tem um tutorial em texto, com imagens, e o mesmo tutorial em
+  vídeo gravado no próprio sistema, com legendas em português. Busque pelo nome da função ou filtre
+  por categoria. Cada pessoa vê só os tutoriais das telas a que tem acesso.
+- **Botão "?" na barra de cima:** abre o tutorial da tela em que você está, sem sair dela.
+- **Vídeos e links:** materiais extras cadastrados pelo administrador do sistema.
+
+Os tutoriais ficam em `docs/tutoriais/` e vêm com toda instalação. Para quem mantém o sistema: o CI
+falha se uma tela nova ficar sem tutorial (`node docs/ferramentas/verificar-tutoriais.cjs`), e os
+vídeos são regravados com `BANCO_DEMO=1 node docs/ferramentas/gravar-tutoriais.cjs` (nunca em
+produção: recria o banco de demonstração). Cada tutorial tem os botões **Baixar vídeo** e **Baixar
+legenda**; para publicar no YouTube com a legenda na imagem, use
+`node docs/ferramentas/videos-youtube.cjs <pasta>`.
+
 ### Central de ajuda
 
 ![Central de ajuda](../screenshots/empresa/central-de-ajuda.png)

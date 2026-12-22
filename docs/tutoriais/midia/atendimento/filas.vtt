@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.654
+Filas são os setores do atendimento, como Vendas, Suporte e Financeiro. Cada conversa entra em uma fila.
+
+2
+00:00:07.654 --> 00:00:13.392
+Cada cartão mostra o tempo de resposta esperado (SLA) e se a fila está ativa.
+
+3
+00:00:13.392 --> 00:00:17.693
+Clique em Nova Fila para criar um setor.
+
+4
+00:00:17.693 --> 00:00:28.755
+Dê o nome e a descrição. A mensagem de direcionamento é enviada ao cliente quando ele cai nesta fila.
+
+5
+00:00:28.755 --> 00:00:36.881
+Cor ajuda a reconhecer a fila na lista. SLA é o tempo, em minutos, para responder antes de virar atraso.
+
+6
+00:00:36.881 --> 00:00:48.284
+Distribuição: Manual deixa quem quiser aceitar; Rodízio entrega um para cada; Menor carga entrega para quem tem menos conversas.
+
+7
+00:00:48.284 --> 00:01:00.870
+Limite por atendente é o máximo de conversas abertas ao mesmo tempo. Transbordo passa a conversa a outro colega se o responsável ficar offline.
+
+8
+00:01:00.870 --> 00:01:09.581
+Marque os membros da fila. Na distribuição automática, só quem está online recebe.
+
+9
+00:01:09.581 --> 00:01:14.256
+Clique em Criar.
+
+10
+00:01:14.256 --> 00:01:20.219
+O relógio de cada fila define o horário de atendimento daquele setor.
+
+11
+00:01:20.219 --> 00:01:29.847
+Ligue o horário, preencha início e fim de cada dia e use Copiar para todos. Fora do horário, o cliente é avisado que o setor está fechado.
+
+12
+00:01:29.847 --> 00:01:33.987
+Feche sem salvar. O lápis edita a fila e a lixeira apaga.

@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: node docs/ferramentas/verificar-tutoriais.cjs
       - run: npm run build
 
   backend:

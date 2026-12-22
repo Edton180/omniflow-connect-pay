@@ -158,7 +158,7 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{queue ? "Editar Fila" : "Nova Fila"}</DialogTitle>
           <DialogDescription>
@@ -286,10 +286,10 @@ export const QueueDialog = ({ open, onOpenChange, queue, tenantId, onSuccess }: 
               <Label className="flex items-center gap-2"><Users className="h-4 w-4" /> Membros da Fila ({selectedMembers.length})</Label>
               <div className="border rounded-lg max-h-40 overflow-y-auto p-2 space-y-1">
                 {tenantUsers.map((user) => (
-                  <div key={user.id} className="flex items-center space-x-2 p-1.5 rounded hover:bg-muted/50">
+                  <label key={user.id} className="flex items-center space-x-2 p-1.5 rounded hover:bg-muted/50 cursor-pointer">
                     <Checkbox checked={selectedMembers.includes(user.id)} onCheckedChange={() => toggleMember(user.id)} />
                     <span className="text-sm">{user.full_name || "Sem nome"}</span>
-                  </div>
+                  </label>
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">Quem atende esta fila. Na distribuição automática, só membros online recebem.</p>

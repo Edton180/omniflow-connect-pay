@@ -25,7 +25,7 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="hover:bg-primary/10">
+        <Button variant="ghost" size="icon" className="hover:bg-primary/10" aria-label="Tema e efeitos" title="Tema e efeitos">
           {theme === "light" ? (
             <Moon className="h-5 w-5" />
           ) : (

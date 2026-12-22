@@ -31,4 +31,18 @@ class ManualTest extends TestCase
         $this->assertSame('crm--kanban', ManualController::slug('CRM / Kanban'));
         $this->get('/manual/imagens/nao-existe.png')->assertNotFound();
     }
+
+    /** Vídeos, legendas e imagens dos tutoriais da Central de Suporte; nada fora da pasta de mídia. */
+    public function test_midia_dos_tutoriais(): void
+    {
+        $video = collect(glob(base_path('docs/tutoriais/midia/*/*.mp4')))->first();
+        $this->assertNotNull($video, 'Nenhum vídeo de tutorial em docs/tutoriais/midia');
+        $base = substr($video, strlen(base_path('docs/tutoriais/midia/')), -4);
+
+        $this->get("/manual/tutoriais/{$base}.mp4")->assertOk()->assertHeader('Content-Type', 'video/mp4');
+        $this->get("/manual/tutoriais/{$base}.vtt")->assertOk()->assertHeader('Content-Type', 'text/vtt; charset=utf-8');
+        $this->get("/manual/tutoriais/{$base}.jpg")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/manual/tutoriais/nao-existe.mp4')->assertNotFound();
+        $this->get('/manual/tutoriais/../../.env.vtt')->assertNotFound();
+    }
 }

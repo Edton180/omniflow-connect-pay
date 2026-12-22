@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:12.998
+Cada atendimento tem uma página própria. Para abrir, use Detalhes do ticket no painel do contato ou o link copiado do menu.
+
+2
+00:00:12.998 --> 00:00:19.306
+No topo: número do atendimento, contato, canal e fila. A seta volta para a lista.
+
+3
+00:00:19.306 --> 00:00:25.802
+Telefone e câmera ligam para o cliente por voz ou vídeo, nos canais que aceitam chamadas.
+
+4
+00:00:25.802 --> 00:00:35.964
+Recursos envia mensagens especiais pelo canal: botões, lista de opções, enquete, localização, contato e chave Pix.
+
+5
+00:00:35.964 --> 00:00:38.893
+Fecha o menu.
+
+6
+00:00:38.893 --> 00:00:44.153
+Encaminhar passa o atendimento para outro atendente.
+
+7
+00:00:44.153 --> 00:00:49.137
+Escolha o agente e confirme. Aqui vamos só cancelar.
+
+8
+00:00:49.137 --> 00:00:56.455
+A caixa de status muda a situação: Aberto, Em Atendimento, Pendente, Resolvido ou Fechado.
+
+9
+00:00:56.455 --> 00:01:01.756
+Escolha o novo status e a mudança vale na hora para toda a equipe.
+
+10
+00:01:01.756 --> 00:01:04.675
+Fecha a lista sem mudar.
+
+11
+00:01:04.675 --> 00:01:10.762
+A lixeira vermelha apaga a conversa inteira. Ela pede confirmação e não tem volta.
+
+12
+00:01:10.762 --> 00:01:18.567
+A chave acima da caixa: desligada, a mensagem vai para o cliente; ligada, vira nota privada que só a equipe vê.
+
+13
+00:01:18.567 --> 00:01:25.327
+Sugestões IA propõe respostas com base na conversa (precisa de um provedor de IA cadastrado).
+
+14
+00:01:25.327 --> 00:01:32.869
+À direita: os dados do contato e os detalhes do atendimento (abertura, fila, responsável e prioridade).
+
+15
+00:01:32.869 --> 00:01:38.903
+Tarefas: crie um lembrete ligado a este atendimento. Clique em Nova.
+
+16
+00:01:38.903 --> 00:01:51.534
+Dê um título, prazo, prioridade e responsável, e clique em Salvar. A tarefa aparece no card e na tela Tarefas.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,9 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Search, Plus, Trash2, Play, HelpCircle, MessageCircle, BookOpen, ExternalLink, Edit, Loader2, Lightbulb, Video, FileText, Headphones } from "lucide-react";
+
+// Tutoriais do sistema (texto + vídeo legendado), carregados só nesta tela
+const TutorialList = lazy(() => import("@/components/help/TutorialList"));
 
 const CATEGORIES = [
   { value: "inicio", label: "🚀 Início Rápido", icon: Lightbulb },
@@ -189,12 +192,23 @@ export default function SupportHub() {
             <div className="w-full sm:w-48 bg-linear-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
               <div className="text-center">
                 <Video className="h-8 w-8 text-primary mx-auto mb-1" />
-                <p className="text-xs text-muted-foreground font-medium">{tutorials.length} tutoriais</p>
+                <p className="text-xs text-muted-foreground font-medium">Tutoriais em texto e vídeo</p>
               </div>
             </div>
           </div>
         </Card>
 
+        <Tabs defaultValue="tutoriais">
+          <TabsList>
+            <TabsTrigger value="tutoriais" className="gap-2"><BookOpen className="h-4 w-4" /> Tutoriais do sistema</TabsTrigger>
+            <TabsTrigger value="links" className="gap-2"><Video className="h-4 w-4" /> Vídeos e links ({tutorials.length})</TabsTrigger>
+          </TabsList>
+          <TabsContent value="tutoriais" className="mt-4">
+            <Suspense fallback={<div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>}>
+              <TutorialList />
+            </Suspense>
+          </TabsContent>
+          <TabsContent value="links" className="mt-4 space-y-6">
         {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -291,6 +305,8 @@ export default function SupportHub() {
             })}
           </div>
         )}
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Add/Edit Dialog */}
