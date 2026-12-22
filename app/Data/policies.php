@@ -35,8 +35,9 @@ return [
     'appointments' => ['all' => ['tenant']],
     'audit_logs' => ['select' => ['tenant_admin'], 'insert' => [], 'update' => [], 'delete' => []],
     'automations' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
-    'broadcast_campaigns' => ['all' => ['tenant']],
-    'broadcast_recipients' => ['all' => ['via:campaign_id:broadcast_campaigns:tenant']],
+    // Disparos: leitura pela empresa; criar e mudar só pela função broadcast (permissão e aprovação)
+    'broadcast_campaigns' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'broadcast_recipients' => ['select' => ['via:campaign_id:broadcast_campaigns:tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'calendar_integrations' => ['all' => ['self:user_id']],
     'cash_movements' => ['all' => ['via:cash_register_id:cash_registers:tenant']],
     'cash_registers' => ['all' => ['tenant']],

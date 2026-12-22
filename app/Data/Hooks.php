@@ -222,8 +222,8 @@ class Hooks
                 break;
             case 'profiles':
                 // O próprio atendente edita o perfil, mas o perfil de acesso só quem administra a empresa troca
-                if (array_key_exists('access_profile_id', $changes) && ! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
-                    unset($changes['access_profile_id']);
+                if (! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
+                    unset($changes['access_profile_id'], $changes['campaign_access']);
                 }
                 break;
             case 'invoices':
