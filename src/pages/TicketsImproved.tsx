@@ -11,11 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
 import { exportConversationPdf } from "@/components/tickets/exportConversation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, EyeOff, ListChecks, MailWarning, MoreVertical, Download, Link2, Pause, Play } from "lucide-react";
+import { ArrowLeft, Search, User, Clock, MessageCircle, Send, Phone, FileText, Paperclip, Loader2, Check, CheckCheck, X, Trash2, ArrowRight, RefreshCw, UserCheck, LayoutGrid, Lock, CheckCircle2, PanelRight, Pin, PinOff, Eye, EyeOff, ListChecks, MailWarning, MoreVertical, Download, Link2, Pause, Play, CalendarClock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
@@ -87,6 +88,7 @@ export default function TicketsImproved() {
   const caps = useMessageCapabilities(selectedTicket?.id);
   const [forwardDialogOpen, setForwardDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [forwardTarget, setForwardTarget] = useState<"agent" | "queue" | "bot">("agent");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [selectedQueue, setSelectedQueue] = useState("");
@@ -1241,6 +1243,7 @@ export default function TicketsImproved() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => setChatSearch("")}><Search className="mr-2 h-4 w-4" />Buscar na conversa</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setStatusDialogOpen(true)}><RefreshCw className="mr-2 h-4 w-4" />Mudar status</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setScheduleOpen(true)}><CalendarClock className="mr-2 h-4 w-4" />Agendar mensagem</DropdownMenuItem>
                       {selectedTicket.status !== "closed" && (
                         <DropdownMenuItem onSelect={() => togglePause(selectedTicket)}>
                           {selectedTicket.paused_at ? <><Play className="mr-2 h-4 w-4" />Retomar atendimento</> : <><Pause className="mr-2 h-4 w-4" />Pausar atendimento</>}
@@ -1669,6 +1672,7 @@ export default function TicketsImproved() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ScheduleMessageDialog open={scheduleOpen} onOpenChange={setScheduleOpen} contact={selectedTicket?.contact || null} channelId={selectedTicket?.channel_id} />
     </div>
     </AppLayout>
   );

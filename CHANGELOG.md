@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.88.0] - 2026-12-22
+
+### Adicionado
+- **Agendar mensagem pela conversa e pelo card do CRM:** "Agendar mensagem" no menu ⋮ da conversa e botão de calendário no card do CRM, com datas rápidas (em 1 hora, amanhã às 9h, em 3 dias, próxima segunda, em 30 dias), escolha do canal, texto com {{nome}} e {{primeiro_nome}}, resposta rápida ou um fluxo do robô.
+- **Agendar um fluxo do robô:** no horário, o fluxo escolhido começa na conversa do contato, mesmo desligado em Fluxos do robô.
+- **Painel de Mensagens agendadas:** busca por contato ou mensagem, filtro por canal, aba Canceladas, cancelar várias de uma vez e reagendar (também as que falharam ou foram canceladas).
+- **Indicador no card do CRM:** azul quando há mensagem agendada, laranja quando falhou e cinza quando já foi enviada.
+
 ## [12.86.0] - 2026-12-22
 
 ### Adicionado

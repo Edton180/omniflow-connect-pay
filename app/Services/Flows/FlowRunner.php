@@ -89,6 +89,34 @@ class FlowRunner
         return $this->walk($flow, $session, $this->next($flow, $start['id']), $channel, $ticket, $contact, $reply);
     }
 
+    /**
+     * Começa um fluxo escolhido (mensagem agendada, sequência) na conversa do contato, mesmo inativo
+     * ou com outro gatilho. Uma sessão parada esperando resposta nesta conversa é encerrada antes.
+     */
+    public function start(string $flowId, array $channel, array $ticket, array $contact): bool
+    {
+        $flow = $this->flow($flowId, true);
+        if (! $flow || ($flow['tenant_id'] ?? null) !== ($ticket['tenant_id'] ?? null)) {
+            throw new \InvalidArgumentException('Fluxo não encontrado.');
+        }
+        $start = collect($flow['nodes'])->firstWhere('type', 'start');
+        if (! $start) {
+            throw new \InvalidArgumentException('O fluxo não tem bloco de início.');
+        }
+        DB::table('flow_sessions')->where('ticket_id', $ticket['id'])->whereIn('status', ['waiting', 'delayed', 'running'])
+            ->update(['status' => 'stopped', 'updated_at' => now()]);
+        $id = Schema::newId();
+        DB::table('flow_sessions')->insert([
+            'id' => $id, 'tenant_id' => $ticket['tenant_id'], 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
+            'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode([]), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('flows')->where('id', $flow['id'])->increment('execution_count');
+        $session = (array) DB::table('flow_sessions')->where('id', $id)->first();
+        $channels = app(ChannelManager::class);
+
+        return $this->walk($flow, $session, $this->next($flow, $start['id']), $channel, $ticket, $contact, fn (string $t) => $channels->reply($ticket, $t));
+    }
+
     /** Fluxo ativo que vale para esta conversa: palavra-chave primeiro, depois "todo atendimento novo". */
     private function pick(array $channel, array $contact, string $text, bool $isNew): ?array
     {
