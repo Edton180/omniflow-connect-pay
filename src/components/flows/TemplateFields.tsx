@@ -96,7 +96,11 @@ export function TemplateFields({ d, update, channels }: { d: BlockData; update: 
           </div>
           <Select value={d.template_name ? `${d.template_name}|${d.template_language || ""}` : ""} onValueChange={(v) => { const [name, language] = v.split("|"); update({ template_name: name, template_language: language, params: {} }); }}>
             <SelectTrigger><SelectValue placeholder={approved.length ? "Escolha o modelo" : "Nenhum modelo aprovado"} /></SelectTrigger>
-            <SelectContent>{approved.map((t) => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} ({t.language})</SelectItem>)}</SelectContent>
+            <SelectContent>
+              {approved.map((t) => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} ({t.language})</SelectItem>)}
+              {/* modelo salvo que a lista não trouxe (conexão fora do ar, modelo apagado na Meta) */}
+              {d.template_name && !chosen && <SelectItem value={`${d.template_name}|${d.template_language || ""}`}>{d.template_name} (não encontrado na conexão)</SelectItem>}
+            </SelectContent>
           </Select>
           {pending.length > 0 && <p className="text-[11px] text-amber-600">Em análise ou recusados: {pending.map((t) => `${t.name} (${t.status.toLowerCase()})`).join(", ")}</p>}
           {chosen && <p className="whitespace-pre-wrap rounded-md bg-muted p-2 text-xs">{body(chosen)}</p>}
