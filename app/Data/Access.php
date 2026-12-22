@@ -117,6 +117,9 @@ class Access
             case 'ticket_visible':
                 self::ticketVisible($q, $v, $p);
                 break;
+            case 'contact_visible':
+                self::contactVisible($q, $v, $p);
+                break;
             case 'admin_any':
                 $v->adminTenantIds ? $q->whereRaw('1 = 1') : $none();
                 break;
@@ -165,6 +168,32 @@ class Access
                             ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('own'))->whereNull($p.'assigned_to')->whereIn($p.'queue_id', $myQueues)))));
             });
         });
+    }
+
+    /**
+     * Contatos: com "Atendente só vê os contatos da carteira dele" (tenants.wallet_restrict), o atendente
+     * vê os contatos sem dono, os da carteira dele, os de atendimentos dele e os que esperam na fila. Administrador e supervisor veem todos.
+     */
+    private static function contactVisible(Builder $q, Viewer $v, string $p): void
+    {
+        if (! $v->tenantIds) {
+            $q->whereRaw('1 = 0');
+
+            return;
+        }
+        $full = array_values(array_unique(array_merge($v->adminTenantIds, array_column(
+            array_filter($v->roles, fn ($r) => $r['tenant_id'] && in_array($r['role'], self::SEE_ALL_ROLES, true)), 'tenant_id'))));
+        $me = $v->id ?? '-';
+        $q->whereIn($p.'tenant_id', $v->tenantIds)->where(fn (Builder $w) => $w
+            ->whereIn($p.'tenant_id', $full ?: ['-'])
+            ->orWhereNotIn($p.'tenant_id', fn ($s) => $s->select('id')->from('tenants')->where('wallet_restrict', true))
+            ->orWhere($p.'owner_id', $me)
+            ->orWhereIn($p.'id', fn ($s) => $s->select('contact_id')->from('contact_wallets')->where('user_id', $me))
+            ->orWhere(fn (Builder $o) => $o->whereNull($p.'owner_id')
+                ->whereNotIn($p.'id', fn ($s) => $s->select('contact_id')->from('contact_wallets')))
+            ->orWhereIn($p.'id', fn ($s) => $s->select('contact_id')->from('tickets')->whereNotNull('contact_id')
+                // os dele e os que esperam alguém aceitar (sem o nome, ninguém saberia quem está na fila)
+                ->where(fn ($t) => $t->where('assigned_to', $me)->orWhere(fn ($x) => $x->whereNull('assigned_to')->whereIn('status', ['open', 'pending'])))));
     }
 
     /** Confere se os registros (pela chave primária) passam na regra da operação. */

@@ -95,6 +95,7 @@ class FunctionsController extends Controller
         'contacts-sync' => Functions\ContactsSync::class,
         'group-members-import' => Functions\GroupMembersImport::class,
         'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
+        'contacts-merge' => Functions\ContactsMerge::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

@@ -91,6 +91,10 @@ return [
             'require_close_reason' => 'bool',
             'reopen_grace_minutes' => 'int',
             'hide_contact_data' => 'bool',
+            'wallet_mode' => 'string',
+            'wallet_auto' => 'string',
+            'wallet_months' => 'int',
+            'wallet_restrict' => 'bool',
             'send_delay_seconds' => 'int',
             'send_delay_group' => 'bool',
             'auto_transcribe' => 'bool',
@@ -948,6 +952,7 @@ return [
             'credit_limit' => 'float',
             'owner_id' => 'uuid',
             'bot_disabled' => 'bool',
+            'owner_until' => 'datetime',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -3402,6 +3407,25 @@ return [
         'uuid_pk' => true,
         'fks' => [
             ['name' => 'crm_loss_reasons_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+        ],
+    ],
+    'contact_wallets' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'contact_id' => 'uuid',
+            'queue_id' => 'uuid',
+            'user_id' => 'uuid',
+            'expires_at' => 'datetime',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'contact_wallets_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+            ['name' => 'contact_wallets_contact_id_foreign', 'column' => 'contact_id', 'table' => 'contacts', 'ref' => 'id'],
+            ['name' => 'contact_wallets_queue_id_foreign', 'column' => 'queue_id', 'table' => 'queues', 'ref' => 'id'],
         ],
     ],
     'sst_programs' => [
