@@ -2,7 +2,7 @@
 titulo: Funcionários das empresas atendidas
 resumo: Cadastrar, buscar e importar (planilha ou XML do eSocial) os trabalhadores, com setor, cargo, GHE, situação e histórico de lotação.
 categoria: Segurança do Trabalho
-ordem: 20
+ordem: 21
 telas: /sst/funcionarios
 perfil: todos
 video: seguranca-do-trabalho/funcionarios

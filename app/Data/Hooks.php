@@ -13,6 +13,7 @@ use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\SendDelay;
+use App\Services\Crm\ContactWallets;
 use App\Services\Crm\CrmAutomations;
 use App\Services\Crm\CrmRules;
 use App\Services\Events\EventBus;
@@ -21,6 +22,8 @@ use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
+use App\Services\Sst\SstPcmso;
+use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstRules;
 use App\Services\Tickets\TicketDistributor;
@@ -55,7 +58,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -94,6 +97,10 @@ class Hooks
             $row = SstRules::apply($table, $row, $row);
             if ($table === 'sst_programs') {
                 $row = SstPrograms::beforeSave($row, null, $viewer->id);
+            }
+            $row = SstPcmso::beforeSave($table, $row, null);
+            if ($table === 'sst_exam_schedules') {
+                $row = SstSchedule::beforeSave($row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -152,6 +159,10 @@ class Hooks
             if ($table === 'sst_programs') {
                 $changes = SstPrograms::beforeSave($changes, $old, $viewer->id);
             }
+            $changes = SstPcmso::beforeSave($table, $changes, $old);
+            if ($table === 'sst_exam_schedules') {
+                $changes = SstSchedule::beforeSave($changes, $old);
+            }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
@@ -163,6 +174,15 @@ class Hooks
                 // Quem vê os dados mascarados não pode gravar a máscara por cima do valor real
                 if (in_array((string) ($old['tenant_id'] ?? ''), Access::maskedContactTenants($viewer), true)) {
                     unset($changes['phone'], $changes['email']);
+                }
+                // Dono da carteira: só administrador ou supervisor troca (a carteirização automática usa o sistema)
+                if ($table === 'contacts' && ! $viewer->isService && ! $viewer->isSuperAdmin && ! Access::manages($viewer, $old['tenant_id'] ?? null)) {
+                    unset($changes['owner_id'], $changes['owner_until']);
+                }
+                // Dono trocado à mão: a carteira começa de novo com o prazo da empresa
+                if ($table === 'contacts' && array_key_exists('owner_id', $changes) && ! array_key_exists('owner_until', $changes)
+                    && ($changes['owner_id'] ?? null) !== ($old['owner_id'] ?? null)) {
+                    $changes['owner_until'] = empty($changes['owner_id']) ? null : ContactWallets::until($old['tenant_id'] ?? null);
                 }
                 break;
             case 'profiles':
@@ -204,6 +224,7 @@ class Hooks
                         'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent',
                         'partner_wallet_balance', 'partner_wallet_empty_since', 'wallet_suspended_status']));
                 }
+                $changes = ContactWallets::validateSettings($changes);
                 break;
             case 'payment_gateways':
                 if (array_key_exists('config', $changes)) {
@@ -223,6 +244,7 @@ class Hooks
             if ($table === 'sst_programs') {
                 SstPrograms::checkDelete($old);
             }
+            SstPcmso::checkDelete($table, $old);
         }
     }
 
@@ -238,6 +260,7 @@ class Hooks
                 case 'tickets':
                     if (! empty($row['assigned_to'])) {
                         self::adjustTicketCount($row['assigned_to'], +1);
+                        ContactWallets::claim($row['tenant_id'] ?? null, $row['contact_id'] ?? null, $row['assigned_to'], $row['queue_id'] ?? null, 'first_ticket');
                     }
                     self::createCrmLead($row);
                     break;
@@ -264,6 +287,9 @@ class Hooks
                 case 'sst_machine_findings':
                     SstRules::refreshMachine($row['machine_id'] ?? null);
                     break;
+                case 'sst_exam_schedules':
+                    SstSchedule::sync($row);
+                    break;
             }
         });
         self::safely(fn () => self::emitInsert($table, $row));
@@ -286,6 +312,11 @@ class Hooks
                     if ($closed($new) && ! $closed($old) && ! empty($new['contact_id']) && ($new['column_id'] ?? null) === ($old['column_id'] ?? null)) {
                         CrmAutomations::stopSequences((string) $new['column_id'], (string) $new['contact_id']);
                     }
+                    // Negócio ganho: o contato entra na carteira de quem atende (ou de quem marcou o ganho)
+                    if (($new['status'] ?? null) === 'won' && ($old['status'] ?? null) !== 'won' && ! empty($new['contact_id'])) {
+                        $t = empty($new['ticket_id']) ? null : DB::table('tickets')->where('id', $new['ticket_id'])->first(['assigned_to', 'queue_id']);
+                        ContactWallets::claim($new['tenant_id'] ?? null, $new['contact_id'], $t->assigned_to ?? $viewer->id, $t->queue_id ?? null, 'won');
+                    }
                     break;
                 case 'sst_employees':
                     SstRules::recordHistory($new, $old);
@@ -305,6 +336,9 @@ class Hooks
                     break;
                 case 'tasks':
                     SstRules::syncTaskAction($new, $old);
+                    break;
+                case 'sst_exam_schedules':
+                    SstSchedule::sync($new);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
@@ -329,6 +363,7 @@ class Hooks
                     if (($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
                         if (! empty($new['assigned_to'])) {
                             self::adjustTicketCount($new['assigned_to'], +1);
+                            ContactWallets::claim($new['tenant_id'] ?? null, $new['contact_id'] ?? null, $new['assigned_to'], $new['queue_id'] ?? null, 'first_ticket');
                         }
                         if (! empty($old['assigned_to'])) {
                             self::adjustTicketCount($old['assigned_to'], -1);
@@ -382,6 +417,13 @@ class Hooks
             }
             if ($table === 'sst_machine_findings') {
                 SstRules::refreshMachine($old['machine_id'] ?? null);
+            }
+            if ($table === 'sst_asos') {
+                DB::table('sst_employee_exams')->where('aso_id', $old['id'])->delete();
+                DB::table('sst_exam_schedules')->where('aso_id', $old['id'])->update(['aso_id' => null]);
+            }
+            if ($table === 'sst_exam_schedules') {
+                SstSchedule::removed($old);
             }
             if ($table === 'channels' && in_array($old['type'] ?? null, ['evolution_go', 'whatsapp_bob'], true)) {
                 EvolutionGoService::forChannel($old)->onChannelDeleted(self::decode('channels', $old));

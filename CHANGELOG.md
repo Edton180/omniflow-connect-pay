@@ -9,6 +9,34 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Pagar uma conta** pergunta de qual conta saiu o dinheiro, já com a conta padrão escolhida. Desfazer o pagamento tira o lançamento do extrato.
 - **Fechamento do caixa do PDV:** o dinheiro das vendas entra na conta da gaveta, e Pix, cartões e transferência entram na conta do banco escolhida. Boleto, crediário, carnê e crédito da loja ficam de fora (viram contas a receber). Devoluções em dinheiro e estornos no cartão saem como lançamentos próprios. Reabrir o caixa desfaz o lançamento, e fechar de novo não duplica.
 
+## [12.104.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3b:** tela **Agenda de exames** em quadro (agendados, realizados, faltas e cancelados).
+- Cada agendamento entra na **Agenda** do sistema e, se o funcionário tem WhatsApp, agenda um **lembrete no WhatsApp** para a véspera. Remarcar move os dois; cancelar apaga o lembrete que ainda não saiu.
+- Botão **Agendar** nos exames vencidos ou a vencer da tela Exames.
+- Tutorial "Agenda de exames", com vídeo.
+
+## [12.103.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3a:** tela **Exames** com o catálogo de exames da clínica (com botão para adicionar os exames mais comuns) e a lista de exames vencidos ou que vencem em 30 dias de todas as empresas atendidas.
+- Aba **PCMSO** na ficha da empresa: que exames cada cargo ou GHE faz, em que tipo de ASO e a periodicidade. Mostra a situação dos exames de cada funcionário (em dia, vencendo, vencido ou pendente); o vencimento é calculado sozinho.
+- Aba **ASO**: atestado com os exames sugeridos pelo PCMSO, resultado de cada exame, médico e conclusão (apto, apto com restrição ou inapto). Emitido, fica travado e sai em PDF com os riscos, os exames e os campos de assinatura.
+- Tutorial "Exames, PCMSO e ASO", com vídeo.
+## [12.102.0] - 2026-12-22
+
+### Adicionado
+- **Carteira de clientes** (Configurações › Atendimento): **única** (um dono por contato, para pré-venda)
+  ou **múltipla** (um dono por fila, para pós-venda), com prazo de 1 a 12 meses. O atendimento novo do
+  contato vai primeiro para o dono da carteira naquela fila.
+- **Carteirização automática**: quem assume o atendimento ou quem ganha o negócio no CRM vira dono do
+  contato (só quando a carteira está vazia ou vencida). Carteiras vencidas são liberadas sozinhas.
+- **Atendente só vê os contatos da carteira dele** (opcional, conferido no servidor). Administrador e
+  supervisor veem todos.
+- **Contatos duplicados** (Contatos › Duplicados): acha contatos com o mesmo telefone (com ou sem o nono
+  dígito) ou e-mail e junta num só, levando conversas, negócios, tarefas, agendamentos e etiquetas.
+
 ## [12.101.0] - 2026-12-22
 
 ### Adicionado

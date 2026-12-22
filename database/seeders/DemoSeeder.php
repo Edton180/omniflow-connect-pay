@@ -182,7 +182,7 @@ class DemoSeeder extends Seeder
         $n = 0;
         $first = null;
         $prevRole = null;
-        $sectorIds = $gheIds = $companyIds = [];
+        $sectorIds = $gheIds = $companyIds = $empIds = $roleIds = [];
         foreach ($companies as $ci => [$name, $trade, $cnpj, $cnae, $grade, $city, $structure]) {
             // As duas primeiras são do mesmo grupo; a construtora presta serviço para a metalúrgica
             $company = $this->row('sst_companies', ['tenant_id' => $tenant, 'name' => $name, 'trade_name' => $trade, 'group_name' => $ci < 2 ? 'Grupo Horizonte' : null, 'contractor_company_id' => $ci === 1 ? $first : null, 'doc_type' => 'cnpj', 'document' => $this->cnpj($cnpj), 'cnae' => $cnae, 'risk_grade' => $grade, 'city' => $city, 'state' => 'SP', 'contact_name' => 'RH '.$trade, 'phone' => '551130'.str_pad((string) (400000 + $ci * 1111), 6, '0'), 'pcmso_doctor_id' => $ci < 2 ? $doctor : null, 'environment_responsible_id' => $ci < 2 ? $engineer : null, 'is_active' => true]);
@@ -194,11 +194,12 @@ class DemoSeeder extends Seeder
                 $sectorIds[$ci][$sector] = $sectorId;
                 $gheIds[$ci] = $ghe;
                 $companyIds[$ci] = $company;
-                $roleId = $this->row('sst_roles', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => $role, 'cbo' => $ci === 2 && $sector === 'Atendimento' ? null : $cbo, 'is_active' => true]);
+                $roleId = $roleIds[$ci][$sector] = $this->row('sst_roles', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => $role, 'cbo' => $ci === 2 && $sector === 'Atendimento' ? null : $cbo, 'is_active' => true]);
                 for ($k = 0; $k < 2 && $n < count($names); $k++, $n++) {
                     $gheId = $sector === 'Administrativo' || $sector === 'Atendimento' ? null : $ghe;
                     $admission = $this->now->copy()->subMonths(3 + $n * 5);
                     $emp = $this->row('sst_employees', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $roleId, 'ghe_id' => $gheId, 'name' => $names[$n], 'cpf' => $this->cpf((string) (200000000 + $n * 7654321)), 'birth_date' => $this->now->copy()->subYears(24 + $n * 2)->subDays($n * 40)->toDateString(), 'gender' => $n % 2 ? 'F' : 'M', 'registration' => (string) (1000 + $n), 'admission_date' => $admission->toDateString(), 'phone' => '55119'.(76540000 + $n * 311), 'status' => $n === 4 ? 'away' : 'active']);
+                    $empIds[$ci][] = ['id' => $emp, 'role' => $roleId, 'ghe' => $gheId];
                     // Histórico de lotação; o terceiro funcionário começou em outro cargo e foi promovido
                     $start = $admission->toDateString();
                     if ($n === 2 && $prevRole) {
@@ -253,6 +254,43 @@ class DemoSeeder extends Seeder
         $this->row('sst_programs', $pgr);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
             'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
+
+        // PCMSO da metalúrgica: catálogo de exames, regras por GHE/cargo e ASOs (um vencido, um a vencer e um rascunho)
+        $exam = fn (string $name, string $kind, ?string $code = null) => $this->row('sst_exams', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'esocial_code' => $code, 'is_active' => true]);
+        $clinico = $exam('Exame clínico (anamnese e exame físico)', 'clinico');
+        $audio = $exam('Audiometria tonal', 'complementar', '0281');
+        $espiro = $exam('Espirometria', 'complementar', '0723');
+        $exam('Acuidade visual', 'complementar');
+        $exam('Hemograma completo', 'complementar');
+        $rule = fn (string $examId, array $v) => $this->row('sst_exam_rules', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'exam_id' => $examId, 'on_admission' => true, 'on_return' => false, 'on_change' => false, 'on_dismissal' => false] + $v);
+        $rule($clinico, ['periodic_months' => 12, 'on_return' => true, 'on_change' => true, 'on_dismissal' => true]);
+        $rule($audio, ['ghe_id' => $gheIds[0], 'periodic_months' => 6, 'on_dismissal' => true]);
+        $rule($espiro, ['role_id' => $roleIds[0]['Solda'], 'periodic_months' => 12]);
+        $aso = function (array $emp, string $kind, int $daysAgo, bool $issued, array $exams) use ($tenant, $companyIds, $doctor) {
+            $date = $this->now->copy()->subDays($daysAgo)->toDateString();
+            $a = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => $kind, 'exam_date' => $date, 'doctor_id' => $doctor, 'result' => $issued ? 'apto' : null, 'status' => 'draft'];
+            $a['id'] = $this->row('sst_asos', $a);
+            foreach ($exams as [$examId, $months]) {
+                $this->row('sst_employee_exams', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'exam_id' => $examId, 'aso_id' => $a['id'], 'performed_at' => $date, 'result' => $issued ? 'normal' : null,
+                    'next_due' => $this->now->copy()->subDays($daysAgo)->addMonthsNoOverflow($months)->toDateString()]);
+            }
+            if ($issued) {
+                DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo),
+                    'snapshot' => json_encode(\App\Services\Sst\SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            }
+        };
+        $aso($empIds[0][0], 'periodico', 190, true, [[$clinico, 12], [$audio, 6]]);
+        $aso($empIds[0][1], 'admissional', 350, true, [[$clinico, 12], [$audio, 6]]);
+        $aso($empIds[0][2], 'periodico', 0, false, [[$clinico, 12], [$audio, 6], [$espiro, 12]]);
+
+        // Agenda de exames: um amanhã (com lembrete), um realizado e uma falta; cada um vai para a Agenda
+        $tz = (string) config('app.business_timezone', 'America/Sao_Paulo');
+        foreach ([[$empIds[0][1], 1, 9, 'scheduled'], [$empIds[0][3], 2, 14, 'scheduled'], [$empIds[0][0], -6, 10, 'done'], [$empIds[0][5], -3, 8, 'missed']] as [$emp, $days, $hour, $status]) {
+            $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => 'periodico', 'duration_minutes' => 30, 'place' => 'Clínica, unidade Centro', 'status' => $status, 'remind' => true,
+                'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
+            $row['id'] = $this->row('sst_exam_schedules', $row);
+            \App\Services\Sst\SstSchedule::sync($row);
+        }
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
