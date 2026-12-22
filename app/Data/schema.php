@@ -1365,6 +1365,8 @@ return [
             'status' => 'string',
             'error_message' => 'string',
             'sent_at' => 'datetime',
+            'flow_id' => 'uuid',
+            'lead_id' => 'uuid',
             'created_by' => 'uuid',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

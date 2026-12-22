@@ -83,6 +83,33 @@ class OutboundTest extends EvolutionGoTestCase
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text') && $r['number'] === '5511977776666');
     }
 
+    public function test_agendada_personaliza_e_comeca_fluxo(): void
+    {
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $this->tenant, 'name' => 'Ana Souza', 'phone' => '5511977776666']);
+        $flow = (string) Str::uuid();
+        DB::table('flows')->insert(['id' => $flow, 'tenant_id' => $this->tenant, 'name' => 'Retorno', 'is_active' => false, 'trigger_type' => 'keyword', 'trigger_value' => 'x',
+            'channel_ids' => json_encode([]), 'execution_count' => 0, 'priority' => 0,
+            'nodes' => json_encode([['id' => 's', 'type' => 'start', 'data' => []], ['id' => 'm', 'type' => 'message', 'data' => ['text' => 'Voltou, {first_name}?']]]),
+            'edges' => json_encode([['source' => 's', 'target' => 'm']])]);
+        $other = $this->tenant();
+        $alien = (string) Str::uuid();
+        DB::table('flows')->insert(['id' => $alien, 'tenant_id' => $other, 'name' => 'Outra', 'is_active' => true, 'trigger_type' => 'new_ticket', 'channel_ids' => '[]', 'execution_count' => 0, 'priority' => 0,
+            'nodes' => json_encode([['id' => 's', 'type' => 'start', 'data' => []]]), 'edges' => '[]']);
+        $rows = ['text' => ['body' => 'Oi {{primeiro_nome}}!'], 'flow' => ['flow_id' => $flow], 'alien' => ['flow_id' => $alien]];
+        foreach ($rows as $id => $extra) {
+            DB::table('scheduled_messages')->insert($extra + ['id' => $ids[$id] = (string) Str::uuid(), 'tenant_id' => $this->tenant, 'contact_id' => $contact['id'], 'channel_id' => $this->channel['id'], 'send_at' => now()->subMinute(), 'status' => 'pending']);
+        }
+
+        $this->artisan('messages:send-scheduled')->assertSuccessful();
+
+        $this->assertSame('sent', DB::table('scheduled_messages')->where('id', $ids['text'])->value('status'));
+        $this->assertSame('sent', DB::table('scheduled_messages')->where('id', $ids['flow'])->value('status'));
+        $this->assertSame('failed', DB::table('scheduled_messages')->where('id', $ids['alien'])->value('status'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text') && $r['text'] === 'Oi Ana!');
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text') && $r['text'] === 'Voltou, Ana?');
+        $this->assertSame(1, (int) DB::table('flows')->where('id', $flow)->value('execution_count'));
+    }
+
     public function test_disparo_em_massa_personaliza_e_respeita_pausa(): void
     {
         $ids = [];

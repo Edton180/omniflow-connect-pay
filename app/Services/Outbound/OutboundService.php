@@ -34,22 +34,7 @@ class OutboundService
             throw new InvalidArgumentException('Escreva a mensagem ou informe um arquivo.');
         }
         $db = Store::system();
-        $preview = trim($text) !== '' ? mb_substr($text, 0, 200) : '📎 Arquivo';
-
-        $ticket = $db->first('tickets', ['tenant_id' => $channel['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $channel['id'], 'status' => self::OPEN], ['created_at' => 'desc']);
-        $ticket = $ticket
-            ? $db->update('tickets', $ticket['id'], ['last_message' => $preview])
-            : $db->insert('tickets', [
-                'tenant_id' => $channel['tenant_id'],
-                'contact_id' => $contact['id'],
-                'channel_id' => $channel['id'],
-                'channel' => $channel['type'],
-                'queue_id' => $channel['queue_id'] ?? null,
-                'assigned_to' => $senderId,
-                'status' => 'open',
-                'priority' => 'medium',
-                'last_message' => $preview,
-            ]);
+        $ticket = $this->ticket($channel, $contact, $senderId, trim($text) !== '' ? mb_substr($text, 0, 200) : '📎 Arquivo');
 
         $message = $db->insert('messages', [
             'ticket_id' => $ticket['id'],
@@ -64,6 +49,28 @@ class OutboundService
         ChannelManager::queue($message['id']);
 
         return ['ticket' => $ticket, 'message' => $db->find('messages', $message['id']) ?? $message];
+    }
+
+    /** Atendimento aberto do contato neste canal; abre um se não houver. */
+    public function ticket(array $channel, array $contact, ?string $senderId = null, ?string $preview = null): array
+    {
+        $db = Store::system();
+        $ticket = $db->first('tickets', ['tenant_id' => $channel['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $channel['id'], 'status' => self::OPEN], ['created_at' => 'desc']);
+        if ($ticket) {
+            return $preview === null ? $ticket : $db->update('tickets', $ticket['id'], ['last_message' => $preview]);
+        }
+
+        return $db->insert('tickets', [
+            'tenant_id' => $channel['tenant_id'],
+            'contact_id' => $contact['id'],
+            'channel_id' => $channel['id'],
+            'channel' => $channel['type'],
+            'queue_id' => $channel['queue_id'] ?? null,
+            'assigned_to' => $senderId,
+            'status' => 'open',
+            'priority' => 'medium',
+            'last_message' => $preview,
+        ]);
     }
 
     /** Contato da empresa pelo telefone ou e-mail; cria se não existir. */

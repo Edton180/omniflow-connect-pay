@@ -7,19 +7,21 @@
 namespace App\Console\Commands;
 
 use App\Data\Store;
+use App\Services\Broadcast\BroadcastService;
+use App\Services\Flows\FlowRunner;
 use App\Services\Outbound\OutboundService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** Envia as mensagens agendadas cujo horário chegou (rodado a cada minuto). */
+/** Envia as mensagens agendadas (texto ou fluxo do robô) cujo horário chegou (rodado a cada minuto). */
 class SendScheduledMessages extends Command
 {
     protected $signature = 'messages:send-scheduled';
 
     protected $description = 'Envia as mensagens agendadas para contatos';
 
-    public function handle(OutboundService $outbound): int
+    public function handle(OutboundService $outbound, FlowRunner $flows): int
     {
         $db = Store::system();
         $due = DB::table('scheduled_messages')->where('status', 'pending')->where('send_at', '<=', now())->orderBy('send_at')->limit(200)->pluck('id');
@@ -36,8 +38,18 @@ class SendScheduledMessages extends Command
                 if (! $channel || ! $contact) {
                     throw new \InvalidArgumentException('Canal ou contato excluído.');
                 }
-                $result = $outbound->send($channel, $contact, (string) $row['body'], $row['media_url'], $row['media_type'], $row['created_by']);
-                DB::table('scheduled_messages')->where('id', $id)->update(['status' => 'sent', 'sent_at' => now(), 'ticket_id' => $result['ticket']['id'], 'error_message' => null, 'updated_at' => now()]);
+                if ($channel['tenant_id'] !== $row['tenant_id'] || $contact['tenant_id'] !== $row['tenant_id']) {
+                    throw new \InvalidArgumentException('Canal ou contato de outra empresa.');
+                }
+                if (! empty($row['flow_id'])) {
+                    // Fluxo do robô: abre (ou usa) a conversa e começa o fluxo escolhido
+                    $ticket = $outbound->ticket($channel, $contact, $row['created_by']);
+                    $flows->start((string) $row['flow_id'], $channel, $ticket, $contact);
+                } else {
+                    $text = BroadcastService::personalize((string) $row['body'], $contact);
+                    $ticket = $outbound->send($channel, $contact, $text, $row['media_url'], $row['media_type'], $row['created_by'])['ticket'];
+                }
+                DB::table('scheduled_messages')->where('id', $id)->update(['status' => 'sent', 'sent_at' => now(), 'ticket_id' => $ticket['id'], 'error_message' => null, 'updated_at' => now()]);
                 $sent++;
             } catch (Throwable $e) {
                 DB::table('scheduled_messages')->where('id', $id)->update(['status' => 'failed', 'error_message' => mb_substr($e->getMessage(), 0, 500), 'updated_at' => now()]);
