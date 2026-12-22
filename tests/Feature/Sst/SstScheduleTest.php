@@ -48,6 +48,13 @@ class SstScheduleTest extends TestCase
         $this->assertNull($row->reminder_id);
         $this->assertSame('Nenhum canal de WhatsApp ativo.', $row->reminder_note);
 
+        // Só o WhatsApp oficial: sem lembrete livre (fora da janela de 24 h exige modelo aprovado)
+        $waba = Schema::newId();
+        DB::table('channels')->insert(['id' => $waba, 'tenant_id' => $t, 'name' => 'Oficial', 'type' => 'waba', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $call('update', 'sst_exam_schedules', ['place' => 'Clínica Centro'], $s)->assertOk();
+        $this->assertNull(DB::table('sst_exam_schedules')->where('id', $s)->value('reminder_id'));
+        $this->assertStringContainsString('modelo aprovado', DB::table('sst_exam_schedules')->where('id', $s)->value('reminder_note'));
+
         // Com canal: lembrete na véspera; remarcar move o lembrete e o compromisso
         DB::table('channels')->insert(['id' => Schema::newId(), 'tenant_id' => $t, 'name' => 'WhatsApp', 'type' => 'whatsapp_bob', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $later = $at->copy()->addDay();

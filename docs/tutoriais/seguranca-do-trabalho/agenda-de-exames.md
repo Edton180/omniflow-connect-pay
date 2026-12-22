@@ -18,7 +18,7 @@ Abra **Segurança do Trabalho › Agenda de exames**.
 
 ![Agenda de exames](midia/seguranca-do-trabalho/agenda-de-exames-1.jpg)
 
-O cartão de cada exame agendado mostra **Lembrete no WhatsApp** quando o aviso foi agendado. Se não foi, mostra o motivo: funcionário sem WhatsApp no cadastro, nenhum canal de WhatsApp ativo ou exame em menos de 1 hora. Exame que passou do horário sem ser marcado fica em vermelho.
+O cartão de cada exame agendado mostra **Lembrete no WhatsApp** quando o aviso foi agendado. Se não foi, mostra o motivo: funcionário sem WhatsApp no cadastro, nenhum canal de WhatsApp ativo, só o WhatsApp oficial (que exige modelo aprovado para mensagem fora da conversa) ou exame em menos de 1 hora. Exame que passou do horário sem ser marcado fica em vermelho.
 
 ## Agendar um exame
 
@@ -30,7 +30,7 @@ O cartão de cada exame agendado mostra **Lembrete no WhatsApp** quando o aviso 
 
 ![Agendar exame](midia/seguranca-do-trabalho/agenda-de-exames-2.jpg)
 
-O lembrete sai pelo canal de WhatsApp ativo da empresa e aparece em **Mensagens agendadas**. O funcionário ganha um contato em **Contatos** (pelo telefone do cadastro), e a resposta dele chega no atendimento como qualquer conversa.
+O lembrete sai pelo canal da API BOB (ou outro canal de WhatsApp não oficial) ativo da empresa e aparece em **Mensagens agendadas**. O funcionário ganha um contato em **Contatos** (pelo telefone do cadastro), e a resposta dele chega no atendimento como qualquer conversa.
 
 ## No dia do exame
 

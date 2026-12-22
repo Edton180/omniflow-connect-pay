@@ -114,8 +114,10 @@ class SstSchedule
         $channel = self::whatsappChannel($row['tenant_id']);
         if (! $channel) {
             $drop();
+            // A API oficial só manda texto livre a quem escreveu nas últimas 24 h: o lembrete precisaria de modelo aprovado
+            $official = DB::table('channels')->where('tenant_id', $row['tenant_id'])->whereIn('type', ['whatsapp', 'waba'])->where('status', 'active')->exists();
 
-            return [null, 'Nenhum canal de WhatsApp ativo.'];
+            return [null, $official ? 'O WhatsApp oficial exige modelo aprovado: use a API BOB para o lembrete.' : 'Nenhum canal de WhatsApp ativo.'];
         }
         $local = $at->copy()->setTimezone((string) config('app.business_timezone', 'America/Sao_Paulo'));
         $first = explode(' ', trim($e->name))[0];
@@ -162,7 +164,7 @@ class SstSchedule
 
     private static function whatsappChannel(string $tenantId): ?object
     {
-        foreach ([[WhatsappBobService::TYPE], ['evolution_go', 'whatsapp', 'waba', 'zapi']] as $types) {
+        foreach ([[WhatsappBobService::TYPE], ['evolution_go', 'zapi']] as $types) {
             $c = DB::table('channels')->where('tenant_id', $tenantId)->whereIn('type', $types)->where('status', 'active')
                 ->orderByDesc('is_default')->orderBy('created_at')->first(['id']);
             if ($c) {
