@@ -109,6 +109,7 @@ class NfseNacionalTest extends TestCase
         $dps = self::unpack($sent['dpsXmlGZipB64']);
         $this->assertStringContainsString('Id="DPS'.'3550308'.'2'.'12345678000195'.'00001'.'000000000000001"', $dps);
         $this->assertStringContainsString('<tpAmb>2</tpAmb>', $dps);
+        $this->assertStringContainsString('<dCompet>'.now()->setTimezone('America/Sao_Paulo')->subMinute()->format('Y-m-d').'</dCompet>', $dps);
         $this->assertStringContainsString('<IM>1234567</IM>', $dps);
         $this->assertStringContainsString('<opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN>', $dps);
         $this->assertStringContainsString('<CPF>12345678909</CPF><xNome>Maria Cliente</xNome>', $dps);
@@ -120,6 +121,17 @@ class NfseNacionalTest extends TestCase
         // Consultar de novo não reenvia a DPS.
         app(FiscalService::class)->issue($sale['id'], null, 'nfse');
         $this->assertCount(1, Http::recorded(fn (Request $r) => $r->method() === 'POST'));
+    }
+
+    public function test_competencia_e_o_dia_do_servico_e_nao_o_da_emissao(): void
+    {
+        Http::fake(['sefin.producaorestrita.nfse.gov.br/*' => Http::response(['erros' => [['Codigo' => 'E0000', 'Descricao' => 'x']]], 400)]);
+        $sale = $this->sale();
+        DB::table('service_orders')->where('id', $sale['id'])->update(['created_at' => now()->subDays(40), 'completed_at' => now()->subDays(35)]);
+        app(FiscalService::class)->issue($sale['id'], null, 'nfse');
+
+        $dps = self::unpack(Http::recorded()->first()[0]['dpsXmlGZipB64']);
+        $this->assertStringContainsString('<dCompet>'.now()->subDays(35)->setTimezone('America/Sao_Paulo')->format('Y-m-d').'</dCompet>', $dps);
     }
 
     public function test_recusa_da_sefin_vira_mensagem_com_o_codigo(): void

@@ -10,10 +10,12 @@ namespace App\Services\Fiscal\Sefaz;
 
 use App\Services\Fiscal\FiscalCodes;
 use App\Services\Fiscal\FiscalSale;
+use Carbon\CarbonInterface;
 use DOMDocument;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use NFePHP\Common\Certificate;
@@ -92,7 +94,7 @@ class NfseNacional
         $add($inf, 'verAplic', 'OmniFlow-'.mb_substr((string) config('app.version', '1'), 0, 11));
         $add($inf, 'serie', (string) $number->serie);
         $add($inf, 'nDPS', (string) $number->numero);
-        $add($inf, 'dCompet', $now->format('Y-m-d'));
+        $add($inf, 'dCompet', $this->competence($sale, $now));
         $add($inf, 'tpEmit', '1');
         $add($inf, 'cLocEmi', $cMun);
 
@@ -300,6 +302,15 @@ class NfseNacional
     private function version(): string
     {
         return (string) config('omniflow.fiscal.nfse_versao', self::SCHEMA);
+    }
+
+    /** Competência: o dia do serviço (conclusão da ordem ou data da venda), nunca depois da emissão. */
+    private function competence(FiscalSale $sale, CarbonInterface $now): string
+    {
+        $when = $sale->order->completed_at ?? $sale->order->created_at ?? null;
+        $day = $when ? Carbon::parse($when, 'UTC')->setTimezone('America/Sao_Paulo') : $now;
+
+        return ($day->lessThan($now) ? $day : $now)->format('Y-m-d');
     }
 
     /** Situação no Simples (opSimpNac) e regime de apuração (regApTribSN, só ME/EPP). */
