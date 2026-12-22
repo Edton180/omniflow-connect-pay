@@ -38,8 +38,13 @@ class SalesReportService
         $returns = $ids ? DB::table('sale_returns')->whereIn('service_order_id', $ids)->get(['service_order_id', 'total']) : collect();
         $returnedByOrder = $returns->groupBy('service_order_id')->map(fn ($r) => (float) $r->sum('total'));
 
+        // Itens com comissão própria do produto (o resto usa a comissão do vendedor)
+        $items = $ids ? DB::table('service_order_items as i')->leftJoin('products as p', 'p.id', '=', 'i.product_id')->whereIn('i.service_order_id', $ids)
+            ->get(['i.service_order_id', 'i.total', 'p.commission_percent'])->groupBy('service_order_id') : collect();
+
         $byDay = [];
         $bySeller = [];
+        $saleShares = [];
         foreach ($orders as $o) {
             $net = (float) $o->total_value - ($returnedByOrder[$o->id] ?? 0);
             $day = substr((string) $o->completed_at, 0, 10);
@@ -49,6 +54,15 @@ class SalesReportService
             $bySeller[$key] ??= ['user_id' => $seller, 'name' => null, 'count' => 0, 'total' => 0.0, 'commission_percent' => null, 'commission' => 0.0];
             $bySeller[$key]['count']++;
             $bySeller[$key]['total'] = round($bySeller[$key]['total'] + $net, 2);
+            // Parte da venda com comissão do produto: [valor líquido, % do produto]; o que sobra fica com a % do vendedor
+            $its = $items[$o->id] ?? collect();
+            $itemsGross = (float) $its->sum('total');
+            $factor = $itemsGross > 0 ? $net / $itemsGross : 0;
+            foreach ($its as $it) {
+                if ($it->commission_percent !== null) {
+                    $saleShares[$key][] = [(float) $it->total * $factor, (float) $it->commission_percent];
+                }
+            }
         }
         $userIds = array_filter(array_column($bySeller, 'user_id'));
         $names = DB::table('profiles')->whereIn('id', $userIds)->pluck('full_name', 'id');
@@ -57,7 +71,9 @@ class SalesReportService
             $s['name'] = $s['user_id'] ? ($names[$s['user_id']] ?? 'Usuário') : 'Sem vendedor';
             $rate = $s['user_id'] && isset($rates[$s['user_id']]) ? (float) $rates[$s['user_id']] : null;
             $s['commission_percent'] = $rate;
-            $s['commission'] = $rate ? round($s['total'] * $rate / 100, 2) : 0.0;
+            $own = array_sum(array_column($saleShares[$s['user_id'] ?: 'none'] ?? [], 0));
+            $productCommission = array_sum(array_map(fn ($p) => $p[0] * $p[1] / 100, $saleShares[$s['user_id'] ?: 'none'] ?? []));
+            $s['commission'] = round($productCommission + ($rate ? ($s['total'] - $own) * $rate / 100 : 0), 2);
         }
         unset($s);
         usort($bySeller, fn ($a, $b) => $b['total'] <=> $a['total']);

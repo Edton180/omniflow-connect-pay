@@ -1950,6 +1950,7 @@ return [
             'promo_end' => 'date',
             'wholesale_price' => 'float',
             'wholesale_min_qty' => 'float',
+            'commission_percent' => 'float',
             'take_qty' => 'int',
             'pay_qty' => 'int',
             'kitchen' => 'bool',

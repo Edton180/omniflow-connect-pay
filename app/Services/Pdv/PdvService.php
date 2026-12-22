@@ -284,7 +284,8 @@ class PdvService
             throw new InvalidArgumentException('Use o botão Cancelar venda.');
         }
 
-        $items = $this->items($tenantId, (array) ($d['items'] ?? []), $perms['can_change_price']);
+        $priceTable = app(PriceTableService::class)->forContact($tenantId, $d['contact_id'] ?? null);
+        $items = $this->items($tenantId, (array) ($d['items'] ?? []), $perms['can_change_price'], $priceTable);
         $subtotal = round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['discount'], $items)), 2);
         $discount = round(max(0, (float) ($d['discount'] ?? 0)), 2);
         if ($discount > 0 && ! $perms['can_give_discount'] && (! $existing || $discount != (float) $existing->discount_value)) {
@@ -784,13 +785,14 @@ class PdvService
      * Pedido de aprovação de desconto acima do limite: calcula o desconto como a gravação da venda calcularia
      * e manda para o CounterService registrar e avisar os gerentes.
      */
-    public function discountRequest(Viewer $viewer, string $tenantId, array $rawItems, float $discount): array
+    public function discountRequest(Viewer $viewer, string $tenantId, array $rawItems, float $discount, ?string $contactId = null): array
     {
         $perms = $this->permissions($viewer, $tenantId);
         if (! $perms['can_give_discount']) {
             throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
         }
-        [$gross, $given] = $this->givenDiscount($this->items($tenantId, $rawItems, $perms['can_change_price']), round(max(0, $discount), 2));
+        $table = app(PriceTableService::class)->forContact($tenantId, $contactId);
+        [$gross, $given] = $this->givenDiscount($this->items($tenantId, $rawItems, $perms['can_change_price'], $table), round(max(0, $discount), 2));
         if ($given <= 0.001 || $gross <= 0) {
             throw new InvalidArgumentException('Esta venda não tem desconto para aprovar.');
         }
@@ -1006,7 +1008,8 @@ class PdvService
 
     // ------------------------------------------------------------------ apoio
 
-    private function items(string $tenantId, array $raw, bool $canChangePrice): array
+    /** @param  ?array  $table  tabela de preço do cliente (PriceTableService::forContact) */
+    private function items(string $tenantId, array $raw, bool $canChangePrice, ?array $table = null): array
     {
         $out = [];
         $ids = array_filter(array_column($raw, 'product_id'));
@@ -1027,7 +1030,9 @@ class PdvService
             $price = round((float) ($i['unit_price'] ?? 0), 2);
             $rule = $product ? PriceRules::apply($product, $qty) : null;
             $promoPrice = $rule && abs($price - $rule['unit_price']) < 0.001;
-            if ($product && ! $canChangePrice && ! $promoPrice && abs($price - (float) $product->unit_price) > 0.001) {
+            $tablePrice = $product ? PriceTableService::price($table, $product) : null;
+            if ($product && ! $canChangePrice && ! $promoPrice && abs($price - (float) $product->unit_price) > 0.001
+                && ($tablePrice === null || abs($price - $tablePrice) > 0.001)) {
                 throw new InvalidArgumentException('Você não tem permissão para alterar o preço de "'.$product->name.'".');
             }
             if ($price < 0) {
