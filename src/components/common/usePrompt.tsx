@@ -31,7 +31,8 @@ export function usePrompt(): [(titulo: string, opcoes?: Opcoes) => Promise<strin
 
   const janela = (
     <Dialog open={!!estado} onOpenChange={(o) => { if (!o) fechar(null); }}>
-      <DialogContent className="sm:max-w-md">
+      {/* Teclas F do PDV (F2 finalizar...) não agem por trás desta janela */}
+      <DialogContent className="sm:max-w-md" onKeyDown={(e) => { if (/^F\d+$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); } }}>
         <DialogHeader><DialogTitle className="text-base">{estado?.titulo}</DialogTitle></DialogHeader>
         <form onSubmit={(e) => { e.preventDefault(); if (ok) fechar(valor.trim()); }} className="space-y-4">
           <Campo autoFocus value={valor} placeholder={estado?.opcoes.placeholder} onChange={(e) => setValor(e.target.value)} />
