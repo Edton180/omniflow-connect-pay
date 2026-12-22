@@ -1,7 +1,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Importa funcionários de uma planilha (.xlsx ou .csv) para uma empresa atendida. Unidades, setores,
+ * Importa funcionários de uma planilha (.xlsx ou .csv) ou de XML de admissão do eSocial para uma empresa atendida. Unidades, setores,
  * cargos e GHE que ainda não existem são criados pelo nome. CPF já cadastrado na empresa é atualizado.
  */
 import { useEffect, useMemo, useState } from "react";
@@ -26,6 +26,31 @@ const HEADERS: Record<string, string> = {
   telefone: "phone", whatsapp: "phone", celular: "phone", email: "email", "e-mail": "email",
 };
 const TEMPLATE = ["Nome", "CPF", "Matrícula", "Nascimento", "Sexo", "Admissão", "Unidade", "Setor", "Cargo", "CBO", "GHE", "WhatsApp", "E-mail"];
+/**
+ * Lê eventos do eSocial de admissão (S-2200) e de início de trabalhador sem vínculo (S-2300), um por
+ * arquivo ou vários num lote. Busca as tags pelo nome, sem depender da versão do leiaute.
+ */
+function readAdmissionXml(xml: string): Record<string, string | null>[] {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("XML inválido.");
+  const events = [...doc.getElementsByTagNameNS("*", "evtAdmissao"), ...doc.getElementsByTagNameNS("*", "evtTSVInicio")];
+  return events.map((ev) => {
+    const tag = (...names: string[]) => {
+      for (const n of names) {
+        const v = ev.getElementsByTagNameNS("*", n)[0]?.textContent?.trim();
+        if (v) return v;
+      }
+      return null;
+    };
+    return {
+      name: tag("nmTrab"), cpf: tag("cpfTrab"), gender: tag("sexo"), birth_date: tag("dtNascto"),
+      registration: tag("matricula"), admission_date: tag("dtAdm", "dtInicio"),
+      role: tag("nmCargo", "nmFuncao"), cbo: tag("CBOCargo", "CBOFuncao"),
+      phone: tag("fonePrinc"), email: tag("emailPrinc"),
+    };
+  });
+}
+
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 interface Parsed { line: number; data: Record<string, string | null>; error: string | null }
@@ -54,34 +79,48 @@ export function ImportEmployeesDialog({ open, onOpenChange, companies, defaultCo
     URL.revokeObjectURL(a.href);
   };
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    setFileName(file.name);
+  /** Confere nome e CPF de cada registro e marca os problemas para a prévia. */
+  const check = (records: { line: number; data: Record<string, string | null> }[]): Parsed[] => {
+    const seen = new Set<string>();
+    return records.map(({ line, data }) => {
+      const cpf = onlyDigits(data.cpf).padStart(11, "0");
+      data.cpf = cpf;
+      let error: string | null = null;
+      if (!data.name) error = "Sem nome";
+      else if (!validCpf(cpf)) error = "CPF inválido";
+      else if (seen.has(cpf)) error = "CPF repetido no arquivo";
+      seen.add(cpf);
+      const g = norm(data.gender);
+      data.gender = g.startsWith("f") ? "F" : g.startsWith("m") ? "M" : null;
+      return { line, data, error };
+    });
+  };
+
+  const onFile = async (files: FileList | null) => {
+    const list = [...(files || [])];
+    if (!list.length) return;
+    setFileName(list.length > 1 ? `${list.length} arquivos` : list[0].name);
     try {
-      const sheet = await readSheet(file);
+      if (list.every((f) => /\.xml$/i.test(f.name))) {
+        const records = (await Promise.all(list.map((f) => f.text()))).flatMap(readAdmissionXml);
+        if (!records.length) { toast.error("Nenhuma admissão (S-2200) ou início de TSV (S-2300) encontrada no XML."); setRows([]); return; }
+        setRows(check(records.map((data, i) => ({ line: i + 1, data }))));
+        return;
+      }
+      const sheet = await readSheet(list[0]);
       const head = (sheet[0] || []).map((h) => HEADERS[norm(h)] || null);
       if (!head.includes("name") || !head.includes("cpf")) { toast.error("A planilha precisa das colunas Nome e CPF na primeira linha."); setRows([]); return; }
-      const seen = new Set<string>();
-      setRows(sheet.slice(1).map((r, i) => {
+      setRows(check(sheet.slice(1).map((r, i) => {
         const data: Record<string, string | null> = {};
         head.forEach((field, c) => {
           if (!field) return;
           const v = r[c];
           data[field] = field.endsWith("_date") ? parseDate(v) : v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim();
         });
-        const cpf = onlyDigits(data.cpf).padStart(11, "0");
-        data.cpf = cpf;
-        let error: string | null = null;
-        if (!data.name) error = "Sem nome";
-        else if (!validCpf(cpf)) error = "CPF inválido";
-        else if (seen.has(cpf)) error = "CPF repetido na planilha";
-        seen.add(cpf);
-        const g = norm(data.gender);
-        data.gender = g.startsWith("f") ? "F" : g.startsWith("m") ? "M" : null;
-        return { line: i + 2, data, error };
-      }));
+        return { line: i + 2, data };
+      })));
     } catch (e: any) {
-      toast.error(e?.message || "Não foi possível ler a planilha.");
+      toast.error(e?.message || "Não foi possível ler o arquivo.");
       setRows([]);
     }
   };
@@ -149,8 +188,8 @@ export function ImportEmployeesDialog({ open, onOpenChange, companies, defaultCo
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setRows([]); setFileName(""); } }}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Importar funcionários da planilha</DialogTitle>
-          <DialogDescription>Use o modelo ou uma planilha sua com as colunas Nome e CPF (as demais são opcionais). Setores, cargos, unidades e GHE que não existirem são criados.</DialogDescription>
+          <DialogTitle>Importar funcionários</DialogTitle>
+          <DialogDescription>Use o modelo ou uma planilha sua com as colunas Nome e CPF (as demais são opcionais), ou escolha um ou mais XML de admissão do eSocial (S-2200 ou S-2300). Setores, cargos, unidades e GHE que não existirem são criados.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
@@ -161,8 +200,8 @@ export function ImportEmployeesDialog({ open, onOpenChange, companies, defaultCo
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Planilha (.xlsx ou .csv)</Label>
-            <Input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => onFile(e.target.files?.[0])} />
+            <Label>Planilha (.xlsx ou .csv) ou XML do eSocial</Label>
+            <Input type="file" multiple accept=".xlsx,.csv,.xml,text/csv,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => onFile(e.target.files)} />
           </div>
         </div>
         <Button variant="link" className="px-0 w-fit" onClick={downloadTemplate}><Download className="h-4 w-4 mr-1" />Baixar planilha modelo</Button>

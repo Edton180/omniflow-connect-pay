@@ -86,7 +86,7 @@ export function EmployeeTable({ companyId }: { companyId?: string }) {
         )}
         <Input className="max-w-xs" placeholder="Buscar por nome, CPF ou matrícula" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={() => setImporting(true)} disabled={!companies.length}><FileUp className="h-4 w-4 mr-2" />Importar planilha</Button>
+          <Button variant="outline" onClick={() => setImporting(true)} disabled={!companies.length}><FileUp className="h-4 w-4 mr-2" />Importar</Button>
           <Button onClick={() => setCreating(true)} disabled={!companies.length}><Plus className="h-4 w-4 mr-2" />Novo funcionário</Button>
         </div>
       </div>

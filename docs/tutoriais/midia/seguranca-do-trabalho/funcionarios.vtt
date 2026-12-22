@@ -1,41 +1,45 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.085
+00:00:00.000 --> 00:00:07.182
 Funcionários reúne os trabalhadores de todas as empresas atendidas, com setor, cargo e situação.
 
 2
-00:00:07.085 --> 00:00:13.340
+00:00:07.182 --> 00:00:13.450
 As abas separam ativos, afastados e desligados. Filtre também por empresa.
 
 3
-00:00:13.340 --> 00:00:19.404
+00:00:13.450 --> 00:00:19.518
 Busque por nome, CPF ou matrícula.
 
 4
-00:00:19.404 --> 00:00:25.700
+00:00:19.518 --> 00:00:25.982
 Para cadastrar um, clique em Novo funcionário.
 
 5
-00:00:25.700 --> 00:00:39.752
+00:00:25.982 --> 00:00:40.254
 Escolha a empresa e preencha nome e CPF. O CPF é conferido e não se repete na mesma empresa.
 
 6
-00:00:39.752 --> 00:00:47.874
+00:00:40.254 --> 00:00:48.363
 Matrícula, nascimento, sexo e admissão são os dados pedidos pelo eSocial. Depois escolha unidade, setor, cargo e GHE.
 
 7
-00:00:47.874 --> 00:00:52.500
+00:00:48.363 --> 00:00:53.037
 Clique em Salvar.
 
 8
-00:00:52.500 --> 00:00:57.634
-Para trazer muitos de uma vez, use Importar planilha.
+00:00:53.037 --> 00:01:07.497
+Ao abrir um funcionário, o Histórico de lotação mostra cada setor e cargo que ele teve, de quando até quando. O sistema grava sozinho a cada mudança.
 
 9
-00:00:57.634 --> 00:01:06.068
-Baixe o modelo, preencha no Excel e envie o arquivo .xlsx ou .csv. O sistema mostra a prévia com os erros antes de gravar.
+00:01:07.497 --> 00:01:14.835
+Para trazer muitos de uma vez, use Importar.
 
 10
-00:01:06.068 --> 00:01:13.994
+00:01:14.835 --> 00:01:25.034
+Envie a planilha do modelo (.xlsx ou .csv) ou os XML de admissão do eSocial (S-2200 ou S-2300). O sistema mostra a prévia com os erros antes de gravar.
+
+11
+00:01:25.034 --> 00:01:32.963
 Setores, cargos e GHE que ainda não existem são criados pelo nome. Quem já está cadastrado com o mesmo CPF é atualizado.
