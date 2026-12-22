@@ -80,17 +80,17 @@ export function fapEstimate(gravity: number, frequency: number, cost: number) {
   return { ic: Math.round(ic * 10000) / 10000, fap: Math.round(fap * 10000) / 10000 };
 }
 
-const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
-const fmtCpf = (v: string | null | undefined) => (v ?? "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+export const fmtCpf = (v: string | null | undefined) => (v ?? "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
 export const fmtWhen = (iso: string) => format(new Date(iso), "dd/MM/yyyy HH:mm");
 const STYLE = `@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111;font-size:12px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #222;padding-bottom:8px}header img{max-height:50px;max-width:180px}
   h1{font-size:17px;margin:0}h3{font-size:13px;margin:14px 0 4px;background:#f0f0f0;padding:3px 6px}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f7f7f7}
   .k th{width:24%}.sign{display:flex;gap:40px;margin-top:56px}.sign div{flex:1;border-top:1px solid #111;text-align:center;padding-top:4px}`;
-const head = (title: string, brand: Brand) => `<!doctype html><html><head><title>${esc(title)}</title><style>${STYLE}</style></head><body>
+export const head = (title: string, brand: Brand) => `<!doctype html><html><head><title>${esc(title)}</title><style>${STYLE}</style></head><body>
   <header>${brand.logo_url ? `<img src="${esc(brand.logo_url)}" alt="">` : ""}<div><h1>${esc(title)}</h1><div>${esc(brand.name)}</div></div></header>`;
-const foot = `<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;
+export const foot = `<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;
 export type Brand = { name: string; logo_url: string | null };
 
 type Company = { name: string; doc_type: string | null; document: string | null; cnae: string | null; address: string | null; city: string | null; state: string | null };

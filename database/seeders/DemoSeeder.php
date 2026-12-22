@@ -334,6 +334,63 @@ class DemoSeeder extends Seeder
             $this->row('sst_leaves', ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'accident_id' => $acc, 'reason' => $reason, 'cid' => $cid,
                 'starts_on' => $day($from), 'ends_on' => $to === null ? null : $day($to), 'days' => $to === null ? null : $from - $to + 1]);
         }
+
+        // EPI: catálogo ligado ao Estoque (um com CA vencido e um abaixo do mínimo), entregas assinadas,
+        // uma troca vencendo e uma entrega esperando assinatura; EPC com manutenção atrasada
+        $sigFile = 'assinatura-demo.svg';
+        $sig = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="90"><path d="M10 60 C 40 10, 60 90, 90 45 S 140 20, 160 55 S 220 80, 290 30" fill="none" stroke="#123" stroke-width="3" stroke-linecap="round"/></svg>';
+        if (function_exists('imagecreatetruecolor')) {
+            // Rubrica desenhada em PNG, como a que sai do quadro de assinatura
+            $im = imagecreatetruecolor(300, 90);
+            imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+            imagesetthickness($im, 3);
+            $ink = imagecolorallocate($im, 17, 34, 51);
+            $prev = null;
+            for ($x = 10; $x <= 290; $x += 4) {
+                $y = (int) (45 + 22 * sin($x / 18) * cos($x / 47));
+                if ($prev) {
+                    imageline($im, $prev[0], $prev[1], $x, $y, $ink);
+                }
+                $prev = [$x, $y];
+            }
+            ob_start();
+            imagepng($im);
+            $sig = (string) ob_get_clean();
+            $sigFile = 'assinatura-demo.png';
+        }
+        \App\Support\MediaStorage::disk()->put("sst-docs/{$tenant}/epi/{$sigFile}", $sig);
+        $ppeIds = [];
+        foreach ([
+            ['Luva de vaqueta', 'membros_superiores', '12345', 400, 30, 4, 10, 'Luvas Brasil Ltda'],
+            ['Protetor auricular tipo plug', 'auditiva', '5745', 600, 15, 120, 30, 'Proaudi Indústria'],
+            ['Óculos de proteção incolor', 'olhos_face', '11268', 200, 180, 25, 5, 'Visão Segura EPI'],
+            ['Botina de segurança com bico', 'membros_inferiores', '42155', 500, 180, 18, 6, 'Calçados Forte'],
+            ['Máscara PFF2', 'respiratoria', '38503', -20, 7, 50, 20, 'Respira Bem Ltda'],
+        ] as [$name, $cat, $ca, $valid, $every, $stock, $min, $maker]) {
+            $product = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'EPI', 'unit_price' => 0, 'cost_price' => 12.5, 'stock_quantity' => $stock, 'stock_min' => $min, 'is_active' => true, 'product_type' => 'product', 'unit' => 'UN']);
+            $ppeIds[$name] = $this->row('sst_ppe', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'ca_number' => $ca, 'ca_expires_on' => $this->now->copy()->addDays($valid)->toDateString(), 'ca_status' => $valid > 0 ? 'VÁLIDO' : 'VENCIDO',
+                'manufacturer' => $maker, 'product_id' => $product, 'replace_days' => $every, 'shared' => false, 'active' => true]);
+        }
+        $deliver = function (array $emp, int $company, string $ppe, int $ago, bool $signed) use ($tenant, $companyIds, $ppeIds, $sigFile) {
+            $p = DB::table('sst_ppe')->where('id', $ppeIds[$ppe])->first();
+            $at = $this->now->copy()->subDays($ago)->setTime(8, 15);
+            $this->row('sst_ppe_deliveries', ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'ppe_id' => $p->id, 'quantity' => 1, 'reason' => 'entrega',
+                'delivered_at' => $at, 'ca_number' => $p->ca_number, 'ca_expires_on' => $p->ca_expires_on, 'next_change_on' => $at->copy()->addDays((int) $p->replace_days)->toDateString(),
+                'signature_url' => $signed ? "/files/sst-docs/{$tenant}/epi/{$sigFile}" : null, 'signed_at' => $signed ? $at->copy()->addMinutes(2) : null, 'geo' => $signed ? '-23.46280,-46.53330' : null,
+                'stock_moved' => false]);
+        };
+        foreach ([0, 1, 2] as $k) {
+            $deliver($empIds[0][$k], 0, 'Luva de vaqueta', 26, true);
+            $deliver($empIds[0][$k], 0, 'Protetor auricular tipo plug', 9, true);
+            $deliver($empIds[0][$k], 0, 'Botina de segurança com bico', 120, true);
+        }
+        $deliver($empIds[0][3], 0, 'Óculos de proteção incolor', 0, false);
+        foreach ([[0, 'Exaustor da cabine de solda', 'Setor de solda', 90, 100], [0, 'Proteção fixa do torno 3', 'Usinagem', 180, 30], [1, 'Guarda-corpo da laje', 'Obra, 3º andar', 30, 12]] as [$company, $name, $place, $every, $ago]) {
+            $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'name' => $name, 'location' => $place, 'every_days' => $every, 'last_done_on' => $day($ago),
+                'next_due_on' => $this->now->copy()->subDays($ago)->addDays($every)->toDateString(), 'active' => true];
+            $row['id'] = $this->row('sst_epcs', $row);
+            \App\Services\Sst\SstPpe::syncEpc($row, null);
+        }
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
