@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.69.0] - 2026-12-22
+
+### Adicionado
+- **Tutoriais do sistema na Central de Suporte:** aba "Tutoriais do sistema" com busca (ignora acentos) e categorias. Cada tutorial tem o texto com imagens reais e o mesmo passo a passo em vídeo gravado no próprio sistema, com legendas em português ligadas por padrão. Cada pessoa vê só os tutoriais das telas a que tem acesso (mesmas regras do menu).
+- **Botão "?" na barra de cima:** abre o tutorial da tela atual sem sair dela; página própria em `/support/tutorial/<tutorial>` com "Abrir esta tela" e "Próximo".
+- **Primeiros tutoriais (16):** conhecendo o sistema, meu perfil, atender uma conversa, encaminhar/pausar/resolver, nova conversa, filtros e ações em lote, painel do contato, quadro de tickets, ações da mensagem, página do atendimento, chamadas, contatos, filas, canais, configurar canal e chat interno.
+- **Verificação no CI:** `docs/ferramentas/verificar-tutoriais.cjs` falha se uma tela nova ficar sem tutorial (as que ainda faltam estão em `docs/tutoriais/pendentes.txt`), se faltar vídeo, legenda ou imagem, ou se o tutorial mostrar uma tela a um perfil que não tem acesso a ela.
+- **Gravador dos vídeos:** `BANCO_DEMO=1 node docs/ferramentas/gravar-tutoriais.cjs` recria o banco de demonstração e regrava vídeos, legendas e imagens a partir dos roteiros em `docs/ferramentas/roteiros/` (recusa rodar em produção).
+- **Banco de demonstração:** administradora da empresa (`gerente@demo.omniflow`), canal WhatsApp com chamadas de exemplo.
+
+### Corrigido
+- **Filas:** o botão Criar/Atualizar ficava fora da tela em monitores baixos (a janela agora rola) e clicar no nome do membro também marca a caixa.
+- **Tema:** o botão de tema ganhou nome para leitores de tela.
+
 ## [12.68.0] - 2026-12-22
 
 ### Adicionado

@@ -22,7 +22,8 @@ use RuntimeException;
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  *
- * Acesso: admin@demo.omniflow (super admin) e atendente@demo.omniflow, senha demo12345.
+ * Acesso: admin@demo.omniflow (super admin), gerente@demo.omniflow (administradora da empresa)
+ * e atendente@demo.omniflow, senha demo12345.
  */
 class DemoSeeder extends Seeder
 {
@@ -40,6 +41,8 @@ class DemoSeeder extends Seeder
         DB::table('tenants')->where('id', $tenant)->update(['name' => 'Bella Moda Atacado', 'primary_color' => '#7c3aed', 'cnpj_cpf' => '00.000.000/0001-00', 'city' => 'São Paulo', 'state' => 'SP']);
 
         $agents = [$admin];
+        // Administradora da empresa: os tutoriais mostram o menu como o dono da empresa vê
+        $agents[] = $this->user('gerente@demo.omniflow', 'Carla Souza', $tenant, 'tenant_admin');
         foreach ([['atendente@demo.omniflow', 'Mariana Alves'], ['lucas@demo.omniflow', 'Lucas Ferreira'], ['patricia@demo.omniflow', 'Patrícia Gomes']] as [$email, $name]) {
             $agents[] = $this->user($email, $name, $tenant, 'agent');
         }
@@ -69,6 +72,13 @@ class DemoSeeder extends Seeder
         $contacts = [];
         foreach ($people as $i => $name) {
             $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55119'.str_pad((string) (87650000 + $i * 137), 8, '0', STR_PAD_LEFT), 'email' => $this->slug($name).'@exemplo.com.br', 'tags' => json_encode($tags[$i % 6]), 'metadata' => json_encode([])]);
+        }
+
+        // Chamadas: um número na API WhatsApp BOB com chamadas ligadas e um histórico para a tela Chamadas
+        $bob = $this->row('channels', ['tenant_id' => $tenant, 'name' => 'WhatsApp Loja', 'type' => 'whatsapp_bob', 'status' => 'active', 'config' => json_encode(['demo' => true, 'calls_enabled' => true]), 'queue_id' => $queues['Suporte']]);
+        foreach ([['ended', 'inbound', false, 245], ['missed', 'inbound', false, 0], ['ended', 'outbound', true, 512], ['rejected', 'inbound', false, 0]] as $k => [$status, $direction, $video, $secs]) {
+            $start = $this->now->copy()->subHours(2 + $k * 5);
+            $this->row('calls', ['tenant_id' => $tenant, 'channel_id' => $bob, 'external_call_id' => 'demo-'.$k, 'contact_id' => $contacts[$k + 2], 'user_id' => $status === 'ended' ? $agents[1] : null, 'direction' => $direction, 'is_video' => $video, 'status' => $status, 'phone' => '55119'.str_pad((string) (87650000 + ($k + 2) * 137), 8, '0', STR_PAD_LEFT), 'contact_name' => $people[$k + 2], 'started_at' => $start, 'answered_at' => $secs ? $start->copy()->addSeconds(6) : null, 'ended_at' => $start->copy()->addSeconds(6 + $secs), 'duration_seconds' => $secs]);
         }
 
         $talks = [

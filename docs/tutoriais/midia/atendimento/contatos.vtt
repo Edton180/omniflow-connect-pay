@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.104
+Contatos é a agenda de clientes da empresa. Cada cartão mostra telefone, e-mail, etiquetas e os canais em que o cliente já falou.
+
+2
+00:00:09.104 --> 00:00:13.348
+Busque por nome, telefone ou e-mail.
+
+3
+00:00:13.348 --> 00:00:17.329
+Limpe a busca para ver todos de novo.
+
+4
+00:00:17.329 --> 00:00:21.734
+Todos os canais filtra os contatos por canal de origem.
+
+5
+00:00:21.734 --> 00:00:25.940
+Para cadastrar, clique em Novo Contato.
+
+6
+00:00:25.940 --> 00:00:40.502
+Preencha nome, telefone com DDI e DDD, e-mail e aniversário (usado na mensagem automática de aniversário).
+
+7
+00:00:40.502 --> 00:00:47.997
+Limite de crédito é o máximo que o cliente pode deixar em aberto no PDV (carnê, boleto e crédito interno).
+
+8
+00:00:47.997 --> 00:00:54.961
+Em Tags, digite a etiqueta e clique em Adicionar.
+
+9
+00:00:54.961 --> 00:01:00.367
+Clique em Criar. O contato aparece na lista.
+
+10
+00:01:00.367 --> 00:01:07.963
+Lápis edita e lixeira apaga o contato. Ver Conversa abre o último atendimento; Nova Conversa começa um novo.
+
+11
+00:01:07.963 --> 00:01:17.412
+Campos cria informações extras para todos os contatos, como CPF ou plano. Podem ser obrigatórias e preenchidas pelo robô.
+
+12
+00:01:17.412 --> 00:01:25.202
+Dê um nome, escolha o tipo e clique em Adicionar campo.
+
+13
+00:01:25.202 --> 00:01:33.734
+Importar traz contatos de uma planilha CSV, de vCard (VCF) ou JSON. Baixe o Modelo CSV para ver as colunas.
+
+14
+00:01:33.734 --> 00:01:41.002
+Sincronizar puxa a agenda dos números de WhatsApp conectados, sem duplicar quem já existe.
+
+15
+00:01:41.002 --> 00:01:49.304
+Fotos do WhatsApp busca a foto de perfil dos contatos; Exportar baixa a lista em planilha.

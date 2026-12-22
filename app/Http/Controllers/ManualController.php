@@ -40,6 +40,19 @@ class ManualController extends Controller
         return response()->file($file, ['Cache-Control' => 'public, max-age=86400']);
     }
 
+    /** Imagens, vídeos e legendas dos tutoriais da Central de Suporte (docs/tutoriais/midia). */
+    public function tutorialMedia(string $path): BinaryFileResponse
+    {
+        $root = realpath(base_path('docs/tutoriais/midia'));
+        $file = $root ? realpath($root.'/'.$path) : false;
+        $types = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'mp4' => 'video/mp4', 'vtt' => 'text/vtt; charset=utf-8'];
+        $ext = $file ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
+        abort_unless($file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) && isset($types[$ext]), 404);
+
+        // BinaryFileResponse atende pedidos parciais (Range), que o navegador usa para avançar o vídeo
+        return response()->file($file, ['Content-Type' => $types[$ext], 'Cache-Control' => 'public, max-age=86400']);
+    }
+
     /** Mesmo formato das âncoras do GitHub: minúsculas, sem pontuação, espaços viram hífen. */
     public static function slug(string $text): string
     {

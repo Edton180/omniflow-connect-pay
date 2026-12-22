@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.753
+Em Canais, clique em Configurações no cartão do canal.
+
+2
+00:00:05.753 --> 00:00:11.705
+Aba Comportamento: saudação, mensagem de tempo esgotado e de fora do horário.
+
+3
+00:00:11.705 --> 00:00:20.632
+Escreva a saudação enviada quando o cliente começa uma conversa.
+
+4
+00:00:20.632 --> 00:00:28.744
+Respostas automáticas ligadas: desligue para o canal não responder nada sozinho (sem saudação, menu, robô ou avisos).
+
+5
+00:00:28.744 --> 00:00:33.073
+Salvar Configurações grava a aba.
+
+6
+00:00:33.073 --> 00:00:44.101
+Mensagens do atendimento: avisos ao assumir, ao transferir, posição na fila e despedida. Use {nome}, {atendente}, {fila}, {posicao} e {protocolo}.
+
+7
+00:00:44.101 --> 00:00:53.936
+Mais abaixo: encerrar sozinho conversas paradas, resposta padrão, mensagem de aniversário e exigir etiqueta para encerrar.
+
+8
+00:00:53.936 --> 00:00:59.266
+Aba Horários: dias e horas em que o canal atende.
+
+9
+00:00:59.266 --> 00:01:06.010
+Aba Menus e Roteamento: os menus de opções agora são feitos em Fluxos do robô.
+
+10
+00:01:06.010 --> 00:01:15.812
+Aba Conta e API: perfil da conta, números bloqueados, etiquetas, grupos e recursos do provedor. Só aparece o que o canal oferece.

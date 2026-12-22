@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.661
+Canais são os números e contas por onde os clientes falam com a empresa: WhatsApp, Instagram, Messenger, Telegram, e-mail e chat do site.
+
+2
+00:00:09.661 --> 00:00:17.204
+Cada cartão mostra a situação (conectado ou desconectado). As setas giratórias conferem a conexão de novo.
+
+3
+00:00:17.204 --> 00:00:25.032
+Webhook URL é o endereço que o provedor usa para avisar o sistema das mensagens. Copie quando o provedor pedir.
+
+4
+00:00:25.032 --> 00:00:30.874
+O + de Filas Vinculadas escolhe para quais filas as conversas deste canal vão.
+
+5
+00:00:30.874 --> 00:00:35.869
+Para conectar um número novo, clique em Novo Canal.
+
+6
+00:00:35.869 --> 00:00:47.195
+Dê um nome e escolha o tipo. Para WhatsApp por QR Code, use a API WhatsApp BOB.
+
+7
+00:00:47.195 --> 00:00:56.337
+Cada tipo pede os dados do provedor: token do Telegram, ID e token da Meta, IMAP e SMTP do e-mail. Os campos aparecem conforme o tipo.
+
+8
+00:00:56.337 --> 00:01:01.539
+Clique em Criar Canal.
+
+9
+00:01:01.539 --> 00:01:12.847
+Logo depois de criar, abre a janela de conexão. Clique em Gerar QR Code.
+
+10
+00:01:12.847 --> 00:01:23.772
+No celular: WhatsApp › Configurações › Aparelhos conectados › Conectar um aparelho, e aponte a câmera para o QR Code. Ele se renova sozinho a cada 20 segundos.
+
+11
+00:01:23.772 --> 00:01:30.707
+Prefere sem câmera? A aba Código no celular gera um código para digitar no WhatsApp.
+
+12
+00:01:30.707 --> 00:01:37.882
+Na mesma janela: reconectar, reaplicar o webhook, desconectar, sair do WhatsApp e apagar a instância.
+
+13
+00:01:37.882 --> 00:01:46.958
+Feche a janela. Depois de ler o QR Code, o cartão passa para Conectado. Se cair, o botão Conectar abre a janela de novo.
+
+14
+00:01:46.958 --> 00:01:55.800
+Configurações abre o comportamento do canal: mensagens automáticas, horários, robô e conta. Veja o tutorial Configurar um canal.

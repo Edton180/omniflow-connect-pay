@@ -97,6 +97,7 @@ const SuperAdminServiceOrders = lazy(() => import("./pages/SuperAdminServiceOrde
 const SuperAdminProducts = lazy(() => import("./pages/SuperAdminProducts"));
 const AccountsReceivable = lazy(() => import("./pages/AccountsReceivable"));
 const SupportHub = lazy(() => import("./pages/SupportHub"));
+const SupportTutorial = lazy(() => import("./pages/SupportTutorial"));
 const TypebotIntegration = lazy(() => import("./pages/TypebotIntegration"));
 
 /** Enquanto a tela (carregada sob demanda) chega. */
@@ -257,6 +258,7 @@ const App = () => (
             <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
             <Route path="/accounts-receivable" element={<AuthGuard requireAuth><AccountsReceivable /></AuthGuard>} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
+            <Route path="/support/tutorial/*" element={<AuthGuard requireAuth><SupportTutorial /></AuthGuard>} />
             <Route path="/typebot-integration" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><TypebotIntegration /></AuthGuard>} />
             {/* Departamentos eram o mesmo que Filas: viraram filas (migração 000050) */}
             <Route path="/departments" element={<Navigate to="/queues" replace />} />
