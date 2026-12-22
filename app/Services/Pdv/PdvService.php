@@ -367,6 +367,10 @@ class PdvService
             if ($approval && ! DB::table('pdv_discount_approvals')->where('id', $approval)->where('status', 'approved')->update(['status' => 'used', 'updated_at' => now()])) {
                 throw new InvalidArgumentException('Esta aprovação de desconto já foi usada. Peça outra ao gerente.');
             }
+            // Orçamento aberto em dois caixas: só a primeira venda converte, a segunda é recusada
+            if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'])) {
+                throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
+            }
             $now = $this->now();
             $fields = [
                 'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
@@ -456,6 +460,9 @@ class PdvService
         if (! empty($d['presale_id'])) {
             DB::table('pdv_presales')->where('id', $d['presale_id'])->where('tenant_id', $tenantId)->where('status', 'taken')
                 ->where('taken_by', $viewer->id)->update(['status' => 'done', 'updated_at' => now()]);
+        }
+        if (! empty($d['quote_id']) && ! $existing) {
+            app(QuoteService::class)->link($tenantId, (string) $d['quote_id'], $id);
         }
 
         $sale = $this->sale($id);
