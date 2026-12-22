@@ -347,6 +347,7 @@ export const en = {
     sstCompanies: 'Client companies',
     sstEmployees: 'Employees',
     sstProfessionals: 'Professionals',
+    sstRiskMatrix: 'Risk matrix',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Accounts Receivable',

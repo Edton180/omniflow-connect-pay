@@ -19,9 +19,9 @@ import { format } from "date-fns";
 import { Check, FileText, Loader2, Printer, Send, ShoppingCart, X } from "lucide-react";
 
 export interface Quote {
-  id: string; number: number; version: number; status: "open" | "sent" | "approved" | "rejected" | "cancelled" | "converted" | "replaced";
+  id: string; number: number; version: number; status: "open" | "sent" | "approved" | "rejected" | "cancelled" | "converted" | "replaced" | "partial";
   expired: boolean; seller_name: string | null; contact_id: string | null; contact_name: string | null; title: string; total: number;
-  valid_until: string | null; notes: string | null; sent_at: string | null; created_at: string;
+  valid_until: string | null; notes: string | null; sent_at: string | null; created_at: string; billed_orders?: string[];
 }
 interface QuoteFull extends Quote {
   state: { items?: { description: string; quantity: number; unit_price: number; discount?: number }[]; discount?: number; [k: string]: unknown };
@@ -43,9 +43,10 @@ const STATUS: Record<string, { label: string; className: string }> = {
   rejected: { label: "Recusado", className: "text-red-600 border-red-600" },
   cancelled: { label: "Cancelado", className: "text-muted-foreground" },
   converted: { label: "Virou venda", className: "text-green-700 border-green-700" },
+  partial: { label: "Faturado em parte", className: "text-purple-600 border-purple-600" },
   expired: { label: "Vencido", className: "text-orange-600 border-orange-600" },
 };
-const FILTERS: [string, string][] = [["", "Todos"], ["open", "Abertos"], ["sent", "Enviados"], ["approved", "Aprovados"], ["expired", "Vencidos"], ["converted", "Viraram venda"]];
+const FILTERS: [string, string][] = [["", "Todos"], ["open", "Abertos"], ["sent", "Enviados"], ["approved", "Aprovados"], ["expired", "Vencidos"], ["partial", "Faturados em parte"], ["converted", "Viraram venda"]];
 
 /** Abre o orçamento numa janela pronta para imprimir ou salvar em PDF. */
 export function printQuote(q: QuoteFull) {
@@ -140,7 +141,7 @@ export function QuotesDialog({ open, onOpenChange, tenantId, onOpen }: ListProps
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Orçamentos</DialogTitle>
-          <DialogDescription>Mande ao cliente no WhatsApp, imprima ou salve em PDF. Quando o cliente aprovar, abra no caixa: ao finalizar, o orçamento vira venda.</DialogDescription>
+          <DialogDescription>Mande ao cliente no WhatsApp, imprima ou salve em PDF. Quando o cliente aprovar, abra no caixa: ao finalizar, o orçamento vira venda. Para faturar em partes, tire do caixa o que fica para depois: o restante continua no orçamento.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map(([k, label]) => <Button key={k} size="sm" variant={filter === k ? "default" : "outline"} onClick={() => setFilter(k)}>{label}</Button>)}
@@ -152,7 +153,8 @@ export function QuotesDialog({ open, onOpenChange, tenantId, onOpen }: ListProps
           <div className="space-y-2">
             {quotes.map((q) => {
               const st = STATUS[q.expired ? "expired" : q.status] || STATUS.open;
-              const live = ["open", "sent", "approved"].includes(q.status);
+              const live = ["open", "sent", "approved", "partial"].includes(q.status);
+              const partial = q.status === "partial";
               return (
                 <div key={q.id} className="rounded-lg border p-3 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -162,14 +164,14 @@ export function QuotesDialog({ open, onOpenChange, tenantId, onOpen }: ListProps
                     <span className="ml-auto font-semibold">{brl(q.total)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {q.contact_name || "Sem cliente"} · {q.seller_name || "Vendedor"} · feito em {day(q.created_at)}{q.valid_until ? ` · vale até ${day(q.valid_until)}` : ""}{q.sent_at ? " · enviado ao cliente" : ""}
+                    {q.contact_name || "Sem cliente"} · {q.seller_name || "Vendedor"} · feito em {day(q.created_at)}{q.valid_until ? ` · vale até ${day(q.valid_until)}` : ""}{q.sent_at ? " · enviado ao cliente" : ""}{q.billed_orders?.length ? ` · ${q.billed_orders.length} venda(s) feita(s), o valor é o que falta` : ""}
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {live && <Button size="sm" disabled={busy === q.id} onClick={() => run(q.id, async () => { const f = await full(q.id); onOpen(q.id, f.state); onOpenChange(false); })}><ShoppingCart className="h-3 w-3 mr-1" />Abrir na venda</Button>}
                     {live && <Button size="sm" variant="outline" disabled={busy === q.id || !q.contact_id} title={q.contact_id ? "" : "Escolha o cliente no orçamento"} onClick={() => run(q.id, async () => { await call({ action: "quote_send", tenant_id: tenantId, id: q.id }); toast({ title: "Orçamento enviado ao cliente" }); })}><Send className="h-3 w-3 mr-1" />WhatsApp</Button>}
                     <Button size="sm" variant="outline" disabled={busy === q.id} onClick={() => run(q.id, async () => printQuote(await full(q.id)))}><Printer className="h-3 w-3 mr-1" />Imprimir / PDF</Button>
-                    {live && q.status !== "approved" && <Button size="sm" variant="outline" disabled={busy === q.id} onClick={() => setStatus(q, "approved")}><Check className="h-3 w-3 mr-1" />Aprovado</Button>}
-                    {live && <Button size="sm" variant="outline" disabled={busy === q.id} onClick={() => setStatus(q, "rejected")}><X className="h-3 w-3 mr-1" />Recusado</Button>}
+                    {live && !partial && q.status !== "approved" && <Button size="sm" variant="outline" disabled={busy === q.id} onClick={() => setStatus(q, "approved")}><Check className="h-3 w-3 mr-1" />Aprovado</Button>}
+                    {live && !partial && <Button size="sm" variant="outline" disabled={busy === q.id} onClick={() => setStatus(q, "rejected")}><X className="h-3 w-3 mr-1" />Recusado</Button>}
                     {live && <Button size="sm" variant="ghost" disabled={busy === q.id} onClick={() => window.confirm(`Cancelar o orçamento nº ${q.number}?`) && setStatus(q, "cancelled")}>Cancelar</Button>}
                   </div>
                 </div>

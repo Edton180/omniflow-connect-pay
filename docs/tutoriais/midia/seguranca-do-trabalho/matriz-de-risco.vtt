@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.322
+A matriz de risco transforma probabilidade e severidade no nível do risco. Enquanto a clínica não cadastra a sua, vale a padrão do sistema, 5 por 5.
+
+2
+00:00:10.322 --> 00:00:15.584
+Para montar a matriz da clínica, clique em Nova matriz.
+
+3
+00:00:15.584 --> 00:00:29.165
+Dê um nome, escolha a fórmula e use menos e mais para ter de 2 a 10 níveis de probabilidade e de severidade.
+
+4
+00:00:29.165 --> 00:00:36.260
+Cada faixa tem cor, nome e nota máxima. As notas crescem e a última vai até a nota máxima da matriz.
+
+5
+00:00:36.260 --> 00:00:42.498
+A grade mostra como a matriz vai ficar. Marque Matriz padrão e clique em Salvar.
+
+6
+00:00:42.498 --> 00:00:51.052
+Pronto. Riscos novos passam a usar esta matriz. Cada empresa pode usar outra, na aba Riscos da ficha.

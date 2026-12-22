@@ -182,6 +182,7 @@ class DemoSeeder extends Seeder
         $n = 0;
         $first = null;
         $prevRole = null;
+        $sectorIds = $gheIds = $companyIds = [];
         foreach ($companies as $ci => [$name, $trade, $cnpj, $cnae, $grade, $city, $structure]) {
             // As duas primeiras são do mesmo grupo; a construtora presta serviço para a metalúrgica
             $company = $this->row('sst_companies', ['tenant_id' => $tenant, 'name' => $name, 'trade_name' => $trade, 'group_name' => $ci < 2 ? 'Grupo Horizonte' : null, 'contractor_company_id' => $ci === 1 ? $first : null, 'doc_type' => 'cnpj', 'document' => $this->cnpj($cnpj), 'cnae' => $cnae, 'risk_grade' => $grade, 'city' => $city, 'state' => 'SP', 'contact_name' => 'RH '.$trade, 'phone' => '551130'.str_pad((string) (400000 + $ci * 1111), 6, '0'), 'pcmso_doctor_id' => $ci < 2 ? $doctor : null, 'environment_responsible_id' => $ci < 2 ? $engineer : null, 'is_active' => true]);
@@ -190,6 +191,9 @@ class DemoSeeder extends Seeder
             $ghe = $this->row('sst_ghes', ['tenant_id' => $tenant, 'company_id' => $company, 'code' => 'GHE 01', 'name' => 'Operacional', 'is_active' => true]);
             foreach ($structure as $sector => [$role, $cbo]) {
                 $sectorId = $this->row('sst_sectors', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'name' => $sector, 'is_active' => true]);
+                $sectorIds[$ci][$sector] = $sectorId;
+                $gheIds[$ci] = $ghe;
+                $companyIds[$ci] = $company;
                 $roleId = $this->row('sst_roles', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => $role, 'cbo' => $ci === 2 && $sector === 'Atendimento' ? null : $cbo, 'is_active' => true]);
                 for ($k = 0; $k < 2 && $n < count($names); $k++, $n++) {
                     $gheId = $sector === 'Administrativo' || $sector === 'Atendimento' ? null : $ghe;
@@ -206,6 +210,25 @@ class DemoSeeder extends Seeder
                 $prevRole = $roleId;
             }
         }
+
+        // Inventário de riscos e plano de ação da metalúrgica, na matriz padrão do sistema (5 × 5)
+        $m = \App\Services\Sst\RiskMatrix::builtin();
+        $risks = [
+            ['Usinagem', 'fisico', 'Ruído contínuo', 'Tornos e fresas', 'Perda auditiva induzida por ruído', 'quantitativa', 'NHO 01 da Fundacentro', 'Dosímetro de ruído', 88.5, 85, 'dB(A)', true, 4, 4, 'Enclausuramento parcial do compressor', null, 'Protetor auricular tipo plug'],
+            ['Usinagem', 'acidente', 'Partes móveis sem proteção', 'Torno mecânico', 'Esmagamento e amputação', 'qualitativa', null, null, null, null, null, false, 3, 5, null, null, null],
+            ['Solda', 'quimico', 'Fumos metálicos', 'Solda MIG', 'Doenças respiratórias', 'quantitativa', 'NHO 08 da Fundacentro', 'Bomba de amostragem', 3.2, 5, 'mg/m³', false, 3, 3, 'Exaustão local', 'Exaustor sobre a bancada', 'Respirador PFF2'],
+            ['Solda', 'fisico', 'Radiação não ionizante', 'Arco de solda', 'Queimaduras e lesões nos olhos', 'qualitativa', null, null, null, null, null, false, 2, 3, null, 'Biombo de proteção', 'Máscara de solda com filtro'],
+            ['Administrativo', 'ergonomico', 'Postura sentada prolongada', 'Trabalho em computador', 'Dores lombares e LER/DORT', 'qualitativa', null, null, null, null, null, false, 2, 2, 'Pausas a cada 2 horas', null, null],
+        ];
+        $riskIds = [];
+        foreach ($risks as [$sector, $type, $hazard, $source, $damage, $assessment, $technique, $instrument, $measured, $limit, $unitName, $special, $p, $sev, $controls, $epc, $epi]) {
+            $e = \App\Services\Sst\RiskMatrix::evaluate($m, $p, $sev);
+            $riskIds[$hazard] = $this->row('sst_risks', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'sector_id' => $sectorIds[0][$sector], 'ghe_id' => $sector === 'Administrativo' ? null : $gheIds[0], 'hazard_type' => $type, 'hazard' => $hazard, 'source' => $source, 'damage' => $damage, 'exposure' => 'habitual', 'assessment' => $assessment, 'technique' => $technique, 'instrument' => $instrument, 'measured_value' => $measured, 'limit_value' => $limit, 'unit' => $unitName, 'exposure_time' => '8 h/dia', 'special_activity' => $special, 'probability' => $p, 'severity' => $sev, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color'], 'controls' => $controls, 'epc' => $epc, 'epi' => $epi, 'assessed_at' => $this->now->copy()->subDays(20)->toDateString(), 'assessor_id' => $engineer, 'is_active' => true]);
+        }
+        $task = $this->row('tasks', ['tenant_id' => $tenant, 'title' => 'Metalúrgica Horizonte: instalar proteção fixa no torno', 'status' => 'pending', 'priority' => 'high', 'due_at' => $this->now->copy()->addDays(10)]);
+        $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Partes móveis sem proteção'], 'title' => 'Instalar proteção fixa no torno', 'control' => 'engenharia', 'responsible' => 'Manutenção', 'due_date' => $this->now->copy()->addDays(10)->toDateString(), 'status' => 'pending', 'task_id' => $task]);
+        $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Ruído contínuo'], 'title' => 'Enclausurar o compressor da usinagem', 'control' => 'engenharia', 'responsible' => 'Eng. Roberto Lins', 'due_date' => $this->now->copy()->subDays(3)->toDateString(), 'status' => 'doing']);
+        $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Fumos metálicos'], 'title' => 'Treinar soldadores no uso do respirador', 'control' => 'epi', 'responsible' => 'Téc. Sandra Melo', 'due_date' => $this->now->copy()->subDays(8)->toDateString(), 'status' => 'done', 'completed_at' => $this->now->copy()->subDays(9)]);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */

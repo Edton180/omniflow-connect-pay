@@ -83,6 +83,7 @@ export interface SstCompany {
   trade_name: string | null;
   group_name: string | null;
   contractor_company_id: string | null;
+  risk_matrix_id?: string | null;
   doc_type: DocType;
   document: string;
   cnae: string | null;
