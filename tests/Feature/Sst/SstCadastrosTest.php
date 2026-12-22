@@ -1,0 +1,111 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace Tests\Feature\Sst;
+
+use App\Data\Schema;
+use App\Models\User;
+use App\Services\Sst\SstRules;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+/** Segurança do Trabalho, fase 1: cadastros com documento válido, vínculos na mesma empresa e exclusão protegida. */
+class SstCadastrosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function tenant(string $name): string
+    {
+        $id = Schema::newId();
+        DB::table('tenants')->insert(['id' => $id, 'name' => $name, 'slug' => strtolower($name), 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    private function user(string $tenant, string $name, string $role = 'agent'): User
+    {
+        $id = Schema::newId();
+        DB::table('users')->insert(['id' => $id, 'name' => $name, 'email' => strtolower($name).'@teste.dev', 'password' => Hash::make('senha12345'), 'is_active' => true, 'email_verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('profiles')->insert(['id' => $id, 'tenant_id' => $tenant, 'full_name' => $name]);
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $id, 'tenant_id' => $tenant, 'role' => $role]);
+
+        return User::findOrFail($id);
+    }
+
+    private function insert(User $u, string $table, array $values)
+    {
+        return $this->actingAs($u)->postJson('/api/data', ['table' => $table, 'op' => 'insert', 'values' => $values, 'select' => 'id']);
+    }
+
+    public function test_documentos_sao_validados_e_gravados_so_com_numeros(): void
+    {
+        $this->assertTrue(SstRules::validCpf('52998224725'));
+        $this->assertFalse(SstRules::validCpf('52998224724'));
+        $this->assertFalse(SstRules::validCpf('11111111111'));
+        $this->assertTrue(SstRules::validCnpj('11222333000181'));
+        $this->assertFalse(SstRules::validCnpj('11222333000180'));
+        // CNPJ alfanumérico (exemplo da Receita: 12.ABC.345/01DE-35)
+        $this->assertTrue(SstRules::validCnpj('12ABC34501DE35'));
+        $this->assertFalse(SstRules::validCnpj('12ABC34501DE36'));
+
+        $t = $this->tenant('Clinica');
+        $u = $this->user($t, 'Tecnico');
+        $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'Errada', 'document' => '11.222.333/0001-80'])->assertStatus(422);
+        $company = $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'Metalúrgica', 'document' => '11.222.333/0001-81'])->assertOk()->json('data.0.id');
+        $this->assertSame('11222333000181', DB::table('sst_companies')->where('id', $company)->value('document'));
+
+        $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $company, 'name' => 'João', 'cpf' => '529.982.247-24'])->assertStatus(422);
+        $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $company, 'name' => 'João', 'cpf' => '529.982.247-25'])->assertOk();
+        $this->assertSame('52998224725', DB::table('sst_employees')->value('cpf'));
+    }
+
+    public function test_vinculos_so_dentro_da_mesma_empresa_e_da_mesma_clinica(): void
+    {
+        $t = $this->tenant('Clinica');
+        $other = $this->tenant('Outra');
+        $u = $this->user($t, 'Tecnico');
+        $a = $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'A', 'document' => '11222333000181'])->json('data.0.id');
+        $b = $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'B', 'doc_type' => 'cpf', 'document' => '52998224725'])->json('data.0.id');
+        $sectorB = $this->insert($u, 'sst_sectors', ['tenant_id' => $t, 'company_id' => $b, 'name' => 'Solda'])->assertOk()->json('data.0.id');
+
+        // Setor da empresa B não serve para funcionário da empresa A
+        $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $a, 'sector_id' => $sectorB, 'name' => 'Ana', 'cpf' => '52998224725'])->assertStatus(422);
+
+        // Trocar só a empresa não deixa o funcionário com o setor da empresa antiga
+        $emp = $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $b, 'sector_id' => $sectorB, 'name' => 'Bia', 'cpf' => '52998224725'])->assertOk()->json('data.0.id');
+        $this->actingAs($u)->postJson('/api/data', ['table' => 'sst_employees', 'op' => 'update', 'values' => ['company_id' => $a],
+            'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $emp]]])->assertStatus(422);
+        $this->assertSame($b, DB::table('sst_employees')->where('id', $emp)->value('company_id'));
+
+        // CNPJ alfanumérico é aceito e gravado em maiúsculas, sem pontuação
+        $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'C', 'document' => '12.abc.345/01de-35'])->assertOk();
+        $this->assertTrue(DB::table('sst_companies')->where('document', '12ABC34501DE35')->exists());
+
+        // Empresa de outra clínica não pode ser usada
+        $foreign = Schema::newId();
+        DB::table('sst_companies')->insert(['id' => $foreign, 'tenant_id' => $other, 'name' => 'X', 'document' => '11222333000181']);
+        $this->insert($u, 'sst_sectors', ['tenant_id' => $t, 'company_id' => $foreign, 'name' => 'Pintura'])->assertStatus(422);
+    }
+
+    public function test_cadastro_em_uso_nao_e_excluido_e_profissional_so_admin_grava(): void
+    {
+        $t = $this->tenant('Clinica');
+        $u = $this->user($t, 'Tecnico');
+        $admin = $this->user($t, 'Chefe', 'tenant_admin');
+        $company = $this->insert($u, 'sst_companies', ['tenant_id' => $t, 'name' => 'A', 'document' => '11222333000181'])->json('data.0.id');
+        $role = $this->insert($u, 'sst_roles', ['tenant_id' => $t, 'company_id' => $company, 'name' => 'Soldador', 'cbo' => '7243-15'])->json('data.0.id');
+        $this->assertSame('724315', DB::table('sst_roles')->where('id', $role)->value('cbo'));
+        $this->insert($u, 'sst_employees', ['tenant_id' => $t, 'company_id' => $company, 'role_id' => $role, 'name' => 'Ana', 'cpf' => '52998224725'])->assertOk();
+
+        $this->actingAs($u)->postJson('/api/data', ['table' => 'sst_roles', 'op' => 'delete', 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $role]]])->assertStatus(409);
+        $this->assertTrue(DB::table('sst_roles')->where('id', $role)->exists());
+
+        $this->insert($u, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Dra. Lia', 'kind' => 'medico'])->assertStatus(403);
+        $this->insert($admin, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Dra. Lia', 'kind' => 'medico', 'council' => 'CRM', 'council_number' => '12345', 'council_state' => 'PA'])->assertOk();
+    }
+}

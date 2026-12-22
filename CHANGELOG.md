@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.77.0] - 2026-12-22
+## [12.80.0] - 2026-12-22
 
 ### Adicionado
 - **Enviar e encerrar (atendimento oculto):** novo botão ao lado de Enviar na conversa. A mensagem sai e o atendimento encerra na hora, sem mensagem de despedida e sem pesquisa de satisfação; a conversa só volta para a fila se o cliente responder. O motivo fica registrado como "Atendimento oculto".
@@ -10,6 +10,23 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - **Nota interna não assume a conversa:** escrever uma nota num atendimento novo (sem ninguém) não faz mais o atendente assumir a conversa; só uma resposta ao cliente assume.
+
+## [12.78.0] - 2026-12-22
+
+### Adicionado
+- **Pré-venda (PDV):** botão "Pré-venda" para o vendedor montar a venda sem caixa aberto (até pelo celular) e clicar em "Enviar ao caixa". O caixa recebe em Vendas em espera, com aviso na tela, e clica em "Receber" para cobrar. Só um caixa consegue receber a mesma pré-venda; o estoque só sai quando a venda fecha.
+- **Aprovação de desconto pelo gerente:** quando o operador passa do limite de desconto, o PDV oferece "Pedir aprovação". O gerente (administrador ou quem dá desconto sem limite) aprova no botão "Descontos para aprovar" ou pelo link que chega no WhatsApp, e a venda fecha sozinha. A aprovação vale uma vez, para aquele operador, até o valor aprovado e por 30 minutos.
+
+## [12.77.0] - 2026-12-22
+
+### Adicionado
+- **Módulo Segurança do Trabalho (opcional, etapa 1: cadastros):** nova seção do menu, liberada por plano ou por empresa. Painel com números e pendências de cadastro; empresas atendidas (CNPJ, CPF, CAEPF ou CNO conferidos, CNAE, grau de risco, endereço pelo CEP, médico coordenador do PCMSO e responsável pelos registros ambientais); ficha da empresa com unidades, setores, cargos (CBO e descrição das atividades) e GHE; funcionários com matrícula, admissão, situação e importação de planilha (.xlsx ou .csv, com prévia dos erros); profissionais responsáveis com conselho e registro. Regras no servidor: documentos validados, vínculos só dentro da mesma empresa e da mesma conta, e cadastro em uso não pode ser excluído. Doc: `docs/sst/modulo.md`.
+- **CNPJ alfanumérico** (formato novo da Receita) aceito nos cadastros de Segurança do Trabalho.
+- **Módulos opcionais nos planos:** um módulo marcado como opcional fica desligado em planos que ainda não configuraram módulos, sem mudar o que os outros módulos já liberam.
+- **Tutoriais de Segurança do Trabalho (3):** painel e empresas atendidas, funcionários e profissionais, com vídeo e legenda.
+
+### Corrigido
+- **Planos › Módulos Habilitados:** desmarcar um módulo num plano sem configuração salva desligava também os outros; agora o plano grava todos os módulos explicitamente.
 
 ## [12.76.0] - 2026-12-22
 
