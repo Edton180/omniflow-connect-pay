@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Loader2, FileText, Calendar, DollarSign, AlertCircle, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { InvoiceCheckoutDialog } from "@/components/payments/InvoiceCheckoutDialog";
+import { PixAutomaticCard } from "@/components/invoices/PixAutomaticCard";
 import { ptBR } from "date-fns/locale";
 
 interface Invoice {
@@ -165,6 +166,8 @@ export function InvoicesContent() {
           </p>
         </div>
       </div>
+
+      {effectiveTenantId && <PixAutomaticCard tenantId={effectiveTenantId} onChange={loadInvoices} />}
 
       {invoices.length === 0 ? (
         <Card>

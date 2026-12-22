@@ -7,6 +7,7 @@
 namespace App\Services\Payments;
 
 use App\Data\Schema;
+use App\Services\Payments\Drivers\AsaasDriver;
 use App\Services\Payments\Drivers\CaktoDriver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,9 @@ class PaymentWebhooks
     {
         $driver = $this->payments->driver($gateway);
         try {
-            if ($driver instanceof CaktoDriver && $tenantId === null) {
+            if ($driver instanceof AsaasDriver && ($pix = app(PixAutomatic::class)->webhook($request)) !== null) {
+                $message = $pix;
+            } elseif ($driver instanceof CaktoDriver && $tenantId === null) {
                 $message = $this->cakto($driver, $request);
             } else {
                 $ids = $driver->webhookIds($request, $config);

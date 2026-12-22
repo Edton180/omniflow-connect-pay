@@ -65,15 +65,51 @@ class AsaasDriver extends PaymentDriver
             'externalReference' => $ctx->invoiceId,
             // Revenda (divisão automática): a parte do parceiro vai para a carteira Asaas dele; o resto fica na plataforma
             ...($ctx->split ? ['split' => [['walletId' => $ctx->split['account'], 'percentualValue' => round($ctx->split['percent'], 4)]]] : []),
+            // Pix Automático: o banco da empresa paga sozinho no vencimento, sem QR Code
+            ...($ctx->pixAuthorization ? ['pixAutomaticAuthorizationId' => $ctx->pixAuthorization] : []),
         ]));
         $pixCode = $pixImage = null;
-        if ($billing === 'PIX') {
+        if ($billing === 'PIX' && ! $ctx->pixAuthorization) {
             $qr = $this->call(fn () => $this->api($c)->get("/payments/{$p['id']}/pixQrCode"));
             $pixCode = $qr['payload'] ?? null;
             $pixImage = isset($qr['encodedImage']) ? 'data:image/png;base64,'.$qr['encodedImage'] : null;
         }
 
         return new Charge($p['id'], $p['invoiceUrl'] ?? null, $pixCode, $pixImage, $p['bankSlipUrl'] ?? null, null, $p['dueDate'] ?? null, $p);
+    }
+
+    /**
+     * Pix Automático (jornada com pagamento imediato): o QR Code paga a fatura de agora e,
+     * no mesmo passo, a empresa autoriza no banco as próximas cobranças. As renovações são
+     * criadas pelo sistema (modo MANUAL), uma por fatura.
+     *
+     * @return array{id: string, status: string, payload: ?string, image: ?string}
+     */
+    public function authorizeAutomatic(array $c, PaymentContext $ctx, string $tenantId, string $frequency, string $startDate): array
+    {
+        $a = $this->call(fn () => $this->api($c)->post('/pix/automatic/authorizations', [
+            'customerId' => $this->customer($c, $ctx, $tenantId),
+            'frequency' => $frequency,
+            'contractId' => substr(str_replace('-', '', $tenantId), 0, 35),
+            'startDate' => $startDate,
+            'value' => round($ctx->amount, 2),
+            'description' => mb_substr($ctx->payerName, 0, 35),
+            'paymentCreationMode' => 'MANUAL',
+            'retryPolicy' => 'ALLOW_THREE_IN_SEVEN_DAYS',
+            'immediateQrCode' => ['expirationSeconds' => 86400, 'originalValue' => round($ctx->amount, 2), 'description' => mb_substr($ctx->description, 0, 35)],
+        ]));
+
+        return [
+            'id' => (string) $a['id'],
+            'status' => (string) ($a['status'] ?? 'CREATED'),
+            'payload' => $a['payload'] ?? null,
+            'image' => isset($a['encodedImage']) ? 'data:image/png;base64,'.$a['encodedImage'] : null,
+        ];
+    }
+
+    public function cancelAutomatic(array $c, string $id): void
+    {
+        $this->call(fn () => $this->api($c)->delete("/pix/automatic/authorizations/{$id}"));
     }
 
     public function status(array $c, string $id): string
