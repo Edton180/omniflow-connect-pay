@@ -78,6 +78,16 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 |---|---|
 | ![Painel](../screenshots/barra-lateral/dashboard.png) | ![Análises](../screenshots/barra-lateral/analises-e-relatorios.png) |
 
+## Segurança do Trabalho (módulo opcional)
+
+Para clínicas e consultorias de saúde e segurança do trabalho: empresas atendidas (CNPJ, CPF, CAEPF ou CNO
+conferidos, CNAE, grau de risco), unidades, setores, cargos com CBO, GHE, funcionários com importação de
+planilha e profissionais responsáveis. Contratado à parte, em qualquer plano.
+
+| Painel | Funcionários |
+|---|---|
+| ![Painel SST](../screenshots/barra-lateral/painel-sst.png) | ![Funcionários](../screenshots/barra-lateral/funcionarios.png) |
+
 ## Para quem revende
 
 Várias empresas no mesmo servidor, marca branca (nome, logo, cores, login, e-mails e domínio), planos e
@@ -105,6 +115,7 @@ criptografadas, HTTPS automático e backup diário. Funciona no celular, tablet 
 | PDV, estoque, ordens de serviço, nota fiscal | | | ✓ | ✓ |
 | Análises avançadas, API e integrações | | | ✓ | ✓ |
 | Marca branca e cobrança dos seus clientes | | | | ✓ |
+| Segurança do Trabalho (opcional) | à parte | à parte | à parte | à parte |
 
 Valores de referência por empresa, cobrança mensal. O WhatsApp oficial segue a tabela da Meta e as chaves de
 IA são da própria empresa. Implantação e treinamento à parte. Os planos são cadastrados em

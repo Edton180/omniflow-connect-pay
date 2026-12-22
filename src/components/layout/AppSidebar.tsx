@@ -4,7 +4,7 @@ import {
   Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -56,6 +56,10 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.kitchen", href: "/pdv/cozinha", icon: ChefHat, section: "vendas" },
   { titleKey: "navigation.delivery", href: "/pdv/delivery", icon: Bike, section: "vendas" },
   { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.sstDashboard", href: "/sst", icon: ShieldCheck, section: "sst" },
+  { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2, section: "sst" },
+  { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat, section: "sst" },
+  { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
@@ -279,6 +283,7 @@ export function useMenuSections() {
   const sectionLabels: Record<string, string> = useMemo(() => ({
     atendimento: "Atendimento",
     vendas: "Vendas & CRM",
+    sst: "Segurança do Trabalho",
     ferramentas: "Ferramentas",
   }), []);
 
@@ -299,14 +304,15 @@ export function useMenuSections() {
     if (!isTenantAdmin) return [];
     const sections = adminSections.map(section => ({
       ...section,
-      items: section.items.filter(checkAccess),
+      // Telas ligadas a um módulo do plano (ex.: WebChat) somem quando o plano não inclui
+      items: section.items.filter((item) => checkAccess(item) && (() => { const f = featureForPath(item.href); return !f || hasFeature(f); })()),
     })).filter(s => s.items.length > 0);
     // Revenda: a empresa parceira ganha a tela "Meus clientes"
     if (partner) {
       sections.unshift({ label: "Revenda", items: [{ titleKey: "navigation.partnerClients", href: "/partner/clients", icon: Store }] });
     }
     return sections;
-  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner]);
+  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner, hasFeature]);
 
   const filteredSuperAdminSections = useMemo(() => {
     if (!isSuperAdmin) return [];
@@ -374,6 +380,7 @@ export function AppSidebar() {
       '/channels': ['/channels/'],
       '/view-tickets': ['/tickets/'],
       '/crm': ['/sales-funnel'],
+      '/sst/empresas': ['/sst/empresas/'],
     };
     return (nested[href] || []).some((p) => location.pathname.startsWith(p));
   }, [location.pathname]);

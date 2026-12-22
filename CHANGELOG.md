@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.75.0] - 2026-12-22
+## [12.80.0] - 2026-12-22
 
 ### Adicionado
 - **Nota fiscal direto na SEFAZ, sem provedor:** novo provedor "SEFAZ direto" em Configurações › Fiscal. O sistema monta o XML da NFC-e e da NF-e (leiaute 4.00 com a reforma tributária), valida no schema oficial, assina com o certificado A1 da própria empresa e envia aos web services oficiais e gratuitos da SEFAZ do estado. DANFE e DANFCE gerados pelo sistema, com a logo da nota. Consulta, cancelamento, carta de correção (NF-e) e inutilização também direto na SEFAZ.
@@ -12,6 +12,37 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **NF-e para outro estado:** CFOP 5xxx vira 6xxx e o código IBGE da cidade do cliente vem do CEP.
 - **CEP da empresa** no cadastro fiscal.
 - Doc: seção "SEFAZ direto" em `docs/pdv/nota-fiscal.md`.
+## [12.78.0] - 2026-12-22
+
+### Adicionado
+- **Pré-venda (PDV):** botão "Pré-venda" para o vendedor montar a venda sem caixa aberto (até pelo celular) e clicar em "Enviar ao caixa". O caixa recebe em Vendas em espera, com aviso na tela, e clica em "Receber" para cobrar. Só um caixa consegue receber a mesma pré-venda; o estoque só sai quando a venda fecha.
+- **Aprovação de desconto pelo gerente:** quando o operador passa do limite de desconto, o PDV oferece "Pedir aprovação". O gerente (administrador ou quem dá desconto sem limite) aprova no botão "Descontos para aprovar" ou pelo link que chega no WhatsApp, e a venda fecha sozinha. A aprovação vale uma vez, para aquele operador, até o valor aprovado e por 30 minutos.
+
+## [12.77.0] - 2026-12-22
+
+### Adicionado
+- **Módulo Segurança do Trabalho (opcional, etapa 1: cadastros):** nova seção do menu, liberada por plano ou por empresa. Painel com números e pendências de cadastro; empresas atendidas (CNPJ, CPF, CAEPF ou CNO conferidos, CNAE, grau de risco, endereço pelo CEP, médico coordenador do PCMSO e responsável pelos registros ambientais); ficha da empresa com unidades, setores, cargos (CBO e descrição das atividades) e GHE; funcionários com matrícula, admissão, situação e importação de planilha (.xlsx ou .csv, com prévia dos erros); profissionais responsáveis com conselho e registro. Regras no servidor: documentos validados, vínculos só dentro da mesma empresa e da mesma conta, e cadastro em uso não pode ser excluído. Doc: `docs/sst/modulo.md`.
+- **CNPJ alfanumérico** (formato novo da Receita) aceito nos cadastros de Segurança do Trabalho.
+- **Módulos opcionais nos planos:** um módulo marcado como opcional fica desligado em planos que ainda não configuraram módulos, sem mudar o que os outros módulos já liberam.
+- **Tutoriais de Segurança do Trabalho (3):** painel e empresas atendidas, funcionários e profissionais, com vídeo e legenda.
+
+### Corrigido
+- **Planos › Módulos Habilitados:** desmarcar um módulo num plano sem configuração salva desligava também os outros; agora o plano grava todos os módulos explicitamente.
+
+## [12.76.0] - 2026-12-22
+
+### Adicionado
+- **Transcrever áudio:** cada áudio da conversa ganhou o botão "Transcrever"; o texto aparece embaixo do áudio para todos da equipe. Usa a chave da OpenAI (modelo `gpt-transcribe`) ou da Groq (`whisper-large-v3-turbo`) cadastrada em Configurações › IA.
+- **Transcrição automática:** em Configurações da empresa, "Transcrever áudios recebidos" transcreve sozinho todo áudio que o cliente manda.
+- Só são transcritos arquivos guardados no próprio servidor, até 25 MB, respeitando quem pode ver a conversa.
+
+## [12.73.1] - 2026-12-22
+
+### Corrigido
+- **Super admin sem o papel de administrador da empresa** voltava ao painel ao abrir Configurações da empresa e outras telas da empresa; agora abre todas, como o menu mostra.
+- **Revenda › Abrir painel › Entrar:** o super admin entra de fato na empresa-cliente escolhida (antes ficava na empresa que estava selecionada).
+- **WebChat no menu do administrador** some quando o plano da empresa não inclui o módulo, como os outros itens.
+
 ## [12.73.0] - 2026-12-22
 
 ### Adicionado
