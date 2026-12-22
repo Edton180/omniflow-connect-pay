@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.121.0] - 2026-12-22
+## [12.113.0] - 2026-12-22
 
 ### Adicionado
 - **Segurança do Trabalho, etapa 4c:** **revisão** de programas e laudos antes da emissão. O revisor recebe a tarefa em Tarefas, o documento fica travado em revisão e o revisor aprova e emite, ou devolve com a observação.
