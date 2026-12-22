@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.81.0] - 2026-12-22
+## [12.82.0] - 2026-12-22
 
 ### Adicionado
 - **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
@@ -13,6 +13,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.81.0] - 2026-12-22
+
+### Adicionado
+- **Enviar e encerrar (atendimento oculto):** novo botão ao lado de Enviar na conversa. A mensagem sai e o atendimento encerra na hora, sem mensagem de despedida e sem pesquisa de satisfação; a conversa só volta para a fila se o cliente responder. O motivo fica registrado como "Atendimento oculto".
+- **Nota interna em atendimento encerrado:** com o cadeado ligado, dá para anotar em conversas já encerradas (nas duas telas de conversa).
+
+### Corrigido
+- **Nota interna não assume a conversa:** escrever uma nota num atendimento novo (sem ninguém) não faz mais o atendente assumir a conversa; só uma resposta ao cliente assume.
 
 ## [12.80.0] - 2026-12-22
 

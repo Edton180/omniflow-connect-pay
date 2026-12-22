@@ -278,11 +278,13 @@ export default function TicketDetail() {
 
       if (insertError) throw insertError;
 
-      // Update ticket's last_message
-      await db
-        .from("tickets")
-        .update({ last_message: finalMessage || "[Mídia enviada]" })
-        .eq("id", id);
+      // Update ticket's last_message (nota interna não aparece na prévia da conversa)
+      if (!isPrivateNote) {
+        await db
+          .from("tickets")
+          .update({ last_message: finalMessage || "[Mídia enviada]" })
+          .eq("id", id);
+      }
 
       // O servidor envia pelo canal do ticket assim que a mensagem é gravada com
       // status "sending"; o status (enviada, entregue, lida, falhou) chega em tempo real.
@@ -670,8 +672,8 @@ export default function TicketDetail() {
                   <Input
                     value={messageText}
                     onChange={(e) => setMessageText(e.target.value)}
-                    placeholder="Digite sua mensagem..."
-                    disabled={sending || ticket.status === "closed"}
+                    placeholder={ticket.status === "closed" && !isPrivateNote ? "Atendimento encerrado: ligue a nota privada para anotar" : "Digite sua mensagem..."}
+                    disabled={sending || (ticket.status === "closed" && !isPrivateNote)}
                     className="flex-1"
                     onKeyPress={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -680,7 +682,7 @@ export default function TicketDetail() {
                       }
                     }}
                   />
-                  <Button type="submit" disabled={sending || (!messageText.trim() && !mediaUrl) || ticket.status === "closed"}>
+                  <Button type="submit" disabled={sending || (!messageText.trim() && !mediaUrl) || (ticket.status === "closed" && !isPrivateNote)}>
                     {sending ? (
                       <Loader2 className="h-5 w-5 animate-spin" />
                     ) : (
