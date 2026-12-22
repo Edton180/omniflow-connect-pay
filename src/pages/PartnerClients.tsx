@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { usePartner } from "@/hooks/usePartner";
 import { useAuth } from "@/hooks/useAuth";
+import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,13 @@ const NO_PLAN = "none";
 export default function PartnerClients() {
   const { partner: own, enterPartnerClient } = usePartner();
   const { isSuperAdmin } = useAuth();
+  const { setSelectedTenantId } = useTenantAccess();
+  // Super admin entra no cliente pela troca de empresa dele (a de parceiro não vale para o super admin)
+  const enter = (id: string) => {
+    if (!isSuperAdmin) return enterPartnerClient(id);
+    setSelectedTenantId(id);
+    window.location.assign("/dashboard");
+  };
   // Super admin abre o painel de qualquer parceiro por Revenda › Abrir painel (?parceiro=<id>)
   const [params] = useSearchParams();
   const asAdmin = isSuperAdmin ? params.get("parceiro") : null;
@@ -197,7 +205,7 @@ export default function PartnerClients() {
                     {c.plan_name && c.expiry_date && <span className="text-muted-foreground"> · {c.subscription_status === "trial" ? "teste até" : "vence"} {new Date(c.expiry_date).toLocaleDateString("pt-BR")}</span>}
                   </p>
                   <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" onClick={() => enterPartnerClient(c.id)} disabled={!c.is_active}><LogIn className="h-4 w-4 mr-1" /> Entrar</Button>
+                    <Button size="sm" onClick={() => enter(c.id)} disabled={!c.is_active}><LogIn className="h-4 w-4 mr-1" /> Entrar</Button>
                     <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(c.id, { action: "set_active", client_id: c.id, is_active: !c.is_active })}>
                       {busy === c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : c.is_active ? <Pause className="h-4 w-4 mr-1" /> : <Play className="h-4 w-4 mr-1" />}
                       {c.is_active ? "Suspender" : "Reativar"}
