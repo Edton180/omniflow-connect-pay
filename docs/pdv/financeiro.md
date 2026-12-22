@@ -6,6 +6,7 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 - **A receber:** as parcelas do crediário e do carnê, como antes. Veja o tutorial "Contas a receber".
 - **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
 - **Conciliação:** o extrato do banco (arquivo OFX) conferido com os lançamentos do sistema.
+- **DRE e fluxo de caixa:** o resultado do mês e a previsão do saldo.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
 - **Ajustes:** o aviso diário das contas que vencem e a multa e os juros das parcelas atrasadas.
@@ -92,6 +93,22 @@ Embaixo aparecem os **lançamentos do sistema que não estão no extrato** no me
 lançamento errado, em outra conta, ou que o banco ainda não compensou.
 
 Importou o arquivo errado? **Apagar as linhas pendentes** tira só as que ainda não foram conciliadas.
+
+## DRE e fluxo de caixa
+
+**DRE** (demonstrativo de resultado), mês a mês e com a coluna Total, por competência:
+
+- **Receita bruta** das vendas concluídas no mês, menos **descontos** e **devoluções** = **receita líquida**;
+- menos o **custo dos produtos vendidos** (o custo da entrada; sem ele, o custo do cadastro) = **lucro bruto**;
+- menos a **taxa da maquininha** (lançada no fechamento do caixa);
+- mais **outras receitas** (lançamentos de entrada à mão ou da conciliação e contas a receber avulsas);
+- menos as **despesas** por categoria (contas a pagar pelo vencimento e saídas lançadas à mão);
+- = **resultado do período** e a margem sobre a receita líquida. O botão **Excel** baixa a tabela.
+
+**Fluxo de caixa**: o saldo de hoje das contas, mais o que está a receber, menos as contas a pagar e as
+contas fixas que ainda não viraram conta, dia a dia, nos próximos 30, 60, 90 ou 180 dias. O gráfico mostra
+o saldo previsto e um aviso diz o dia em que ele ficaria negativo. Clique num dia para ver o que entra e o
+que sai. Ao lado, o realizado dos últimos meses (o que entrou e saiu das contas, sem as transferências).
 
 ## Contas fixas
 

@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import AccountsReceivable from "./AccountsReceivable";
 import { ReconcileTab } from "@/components/finance/ReconcileTab";
+import { FinanceReportsTab } from "@/components/finance/FinanceReportsTab";
 
 type Category = { id: string; name: string; kind: "income" | "expense"; color?: string | null; is_active: boolean };
 type Payable = {
@@ -104,6 +105,7 @@ export default function Finance() {
             <TabsTrigger value="receber">A receber</TabsTrigger>
             <TabsTrigger value="bancos">Caixa e bancos</TabsTrigger>
             <TabsTrigger value="conciliacao">Conciliação</TabsTrigger>
+            <TabsTrigger value="relatorios">DRE e fluxo de caixa</TabsTrigger>
             <TabsTrigger value="fixas">Contas fixas</TabsTrigger>
             <TabsTrigger value="categorias">Categorias</TabsTrigger>
             <TabsTrigger value="aviso">Ajustes</TabsTrigger>
@@ -112,6 +114,7 @@ export default function Finance() {
           <TabsContent value="receber" className="mt-4"><AccountsReceivable embedded /></TabsContent>
           <TabsContent value="bancos" className="mt-4"><BanksTab /></TabsContent>
           <TabsContent value="conciliacao" className="mt-4">{tab === "conciliacao" && <ReconcileTabWrap />}</TabsContent>
+          <TabsContent value="relatorios" className="mt-4">{tab === "relatorios" && <FinanceReportsTab />}</TabsContent>
           <TabsContent value="fixas" className="mt-4"><RecurringTab /></TabsContent>
           <TabsContent value="categorias" className="mt-4"><CategoriesTab /></TabsContent>
           <TabsContent value="aviso" className="mt-4"><AlertTab /></TabsContent>
