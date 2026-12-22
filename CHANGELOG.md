@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.93.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2b:** aba **Programas** na ficha da empresa, com PGR, PGRTR (rural), PAE, declaração de ausência de risco e levantamento preliminar de perigos. O texto vem de um modelo editável por seções; a matriz, o inventário de riscos e o plano de ação entram sozinhos.
+- **Emitir** grava o inventário e o plano daquele dia no documento, que não muda mais. **Renovar** cria a próxima versão com o texto da anterior; vencidos e a vencer em 60 dias aparecem em destaque.
+- PDF com capa e logo da conta, histórico de revisões e assinatura do responsável técnico; o rascunho sai com a marca RASCUNHO.
+- Tutorial "Programas (PGR, PGRTR e PAE)", com vídeo.
+
 ## [12.92.0] - 2026-12-22
 
 ### Adicionado

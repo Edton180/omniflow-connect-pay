@@ -148,7 +148,7 @@ export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: strin
   const bands = snap.matrix.bands.map((b) => `<span class="lvl" style="background:${esc(b.color)}">${esc(b.label)} (até ${esc(b.max)})</span>`).join(" ");
   const proLine = pro ? `${esc(pro.name)} · ${esc(PROFESSIONAL_KINDS[pro.kind]?.label ?? "")}${pro.council ? ` · ${esc(pro.council)} ${esc(pro.council_number)}${pro.council_state ? "/" + esc(pro.council_state) : ""}` : ""}` : "";
   w.document.write(`<!doctype html><html><head><title>${esc(p.title)} v${p.version} - ${esc(co?.trade_name || co?.name)}</title><style>
-    @page{size:A4;margin:18mm 14mm}body{font-family:Arial,sans-serif;color:#111;font-size:12px;line-height:1.45}
+    @page{size:A4;margin:18mm 14mm}body{font-family:Arial,sans-serif;color:#111;font-size:12px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .cover{height:240mm;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;page-break-after:always}
     .cover img{max-height:80px;max-width:240px;margin-bottom:40px}.cover h1{font-size:26px;margin:0 0 8px}.cover h2{font-size:18px;font-weight:normal;margin:0 0 28px}
     .muted{color:#555}h3{font-size:15px;margin:22px 0 6px;border-bottom:2px solid #222;padding-bottom:3px}
@@ -165,7 +165,7 @@ export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: strin
       <h2>${esc(co?.trade_name || co?.name)}</h2>
       <p>Versão ${p.version}${p.valid_from ? ` · Vigência: ${esc(fmtDate(p.valid_from))}${p.valid_until ? ` a ${esc(fmtDate(p.valid_until))}` : ""}` : ""}</p>
       ${draft ? `<p><b>Rascunho, ainda não emitido</b></p>` : `<p class="muted">Emitido em ${esc(fmtDate(p.issued_at))}</p>`}
-      <p class="muted" style="margin-top:40px">${esc(brand.name)}</p>
+      ${brand.logo_url ? `<p class="muted" style="margin-top:40px">${esc(brand.name)}</p>` : ""}
     </div>
     <h3>Identificação da organização</h3>
     <table><tr><th>Razão social</th><td>${esc(co?.name)}</td><th>${esc(DOC_TYPES[co?.doc_type ?? "cnpj"]?.split(" ")[0])}</th><td>${esc(co ? formatDoc(co.document, co.doc_type) : "")}</td></tr>

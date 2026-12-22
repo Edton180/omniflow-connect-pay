@@ -140,8 +140,9 @@ export function ProgramList({ companyId, tenantId, defaultResponsible }: { compa
       ) : (
         <Card><CardContent className="divide-y p-0">
           {items.map((p) => {
-            const v = validity(p);
-            const renewed = items.some((x) => x.previous_id === p.id);
+            const next = items.find((x) => x.previous_id === p.id);
+            const replaced = next?.status === "issued";
+            const v = replaced ? null : validity(p);
             return (
               <div key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
@@ -152,6 +153,7 @@ export function ProgramList({ companyId, tenantId, defaultResponsible }: { compa
                     {p.valid_from && <span>Vigência {fmtDate(p.valid_from)}{p.valid_until ? ` a ${fmtDate(p.valid_until)}` : ""}</span>}
                     {v === "expired" && <span className="text-destructive font-medium">Vencido</span>}
                     {v === "soon" && <span className="text-amber-600 font-medium">Vence em breve</span>}
+                    {replaced && <span>Substituído pela v{next.version}</span>}
                     {proName(p.responsible_id) && <span>Responsável: {proName(p.responsible_id)}</span>}
                     {p.revision_note && <span>Revisão: {p.revision_note}</span>}
                   </p>
@@ -166,7 +168,7 @@ export function ProgramList({ companyId, tenantId, defaultResponsible }: { compa
                   <Button size="icon" variant="ghost" aria-label="Excluir" onClick={() => remove(p)}><Trash2 className="h-4 w-4" /></Button>
                 </>}
                 {p.status === "issued" && <>
-                  {!renewed && <Button size="sm" variant="outline" onClick={() => renew(p)} disabled={busy === p.id}><RefreshCw className="h-4 w-4 mr-1" />Renovar</Button>}
+                  {!next && <Button size="sm" variant="outline" onClick={() => renew(p)} disabled={busy === p.id}><RefreshCw className="h-4 w-4 mr-1" />Renovar</Button>}
                   <Button size="icon" variant="ghost" aria-label="Cancelar documento" onClick={() => cancel(p)}><Ban className="h-4 w-4" /></Button>
                 </>}
               </div>
