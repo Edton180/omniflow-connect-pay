@@ -18,10 +18,11 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus, AlarmClock
+  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { RecordTasks } from "@/components/tasks/TicketTasks";
+import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
 
 const DEFAULT_COLUMNS = [
   { name: "Prospecção", color: "#6366F1", position: 0 },
@@ -88,6 +89,28 @@ export default function CRM() {
     },
     enabled: !!tenantId,
   });
+  // Mensagens agendadas de cada card: azul = agendada, laranja = falhou, cinza = já enviada
+  const { data: leadSchedules = {} } = useQuery({
+    queryKey: ["crm_lead_schedules", tenantId],
+    queryFn: async () => {
+      if (!tenantId) return {};
+      const { data } = await db.from("scheduled_messages").select("lead_id, status, send_at").eq("tenant_id", tenantId)
+        .not("lead_id", "is", null).in("status", ["pending", "failed", "sent"]).order("send_at", { ascending: false }).limit(2000);
+      const byLead: Record<string, { status: "pending" | "failed" | "sent"; at: string }> = {};
+      const rank = { pending: 3, failed: 2, sent: 1 } as const;
+      for (const r of (data as { lead_id: string; status: "pending" | "failed" | "sent"; send_at: string }[]) || []) {
+        const cur = byLead[r.lead_id];
+        // pendente mostra a mais próxima; as outras, a mais recente
+        if (!cur || rank[r.status] > rank[cur.status] || (r.status === "pending" && cur.status === "pending" && r.send_at < cur.at)) {
+          byLead[r.lead_id] = { status: r.status, at: r.send_at };
+        }
+      }
+      return byLead;
+    },
+    enabled: !!tenantId,
+  });
+  const [scheduleLead, setScheduleLead] = useState<any>(null);
+
   const refreshLeadTasks = useCallback(() => queryClient.invalidateQueries({ queryKey: ["crm_lead_tasks", tenantId] }), [queryClient, tenantId]);
 
   const { data: contacts = [] } = useQuery({
@@ -525,6 +548,11 @@ export default function CRM() {
                                 <MessageSquare className="h-3 w-3" />
                               </Button>
                             )}
+                            {lead.contact_id && (
+                              <Button variant="ghost" size="icon" className="h-6 w-6" title="Agendar mensagem" aria-label="Agendar mensagem" onClick={(e) => { e.stopPropagation(); setScheduleLead(lead); }}>
+                                <CalendarClock className="h-3 w-3" />
+                              </Button>
+                            )}
                             <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); if (confirm("Excluir este lead?")) deleteLeadMutation.mutate(lead.id); }}>
                               <X className="h-3 w-3" />
                             </Button>
@@ -549,6 +577,26 @@ export default function CRM() {
                             </div>
                           </div>
                         )}
+
+                        {leadSchedules[lead.id] && (() => {
+                          const info = leadSchedules[lead.id];
+                          const look = {
+                            pending: ["text-blue-600", "Agendada"],
+                            failed: ["text-orange-600", "Agendada falhou"],
+                            sent: ["text-muted-foreground", "Agendada enviada"],
+                          }[info.status];
+                          return (
+                            <button
+                              type="button"
+                              className={`mt-1.5 flex w-full items-center gap-1 text-[10px] ${look[0]}`}
+                              onClick={(e) => { e.stopPropagation(); navigate("/scheduled-messages"); }}
+                              title="Ver em Mensagens agendadas"
+                            >
+                              <CalendarClock className="h-3 w-3" />
+                              {look[1]} · {new Date(info.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                            </button>
+                          );
+                        })()}
 
                         {leadTasks[lead.id] && (() => {
                           const info = leadTasks[lead.id];
@@ -709,6 +757,13 @@ export default function CRM() {
           </DialogContent>
         </Dialog>
       </div>
+      <ScheduleMessageDialog
+        open={!!scheduleLead}
+        onOpenChange={(o) => !o && setScheduleLead(null)}
+        contact={scheduleLead ? { id: scheduleLead.contact_id, name: scheduleLead.contacts?.name || scheduleLead.name, phone: scheduleLead.contacts?.phone || scheduleLead.phone } : null}
+        leadId={scheduleLead?.id}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["crm_lead_schedules", tenantId] })}
+      />
     </AppLayout>
   );
 }
