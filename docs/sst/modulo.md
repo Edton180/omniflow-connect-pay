@@ -72,7 +72,26 @@ Migração `2026_01_01_000082_sst_groups_history.php`.
 Migração `2026_01_01_000089_sst_risks.php`. Telas: `/sst/matriz` e as abas Riscos e Plano de ação da
 ficha da empresa.
 
+## Etapa 2b (12.95.0): programas PGR, PGRTR e PAE
+
+- **Programas e documentos** (`sst_programs`): tipos `pgr`, `pgrtr`, `pae`, `ausencia` (declaração de
+  ausência de risco) e `preliminar` (levantamento preliminar de perigos). Título, seções de texto
+  `[{title, body}]`, responsável técnico, vigência e nota de revisão.
+- Situações: `draft` (editável e excluível), `issued` (só pode virar `canceled`) e `canceled`
+  (travado). Ao emitir, `SstPrograms` exige responsável, põe a vigência a partir de hoje (2 anos no
+  PGR e no PGRTR, se vazia) e grava em `snapshot` a empresa, o número de trabalhadores, o
+  responsável, a matriz, o inventário e o plano de ação daquele dia. `snapshot`, `issued_at` e
+  `issued_by` mandados pela tela são descartados.
+- **Renovar**: inserir com `previous_id` cria a versão seguinte como rascunho, copiando tipo, título,
+  responsável e seções (só da mesma empresa e conta).
+- **PDF**: `printProgram` (src/lib/sst-programs.ts) monta capa com a logo da conta, identificação,
+  seções, matriz, inventário, plano, histórico de revisões e assinatura. O rascunho usa os dados atuais
+  e sai com a marca RASCUNHO.
+- Empresa ou profissional usados em programas não são excluídos.
+
+Migração `2026_01_01_000092_sst_programs.php`. Tela: aba Programas da ficha da empresa.
+
 ## Próximas etapas
 
-Documento do PGR (e PGRTR/PAE), máquinas (NR-12), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
+Máquinas (NR-12), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.

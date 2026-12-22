@@ -142,4 +142,6 @@ return [
     'sst_risk_matrices' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'sst_risks' => ['all' => ['tenant']],
     'sst_actions' => ['all' => ['tenant']],
+    // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
+    'sst_programs' => ['all' => ['tenant']],
 ];
