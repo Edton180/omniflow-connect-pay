@@ -2,12 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.71.2] - 2026-12-22
+## [12.72.1] - 2026-12-22
 
 ### Corrigido
 - **Super admin sem o papel de administrador da empresa** voltava ao painel ao abrir Configurações da empresa e outras telas da empresa; agora abre todas, como o menu mostra.
 - **Revenda › Abrir painel › Entrar:** o super admin entra de fato na empresa-cliente escolhida (antes ficava na empresa que estava selecionada).
 - **WebChat no menu do administrador** some quando o plano da empresa não inclui o módulo, como os outros itens.
+
+## [12.72.0] - 2026-12-22
+
+### Adicionado
+- **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
+- **Juntar mensagens seguidas:** com o tempo de segurança ligado, textos que o atendente manda em sequência na mesma conversa saem numa mensagem só (cada texto novo reinicia a contagem). Arquivos e respostas citadas continuam saindo separados.
+- **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
+- **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
 
 ## [12.71.1] - 2026-12-22
 
