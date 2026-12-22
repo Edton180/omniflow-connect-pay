@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.82.0] - 2026-12-22
+
+### Adicionado
+- **Ações em massa nos atendimentos:** em Relatórios › Exportar, o administrador filtra atendimentos por situação, fila, canal e período, vê quantos são e pode exportar as mensagens em um arquivo .zip (um .txt por atendimento, até 500 por vez) ou encerrar todos de uma vez (até 5.000), sem despedida e sem pesquisa de satisfação.
+- **Código de confirmação por e-mail:** encerrar em massa exige um código de 6 dígitos enviado ao e-mail do administrador, válido por 10 minutos, com até 5 tentativas e uso único.
+
 ## [12.81.0] - 2026-12-22
 
 ### Adicionado
