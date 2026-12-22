@@ -5,7 +5,9 @@
  * passo a passo em texto, com as imagens de cada passo.
  */
 import { useMemo } from "react";
+import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { renderMarkdown } from "@/lib/markdown";
 import { capaDe, legendaDe, videoDe, type Tutorial } from "@/lib/tutoriais";
 
@@ -33,6 +35,19 @@ export function TutorialView({ tutorial }: { tutorial: Tutorial }) {
           <source src={video} type="video/mp4" />
           {legenda && <track kind="subtitles" src={legenda} srcLang="pt-BR" label="Português" default />}
         </video>
+      )}
+      {video && (
+        // Para publicar em outro lugar (ex.: YouTube): o vídeo e a legenda em arquivos separados
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <a href={video} download={`${tutorial.slug.replace(/\//g, "-")}.mp4`}><Download className="h-4 w-4" /> Baixar vídeo (MP4)</a>
+          </Button>
+          {legenda && (
+            <Button asChild variant="outline" size="sm" className="gap-2">
+              <a href={legenda} download={`${tutorial.slug.replace(/\//g, "-")}.pt-BR.vtt`}><Download className="h-4 w-4" /> Baixar legenda (VTT)</a>
+            </Button>
+          )}
+        </div>
       )}
       <div className="tutorial-texto max-w-none [&_img]:border [&_img]:shadow-sm" dangerouslySetInnerHTML={{ __html: html }} />
     </article>

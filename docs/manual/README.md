@@ -545,7 +545,9 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 Os tutoriais ficam em `docs/tutoriais/` e vêm com toda instalação. Para quem mantém o sistema: o CI
 falha se uma tela nova ficar sem tutorial (`node docs/ferramentas/verificar-tutoriais.cjs`), e os
 vídeos são regravados com `BANCO_DEMO=1 node docs/ferramentas/gravar-tutoriais.cjs` (nunca em
-produção: recria o banco de demonstração).
+produção: recria o banco de demonstração). Cada tutorial tem os botões **Baixar vídeo** e **Baixar
+legenda**; para publicar no YouTube com a legenda na imagem, use
+`node docs/ferramentas/videos-youtube.cjs <pasta>`.
 
 ### Central de ajuda
 
