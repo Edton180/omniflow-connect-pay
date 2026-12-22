@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.100.0] - 2026-12-22
+
+### Adicionado
+- **Automações por etapa do CRM** (Etapas › Automações): quando o card entra na etapa, o sistema pode
+  mandar uma mensagem ao cliente, inscrever numa sequência, criar uma tarefa com prazo e pôr uma etiqueta
+  no contato. Vale para cards movidos na tela, pela lista, pelos fluxos e para os criados pelo atendimento.
+- **Follow-up automático**: se o card fica parado na etapa por N dias (1 a 90) e o cliente não manda nada,
+  o sistema envia a mensagem da etapa uma vez. Mudar de etapa libera de novo.
+- Ao sair da etapa, o cliente sai das sequências que ela iniciou. As mensagens vão pelo canal da última
+  conversa do contato e aparecem em **Mensagens agendadas**.
+
 ## [12.97.0] - 2026-12-22
 
 ### Adicionado
