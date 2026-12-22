@@ -34,7 +34,7 @@ import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvEx
 import { OfflineSalesBar } from "@/components/serviceOrders/OfflineSalesBar";
 import { canSellOffline, enqueueOffline, isOfflineError } from "@/lib/offlineSales";
 import { SalesReportDialog } from "@/components/serviceOrders/SalesReportDialog";
-import { applyPriceRules, parseScaleBarcode, promoLabel } from "@/lib/priceRules";
+import { applyPriceRules, parseScaleBarcode, promoLabel, tablePrice, type PriceTable } from "@/lib/priceRules";
 import { ReturnSaleDialog } from "@/components/serviceOrders/ReturnSaleDialog";
 import { printCashReport } from "@/components/serviceOrders/cashReport";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -529,11 +529,21 @@ export default function ServiceOrders() {
     setPresaleMode(false); approvalRef.current = null; presaleRef.current = null; quoteRef.current = null;
   };
 
+  // Tabela de preço do cliente escolhido: os itens automáticos são refeitos quando o cliente muda
+  const { data: priceTable } = useQuery({
+    queryKey: ["pdv_price_table_for", tenantId, selectedContactId],
+    queryFn: async () => (await pdv<{ table: PriceTable | null }>({ action: "price_table_for", tenant_id: tenantId, contact_id: selectedContactId })).table,
+    enabled: !!tenantId && !!selectedContactId,
+  });
+  useEffect(() => { setItems((prev) => prev.map(priced)); }, [priceTable?.id, selectedContactId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Item com a promoção do produto aplicada (oferta, atacarejo, leve X pague Y)
   const priced = (item: ServiceOrderItem): ServiceOrderItem => {
     const product = item.auto && item.product_id ? products.find((p: any) => p.id === item.product_id) : null;
     if (!product) return item;
     const r = applyPriceRules(product, Number(item.quantity) || 0);
+    // Cliente com tabela de preço: vale o menor entre a tabela e a promoção
+    const tp = tablePrice(priceTable, product);
+    if (tp != null && tp < r.unit_price) return { ...item, unit_price: tp, discount: 0 };
     return { ...item, unit_price: r.unit_price, discount: r.discount };
   };
   const addItem = (product?: any, qty = 1, separate = false) => {
@@ -1267,6 +1277,7 @@ export default function ServiceOrders() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               {presaleMode && <Badge variant="secondary" className="gap-1"><Send className="h-3 w-3" />Pré-venda: vai para o caixa</Badge>}
+              {selectedContactId && priceTable && <Badge variant="secondary" title="Preços da tabela do cliente">Tabela: {priceTable.name}</Badge>}
               {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
               {!editingOrder && (
                 <button type="button" onClick={holdAndClose} title={`Pôr esta venda de lado e atender o próximo (${sk.hold})`}>
@@ -2109,7 +2120,7 @@ export default function ServiceOrders() {
       <PixQrDialog open={pixAmount !== null} onOpenChange={(o) => { if (!o) setPixAmount(null); }} settings={pdvConfig} amount={pixAmount ?? undefined} />
       <HeldSalesDialog open={heldOpen} onOpenChange={setHeldOpen} sales={heldList} onResume={resumeHeld} onDiscard={discardHeld}
         presales={currentCashRegister ? presales : []} onTakePresale={takePresale} onCancelPresale={cancelPresale} />
-      <DiscountRequestDialog open={approvalAsk} onOpenChange={setApprovalAsk} tenantId={tenantId} items={items} discount={discount}
+      <DiscountRequestDialog open={approvalAsk} onOpenChange={setApprovalAsk} tenantId={tenantId} items={items} discount={discount} contactId={selectedContactId}
         onApproved={(id) => { approvalRef.current = id; saveMutation.mutate(); }} />
       <QuotesDialog open={quotesOpen} onOpenChange={setQuotesOpen} tenantId={tenantId} onOpen={openQuote} />
       <SaveQuoteDialog open={saveQuoteOpen} onOpenChange={setSaveQuoteOpen} revising={!!quoteRef.current} onSave={saveQuote} />

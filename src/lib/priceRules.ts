@@ -47,6 +47,14 @@ export function applyPriceRules(p: PricedProduct, qty: number, today = localToda
   return { unit_price: price, discount, rule };
 }
 
+/** Tabela de preço do cliente no caixa (mesma conta do servidor em PriceTableService::price). */
+export interface PriceTable { id: string; name: string; adjust_percent: number; prices: Record<string, number> }
+
+export function tablePrice(t: PriceTable | null | undefined, p: { id: string; unit_price: number | string | null }): number | null {
+  if (!t) return null;
+  return t.prices[p.id] ?? round2((Number(p.unit_price) || 0) * (1 + t.adjust_percent / 100));
+}
+
 /** Texto curto da promoção do produto para mostrar no caixa e no catálogo ("" se não há). */
 export function promoLabel(p: PricedProduct): string {
   const out: string[] = [];
