@@ -24,6 +24,13 @@ class AiAgents
 
     private const HISTORY = 20;
 
+    public const TONES = ['friendly' => 'simpático e próximo', 'formal' => 'formal e cordial', 'neutral' => 'direto e objetivo'];
+
+    public const REASONS = ['customer_request' => 'Cliente pediu um atendente', 'reply_limit' => 'Chegou ao limite de respostas',
+        'ai_error' => 'A IA não respondeu', 'ai_decided' => 'A IA passou para um atendente', 'ai_transfer' => 'Transferiu para a fila'];
+
+    public const LENGTHS = ['short' => 'curtas (até duas frases)', 'medium' => 'médias (um parágrafo)', 'long' => 'completas quando o assunto pedir'];
+
     public function __construct(private readonly AiProviders $ai, private readonly AiAssistant $assistant) {}
 
     public static function list(string $tenantId): array
@@ -46,6 +53,13 @@ class AiAgents
         $a['use_knowledge'] = (bool) $a['use_knowledge'];
         $a['temperature'] = (float) $a['temperature'];
         $a['max_replies'] = (int) $a['max_replies'];
+        $a['team_ids'] = json_decode((string) ($a['team_ids'] ?? '[]'), true) ?: [];
+        $a['skills'] = json_decode((string) ($a['skills'] ?? '[]'), true) ?: [];
+        $a['split_messages'] = (bool) ($a['split_messages'] ?? false);
+        $a['silent'] = (bool) ($a['silent'] ?? false);
+        $a['role'] ??= 'agent';
+        $a['tone'] ??= 'friendly';
+        $a['reply_length'] ??= 'short';
 
         return $a;
     }
@@ -66,8 +80,22 @@ class AiAgents
         if ($queue && ! DB::table('queues')->where('id', $queue)->where('tenant_id', $tenantId)->exists()) {
             throw new InvalidArgumentException('Fila inválida para esta empresa.');
         }
+        $role = in_array($data['role'] ?? 'agent', ['agent', 'supervisor'], true) ? ($data['role'] ?? 'agent') : 'agent';
+        $team = array_values(array_filter(array_map('strval', (array) ($data['team_ids'] ?? [])),
+            fn ($t) => $t !== $id && DB::table('ai_agents')->where('id', $t)->where('tenant_id', $tenantId)->where('role', 'agent')->exists()));
+        if ($role === 'supervisor' && ! $team) {
+            throw new InvalidArgumentException('Escolha os agentes da equipe do supervisor.');
+        }
         $now = now()->utc()->format('Y-m-d H:i:s.u');
         $values = [
+            'description' => mb_substr(trim((string) ($data['description'] ?? '')), 0, 1000) ?: null,
+            'role' => $role,
+            'team_ids' => json_encode($role === 'supervisor' ? $team : []),
+            'skills' => json_encode($role === 'supervisor' ? [] : AgentSkills::clean($tenantId, $data['skills'] ?? [])),
+            'tone' => in_array($data['tone'] ?? '', array_keys(self::TONES), true) ? $data['tone'] : 'friendly',
+            'reply_length' => in_array($data['reply_length'] ?? '', array_keys(self::LENGTHS), true) ? $data['reply_length'] : 'short',
+            'split_messages' => (bool) ($data['split_messages'] ?? false),
+            'silent' => (bool) ($data['silent'] ?? false),
             'name' => mb_substr($name, 0, 120),
             'instructions' => trim((string) ($data['instructions'] ?? '')) ?: null,
             'model' => trim((string) ($data['model'] ?? '')) ?: null,
@@ -128,8 +156,9 @@ class AiAgents
     }
 
     /**
-     * Responde o cliente. Devolve true quando o agente cuidou da mensagem (respondeu ou passou
-     * para um atendente).
+     * Responde o cliente. Devolve true quando o agente cuidou da mensagem (respondeu, passou para um
+     * atendente ou concluiu) e false quando é silencioso (só roda as habilidades e deixa o resto do
+     * atendimento seguir).
      *
      * @param  callable(string): void  $reply
      */
@@ -141,6 +170,24 @@ class AiAgents
 
             return true;
         }
+        if (($agent['role'] ?? 'agent') === 'supervisor') {
+            try {
+                $routed = $this->route($agent, $this->history($ticket['id']));
+            } catch (RuntimeException) {
+                $this->handoff($agent, $ticket, $reply, 'ai_error');
+
+                return true;
+            }
+            if (! $routed['agent']) {
+                $reply($routed['reply'] !== '' ? $routed['reply'] : 'Pode me contar um pouco mais sobre o que você precisa?');
+                AgentLog::write($agent, $ticket, 'reply', $routed['reply']);
+
+                return true;
+            }
+            AgentLog::write($agent, $ticket, 'route', "Passou para o agente {$routed['agent']['name']}", ['agent_id' => $routed['agent']['id']]);
+            $agent = $routed['agent'];
+            $session = $this->session($ticket, $agent);
+        }
         if ((int) $session->ai_replies >= (int) $agent['max_replies']) {
             $this->handoff($agent, $ticket, $reply, 'reply_limit');
 
@@ -148,56 +195,121 @@ class AiAgents
         }
 
         try {
-            $answer = $this->answer($agent, $channel['tenant_id'], $contact, $this->history($ticket['id']), $channel['type'] ?? null);
+            $answer = $this->answer($agent, $channel['tenant_id'], $contact, $this->history($ticket['id']), $channel['type'] ?? null, $ticket);
         } catch (RuntimeException) {
             $this->handoff($agent, $ticket, $reply, 'ai_error');
 
             return true;
         }
-        if ($answer['handoff'] || $answer['reply'] === '') {
-            if ($answer['reply'] !== '') {
-                $reply($answer['reply']);
+        $silent = ! empty($agent['silent']);
+        $done = $answer['actions'] ? AgentSkills::run($agent, $ticket, $contact, $answer['actions']) : ['transfer' => false, 'agent' => null, 'closed' => false, 'done' => []];
+        $say = function (string $text) use ($agent, $ticket, $reply, $silent) {
+            if ($silent || $text === '') {
+                return;
             }
+            foreach (self::split($text, ! empty($agent['split_messages'])) as $part) {
+                $reply($part);
+            }
+            AgentLog::write($agent, $ticket, 'reply', $text);
+        };
+        if ($silent) {
+            return false;
+        }
+        if ($done['closed'] || $done['agent']) {
+            $say($answer['reply']);
+
+            return true;
+        }
+        if ($done['transfer']) {
+            $say($answer['reply']);
+            $this->handoff($agent, $ticket, $reply, 'ai_transfer', true);
+
+            return true;
+        }
+        if ($answer['handoff'] || $answer['reply'] === '') {
+            $say($answer['reply']);
             $this->handoff($agent, $ticket, $reply, 'ai_decided', $answer['reply'] !== '');
 
             return true;
         }
-        $reply($answer['reply']);
+        $say($answer['reply']);
         DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['ai_replies' => (int) $session->ai_replies + 1, 'updated_at' => now()->utc()]);
 
         return true;
     }
 
+    /** Quebra um texto longo em mensagens (uma por parágrafo, no máximo 5). */
+    public static function split(string $text, bool $split): array
+    {
+        $parts = $split ? array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/', $text)))) : [];
+        if (count($parts) > 5) {
+            $parts = [...array_slice($parts, 0, 4), implode("\n\n", array_slice($parts, 4))];
+        }
+
+        return $parts ?: [$text];
+    }
+
+    /**
+     * Supervisor: entende o que o cliente quer e escolhe o agente da equipe. Sem certeza, faz uma pergunta.
+     *
+     * @return array{agent: ?array, reply: string}
+     */
+    public function route(array $supervisor, array $history): array
+    {
+        $team = array_values(array_filter(array_map(fn ($id) => self::find((string) $id), $supervisor['team_ids'] ?? []),
+            fn ($a) => $a && $a['is_active'] && $a['tenant_id'] === $supervisor['tenant_id'] && $a['role'] === 'agent'));
+        if (! $team) {
+            throw new RuntimeException('Supervisor sem equipe ativa.');
+        }
+        $list = collect($team)->map(fn ($a) => "- \"{$a['id']}\": {$a['name']}. ".trim((string) ($a['description'] ?: mb_substr((string) $a['instructions'], 0, 300))))->implode("\n");
+        $settings = $this->assistant->settings($supervisor['tenant_id']);
+        $system = trim((string) $supervisor['instructions'])."\n\nVocê é o supervisor do atendimento por chat desta empresa. Leia a conversa, entenda o que o cliente quer e escolha o agente da equipe que deve atender:\n"
+            .$list."\n\nResponda SEMPRE só com JSON: {\"agent_id\": \"id\", \"reply\": \"\"}. Se ainda não der para saber o assunto, use \"agent_id\": null e faça em \"reply\" uma pergunta curta e educada ao cliente, em português do Brasil.";
+        $conversation = collect($history)->map(fn ($m) => ($m['role'] === 'cliente' ? 'Cliente' : 'Atendimento').': '.$m['text'])->implode("\n");
+        $chain = $this->ai->chain($supervisor['tenant_id'], $supervisor['model'] ?: (($settings['default_model'] ?? null) ?: null), ($settings['ai_provider'] ?? null) ?: null);
+        $res = $this->ai->withFallback($chain, $system, "Conversa:\n{$conversation}", 300, 0.1);
+        $parsed = preg_match('/\{.*\}/s', (string) $res['text'], $m) ? json_decode($m[0], true) : null;
+        $chosen = collect($team)->firstWhere('id', is_array($parsed) ? (string) ($parsed['agent_id'] ?? '') : '');
+
+        return ['agent' => $chosen, 'reply' => trim((string) (is_array($parsed) ? ($parsed['reply'] ?? '') : ''))];
+    }
+
     /**
      * Pede a resposta à IA. $history é a conversa em ordem ([role => cliente|agente, text]).
      *
-     * @return array{reply: string, handoff: bool, provider: ?string, model: ?string}
+     * @return array{reply: string, handoff: bool, actions: list<array>, provider: ?string, model: ?string}
      */
-    public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null): array
+    public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null, array $ticket = []): array
     {
         $settings = $this->assistant->settings($tenantId);
         $kb = ! empty($agent['use_knowledge']) ? $this->assistant->knowledge($tenantId, 40) : '';
         $first = trim(explode(' ', trim((string) ($contact['name'] ?? '')))[0] ?? '');
+        $tone = self::TONES[$agent['tone'] ?? 'friendly'] ?? self::TONES['friendly'];
+        $length = self::LENGTHS[$agent['reply_length'] ?? 'short'] ?? self::LENGTHS['short'];
+        $skills = AgentSkills::prompt($agent, $ticket, $contact);
         $system = trim((string) ($agent['instructions'] ?: ($settings['personality_prompt'] ?? '')))."\n\n"
             ."Você é {$agent['name']}, assistente virtual de atendimento desta empresa, falando com o cliente pelo chat"
-            .($channelType ? " ({$channelType})" : '').". Responda em português do Brasil, curto, claro e educado, como numa conversa de WhatsApp.\n"
+            .($channelType ? " ({$channelType})" : '').". Responda em português do Brasil, num tom {$tone}, com respostas {$length}, como numa conversa de WhatsApp.\n"
             .($first !== '' ? "O nome do cliente é {$first}.\n" : '')
             ."Use só as informações da empresa abaixo e do histórico. Não invente preços, prazos, políticas nem dados. Se não souber, se o assunto exigir uma pessoa (reclamação séria, negociação, dados sensíveis) ou se o cliente pedir um atendente, passe para um atendente.\n"
-            .$kb
-            ."\n\nResponda SEMPRE só com JSON: {\"reply\": \"texto para o cliente\", \"handoff\": false}. Use \"handoff\": true para passar para um atendente (o reply pode avisar o cliente).";
+            .$kb.$skills
+            ."\n\nResponda SEMPRE só com JSON: {\"reply\": \"texto para o cliente\", \"handoff\": false".($skills !== '' ? ', "actions": []' : '').'}. Use "handoff": true para passar para um atendente (o reply pode avisar o cliente).';
         $conversation = collect($history)->map(fn ($m) => ($m['role'] === 'cliente' ? 'Cliente' : 'Você').': '.$m['text'])->implode("\n");
         $model = $agent['model'] ?: (($settings['default_model'] ?? null) ?: null);
         $chain = $this->ai->chain($tenantId, $model, ($settings['ai_provider'] ?? null) ?: null);
+        $tokens = ['short' => 600, 'medium' => 900, 'long' => 1500][$agent['reply_length'] ?? 'short'] ?? 600;
         $res = $this->ai->withFallback($chain, $system, "Conversa até agora:\n{$conversation}\n\nResponda à última mensagem do cliente.",
-            600, (float) ($agent['temperature'] ?? 0.4));
+            $tokens, (float) ($agent['temperature'] ?? 0.4));
 
         $text = trim($res['text']);
         $parsed = preg_match('/\{.*\}/s', $text, $m) ? json_decode($m[0], true) : null;
         if (is_array($parsed) && array_key_exists('reply', $parsed)) {
-            return ['reply' => trim((string) $parsed['reply']), 'handoff' => (bool) ($parsed['handoff'] ?? false), 'provider' => $res['provider'], 'model' => $res['model']];
+            $actions = array_values(array_filter((array) ($parsed['actions'] ?? []), 'is_array'));
+
+            return ['reply' => trim((string) $parsed['reply']), 'handoff' => (bool) ($parsed['handoff'] ?? false), 'actions' => $actions, 'provider' => $res['provider'], 'model' => $res['model']];
         }
 
-        return ['reply' => $text, 'handoff' => false, 'provider' => $res['provider'], 'model' => $res['model']];
+        return ['reply' => $text, 'handoff' => false, 'actions' => [], 'provider' => $res['provider'], 'model' => $res['model']];
     }
 
     public static function wantsHuman(string $text, string $keywords): bool
@@ -243,6 +355,7 @@ class AiAgents
             $settings = $this->assistant->settings($ticket['tenant_id']);
             $reply((string) ($agent['handoff_message'] ?: ($settings['transfer_message'] ?? null) ?: 'Vou chamar um atendente para continuar com você. Um momento, por favor.'));
         }
+        AgentLog::write($agent, $ticket, 'handoff', self::REASONS[$reason] ?? $reason);
         $now = now()->utc()->format('Y-m-d H:i:s.u');
         DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => $reason, 'updated_at' => $now]);
         if (! empty($agent['handoff_queue_id']) && empty($ticket['queue_id'])) {
