@@ -11,6 +11,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Dimensionamento do SESMT (NR-4) e da CIPA (NR-5):** nova aba "SESMT e CIPA" na ficha da empresa, pelo grau de risco e pelos funcionários da empresa e de cada unidade.
 - Tutoriais de empresas atendidas e de funcionários atualizados, com vídeo.
 
+## [12.78.1] - 2026-12-22
+
+### Documentação
+- **Proposta comercial:** o slide do PDV cita o Pix com QR Code no caixa, a câmera do celular como leitor, a pré-venda e a aprovação de desconto pelo gerente; PDF refeito.
+
 ## [12.78.0] - 2026-12-22
 
 ### Adicionado
