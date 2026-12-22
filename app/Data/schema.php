@@ -1816,6 +1816,8 @@ return [
             'lost_reason_id' => 'uuid',
             'lost_note' => 'string',
             'deleted_at' => 'datetime',
+            'due_date' => 'date',
+            'custom' => 'json',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],
@@ -3395,6 +3397,25 @@ return [
         'uuid_pk' => true,
         'fks' => [
             ['name' => 'crm_loss_reasons_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+        ],
+    ],
+    'crm_fields' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'pipeline_id' => 'uuid',
+            'label' => 'string',
+            'type' => 'string',
+            'options' => 'json',
+            'position' => 'int',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'crm_fields_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+            ['name' => 'crm_fields_pipeline_id_foreign', 'column' => 'pipeline_id', 'table' => 'crm_pipelines', 'ref' => 'id'],
         ],
     ],
 ];

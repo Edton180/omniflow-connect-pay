@@ -91,7 +91,7 @@ class Hooks
         if (str_starts_with($table, 'sst_')) {
             $row = SstRules::apply($table, $row, $row);
         }
-        if ($table === 'crm_leads' || $table === 'crm_columns') {
+        if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
         }
 
@@ -145,7 +145,7 @@ class Hooks
         if (str_starts_with($table, 'sst_')) {
             $changes = SstRules::apply($table, $changes, array_merge($old, $changes));
         }
-        if ($table === 'crm_leads' || $table === 'crm_columns') {
+        if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes));
         }
 

@@ -56,6 +56,7 @@ return [
     'crm_leads' => ['all' => ['tenant']],
     'crm_pipelines' => ['all' => ['tenant']],
     'crm_loss_reasons' => ['all' => ['tenant']],
+    'crm_fields' => ['all' => ['tenant']],
     'department_members' => ['select' => ['via:department_id:departments:tenant'], 'all' => ['via:department_id:departments:tenant_admin']],
     'departments' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'evaluation_settings' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
