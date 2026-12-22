@@ -104,7 +104,7 @@ export default function Finance() {
             <TabsTrigger value="bancos">Caixa e bancos</TabsTrigger>
             <TabsTrigger value="fixas">Contas fixas</TabsTrigger>
             <TabsTrigger value="categorias">Categorias</TabsTrigger>
-            <TabsTrigger value="aviso">Aviso no WhatsApp</TabsTrigger>
+            <TabsTrigger value="aviso">Ajustes</TabsTrigger>
           </TabsList>
           <TabsContent value="pagar" className="mt-4"><PayablesTab /></TabsContent>
           <TabsContent value="receber" className="mt-4"><AccountsReceivable embedded /></TabsContent>
@@ -505,6 +505,8 @@ function BanksTab() {
         </Card>
       )}
 
+      <CardFeesCard />
+
       <Dialog open={!!editAcc} onOpenChange={(o) => !o && setEditAcc(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editAcc?.id ? "Editar conta" : "Nova conta"}</DialogTitle><DialogDescription>A gaveta do caixa, uma conta no banco ou outra carteira da empresa.</DialogDescription></DialogHeader>
@@ -585,6 +587,72 @@ function BanksTab() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+type Fee = { method: "credit" | "debit"; brand: string; installments_from: number; installments_to: number; percent: number | string; fixed_amount: number | string };
+const BRANDS: Record<string, string> = { all: "Todas", visa: "Visa", mastercard: "Mastercard", elo: "Elo", amex: "Amex", hipercard: "Hipercard" };
+
+/** Taxa da maquininha por forma, bandeira e parcelas: descontada da conta do banco no fechamento do caixa. */
+function CardFeesCard() {
+  const { tenantId } = useTenantAccess();
+  const call = useFinance();
+  const { toast } = useToast();
+  const [rows, setRows] = useState<Fee[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data } = useQuery({
+    queryKey: ["finance-card-fees", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "card_fees" } });
+      if (error) throw error;
+      return (data?.fees || []).map((f: Fee & { brand: string | null }) => ({ ...f, brand: f.brand || "all" })) as Fee[];
+    },
+    enabled: !!tenantId,
+  });
+  const list = rows ?? data ?? [];
+  const set = (i: number, patch: Partial<Fee>) => setRows(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const save = async () => {
+    setBusy(true);
+    const r = await call({ action: "card_fees_save", fees: list });
+    setBusy(false);
+    if (r) {
+      toast({ title: "Taxas salvas", description: "Valem para os próximos fechamentos de caixa." });
+      setRows(null);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-base">Taxas da maquininha</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">No fechamento do caixa, a taxa de cada venda no cartão sai da conta do banco num lançamento à parte ("Taxa da maquininha"). A linha de uma bandeira vale mais que a de "Todas". A bandeira só é conhecida nas vendas passadas na maquininha integrada; nas outras, vale "Todas".</p>
+        {list.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma taxa cadastrada: o fechamento lança o valor cheio.</p>}
+        {list.map((r, i) => (
+          <div key={i} className="grid grid-cols-2 md:grid-cols-7 gap-2 items-end">
+            <div><Label className="text-xs">Forma</Label>
+              <Select value={r.method} onValueChange={(v) => set(i, { method: v as Fee["method"], installments_from: 1, installments_to: 1 })}>
+                <SelectTrigger aria-label={`Forma da linha ${i + 1}`}><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="credit">Crédito</SelectItem><SelectItem value="debit">Débito</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs">Bandeira</Label>
+              <Select value={r.brand} onValueChange={(v) => set(i, { brand: v })}>
+                <SelectTrigger aria-label={`Bandeira da linha ${i + 1}`}><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(BRANDS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs" htmlFor={`fee-from-${i}`}>De (parcelas)</Label><Input id={`fee-from-${i}`} type="number" min="1" max="48" disabled={r.method === "debit"} value={r.installments_from} onChange={(e) => set(i, { installments_from: Number(e.target.value) })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-to-${i}`}>Até</Label><Input id={`fee-to-${i}`} type="number" min="1" max="48" disabled={r.method === "debit"} value={r.installments_to} onChange={(e) => set(i, { installments_to: Number(e.target.value) })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-pct-${i}`}>Taxa (%)</Label><Input id={`fee-pct-${i}`} type="number" min="0" max="30" step="0.01" value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-fix-${i}`}>Valor fixo (R$)</Label><Input id={`fee-fix-${i}`} type="number" min="0" step="0.01" value={r.fixed_amount} onChange={(e) => set(i, { fixed_amount: e.target.value })} /></div>
+            <Button variant="ghost" size="icon" aria-label={`Tirar a linha ${i + 1}`} onClick={() => setRows(list.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-1" onClick={() => setRows([...list, { method: "credit", brand: "all", installments_from: 1, installments_to: 1, percent: "", fixed_amount: 0 }])}><Plus className="h-4 w-4" /> Pôr taxa</Button>
+          {rows && <Button onClick={save} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar taxas</Button>}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -738,7 +806,7 @@ function CategoriesTab() {
   );
 }
 
-// ---------------- Aviso no WhatsApp ----------------
+// ---------------- Ajustes: aviso no WhatsApp, multa e juros ----------------
 
 function AlertTab() {
   const { tenantId } = useTenantAccess();
@@ -753,14 +821,15 @@ function AlertTab() {
         db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "alert_preview" } }),
       ]);
       if (s.error) throw s.error;
-      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number }, preview: (p.data?.text as string | null) ?? null };
+      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }, preview: (p.data?.text as string | null) ?? null };
     },
     enabled: !!tenantId,
   });
-  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number }>) => {
+  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }>) => {
     if (await call({ action: "settings_save", ...patch })) {
-      toast({ title: "Aviso salvo" });
+      toast({ title: "Ajuste salvo" });
       qc.invalidateQueries({ queryKey: ["finance-settings"] });
+      qc.invalidateQueries({ queryKey: ["finance-late"] });
     }
   };
   if (!data) return <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -786,6 +855,20 @@ function AlertTab() {
           {data.preview
             ? <pre className="whitespace-pre-wrap text-sm rounded bg-muted p-3 font-sans">{data.preview}</pre>
             : <p className="text-sm text-muted-foreground">Nenhuma conta vencida ou perto de vencer. Hoje não sai aviso.</p>}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4" /> Multa e juros no atraso</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Valem para as parcelas a receber vencidas. A multa entra uma vez, e os juros contam por dia de atraso. A lista A receber e a ficha do cliente mostram o valor atualizado. Para venda ao consumidor, a lei limita a multa a 2%.</p>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="fa-fee">Multa (%)</Label>
+            <Input id="fa-fee" type="number" min="0" max="10" step="0.01" className="w-24" defaultValue={data.settings.late_fee_percent} onBlur={(e) => Number(e.target.value) !== Number(data.settings.late_fee_percent) && save({ late_fee_percent: Number(e.target.value) })} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="fa-interest">Juros ao mês (%)</Label>
+            <Input id="fa-interest" type="number" min="0" max="10" step="0.01" className="w-24" defaultValue={data.settings.late_interest_percent} onBlur={(e) => Number(e.target.value) !== Number(data.settings.late_interest_percent) && save({ late_interest_percent: Number(e.target.value) })} />
+          </div>
         </CardContent>
       </Card>
     </div>

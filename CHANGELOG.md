@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.106.0] - 2026-12-22
+
+### Adicionado
+- **Taxas da maquininha** (Financeiro › Caixa e bancos): taxa por forma (crédito ou débito), bandeira e faixa de parcelas, em % e com valor fixo. No fechamento do caixa, a soma das taxas sai da conta do banco num lançamento à parte, e reabrir o caixa tira esse lançamento também.
+- **Multa e juros no atraso** (Financeiro › Ajustes, novo nome da aba Aviso no WhatsApp): a multa entra uma vez, e os juros ao mês contam por dia. A lista A receber mostra "Com multa e juros" nas parcelas vencidas.
+- **Ficha financeira do cliente:** mostra o que está em aberto, as vencidas com multa e juros, o maior atraso, o limite disponível, o crédito na loja, as parcelas e as últimas compras. Ela abre pelo cadastro do contato, pelo PDV (ao escolher o cliente) e pelo nome do cliente em A receber.
+
 ## [12.105.0] - 2026-12-22
 
 ### Adicionado
@@ -649,7 +656,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.39.0] - 2026-12-19
 
 ### Novo
-- **PDV, rodada 4 (comparação com GestãoClick, TOTVS, Bling, MarketUP, Olist, vhsys, Kyte, Linx e outros).**
+- **PDV, rodada 4.**
   Promoções no produto (oferta por período, atacarejo e leve X pague Y) aplicadas sozinhas no caixa e
   conferidas pelo servidor; etiqueta de balança (preço ou peso); venda em espera (F6/F7); limite de crédito do
   cliente no crediário, com parcelas vencidas na aba Cliente; limite de desconto e comissão por operador;

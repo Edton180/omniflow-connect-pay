@@ -7,7 +7,7 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 - **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
-- **Aviso no WhatsApp:** o aviso diário das contas que vencem.
+- **Ajustes:** o aviso diário das contas que vencem e a multa e os juros das parcelas atrasadas.
 
 O endereço antigo `/accounts-receivable` continua funcionando e abre a aba A receber.
 
@@ -48,11 +48,27 @@ Cada conta mostra o **saldo**: o saldo inicial, mais as entradas, menos as saíd
 No quadro **Fechamento do caixa do PDV**, escolha para onde vão as vendas quando o operador fecha o caixa:
 
 - **Dinheiro vai para:** normalmente a gaveta. Entra o dinheiro das vendas menos as devoluções pagas em dinheiro.
-- **Pix, cartões e transferências vão para:** normalmente o banco. Entram Pix, cartão de crédito (à vista e parcelado) e de débito e transferência. Boleto, crediário e carnê não entram aqui: viram contas a receber e só contam quando o cliente paga. Devoluções em dinheiro saem da conta da gaveta e estornos aprovados no cartão saem da conta do banco, cada um num lançamento próprio. A taxa da maquininha ainda não é descontada (vem na próxima etapa).
+- **Pix, cartões e transferências vão para:** normalmente o banco. Entram Pix, cartão de crédito (à vista e parcelado) e de débito e transferência. Boleto, crediário e carnê não entram aqui: viram contas a receber e só contam quando o cliente paga. Devoluções em dinheiro saem da conta da gaveta e estornos aprovados no cartão saem da conta do banco, cada um num lançamento próprio. A taxa da maquininha é descontada em seguida (veja abaixo).
 
 Crediário, carnê e crédito da loja não entram, porque o dinheiro ainda não chegou. Se o caixa for reaberto, os lançamentos saem, e entram de novo, sem repetir, quando ele for fechado outra vez. Se as duas opções ficarem em "Não lançar", nada muda no fechamento.
 
 ![Caixa e bancos](../screenshots/abas/financeiro--caixa-e-bancos.png)
+
+### Taxas da maquininha
+
+No quadro **Taxas da maquininha** (em Caixa e bancos), clique em **Pôr taxa** e preencha uma linha para cada taxa:
+
+- a forma (crédito ou débito);
+- a bandeira (ou "Todas");
+- a faixa de parcelas (ex.: de 2 até 6);
+- a taxa em %;
+- e, se houver, um valor fixo por venda.
+
+Depois clique em **Salvar taxas**.
+
+No fechamento do caixa, o sistema calcula a taxa de cada pagamento no cartão e lança a soma como uma saída à parte na conta do banco ("Taxa da maquininha"). A linha de uma bandeira vale mais que a de "Todas". A bandeira só é conhecida nas vendas passadas na maquininha integrada; nas outras, vale a linha de "Todas". Pagamento sem linha que sirva não tem taxa. Reabrir o caixa tira também a taxa.
+
+![Taxas da maquininha](../screenshots/abas/financeiro--taxas-da-maquininha.png)
 
 ## Contas fixas
 
@@ -75,6 +91,36 @@ Você pode pôr categorias novas. Uma categoria que já tem lançamentos não é
 
 ![Categorias](../screenshots/abas/financeiro--categorias.png)
 
+## Multa e juros no atraso
+
+Em **Ajustes › Multa e juros no atraso**, informe a **multa** (em %, cobrada uma vez) e os **juros ao mês** (em %, contados por dia de atraso). Por exemplo, com multa de 2% e juros de 1% ao mês, uma parcela de R$ 100,00 com 30 dias de atraso fica em R$ 103,00. O sistema aceita até 10% em cada campo. Para venda ao consumidor, a lei limita a multa a 2%.
+
+O valor atualizado aparece:
+
+- em **A receber**, embaixo do valor de cada parcela vencida ("Com multa e juros");
+- na **ficha financeira do cliente**.
+
+O valor da parcela gravado não muda. Na hora de receber, cobre o valor atualizado se quiser.
+
+## Ficha financeira do cliente
+
+A ficha junta num lugar só tudo o que o cliente deve e já pagou:
+
+- o total em aberto e as vencidas, com multa e juros, e o maior atraso em dias;
+- o limite do crediário e quanto ainda está disponível;
+- o crédito na loja (devoluções e cashback);
+- as parcelas em aberto, as últimas pagas e as últimas 20 compras.
+
+Para abrir a ficha:
+
+- **Contatos:** no cadastro do cliente, botão **Ficha financeira** (abaixo do limite de crédito).
+- **PDV:** ao escolher o cliente na venda, link **Ver ficha financeira**.
+- **Financeiro › A receber:** clique no nome do cliente.
+
+No PDV e nos Contatos, qualquer usuário da empresa vê a ficha. O Financeiro continua só para o administrador.
+
+![Ficha financeira](../screenshots/abas/financeiro--ficha-do-cliente.png)
+
 ## Aviso de vencimento no WhatsApp
 
 Todo dia, a partir das 8h (horário de Brasília), o sistema manda uma mensagem no WhatsApp dos **administradores da empresa**. O número usado é o telefone do perfil de cada um. A mensagem lista:
@@ -83,8 +129,8 @@ Todo dia, a partir das 8h (horário de Brasília), o sistema manda uma mensagem 
 - as que vencem hoje;
 - as que vencem nos próximos dias (você escolhe quantos dias, de 0 a 15; o padrão é 1).
 
-São no máximo 10 contas na lista, com o total no fim e o link do Financeiro. O aviso sai uma vez por dia, e só quando há conta para avisar. A mensagem vai pelo canal de WhatsApp conectado da empresa. Na aba **Aviso no WhatsApp** você liga ou desliga o aviso e vê como a mensagem fica hoje.
+São no máximo 10 contas na lista, com o total no fim e o link do Financeiro. O aviso sai uma vez por dia, e só quando há conta para avisar. A mensagem vai pelo canal de WhatsApp conectado da empresa. Na aba **Ajustes** você liga ou desliga o aviso e vê como a mensagem fica hoje.
 
-![Aviso no WhatsApp](../screenshots/abas/financeiro--aviso-no-whatsapp.png)
+![Ajustes](../screenshots/abas/financeiro--ajustes.png)
 
 Para o servidor, a rotina é o comando `php artisan finance:daily`, que o agendador roda de hora em hora entre 8h e 21h. Ele também lança as contas fixas do mês.

@@ -1,8 +1,6 @@
 # Promoções, balança, venda em espera, crediário, cashback e relatório do PDV
 
-Rodada 4 do PDV (versão 12.39.0). Funções vistas em GestãoClick, TOTVS Varejo Supermercados, Bling,
-MarketUP, Olist, Conta Azul, vhsys, Kyte, Linx e scripts de PDV do CodeCanyon (Modern POS, Geo POS,
-Samurai POS), somadas ao que o PDV já fazia. Nada do que existia foi tirado.
+Rodada 4 do PDV (versão 12.39.0). Funções novas somadas ao que o PDV já fazia. Nada do que existia foi tirado.
 
 ## Promoções do produto
 
