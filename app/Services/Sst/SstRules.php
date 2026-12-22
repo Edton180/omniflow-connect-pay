@@ -51,6 +51,7 @@ class SstRules
     /** Valores aceitos por coluna (null sempre aceito). */
     private const ENUMS = [
         'sst_risks' => [
+            'insalubrity' => ['minimo', 'medio', 'maximo'],
             'hazard_type' => ['fisico', 'quimico', 'biologico', 'ergonomico', 'acidente', 'psicossocial'],
             'exposure' => ['habitual', 'intermitente', 'eventual'],
             'assessment' => ['qualitativa', 'quantitativa'],
