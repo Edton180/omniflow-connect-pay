@@ -124,6 +124,8 @@ DPS pelo Id na Sefin antes de mandar de novo, então a nota não sai duas vezes.
 evento fica guardado. A Sefin não tem carta de correção nem inutilização na
 NFS-e: corrige-se por substituição, que ainda não entrou.
 
+![NFS-e nacional em Configurações › Fiscal](../screenshots/empresa/nfse-nacional.png)
+
 A versão do leiaute enviada pode ser trocada pela variável
 `OMNIFLOW_NFSE_VERSAO` do servidor (padrão `1.01`), para quando o governo pedir
 uma versão nova antes da atualização do sistema. Testes automáticos:
