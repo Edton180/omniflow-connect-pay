@@ -13,7 +13,7 @@ a tela, o relatório e o reenvio automático não sabem de quem é a nota.
 | --- | --- | --- | --- |
 | **Focus NFe** | NFC-e (modelo 65) e NF-e (modelo 55) | Não | Token da API |
 | **Webmania** | NFC-e (65), NF-e (55) e NFS-e | **Sim, automática** | Consumer Key, Consumer Secret, Access Token, Access Token Secret e a classe de imposto; a NFS-e tem token próprio |
-| **SEFAZ direto** | NFC-e (65) e NF-e (55) | **Sim, da NFC-e** | Certificado A1 da empresa e, na NFC-e, o CSC |
+| **SEFAZ direto** | NFC-e (65), NF-e (55) e NFS-e nacional | **Sim, da NFC-e** | Certificado A1 da empresa e, na NFC-e, o CSC |
 
 Na Focus NFe e na Webmania o certificado A1 fica no painel do provedor. Na
 emissão **SEFAZ direto** não há provedor: o certificado fica no sistema,
@@ -86,6 +86,50 @@ nota. Ele vem das variáveis `OMNIFLOW_FISCAL_RESP_CNPJ`, `_CONTATO`, `_EMAIL` e
 **Testes.** A homologação da SEFAZ é feita por cada empresa com o certificado
 dela. Os testes automáticos do sistema usam uma SEFAZ simulada e um certificado
 gerado na hora (`tests/Feature/Pdv/SefazDirectTest.php`).
+
+#### NFS-e pelo emissor nacional
+
+A nota de serviço também sai sem provedor, pela **Sefin Nacional** (o emissor
+nacional da NFS-e, do governo, gratuito), com o mesmo certificado A1. O sistema
+monta a **DPS** (Declaração de Prestação de Serviço, leiaute 1.01), assina
+(RSA-SHA256), valida no schema oficial e envia à API do governo identificando a
+empresa pelo próprio certificado. A Sefin devolve a NFS-e com a chave de acesso
+de 50 números; o XML e o **DANFSe oficial** (PDF do ambiente nacional) ficam
+guardados na venda.
+
+Antes de emitir:
+
+- o **município da empresa** precisa ter aderido ao emissor nacional, e a
+  empresa precisa estar habilitada nele (para testar, também na produção
+  restrita, que é a homologação da NFS-e);
+- em Configurações › Fiscal, no SEFAZ direto: **código de tributação nacional**
+  do serviço (6 números: item da lista da LC 116, subitem e desdobro),
+  **inscrição municipal** (se o município pedir), código municipal (opcional),
+  série e próximo número da DPS, e a **alíquota do ISS** só para quem não é do
+  Simples (vazia, vale a do município);
+- o **NBS** de cada serviço fica no cadastro do produto. Serviço não precisa de
+  NCM.
+
+| Regime | Situação no Simples (opSimpNac) |
+| --- | --- |
+| MEI | 2 |
+| Simples Nacional | 3, apuração pelo Simples |
+| Simples com excesso de sublimite | 3, ISS e tributos federais por fora |
+| Lucro Presumido e Real | 1 (não optante) |
+
+O tomador vai quando o caixa informa CPF ou CNPJ; empresa precisa de razão
+social e endereço completo com CEP. **Resposta perdida:** o reenvio consulta a
+DPS pelo Id na Sefin antes de mandar de novo, então a nota não sai duas vezes.
+**Cancelamento** é um evento assinado (e101101) enviado à Sefin, e o XML do
+evento fica guardado. A Sefin não tem carta de correção nem inutilização na
+NFS-e: corrige-se por substituição, que ainda não entrou.
+
+![NFS-e nacional em Configurações › Fiscal](../screenshots/empresa/nfse-nacional.png)
+
+A versão do leiaute enviada pode ser trocada pela variável
+`OMNIFLOW_NFSE_VERSAO` do servidor (padrão `1.01`), para quando o governo pedir
+uma versão nova antes da atualização do sistema. Testes automáticos:
+`tests/Feature/Pdv/NfseNacionalTest.php`, com a API do governo simulada.
 
 ### Focus NFe
 
@@ -238,8 +282,8 @@ cancelamento continuam indo para o lugar certo.
 
 ## O que ainda não entrou
 
-- **NFS-e no SEFAZ direto** (padrão nacional): por enquanto a nota de serviço
-  sai pela Webmania.
+- **Substituição de NFS-e** (evento e105102) no SEFAZ direto: para corrigir uma
+  NFS-e, cancele e emita outra.
 - **Contingência da NF-e** (SVC e EPEC) no SEFAZ direto: a NF-e fica pendente e
   é reenviada quando a SEFAZ volta.
 

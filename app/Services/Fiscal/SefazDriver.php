@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace App\Services\Fiscal;
 
 use App\Data\Schema;
+use App\Services\Fiscal\Sefaz\NfseNacional;
 use App\Services\Fiscal\Sefaz\SefazCertificate;
 use App\Services\Fiscal\Sefaz\SefazTools;
 use App\Services\Fiscal\Sefaz\SefazXml;
@@ -18,6 +19,7 @@ use DOMXPath;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use NFePHP\Common\Certificate;
 use NFePHP\Common\Exception\SoapException;
 use NFePHP\Common\Soap\SoapInterface;
 use NFePHP\Common\UFList;
@@ -38,12 +40,13 @@ use NFePHP\NFe\Tools;
  * - Contingência offline da NFC-e: se a SEFAZ não responder, a NFC-e sai em
  *   contingência (tpEmis 9) com DANFCE na hora, e o reenvio automático a transmite.
  * - Carta de correção (NF-e) e inutilização de numeração também vão direto à SEFAZ.
+ * - NFS-e pelo emissor nacional (Sefin Nacional), com o mesmo certificado: ver NfseNacional.
  */
 final class SefazDriver extends FiscalDriver
 {
     public string $label = 'SEFAZ direto';
 
-    public array $models = ['nfce', 'nfe'];
+    public array $models = ['nfce', 'nfe', 'nfse'];
 
     public bool $offlineContingency = true;
 
@@ -62,13 +65,20 @@ final class SefazDriver extends FiscalDriver
     /** Para os testes: troca o transporte SOAP por um simulado. */
     public ?SoapInterface $soap = null;
 
-    public function __construct(private readonly SefazCertificate $certificates, private readonly SefazXml $builder) {}
+    public function __construct(
+        private readonly SefazCertificate $certificates,
+        private readonly SefazXml $builder,
+        private readonly NfseNacional $nfse,
+    ) {}
 
     // ------------------------------------------------------------------ emissão
 
     public function issue(FiscalSale $sale, string $model): array
     {
         $this->supports($model);
+        if ($model === 'nfse') {
+            return $this->issueNfse($sale);
+        }
         $c = $sale->config;
         $tools = $this->tools($c, $model);
         $number = $this->reserve($sale->order, $c, $model);
@@ -111,6 +121,9 @@ final class SefazDriver extends FiscalDriver
             return ['provider' => 'sefaz_direto', 'modelo' => $model, 'status' => 'pendente_comunicacao',
                 'mensagem' => 'A nota ainda não foi enviada à SEFAZ. O sistema tenta de novo sozinho.'];
         }
+        if ($model === 'nfse') {
+            return $this->refreshNfse($config, $number, $fiscal);
+        }
         $tools = $this->tools($config, $model);
         try {
             if (($fiscal['status'] ?? '') === 'contingencia') {
@@ -140,6 +153,9 @@ final class SefazDriver extends FiscalDriver
     {
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
         $number = $this->number((string) $order->id, $model, (string) $config->ambiente);
+        if ($model === 'nfse') {
+            return $this->cancelNfse($config, $number, $fiscal, $reason);
+        }
         if (! $number?->chave || empty($fiscal['protocolo'])) {
             throw new InvalidArgumentException('Só nota autorizada pela SEFAZ pode ser cancelada.');
         }
@@ -213,7 +229,8 @@ final class SefazDriver extends FiscalDriver
     public function test(object $config): array
     {
         $cert = $this->certificates->load($config);
-        $tools = $this->tools($config, 'nfce');
+        // Quem só emite NFS-e não tem CSC: o teste usa o serviço da NF-e.
+        $tools = $this->tools($config, trim((string) $config->csc_token) !== '' ? 'nfce' : 'nfe');
         try {
             $response = $tools->sefazStatus();
         } catch (SoapException $e) {
@@ -237,6 +254,107 @@ final class SefazDriver extends FiscalDriver
     public function ref(object $order, string $model): string
     {
         return 'sefaz-'.$model.'-'.$order->id;
+    }
+
+    // --------------------------------------------------------------------- NFS-e
+
+    /** NFS-e pela Sefin Nacional. Sem resposta, fica pendente e o reenvio consulta a DPS antes. */
+    private function issueNfse(FiscalSale $sale): array
+    {
+        $c = $sale->config;
+        $cert = $this->certificates->load($c);
+        $number = $this->reserve($sale->order, $c, 'nfse');
+        if ($number->xml) {
+            // Já foi enviada: se virou NFS-e, vale a que está lá.
+            $key = $number->chave ?: $this->nfse->keyOfDps($c, $cert, $this->nfse->dpsId($c, $number));
+            if ($key) {
+                return $this->authorizedNfse($c, $cert, $number, $key);
+            }
+        }
+        $dps = $this->nfse->build($sale, $number, $cert);
+        $this->saveNumber($number, $dps);
+        [$status, $json] = $this->nfse->send($c, $cert, $dps);
+        $key = (string) ($json['chaveAcesso'] ?? '');
+        if ($status < 300 && preg_match('/^\d{50}$/', $key)) {
+            return $this->authorizedNfse($c, $cert, $number, $key, $this->nfse->unpack((string) ($json['nfseXmlGZipB64'] ?? '')));
+        }
+        if (in_array('E0014', $this->nfse->codes($json), true)) {
+            // A DPS já tinha virado nota num envio cuja resposta se perdeu.
+            $key = $this->nfse->keyOfDps($c, $cert, $this->nfse->dpsId($c, $number));
+            if ($key) {
+                return $this->authorizedNfse($c, $cert, $number, $key);
+            }
+        }
+        if ($status >= 500) {
+            throw new ConnectionException('Sefin Nacional fora do ar (HTTP '.$status.').');
+        }
+
+        return $this->result($c, 'nfse', $number, ['status' => 'erro_autorizacao', 'status_sefaz' => (string) $status,
+            'mensagem' => $this->nfse->errors($json)]);
+    }
+
+    private function refreshNfse(object $c, object $number, array $fiscal): array
+    {
+        $cert = $this->certificates->load($c);
+        $key = $number->chave ?: $this->nfse->keyOfDps($c, $cert, $this->nfse->dpsId($c, $number));
+        if (! $key) {
+            return $this->result($c, 'nfse', $number, ['status' => $fiscal['status'] ?? 'erro_autorizacao',
+                'mensagem' => 'A Sefin Nacional ainda não tem NFS-e desta venda.']);
+        }
+        if (($fiscal['status'] ?? '') === 'cancelado') {
+            return $this->result($c, 'nfse', $number, ['status' => 'cancelado', 'mensagem' => (string) ($fiscal['mensagem'] ?? 'NFS-e cancelada.')]);
+        }
+
+        return $this->authorizedNfse($c, $cert, $number, $key);
+    }
+
+    private function cancelNfse(object $c, ?object $number, array $fiscal, string $reason): array
+    {
+        if (! $number?->chave || ($fiscal['status'] ?? '') !== 'autorizado') {
+            throw new InvalidArgumentException('Só NFS-e autorizada pode ser cancelada.');
+        }
+        $cert = $this->certificates->load($c);
+        $signed = $this->nfse->cancelEvent($c, (string) $number->chave, $reason, $cert);
+        try {
+            [$status, $json] = $this->nfse->event($c, $cert, (string) $number->chave, $signed);
+        } catch (ConnectionException) {
+            throw new InvalidArgumentException('A Sefin Nacional não respondeu. Tente cancelar de novo em instantes.');
+        }
+        if ($status >= 300) {
+            throw new InvalidArgumentException('A Sefin Nacional não cancelou a NFS-e: '.$this->nfse->errors($json));
+        }
+        $event = $this->nfse->unpack((string) ($json['eventoXmlGZipB64'] ?? '')) ?: $signed;
+
+        return $this->result($c, 'nfse', $number, [
+            'status' => 'cancelado',
+            'mensagem' => 'NFS-e cancelada na Sefin Nacional.',
+            'numero' => $fiscal['numero'] ?? null,
+            'xml_url' => $fiscal['xml_url'] ?? null,
+            'danfe_url' => $fiscal['danfe_url'] ?? null,
+            'cancelamento_xml_url' => $this->file($c, $number, 'cancelamento.xml', $event),
+        ]);
+    }
+
+    /** NFS-e gerada: grava o XML e o DANFSe oficial (quando o ADN o entrega). */
+    private function authorizedNfse(object $c, Certificate $cert, object $number, string $key, string $xml = ''): array
+    {
+        $xml = $xml !== '' ? $xml : (string) $this->nfse->nfse($c, $cert, $key);
+        DB::table('fiscal_numbers')->where('id', $number->id)->update(['chave' => $key, 'updated_at' => now()->utc()]);
+        $number->chave = $key;
+        if ($xml !== '') {
+            $this->saveNumber($number, $xml);
+        }
+        $pdf = $this->nfse->danfse($c, $cert, $key);
+
+        return $this->result($c, 'nfse', $number, [
+            'status' => 'autorizado',
+            'mensagem' => 'NFS-e gerada pela Sefin Nacional.',
+            'numero' => $xml !== '' ? $this->value($xml, 'infNFSe', 'nNFSe') : null,
+            'serie' => null,
+            'xml_url' => $xml !== '' ? $this->file($c, $number, 'xml', $xml) : null,
+            'danfe_url' => $pdf ? $this->file($c, $number, 'danfse.pdf', $pdf) : null,
+            'consulta_url' => 'https://www.nfse.gov.br/ConsultaPublica/',
+        ]);
     }
 
     // ----------------------------------------------------------------- resposta
@@ -418,7 +536,7 @@ final class SefazDriver extends FiscalDriver
 
         return DB::transaction(function () use ($order, $c, $model) {
             $cfg = DB::table('fiscal_config')->where('id', $c->id)->lockForUpdate()->first();
-            [$serieCol, $numCol] = $model === 'nfe' ? ['serie_nfe', 'numero_nfe'] : ['serie_nfce', 'numero_nfce'];
+            [$serieCol, $numCol] = ['nfe' => ['serie_nfe', 'numero_nfe'], 'nfse' => ['serie_nfse', 'numero_nfse']][$model] ?? ['serie_nfce', 'numero_nfce'];
             $serie = max(0, (int) ($cfg->{$serieCol} ?? 1));
             $next = max(1, (int) ($cfg->{$numCol} ?? 1));
             // Pula número que já foi usado neste ambiente (ex.: contador voltado à mão)
@@ -445,7 +563,7 @@ final class SefazDriver extends FiscalDriver
 
     private function saveNumber(object $number, string $xml, ?string $tpEmis = null): void
     {
-        $key = $this->value($xml, 'infProt', 'chNFe') ?? $this->keyOf($xml) ?? $number->chave;
+        $key = $number->modelo === 'nfse' ? $number->chave : ($this->value($xml, 'infProt', 'chNFe') ?? $this->keyOf($xml) ?? $number->chave);
         $set = ['xml' => $xml, 'chave' => $key, 'updated_at' => now()->utc()] + ($tpEmis ? ['tp_emis' => $tpEmis] : []);
         DB::table('fiscal_numbers')->where('id', $number->id)->update($set);
         $number->xml = $xml;

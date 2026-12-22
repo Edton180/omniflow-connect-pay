@@ -14,6 +14,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
 
+## [12.85.0] - 2026-12-22
+
+### Adicionado
+- **NFS-e pelo emissor nacional, sem provedor:** no "SEFAZ direto", a nota de serviço vai à Sefin Nacional com o certificado A1 da própria empresa. O sistema monta a DPS (leiaute 1.01), assina, valida no schema oficial e envia; guarda o XML da NFS-e e o DANFSe oficial. Cancelamento por evento assinado. Resposta perdida vira consulta da DPS antes de reenviar, para a nota não sair duas vezes. A competência é o dia do serviço.
+- **Configurações › Fiscal:** inscrição municipal, código de tributação nacional, código municipal, série e próximo número da DPS e alíquota do ISS (fora do Simples).
+
+### Corrigido
+- Serviço na NFS-e não pede mais NCM no cadastro do produto (vale também para a Webmania).
+
 ## [12.84.0] - 2026-12-22
 
 ### Adicionado
