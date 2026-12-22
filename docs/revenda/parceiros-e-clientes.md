@@ -7,14 +7,19 @@ Etapas da revenda:
 
 - **Etapa 1 (pronta):** parceiro com marca própria que cria, acessa, suspende e reativa as empresas-clientes.
 - **Etapa 2 (pronta):** planos e preços do próprio parceiro e cobrança dos clientes pelo gateway dele.
-- **Etapa 3:** carteira pré-paga do parceiro com o débito automático da taxa da plataforma.
+- **Etapa 3 (pronta):** carteira pré-paga do parceiro com o débito automático da taxa da plataforma.
 
 ## Como ligar uma empresa parceira (super admin)
 
-1. Abra **Todas as empresas** e clique em **Editar** na empresa.
-2. Ligue **Empresa parceira (revenda)**.
-3. Se quiser, preencha o **Limite de empresas-clientes**. Deixe vazio para não ter limite.
+1. Abra **Gestão › Revenda** no menu.
+2. Clique em **Nova empresa parceira** e escolha a empresa (crie-a antes em **Todas Empresas**, se ainda não existir).
+3. Se quiser, preencha o **Limite de clientes** (vazio = sem limite) e a **Taxa da plataforma (%)**.
 4. Salve.
+
+A tela Revenda lista todos os parceiros com clientes, taxa, modo de recebimento, saldo da carteira e
+situação. **Abrir painel** mostra ao super admin os clientes, planos, faturas e a carteira do parceiro,
+onde ele também faz o **ajuste manual de saldo**. **Desligar** tira o painel de revenda do parceiro; os
+clientes dele continuam funcionando. O mesmo ajuste também existe em **Todas Empresas › Editar**.
 
 Só o super admin liga ou desliga o parceiro e muda o limite. O servidor ignora esses campos quando outra
 pessoa tenta alterá-los.
