@@ -282,6 +282,15 @@ class DemoSeeder extends Seeder
         $aso($empIds[0][0], 'periodico', 190, true, [[$clinico, 12], [$audio, 6]]);
         $aso($empIds[0][1], 'admissional', 350, true, [[$clinico, 12], [$audio, 6]]);
         $aso($empIds[0][2], 'periodico', 0, false, [[$clinico, 12], [$audio, 6], [$espiro, 12]]);
+
+        // Agenda de exames: um amanhã (com lembrete), um realizado e uma falta; cada um vai para a Agenda
+        $tz = (string) config('app.business_timezone', 'America/Sao_Paulo');
+        foreach ([[$empIds[0][1], 1, 9, 'scheduled'], [$empIds[0][3], 2, 14, 'scheduled'], [$empIds[0][0], -6, 10, 'done'], [$empIds[0][5], -3, 8, 'missed']] as [$emp, $days, $hour, $status]) {
+            $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => 'periodico', 'duration_minutes' => 30, 'place' => 'Clínica, unidade Centro', 'status' => $status, 'remind' => true,
+                'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
+            $row['id'] = $this->row('sst_exam_schedules', $row);
+            \App\Services\Sst\SstSchedule::sync($row);
+        }
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */

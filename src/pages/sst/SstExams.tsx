@@ -113,6 +113,7 @@ export default function SstExams() {
                           <span className="flex-1">{examName(d.exam_id)}</span>
                           <span className="text-xs text-muted-foreground">Último: {fmtDate(d.performed_at)}</span>
                           <span className={cn("text-xs font-medium", st === "late" ? "text-destructive" : "text-amber-600")}>{st === "late" ? "Venceu" : "Vence"} em {fmtDate(d.next_due)}</span>
+                          <Button size="sm" variant="outline" className="h-7" asChild><Link to={`/sst/agenda?employee=${d.employee_id}&kind=periodico`}>Agendar</Link></Button>
                         </div>
                       );
                     })}
