@@ -60,9 +60,12 @@ class ChannelManager
     }
 
     /** Agenda o envio de uma mensagem já gravada (status "sending"). */
-    public static function queue(string $messageId): void
+    public static function queue(string $messageId, int $delaySeconds = 0): void
     {
         $job = new SendChannelMessage($messageId);
+        if ($delaySeconds > 0) {
+            $job->delay($delaySeconds);
+        }
         if (config('queue.default') === 'sync') {
             // Sem fila: numa requisição envia depois de responder; em comandos/rotinas, na hora
             app()->runningInConsole() ? dispatch($job) : dispatch($job)->afterResponse();
@@ -94,11 +97,24 @@ class ChannelManager
         if (! $message || ($message['status'] ?? null) !== 'sending' || ! empty($message['is_private']) || ! empty($message['is_from_contact'])) {
             return;
         }
+        // Tempo de segurança: ainda esperando (a contagem pode ter sido reiniciada pelo agrupamento)
+        if (($wait = SendDelay::remaining($message)) > 0) {
+            self::queue($messageId, $wait);
+
+            return;
+        }
+        $grouped = SendDelay::group($message);
+        if ($grouped === null) {
+            return;
+        }
+        $message['content'] = $grouped['text'];
         $ticket = $db->find('tickets', $message['ticket_id']);
         $channel = $ticket ? $this->channelFor($ticket) : null;
         $contact = $ticket ? $db->find('contacts', $ticket['contact_id']) : null;
         if (! $ticket || ! $channel || ! $contact || ! self::supports($channel['type'])) {
-            $db->update('messages', $messageId, ['status' => 'failed']);
+            foreach ([$messageId, ...$grouped['ids']] as $id) {
+                $db->update('messages', $id, ['status' => 'failed']);
+            }
             Log::warning('Mensagem sem canal de envio', ['message_id' => $messageId]);
 
             return;
@@ -132,9 +148,14 @@ class ChannelManager
                 'external_message_id' => $externalId,
                 'external_channel' => $channel['type'],
             ]);
+            foreach ($grouped['ids'] as $id) {
+                $db->update('messages', $id, ['status' => 'sent', 'external_channel' => $channel['type']]);
+            }
             $this->markLastInboundRead($driver, $channel, $contact, $ticket);
         } catch (Throwable $e) {
-            $db->update('messages', $messageId, ['status' => 'failed', 'error_message' => mb_substr($e->getMessage(), 0, 500)]);
+            foreach ([$messageId, ...$grouped['ids']] as $id) {
+                $db->update('messages', $id, ['status' => 'failed', 'error_message' => mb_substr($e->getMessage(), 0, 500)]);
+            }
             Log::warning('Falha ao enviar mensagem pelo canal', [
                 'message_id' => $messageId, 'channel_id' => $channel['id'], 'error' => $e->getMessage(),
             ]);
