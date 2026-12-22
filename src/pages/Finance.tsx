@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { AlertTriangle, Bell, CalendarClock, CheckCircle, Clock, Loader2, Pencil, Plus, Repeat, RotateCcw, Search, Tags, Trash2, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Bell, Building2, CalendarClock, CheckCircle, Clock, Landmark, Loader2, Pencil, Plus, Repeat, RotateCcw, Search, Tags, Trash2, Wallet, XCircle } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ type Payable = {
   payment_method?: string | null; document?: string | null; notes?: string | null; installment_number: number; total_installments: number;
   recurring_id?: string | null; late: boolean;
 };
+type Account = { id: string; name: string; kind: "cash" | "bank" | "other"; opening_balance: number; balance: number; is_default: boolean; is_active: boolean };
+type Txn = { id: string; date: string; direction: "in" | "out"; amount: number; description: string; category_name?: string | null; source: string; balance: number };
 type Recurring = { id: string; description: string; supplier_name?: string | null; category_id?: string | null; category_name?: string | null; amount: number; day_of_month: number; is_active: boolean; notes?: string | null };
 
 const METHODS: Record<string, string> = { pix: "Pix", cash: "Dinheiro", boleto: "Boleto", transfer: "Transferência", debit: "Cartão de débito", credit: "Cartão de crédito", other: "Outro" };
@@ -61,6 +63,20 @@ function useCategories() {
   });
 }
 
+function useAccounts() {
+  const { tenantId } = useTenantAccess();
+  return useQuery({
+    queryKey: ["finance-accounts", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "accounts" } });
+      if (error) throw error;
+      // O banco devolve 0/1: vira booleano para o JSX não mostrar "0" na tela.
+      return ((data?.accounts || []) as Account[]).map((a) => ({ ...a, is_default: !!a.is_default, is_active: !!a.is_active }));
+    },
+    enabled: !!tenantId,
+  });
+}
+
 export default function Finance() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("aba") || "pagar";
@@ -85,12 +101,14 @@ export default function Finance() {
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="pagar">A pagar</TabsTrigger>
             <TabsTrigger value="receber">A receber</TabsTrigger>
+            <TabsTrigger value="bancos">Caixa e bancos</TabsTrigger>
             <TabsTrigger value="fixas">Contas fixas</TabsTrigger>
             <TabsTrigger value="categorias">Categorias</TabsTrigger>
-            <TabsTrigger value="aviso">Aviso no WhatsApp</TabsTrigger>
+            <TabsTrigger value="aviso">Ajustes</TabsTrigger>
           </TabsList>
           <TabsContent value="pagar" className="mt-4"><PayablesTab /></TabsContent>
           <TabsContent value="receber" className="mt-4"><AccountsReceivable embedded /></TabsContent>
+          <TabsContent value="bancos" className="mt-4"><BanksTab /></TabsContent>
           <TabsContent value="fixas" className="mt-4"><RecurringTab /></TabsContent>
           <TabsContent value="categorias" className="mt-4"><CategoriesTab /></TabsContent>
           <TabsContent value="aviso" className="mt-4"><AlertTab /></TabsContent>
@@ -124,9 +142,11 @@ function PayablesTab() {
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [edit, setEdit] = useState<Partial<Payable> & { installments?: number } | null>(null);
-  const [pay, setPay] = useState<{ row: Payable; amount: string; date: string; method: string } | null>(null);
+  const [pay, setPay] = useState<{ row: Payable; amount: string; date: string; method: string; account: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const { data: cats = [] } = useCategories();
+  const { data: accounts = [] } = useAccounts();
+  const activeAccounts = accounts.filter((a) => a.is_active);
 
   const { data, isLoading } = useQuery({
     queryKey: ["finance-payables", tenantId, status, category, search],
@@ -154,17 +174,19 @@ function PayablesTab() {
   const confirmPay = async () => {
     if (!pay) return;
     setBusy(true);
-    const r = await call({ action: "payable_pay", id: pay.row.id, paid_amount: pay.amount, paid_date: pay.date, payment_method: pay.method });
+    const r = await call({ action: "payable_pay", id: pay.row.id, paid_amount: pay.amount, paid_date: pay.date, payment_method: pay.method, account_id: pay.account === "none" ? "" : pay.account });
     setBusy(false);
     if (!r) return;
     toast({ title: "Pagamento registrado" });
     setPay(null);
     reload();
+    qc.invalidateQueries({ queryKey: ["finance-accounts"] });
   };
   const act = async (action: string, id: string, msg: string) => {
     if (await call({ action, id })) {
       toast({ title: msg });
       reload();
+      qc.invalidateQueries({ queryKey: ["finance-accounts"] });
     }
   };
 
@@ -241,7 +263,7 @@ function PayablesTab() {
                     : r.late ? <Badge variant="destructive">Vencida</Badge> : <Badge variant="outline" className="text-orange-600 border-orange-500">Em aberto</Badge>}
                   {r.status === "pending" ? (
                     <>
-                      <Button size="sm" onClick={() => setPay({ row: r, amount: String(r.amount), date: today(), method: "pix" })}>Pagar</Button>
+                      <Button size="sm" onClick={() => setPay({ row: r, amount: String(r.amount), date: today(), method: "pix", account: activeAccounts.find((a) => a.is_default)?.id || "none" })}>Pagar</Button>
                       <Button size="icon" variant="ghost" aria-label="Editar conta" onClick={() => setEdit({ ...r })}><Pencil className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" aria-label="Cancelar conta" onClick={() => act("payable_cancel", r.id, "Conta cancelada")}><XCircle className="h-4 w-4" /></Button>
                     </>
@@ -301,12 +323,336 @@ function PayablesTab() {
                   <SelectContent>{Object.entries(METHODS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
+              <div><Label>Saiu de qual conta</Label>
+                <Select value={pay.account} onValueChange={(v) => setPay({ ...pay, account: v })}>
+                  <SelectTrigger aria-label="Conta de onde saiu o dinheiro"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Não lançar no extrato</SelectItem>
+                    {activeAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           )}
           <DialogFooter><Button onClick={confirmPay} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar pagamento</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ---------------- Caixa e bancos ----------------
+
+const KIND: Record<Account["kind"], string> = { cash: "Caixa (gaveta)", bank: "Banco", other: "Outra" };
+
+function BanksTab() {
+  const { tenantId } = useTenantAccess();
+  const call = useFinance();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const { data: accounts = [], isLoading } = useAccounts();
+  const [selected, setSelected] = useState<string>("");
+  const [from, setFrom] = useState(() => format(new Date(), "yyyy-MM-01"));
+  const [to, setTo] = useState(today());
+  const [editAcc, setEditAcc] = useState<Partial<Account> | null>(null);
+  const [txn, setTxn] = useState<{ direction: "in" | "out"; account_id: string; amount: string; description: string; date: string; category_id: string } | null>(null);
+  const [move, setMove] = useState<{ from_account_id: string; to_account_id: string; amount: string; date: string; description: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const active = accounts.filter((a) => a.is_active);
+  const current = selected || active.find((a) => a.is_default)?.id || active[0]?.id || "";
+
+  const { data: st } = useQuery({
+    queryKey: ["finance-statement", tenantId, current, from, to],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "statement", id: current, from, to } });
+      if (error) throw error;
+      return data as { opening: number; closing: number; transactions: Txn[] };
+    },
+    enabled: !!tenantId && !!current,
+  });
+  const { data: settings } = useQuery({
+    queryKey: ["finance-settings-pdv", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "settings" } });
+      if (error) throw error;
+      return data.settings as { pdv_cash_account_id: string | null; pdv_bank_account_id: string | null };
+    },
+    enabled: !!tenantId,
+  });
+  const reload = () => ["finance-accounts", "finance-statement", "finance-settings-pdv"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+  const run = async (body: Record<string, unknown>, msg: string, close: () => void) => {
+    setBusy(true);
+    const r = await call(body);
+    setBusy(false);
+    if (!r) return;
+    toast({ title: msg });
+    close();
+    reload();
+  };
+  const removeAccount = async (a: Account) => {
+    const r = await call({ action: "account_delete", id: a.id });
+    if (r) {
+      toast({ title: r.result === "disabled" ? "Conta desativada" : "Conta apagada", description: r.result === "disabled" ? "Ela tem lançamentos, então o extrato continua guardado." : undefined });
+      setSelected("");
+      reload();
+    }
+  };
+  const removeTxn = async (t: Txn) => {
+    if (await call({ action: "transaction_delete", id: t.id })) {
+      toast({ title: t.source === "transfer" ? "Transferência apagada (as duas contas)" : "Lançamento apagado" });
+      reload();
+    }
+  };
+  const setPdv = async (key: "pdv_cash_account_id" | "pdv_bank_account_id", v: string) => {
+    if (await call({ action: "settings_save", [key]: v === "none" ? "" : v })) {
+      toast({ title: "Fechamento do caixa atualizado" });
+      reload();
+    }
+  };
+
+  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Cadastre a gaveta do caixa e as contas do banco. O saldo de cada uma soma as entradas e tira as saídas.</p>
+        <div className="flex gap-2 flex-wrap shrink-0">
+          <Button variant="outline" className="gap-1" disabled={!active.length} onClick={() => setTxn({ direction: "in", account_id: current, amount: "", description: "", date: today(), category_id: "" })}><Plus className="h-4 w-4" /> Lançamento</Button>
+          <Button variant="outline" className="gap-1" disabled={active.length < 2} onClick={() => setMove({ from_account_id: current, to_account_id: active.find((a) => a.id !== current)?.id || "", amount: "", date: today(), description: "" })}><ArrowLeftRight className="h-4 w-4" /> Transferir</Button>
+          <Button className="gap-1" onClick={() => setEditAcc({ kind: "bank", opening_balance: 0 })}><Plus className="h-4 w-4" /> Nova conta</Button>
+        </div>
+      </div>
+
+      {accounts.length === 0 ? (
+        <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhuma conta ainda. Comece com "Nova conta": por exemplo, "Gaveta da loja" e o banco da empresa.</CardContent></Card>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {accounts.map((a) => (
+            <Card key={a.id} role="button" tabIndex={0} aria-pressed={a.id === current} onClick={() => a.is_active && setSelected(a.id)} onKeyDown={(e) => e.key === "Enter" && a.is_active && setSelected(a.id)}
+              className={`cursor-pointer transition-all ${a.id === current ? "ring-2 ring-primary" : ""} ${a.is_active ? "" : "opacity-60"}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-xs text-muted-foreground flex items-center gap-1">
+                    {a.kind === "cash" ? <Banknote className="h-3 w-3" /> : a.kind === "bank" ? <Landmark className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
+                    {KIND[a.kind]}{a.is_default && " · padrão"}{!a.is_active && " · desativada"}
+                  </div>
+                  <div className="flex -mt-2 -mr-2">
+                    <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Editar conta ${a.name}`} onClick={(e) => { e.stopPropagation(); setEditAcc({ ...a }); }}><Pencil className="h-3 w-3" /></Button>
+                    {a.is_active && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Apagar conta ${a.name}`} onClick={(e) => { e.stopPropagation(); removeAccount(a); }}><Trash2 className="h-3 w-3" /></Button>}
+                  </div>
+                </div>
+                <div className="font-semibold">{a.name}</div>
+                <div className={`text-xl font-bold ${a.balance < 0 ? "text-destructive" : ""}`}>{brl(a.balance)}</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {current && st && (
+        <Card>
+          <CardHeader className="pb-2 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <CardTitle className="text-base">Extrato · {accounts.find((a) => a.id === current)?.name}</CardTitle>
+            <div className="flex items-center gap-2 text-sm">
+              <Label htmlFor="fb-from">De</Label><Input id="fb-from" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <Label htmlFor="fb-to">até</Label><Input id="fb-to" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <div className="flex justify-between text-sm text-muted-foreground border-b pb-2"><span>Saldo antes do período</span><span>{brl(st.opening)}</span></div>
+            {st.transactions.length === 0 && <p className="text-sm text-muted-foreground py-6 text-center">Nenhum lançamento no período.</p>}
+            {st.transactions.map((t) => (
+              <div key={t.id} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  {t.direction === "in" ? <ArrowDownLeft className="h-4 w-4 text-green-600 shrink-0" /> : <ArrowUpRight className="h-4 w-4 text-destructive shrink-0" />}
+                  <span className="text-muted-foreground w-20 shrink-0">{dmy(t.date)}</span>
+                  <span className="truncate">{t.description}</span>
+                  {t.category_name && <Badge variant="secondary" className="text-xs">{t.category_name}</Badge>}
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className={`font-semibold ${t.direction === "in" ? "text-green-600" : "text-destructive"}`}>{t.direction === "in" ? "+" : "−"} {brl(t.amount)}</span>
+                  <span className="w-28 text-right text-muted-foreground">{brl(t.balance)}</span>
+                  {["manual", "transfer"].includes(t.source)
+                    ? <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Apagar lançamento" onClick={() => removeTxn(t)}><Trash2 className="h-3 w-3" /></Button>
+                    : <span className="w-7" title={t.source === "payable" ? "Veio de A pagar" : "Veio do fechamento do caixa"} />}
+                </div>
+              </div>
+            ))}
+            <div className="flex justify-between text-sm font-semibold pt-2"><span>Saldo no fim do período</span><span>{brl(st.closing)}</span></div>
+          </CardContent>
+        </Card>
+      )}
+
+      {active.length > 0 && settings && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Fechamento do caixa do PDV</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">Quando o operador fecha o caixa, as vendas entram sozinhas nas contas abaixo. Crediário, carnê e crédito da loja não entram, porque o dinheiro ainda não chegou. Se o caixa for reaberto, o lançamento sai.</p>
+            <div className="grid md:grid-cols-2 gap-3">
+              {([["pdv_cash_account_id", "Dinheiro vai para"], ["pdv_bank_account_id", "Pix, cartões e transferências vão para"]] as const).map(([key, label]) => (
+                <div key={key}><Label>{label}</Label>
+                  <Select value={settings[key] || "none"} onValueChange={(v) => setPdv(key, v)}>
+                    <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Não lançar</SelectItem>
+                      {active.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <CardFeesCard />
+
+      <Dialog open={!!editAcc} onOpenChange={(o) => !o && setEditAcc(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editAcc?.id ? "Editar conta" : "Nova conta"}</DialogTitle><DialogDescription>A gaveta do caixa, uma conta no banco ou outra carteira da empresa.</DialogDescription></DialogHeader>
+          {editAcc && (
+            <div className="grid gap-3">
+              <div><Label htmlFor="fa-name">Nome</Label><Input id="fa-name" value={editAcc.name || ""} onChange={(e) => setEditAcc({ ...editAcc, name: e.target.value })} placeholder="Ex.: Gaveta da loja, Banco do Brasil" /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label>Tipo</Label>
+                  <Select value={editAcc.kind || "bank"} onValueChange={(v) => setEditAcc({ ...editAcc, kind: v as Account["kind"] })}>
+                    <SelectTrigger aria-label="Tipo da conta"><SelectValue /></SelectTrigger>
+                    <SelectContent>{Object.entries(KIND).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div><Label htmlFor="fa-open">Saldo inicial</Label><Input id="fa-open" type="number" step="0.01" value={editAcc.opening_balance ?? 0} onChange={(e) => setEditAcc({ ...editAcc, opening_balance: e.target.value as unknown as number })} /></div>
+              </div>
+              <div className="flex items-center justify-between"><Label htmlFor="fa-default">Conta padrão para pagar contas</Label><Switch id="fa-default" checked={!!editAcc.is_default} onCheckedChange={(on) => setEditAcc({ ...editAcc, is_default: on })} /></div>
+              {editAcc.id && <div className="flex items-center justify-between"><Label htmlFor="fa-active">Conta ativa</Label><Switch id="fa-active" checked={editAcc.is_active !== false} onCheckedChange={(on) => setEditAcc({ ...editAcc, is_active: on })} /></div>}
+            </div>
+          )}
+          <DialogFooter><Button disabled={busy} onClick={() => run({ action: "account_save", ...editAcc }, "Conta salva", () => setEditAcc(null))}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!txn} onOpenChange={(o) => !o && setTxn(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Novo lançamento</DialogTitle><DialogDescription>Dinheiro que entrou ou saiu fora das vendas e das contas a pagar.</DialogDescription></DialogHeader>
+          {txn && (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label>Tipo</Label>
+                  <Select value={txn.direction} onValueChange={(v) => setTxn({ ...txn, direction: v as "in" | "out", category_id: "" })}>
+                    <SelectTrigger aria-label="Entrada ou saída"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="in">Entrada</SelectItem><SelectItem value="out">Saída</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                <div><Label>Conta</Label>
+                  <Select value={txn.account_id} onValueChange={(v) => setTxn({ ...txn, account_id: v })}>
+                    <SelectTrigger aria-label="Conta do lançamento"><SelectValue /></SelectTrigger>
+                    <SelectContent>{active.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div><Label htmlFor="ft-desc">Descrição</Label><Input id="ft-desc" value={txn.description} onChange={(e) => setTxn({ ...txn, description: e.target.value })} placeholder="Ex.: Aporte do sócio, tarifa do banco" /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="ft-amount">Valor</Label><Input id="ft-amount" type="number" step="0.01" min="0" value={txn.amount} onChange={(e) => setTxn({ ...txn, amount: e.target.value })} /></div>
+                <div><Label htmlFor="ft-date">Data</Label><Input id="ft-date" type="date" value={txn.date} onChange={(e) => setTxn({ ...txn, date: e.target.value })} /></div>
+              </div>
+              <div><Label>Categoria</Label><CategorySelect kind={txn.direction === "in" ? "income" : "expense"} value={txn.category_id} onChange={(v) => setTxn({ ...txn, category_id: v })} /></div>
+            </div>
+          )}
+          <DialogFooter><Button disabled={busy} onClick={() => run({ action: "transaction_save", ...txn }, "Lançamento feito", () => setTxn(null))}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Lançar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!move} onOpenChange={(o) => !o && setMove(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Transferir entre contas</DialogTitle><DialogDescription>Ex.: depósito do dinheiro da gaveta no banco.</DialogDescription></DialogHeader>
+          {move && (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                {([["from_account_id", "Sai de"], ["to_account_id", "Entra em"]] as const).map(([key, label]) => (
+                  <div key={key}><Label>{label}</Label>
+                    <Select value={move[key]} onValueChange={(v) => setMove({ ...move, [key]: v })}>
+                      <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+                      <SelectContent>{active.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="fm-amount">Valor</Label><Input id="fm-amount" type="number" step="0.01" min="0" value={move.amount} onChange={(e) => setMove({ ...move, amount: e.target.value })} /></div>
+                <div><Label htmlFor="fm-date">Data</Label><Input id="fm-date" type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} /></div>
+              </div>
+              <div><Label htmlFor="fm-desc">Observação (opcional)</Label><Input id="fm-desc" value={move.description} onChange={(e) => setMove({ ...move, description: e.target.value })} /></div>
+            </div>
+          )}
+          <DialogFooter><Button disabled={busy} onClick={() => run({ action: "transfer", ...move }, "Transferência feita", () => setMove(null))}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Transferir</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+type Fee = { method: "credit" | "debit"; brand: string; installments_from: number; installments_to: number; percent: number | string; fixed_amount: number | string };
+const BRANDS: Record<string, string> = { all: "Todas", visa: "Visa", mastercard: "Mastercard", elo: "Elo", amex: "Amex", hipercard: "Hipercard" };
+
+/** Taxa da maquininha por forma, bandeira e parcelas: descontada da conta do banco no fechamento do caixa. */
+function CardFeesCard() {
+  const { tenantId } = useTenantAccess();
+  const call = useFinance();
+  const { toast } = useToast();
+  const [rows, setRows] = useState<Fee[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data } = useQuery({
+    queryKey: ["finance-card-fees", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "card_fees" } });
+      if (error) throw error;
+      return (data?.fees || []).map((f: Fee & { brand: string | null }) => ({ ...f, brand: f.brand || "all" })) as Fee[];
+    },
+    enabled: !!tenantId,
+  });
+  const list = rows ?? data ?? [];
+  const set = (i: number, patch: Partial<Fee>) => setRows(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const save = async () => {
+    setBusy(true);
+    const r = await call({ action: "card_fees_save", fees: list });
+    setBusy(false);
+    if (r) {
+      toast({ title: "Taxas salvas", description: "Valem para os próximos fechamentos de caixa." });
+      setRows(null);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-base">Taxas da maquininha</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">No fechamento do caixa, a taxa de cada venda no cartão sai da conta do banco num lançamento à parte ("Taxa da maquininha"). A linha de uma bandeira vale mais que a de "Todas". A bandeira só é conhecida nas vendas passadas na maquininha integrada; nas outras, vale "Todas".</p>
+        {list.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma taxa cadastrada: o fechamento lança o valor cheio.</p>}
+        {list.map((r, i) => (
+          <div key={i} className="grid grid-cols-2 md:grid-cols-7 gap-2 items-end">
+            <div><Label className="text-xs">Forma</Label>
+              <Select value={r.method} onValueChange={(v) => set(i, { method: v as Fee["method"], installments_from: 1, installments_to: 1 })}>
+                <SelectTrigger aria-label={`Forma da linha ${i + 1}`}><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="credit">Crédito</SelectItem><SelectItem value="debit">Débito</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs">Bandeira</Label>
+              <Select value={r.brand} onValueChange={(v) => set(i, { brand: v })}>
+                <SelectTrigger aria-label={`Bandeira da linha ${i + 1}`}><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(BRANDS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs" htmlFor={`fee-from-${i}`}>De (parcelas)</Label><Input id={`fee-from-${i}`} type="number" min="1" max="48" disabled={r.method === "debit"} value={r.installments_from} onChange={(e) => set(i, { installments_from: Number(e.target.value) })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-to-${i}`}>Até</Label><Input id={`fee-to-${i}`} type="number" min="1" max="48" disabled={r.method === "debit"} value={r.installments_to} onChange={(e) => set(i, { installments_to: Number(e.target.value) })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-pct-${i}`}>Taxa (%)</Label><Input id={`fee-pct-${i}`} type="number" min="0" max="30" step="0.01" value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} /></div>
+            <div><Label className="text-xs" htmlFor={`fee-fix-${i}`}>Valor fixo (R$)</Label><Input id={`fee-fix-${i}`} type="number" min="0" step="0.01" value={r.fixed_amount} onChange={(e) => set(i, { fixed_amount: e.target.value })} /></div>
+            <Button variant="ghost" size="icon" aria-label={`Tirar a linha ${i + 1}`} onClick={() => setRows(list.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-1" onClick={() => setRows([...list, { method: "credit", brand: "all", installments_from: 1, installments_to: 1, percent: "", fixed_amount: 0 }])}><Plus className="h-4 w-4" /> Pôr taxa</Button>
+          {rows && <Button onClick={save} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar taxas</Button>}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -460,7 +806,7 @@ function CategoriesTab() {
   );
 }
 
-// ---------------- Aviso no WhatsApp ----------------
+// ---------------- Ajustes: aviso no WhatsApp, multa e juros ----------------
 
 function AlertTab() {
   const { tenantId } = useTenantAccess();
@@ -475,14 +821,15 @@ function AlertTab() {
         db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "alert_preview" } }),
       ]);
       if (s.error) throw s.error;
-      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number }, preview: (p.data?.text as string | null) ?? null };
+      return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }, preview: (p.data?.text as string | null) ?? null };
     },
     enabled: !!tenantId,
   });
-  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number }>) => {
-    if (await call({ action: "settings_save", ...data?.settings, ...patch })) {
-      toast({ title: "Aviso salvo" });
+  const save = async (patch: Partial<{ alert_whatsapp: boolean; alert_days: number; late_fee_percent: number; late_interest_percent: number }>) => {
+    if (await call({ action: "settings_save", ...patch })) {
+      toast({ title: "Ajuste salvo" });
       qc.invalidateQueries({ queryKey: ["finance-settings"] });
+      qc.invalidateQueries({ queryKey: ["finance-late"] });
     }
   };
   if (!data) return <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -508,6 +855,20 @@ function AlertTab() {
           {data.preview
             ? <pre className="whitespace-pre-wrap text-sm rounded bg-muted p-3 font-sans">{data.preview}</pre>
             : <p className="text-sm text-muted-foreground">Nenhuma conta vencida ou perto de vencer. Hoje não sai aviso.</p>}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4" /> Multa e juros no atraso</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Valem para as parcelas a receber vencidas. A multa entra uma vez, e os juros contam por dia de atraso. A lista A receber e a ficha do cliente mostram o valor atualizado. Para venda ao consumidor, a lei limita a multa a 2%.</p>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="fa-fee">Multa (%)</Label>
+            <Input id="fa-fee" type="number" min="0" max="10" step="0.01" className="w-24" defaultValue={data.settings.late_fee_percent} onBlur={(e) => Number(e.target.value) !== Number(data.settings.late_fee_percent) && save({ late_fee_percent: Number(e.target.value) })} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="fa-interest">Juros ao mês (%)</Label>
+            <Input id="fa-interest" type="number" min="0" max="10" step="0.01" className="w-24" defaultValue={data.settings.late_interest_percent} onBlur={(e) => Number(e.target.value) !== Number(data.settings.late_interest_percent) && save({ late_interest_percent: Number(e.target.value) })} />
+          </div>
         </CardContent>
       </Card>
     </div>

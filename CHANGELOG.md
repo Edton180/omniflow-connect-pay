@@ -9,6 +9,35 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   ganho e perda com motivo, prazos, campos personalizados, relatório de vendas, automações por etapa com
   follow-up, carteira de clientes e junção de contatos duplicados. PDF refeito.
 
+## [12.106.0] - 2026-12-22
+
+### Adicionado
+- **Taxas da maquininha** (Financeiro › Caixa e bancos): taxa por forma (crédito ou débito), bandeira e faixa de parcelas, em % e com valor fixo. No fechamento do caixa, a soma das taxas sai da conta do banco num lançamento à parte, e reabrir o caixa tira esse lançamento também.
+- **Multa e juros no atraso** (Financeiro › Ajustes, novo nome da aba Aviso no WhatsApp): a multa entra uma vez, e os juros ao mês contam por dia. A lista A receber mostra "Com multa e juros" nas parcelas vencidas.
+- **Ficha financeira do cliente:** mostra o que está em aberto, as vencidas com multa e juros, o maior atraso, o limite disponível, o crédito na loja, as parcelas e as últimas compras. Ela abre pelo cadastro do contato, pelo PDV (ao escolher o cliente) e pelo nome do cliente em A receber.
+
+## [12.105.0] - 2026-12-22
+
+### Adicionado
+- **Financeiro, caixa e bancos:** nova aba com as contas da empresa (gaveta, banco e outras), com saldo inicial e saldo atual. O extrato por período mostra o saldo antes do período e o saldo a cada linha. Também traz lançamentos de entrada e saída com categoria e transferências entre contas. Conta com lançamentos é desativada, e não apagada.
+- **Pagar uma conta** pergunta de qual conta saiu o dinheiro, já com a conta padrão escolhida. Desfazer o pagamento tira o lançamento do extrato.
+- **Fechamento do caixa do PDV:** o dinheiro das vendas entra na conta da gaveta, e Pix, cartões e transferência entram na conta do banco escolhida. Boleto, crediário, carnê e crédito da loja ficam de fora (viram contas a receber). Devoluções em dinheiro e estornos no cartão saem como lançamentos próprios. Reabrir o caixa desfaz o lançamento, e fechar de novo não duplica.
+
+## [12.104.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3b:** tela **Agenda de exames** em quadro (agendados, realizados, faltas e cancelados).
+- Cada agendamento entra na **Agenda** do sistema e, se o funcionário tem WhatsApp, agenda um **lembrete no WhatsApp** para a véspera. Remarcar move os dois; cancelar apaga o lembrete que ainda não saiu.
+- Botão **Agendar** nos exames vencidos ou a vencer da tela Exames.
+- Tutorial "Agenda de exames", com vídeo.
+
+## [12.103.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 3a:** tela **Exames** com o catálogo de exames da clínica (com botão para adicionar os exames mais comuns) e a lista de exames vencidos ou que vencem em 30 dias de todas as empresas atendidas.
+- Aba **PCMSO** na ficha da empresa: que exames cada cargo ou GHE faz, em que tipo de ASO e a periodicidade. Mostra a situação dos exames de cada funcionário (em dia, vencendo, vencido ou pendente); o vencimento é calculado sozinho.
+- Aba **ASO**: atestado com os exames sugeridos pelo PCMSO, resultado de cada exame, médico e conclusão (apto, apto com restrição ou inapto). Emitido, fica travado e sai em PDF com os riscos, os exames e os campos de assinatura.
+- Tutorial "Exames, PCMSO e ASO", com vídeo.
 ## [12.102.0] - 2026-12-22
 
 ### Adicionado
@@ -634,7 +663,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.39.0] - 2026-12-19
 
 ### Novo
-- **PDV, rodada 4 (comparação com GestãoClick, TOTVS, Bling, MarketUP, Olist, vhsys, Kyte, Linx e outros).**
+- **PDV, rodada 4.**
   Promoções no produto (oferta por período, atacarejo e leve X pague Y) aplicadas sozinhas no caixa e
   conferidas pelo servidor; etiqueta de balança (preço ou peso); venda em espera (F6/F7); limite de crédito do
   cliente no crediário, com parcelas vencidas na aba Cliente; limite de desconto e comissão por operador;

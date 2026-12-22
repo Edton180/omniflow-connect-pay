@@ -148,4 +148,9 @@ return [
     'sst_programs' => ['all' => ['tenant']],
     'sst_machines' => ['all' => ['tenant']],
     'sst_machine_findings' => ['all' => ['tenant']],
+    'sst_exams' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'sst_exam_rules' => ['all' => ['tenant']],
+    'sst_asos' => ['all' => ['tenant']],
+    'sst_exam_schedules' => ['all' => ['tenant']],
+    'sst_employee_exams' => ['all' => ['tenant']],
 ];

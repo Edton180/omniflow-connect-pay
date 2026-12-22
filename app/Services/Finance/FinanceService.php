@@ -27,7 +27,7 @@ class FinanceService
 
     public const METHODS = ['pix', 'cash', 'boleto', 'transfer', 'debit', 'credit', 'other'];
 
-    public function __construct(private readonly PdvService $pdv) {}
+    public function __construct(private readonly PdvService $pdv, private readonly LedgerService $ledger) {}
 
     // ---------- Categorias ----------
 
@@ -82,7 +82,7 @@ class FinanceService
     public function deleteCategory(string $tenantId, string $id): string
     {
         $q = fn ($table) => DB::table($table)->where('tenant_id', $tenantId)->where('category_id', $id)->exists();
-        if ($q('accounts_payable') || $q('accounts_receivable') || $q('finance_recurring')) {
+        if ($q('accounts_payable') || $q('accounts_receivable') || $q('finance_recurring') || $q('finance_transactions')) {
             DB::table('finance_categories')->where('tenant_id', $tenantId)->where('id', $id)->update(['is_active' => false, 'updated_at' => $this->now()]);
 
             return 'disabled';
@@ -208,9 +208,17 @@ class FinanceService
         if ($paid <= 0) {
             throw new InvalidArgumentException('O valor pago deve ser maior que zero.');
         }
-        $when = $this->isDate($in['paid_date'] ?? null) ? $in['paid_date'].' 12:00:00' : $this->now();
-        DB::table('accounts_payable')->where('id', $id)->update(['status' => 'paid', 'paid_at' => $when, 'paid_amount' => $paid,
-            'payment_method' => in_array($method, self::METHODS, true) ? $method : 'other', 'updated_at' => $this->now()]);
+        $date = $this->isDate($in['paid_date'] ?? null) ? $in['paid_date'] : $this->today();
+        $account = (string) ($in['account_id'] ?? '');
+        DB::transaction(function () use ($tenantId, $id, $row, $paid, $date, $method, $account) {
+            DB::table('accounts_payable')->where('id', $id)->update(['status' => 'paid', 'paid_at' => $date.' 12:00:00', 'paid_amount' => $paid,
+                'payment_method' => in_array($method, self::METHODS, true) ? $method : 'other', 'account_id' => $account ?: null, 'updated_at' => $this->now()]);
+            // Com a conta escolhida, a saída entra no extrato dela (caixa e bancos).
+            if ($account !== '') {
+                $this->ledger->post($tenantId, $account, 'out', $paid, $row->description.($row->supplier_name ? " · {$row->supplier_name}" : ''), $date,
+                    ['source' => 'payable', 'source_id' => $id, 'category_id' => $row->category_id]);
+            }
+        });
 
         return $this->payable($id);
     }
@@ -227,9 +235,10 @@ class FinanceService
     public function reopenPayable(string $tenantId, string $id): array
     {
         if (! DB::table('accounts_payable')->where('tenant_id', $tenantId)->where('id', $id)->whereIn('status', ['paid', 'cancelled'])
-            ->update(['status' => 'pending', 'paid_at' => null, 'paid_amount' => null, 'payment_method' => null, 'updated_at' => $this->now()])) {
+            ->update(['status' => 'pending', 'paid_at' => null, 'paid_amount' => null, 'payment_method' => null, 'account_id' => null, 'updated_at' => $this->now()])) {
             throw new InvalidArgumentException('Conta não encontrada ou já está em aberto.');
         }
+        $this->ledger->removeSource('payable', $id);
 
         return $this->payable($id);
     }
@@ -314,14 +323,38 @@ class FinanceService
     {
         $s = DB::table('finance_settings')->where('tenant_id', $tenantId)->first();
 
-        return ['alert_whatsapp' => $s ? (bool) $s->alert_whatsapp : true, 'alert_days' => $s ? (int) $s->alert_days : 1];
+        return ['alert_whatsapp' => $s ? (bool) $s->alert_whatsapp : true, 'alert_days' => $s ? (int) $s->alert_days : 1,
+            'pdv_cash_account_id' => $s->pdv_cash_account_id ?? null, 'pdv_bank_account_id' => $s->pdv_bank_account_id ?? null,
+            'late_fee_percent' => (float) ($s->late_fee_percent ?? 0), 'late_interest_percent' => (float) ($s->late_interest_percent ?? 0)];
     }
 
+    /** Grava só as chaves enviadas (o aviso e as contas do fechamento do PDV ficam em abas diferentes). */
     public function saveSettings(string $tenantId, array $in): array
     {
         $now = $this->now();
-        DB::table('finance_settings')->updateOrInsert(['tenant_id' => $tenantId], ['alert_whatsapp' => (bool) ($in['alert_whatsapp'] ?? true),
-            'alert_days' => max(0, min(15, (int) ($in['alert_days'] ?? 1))), 'updated_at' => $now]);
+        $row = ['updated_at' => $now];
+        if (array_key_exists('alert_whatsapp', $in)) {
+            $row['alert_whatsapp'] = (bool) $in['alert_whatsapp'];
+        }
+        if (array_key_exists('alert_days', $in)) {
+            $row['alert_days'] = max(0, min(15, (int) $in['alert_days']));
+        }
+        // Multa até 2% e juros até 1% ao mês são o teto do Código de Defesa do Consumidor; o sistema aceita até 10% para outros casos.
+        foreach (['late_fee_percent', 'late_interest_percent'] as $k) {
+            if (array_key_exists($k, $in)) {
+                $row[$k] = round(max(0, min(10, (float) $in[$k])), 2);
+            }
+        }
+        foreach (['pdv_cash_account_id', 'pdv_bank_account_id'] as $k) {
+            if (array_key_exists($k, $in)) {
+                $acc = (string) ($in[$k] ?? '');
+                if ($acc !== '' && ! DB::table('finance_accounts')->where('tenant_id', $tenantId)->where('id', $acc)->exists()) {
+                    throw new InvalidArgumentException('Conta não encontrada.');
+                }
+                $row[$k] = $acc ?: null;
+            }
+        }
+        DB::table('finance_settings')->updateOrInsert(['tenant_id' => $tenantId], $row);
         DB::table('finance_settings')->where('tenant_id', $tenantId)->whereNull('created_at')->update(['created_at' => $now]);
 
         return $this->settings($tenantId);

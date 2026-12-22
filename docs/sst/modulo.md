@@ -104,7 +104,36 @@ Migração `2026_01_01_000092_sst_programs.php`. Tela: aba Programas da ficha da
 
 Migração `2026_01_01_000095_sst_machines.php`. Tela: aba Máquinas da ficha da empresa.
 
+## Etapa 3a (12.103.0): exames, PCMSO e ASO
+
+- **Exames** (`sst_exams`): catálogo da conta (nome, código do eSocial, `clinico|complementar`).
+  Só o administrador altera. Tela `/sst/exames` com o catálogo e os exames vencidos ou a vencer em
+  30 dias de todas as empresas.
+- **Regras do PCMSO** (`sst_exam_rules`): exame por empresa, com cargo e GHE opcionais (vazio vale
+  para todos), em que ASO entra (`on_admission`, `on_return`, `on_change`, `on_dismissal`) e
+  `periodic_months` (1 a 120).
+- **Exames feitos** (`sst_employee_exams`): `next_due` calculado pelo servidor (`SstPcmso::nextDue`)
+  pela menor periodicidade das regras que valem para o funcionário.
+- **ASO** (`sst_asos`): nasce rascunho; emitir exige médico e resultado e congela em `snapshot`
+  empresa, funcionário, riscos a que ele está exposto, exames e médico. ASO emitido e os exames
+  ligados a ele não mudam nem são excluídos.
+
+Migração `2026_01_01_000099_sst_pcmso.php`. Telas: Exames, abas PCMSO e ASO da ficha da empresa.
+
+## Etapa 3b (12.104.0): agenda de exames
+
+- **Agendamentos** (`sst_exam_schedules`): funcionário, tipo do ASO, `scheduled_at` (UTC), duração,
+  local, `scheduled|done|missed|canceled` e `remind`. Tela `/sst/agenda` em quadro; o botão Agendar
+  em Exames abre já com o funcionário.
+- `SstSchedule::sync` (depois de gravar): liga o funcionário a um contato pelo telefone (cria se
+  preciso), mantém um compromisso em `appointments` (cancelado/concluído conforme a situação) e uma
+  mensagem em `scheduled_messages` para a véspera pelo canal de WhatsApp ativo. Sem lembrete, grava
+  o motivo em `reminder_note`. Excluir o agendamento tira da Agenda e apaga o lembrete pendente.
+- `contact_id`, `appointment_id`, `reminder_id` e `reminder_note` só o servidor grava.
+
+Migração `2026_01_01_000100_sst_exam_schedules.php`.
+
 ## Próximas etapas
 
-PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
+Documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.
