@@ -70,7 +70,8 @@ function useAccounts() {
     queryFn: async () => {
       const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "accounts" } });
       if (error) throw error;
-      return (data?.accounts || []) as Account[];
+      // O banco devolve 0/1: vira booleano para o JSX não mostrar "0" na tela.
+      return ((data?.accounts || []) as Account[]).map((a) => ({ ...a, is_default: !!a.is_default, is_active: !!a.is_active }));
     },
     enabled: !!tenantId,
   });
