@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.68.0] - 2026-12-22
+
+### Adicionado
+- **Pix Automático do plano (Asaas):** em Faturas, o administrador paga a fatura aberta por um QR Code que também autoriza, no app do banco, as próximas cobranças. A partir daí as renovações são pagas sozinhas: o sistema cria a cobrança na autorização de 3 a 13 dias antes do vencimento. Cancelamento no mesmo quadro ou no banco. Avisos do Asaas (ativada, cancelada, recusada, expirada) atualizam o quadro. Doc: `docs/pagamentos/pix-automatico.md`.
+
 ## [12.67.0] - 2026-12-21
 
 ### Adicionado
