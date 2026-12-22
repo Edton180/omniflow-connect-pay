@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.90.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2a:** **matriz de risco** configurável em Segurança do Trabalho › Matriz de risco (2 a 10 níveis de probabilidade e severidade, nota P × S ou P + S, faixas com nome e cor, uma matriz padrão e outra por empresa, se quiser).
+- **Inventário de riscos** na ficha da empresa (aba Riscos): perigo ou agente por setor, GHE ou cargo, exposição, avaliação qualitativa ou quantitativa (técnica, instrumento, valor medido e limite), código do eSocial, atividade especial, medidas de controle, EPC e EPI. O nível sai clicando na matriz e é calculado pelo servidor.
+- **Plano de ação** (aba Plano de ação): medidas pela hierarquia da NR-1, com responsável, prazo e atrasadas em destaque. A ação pode virar tarefa em Tarefas: concluir uma conclui a outra.
+- Tutoriais "Inventário de riscos e plano de ação" e "Matriz de risco", com vídeo.
+
 ## [12.88.0] - 2026-12-22
 
 ### Adicionado

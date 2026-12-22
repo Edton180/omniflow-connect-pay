@@ -53,7 +53,26 @@ empresa; profissionais só o administrador grava.
 
 Migração `2026_01_01_000082_sst_groups_history.php`.
 
+## Etapa 2a (12.90.0): matriz de risco, inventário e plano de ação
+
+- **Matriz de risco** (`sst_risk_matrices`): nomes dos níveis de probabilidade e de severidade (2 a 10
+  cada), fórmula (`multiply` ou `sum`) e faixas `[{max, label, color}]` crescentes até a nota máxima.
+  Uma matriz padrão por conta (`is_default`); a empresa pode usar outra (`sst_companies.risk_matrix_id`).
+  Sem matriz cadastrada vale a embutida, 5 × 5, P × S (`RiskMatrix::builtin`). Só o administrador grava.
+- **Inventário de riscos** (`sst_risks`): perigo/agente por setor, GHE e/ou cargo da mesma empresa,
+  tipo, fonte, danos, exposição, avaliação qualitativa ou quantitativa (técnica, instrumento, valor,
+  limite, unidade), tempo, código da tabela 24 do eSocial, atividade especial, controles, EPC, EPI,
+  data e avaliador. `SstRules` calcula `score`, `level` e `level_color` e guarda em `matrix_id` a
+  matriz usada; o que a tela mandar nessas colunas é descartado. Editar uma matriz recalcula os riscos
+  avaliados nela; trocar a padrão não muda avaliações já feitas.
+- **Plano de ação** (`sst_actions`): título, risco, tipo de medida pela hierarquia da NR-1, responsável,
+  prazo e situação. Com `task_id`, a ação e a tarefa andam juntas (hooks de `sst_actions` e `tasks`).
+- Matriz, risco ou setor/GHE/cargo/profissional em uso não são excluídos.
+
+Migração `2026_01_01_000089_sst_risks.php`. Telas: `/sst/matriz` e as abas Riscos e Plano de ação da
+ficha da empresa.
+
 ## Próximas etapas
 
-Riscos e inventário (PGR), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
+Documento do PGR (e PGRTR/PAE), máquinas (NR-12), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.

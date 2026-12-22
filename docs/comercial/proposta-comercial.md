@@ -86,7 +86,9 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 Para clínicas e consultorias de saúde e segurança do trabalho: empresas atendidas (CNPJ, CPF, CAEPF ou CNO
 conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, setores, cargos com CBO, GHE,
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
-dimensionamento do SESMT (NR-4) e da CIPA (NR-5) e profissionais responsáveis. Contratado à parte, em qualquer plano.
+dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
+inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa) e plano de ação ligado às Tarefas.
+Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |
 |---|---|
