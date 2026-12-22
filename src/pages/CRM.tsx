@@ -18,19 +18,14 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock
+  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { RecordTasks } from "@/components/tasks/TicketTasks";
 import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
+import { PipelinesDialog, LoseDialog, TrashDialog, StatusTabs, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
 
-const DEFAULT_COLUMNS = [
-  { name: "Prospecção", color: "#6366F1", position: 0 },
-  { name: "Qualificação", color: "#8B5CF6", position: 1 },
-  { name: "Proposta", color: "#3B82F6", position: 2 },
-  { name: "Negociação", color: "#F59E0B", position: 3 },
-  { name: "Fechamento", color: "#10B981", position: 4 },
-];
+const PIPELINE_KEY = "crm.pipeline";
 
 export default function CRM() {
   const { toast } = useToast();
@@ -48,23 +43,52 @@ export default function CRM() {
   const [columnForm, setColumnForm] = useState({ name: "", color: "#6366F1" });
   const [searchQuery, setSearchQuery] = useState("");
   const [filterColumn, setFilterColumn] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("open");
+  const [pipelinesOpen, setPipelinesOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [loseLead, setLoseLead] = useState<any>(null);
+  const [pickedPipeline, setPickedPipeline] = useState<string>(() => localStorage.getItem(PIPELINE_KEY) || "");
 
-  const { data: columns = [], isLoading } = useQuery({
-    queryKey: ["crm_columns", tenantId],
+  const { data: pipelines = [], isLoading: loadingPipelines } = useQuery({
+    queryKey: ["crm_pipelines", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await db.from("crm_columns").select("*").eq("tenant_id", tenantId).order("position");
+      const { data, error } = await db.from("crm_pipelines").select("*").eq("tenant_id", tenantId).order("position").order("created_at");
       if (error) throw error;
-      return data || [];
+      return (data || []) as Pipeline[];
     },
     enabled: !!tenantId,
   });
+  const activePipelines = pipelines.filter((p) => !p.deleted_at);
+  const pipeline = activePipelines.find((p) => p.id === pickedPipeline) || activePipelines[0];
+  const isSales = pipeline?.kind !== "management";
+  const selectPipeline = (id: string) => {
+    localStorage.setItem(PIPELINE_KEY, id);
+    setPickedPipeline(id);
+    setFilterColumn("all");
+  };
+  const refreshPipelines = () => {
+    queryClient.invalidateQueries({ queryKey: ["crm_pipelines"] });
+    queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
+  };
+
+  const { data: columns = [], isLoading: loadingColumns } = useQuery({
+    queryKey: ["crm_columns", tenantId, pipeline?.id],
+    queryFn: async () => {
+      if (!tenantId || !pipeline) return [];
+      const { data, error } = await db.from("crm_columns").select("*").eq("pipeline_id", pipeline.id).order("position");
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!tenantId && !!pipeline,
+  });
+  const isLoading = loadingPipelines || loadingColumns;
 
   const { data: leads = [] } = useQuery({
     queryKey: ["crm_leads", tenantId],
     queryFn: async () => {
       if (!tenantId) return [];
-      const { data, error } = await db.from("crm_leads").select("*, contacts(name, phone, email, avatar_url)").eq("tenant_id", tenantId).order("position");
+      const { data, error } = await db.from("crm_leads").select("*, contacts(name, phone, email, avatar_url), lost_reason:crm_loss_reasons(name)").eq("tenant_id", tenantId).is("deleted_at", null).order("position");
       if (error) throw error;
       return data || [];
     },
@@ -124,8 +148,13 @@ export default function CRM() {
   });
 
   // Filtered leads based on search & column filter
+  // Cards do painel aberto (todas as situações) e os que aparecem com o filtro de situação
+  const boardLeads = useMemo(() => {
+    const ids = new Set(columns.map((c: any) => c.id));
+    return leads.filter((l: any) => ids.has(l.column_id));
+  }, [leads, columns]);
   const filteredLeads = useMemo(() => {
-    let result = leads;
+    let result = boardLeads.filter((l: any) => statusFilter === "all" || (l.status || "open") === statusFilter);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter((l: any) =>
@@ -139,17 +168,19 @@ export default function CRM() {
       result = result.filter((l: any) => l.column_id === filterColumn);
     }
     return result;
-  }, [leads, searchQuery, filterColumn]);
+  }, [boardLeads, statusFilter, searchQuery, filterColumn]);
 
   // Pipeline metrics with conversion rates
   const pipelineMetrics = useMemo(() => {
-    const totalPipeline = leads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
+    const leads = boardLeads;
+    const open = leads.filter((l: any) => (l.status || "open") === "open");
+    const totalPipeline = open.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
     const totalLeads = leads.length;
-    const lastColumnId = columns[columns.length - 1]?.id;
-    const wonLeads = leads.filter((l: any) => l.column_id === lastColumnId);
+    const wonLeads = leads.filter((l: any) => l.status === "won");
+    const closed = wonLeads.length + leads.filter((l: any) => l.status === "lost").length;
     const wonValue = wonLeads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
-    const winRate = totalLeads > 0 ? Math.round((wonLeads.length / totalLeads) * 100) : 0;
-    const avgTicket = totalLeads > 0 ? totalPipeline / totalLeads : 0;
+    const winRate = closed > 0 ? Math.round((wonLeads.length / closed) * 100) : 0;
+    const avgTicket = wonLeads.length > 0 ? wonValue / wonLeads.length : 0;
 
     // Conversion funnel: % of leads that reach each stage
     const conversionFunnel = columns.map((col: any, idx: number) => {
@@ -166,16 +197,20 @@ export default function CRM() {
     });
 
     return { totalPipeline, totalLeads, wonLeads: wonLeads.length, wonValue, winRate, avgTicket, conversionFunnel };
-  }, [leads, columns]);
+  }, [boardLeads, columns]);
 
   const initColumnsMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("No tenant");
-      const { error } = await db.from("crm_columns").insert(DEFAULT_COLUMNS.map(c => ({ ...c, tenant_id: tenantId })));
-      if (error) throw error;
+      if (pipeline) {
+        const { error } = await db.from("crm_columns").insert(["Novo", "Em andamento", "Concluído"].map((name, i) => ({ name, position: i, tenant_id: tenantId, pipeline_id: pipeline.id })));
+        if (error) throw error;
+      } else {
+        selectPipeline(await createPipeline(tenantId, { name: "Funil de vendas", kind: "sales", auto_lose_days: null, position: 0 }));
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
+      refreshPipelines();
       toast({ title: "Pipeline criado com sucesso!" });
     },
   });
@@ -184,7 +219,8 @@ export default function CRM() {
     mutationFn: async () => {
       if (!tenantId || !columnForm.name.trim()) throw new Error("Missing data");
       const { error } = await db.from("crm_columns").insert({
-        tenant_id: tenantId, name: columnForm.name.trim(), color: columnForm.color, position: columns.length,
+        tenant_id: tenantId, pipeline_id: pipeline?.id, name: columnForm.name.trim(), color: columnForm.color,
+        position: Math.max(-1, ...columns.map((c: any) => c.position ?? 0)) + 1,
       });
       if (error) throw error;
     },
@@ -247,13 +283,29 @@ export default function CRM() {
 
   const deleteLeadMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await db.from("crm_leads").delete().eq("id", id);
+      const { error } = await db.from("crm_leads").update({ deleted_at: new Date().toISOString() }).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
-      toast({ title: "Lead removido!" });
+      toast({ title: "Card na lixeira", description: "Fica 30 dias na lixeira do CRM antes de sumir." });
     },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ lead, status }: { lead: any; status: "open" | "won" }) => {
+      const { error } = await db.from("crm_leads").update({ status }).eq("id", lead.id);
+      if (error) throw error;
+      return status;
+    },
+    onSuccess: (status) => {
+      queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
+      if (status === "won") {
+        celebrate();
+        toast({ title: "Negócio ganho! 🎉" });
+      } else toast({ title: "Card reaberto" });
+    },
+    onError: (err: any) => toast({ title: "Erro", description: err.message, variant: "destructive" }),
   });
 
   const resetLeadForm = () => {
@@ -320,7 +372,7 @@ export default function CRM() {
     );
   }
 
-  if (columns.length === 0) {
+  if (columns.length === 0 && !(pipeline && activePipelines.length > 1)) {
     return (
       <AppLayout>
         <div className="p-6 flex flex-col items-center justify-center h-[60vh] gap-4">
@@ -333,7 +385,7 @@ export default function CRM() {
           </p>
           <Button size="lg" onClick={() => initColumnsMutation.mutate()} disabled={initColumnsMutation.isPending}>
             {initColumnsMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Criar Pipeline Padrão
+            {pipeline ? "Criar etapas" : "Criar Pipeline Padrão"}
           </Button>
         </div>
       </AppLayout>
@@ -352,7 +404,19 @@ export default function CRM() {
             </h1>
             <p className="text-muted-foreground text-sm">Pipeline visual com métricas de conversão em tempo real</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Select value={pipeline?.id || ""} onValueChange={selectPipeline}>
+              <SelectTrigger className="h-9 w-52" aria-label="Painel"><Layers className="h-4 w-4 mr-2" /><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {activePipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.kind === "management" ? " (gestão)" : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={() => setPipelinesOpen(true)}>
+              <Layers className="h-4 w-4 mr-2" /> Painéis
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setTrashOpen(true)} aria-label="Lixeira do CRM" title="Lixeira do CRM">
+              <Trash2 className="h-4 w-4" />
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setColumnDialog(true)}>
               <Settings2 className="h-4 w-4 mr-2" /> Etapas
             </Button>
@@ -363,7 +427,7 @@ export default function CRM() {
         </div>
 
         {/* Metrics Dashboard */}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+        {isSales && <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <Card className="col-span-1">
             <CardContent className="p-3 text-center">
               <Users2 className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
@@ -379,21 +443,21 @@ export default function CRM() {
                   ? `${(pipelineMetrics.totalPipeline / 1000).toFixed(1)}k`
                   : pipelineMetrics.totalPipeline.toFixed(0)}
               </div>
-              <div className="text-[10px] text-muted-foreground">Pipeline (R$)</div>
+              <div className="text-[10px] text-muted-foreground">Em aberto (R$)</div>
             </CardContent>
           </Card>
           <Card className="col-span-1">
             <CardContent className="p-3 text-center">
               <Award className="h-4 w-4 mx-auto mb-1 text-green-500" />
               <div className="text-xl font-bold text-green-600">{pipelineMetrics.wonLeads}</div>
-              <div className="text-[10px] text-muted-foreground">Fechamentos</div>
+              <div className="text-[10px] text-muted-foreground">Ganhos</div>
             </CardContent>
           </Card>
           <Card className="col-span-1">
             <CardContent className="p-3 text-center">
               <Percent className="h-4 w-4 mx-auto mb-1 text-blue-500" />
               <div className="text-xl font-bold text-blue-600">{pipelineMetrics.winRate}%</div>
-              <div className="text-[10px] text-muted-foreground">Taxa de Conversão</div>
+              <div className="text-[10px] text-muted-foreground">Taxa de ganho</div>
             </CardContent>
           </Card>
           <Card className="col-span-1">
@@ -416,7 +480,7 @@ export default function CRM() {
               <div className="text-[10px] text-muted-foreground">Valor Ganho (R$)</div>
             </CardContent>
           </Card>
-        </div>
+        </div>}
 
         {/* Conversion Funnel Bar */}
         {pipelineMetrics.totalLeads > 0 && (
@@ -455,6 +519,7 @@ export default function CRM() {
 
         {/* Search & Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          {isSales && <StatusTabs value={statusFilter} onChange={setStatusFilter} />}
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -553,7 +618,22 @@ export default function CRM() {
                                 <CalendarClock className="h-3 w-3" />
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); if (confirm("Excluir este lead?")) deleteLeadMutation.mutate(lead.id); }}>
+                            {isSales && (lead.status || "open") === "open" && (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-green-600" title="Ganhar" aria-label="Ganhar" onClick={(e) => { e.stopPropagation(); statusMutation.mutate({ lead, status: "won" }); }}>
+                                  <Trophy className="h-3 w-3" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-orange-600" title="Perder" aria-label="Perder" onClick={(e) => { e.stopPropagation(); setLoseLead(lead); }}>
+                                  <ThumbsDown className="h-3 w-3" />
+                                </Button>
+                              </>
+                            )}
+                            {isSales && (lead.status || "open") !== "open" && (
+                              <Button variant="ghost" size="icon" className="h-6 w-6" title="Reabrir" aria-label="Reabrir" onClick={(e) => { e.stopPropagation(); statusMutation.mutate({ lead, status: "open" }); }}>
+                                <RotateCcw className="h-3 w-3" />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" title="Mandar para a lixeira" aria-label="Mandar para a lixeira" onClick={(e) => { e.stopPropagation(); if (confirm("Mandar este card para a lixeira? Ele fica 30 dias lá antes de sumir.")) deleteLeadMutation.mutate(lead.id); }}>
                               <X className="h-3 w-3" />
                             </Button>
                           </div>
@@ -576,6 +656,15 @@ export default function CRM() {
                               )}
                             </div>
                           </div>
+                        )}
+
+                        {lead.status === "won" && (
+                          <Badge className="mt-1 bg-green-100 text-green-800 hover:bg-green-100 text-[10px]"><Trophy className="h-3 w-3 mr-1" />Ganho</Badge>
+                        )}
+                        {lead.status === "lost" && (
+                          <p className="mt-1 text-[10px] text-orange-700 flex items-center gap-1">
+                            <ThumbsDown className="h-3 w-3" />Perdido{lead.lost_reason?.name ? `: ${lead.lost_reason.name}` : ""}{lead.lost_note ? ` · ${lead.lost_note}` : ""}
+                          </p>
                         )}
 
                         {leadSchedules[lead.id] && (() => {
@@ -712,7 +801,7 @@ export default function CRM() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
+                <div className={`space-y-2 ${isSales ? "" : "hidden"}`}>
                   <Label>Valor (R$)</Label>
                   <Input type="number" step="0.01" value={formData.value} onChange={(e) => setFormData({ ...formData, value: e.target.value })} placeholder="0,00" />
                 </div>
@@ -757,6 +846,13 @@ export default function CRM() {
           </DialogContent>
         </Dialog>
       </div>
+      {tenantId && (
+        <>
+          <PipelinesDialog open={pipelinesOpen} onOpenChange={setPipelinesOpen} tenantId={tenantId} pipelines={pipelines} onChanged={refreshPipelines} onSelect={selectPipeline} />
+          <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} tenantId={tenantId} onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_leads"] })} />
+          <LoseDialog lead={loseLead} tenantId={tenantId} onClose={() => setLoseLead(null)} onDone={() => { setLoseLead(null); queryClient.invalidateQueries({ queryKey: ["crm_leads"] }); }} />
+        </>
+      )}
       <ScheduleMessageDialog
         open={!!scheduleLead}
         onOpenChange={(o) => !o && setScheduleLead(null)}

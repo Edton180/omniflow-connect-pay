@@ -13,6 +13,7 @@ use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\SendDelay;
+use App\Services\Crm\CrmRules;
 use App\Services\Events\EventBus;
 use App\Services\EvolutionGo\EvolutionGoService;
 use App\Services\GoEngineBridge;
@@ -94,6 +95,9 @@ class Hooks
                 $row = SstPrograms::beforeSave($row, null, $viewer->id);
             }
         }
+        if ($table === 'crm_leads' || $table === 'crm_columns') {
+            $row = CrmRules::apply($table, $row, $row, true);
+        }
 
         switch ($table) {
             case 'invoices':
@@ -147,6 +151,9 @@ class Hooks
             if ($table === 'sst_programs') {
                 $changes = SstPrograms::beforeSave($changes, $old, $viewer->id);
             }
+        }
+        if ($table === 'crm_leads' || $table === 'crm_columns') {
+            $changes = CrmRules::apply($table, $changes, array_merge($old, $changes));
         }
 
         switch ($table) {
@@ -503,7 +510,11 @@ class Hooks
         if (empty($ticket['tenant_id']) || empty($ticket['contact_id'])) {
             return;
         }
-        $columnId = DB::table('crm_columns')->where('tenant_id', $ticket['tenant_id'])->orderBy('position')->value('id');
+        // Primeira etapa do primeiro painel de vendas (painéis na lixeira ficam de fora)
+        $columnId = DB::table('crm_columns')->where('crm_columns.tenant_id', $ticket['tenant_id'])
+            ->leftJoin('crm_pipelines', 'crm_pipelines.id', '=', 'crm_columns.pipeline_id')
+            ->where(fn ($q) => $q->whereNull('crm_columns.pipeline_id')->orWhere(fn ($q) => $q->whereNull('crm_pipelines.deleted_at')->where('crm_pipelines.kind', 'sales')))
+            ->orderByRaw('crm_pipelines.position is null, crm_pipelines.position')->orderBy('crm_columns.position')->value('crm_columns.id');
         if (! $columnId) {
             return;
         }

@@ -277,6 +277,13 @@ async function pdv(browser) {
     await step('pdv-pix-qr-fixo', () => page.getByRole('button', { name: /QR Code fixo/ }).click());
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
+    await step('pdv-avisos-por-situacao', async () => {
+        await dialog().getByRole('switch', { name: 'Avisar sozinho: Pronta' }).click();
+        await dialog().getByRole('switch', { name: 'Avisar sozinho: Entregue' }).click();
+        await dialog().locator('textarea').first().fill('Oi {nome}! Seu pedido nº {numero} ficou pronto. Valor: {valor}. Pode buscar das 9h às 18h.');
+        await dialog().getByText('Avisos de cada situação do pedido').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(400);
+    });
     await dialog().getByRole('button', { name: 'Salvar' }).click().catch(() => {});
     await page.waitForTimeout(800);
     await home();

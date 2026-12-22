@@ -369,7 +369,7 @@ class PdvService
                 throw new InvalidArgumentException('Esta aprovação de desconto já foi usada. Peça outra ao gerente.');
             }
             // Orçamento aberto em dois caixas: só a primeira venda converte, a segunda é recusada
-            if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'])) {
+            if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'], $items, $discount)) {
                 throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
             }
             $now = $this->now();
@@ -478,8 +478,13 @@ class PdvService
                 $sale['cashback_notified'] = $this->notifyCashback($sale, $cashback);
             }
         }
-        if (! empty($d['notify_customer']) && $existing && $existing->status !== $status) {
-            $sale['notified'] = $this->notifyStatus($sale);
+        if ($existing && $existing->status !== $status) {
+            // Situação configurada para avisar sozinha (Ajustes do PDV) ou aviso marcado na hora
+            $action = (array) (app(LoyaltyService::class)->settings($tenantId)['status_actions']->{$status} ?? []);
+            if (! empty($d['notify_customer']) || ! empty($action['auto'])) {
+                $sale['notified'] = $this->notifyStatus($sale, (string) ($action['message'] ?? ''));
+            }
+            EventBus::emit($tenantId, 'order.status_changed', ['from' => $existing->status, 'to' => $status, 'order' => $sale]);
         }
 
         return $sale;
@@ -495,11 +500,19 @@ class PdvService
         'delivered' => 'foi entregue',
     ];
 
+    private const STATUS_LABEL = ['open' => 'Aberta', 'in_progress' => 'Em andamento', 'awaiting_parts' => 'Aguardando peças', 'completed' => 'Pronta', 'delivered' => 'Entregue'];
+
     /** Avisa o cliente pela conversa mais recente (ou primeiro canal ativo) que o status da OS mudou. */
-    public function notifyStatus(array $order): bool
+    public function notifyStatus(array $order, string $template = ''): bool
     {
         if (empty($order['contact_id'])) {
             return false;
+        }
+        if ($template !== '') {
+            return $this->sendToCustomer($order, strtr($template, [
+                '{nome}' => '{first}', '{numero}' => (string) $order['order_number'], '{equipamento}' => (string) ($order['equipment'] ?? ''),
+                '{valor}' => 'R$ '.number_format((float) $order['total_value'], 2, ',', '.'), '{situacao}' => self::STATUS_LABEL[$order['status']] ?? $order['status'],
+            ]));
         }
         $text = "Olá, {first}! Sua ordem de serviço nº {$order['order_number']}".($order['equipment'] ? " ({$order['equipment']})" : '').' '.(self::STATUS_TEXT[$order['status']] ?? 'foi atualizada').'.';
         if ($order['status'] === 'completed' && (float) $order['total_value'] > 0) {

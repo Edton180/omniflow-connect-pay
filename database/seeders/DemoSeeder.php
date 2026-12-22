@@ -114,8 +114,9 @@ class DemoSeeder extends Seeder
         }
 
         $columns = [];
+        $pipeline = $this->row('crm_pipelines', ['tenant_id' => $tenant, 'name' => 'Funil de vendas', 'kind' => 'sales', 'position' => 0]);
         foreach ([['Novo lead', '#3b82f6'], ['Em negociação', '#f59e0b'], ['Proposta enviada', '#8b5cf6'], ['Fechado', '#22c55e']] as $p => [$name, $color]) {
-            $columns[] = $this->row('crm_columns', ['tenant_id' => $tenant, 'name' => $name, 'color' => $color, 'position' => $p]);
+            $columns[] = $this->row('crm_columns', ['tenant_id' => $tenant, 'pipeline_id' => $pipeline, 'name' => $name, 'color' => $color, 'position' => $p]);
             $stage = $this->row('sales_funnel_stages', ['tenant_id' => $tenant, 'name' => $name, 'color' => $color, 'position' => $p, 'is_active' => true]);
             foreach (array_slice($contacts, $p * 2, 2) as $k => $c) {
                 $this->row('sales_opportunities', ['tenant_id' => $tenant, 'stage_id' => $stage, 'contact_id' => $c, 'assigned_to' => $agents[$k], 'title' => 'Pedido atacado '.($p * 2 + $k + 1), 'value' => 800 + $p * 650 + $k * 320, 'probability' => 20 + $p * 25, 'status' => 'open']);

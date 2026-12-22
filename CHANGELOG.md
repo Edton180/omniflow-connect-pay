@@ -9,6 +9,30 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Emitir** grava o inventário e o plano daquele dia no documento, que não muda mais. **Renovar** cria a próxima versão com o texto da anterior; vencidos e a vencer em 60 dias aparecem em destaque.
 - PDF com capa e logo da conta, histórico de revisões e assinatura do responsável técnico; o rascunho sai com a marca RASCUNHO.
 - Tutorial "Programas (PGR, PGRTR e PAE)", com vídeo.
+## [12.94.0] - 2026-12-22
+
+### Adicionado
+- **Vários painéis no CRM** (botão **Painéis**): cada painel tem as próprias etapas e é de **vendas**
+  (valor, ganho e perda) ou de **gestão** (processos como entregas, suporte e implantação, sem valor).
+  Dá para criar, renomear, **duplicar** (copia as etapas) e mandar para a lixeira.
+- **Ganhar e perder**: botões no card; ao perder, escolha o motivo (com cadastro rápido) e uma
+  observação. Abas **Em aberto, Ganhos, Perdidos e Todos**; os indicadores usam o que foi ganho de fato.
+- **Comemoração** com confete ao ganhar um negócio.
+- **Perda automática**: no painel de vendas, cards parados há 7, 15, 30, 45, 60 ou 90 dias viram
+  perdidos com a observação "Sem movimentação há N dias".
+- **Lixeira de 30 dias** para cards e painéis, com **Restaurar**; depois disso somem de vez.
+- Fluxos: o bloco do CRM mostra as etapas com o nome do painel e abre um card novo quando o anterior do
+  contato já foi ganho, perdido ou está na lixeira.
+
+### Alterado
+- Empresas que já usavam o CRM ganham o painel "Funil de vendas" com as etapas que já tinham. Cards
+  criados automaticamente pelo atendimento entram na primeira etapa do primeiro painel de vendas.
+
+## [12.93.0] - 2026-12-22
+
+### Adicionado
+- **Avisos automáticos por situação do pedido (PDV):** em Configurações do caixa › Avisos de cada situação do pedido, o administrador escolhe em quais situações (Aberta, Em andamento, Aguardando peças, Pronta, Entregue) o cliente recebe a mensagem no WhatsApp sozinho, com texto próprio e os campos `{nome}`, `{numero}`, `{equipamento}`, `{valor}` e `{situacao}`. Cada mudança de situação gera o evento `order.status_changed` para webhooks e n8n. Doc: `docs/pdv/situacoes-do-pedido.md`.
+- **Faturamento do orçamento em partes:** ao finalizar a venda de um orçamento com menos itens ou quantidades, ele fica "Faturado em parte" com só o que falta (o desconto geral já usado sai do restante) e pode virar outras vendas; quando tudo é vendido, vira venda. A lista mostra as vendas já geradas.
 
 ## [12.92.0] - 2026-12-22
 
