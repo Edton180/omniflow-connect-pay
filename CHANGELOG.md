@@ -10,6 +10,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
 - **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
 
+## [12.70.0] - 2026-12-22
+
+### Corrigido
+- **Telas que existiam mas não apareciam no menu:**
+  - Super admin: novo grupo **Minha empresa** com **Configurações da empresa** (atendimento, perfis de acesso, feriados, motivos de encerramento, Sua marca, fiscal) e **Central de ajuda**, e o item **Configurações do sistema** (e-mail SMTP, boas-vindas, verificação em duas etapas obrigatória) no grupo Sistema.
+  - Administrador da empresa: **Privacidade** (LGPD) em Administração e **WebChat** em Integrações.
+  - No painel do super admin, o atalho "Secrets de Pagamento" passou a se chamar **Configurações do sistema**, que é a tela que ele abre.
+- **Busca da barra de cima (Ctrl+K):** acha todas as telas do menu da pessoa pelo nome, e não só cinco. Itens repetidos saíram, e "Relatórios de Agentes" só aparece para quem abre essa tela.
+
 ## [12.69.0] - 2026-12-22
 
 ### Adicionado
