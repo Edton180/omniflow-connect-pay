@@ -209,7 +209,7 @@ module.exports = [
             { legenda: 'Fecha o QR fixo.',
                 acao: (h) => h.tecla('Escape', 900) },
             { legenda: 'Teclas de atalho: escolha a tecla F de cada ação. Vale para todos os caixas da empresa; Voltar ao padrão desfaz.', foto: true,
-                acao: (h) => h.mostrar(dialogo(h).locator(':text("Teclas de atalho")')) },
+                acao: (h) => h.mostrar(dialogo(h).locator(':text-is("Teclas de atalho")')) },
             { legenda: 'A etiqueta da balança é lida pelo leitor: informe quantos números tem o código do produto e se ela traz preço ou peso.',
                 acao: (h) => h.mostrar(dialogo(h).locator(':text("Etiqueta da balança")')) },
             { legenda: 'Salve.',

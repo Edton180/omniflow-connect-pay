@@ -1,41 +1,57 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.823
+00:00:00.000 --> 00:00:07.855
 Relatório mostra as vendas do período, a comissão de cada vendedor e a curva ABC dos produtos.
 
 2
-00:00:07.823 --> 00:00:12.915
+00:00:07.855 --> 00:00:13.062
 Escolha as datas e clique em Gerar.
 
 3
-00:00:12.915 --> 00:00:15.841
+00:00:13.062 --> 00:00:15.993
 Fecha o relatório.
 
 4
-00:00:15.841 --> 00:00:24.922
-Cashback e balança: parte da compra volta ao cliente como crédito, taxa de serviço das mesas e etiqueta da balança.
+00:00:15.993 --> 00:00:25.430
+Configurações do caixa reúne cashback, taxa de serviço das mesas, Pix do caixa, teclas de atalho e etiqueta da balança.
 
 5
-00:00:24.922 --> 00:00:32.745
-Defina o % de cashback e a compra mínima. O cliente pode ser avisado pelo WhatsApp quanto ganhou.
+00:00:25.430 --> 00:00:33.259
+Cashback: defina o % e a compra mínima. O cliente pode ser avisado pelo WhatsApp quanto ganhou.
 
 6
-00:00:32.745 --> 00:00:40.921
-A etiqueta da balança é lida pelo leitor: informe quantos números tem o código do produto e se ela traz preço ou peso.
+00:00:33.259 --> 00:00:40.568
+Pix do caixa: chave, nome do recebedor e cidade. Com isso, o PIX (Manual) mostra o QR Code com o valor.
 
 7
-00:00:40.921 --> 00:00:45.257
-Salve.
+00:00:40.568 --> 00:00:47.770
+QR Code fixo para imprimir no balcão: sem valor, o cliente digita quanto pagar.
 
 8
-00:00:45.257 --> 00:00:50.739
-A engrenagem abre as Permissões do PDV de cada operador.
+00:00:47.770 --> 00:00:50.905
+Fecha o QR fixo.
 
 9
-00:00:50.739 --> 00:00:59.440
-Marque o que cada pessoa pode fazer: vender, cancelar, dar desconto (e o máximo), ver relatórios, mudar preço e a comissão.
+00:00:50.905 --> 00:00:58.928
+Teclas de atalho: escolha a tecla F de cada ação. Vale para todos os caixas da empresa; Voltar ao padrão desfaz.
 
 10
-00:00:59.440 --> 00:01:04.425
+00:00:58.928 --> 00:01:07.140
+A etiqueta da balança é lida pelo leitor: informe quantos números tem o código do produto e se ela traz preço ou peso.
+
+11
+00:01:07.140 --> 00:01:11.480
+Salve.
+
+12
+00:01:11.480 --> 00:01:16.951
+A engrenagem abre as Permissões do PDV de cada operador.
+
+13
+00:01:16.951 --> 00:01:25.626
+Marque o que cada pessoa pode fazer: vender, cancelar, dar desconto (e o máximo), ver relatórios, mudar preço e a comissão.
+
+14
+00:01:25.626 --> 00:01:30.613
 Salvar Permissões grava. Acima do desconto máximo, só o gerente libera.
