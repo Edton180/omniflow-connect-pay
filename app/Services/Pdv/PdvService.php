@@ -9,9 +9,10 @@ declare(strict_types=1);
 namespace App\Services\Pdv;
 
 use App\Data\Schema;
-use App\Data\Viewer;
 use App\Data\Store;
+use App\Data\Viewer;
 use App\Services\Events\EventBus;
+use App\Services\Finance\LedgerService;
 use App\Services\Outbound\OutboundService;
 use App\Services\Tef\TefException;
 use App\Services\Tef\TefManager;
@@ -125,8 +126,10 @@ class PdvService
             'difference' => round($counted - $s['expected_cash'], 2), 'notes' => $notes ?: null,
             'counted_by_method' => $countedByMethod ? json_encode($countedByMethod) : null,
         ]);
+        $summary = $this->summary($registerId);
+        app(LedgerService::class)->postRegisterClose($registerId, $summary);
 
-        return $this->summary($registerId);
+        return $summary;
     }
 
     /** Reabre um caixa fechado para corrigir lançamentos (só administrador e se a loja não tiver outro caixa aberto). */
@@ -146,6 +149,7 @@ class PdvService
             'status' => 'open', 'closed_by' => null, 'closed_at' => null, 'closing_balance' => null,
             'expected_balance' => null, 'difference' => null, 'counted_by_method' => null,
         ]);
+        app(LedgerService::class)->removeSource('pdv_close', $reg->id);
 
         return $this->summary($registerId);
     }

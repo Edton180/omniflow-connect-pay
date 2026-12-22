@@ -8,18 +8,20 @@ namespace App\Functions;
 
 use App\Data\Viewer;
 use App\Services\Finance\FinanceService;
+use App\Services\Finance\LedgerService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /**
  * finance {action}: categories, category_save, category_delete, receivable_category,
  * payables, payable_save, payable_pay, payable_cancel, payable_reopen,
- * recurring, recurring_save, recurring_delete, settings, settings_save, alert_preview.
+ * recurring, recurring_save, recurring_delete, settings, settings_save, alert_preview,
+ * accounts, account_save, account_delete, statement, transaction_save, transfer, transaction_delete (caixa e bancos).
  * Só o administrador da empresa usa o Financeiro.
  */
 class Finance extends ServerFunction
 {
-    public function __construct(private readonly FinanceService $finance) {}
+    public function __construct(private readonly FinanceService $finance, private readonly LedgerService $ledger) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -49,6 +51,13 @@ class Finance extends ServerFunction
                 'settings' => ['settings' => $this->finance->settings($tenantId)],
                 'settings_save' => ['settings' => $this->finance->saveSettings($tenantId, $in)],
                 'alert_preview' => ['text' => $this->finance->alertText($tenantId)],
+                'accounts' => ['accounts' => $this->ledger->accounts($tenantId)],
+                'account_save' => ['account' => $this->ledger->saveAccount($tenantId, $in)],
+                'account_delete' => ['result' => $this->ledger->deleteAccount($tenantId, $id)],
+                'statement' => $this->ledger->statement($tenantId, $id, $in['from'] ?? null, $in['to'] ?? null),
+                'transaction_save' => ['transaction' => $this->ledger->addManual($tenantId, $viewer->id, $in)],
+                'transfer' => ['success' => $this->ledger->transfer($tenantId, $viewer->id, $in)],
+                'transaction_delete' => ['success' => $this->ledger->deleteTransaction($tenantId, $id)],
                 default => $this->fail('Ação desconhecida.'),
             };
         } catch (InvalidArgumentException $e) {
