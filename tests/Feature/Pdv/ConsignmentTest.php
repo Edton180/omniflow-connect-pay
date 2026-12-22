@@ -111,4 +111,36 @@ class ConsignmentTest extends TestCase
         $this->expectExceptionMessage('só produtos do cadastro');
         $svc->create($this->seller, $this->tenant, ['contact_id' => $this->contact, 'items' => [['description' => 'Avulso', 'quantity' => 1]]]);
     }
+
+    public function test_acerto_pede_mesmo_cliente_e_loja(): void
+    {
+        $c = $this->send();
+        $other = Schema::newId();
+        DB::table('contacts')->insert(['id' => $other, 'tenant_id' => $this->tenant, 'name' => 'Outra', 'created_at' => now(), 'updated_at' => now()]);
+        $sale = fn (array $extra) => app(PdvService::class)->saveSale($this->seller, $extra + ['tenant_id' => $this->tenant, 'consignment_id' => $c['id'],
+            'items' => [['product_id' => $this->shirt, 'quantity' => 1, 'unit_price' => 10]], 'discount' => 0, 'payments' => [['method' => 'pix_manual', 'amount' => 10]]]);
+        foreach ([['contact_id' => $other, 'store_id' => $this->store, 'msg' => 'Revendedora Bia'], ['contact_id' => $this->contact, 'store_id' => null, 'msg' => 'mesma loja']] as $try) {
+            try {
+                $sale(['contact_id' => $try['contact_id'], 'store_id' => $try['store_id']]);
+                $this->fail('acerto com cliente ou loja diferente');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString($try['msg'], $e->getMessage());
+            }
+        }
+        $this->assertSame('open', DB::table('pdv_consignments')->where('id', $c['id'])->value('status'));
+    }
+
+    public function test_volta_repoe_os_lotes(): void
+    {
+        [$old, $new] = [Schema::newId(), Schema::newId()];
+        DB::table('product_batches')->insert([
+            ['id' => $old, 'tenant_id' => $this->tenant, 'product_id' => $this->dress, 'batch' => 'A', 'expiry_date' => now()->addMonth()->toDateString(), 'quantity' => 1],
+            ['id' => $new, 'tenant_id' => $this->tenant, 'product_id' => $this->dress, 'batch' => 'B', 'expiry_date' => now()->addYear()->toDateString(), 'quantity' => 4],
+        ]);
+        $c = $this->send(); // 2 vestidos: 1 do lote A (vence antes) e 1 do B
+        $lots = fn () => DB::table('product_batches')->whereIn('id', [$old, $new])->orderBy('batch')->pluck('quantity')->map(fn ($q) => (float) $q)->all();
+        $this->assertSame([0.0, 3.0], $lots());
+        app(ConsignmentService::class)->close($this->seller, $this->tenant, $c['id']);
+        $this->assertSame([1.0, 4.0], $lots());
+    }
 }

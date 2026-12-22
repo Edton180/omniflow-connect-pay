@@ -734,7 +734,7 @@ export default function ServiceOrders() {
   const saveConsignment = async (dueDate: string, notes: string) => {
     try {
       const r = await pdv<{ consignment: { number: number } }>({ action: "consignment_save", tenant_id: tenantId, store_id: selectedStoreId || null, contact_id: selectedContactId,
-        due_date: dueDate || null, notes, items: items.filter((i) => i.product_id).map((i) => ({ product_id: i.product_id, description: i.description, quantity: i.quantity, unit_price: i.unit_price })) });
+        due_date: dueDate || null, notes, items: items.map((i) => ({ product_id: i.product_id, description: i.description, quantity: i.quantity, unit_price: i.unit_price })) });
       toast({ title: `Consignado nº ${r.consignment.number} registrado`, description: "Os produtos saíram do estoque. Imprima o romaneio em Consignados." });
       setSaveConsignmentOpen(false); resetForm("sale"); setDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["pdv_consignments"] });
@@ -747,6 +747,7 @@ export default function ServiceOrders() {
     setFormData((f: any) => ({ ...f, title: `Acerto do consignado nº ${c.number}` }));
     setItems(c.items.map((i) => ({ product_id: i.product_id, description: i.description, quantity: Number(i.quantity), unit_price: Number(i.unit_price), discount: 0 })));
     setSelectedContactId(c.contact_id);
+    if (c.store_id) setSelectedStoreId(c.store_id); // o acerto baixa o estoque da loja de onde o consignado saiu
     consignmentRef.current = c.id;
     if (!currentCashRegister) setPresaleMode(true);
     toast({ title: "Tire da venda o que voltou", description: "Diminua ou remova os produtos devolvidos e finalize: só o vendido é cobrado." });

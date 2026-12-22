@@ -20,7 +20,7 @@ import { Loader2, PackageOpen, Printer, ShoppingCart, Undo2 } from "lucide-react
 
 export interface ConsignmentItem { product_id: string; description: string; quantity: number; unit_price: number; sold: number }
 export interface Consignment {
-  id: string; number: number; status: "open" | "settled" | "returned"; late: boolean; contact_id: string; contact_name: string | null;
+  id: string; number: number; status: "open" | "settled" | "returned"; late: boolean; store_id: string | null; contact_id: string; contact_name: string | null;
   items: ConsignmentItem[]; total: number; sold_total: number; due_date: string | null; notes: string | null; order_id: string | null;
   settled_at: string | null; created_at: string; company?: string | null;
 }

@@ -68,7 +68,7 @@ class ConsignmentService
                 'notes' => mb_substr(trim((string) ($in['notes'] ?? '')), 0, 2000) ?: null, 'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
             ]);
             foreach ($items as $i) {
-                $this->move($tenantId, $i['product_id'], -$i['quantity'], 'exit', $viewer, $storeId, "Consignado nº {$number} · {$contact->name}");
+                $this->move($tenantId, $id, $i['product_id'], -$i['quantity'], 'exit', $viewer, $storeId, "Consignado nº {$number} · {$contact->name}");
             }
 
             return $id;
@@ -111,11 +111,18 @@ class ConsignmentService
      * Acerto pelo caixa (dentro da transação da venda): tudo volta ao estoque e a venda, gravada em seguida,
      * baixa só o que o cliente vendeu. Guarda quanto de cada item foi vendido. Só um caixa acerta.
      */
-    public function claim(string $tenantId, string $id, array $saleItems, Viewer $viewer): bool
+    public function claim(string $tenantId, string $id, array $saleItems, Viewer $viewer, ?string $contactId, ?string $storeId): bool
     {
         $c = DB::table('pdv_consignments')->where('id', $id)->where('tenant_id', $tenantId)->where('status', 'open')->lockForUpdate()->first();
         if (! $c) {
             return false;
+        }
+        // A venda do acerto é do mesmo cliente e da mesma loja do consignado (dívida e estoque no lugar certo)
+        if ($contactId !== $c->contact_id) {
+            throw new InvalidArgumentException('O acerto do consignado precisa ser no nome de '.$c->contact_name.'.');
+        }
+        if (($storeId ?: null) !== $c->store_id) {
+            throw new InvalidArgumentException('Faça o acerto na mesma loja de onde o consignado saiu.');
         }
         $items = json_decode((string) $c->items, true) ?: [];
         $lines = array_map(fn ($i, $n) => $i + ['line' => $n], $items, array_keys($items));
@@ -146,15 +153,18 @@ class ConsignmentService
     private function giveBack(object $c, Viewer $viewer): void
     {
         foreach (json_decode((string) $c->items, true) ?: [] as $i) {
-            $this->move($c->tenant_id, $i['product_id'], (float) $i['quantity'], 'entry', $viewer, $c->store_id, "Volta do consignado nº {$c->number}");
+            $this->move($c->tenant_id, $c->id, $i['product_id'], (float) $i['quantity'], 'return', $viewer, $c->store_id, "Volta do consignado nº {$c->number}");
         }
     }
 
-    /** Estoque da loja só quando o produto já é controlado nela, como nas vendas (a venda do acerto segue a mesma regra). */
-    private function move(string $tenantId, string $productId, float $delta, string $type, Viewer $viewer, ?string $storeId, string $reason): void
+    /**
+     * Estoque da loja só quando o produto já é controlado nela, como nas vendas (a venda do acerto segue a mesma regra).
+     * Os movimentos levam o id do consignado: a volta ("return") repõe os mesmos lotes de onde a saída tirou.
+     */
+    private function move(string $tenantId, string $consignmentId, string $productId, float $delta, string $type, Viewer $viewer, ?string $storeId, string $reason): void
     {
         $tracked = $storeId && DB::table('store_inventory')->where('store_id', $storeId)->where('product_id', $productId)->exists();
-        $this->pdv->moveStock($tenantId, $productId, $delta, $type, $viewer, null, $tracked ? $storeId : null, $reason);
+        $this->pdv->moveStock($tenantId, $productId, $delta, $type, $viewer, $consignmentId, $tracked ? $storeId : null, $reason);
     }
 
     private function find(string $tenantId, string $id): object

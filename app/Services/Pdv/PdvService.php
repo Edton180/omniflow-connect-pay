@@ -373,7 +373,7 @@ class PdvService
                 throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
             }
             // Acerto do consignado: tudo volta ao estoque e esta venda baixa só o vendido
-            if (! empty($d['consignment_id']) && ! $existing && ! app(ConsignmentService::class)->claim($tenantId, (string) $d['consignment_id'], $items, $viewer)) {
+            if (! empty($d['consignment_id']) && ! $existing && ! app(ConsignmentService::class)->claim($tenantId, (string) $d['consignment_id'], $items, $viewer, $d['contact_id'] ?? null, $d['store_id'] ?? null)) {
                 throw new InvalidArgumentException('Este consignado já foi acertado ou encerrado.');
             }
             $now = $this->now();
