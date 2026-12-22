@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { EmployeeHistory } from "@/components/sst/EmployeeHistory";
 import { EMPLOYEE_STATUS, formatDoc, onlyDigits, validCpf, type SstEmployee, type StructureItem } from "@/lib/sst";
 
 const NONE = "__none";
@@ -124,6 +125,7 @@ export function EmployeeDialog({ open, onOpenChange, employee, companies, defaul
           <div className="space-y-1"><Label>WhatsApp / telefone</Label><Input value={f.phone || ""} onChange={(e) => set("phone", e.target.value)} /></div>
           <div className="space-y-1"><Label>E-mail</Label><Input type="email" value={f.email || ""} onChange={(e) => set("email", e.target.value)} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Observações</Label><Textarea rows={2} value={f.notes || ""} onChange={(e) => set("notes", e.target.value)} /></div>
+          {employee && <EmployeeHistory employeeId={employee.id} />}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>

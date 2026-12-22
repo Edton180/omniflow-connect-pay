@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { CompanyDialog } from "@/components/sst/CompanyDialog";
 import { StructureList } from "@/components/sst/StructureList";
 import { EmployeeTable } from "@/components/sst/EmployeeTable";
+import { DimensioningCard } from "@/components/sst/DimensioningCard";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { ArrowLeft, Building2, Loader2, Pencil } from "lucide-react";
@@ -25,16 +26,19 @@ export default function SstCompanyDetail() {
   const [company, setCompany] = useState<SstCompany | null>(null);
   const [pros, setPros] = useState<Record<string, string>>({});
   const [units, setUnits] = useState<StructureItem[]>([]);
+  const [related, setRelated] = useState<{ id: string; name: string; contractor_company_id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [{ data }, { data: p }] = await Promise.all([
+    const [{ data }, { data: p }, { data: r }] = await Promise.all([
       db.from("sst_companies").select("*").eq("id", id).maybeSingle(),
       db.from("sst_professionals").select("id, name"),
+      db.from("sst_companies").select("id, name, contractor_company_id"),
     ]);
     setCompany(data as SstCompany | null);
+    setRelated((r as any[]) || []);
     setPros(Object.fromEntries(((p as any[]) || []).map((x) => [x.id, x.name])));
     setLoading(false);
   }, [id]);
@@ -53,6 +57,9 @@ export default function SstCompanyDetail() {
     [DOC_TYPES[company.doc_type]?.split(" ")[0] || "Documento", formatDoc(company.document, company.doc_type)],
     ["CNAE", formatCnae(company.cnae)],
     ["Grau de risco", company.risk_grade ? `Grau ${company.risk_grade}` : null],
+    ["Grupo econômico", company.group_name],
+    ["Terceirizada, presta serviço para", company.contractor_company_id ? related.find((c) => c.id === company.contractor_company_id)?.name ?? null : null],
+    ["Terceirizadas que atendem esta empresa", related.filter((c) => c.contractor_company_id === company.id).map((c) => c.name).join(", ") || null],
     ["Endereço", [company.address, company.number, company.complement, company.district].filter(Boolean).join(", ") || null],
     ["Cidade", company.city ? `${company.city}${company.state ? "/" + company.state : ""}` : null],
     ["Responsável", company.contact_name],
@@ -76,6 +83,7 @@ export default function SstCompanyDetail() {
             <TabsTrigger value="cargos">Cargos</TabsTrigger>
             <TabsTrigger value="ghe">GHE</TabsTrigger>
             <TabsTrigger value="unidades">Unidades</TabsTrigger>
+            <TabsTrigger value="dimensionamento">SESMT e CIPA</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">
             <Card>
@@ -92,6 +100,7 @@ export default function SstCompanyDetail() {
           <TabsContent value="setores"><StructureList table="sst_sectors" companyId={company.id} tenantId={effectiveTenantId} units={units} /></TabsContent>
           <TabsContent value="cargos"><StructureList table="sst_roles" companyId={company.id} tenantId={effectiveTenantId} /></TabsContent>
           <TabsContent value="ghe"><StructureList table="sst_ghes" companyId={company.id} tenantId={effectiveTenantId} /></TabsContent>
+          <TabsContent value="dimensionamento"><DimensioningCard companyId={company.id} grade={company.risk_grade} units={units} /></TabsContent>
           <TabsContent value="unidades"><StructureList table="sst_units" companyId={company.id} tenantId={effectiveTenantId} onChanged={loadUnits} /></TabsContent>
         </Tabs>
       </div>
