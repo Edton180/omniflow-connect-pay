@@ -6,10 +6,11 @@
 
 namespace App\Services\AI;
 
-use App\Data\Schema;
 use App\Data\Store;
 use App\Data\Viewer;
+use App\Services\Crm\CrmRules;
 use App\Support\Audit;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -266,7 +267,7 @@ class SetupAssistant
                 $due = null;
                 if ($s('due_at') !== '') {
                     try {
-                        $due = \Carbon\Carbon::parse($s('due_at'), config('app.business_timezone', 'America/Sao_Paulo'))->utc()->format('Y-m-d H:i:s');
+                        $due = Carbon::parse($s('due_at'), config('app.business_timezone', 'America/Sao_Paulo'))->utc()->format('Y-m-d H:i:s');
                     } catch (Throwable) {
                         $due = null;
                     }
@@ -300,12 +301,12 @@ class SetupAssistant
                 if ($exists('crm_columns', 'name', $p['name'])) {
                     return $skip('Essa etapa já existe no CRM.');
                 }
-                $position = (int) DB::table('crm_columns')->where('tenant_id', $tenantId)->max('position') + 1;
+                $position = (int) DB::table('crm_columns')->where('pipeline_id', CrmRules::defaultPipeline($tenantId))->max('position') + 1;
                 $db->insert('crm_columns', array_filter(['tenant_id' => $tenantId, 'name' => $p['name'], 'color' => $p['color'], 'position' => $position], fn ($v) => $v !== null));
 
                 return $done;
             case 'create_crm_lead':
-                $columns = DB::table('crm_columns')->where('tenant_id', $tenantId)->orderBy('position')->get(['id', 'name']);
+                $columns = DB::table('crm_columns')->where('pipeline_id', CrmRules::defaultPipeline($tenantId))->orderBy('position')->get(['id', 'name']);
                 if ($columns->isEmpty()) {
                     throw new InvalidArgumentException('O CRM ainda não tem etapas: crie as etapas antes dos negócios.');
                 }
@@ -413,13 +414,13 @@ class SetupAssistant
     {
         $catalog = collect(self::ACTIONS + self::LOOKUPS)->map(fn ($d, $type) => "- {$type}: {$d[0]}. params: {$d[1]}")->implode("\n");
 
-        return "Você é o assistente de configuração do OmniFlow, um sistema de atendimento por WhatsApp e outros canais com CRM, chatbot, agentes de IA, produtos e tarefas. "
+        return 'Você é o assistente de configuração do OmniFlow, um sistema de atendimento por WhatsApp e outros canais com CRM, chatbot, agentes de IA, produtos e tarefas. '
             ."Você conversa com o ADMINISTRADOR de uma empresa (não com clientes dela) e monta a configuração que ele pedir, em português do Brasil.\n\n"
             ."Regras:\n"
             ."- Proponha só ações da lista abaixo. Para algo fora da lista, explique em reply onde o administrador faz isso no sistema.\n"
             ."- Nada é aplicado agora: o administrador confere o plano e clica em Aplicar. Não diga que já criou.\n"
             ."- Não repita o que já existe (veja a configuração atual). Não invente preços, telefones, e-mails nem dados da empresa: use só o que o administrador informou; quando faltar algo importante, pergunte em reply e não proponha a ação.\n"
-            ."- Textos para clientes devem ser curtos, educados e no tom da empresa. Use no máximo ".self::MAX_ACTIONS." ações por resposta.\n"
+            .'- Textos para clientes devem ser curtos, educados e no tom da empresa. Use no máximo '.self::MAX_ACTIONS." ações por resposta.\n"
             ."- Para dúvidas sobre o sistema, responda em reply sem ações.\n\n"
             ."Ações disponíveis:\n{$catalog}\n\n"
             ."Configuração atual da empresa:\n".$this->snapshot($tenantId)."\n\n"
@@ -436,7 +437,7 @@ class SetupAssistant
             'Empresa: '.($tenant->name ?? ''),
             'Canais: '.(DB::table('channels')->where('tenant_id', $tenantId)->get(['name', 'type', 'status'])->map(fn ($c) => "{$c->name} ({$c->type}, {$c->status})")->implode(', ') ?: '(nenhum: conecte em Canais)'),
             'Filas: '.$names('queues', 'name'),
-            'Etapas do CRM (em ordem): '.(DB::table('crm_columns')->where('tenant_id', $tenantId)->orderBy('position')->pluck('name')->implode(' > ') ?: '(nenhuma)'),
+            'Etapas do CRM (em ordem): '.(DB::table('crm_columns')->where('pipeline_id', DB::table('crm_pipelines')->where('tenant_id', $tenantId)->whereNull('deleted_at')->orderBy('position')->value('id'))->orderBy('position')->pluck('name')->implode(' > ') ?: '(nenhuma)'),
             'Agentes de IA: '.$names('ai_agents', 'name'),
             'Respostas rápidas: '.$names('quick_replies', 'shortcut'),
             'Intenções do chatbot: '.$names('chatbot_intents', 'name'),

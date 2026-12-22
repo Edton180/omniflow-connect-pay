@@ -1779,6 +1779,7 @@ return [
         'columns' => [
             'id' => 'uuid',
             'tenant_id' => 'uuid',
+            'pipeline_id' => 'uuid',
             'name' => 'string',
             'color' => 'string',
             'position' => 'int',
@@ -1793,6 +1794,7 @@ return [
                 'table' => 'tenants',
                 'ref' => 'id',
             ],
+            ['name' => 'crm_columns_pipeline_id_foreign', 'column' => 'pipeline_id', 'table' => 'crm_pipelines', 'ref' => 'id'],
         ],
     ],
     'crm_leads' => [
@@ -1809,11 +1811,17 @@ return [
             'position' => 'int',
             'notes' => 'string',
             'value' => 'float',
+            'status' => 'string',
+            'closed_at' => 'datetime',
+            'lost_reason_id' => 'uuid',
+            'lost_note' => 'string',
+            'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],
         'uuid_pk' => true,
         'fks' => [
+            ['name' => 'crm_leads_lost_reason_id_foreign', 'column' => 'lost_reason_id', 'table' => 'crm_loss_reasons', 'ref' => 'id'],
             [
                 'name' => 'crm_leads_tenant_id_fkey',
                 'column' => 'tenant_id',
@@ -3265,6 +3273,39 @@ return [
             ['name' => 'sequence_enrollments_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
             ['name' => 'sequence_enrollments_sequence_id_foreign', 'column' => 'sequence_id', 'table' => 'sequences', 'ref' => 'id'],
             ['name' => 'sequence_enrollments_contact_id_foreign', 'column' => 'contact_id', 'table' => 'contacts', 'ref' => 'id'],
+        ],
+    ],
+    'crm_pipelines' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'kind' => 'string',
+            'position' => 'int',
+            'auto_lose_days' => 'int',
+            'deleted_at' => 'datetime',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'crm_pipelines_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+        ],
+    ],
+    'crm_loss_reasons' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'position' => 'int',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'crm_loss_reasons_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
         ],
     ],
 ];
