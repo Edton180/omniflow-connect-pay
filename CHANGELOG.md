@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.70.0] - 2026-12-22
+## [12.71.0] - 2026-12-22
 
 ### Adicionado
 - **Módulo Segurança do Trabalho (opcional, etapa 1: cadastros):** nova seção do menu, liberada por plano ou por empresa. Painel com números e pendências de cadastro; empresas atendidas (CNPJ, CPF, CAEPF ou CNO conferidos, CNAE, grau de risco, endereço pelo CEP, médico coordenador do PCMSO e responsável pelos registros ambientais); ficha da empresa com unidades, setores, cargos (CBO e descrição das atividades) e GHE; funcionários com matrícula, admissão, situação e importação de planilha (.xlsx ou .csv, com prévia dos erros); profissionais responsáveis com conselho e registro. Regras no servidor: documentos validados, vínculos só dentro da mesma empresa e da mesma conta, e cadastro em uso não pode ser excluído. Doc: `docs/sst/modulo.md`.
@@ -11,6 +11,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - **Planos › Módulos Habilitados:** desmarcar um módulo num plano sem configuração salva desligava também os outros; agora o plano grava todos os módulos explicitamente.
+
+## [12.70.0] - 2026-12-22
+
+### Corrigido
+- **Telas que existiam mas não apareciam no menu:**
+  - Super admin: novo grupo **Minha empresa** com **Configurações da empresa** (atendimento, perfis de acesso, feriados, motivos de encerramento, Sua marca, fiscal) e **Central de ajuda**, e o item **Configurações do sistema** (e-mail SMTP, boas-vindas, verificação em duas etapas obrigatória) no grupo Sistema.
+  - Administrador da empresa: **Privacidade** (LGPD) em Administração e **WebChat** em Integrações.
+  - No painel do super admin, o atalho "Secrets de Pagamento" passou a se chamar **Configurações do sistema**, que é a tela que ele abre.
+- **Busca da barra de cima (Ctrl+K):** acha todas as telas do menu da pessoa pelo nome, e não só cinco. Itens repetidos saíram, e "Relatórios de Agentes" só aparece para quem abre essa tela.
 
 ## [12.69.0] - 2026-12-22
 

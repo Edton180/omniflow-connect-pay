@@ -4,7 +4,7 @@ Módulo opcional para clínicas, consultorias e empresas que cuidam da saúde e 
 trabalhadores de seus clientes. É vendido à parte: fica desligado até o super admin marcar
 **Segurança do Trabalho** em **Módulos Habilitados** do plano ou liberar para uma empresa.
 
-## Etapa 1 (12.70.0): cadastros
+## Etapa 1 (12.71.0): cadastros
 
 | Tela | Endereço | O que faz |
 |---|---|---|
