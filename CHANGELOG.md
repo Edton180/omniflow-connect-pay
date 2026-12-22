@@ -5,12 +5,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.71.0] - 2026-12-22
 
 ### Adicionado
+<<<<<<< HEAD
 - **Pix do caixa (PDV):** em Configurações do caixa, a empresa informa a chave Pix, o nome e a cidade. No pagamento "Pix (manual)" aparece "Mostrar QR Code do Pix" com o valor da venda (copia e cola e imprimir), e há um QR Code fixo, sem valor, para imprimir e deixar no balcão. O código segue o padrão do Banco Central.
 - **Câmera como leitor de código de barras:** botão de câmera na busca de produtos do PDV e na contagem de estoque (cada leitura soma 1). Funciona no Chrome e no Edge, inclusive no celular Android.
 - **Teclas de atalho da empresa:** em Configurações do caixa, cada ação do PDV (ajuda, finalizar, cliente, desconto, produto, espera, pagamento etc.) pode usar qualquer tecla de F1 a F12; a ajuda (F1 por padrão) mostra as teclas escolhidas.
 
 ### Alterado
 - **PDV:** o botão "Cashback e balança" virou "Configurações do caixa". Doc: `docs/pdv/caixa-rapido.md`.
+=======
+- **Revenda no super admin** (menu Gestão › Revenda, `/admin/revenda`): lista das empresas parceiras com clientes (usados / limite), taxa da plataforma, modo de recebimento, saldo da carteira e situação. Botões para tornar uma empresa parceira (com limite e taxa), editar, desligar a revenda e **Abrir painel**, que mostra ao super admin os clientes, planos, faturas e a carteira do parceiro, com o ajuste manual de saldo (antes essa opção existia, mas nenhuma tela levava até ela).
+
+### Corrigido
+- **Faturas aberta por um atendente:** o quadro do Pix Automático só aparece para o administrador, e a tela não pede mais ao servidor um dado que o atendente não pode ver (erro 403 escondido).
+>>>>>>> origin/main
 
 ## [12.70.0] - 2026-12-22
 
