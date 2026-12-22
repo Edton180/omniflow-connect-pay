@@ -127,4 +127,24 @@ class PipelinesTest extends TestCase
         $method->invoke(null, ['id' => $ticket, 'tenant_id' => $t, 'contact_id' => $contact]);
         $this->assertSame($v, DB::table('crm_leads')->where('contact_id', $contact)->value('column_id'));
     }
+
+    public function test_campos_personalizados_e_prazo_do_card(): void
+    {
+        $t = $this->tenant('Loja');
+        $u = $this->user($t, 'Vendedor');
+
+        $this->data($u, 'insert', 'crm_fields', ['values' => ['tenant_id' => $t, 'label' => 'Origem', 'type' => 'select', 'options' => []]])->assertStatus(422);
+        $this->data($u, 'insert', 'crm_fields', ['values' => ['tenant_id' => $t, 'label' => 'X', 'type' => 'arquivo']])->assertStatus(422);
+        $field = $this->data($u, 'insert', 'crm_fields', ['values' => ['tenant_id' => $t, 'label' => 'Origem', 'type' => 'select', 'options' => [' Site ', '', 'Indicação']]])->assertOk()->json('data.0');
+        $this->assertSame(['Site', 'Indicação'], $field['options']);
+        // Renomear sem mandar as opções mantém as que já existem
+        $this->data($u, 'update', 'crm_fields', ['values' => ['label' => 'Origem do lead'], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $field['id']]]])->assertOk();
+
+        $col = $this->data($u, 'insert', 'crm_columns', ['values' => ['tenant_id' => $t, 'name' => 'Novo', 'position' => 0]])->json('data.0');
+        $lead = $this->data($u, 'insert', 'crm_leads', ['values' => ['tenant_id' => $t, 'column_id' => $col['id'], 'name' => 'Ana', 'position' => 0,
+            'due_date' => '2026-12-30', 'custom' => [$field['id'] => 'Site']]])->assertOk()->json('data.0');
+        $this->assertSame('Site', $lead['custom'][$field['id']]);
+        $this->assertStringStartsWith('2026-12-30', (string) $lead['due_date']);
+        $this->data($u, 'update', 'crm_leads', ['values' => ['custom' => 'texto'], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertStatus(422);
+    }
 }

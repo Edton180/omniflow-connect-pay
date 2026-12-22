@@ -259,6 +259,29 @@ pode ser restaurado; depois some de vez.
 
 ![Lixeira do CRM](../screenshots/crm/lixeira.png)
 
+**Quadro, Lista e Calendário:** troque o modo de ver nos botões ao lado da busca (o sistema lembra a
+escolha). Na **Lista** você muda a etapa, o valor, o prazo e os campos personalizados direto na linha.
+No **Calendário** cada card aparece no dia do prazo.
+
+![CRM em lista](../screenshots/crm/lista.png)
+
+![Calendário do CRM](../screenshots/crm/calendario.png)
+
+**Prazo e atrasos:** preencha o **Prazo** no card. Quando vence e o card ainda está em aberto, ele fica
+vermelho e o botão **N atrasados** mostra só esses.
+
+![Prazos e atrasos no quadro](../screenshots/crm/prazos.png)
+
+**Campos personalizados:** em **Campos**, crie informações a mais para os cards (texto, número, data,
+lista de opções ou sim/não), só para o painel aberto ou para todos.
+
+![Campos personalizados](../screenshots/crm/campos.png)
+
+**Relatório de vendas:** no botão **Relatório** (painéis de vendas) veja ganhos e perdidos no período,
+taxa de ganho, ticket médio, tempo médio até fechar, os motivos de perda e o que está em aberto por etapa.
+
+![Relatório de vendas](../screenshots/crm/relatorio.png)
+
 ### Funil de vendas
 
 ![Funil de vendas](../screenshots/08-funil-de-vendas.png)

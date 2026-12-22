@@ -95,7 +95,7 @@ class Hooks
                 $row = SstPrograms::beforeSave($row, null, $viewer->id);
             }
         }
-        if ($table === 'crm_leads' || $table === 'crm_columns') {
+        if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
         }
 
@@ -152,7 +152,7 @@ class Hooks
                 $changes = SstPrograms::beforeSave($changes, $old, $viewer->id);
             }
         }
-        if ($table === 'crm_leads' || $table === 'crm_columns') {
+        if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes));
         }
 
