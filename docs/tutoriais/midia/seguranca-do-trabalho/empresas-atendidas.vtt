@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.129
+Segurança do Trabalho é um módulo opcional. Com ele liberado no plano, o menu ganha a seção Segurança do Trabalho.
+
+2
+00:00:08.129 --> 00:00:14.849
+O Painel SST mostra quantas empresas, funcionários ativos, afastados e profissionais você tem.
+
+3
+00:00:14.849 --> 00:00:25.333
+Pendências de cadastro avisa o que falta para os próximos passos, como empresa sem médico coordenador ou cargo sem CBO. Clique para ir direto ao cadastro.
+
+4
+00:00:25.333 --> 00:00:31.919
+Em Empresas atendidas ficam os clientes da sua clínica ou consultoria.
+
+5
+00:00:31.919 --> 00:00:37.531
+Busque por nome, CNPJ ou cidade e filtre ativas e inativas.
+
+6
+00:00:37.531 --> 00:00:43.453
+Para cadastrar, clique em Nova empresa.
+
+7
+00:00:43.454 --> 00:00:57.812
+Preencha a razão social e o documento. O sistema aceita CNPJ, CPF, CAEPF ou CNO e confere se o número é válido.
+
+8
+00:00:57.812 --> 00:01:06.285
+CNAE e grau de risco ajudam a dimensionar o atendimento. Ao digitar o CEP, o endereço é preenchido sozinho.
+
+9
+00:01:06.285 --> 00:01:14.510
+Escolha o médico coordenador do PCMSO e o responsável pelos registros ambientais entre os profissionais cadastrados.
+
+10
+00:01:14.510 --> 00:01:20.431
+Clique em Salvar. A ficha da empresa nova abre em seguida.
+
+11
+00:01:20.431 --> 00:01:28.999
+Volte para a lista e clique numa empresa para abrir a ficha completa.
+
+12
+00:01:28.999 --> 00:01:35.635
+A ficha tem os dados da empresa e abas para funcionários, setores, cargos, GHE e unidades.
+
+13
+00:01:35.635 --> 00:01:43.735
+Em Setores, cadastre as áreas da empresa. O número ao lado mostra quantos funcionários estão em cada uma.
+
+14
+00:01:43.735 --> 00:01:51.666
+Em Cargos, informe o código CBO e a descrição das atividades, que vão para o PCMSO e para os laudos.
+
+15
+00:01:51.666 --> 00:02:02.250
+GHE agrupa quem tem a mesma exposição a riscos. Unidades são as filiais ou obras, cada uma com o próprio CNPJ ou CNO.
+
+16
+00:02:02.250 --> 00:02:09.732
+Um cadastro em uso não pode ser excluído, para não perder o histórico. Nesse caso, edite e desmarque Ativo.
