@@ -2,15 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.71.0] - 2026-12-22
+## [12.72.0] - 2026-12-22
 
 ### Adicionado
 - **Módulo Segurança do Trabalho (opcional, etapa 1: cadastros):** nova seção do menu, liberada por plano ou por empresa. Painel com números e pendências de cadastro; empresas atendidas (CNPJ, CPF, CAEPF ou CNO conferidos, CNAE, grau de risco, endereço pelo CEP, médico coordenador do PCMSO e responsável pelos registros ambientais); ficha da empresa com unidades, setores, cargos (CBO e descrição das atividades) e GHE; funcionários com matrícula, admissão, situação e importação de planilha (.xlsx ou .csv, com prévia dos erros); profissionais responsáveis com conselho e registro. Regras no servidor: documentos validados, vínculos só dentro da mesma empresa e da mesma conta, e cadastro em uso não pode ser excluído. Doc: `docs/sst/modulo.md`.
+- **CNPJ alfanumérico** (formato novo da Receita) aceito nos cadastros de Segurança do Trabalho.
 - **Módulos opcionais nos planos:** um módulo marcado como opcional fica desligado em planos que ainda não configuraram módulos, sem mudar o que os outros módulos já liberam.
 - **Tutoriais de Segurança do Trabalho (3):** painel e empresas atendidas, funcionários e profissionais, com vídeo e legenda.
 
 ### Corrigido
 - **Planos › Módulos Habilitados:** desmarcar um módulo num plano sem configuração salva desligava também os outros; agora o plano grava todos os módulos explicitamente.
+
+## [12.71.0] - 2026-12-22
+
+### Adicionado
+- **Revenda no super admin** (menu Gestão › Revenda, `/admin/revenda`): lista das empresas parceiras com clientes (usados / limite), taxa da plataforma, modo de recebimento, saldo da carteira e situação. Botões para tornar uma empresa parceira (com limite e taxa), editar, desligar a revenda e **Abrir painel**, que mostra ao super admin os clientes, planos, faturas e a carteira do parceiro, com o ajuste manual de saldo (antes essa opção existia, mas nenhuma tela levava até ela).
+
+### Corrigido
+- **Faturas aberta por um atendente:** o quadro do Pix Automático só aparece para o administrador, e a tela não pede mais ao servidor um dado que o atendente não pode ver (erro 403 escondido).
 
 ## [12.70.0] - 2026-12-22
 

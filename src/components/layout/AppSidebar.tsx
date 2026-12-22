@@ -108,6 +108,7 @@ const superAdminSections = [
     label: "Gestão",
     items: [
       { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: ["super_admin"] },
+      { titleKey: "navigation.resellers", href: "/admin/revenda", icon: Store, roles: ["super_admin"] },
       { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: ["super_admin"] },
       { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: ["super_admin"] },
       { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: ["super_admin"] },
