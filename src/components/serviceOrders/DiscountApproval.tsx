@@ -31,12 +31,14 @@ const brl = (v: number) => `R$ ${Number(v).toFixed(2).replace(".", ",")}`;
 interface RequestProps {
   open: boolean; onOpenChange: (o: boolean) => void; tenantId: string | null;
   items: { product_id?: string | null; quantity: number; unit_price: number; discount?: number }[]; discount: number;
+  /** Cliente da venda: a tabela de preço dele vale na conta do desconto. */
+  contactId?: string | null;
   /** Chamado quando o gerente aprova: a venda é gravada de novo com a aprovação. */
   onApproved: (approvalId: string) => void;
 }
 
 /** Operador: pede a aprovação e espera a resposta do gerente. */
-export function DiscountRequestDialog({ open, onOpenChange, tenantId, items, discount, onApproved }: RequestProps) {
+export function DiscountRequestDialog({ open, onOpenChange, tenantId, items, discount, contactId, onApproved }: RequestProps) {
   const { toast } = useToast();
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -64,7 +66,7 @@ export function DiscountRequestDialog({ open, onOpenChange, tenantId, items, dis
     setSending(true);
     try {
       const r = await call<{ approval: DiscountApprovalRow }>({
-        action: "discount_request", tenant_id: tenantId, discount, note,
+        action: "discount_request", tenant_id: tenantId, discount, note, contact_id: contactId || null,
         items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, discount: i.discount || 0 })),
       });
       setRequest(r.approval);

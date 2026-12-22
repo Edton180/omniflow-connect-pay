@@ -9,6 +9,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Inventário de riscos** na ficha da empresa (aba Riscos): perigo ou agente por setor, GHE ou cargo, exposição, avaliação qualitativa ou quantitativa (técnica, instrumento, valor medido e limite), código do eSocial, atividade especial, medidas de controle, EPC e EPI. O nível sai clicando na matriz e é calculado pelo servidor.
 - **Plano de ação** (aba Plano de ação): medidas pela hierarquia da NR-1, com responsável, prazo e atrasadas em destaque. A ação pode virar tarefa em Tarefas: concluir uma conclui a outra.
 - Tutoriais "Inventário de riscos e plano de ação" e "Matriz de risco", com vídeo.
+## [12.89.0] - 2026-12-22
+
+### Adicionado
+- **Tabelas de preço (PDV):** em Configurações do caixa › Tabelas de preço, o administrador cria tabelas (ex.: Revenda, Atacado) com ajuste em % sobre o preço do produto, preço próprio por produto e os clientes da tabela (um cliente por tabela). Ao escolher o cliente na venda, os produtos entram pelo preço da tabela e aparece a etiqueta "Tabela: nome"; se a promoção do produto for mais barata, vale a promoção. O servidor aceita o preço da tabela sem a permissão de alterar preço. Doc: `docs/pdv/tabelas-de-preco.md`.
+- **Comissão por produto:** campo "Comissão do vendedor neste produto (%)" no cadastro do produto (aba Financeiro). No Relatório de vendas, a comissão soma a % do produto nos produtos que têm comissão própria e a % do vendedor no resto, considerando desconto e devoluções.
 
 ## [12.88.0] - 2026-12-22
 
