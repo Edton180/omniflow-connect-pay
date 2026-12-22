@@ -54,6 +54,8 @@ export default function TenantSettings() {
     ticket_visibility: 'all',
     require_close_reason: false,
     hide_contact_data: false,
+    send_delay_seconds: 0,
+    send_delay_group: false,
     reopen_grace_minutes: null as number | null,
   });
 
@@ -107,6 +109,8 @@ export default function TenantSettings() {
         ticket_visibility: data.ticket_visibility || 'all',
         require_close_reason: data.require_close_reason ?? false,
         hide_contact_data: data.hide_contact_data ?? false,
+        send_delay_seconds: data.send_delay_seconds ?? 0,
+        send_delay_group: data.send_delay_group ?? false,
         reopen_grace_minutes: data.reopen_grace_minutes ?? null,
       });
     } catch (error: any) {
@@ -136,6 +140,8 @@ export default function TenantSettings() {
           ticket_visibility: formData.ticket_visibility,
           require_close_reason: formData.require_close_reason,
           hide_contact_data: formData.hide_contact_data,
+          send_delay_seconds: formData.send_delay_seconds,
+          send_delay_group: formData.send_delay_group,
           reopen_grace_minutes: formData.reopen_grace_minutes,
         })
         .eq('id', tenant.id);
@@ -367,6 +373,25 @@ export default function TenantSettings() {
                         </div>
                         <Switch id="hide_contact_data" checked={formData.hide_contact_data}
                           onCheckedChange={(checked) => setFormData({ ...formData, hide_contact_data: checked })} />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="send_delay_seconds" className="text-base">Tempo de segurança no envio</Label>
+                        <select id="send_delay_seconds" className="flex h-10 max-w-[12rem] rounded-md border border-input bg-background px-3 text-sm"
+                          value={formData.send_delay_seconds}
+                          onChange={(e) => setFormData({ ...formData, send_delay_seconds: parseInt(e.target.value) })}>
+                          {[0, 5, 10, 15, 20, 30, 60].map((s) => <option key={s} value={s}>{s ? `${s} segundos` : "Desligado"}</option>)}
+                        </select>
+                        <p className="text-sm text-muted-foreground">A mensagem do atendente espera esse tempo antes de sair. Dá para cancelar o envio pela própria conversa enquanto o contador corre.</p>
+                      </div>
+
+                      <div className="flex items-center justify-between space-x-2">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="send_delay_group" className="text-base">Juntar mensagens seguidas</Label>
+                          <p className="text-sm text-muted-foreground">Textos enviados dentro do tempo de segurança saem juntos, numa mensagem só. Arquivos e respostas citadas saem separados.</p>
+                        </div>
+                        <Switch id="send_delay_group" checked={formData.send_delay_group} disabled={!formData.send_delay_seconds}
+                          onCheckedChange={(checked) => setFormData({ ...formData, send_delay_group: checked })} />
                       </div>
 
                       <div className="space-y-2">

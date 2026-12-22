@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.70.0] - 2026-12-22
+## [12.75.0] - 2026-12-22
 
 ### Adicionado
 - **Nota fiscal direto na SEFAZ, sem provedor:** novo provedor "SEFAZ direto" em Configurações › Fiscal. O sistema monta o XML da NFC-e e da NF-e (leiaute 4.00 com a reforma tributária), valida no schema oficial, assina com o certificado A1 da própria empresa e envia aos web services oficiais e gratuitos da SEFAZ do estado. DANFE e DANFCE gerados pelo sistema, com a logo da nota. Consulta, cancelamento, carta de correção (NF-e) e inutilização também direto na SEFAZ.
@@ -12,6 +12,48 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **NF-e para outro estado:** CFOP 5xxx vira 6xxx e o código IBGE da cidade do cliente vem do CEP.
 - **CEP da empresa** no cadastro fiscal.
 - Doc: seção "SEFAZ direto" em `docs/pdv/nota-fiscal.md`.
+## [12.73.0] - 2026-12-22
+
+### Adicionado
+- **Pix do caixa (PDV):** em Configurações do caixa, a empresa informa a chave Pix, o nome e a cidade. No pagamento "Pix (manual)" aparece "Mostrar QR Code do Pix" com o valor da venda (copia e cola e imprimir), e há um QR Code fixo, sem valor, para imprimir e deixar no balcão. O código segue o padrão do Banco Central.
+- **Câmera como leitor de código de barras:** botão de câmera na busca de produtos do PDV e na contagem de estoque (cada leitura soma 1). Funciona no Chrome e no Edge, inclusive no celular Android.
+- **Teclas de atalho da empresa:** em Configurações do caixa, cada ação do PDV (ajuda, finalizar, cliente, desconto, produto, espera, pagamento etc.) pode usar qualquer tecla de F1 a F12; a ajuda (F1 por padrão) mostra as teclas escolhidas.
+
+### Alterado
+- **PDV:** o botão "Cashback e balança" virou "Configurações do caixa". Doc: `docs/pdv/caixa-rapido.md`.
+
+## [12.72.0] - 2026-12-22
+
+### Adicionado
+- **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
+- **Juntar mensagens seguidas:** com o tempo de segurança ligado, textos que o atendente manda em sequência na mesma conversa saem numa mensagem só (cada texto novo reinicia a contagem). Arquivos e respostas citadas continuam saindo separados.
+- **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
+- **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
+
+## [12.71.1] - 2026-12-22
+
+### Documentação
+- **Capturas de todas as telas refeitas** com o menu novo (Minha empresa, Configurações do sistema, Revenda) e a galeria do manual.
+- **Manual:** Revenda no super admin e o grupo Minha empresa explicados.
+- **Proposta comercial:** o slide de revenda fala dos revendedores (clientes, planos, divisão automática e carteira) e mostra a tela Revenda; PDF regerado.
+- **Banco de demonstração:** a Loja do Centro é empresa parceira e a Pet Feliz é cliente dela, para as capturas e os tutoriais mostrarem a revenda.
+
+## [12.71.0] - 2026-12-22
+
+### Adicionado
+- **Revenda no super admin** (menu Gestão › Revenda, `/admin/revenda`): lista das empresas parceiras com clientes (usados / limite), taxa da plataforma, modo de recebimento, saldo da carteira e situação. Botões para tornar uma empresa parceira (com limite e taxa), editar, desligar a revenda e **Abrir painel**, que mostra ao super admin os clientes, planos, faturas e a carteira do parceiro, com o ajuste manual de saldo (antes essa opção existia, mas nenhuma tela levava até ela).
+
+### Corrigido
+- **Faturas aberta por um atendente:** o quadro do Pix Automático só aparece para o administrador, e a tela não pede mais ao servidor um dado que o atendente não pode ver (erro 403 escondido).
+
+## [12.70.0] - 2026-12-22
+
+### Corrigido
+- **Telas que existiam mas não apareciam no menu:**
+  - Super admin: novo grupo **Minha empresa** com **Configurações da empresa** (atendimento, perfis de acesso, feriados, motivos de encerramento, Sua marca, fiscal) e **Central de ajuda**, e o item **Configurações do sistema** (e-mail SMTP, boas-vindas, verificação em duas etapas obrigatória) no grupo Sistema.
+  - Administrador da empresa: **Privacidade** (LGPD) em Administração e **WebChat** em Integrações.
+  - No painel do super admin, o atalho "Secrets de Pagamento" passou a se chamar **Configurações do sistema**, que é a tela que ele abre.
+- **Busca da barra de cima (Ctrl+K):** acha todas as telas do menu da pessoa pelo nome, e não só cinco. Itens repetidos saíram, e "Relatórios de Agentes" só aparece para quem abre essa tela.
 
 ## [12.69.0] - 2026-12-22
 

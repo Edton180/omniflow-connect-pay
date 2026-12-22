@@ -32,7 +32,7 @@ import { Switch } from "@/components/ui/switch";
 import { ChannelActions } from "@/components/tickets/ChannelActions";
 import { ContactChannelMenu } from "@/components/tickets/ContactChannelMenu";
 import { TicketTasks } from "@/components/tasks/TicketTasks";
-import { MessageExtras, MessageMenu, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
+import { AudioPlayer, MessageExtras, MessageMenu, deletedLabel, TemplateSender, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { FlowSender } from "@/components/flows/FlowSender";
 
 export default function TicketDetail() {
@@ -558,9 +558,7 @@ export default function TicketDetail() {
                               />
                             )}
                             {message.media_type === 'audio' && (
-                              <audio controls className="w-full">
-                                <source src={message.media_url} />
-                              </audio>
+                              <AudioPlayer src={message.media_url} />
                             )}
                             {message.media_type === 'video' && (
                               <video controls className="w-full rounded-lg max-h-96">
@@ -590,7 +588,7 @@ export default function TicketDetail() {
                           </div>
                         )}
                         {message.deleted_at
-                          ? <p className="text-sm italic opacity-70">Mensagem apagada</p>
+                          ? <p className="text-sm italic opacity-70">{deletedLabel(message)}</p>
                           : <p className="text-sm whitespace-pre-wrap wrap-break-word">{message.content}</p>}
                         <MessageExtras message={message} all={messages} position="bottom" />
                         <div className="mt-1 text-right">

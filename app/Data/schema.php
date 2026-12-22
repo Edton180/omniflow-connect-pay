@@ -91,6 +91,8 @@ return [
             'require_close_reason' => 'bool',
             'reopen_grace_minutes' => 'int',
             'hide_contact_data' => 'bool',
+            'send_delay_seconds' => 'int',
+            'send_delay_group' => 'bool',
         ],
         'uuid_pk' => true,
         'fks' => [

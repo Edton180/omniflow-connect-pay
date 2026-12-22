@@ -279,8 +279,10 @@ serviço.
 ficam os itens, o desconto da venda e o total. A aba **Cliente** mostra o crédito na loja (devolução e
 cashback), o limite do crediário e as parcelas vencidas. Promoções do produto (oferta, atacarejo, leve X pague
 Y) entram sozinhas, a etiqueta da balança é lida pelo leitor, **F6** põe a venda em espera e **F7** retoma.
-O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Cashback e balança** configura o
-cashback e a etiqueta. Detalhes em [Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md).
+O botão **Relatório** mostra vendas por período, comissão e curva ABC; **Configurações do caixa** configura o
+cashback, a etiqueta, o Pix do caixa (QR Code com o valor da venda e QR fixo do balcão) e as teclas de atalho.
+O botão de câmera na busca de produto lê o código de barras pelo celular. Detalhes em
+[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md) e [Caixa mais rápido](../pdv/caixa-rapido.md).
 Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente
@@ -683,9 +685,12 @@ Guia completo em [assistente de configuração](../ia/assistente-de-configuracao
 
 ### Revenda: parceiros e clientes
 
-**Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin liga a opção
-**Empresa parceira (revenda)** ao editar a empresa em **Todas as empresas** e pode definir um limite de
-clientes.
+**Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin cuida dos
+parceiros em **Gestão › Revenda**: **Nova empresa parceira** (empresa, limite de clientes e taxa da
+plataforma), editar, desligar e **Abrir painel**, que mostra os clientes, planos, faturas e a carteira do
+parceiro, com o ajuste manual de saldo.
+
+![Revenda no super admin](../screenshots/barra-lateral/revenda.png)
 
 O administrador do parceiro ganha **Revenda › Meus clientes**:
 
@@ -696,7 +701,9 @@ O administrador do parceiro ganha **Revenda › Meus clientes**:
 - **Planos e preços:** o parceiro cria os planos que vende. No botão **Plano** do cliente ele escolhe o plano
   e os dias de teste grátis.
 - **Faturas:** saem sozinhas, e o cliente paga pelo gateway do parceiro (cadastrado em Configurações ›
-  Pagamentos PDV). O botão **Recebi** dá baixa manual.
+  Pagamentos PDV) ou pela divisão automática no gateway da plataforma. O botão **Recebi** dá baixa manual.
+- **Carteira:** quando o parceiro usa o próprio gateway, a taxa da plataforma sai de um saldo pré-pago,
+  recarregado por Pix, boleto ou cartão.
 
 Guia completo em [revenda](../revenda/parceiros-e-clientes.md).
 
@@ -805,7 +812,10 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 
 ## Administração do sistema
 
-Itens do super admin.
+Itens do super admin. O grupo **Minha empresa** do menu leva às **Configurações da empresa** (atendimento,
+perfis de acesso, feriados, Sua marca, fiscal) e à **Central de ajuda** da empresa do próprio super admin.
+**Configurações do sistema** fica no grupo **Sistema**, e a **Revenda** no grupo **Gestão**. A busca da
+barra de cima (Ctrl+K) acha qualquer tela do menu pelo nome.
 
 ### Empresas, usuários e visões gerais
 

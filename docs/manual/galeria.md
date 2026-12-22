@@ -25,11 +25,12 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![api whatsapp bob](../screenshots/barra-lateral/api-whatsapp-bob.png)<br>api whatsapp bob | ![assistente de configuracao](../screenshots/barra-lateral/assistente-de-configuracao.png)<br>assistente de configuracao |
 | ![atendimentos](../screenshots/barra-lateral/atendimentos.png)<br>atendimentos | ![atualizacao](../screenshots/barra-lateral/atualizacao.png)<br>atualizacao |
 | ![avaliacoes](../screenshots/barra-lateral/avaliacoes.png)<br>avaliacoes | ![backup restore](../screenshots/barra-lateral/backup-restore.png)<br>backup restore |
-| ![canais](../screenshots/barra-lateral/canais.png)<br>canais | ![central de suporte](../screenshots/barra-lateral/central-de-suporte.png)<br>central de suporte |
-| ![chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png)<br>chamada em andamento | ![chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png)<br>chamada na conversa |
-| ![chamada tocando](../screenshots/barra-lateral/chamada-tocando.png)<br>chamada tocando | ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas |
-| ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno | ![chatbot com ia](../screenshots/barra-lateral/chatbot-com-ia.png)<br>chatbot com ia |
-| ![comprovantes](../screenshots/barra-lateral/comprovantes.png)<br>comprovantes | ![config webhooks](../screenshots/barra-lateral/config-webhooks.png)<br>config webhooks |
+| ![canais](../screenshots/barra-lateral/canais.png)<br>canais | ![central de ajuda](../screenshots/barra-lateral/central-de-ajuda.png)<br>central de ajuda |
+| ![central de suporte](../screenshots/barra-lateral/central-de-suporte.png)<br>central de suporte | ![chamada em andamento](../screenshots/barra-lateral/chamada-em-andamento.png)<br>chamada em andamento |
+| ![chamada na conversa](../screenshots/barra-lateral/chamada-na-conversa.png)<br>chamada na conversa | ![chamada tocando](../screenshots/barra-lateral/chamada-tocando.png)<br>chamada tocando |
+| ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas | ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno |
+| ![chatbot com ia](../screenshots/barra-lateral/chatbot-com-ia.png)<br>chatbot com ia | ![comprovantes](../screenshots/barra-lateral/comprovantes.png)<br>comprovantes |
+| ![config webhooks](../screenshots/barra-lateral/config-webhooks.png)<br>config webhooks | ![configuracoes da empresa](../screenshots/barra-lateral/configuracoes-da-empresa.png)<br>configuracoes da empresa |
 | ![configuracoes do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)<br>configuracoes do sistema | ![contas a receber](../screenshots/barra-lateral/contas-a-receber.png)<br>contas a receber |
 | ![contatos](../screenshots/barra-lateral/contatos.png)<br>contatos | ![cozinha](../screenshots/barra-lateral/cozinha.png)<br>cozinha |
 | ![crm kanban](../screenshots/barra-lateral/crm-kanban.png)<br>crm kanban | ![custos do whatsapp](../screenshots/barra-lateral/custos-do-whatsapp.png)<br>custos do whatsapp |
@@ -43,15 +44,17 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![ordens de servico](../screenshots/barra-lateral/ordens-de-servico.png)<br>ordens de servico | ![pagamentos](../screenshots/barra-lateral/pagamentos.png)<br>pagamentos |
 | ![pdv acoes do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png)<br>pdv acoes do caixa | ![pdv atalhos](../screenshots/barra-lateral/pdv-atalhos.png)<br>pdv atalhos |
 | ![pdv caixas das lojas](../screenshots/barra-lateral/pdv-caixas-das-lojas.png)<br>pdv caixas das lojas | ![pdv comprovante](../screenshots/barra-lateral/pdv-comprovante.png)<br>pdv comprovante |
-| ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao | ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca |
-| ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa | ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda |
-| ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas | ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada |
-| ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal | ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha |
-| ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha | ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa |
-| ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa | ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda |
-| ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota | ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa |
-| ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade | ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos |
-| ![receita](../screenshots/barra-lateral/receita.png)<br>receita | ![relatorios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png)<br>relatorios fiscais |
+| ![pdv conciliacao](../screenshots/barra-lateral/pdv-conciliacao.png)<br>pdv conciliacao | ![pdv configuracoes do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)<br>pdv configuracoes do caixa |
+| ![pdv devolucao troca](../screenshots/barra-lateral/pdv-devolucao-troca.png)<br>pdv devolucao troca | ![pdv fechamento caixa](../screenshots/barra-lateral/pdv-fechamento-caixa.png)<br>pdv fechamento caixa |
+| ![pdv finalizar venda](../screenshots/barra-lateral/pdv-finalizar-venda.png)<br>pdv finalizar venda | ![pdv maquininhas](../screenshots/barra-lateral/pdv-maquininhas.png)<br>pdv maquininhas |
+| ![pdv nota autorizada](../screenshots/barra-lateral/pdv-nota-autorizada.png)<br>pdv nota autorizada | ![pdv nota fiscal](../screenshots/barra-lateral/pdv-nota-fiscal.png)<br>pdv nota fiscal |
+| ![pdv nova maquininha](../screenshots/barra-lateral/pdv-nova-maquininha.png)<br>pdv nova maquininha | ![pdv pagamento maquininha](../screenshots/barra-lateral/pdv-pagamento-maquininha.png)<br>pdv pagamento maquininha |
+| ![pdv pix qr code](../screenshots/barra-lateral/pdv-pix-qr-code.png)<br>pdv pix qr code | ![pdv pix qr fixo](../screenshots/barra-lateral/pdv-pix-qr-fixo.png)<br>pdv pix qr fixo |
+| ![pdv relatorio caixa](../screenshots/barra-lateral/pdv-relatorio-caixa.png)<br>pdv relatorio caixa | ![pdv resumo do caixa](../screenshots/barra-lateral/pdv-resumo-do-caixa.png)<br>pdv resumo do caixa |
+| ![pdv tela de venda](../screenshots/barra-lateral/pdv-tela-de-venda.png)<br>pdv tela de venda | ![pdv venda com nota](../screenshots/barra-lateral/pdv-venda-com-nota.png)<br>pdv venda com nota |
+| ![pdv vendas do caixa](../screenshots/barra-lateral/pdv-vendas-do-caixa.png)<br>pdv vendas do caixa | ![privacidade](../screenshots/barra-lateral/privacidade.png)<br>privacidade |
+| ![produtos](../screenshots/barra-lateral/produtos.png)<br>produtos | ![receita](../screenshots/barra-lateral/receita.png)<br>receita |
+| ![relatorios fiscais](../screenshots/barra-lateral/relatorios-fiscais.png)<br>relatorios fiscais | ![revenda](../screenshots/barra-lateral/revenda.png)<br>revenda |
 | ![saude do sistema](../screenshots/barra-lateral/saude-do-sistema.png)<br>saude do sistema | ![tarefas](../screenshots/barra-lateral/tarefas.png)<br>tarefas |
 | ![temas globais](../screenshots/barra-lateral/temas-globais.png)<br>temas globais | ![templates whatsapp](../screenshots/barra-lateral/templates-whatsapp.png)<br>templates whatsapp |
 | ![todas empresas](../screenshots/barra-lateral/todas-empresas.png)<br>todas empresas | ![todas faturas](../screenshots/barra-lateral/todas-faturas.png)<br>todas faturas |
@@ -76,7 +79,9 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![chatbot com ia › base de conhecimento](../screenshots/abas/chatbot-com-ia--base-de-conhecimento.png)<br>chatbot com ia › base de conhecimento | ![chatbot com ia › intencoes](../screenshots/abas/chatbot-com-ia--intencoes.png)<br>chatbot com ia › intencoes |
 | ![chatbot com ia › provedores de ia](../screenshots/abas/chatbot-com-ia--provedores-de-ia.png)<br>chatbot com ia › provedores de ia | ![configuracoes da empresa › avaliacoes](../screenshots/abas/configuracoes-da-empresa--avaliacoes.png)<br>configuracoes da empresa › avaliacoes |
 | ![configuracoes da empresa › fiscal](../screenshots/abas/configuracoes-da-empresa--fiscal.png)<br>configuracoes da empresa › fiscal | ![configuracoes da empresa › pagamentos pdv](../screenshots/abas/configuracoes-da-empresa--pagamentos-pdv.png)<br>configuracoes da empresa › pagamentos pdv |
-| ![configuracoes da empresa › usuarios](../screenshots/abas/configuracoes-da-empresa--usuarios.png)<br>configuracoes da empresa › usuarios | ![dashboard › financeiro](../screenshots/abas/dashboard--financeiro.png)<br>dashboard › financeiro |
+| ![configuracoes da empresa › usuarios](../screenshots/abas/configuracoes-da-empresa--usuarios.png)<br>configuracoes da empresa › usuarios | ![configuracoes do sistema › autenticacao](../screenshots/abas/configuracoes-do-sistema--autenticacao.png)<br>configuracoes do sistema › autenticacao |
+| ![configuracoes do sistema › boas vindas](../screenshots/abas/configuracoes-do-sistema--boas-vindas.png)<br>configuracoes do sistema › boas vindas | ![configuracoes do sistema › e mail smtp](../screenshots/abas/configuracoes-do-sistema--e-mail-smtp.png)<br>configuracoes do sistema › e mail smtp |
+| ![configuracoes do sistema › idioma](../screenshots/abas/configuracoes-do-sistema--idioma.png)<br>configuracoes do sistema › idioma | ![dashboard › financeiro](../screenshots/abas/dashboard--financeiro.png)<br>dashboard › financeiro |
 | ![dashboard › integracoes](../screenshots/abas/dashboard--integracoes.png)<br>dashboard › integracoes | ![dashboard › relatorios](../screenshots/abas/dashboard--relatorios.png)<br>dashboard › relatorios |
 | ![dashboard › sistema ia](../screenshots/abas/dashboard--sistema-ia.png)<br>dashboard › sistema ia | ![dashboard › visual](../screenshots/abas/dashboard--visual.png)<br>dashboard › visual |
 | ![disparo em massa › historico](../screenshots/abas/disparo-em-massa--historico.png)<br>disparo em massa › historico | ![integracao n8n › documentacao](../screenshots/abas/integracao-n8n--documentacao.png)<br>integracao n8n › documentacao |
@@ -106,10 +111,8 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 |---|---|
 | ![assinatura vencida admin](../screenshots/empresa/assinatura-vencida-admin.png)<br>assinatura vencida admin | ![assinatura vencida funcionario](../screenshots/empresa/assinatura-vencida-funcionario.png)<br>assinatura vencida funcionario |
 | ![central de ajuda](../screenshots/empresa/central-de-ajuda.png)<br>central de ajuda | ![configuracoes da empresa](../screenshots/empresa/configuracoes-da-empresa.png)<br>configuracoes da empresa |
-| ![danfce sefaz direto](../screenshots/empresa/danfce-sefaz-direto.png)<br>danfce sefaz direto | ![danfe sefaz direto](../screenshots/empresa/danfe-sefaz-direto.png)<br>danfe sefaz direto |
 | ![faturas da empresa](../screenshots/empresa/faturas-da-empresa.png)<br>faturas da empresa | ![login da empresa](../screenshots/empresa/login-da-empresa.png)<br>login da empresa |
-| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sefaz direto](../screenshots/empresa/sefaz-direto.png)<br>sefaz direto |
-| ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |  |
+| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |
 
 ## Páginas públicas
 

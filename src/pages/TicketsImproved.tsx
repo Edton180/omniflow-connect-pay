@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MediaUpload } from "@/components/tickets/MediaUpload";
 import { AudioRecorder } from "@/components/chat/AudioRecorder";
 import { StickerPicker } from "@/components/chat/StickerPicker";
-import { MessageExtras, MessageMenu, TemplateSender, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
+import { AudioPlayer, MessageExtras, MessageMenu, deletedLabel, TemplateSender, messagePayload, useMessageCapabilities } from "@/components/tickets/MessageTools";
 import { QuickReplies } from "@/components/tickets/QuickReplies";
 import { useNotifications } from "@/hooks/useNotifications";
 import { TicketNotifications } from "@/components/tickets/TicketNotifications";
@@ -1294,9 +1294,7 @@ export default function TicketsImproved() {
                           />
                         )}
                         {message.media_type === 'audio' && (
-                          <audio controls className="w-full">
-                            <source src={message.media_url} />
-                          </audio>
+                          <AudioPlayer src={message.media_url} />
                         )}
                         {message.media_type === 'video' && (
                           <video controls className="w-full rounded-lg">
@@ -1326,7 +1324,7 @@ export default function TicketsImproved() {
                     )}
                     <p className="text-sm whitespace-pre-wrap wrap-break-word">
                       {message.deleted_at ? (
-                        <span className="italic opacity-60">{messagePayload(message).deleted_scope === "me" ? "Você apagou esta mensagem (só no sistema)" : "Mensagem apagada"}</span>
+                        <span className="italic opacity-60">{deletedLabel(message)}</span>
                       ) : message.media_type === 'sticker' && message.content === '[Figurinha]' ? null : (
                         message.content
                       )}
