@@ -79,7 +79,7 @@ export function MachineList({ companyId, tenantId }: { companyId: string; tenant
   /** Ação nova no plano de ação para corrigir a não conformidade. */
   const createAction = async (machine: SstMachine | undefined, f: Pick<SstMachineFinding, "topic" | "description">) => {
     const { data, error } = await db.from("sst_actions").insert({
-      tenant_id: tenantId, company_id: companyId, title: `${machine?.name ?? "Máquina"}: ${f.description}`.slice(0, 250),
+      tenant_id: tenantId, company_id: companyId, title: `${machine?.name ?? "Máquina"}: ${f.description}`.slice(0, 200), // sst_actions.title é varchar(200)
       description: `NR-12 · ${NR12_TOPICS[f.topic] ?? f.topic}`, control: "engenharia", status: "pending",
     }).select("id").single();
     if (error) { toast.error(error.message); return null; }
@@ -92,7 +92,10 @@ export function MachineList({ companyId, tenantId }: { companyId: string; tenant
     setSaving(true);
     const machine = machines.find((m) => m.id === finding.machine_id);
     let actionId = finding.action_id ?? null;
-    if (finding.makeAction && !actionId) actionId = await createAction(machine, { topic: finding.topic, description: finding.description.trim() });
+    if (finding.makeAction && !actionId) {
+      actionId = await createAction(machine, { topic: finding.topic, description: finding.description.trim() });
+      if (!actionId) { setSaving(false); return; } // erro já mostrado; nada gravado sem a ação pedida
+    }
     const values = { topic: finding.topic, description: finding.description.trim(), severity: finding.severity || "medium", action_id: actionId };
     const { error } = finding.id
       ? await db.from("sst_machine_findings").update(values).eq("id", finding.id)
