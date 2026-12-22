@@ -18,6 +18,7 @@ import { DimensioningCard } from "@/components/sst/DimensioningCard";
 import { RiskInventory } from "@/components/sst/RiskInventory";
 import { ActionPlan } from "@/components/sst/ActionPlan";
 import { ProgramList } from "@/components/sst/ProgramList";
+import { MachineList } from "@/components/sst/MachineList";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { ArrowLeft, Building2, Loader2, Pencil } from "lucide-react";
@@ -89,6 +90,7 @@ export default function SstCompanyDetail() {
             <TabsTrigger value="riscos">Riscos</TabsTrigger>
             <TabsTrigger value="acoes">Plano de ação</TabsTrigger>
             <TabsTrigger value="programas">Programas</TabsTrigger>
+            <TabsTrigger value="maquinas">Máquinas</TabsTrigger>
             <TabsTrigger value="dimensionamento">SESMT e CIPA</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">
@@ -109,6 +111,7 @@ export default function SstCompanyDetail() {
           <TabsContent value="riscos"><RiskInventory company={company} tenantId={effectiveTenantId} onCompanyChanged={load} /></TabsContent>
           <TabsContent value="acoes"><ActionPlan companyId={company.id} companyName={company.trade_name || company.name} tenantId={effectiveTenantId} /></TabsContent>
           <TabsContent value="programas"><ProgramList companyId={company.id} tenantId={effectiveTenantId} defaultResponsible={company.environment_responsible_id} /></TabsContent>
+          <TabsContent value="maquinas"><MachineList companyId={company.id} tenantId={effectiveTenantId} /></TabsContent>
           <TabsContent value="dimensionamento"><DimensioningCard companyId={company.id} grade={company.risk_grade} units={units} /></TabsContent>
           <TabsContent value="unidades"><StructureList table="sst_units" companyId={company.id} tenantId={effectiveTenantId} onChanged={loadUnits} /></TabsContent>
         </Tabs>

@@ -37,7 +37,12 @@ class SstRules
         'risk_id' => ['sst_risks', true],
         'task_id' => ['tasks', false],
         'responsible_id' => ['sst_professionals', false],
+        'machine_id' => ['sst_machines', true],
+        'action_id' => ['sst_actions', true],
     ];
+
+    /** Assuntos da NR-12 usados nas não conformidades das máquinas. */
+    public const NR12_TOPICS = ['arranjo', 'eletrica', 'acionamento', 'protecoes', 'emergencia', 'pressurizados', 'transportadores', 'ergonomia', 'riscos_adicionais', 'manutencao', 'sinalizacao', 'manuais', 'procedimentos', 'capacitacao'];
 
     /** Valores aceitos por coluna (null sempre aceito). */
     private const ENUMS = [
@@ -49,6 +54,14 @@ class SstRules
         'sst_actions' => [
             'status' => ['pending', 'doing', 'done', 'canceled'],
             'control' => ['eliminacao', 'substituicao', 'engenharia', 'administrativa', 'epi'],
+        ],
+        'sst_machines' => [
+            'status' => ['adequate', 'pending', 'blocked'],
+        ],
+        'sst_machine_findings' => [
+            'topic' => self::NR12_TOPICS,
+            'severity' => ['low', 'medium', 'high'],
+            'status' => ['open', 'fixed'],
         ],
     ];
 
@@ -92,6 +105,13 @@ class SstRules
                 'formula' => $merged['formula'] ?? 'multiply',
                 'bands' => self::json($merged['bands'] ?? null),
             ]);
+        }
+        if ($table === 'sst_machine_findings' && array_key_exists('status', $changes)) {
+            $changes['fixed_at'] = $changes['status'] === 'fixed' ? ($merged['fixed_at'] ?? null ?: now()->toDateTimeString()) : null;
+        }
+        // Máquina: a tela só escolhe interditar ou liberar; pendente ou adequada sai das não conformidades
+        if ($table === 'sst_machines' && array_key_exists('status', $changes) && $changes['status'] !== 'blocked') {
+            $changes['status'] = ! empty($merged['id']) && DB::table('sst_machine_findings')->where('machine_id', $merged['id'])->where('status', 'open')->exists() ? 'pending' : 'adequate';
         }
         if ($table === 'sst_actions' && array_key_exists('status', $changes)) {
             $changes['completed_at'] = $changes['status'] === 'done' ? ($merged['completed_at'] ?? null ?: now()->toDateTimeString()) : null;
@@ -167,6 +187,35 @@ class SstRules
             });
     }
 
+    /** Situação da máquina pelas não conformidades abertas (a interditada só muda pela tela). */
+    public static function refreshMachine(?string $machineId): void
+    {
+        if (! $machineId) {
+            return;
+        }
+        $open = DB::table('sst_machine_findings')->where('machine_id', $machineId)->where('status', 'open')->exists();
+        DB::table('sst_machines')->where('id', $machineId)->where('status', '!=', 'blocked')
+            ->update(['status' => $open ? 'pending' : 'adequate', 'updated_at' => now()]);
+    }
+
+    /** Ação concluída corrige as não conformidades ligadas a ela; reaberta, reabre. */
+    public static function syncActionFindings(array $new, array $old): void
+    {
+        if (($new['status'] ?? null) === ($old['status'] ?? null)) {
+            return;
+        }
+        $done = $new['status'] === 'done';
+        if (! $done && ($old['status'] ?? null) !== 'done') {
+            return;
+        }
+        $q = DB::table('sst_machine_findings')->where('action_id', $new['id'])->where('tenant_id', $new['tenant_id']);
+        $machines = (clone $q)->pluck('machine_id')->unique();
+        $done
+            ? $q->where('status', 'open')->update(['status' => 'fixed', 'fixed_at' => now(), 'updated_at' => now()])
+            : $q->where('status', 'fixed')->update(['status' => 'open', 'fixed_at' => null, 'updated_at' => now()]);
+        $machines->each(fn ($m) => self::refreshMachine($m));
+    }
+
     /** Ação do plano concluída ou reaberta: a tarefa ligada acompanha (e vice-versa). */
     public static function syncActionTask(array $new, array $old): void
     {
@@ -203,14 +252,16 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
-            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id']],
+            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id'], ['sst_machines', 'sector_id']],
             'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id']],
             'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id'], ['sst_risks', 'ghe_id']],
             'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id'], ['sst_risks', 'assessor_id'], ['sst_programs', 'responsible_id']],
             'sst_risk_matrices' => [['sst_risks', 'matrix_id'], ['sst_companies', 'risk_matrix_id']],
             'sst_risks' => [['sst_actions', 'risk_id']],
+            'sst_machines' => [['sst_machine_findings', 'machine_id']],
+            'sst_actions' => [['sst_machine_findings', 'action_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {

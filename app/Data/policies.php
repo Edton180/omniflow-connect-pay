@@ -56,6 +56,7 @@ return [
     'crm_leads' => ['all' => ['tenant']],
     'crm_pipelines' => ['all' => ['tenant']],
     'crm_loss_reasons' => ['all' => ['tenant']],
+    'crm_fields' => ['all' => ['tenant']],
     'department_members' => ['select' => ['via:department_id:departments:tenant'], 'all' => ['via:department_id:departments:tenant_admin']],
     'departments' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'evaluation_settings' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
@@ -144,4 +145,6 @@ return [
     'sst_actions' => ['all' => ['tenant']],
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
+    'sst_machines' => ['all' => ['tenant']],
+    'sst_machine_findings' => ['all' => ['tenant']],
 ];

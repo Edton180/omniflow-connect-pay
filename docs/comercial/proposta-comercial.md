@@ -91,7 +91,7 @@ conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, se
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
 dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
 inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa), plano de ação ligado às Tarefas
-e documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF.
+documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, e máquinas da NR-12 com não conformidades.
 Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |

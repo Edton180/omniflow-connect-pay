@@ -6,6 +6,23 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Alterado
 - **Proposta comercial:** o slide do PDV passa a citar orçamentos (PDF, WhatsApp e faturamento em partes), tabelas de preço, comissão por produto, consignado e o aviso automático ao cliente nas ordens de serviço. PDF refeito.
+## [12.98.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2c:** aba **Máquinas** na ficha da empresa atendida, com o inventário de máquinas e equipamentos da NR-12 (tipo, setor, série, ano, energia, manual, capacitação dos operadores e última inspeção).
+- **Não conformidades** por assunto da NR-12 e gravidade. Cada uma pode virar ação do plano de ação: concluir a ação corrige a não conformidade. A situação da máquina (adequada, com pendências ou interditada) se atualiza sozinha.
+- Tutorial "Máquinas e equipamentos (NR-12)", com vídeo.
+## [12.97.0] - 2026-12-22
+
+### Adicionado
+- **CRM em lista** com edição direto na célula: etapa, valor, prazo e campos personalizados.
+- **Calendário** do CRM: os cards aparecem no dia do prazo; atrasados em vermelho.
+- **Prazo do card** e **alerta de atraso**: o card mostra o prazo e fica vermelho quando vence; o botão
+  "N atrasados" filtra só esses.
+- **Campos personalizados** (botão **Campos**): texto, número, data, lista de opções ou sim/não, para o
+  painel aberto ou para todos. Aparecem no card, no cadastro e na lista.
+- **Relatório de vendas** do painel: ganhos e perdidos no período (7, 30, 90 dias ou 12 meses), taxa de
+  ganho, ticket médio, tempo médio até fechar, motivos de perda e o que está em aberto por etapa.
 
 ## [12.96.0] - 2026-12-22
 
