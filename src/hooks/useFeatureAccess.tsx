@@ -20,7 +20,13 @@ export const ALL_MODULES = [
   { key: "evaluations", label: "Avaliações" },
   { key: "webchat", label: "WebChat" },
   { key: "n8n", label: "N8N/Webhooks" },
+  // Opcionais: vêm desligados e só entram quando o plano ou a empresa liga explicitamente
+  { key: "sst", label: "Segurança do Trabalho", optional: true },
 ] as const;
+
+/** Módulo opcional (vendido à parte): desligado quando o plano não diz nada sobre ele. */
+export const isOptionalModule = (key: string) => ALL_MODULES.some((m) => m.key === key && "optional" in m && m.optional);
+const DEFAULT_MODULES = () => new Set<string>(ALL_MODULES.filter((m) => !isOptionalModule(m.key)).map((m) => m.key));
 
 export type ModuleKey = (typeof ALL_MODULES)[number]["key"];
 
@@ -46,6 +52,7 @@ export const PATH_FEATURE: Record<string, ModuleKey> = {
   "/n8n-integration": "n8n",
   "/webhook-config": "n8n",
   "/contacts": "contacts",
+  "/sst": "sst",
   "/view-tickets": "tickets",
   "/calls": "tickets",
   "/tickets": "tickets",
@@ -69,9 +76,7 @@ export function useFeatureAccess(): FeatureAccessState {
   // Perfil de acesso só restringe quem não administra a empresa
   const accessProfileId: string | null = hasRole("tenant_admin") ? null : ((profile as any)?.access_profile_id ?? null);
   const { tenantId } = useTenantAccess();
-  const [enabledModules, setEnabledModules] = useState<Set<string>>(
-    () => new Set(ALL_MODULES.map((m) => m.key)) // Default: all enabled to prevent flicker
-  );
+  const [enabledModules, setEnabledModules] = useState<Set<string>>(DEFAULT_MODULES); // evita o menu piscar
   const [loading, setLoading] = useState(true);
   const prevTenantId = useRef<string | null>(null);
 
@@ -127,7 +132,7 @@ export function useFeatureAccess(): FeatureAccessState {
 
         for (const mod of ALL_MODULES) {
           // Default: if plan has no modules config, enable all
-          let enabled = Object.keys(planModules).length === 0 ? true : !!planModules[mod.key];
+          let enabled = isOptionalModule(mod.key) ? !!planModules[mod.key] : Object.keys(planModules).length === 0 ? true : !!planModules[mod.key];
 
           // Override takes precedence
           const override = overrides?.find((o) => o.feature_key === mod.key);
@@ -148,8 +153,8 @@ export function useFeatureAccess(): FeatureAccessState {
         setEnabledModules(result);
       } catch (err) {
         console.error("Error loading feature access:", err);
-        // On error, enable all to avoid blocking
-        setEnabledModules(new Set(ALL_MODULES.map((m) => m.key)));
+        // On error, enable all to avoid blocking (menos os opcionais, que são pagos à parte)
+        setEnabledModules(DEFAULT_MODULES());
       } finally {
         setLoading(false);
       }

@@ -105,6 +105,16 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![typebot › aparencia](../screenshots/abas/typebot--aparencia.png)<br>typebot › aparencia | ![typebot › canais](../screenshots/abas/typebot--canais.png)<br>typebot › canais |
 | ![typebot › documentacao](../screenshots/abas/typebot--documentacao.png)<br>typebot › documentacao | ![typebot › embed](../screenshots/abas/typebot--embed.png)<br>typebot › embed |
 
+## Segurança do Trabalho
+
+| | |
+|---|---|
+| ![painel sst](../screenshots/barra-lateral/painel-sst.png)<br>painel sst | ![empresas atendidas](../screenshots/barra-lateral/empresas-atendidas.png)<br>empresas atendidas |
+| ![empresas atendidas › inativas](../screenshots/abas/empresas-atendidas--inativas.png)<br>empresas atendidas › inativas | ![funcionarios](../screenshots/barra-lateral/funcionarios.png)<br>funcionarios |
+| ![funcionarios › afastados](../screenshots/abas/funcionarios--afastados.png)<br>funcionarios › afastados | ![funcionarios › desligados](../screenshots/abas/funcionarios--desligados.png)<br>funcionarios › desligados |
+| ![funcionarios › todos](../screenshots/abas/funcionarios--todos.png)<br>funcionarios › todos | ![profissionais](../screenshots/barra-lateral/profissionais.png)<br>profissionais |
+| ![ficha da empresa](../screenshots/../tutoriais/midia/seguranca-do-trabalho/empresas-atendidas-6.jpg)<br>ficha da empresa |  |
+
 ## Empresa
 
 | | |
