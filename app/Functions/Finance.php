@@ -10,6 +10,7 @@ use App\Data\Viewer;
 use App\Services\Finance\CustomerSheetService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\LedgerService;
+use App\Services\Finance\ReconcileService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
@@ -18,12 +19,14 @@ use InvalidArgumentException;
  * payables, payable_save, payable_pay, payable_cancel, payable_reopen,
  * recurring, recurring_save, recurring_delete, settings, settings_save, alert_preview,
  * accounts, account_save, account_delete, statement, transaction_save, transfer, transaction_delete (caixa e bancos),
- * card_fees, card_fees_save (taxa da maquininha), customer_sheet (ficha financeira do cliente).
+ * card_fees, card_fees_save (taxa da maquininha), customer_sheet (ficha financeira do cliente),
+ * bank_import, bank_lines, bank_match, bank_create, bank_pay, bank_ignore, bank_undo, bank_clear (conciliação do extrato OFX).
  * Só o administrador da empresa usa o Financeiro.
  */
 class Finance extends ServerFunction
 {
-    public function __construct(private readonly FinanceService $finance, private readonly LedgerService $ledger, private readonly CustomerSheetService $sheets) {}
+    public function __construct(private readonly FinanceService $finance, private readonly LedgerService $ledger, private readonly CustomerSheetService $sheets,
+        private readonly ReconcileService $reconcile) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -62,6 +65,14 @@ class Finance extends ServerFunction
                 'card_fees' => ['fees' => $this->ledger->cardFees($tenantId)],
                 'card_fees_save' => ['fees' => $this->ledger->saveCardFees($tenantId, (array) ($in['fees'] ?? []))],
                 'customer_sheet' => ['sheet' => $this->sheets->sheet($tenantId, (string) ($in['contact_id'] ?? ''))],
+                'bank_import' => $this->reconcile->import($tenantId, (string) ($in['account_id'] ?? ''), (string) ($in['content'] ?? ''), $viewer->id),
+                'bank_lines' => $this->reconcile->lines($tenantId, (string) ($in['account_id'] ?? ''), (string) ($in['status'] ?? 'pending'), $in['from'] ?? null, $in['to'] ?? null),
+                'bank_match' => ['line' => $this->reconcile->match($tenantId, $id, (string) ($in['transaction_id'] ?? ''), $viewer->id)],
+                'bank_create' => ['line' => $this->reconcile->create($tenantId, $id, $viewer->id, $in)],
+                'bank_pay' => ['line' => $this->reconcile->payPayable($tenantId, $id, (string) ($in['payable_id'] ?? ''), $viewer->id)],
+                'bank_ignore' => ['line' => $this->reconcile->ignore($tenantId, $id, $viewer->id)],
+                'bank_undo' => ['line' => $this->reconcile->undo($tenantId, $id)],
+                'bank_clear' => ['removed' => $this->reconcile->clearPending($tenantId, (string) ($in['account_id'] ?? ''))],
                 'transaction_delete' => ['success' => $this->ledger->deleteTransaction($tenantId, $id)],
                 default => $this->fail('Ação desconhecida.'),
             };
