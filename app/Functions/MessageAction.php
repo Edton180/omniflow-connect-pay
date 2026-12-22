@@ -8,6 +8,7 @@ namespace App\Functions;
 
 use App\Data\Store;
 use App\Data\Viewer;
+use App\Services\AI\Transcriber;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MessageActions;
 use App\Services\Channels\SendDelay;
@@ -26,6 +27,7 @@ use Throwable;
  *  {action: delete_conversation, ticketId}       → apaga o atendimento inteiro do OmniFlow (só administradores)
  *  {action: cancel_send, messageId}              → cancela uma mensagem ainda no tempo de segurança
  *  {action: forward, messageId, ticketId}        → encaminha a mensagem para outra conversa da empresa
+ *  {action: transcribe, messageId}               → transcreve o áudio com a IA da empresa
  * Webchat e conversas sem canal externo fazem a ação só no OmniFlow.
  */
 class MessageAction extends ServerFunction
@@ -58,7 +60,7 @@ class MessageAction extends ServerFunction
 
             return ['success' => true] + app(PrivacyService::class)->deleteConversation($ticket, $viewer->id);
         }
-        if (! in_array($action, ['react', 'delete', 'delete_local', 'edit', 'cancel_send', 'forward'], true)) {
+        if (! in_array($action, ['react', 'delete', 'delete_local', 'edit', 'cancel_send', 'forward', 'transcribe'], true)) {
             $this->fail('Ação inválida.');
         }
 
@@ -73,6 +75,17 @@ class MessageAction extends ServerFunction
         $mine = empty($message['is_from_contact']);
         if ($action === 'cancel_send') {
             return $this->cancelSend($message, $viewer);
+        }
+        if ($action === 'transcribe') {
+            // Mesma visibilidade da conversa (só os próprios / só das filas)
+            if (! Store::as($viewer)->find('tickets', $ticket['id'])) {
+                $this->fail('Mensagem não encontrada.', 404);
+            }
+            try {
+                return ['success' => true, 'text' => app(Transcriber::class)->transcribe($message)];
+            } catch (\RuntimeException $e) {
+                $this->fail($e->getMessage());
+            }
         }
         if ($action === 'forward') {
             return $this->forward($message, $ticket, (string) $request->input('ticketId'), $viewer);

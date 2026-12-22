@@ -2,11 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.75.0] - 2026-12-22
+## [12.77.0] - 2026-12-22
 
 ### Adicionado
 - **Pré-venda (PDV):** botão "Pré-venda" para o vendedor montar a venda sem caixa aberto (até pelo celular) e clicar em "Enviar ao caixa". O caixa recebe em Vendas em espera, com aviso na tela, e clica em "Receber" para cobrar. Só um caixa consegue receber a mesma pré-venda; o estoque só sai quando a venda fecha.
 - **Aprovação de desconto pelo gerente:** quando o operador passa do limite de desconto, o PDV oferece "Pedir aprovação". O gerente (administrador ou quem dá desconto sem limite) aprova no botão "Descontos para aprovar" ou pelo link que chega no WhatsApp, e a venda fecha sozinha. A aprovação vale uma vez, para aquele operador, até o valor aprovado e por 30 minutos.
+
+## [12.76.0] - 2026-12-22
+
+### Adicionado
+- **Transcrever áudio:** cada áudio da conversa ganhou o botão "Transcrever"; o texto aparece embaixo do áudio para todos da equipe. Usa a chave da OpenAI (modelo `gpt-transcribe`) ou da Groq (`whisper-large-v3-turbo`) cadastrada em Configurações › IA.
+- **Transcrição automática:** em Configurações da empresa, "Transcrever áudios recebidos" transcreve sozinho todo áudio que o cliente manda.
+- Só são transcritos arquivos guardados no próprio servidor, até 25 MB, respeitando quem pode ver a conversa.
 
 ## [12.73.1] - 2026-12-22
 
