@@ -13,6 +13,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FiscalDisableCard } from "@/components/settings/FiscalDisableCard";
+import { SefazCertificateCard } from "@/components/settings/SefazCertificateCard";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { REGIMES, useRtcStatus } from "@/lib/rtc";
 
@@ -42,6 +43,7 @@ export function FiscalConfigTab() {
     webmania_nfse_token: "", webmania_nfse_classe_imposto: "",
     regime_tributario: "", codigo_municipio_ibge: "", cclass_trib_padrao: "",
     aliquota_cbs: "", aliquota_ibs_uf: "", aliquota_ibs_mun: "",
+    serie_nfe: "1", numero_nfe: "1", aliquota_icms: "",
   });
   const { data: rtcStatus } = useRtcStatus();
   const num = (v: unknown) => (v === null || v === undefined || v === "" ? "" : String(v));
@@ -73,6 +75,8 @@ export function FiscalConfigTab() {
         aliquota_cbs: num((config as any).aliquota_cbs),
         aliquota_ibs_uf: num((config as any).aliquota_ibs_uf),
         aliquota_ibs_mun: num((config as any).aliquota_ibs_mun),
+        serie_nfe: (config as any).serie_nfe?.toString() || "1", numero_nfe: (config as any).numero_nfe?.toString() || "1",
+        aliquota_icms: num((config as any).aliquota_icms),
       });
     }
   }, [config]);
@@ -98,6 +102,7 @@ export function FiscalConfigTab() {
         codigo_municipio_ibge: form.codigo_municipio_ibge || null,
         cclass_trib_padrao: form.cclass_trib_padrao || null,
         aliquota_cbs: dec(form.aliquota_cbs), aliquota_ibs_uf: dec(form.aliquota_ibs_uf), aliquota_ibs_mun: dec(form.aliquota_ibs_mun),
+        serie_nfe: parseInt(form.serie_nfe) || 1, numero_nfe: parseInt(form.numero_nfe) || 1, aliquota_icms: dec(form.aliquota_icms),
       };
       if (config) {
         const { error } = await db.from("fiscal_config").update(data).eq("id", config.id);
@@ -137,7 +142,8 @@ export function FiscalConfigTab() {
             <div className="col-span-2 space-y-2"><Label>{t("fiscal.street")}</Label><Input value={form.street} onChange={(e) => setForm({ ...form, street: e.target.value })} /></div>
             <div className="space-y-2"><Label>{t("fiscal.number")}</Label><Input value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} /></div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-4 gap-4">
+            <div className="space-y-2"><Label>CEP</Label><Input value={form.zip_code} onChange={(e) => setForm({ ...form, zip_code: e.target.value })} placeholder="00000-000" /></div>
             <div className="space-y-2"><Label>{t("fiscal.neighborhood")}</Label><Input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} /></div>
             <div className="space-y-2"><Label>{t("fiscal.city")}</Label><Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
             <div className="space-y-2"><Label>{t("fiscal.state")}</Label><Input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} maxLength={2} /></div>
@@ -176,9 +182,13 @@ export function FiscalConfigTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert><Info className="h-4 w-4" /><AlertDescription>
-            Escolha quem emite a nota. Nos dois casos a conta é criada no provedor, e o certificado digital A1 (e o CSC
-            da NFC-e) ficam no painel dele; aqui vão só as credenciais da API. Use "Homologação" para testar, sem valor
-            fiscal. Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.
+            {form.nfe_provider === "sefaz_direto"
+              ? <>Emissão direta: o sistema monta, assina e envia a nota à SEFAZ do estado, sem provedor e sem mensalidade de terceiros.
+                Precisa do certificado A1 da empresa (abaixo), do regime tributário e do código IBGE do município (em Reforma tributária),
+                e o DANFE sai com a logo da nota (Configurações › Sua marca). Use "Homologação" para testar, sem valor fiscal.</>
+              : <>Com Focus NFe ou Webmania a conta é criada no provedor, e o certificado digital A1 (e o CSC da NFC-e) ficam no painel
+                dele; aqui vão só as credenciais da API. Use "Homologação" para testar, sem valor fiscal.</>}
+            {" "}Cada produto precisa de NCM; CFOP, CST/CSOSN e origem usam 5102, 102 e 0 quando vazios.
           </AlertDescription></Alert>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -189,6 +199,7 @@ export function FiscalConfigTab() {
                   <SelectItem value="none">{t("fiscal.nfeProviders.none")}</SelectItem>
                   <SelectItem value="focus_nfe">Focus NFe (NFC-e e NF-e)</SelectItem>
                   <SelectItem value="webmania">Webmania (NFC-e, NF-e e NFS-e, com contingência offline)</SelectItem>
+                  <SelectItem value="sefaz_direto">SEFAZ direto, sem provedor (NFC-e e NF-e, com contingência offline)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -200,6 +211,21 @@ export function FiscalConfigTab() {
               </div>
             )}
           </div>
+
+          {form.nfe_provider === "sefaz_direto" && (
+            <div className="grid grid-cols-3 gap-4 border-t pt-4">
+              <div className="space-y-2"><Label>Série da NF-e</Label><Input type="number" min={0} value={form.serie_nfe} onChange={(e) => setForm({ ...form, serie_nfe: e.target.value })} /></div>
+              <div className="space-y-2"><Label>Próximo número da NF-e</Label><Input type="number" min={1} value={form.numero_nfe} onChange={(e) => setForm({ ...form, numero_nfe: e.target.value })} /></div>
+              <div className="space-y-2">
+                <Label>Alíquota de ICMS (%)</Label>
+                <Input value={form.aliquota_icms} inputMode="decimal" onChange={(e) => setForm({ ...form, aliquota_icms: e.target.value })} placeholder="Só regime normal, CST 00" />
+              </div>
+              <p className="col-span-3 text-xs text-muted-foreground">
+                Simples Nacional e MEI: ICMS pelo CSOSN do produto (102, 103, 300, 400 ou 500), sem destaque de PIS e COFINS.
+                Lucro Presumido e Real: ICMS pelo CST do produto (00, 40, 41, 50 ou 60) e PIS/COFINS pela alíquota do regime. Confirme com o contador.
+              </p>
+            </div>
+          )}
 
           {form.nfe_provider === "webmania" && (
             <div className="space-y-4 border-t pt-4">
@@ -293,7 +319,11 @@ export function FiscalConfigTab() {
         {t("common.save")}
       </Button>
 
-      {config?.is_active && ["focus_nfe", "webmania"].includes((config as any).nfe_provider) && <FiscalDisableCard tenantId={tenantId} />}
+      {(config as any)?.nfe_provider === "sefaz_direto" && (
+        <SefazCertificateCard tenantId={tenantId} holder={(config as any).certificado_titular} validUntil={(config as any).certificado_validade} />
+      )}
+
+      {config?.is_active && ["focus_nfe", "webmania", "sefaz_direto"].includes((config as any).nfe_provider) && <FiscalDisableCard tenantId={tenantId} />}
     </div>
   );
 }

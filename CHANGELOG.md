@@ -2,10 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.79.0] - 2026-12-22
+## [12.84.0] - 2026-12-22
 
 ### Adicionado
 - **Orçamentos no PDV:** botão "Orçamento" no rodapé da venda guarda a venda da tela como orçamento, com validade em dias e observações para o cliente, sem mexer no estoque nem no caixa. Botão "Orçamentos" no topo do PDV lista os orçamentos (abertos, enviados, aprovados, vencidos e que viraram venda) com envio pelo WhatsApp, impressão ou PDF, aprovado/recusado e cancelar. "Abrir na venda" leva o orçamento para a tela: ao finalizar (ou quando o caixa fechar a pré-venda) ele vira venda; salvar de novo cria a versão seguinte com o mesmo número. Doc: `docs/pdv/orcamentos.md`.
+## [12.80.0] - 2026-12-22
+
+### Adicionado
+- **Nota fiscal direto na SEFAZ, sem provedor:** novo provedor "SEFAZ direto" em Configurações › Fiscal. O sistema monta o XML da NFC-e e da NF-e (leiaute 4.00 com a reforma tributária), valida no schema oficial, assina com o certificado A1 da própria empresa e envia aos web services oficiais e gratuitos da SEFAZ do estado. DANFE e DANFCE gerados pelo sistema, com a logo da nota. Consulta, cancelamento, carta de correção (NF-e) e inutilização também direto na SEFAZ.
+- **Certificado digital A1:** quadro em Configurações › Fiscal para enviar o .pfx e a senha (guardados criptografados, nunca voltam para a tela), com titular, validade, aviso de vencimento e "Testar conexão com a SEFAZ". Certificados com criptografia antiga são convertidos sozinhos.
+- **Contingência offline da NFC-e:** se a SEFAZ não responder na venda, a NFC-e sai em contingência com DANFCE e QR Code, e o reenvio automático a transmite quando a SEFAZ voltar.
+- **Numeração própria:** um número por venda e modelo, reaproveitado no reenvio (sem pular nem repetir); resposta perdida e duplicidade viram consulta pela chave. Série e próximo número da NF-e e alíquota de ICMS (regime normal) na tela.
+- **NF-e para outro estado:** CFOP 5xxx vira 6xxx e o código IBGE da cidade do cliente vem do CEP.
+- **CEP da empresa** no cadastro fiscal.
+- Doc: seção "SEFAZ direto" em `docs/pdv/nota-fiscal.md`.
 
 ## [12.78.1] - 2026-12-22
 
