@@ -8,6 +8,7 @@ namespace App\Functions;
 
 use App\Data\Viewer;
 use App\Services\Finance\CustomerSheetService;
+use App\Services\Finance\FinanceReportService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\ReconcileService;
@@ -20,13 +21,14 @@ use InvalidArgumentException;
  * recurring, recurring_save, recurring_delete, settings, settings_save, alert_preview,
  * accounts, account_save, account_delete, statement, transaction_save, transfer, transaction_delete (caixa e bancos),
  * card_fees, card_fees_save (taxa da maquininha), customer_sheet (ficha financeira do cliente),
- * bank_import, bank_lines, bank_match, bank_create, bank_pay, bank_ignore, bank_undo, bank_clear (conciliação do extrato OFX).
+ * bank_import, bank_lines, bank_match, bank_create, bank_pay, bank_ignore, bank_undo, bank_clear (conciliação do extrato OFX),
+ * dre, cashflow (relatórios: DRE gerencial e fluxo de caixa realizado e projetado).
  * Só o administrador da empresa usa o Financeiro.
  */
 class Finance extends ServerFunction
 {
     public function __construct(private readonly FinanceService $finance, private readonly LedgerService $ledger, private readonly CustomerSheetService $sheets,
-        private readonly ReconcileService $reconcile) {}
+        private readonly ReconcileService $reconcile, private readonly FinanceReportService $reports) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -72,6 +74,8 @@ class Finance extends ServerFunction
                 'bank_pay' => ['line' => $this->reconcile->payPayable($tenantId, $id, (string) ($in['payable_id'] ?? ''), $viewer->id)],
                 'bank_ignore' => ['line' => $this->reconcile->ignore($tenantId, $id, $viewer->id)],
                 'bank_undo' => ['line' => $this->reconcile->undo($tenantId, $id)],
+                'dre' => $this->reports->dre($tenantId, $in['from'] ?? null, $in['to'] ?? null),
+                'cashflow' => $this->reports->cashflow($tenantId, (int) ($in['days'] ?? 90), (int) ($in['past_months'] ?? 6)),
                 'bank_clear' => ['removed' => $this->reconcile->clearPending($tenantId, (string) ($in['account_id'] ?? ''))],
                 'transaction_delete' => ['success' => $this->ledger->deleteTransaction($tenantId, $id)],
                 default => $this->fail('Ação desconhecida.'),
