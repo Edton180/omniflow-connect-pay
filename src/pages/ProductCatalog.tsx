@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag, Boxes, Layers, Bookmark, Undo2, MoreVertical } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag, Boxes, Layers, Bookmark, Undo2, MoreVertical, Factory, Percent } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
@@ -30,11 +30,16 @@ import { KitDialog } from "@/components/products/KitDialog";
 import { VariationsDialog } from "@/components/products/VariationsDialog";
 import { ReservationsPanel } from "@/components/products/ReservationsPanel";
 import { SupplierReturnsPanel } from "@/components/products/SupplierReturnsPanel";
+import { ProductionPanel } from "@/components/products/ProductionPanel";
+import { RepricePanel, loadPricing, suggestedPrice } from "@/components/products/RepricePanel";
+import { useAuth } from "@/hooks/useAuth";
 export default function ProductCatalog() {
   const [perguntar, janela] = usePrompt();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole("tenant_admin") || hasRole("super_admin");
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -82,6 +87,7 @@ export default function ProductCatalog() {
 
   const categories = [...new Set(products.map((p: any) => p.category).filter(Boolean))];
   const [activeTab, setActiveTab] = useState("products");
+  const { data: pricing } = useQuery({ queryKey: ["pdv_pricing", tenantId], enabled: !!tenantId && dialogOpen, queryFn: () => loadPricing(tenantId!), staleTime: 60_000 });
   const [transferDialog, setTransferDialog] = useState(false);
   const [transferData, setTransferData] = useState({ product_id: "", from_store_id: "", to_store_id: "", quantity: "1" });
 
@@ -259,6 +265,8 @@ export default function ProductCatalog() {
             <TabsTrigger value="purchases"><Truck className="h-4 w-4 mr-1" /> Pedidos de compra</TabsTrigger>
             <TabsTrigger value="reservations"><Bookmark className="h-4 w-4 mr-1" /> Reservas</TabsTrigger>
             <TabsTrigger value="returns"><Undo2 className="h-4 w-4 mr-1" /> Devolução de compra</TabsTrigger>
+            <TabsTrigger value="production"><Factory className="h-4 w-4 mr-1" /> Produção</TabsTrigger>
+            {isAdmin && <TabsTrigger value="reprice"><Percent className="h-4 w-4 mr-1" /> Preços</TabsTrigger>}
             {stores.length > 0 && <TabsTrigger value="inventory"><ArrowRightLeft className="h-4 w-4 mr-1" /> Estoque por Loja</TabsTrigger>}
           </TabsList>
 
@@ -343,6 +351,16 @@ export default function ProductCatalog() {
           <TabsContent value="returns" className="mt-4">
             {activeTab === "returns" && <SupplierReturnsPanel tenantId={tenantId} products={products} />}
           </TabsContent>
+
+          <TabsContent value="production" className="mt-4">
+            {activeTab === "production" && <ProductionPanel tenantId={tenantId} products={products} stores={stores} isAdmin={isAdmin} />}
+          </TabsContent>
+
+          {isAdmin && (
+            <TabsContent value="reprice" className="mt-4">
+              {activeTab === "reprice" && <RepricePanel tenantId={tenantId} products={products} />}
+            </TabsContent>
+          )}
 
           <TabsContent value="stores" className="mt-4 space-y-4">
             <div className="flex justify-end">
@@ -581,6 +599,13 @@ export default function ProductCatalog() {
                 {parseFloat(formData.cost_price) > 0 && parseFloat(formData.unit_price) > 0 && (
                   <div className="p-3 bg-muted rounded-lg text-sm">
                     <strong>Margem calculada:</strong> {(((parseFloat(formData.unit_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price)) * 100).toFixed(1)}%
+                  </div>
+                )}
+                {pricing && parseFloat(formData.cost_price) > 0 && suggestedPrice(parseFloat(formData.cost_price), pricing) > 0 && (
+                  <div className="p-3 rounded-lg border text-sm flex flex-wrap items-center gap-2">
+                    <span><strong>Preço sugerido:</strong> R$ {suggestedPrice(parseFloat(formData.cost_price), pricing).toFixed(2)}</span>
+                    <span className="text-xs text-muted-foreground">pela formação de preço da empresa (aba Preços)</span>
+                    <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setFormData({ ...formData, unit_price: suggestedPrice(parseFloat(formData.cost_price), pricing).toFixed(2) })}>Usar este preço</Button>
                   </div>
                 )}
                 <div className="rounded-md border p-3 space-y-3">
