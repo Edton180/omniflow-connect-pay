@@ -775,6 +775,8 @@ ações dele. A aba **Documentação** traz os eventos e exemplos.
 | POST | `/contatos` | Cria ou atualiza contato: `name`, `phone` ou `email`, `tags` |
 | GET | `/tickets?status=open` | Lista tickets |
 | PATCH | `/tickets/{id}` | Muda o status, ex.: `{"status": "closed"}` |
+| GET | `/sequencias` | Lista as sequências (Disparos › Sequências) |
+| POST | `/sequencias/{id}/inscrever` | Inscreve um contato: `{"contact_id": "..."}` ou `{"to": "5511999999999", "name": "Maria"}` (cria o contato se não existir) |
 
 ```bash
 curl -X POST https://SEU-DOMINIO/api/v1/mensagens \

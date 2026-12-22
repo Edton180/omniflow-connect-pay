@@ -37,6 +37,7 @@ export type BlockData = {
   path?: string;
   send?: boolean;
   column_id?: string;
+  sequence_id?: string;
   validate?: string;
   hours?: number;
   priority?: string;
@@ -57,7 +58,7 @@ type BlockDef = {
   initial: () => BlockData;
 };
 
-export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string>; columns?: Record<string, string>; forms?: Record<string, string> };
+export type SummaryCtx = { queues: Record<string, string>; agents: Record<string, string>; aiAgents?: Record<string, string>; flows?: Record<string, string>; columns?: Record<string, string>; forms?: Record<string, string>; sequences?: Record<string, string> };
 
 /** Nomes de filas e atendentes para o resumo dos blocos. */
 export const SummaryContext = createContext<SummaryCtx>({ queues: {}, agents: {} });
@@ -113,6 +114,7 @@ export const BLOCKS: Record<string, BlockDef> = {
   ai_reply: { label: "Pergunta à IA", icon: Sparkles, color: "#9333ea", group: "Integrações", summary: (d) => `${d.text || "Escreva o pedido"}${d.variable ? ` → {${d.variable}}` : ""}`, initial: () => ({ text: "Resuma em uma frase o pedido do cliente: {pedido}", variable: "resumo", send: false }) },
   crm: { label: "Oportunidade no CRM", icon: Kanban, color: "#c2410c", group: "Integrações", summary: (d, c) => `${c.columns?.[d.column_id || ""] || "Escolha a coluna"}${d.value ? ` · R$ ${d.value}` : ""}`, initial: () => ({ value: "" }) },
   note: { label: "Anotação no contato", icon: StickyNote, color: "#a16207", group: "Integrações", summary: (d) => d.text || "Escreva a anotação", initial: () => ({ text: "Interesse: {setor}" }) },
+  sequence: { label: "Inscrever em sequência", icon: ListOrdered, color: "#7c3aed", group: "Integrações", summary: (d, c) => c.sequences?.[d.sequence_id || ""] || "Escolha a sequência", initial: () => ({}) },
   schedule: { label: "Agendar mensagem", icon: CalendarClock, color: "#0e7490", group: "Integrações", summary: (d) => `Daqui a ${fmtMinutes(d.minutes || 1440)}: ${d.text || "mensagem"}`, initial: () => ({ text: "Oi {first_name}, conseguiu resolver?", minutes: 1440 }) },
   end: { label: "Encerrar atendimento", icon: CircleStop, color: "#dc2626", group: "Atendimento", final: true, summary: (d) => d.reason ? `Motivo: ${d.reason}` : (d.text || "Encerra a conversa"), initial: () => ({ text: "Obrigado pelo contato! 👋", reason: "" }) },
 };

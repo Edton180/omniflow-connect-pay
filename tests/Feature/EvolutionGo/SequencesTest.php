@@ -10,6 +10,8 @@ use App\Data\Schema;
 use App\Data\Store;
 use App\Models\User;
 use App\Services\EvolutionGo\EvolutionGoProvisioner;
+use App\Services\Flows\FlowRunner;
+use App\Services\Outbound\OutboundService;
 use App\Services\Sequences\SequenceService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -65,7 +67,7 @@ class SequencesTest extends EvolutionGoTestCase
         return Store::system()->insert('contacts', ['tenant_id' => $tenant ?? $this->tenant, 'name' => $name, 'phone' => $phone])['id'];
     }
 
-    private function enrollment(string $seq, string $contact): object
+    private function enrollment(string $seq, string $contact): ?object
     {
         return DB::table('sequence_enrollments')->where('sequence_id', $seq)->where('contact_id', $contact)->first();
     }
@@ -177,6 +179,35 @@ class SequencesTest extends EvolutionGoTestCase
         $this->postJson('/api/functions/sequences', ['action' => 'stats', 'id' => $seq])->assertOk()->assertJsonPath('enrollments.active', 1);
 
         $this->actingAs($this->user($this->tenant()))->postJson('/api/functions/sequences', ['action' => 'stats', 'id' => $seq])->assertNotFound();
+    }
+
+    public function test_bloco_do_fluxo_e_api_inscrevem(): void
+    {
+        $this->at('2026-12-21 10:00');
+        $seq = $this->sequence([[60, 'Oi']]);
+        $alien = $this->sequence([[60, 'Oi']], ['tenant_id' => $this->tenant(), 'channel_id' => null]);
+        $ana = $this->contact('Ana', '5511977776666');
+        $flow = Schema::newId();
+        DB::table('flows')->insert(['id' => $flow, 'tenant_id' => $this->tenant, 'name' => 'Boas-vindas', 'is_active' => true, 'trigger_type' => 'keyword', 'trigger_value' => 'x',
+            'channel_ids' => '[]', 'execution_count' => 0, 'priority' => 0,
+            'nodes' => json_encode([['id' => 's', 'type' => 'start', 'data' => []], ['id' => 'q', 'type' => 'sequence', 'data' => ['sequence_id' => $seq]],
+                ['id' => 'x', 'type' => 'sequence', 'data' => ['sequence_id' => $alien]], ['id' => 'm', 'type' => 'message', 'data' => ['text' => 'Pronto']]]),
+            'edges' => json_encode([['source' => 's', 'target' => 'q'], ['source' => 'q', 'target' => 'x'], ['source' => 'x', 'target' => 'm']])]);
+        $contact = Store::system()->find('contacts', $ana);
+        $this->assertTrue(app(FlowRunner::class)->start($flow, $this->channel, app(OutboundService::class)->ticket($this->channel, $contact), $contact));
+        $this->assertSame('flow', $this->enrollment($seq, $ana)->source);
+        $this->assertNull($this->enrollment($alien, $ana), 'sequência de outra empresa é ignorada');
+        $this->assertContains('Pronto', $this->sentTexts(), 'o fluxo segue depois do bloco');
+
+        $token = 'of_'.str_repeat('a', 40);
+        DB::table('api_tokens')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'name' => 'teste', 'token_hash' => hash('sha256', $token), 'last_four' => 'aaaa']);
+        $h = ['Authorization' => 'Bearer '.$token];
+        $this->getJson('/api/v1/sequencias', $h)->assertOk()->assertJsonPath('meta.total', 1);
+        $res = $this->postJson("/api/v1/sequencias/{$seq}/inscrever", ['to' => '+55 11 96666-5555', 'name' => 'Bruno'], $h)->assertCreated()->assertJsonPath('data.enrolled', true);
+        $this->assertSame('api', $this->enrollment($seq, $res->json('data.contact_id'))->source);
+        $this->postJson("/api/v1/sequencias/{$alien}/inscrever", ['contact_id' => $ana], $h)->assertNotFound();
+        $other = $this->contact('Carla', '5511955554444', $this->tenant());
+        $this->postJson("/api/v1/sequencias/{$seq}/inscrever", ['contact_id' => $other], $h)->assertNotFound();
     }
 
     private function user(string $tenant): User
