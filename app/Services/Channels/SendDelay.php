@@ -101,13 +101,18 @@ class SendDelay
     public static function claim(array $message): bool
     {
         $payload = self::payload($message['payload'] ?? null);
+        if (isset($payload['held'])) {
+            return false; // outro job já tirou esta mensagem da espera e está enviando
+        }
         if (empty($payload['hold_until'])) {
             return true;
         }
         $payload['held'] = $payload['hold_seconds'] ?? true;
         unset($payload['hold_until']);
 
+        // Um só vencedor: o segundo job que tentar já encontra "held" gravado e não envia
         return DB::table('messages')->where('id', $message['id'])->where('status', 'sending')
+            ->where('payload', 'not like', '%"held"%')
             ->update(['payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]) > 0;
     }
 

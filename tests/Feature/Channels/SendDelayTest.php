@@ -119,6 +119,18 @@ class SendDelayTest extends TestCase
         Http::assertSent(fn (Request $r) => ($r['message'] ?? '') === 'Certo');
     }
 
+    public function test_dois_jobs_da_mesma_mensagem_enviam_uma_vez(): void
+    {
+        $m = $this->type('Oi');
+        $this->expire($m['id']);
+        $stale = Store::system()->find('messages', $m['id']);
+        app(ChannelManager::class)->deliver($m['id']);
+        DB::table('messages')->where('id', $m['id'])->update(['status' => 'sending']); // segundo job leu antes do envio
+        $this->assertNull(\App\Services\Channels\SendDelay::group($stale));
+        $this->assertNull(\App\Services\Channels\SendDelay::group(Store::system()->find('messages', $m['id'])));
+        Http::assertSentCount(1);
+    }
+
     public function test_encaminhar_copia_para_outra_conversa(): void
     {
         $db = Store::system();
