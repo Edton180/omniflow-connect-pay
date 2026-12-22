@@ -1,14 +1,10 @@
 # Telas que ainda não têm tutorial. A lista diminui a cada etapa e deve terminar vazia.
 # A verificação falha se uma tela nova surgir sem tutorial e sem estar aqui.
-/manual-payment-proof
 /admin/payment-proofs
 /evaluation-ranking
 /payments
-/invoices
-/transactions
 /webhooks
 /webhook-config
-/branding
 /landing-page-editor
 /admin/tenants
 /admin/revenda
@@ -25,8 +21,6 @@
 /admin/saude
 /admin/whatsapp-bob
 /admin/dominios
-/tenant/settings
-/tenant/invoices
 /broadcast
 /flows
 /flows/:id
@@ -37,7 +31,6 @@
 /whatsapp-flows
 /n8n-integration
 /audit-logs
-/privacidade
 /admin/themes
 /advanced-analytics
 /ai-agents

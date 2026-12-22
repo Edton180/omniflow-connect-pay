@@ -47,6 +47,14 @@ class DemoSeeder extends Seeder
             $agents[] = $this->user($email, $name, $tenant, 'agent');
         }
 
+        // Faturas da assinatura (tutorial de faturas): paga no mês passado e a do mês, a vencer; Pix manual da plataforma
+        $this->row('payment_gateways', ['tenant_id' => null, 'gateway_name' => 'manual', 'is_active' => true,
+            'config' => json_encode(['pix_key' => 'financeiro@omniflow.exemplo', 'pix_name' => 'OmniFlow', 'instructions' => 'Pague pelo Pix e envie o comprovante.'])]);
+        $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'paid', 'description' => 'Plano Profissional - novembro',
+            'due_date' => $this->now->copy()->subDays(25), 'paid_at' => $this->now->copy()->subDays(26)]);
+        $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'pending', 'description' => 'Plano Profissional - dezembro',
+            'due_date' => $this->now->copy()->addDays(5)]);
+
         $demoTenants = [];
         foreach ([['Loja do Centro', 'Ativa'], ['Pet Feliz', 'Ativa'], ['Clínica Sorriso', 'Teste']] as $i => [$name]) {
             $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => 'demo-'.$i, 'is_active' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
