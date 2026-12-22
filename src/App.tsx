@@ -75,6 +75,11 @@ const WebChatSetup = lazy(() => import("./pages/WebChatSetup"));
 const SuperAdminBackup = lazy(() => import("./pages/SuperAdminBackup"));
 const SystemUpdate = lazy(() => import("./pages/SystemUpdate"));
 const Tasks = lazy(() => import("./pages/Tasks"));
+const SstDashboard = lazy(() => import("./pages/sst/SstDashboard"));
+const SstCompanies = lazy(() => import("./pages/sst/SstCompanies"));
+const SstCompanyDetail = lazy(() => import("./pages/sst/SstCompanyDetail"));
+const SstEmployees = lazy(() => import("./pages/sst/SstEmployees"));
+const SstProfessionals = lazy(() => import("./pages/sst/SstProfessionals"));
 const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
@@ -246,6 +251,11 @@ const App = () => (
             <Route path="/pdv/delivery" element={<AuthGuard requireAuth><Delivery /></AuthGuard>} />
             <Route path="/sales-funnel" element={<AuthGuard requireAuth><CRM /></AuthGuard>} />
             <Route path="/tasks" element={<AuthGuard requireAuth><Tasks /></AuthGuard>} />
+            <Route path="/sst" element={<AuthGuard requireAuth><SstDashboard /></AuthGuard>} />
+            <Route path="/sst/empresas" element={<AuthGuard requireAuth><SstCompanies /></AuthGuard>} />
+            <Route path="/sst/empresas/:id" element={<AuthGuard requireAuth><SstCompanyDetail /></AuthGuard>} />
+            <Route path="/sst/funcionarios" element={<AuthGuard requireAuth><SstEmployees /></AuthGuard>} />
+            <Route path="/sst/profissionais" element={<AuthGuard requireAuth><SstProfessionals /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
