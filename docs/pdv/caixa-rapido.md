@@ -40,7 +40,7 @@ Alt+P (buscar produto), Alt+N (nova venda) e Esc continuam fixos.
 
 Quem vende no salão (até pelo celular) não precisa de caixa aberto. Botão **Pré-venda** no PDV: lance os produtos, o cliente e o desconto e clique em **Enviar ao caixa** (ou a tecla de finalizar).
 
-No caixa, a pré-venda aparece em **Vendas em espera** (tecla F7 no padrão), no quadro "Pré-vendas dos vendedores", e chega um aviso na tela. **Receber** abre a venda com tudo o que o vendedor lançou; aí é só cobrar. Se dois caixas clicarem ao mesmo tempo, só um recebe.
+No caixa, a pré-venda aparece em **Vendas em espera** (tecla F7 no padrão), no quadro "Pré-vendas dos vendedores", e chega um aviso na tela. **Receber** abre a venda com tudo o que o vendedor lançou; aí é só cobrar. Se dois caixas clicarem ao mesmo tempo, só um recebe. Se a página do caixa for recarregada antes de fechar a venda, a pré-venda continua na lista dele ("Recebida por você") até a venda ser gravada.
 
 - A pré-venda não baixa estoque: o estoque sai quando o caixa fecha a venda.
 - O vendedor que fez ou quem pode cancelar vendas apaga a pré-venda (lixeira).

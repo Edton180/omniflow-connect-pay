@@ -118,6 +118,8 @@ export default function ServiceOrders() {
   const [approvalAsk, setApprovalAsk] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(() => new URLSearchParams(window.location.search).has("aprovar"));
   const approvalRef = useRef<string | null>(null);
+  // Pré-venda recebida: sai da lista do caixa quando a venda é gravada
+  const presaleRef = useRef<string | null>(null);
   const [heldList, setHeldList] = useState<HeldSale[]>([]);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -519,7 +521,7 @@ export default function ServiceOrders() {
     });
     setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0); setReservationIds([]);
     setFocusProduct(null); setSaleTab("product"); setProductSearch("");
-    setPresaleMode(false); approvalRef.current = null;
+    setPresaleMode(false); approvalRef.current = null; presaleRef.current = null;
   };
 
   // Item com a promoção do produto aplicada (oferta, atacarejo, leve X pague Y)
@@ -680,7 +682,7 @@ export default function ServiceOrders() {
     if (!dialogOpen) { resetForm("sale"); setDialogOpen(true); }
     setEditingOrder(null); setFormData(st.formData); setItems(st.items || []); setDiscount(st.discount || 0); setPayments([]);
     setSelectedContactId(st.selectedContactId || null); setReservationIds(st.reservationIds || []); setAssignedTo(st.assignedTo || "");
-    setPresaleMode(false); approvalRef.current = null;
+    setPresaleMode(false); approvalRef.current = null; presaleRef.current = null;
     refreshHeld(); setHeldOpen(false);
   };
 
@@ -714,6 +716,7 @@ export default function ServiceOrders() {
       const r = await pdv<{ presale: { state: Record<string, any> } }>({ action: "presale_take", tenant_id: tenantId, id: p.id });
       holdSale(); // a venda que está na tela vai para a espera
       loadSaleState(r.presale.state);
+      presaleRef.current = p.id;
     } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
     queryClient.invalidateQueries({ queryKey: ["pdv_presales"] });
   };
@@ -829,6 +832,7 @@ export default function ServiceOrders() {
         // Código da venda nova: se a internet cair, ela é guardada e reenviada sem duplicar
         offline_id: editingOrder ? undefined : crypto.randomUUID(),
         discount_approval_id: approvalRef.current,
+        presale_id: editingOrder ? undefined : presaleRef.current,
       };
       try {
         return (await pdv<{ sale: any }>(body)).sale;
@@ -865,6 +869,7 @@ export default function ServiceOrders() {
       queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
       queryClient.invalidateQueries({ queryKey: ["stock_overview"] });
       queryClient.invalidateQueries({ queryKey: ["pdv_reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["pdv_presales"] });
     },
     onError: (err: any) => {
       // Desconto acima do limite: oferece pedir ao gerente em vez de só mostrar o erro

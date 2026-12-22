@@ -92,7 +92,7 @@ class Pdv extends ServerFunction
                 'customer_status' => ['status' => $this->pdv->customerStatus($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'settings' => ['settings' => $this->loyalty->settings($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'presale_send' => ['presale' => $this->counter->presaleSend($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
-                'presales' => ['presales' => $this->counter->presales($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
+                'presales' => ['presales' => $this->counter->presales($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
                 'presale_take' => ['presale' => $this->counter->presaleTake($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'presale_cancel' => ['ok' => $this->counter->presaleCancel($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'discount_request' => ['approval' => $this->counter->discountRequest($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],

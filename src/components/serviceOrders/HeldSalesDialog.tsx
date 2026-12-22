@@ -30,7 +30,7 @@ export const heldSales = {
   },
 };
 
-export interface Presale { id: string; title: string; seller_name: string | null; contact_name: string | null; total: number; created_at: string }
+export interface Presale { id: string; status?: string; title: string; seller_name: string | null; contact_name: string | null; total: number; created_at: string }
 
 interface Props {
   open: boolean; onOpenChange: (o: boolean) => void; sales: HeldSale[]; onResume: (s: HeldSale) => void; onDiscard: (id: string) => void;
@@ -53,7 +53,7 @@ export function HeldSalesDialog({ open, onOpenChange, sales, onResume, onDiscard
                 <div key={p.id} className="flex items-center justify-between gap-2 p-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{p.title}{p.contact_name ? ` · ${p.contact_name}` : ""}</p>
-                    <p className="text-xs text-muted-foreground">{p.seller_name || "Vendedor"} · {format(new Date(p.created_at.replace(" ", "T")), "HH:mm")} · R$ {Number(p.total).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">{p.status === "taken" ? "Recebida por você, ainda não fechada · " : ""}{p.seller_name || "Vendedor"} · {format(new Date(p.created_at.replace(" ", "T")), "HH:mm")} · R$ {Number(p.total).toFixed(2)}</p>
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Button size="sm" onClick={() => onTakePresale?.(p)}><Play className="mr-1 h-3 w-3" /> Receber</Button>

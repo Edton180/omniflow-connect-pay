@@ -54,10 +54,14 @@ class CounterService
         return $this->presaleRow(DB::table('pdv_presales')->where('id', $id)->first());
     }
 
-    /** Pré-vendas esperando o caixa (das últimas 48 h), da loja escolhida ou sem loja. */
-    public function presales(string $tenantId, ?string $storeId): array
+    /**
+     * Pré-vendas esperando o caixa (das últimas 48 h), da loja escolhida ou sem loja. As que este caixa
+     * recebeu e ainda não fechou continuam na lista dele (a página pode ter sido recarregada no meio).
+     */
+    public function presales(Viewer $viewer, string $tenantId, ?string $storeId): array
     {
-        return DB::table('pdv_presales')->where('tenant_id', $tenantId)->where('status', 'open')
+        return DB::table('pdv_presales')->where('tenant_id', $tenantId)
+            ->where(fn ($q) => $q->where('status', 'open')->orWhere(fn ($t) => $t->where('status', 'taken')->where('taken_by', $viewer->id)))
             ->where('created_at', '>=', now()->subHours(48))
             ->when($storeId, fn ($q) => $q->where(fn ($w) => $w->where('store_id', $storeId)->orWhereNull('store_id')))
             ->orderBy('created_at')->limit(100)->get()->map(fn ($r) => $this->presaleRow($r))->all();
@@ -69,12 +73,15 @@ class CounterService
         if (! $this->pdv->permissions($viewer, $tenantId)['can_create_sale']) {
             throw new InvalidArgumentException('Você não tem permissão para criar vendas.');
         }
-        $took = DB::table('pdv_presales')->where('id', $id)->where('tenant_id', $tenantId)->where('status', 'open')
+        // Aberta, ou já recebida por este mesmo caixa e ainda não fechada
+        $took = DB::table('pdv_presales')->where('id', $id)->where('tenant_id', $tenantId)
+            ->where(fn ($q) => $q->where('status', 'open')->orWhere(fn ($t) => $t->where('status', 'taken')->where('taken_by', $viewer->id)))
             ->update(['status' => 'taken', 'taken_by' => $viewer->id, 'taken_at' => now(), 'updated_at' => now()]);
-        if (! $took) {
+        $row = DB::table('pdv_presales')->where('id', $id)->where('tenant_id', $tenantId)->first();
+        // O MySQL conta 0 linhas quando o mesmo caixa pega de novo no mesmo segundo: confere pelo dono
+        if (! $took && ! ($row && $row->status === 'taken' && $row->taken_by === $viewer->id)) {
             throw new InvalidArgumentException('Esta pré-venda já foi aberta em outro caixa ou cancelada.');
         }
-        $row = DB::table('pdv_presales')->where('id', $id)->first();
 
         return $this->presaleRow($row) + ['state' => json_decode((string) $row->state, true) ?: []];
     }
@@ -82,10 +89,11 @@ class CounterService
     public function presaleCancel(Viewer $viewer, string $tenantId, string $id): bool
     {
         $row = DB::table('pdv_presales')->where('id', $id)->where('tenant_id', $tenantId)->first();
-        if (! $row || $row->status !== 'open') {
+        $mine = $row && $row->status === 'taken' && $row->taken_by === $viewer->id;
+        if (! $row || ($row->status !== 'open' && ! $mine)) {
             throw new InvalidArgumentException('Pré-venda não encontrada.');
         }
-        if ($row->created_by !== $viewer->id && ! $viewer->isAdminOf($tenantId) && ! $this->pdv->permissions($viewer, $tenantId)['can_cancel_sale']) {
+        if (! $mine && $row->created_by !== $viewer->id && ! $viewer->isAdminOf($tenantId) && ! $this->pdv->permissions($viewer, $tenantId)['can_cancel_sale']) {
             throw new InvalidArgumentException('Só quem fez a pré-venda ou quem pode cancelar vendas apaga esta pré-venda.');
         }
         DB::table('pdv_presales')->where('id', $id)->update(['status' => 'cancelled', 'updated_at' => now()]);
@@ -95,7 +103,7 @@ class CounterService
 
     private function presaleRow(object $r): array
     {
-        return ['id' => $r->id, 'store_id' => $r->store_id, 'seller_name' => $r->seller_name, 'title' => $r->title,
+        return ['id' => $r->id, 'status' => $r->status, 'store_id' => $r->store_id, 'seller_name' => $r->seller_name, 'title' => $r->title,
             'contact_name' => $r->contact_name, 'total' => (float) $r->total, 'created_at' => $r->created_at, 'created_by' => $r->created_by];
     }
 

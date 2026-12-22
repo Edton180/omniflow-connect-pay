@@ -452,6 +452,11 @@ class PdvService
         if ($approval) {
             DB::table('pdv_discount_approvals')->where('id', $approval)->update(['used_order_id' => $id]);
         }
+        // Pré-venda recebida por este caixa: sai da lista quando a venda é gravada
+        if (! empty($d['presale_id'])) {
+            DB::table('pdv_presales')->where('id', $d['presale_id'])->where('tenant_id', $tenantId)->where('status', 'taken')
+                ->where('taken_by', $viewer->id)->update(['status' => 'done', 'updated_at' => now()]);
+        }
 
         $sale = $this->sale($id);
         $sale['cashback'] = $cashback;

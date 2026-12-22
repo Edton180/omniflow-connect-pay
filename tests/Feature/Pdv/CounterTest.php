@@ -78,17 +78,25 @@ class CounterTest extends TestCase
         $state = ['items' => $this->items(), 'discount' => 0];
         $p = $this->counter->presaleSend($seller, $this->tenant, ['state' => $state, 'title' => 'Mesa 3', 'total' => 100, 'store_id' => $this->store]);
         $this->assertSame('Vendedora Ana', $p['seller_name']);
-        $this->assertCount(1, $this->counter->presales($this->tenant, $this->store));
+        $this->assertCount(1, $this->counter->presales($cashier, $this->tenant, $this->store));
 
         $taken = $this->counter->presaleTake($cashier, $this->tenant, $p['id']);
         $this->assertSame($state['items'][0]['product_id'], $taken['state']['items'][0]['product_id']);
-        $this->assertCount(0, $this->counter->presales($this->tenant, $this->store));
+        // some para os outros caixas, mas fica para quem recebeu até a venda ser gravada (página recarregada)
+        $other = $this->person(['can_create_sale' => true]);
+        $this->assertCount(0, $this->counter->presales($other, $this->tenant, $this->store));
+        $this->assertSame('taken', $this->counter->presales($cashier, $this->tenant, $this->store)[0]['status']);
+        $this->counter->presaleTake($cashier, $this->tenant, $p['id']);
         try {
-            $this->counter->presaleTake($cashier, $this->tenant, $p['id']);
-            $this->fail('pegou duas vezes');
+            $this->counter->presaleTake($other, $this->tenant, $p['id']);
+            $this->fail('dois caixas pegaram');
         } catch (InvalidArgumentException $e) {
             $this->assertStringContainsString('já foi aberta', $e->getMessage());
         }
+        $this->pdv->saveSale($cashier, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'items' => $this->items(),
+            'payments' => [['method' => 'pix_manual', 'amount' => 100]], 'presale_id' => $p['id']]);
+        $this->assertCount(0, $this->counter->presales($cashier, $this->tenant, $this->store));
+        $this->expectExceptionThrown(fn () => $this->counter->presaleTake($cashier, $this->tenant, $p['id']));
 
         // vazia, sem permissão e cancelamento por outro operador são recusados
         $this->expectExceptionThrown(fn () => $this->counter->presaleSend($seller, $this->tenant, ['state' => ['items' => []]]));
@@ -96,7 +104,7 @@ class CounterTest extends TestCase
         $other = $this->counter->presaleSend($seller, $this->tenant, ['state' => $state]);
         $this->expectExceptionThrown(fn () => $this->counter->presaleCancel($cashier, $this->tenant, $other['id']));
         $this->assertTrue($this->counter->presaleCancel($seller, $this->tenant, $other['id']));
-        $this->assertCount(0, $this->counter->presales($this->tenant, null));
+        $this->assertCount(0, $this->counter->presales($seller, $this->tenant, null));
     }
 
     public function test_desconto_acima_do_limite_com_aprovacao_do_gerente(): void
