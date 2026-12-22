@@ -17,6 +17,7 @@ use App\Services\Pdv\MenuService;
 use App\Services\Pdv\PdvService;
 use App\Services\Pdv\ProductStructureService;
 use App\Services\Pdv\PurchaseOrderService;
+use App\Services\Pdv\QuoteService;
 use App\Services\Pdv\ReservationService;
 use App\Services\Pdv\SalesReportService;
 use App\Services\Pdv\StockService;
@@ -41,6 +42,7 @@ use InvalidArgumentException;
  * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers,
  * presale_send, presales, presale_take, presale_cancel (pré-venda), discount_request, discount_approval,
  * discount_pending, discount_decide (aprovação de desconto pelo gerente),
+ * quote_save, quotes, quote_get, quote_send, quote_status (orçamentos),
  * fiscal_certificate, fiscal_certificate_remove.
  */
 class Pdv extends ServerFunction
@@ -48,7 +50,7 @@ class Pdv extends ServerFunction
     public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
         private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu, private readonly DeliveryService $delivery,
-        private readonly CounterService $counter) {}
+        private readonly CounterService $counter, private readonly QuoteService $quotes) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -101,6 +103,11 @@ class Pdv extends ServerFunction
                 'discount_approval' => ['approval' => $this->counter->discountApproval($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'discount_pending' => ['approvals' => $this->counter->discountPending($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null)), 'can_approve' => $this->counter->canApprove($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'discount_decide' => ['approval' => $this->counter->discountDecide($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (bool) ($in['approve'] ?? false))],
+                'quote_save' => ['quote' => $this->quotes->save($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'quotes' => ['quotes' => $this->quotes->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['status'] ?? null, isset($in['search']) ? trim((string) $in['search']) : null)],
+                'quote_get' => ['quote' => $this->quotes->get($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'quote_send' => ['quote' => $this->quotes->send($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'quote_status' => ['quote' => $this->quotes->setStatus($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (string) ($in['status'] ?? ''))],
                 'settings_save' => ['settings' => $this->loyalty->save($this->admin($viewer, $in), $in)],
                 'summary' => ['summary' => $this->pdv->summary($this->register($viewer, $in))],
                 'stores_today' => ['stores' => $this->pdv->storesToday($this->tenant($viewer, $in['tenant_id'] ?? null))],

@@ -292,6 +292,23 @@ async function pdv(browser) {
         await page.waitForTimeout(600);
     });
     await home();
+    await step('pdv-salvar-orcamento', async () => {
+        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.waitForTimeout(800);
+        await add('Vestido midi');
+        await add('Camisa');
+        await page.getByRole('button', { name: /^Orçamento$/ }).click();
+        await page.waitForTimeout(500);
+        await dialog().locator('textarea').fill('Entrega em 3 dias úteis. Pagamento no Pix ou cartão em até 3x.');
+    });
+    await dialog().getByRole('button', { name: 'Salvar orçamento' }).click().catch(() => {});
+    await page.waitForTimeout(1000);
+    await home();
+    await step('pdv-orcamentos', async () => {
+        await page.getByRole('button', { name: 'Orçamentos' }).click();
+        await page.waitForTimeout(1000);
+    });
+    await home();
     await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
     await page.keyboard.press('Escape');
     await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).first().click());
