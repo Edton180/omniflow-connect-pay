@@ -89,9 +89,26 @@ class WalletsTest extends TestCase
         $this->assertCount(2, $ids($ana));
         $this->assertCount(2, $ids($admin));
 
+        // Atendente não se põe como dono do contato de outro
+        $this->data($bia, 'update', 'contacts', ['values' => ['owner_id' => $bia->id]] + $this->eq($free))->assertOk();
+        $this->assertNull(DB::table('contacts')->where('id', $free)->value('owner_id'));
+
+        // Atendimento esperando na fila: só quem enxerga a fila vê o contato
+        $vendas = Schema::newId();
+        DB::table('queues')->insert(['id' => $vendas, 'tenant_id' => $t, 'name' => 'Vendas']);
+        DB::table('queue_members')->insert(['id' => Schema::newId(), 'queue_id' => $vendas, 'user_id' => $ana->id, 'tenant_id' => $t]);
+        DB::table('tenants')->where('id', $t)->update(['ticket_visibility' => 'queues']);
+        DB::table('tickets')->insert(['id' => Schema::newId(), 'tenant_id' => $t, 'contact_id' => $c, 'queue_id' => $vendas, 'channel' => 'whatsapp', 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('tickets')->where('id', $ticket)->update(['assigned_to' => null, 'status' => 'closed']);
+        $this->assertSame([$free], $ids($bia), 'Bia não está na fila Vendas');
+        DB::table('queue_members')->insert(['id' => Schema::newId(), 'queue_id' => $vendas, 'user_id' => $bia->id, 'tenant_id' => $t]);
+        $this->assertCount(2, $ids($bia));
+        DB::table('queue_members')->where('user_id', $bia->id)->delete();
+
         // Prazo vencido: contato volta a ficar sem dono
         DB::table('contacts')->where('id', $c)->update(['owner_until' => now()->subMinute()]);
         $this->assertNull(ContactWallets::ownerFor($c, null));
+        $this->assertCount(2, $ids($bia), 'carteira vencida libera o contato antes da limpeza');
         $this->assertSame(1, ContactWallets::expire());
         $this->assertNull(DB::table('contacts')->where('id', $c)->value('owner_id'));
     }
@@ -115,8 +132,10 @@ class WalletsTest extends TestCase
         $this->assertSame($ana->id, DB::table('contact_wallets')->where('contact_id', $c)->where('queue_id', $vendas)->value('user_id'));
         $this->assertNull(DB::table('contacts')->where('id', $c)->value('owner_id'), 'na múltipla a carteira é por fila');
 
-        // Cada fila tem o seu dono
-        $this->data($bia, 'insert', 'contact_wallets', ['values' => ['tenant_id' => $t, 'contact_id' => $c, 'queue_id' => $suporte, 'user_id' => $bia->id]])->assertOk();
+        // Cada fila tem o seu dono; só administrador ou supervisor mexe na carteira
+        $sup = $this->user($t, 'Sup', 'supervisor');
+        $this->data($bia, 'insert', 'contact_wallets', ['values' => ['tenant_id' => $t, 'contact_id' => $c, 'queue_id' => $suporte, 'user_id' => $bia->id]])->assertStatus(403);
+        $this->data($sup, 'insert', 'contact_wallets', ['values' => ['tenant_id' => $t, 'contact_id' => $c, 'queue_id' => $suporte, 'user_id' => $bia->id]])->assertOk();
         $this->assertSame($ana->id, ContactWallets::ownerFor($c, $vendas));
         $this->assertSame($bia->id, ContactWallets::ownerFor($c, $suporte));
     }

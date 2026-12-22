@@ -165,6 +165,10 @@ class Hooks
                 if (in_array((string) ($old['tenant_id'] ?? ''), Access::maskedContactTenants($viewer), true)) {
                     unset($changes['phone'], $changes['email']);
                 }
+                // Dono da carteira: só administrador ou supervisor troca (a carteirização automática usa o sistema)
+                if ($table === 'contacts' && ! $viewer->isService && ! $viewer->isSuperAdmin && ! Access::manages($viewer, $old['tenant_id'] ?? null)) {
+                    unset($changes['owner_id'], $changes['owner_until']);
+                }
                 // Dono trocado à mão: a carteira começa de novo com o prazo da empresa
                 if ($table === 'contacts' && array_key_exists('owner_id', $changes) && ! array_key_exists('owner_until', $changes)
                     && ($changes['owner_id'] ?? null) !== ($old['owner_id'] ?? null)) {

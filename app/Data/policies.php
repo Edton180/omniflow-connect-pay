@@ -50,7 +50,7 @@ return [
     'checkout_sessions' => ['select' => ['via:invoice_id:invoices:tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'contact_notes' => ['select' => ['tenant'], 'insert' => ['tenant'], 'update' => ['self:created_by'], 'delete' => ['self:created_by']],
     'contacts' => ['all' => ['contact_visible']],
-    'contact_wallets' => ['all' => ['tenant']],
+    'contact_wallets' => ['select' => ['tenant'], 'all' => ['tenant_manager']],
     'conversation_metadata' => ['select' => ['via:ticket_id:tickets:tenant'], 'insert' => ['via:ticket_id:tickets:tenant'], 'update' => ['via:ticket_id:tickets:tenant_admin'], 'delete' => ['via:ticket_id:tickets:tenant_admin']],
     'conversations' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'crm_columns' => ['all' => ['tenant']],
