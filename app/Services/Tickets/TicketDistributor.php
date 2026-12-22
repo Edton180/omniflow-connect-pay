@@ -7,6 +7,7 @@
 namespace App\Services\Tickets;
 
 use App\Data\Store;
+use App\Services\Crm\ContactWallets;
 use App\Services\Channels\BusinessHours;
 use Illuminate\Support\Facades\DB;
 
@@ -81,8 +82,8 @@ class TicketDistributor
             }
             $candidates = $this->candidates($queue);
             unset($candidates[$from]);
-            // Carteira: o dono do contato recebe primeiro, se estiver apto nesta fila
-            $owner = empty($ticket['contact_id']) ? null : DB::table('contacts')->where('id', $ticket['contact_id'])->value('owner_id');
+            // Carteira: o dono do contato (nesta fila, na carteira múltipla) recebe primeiro, se estiver apto
+            $owner = empty($ticket['contact_id']) ? null : ContactWallets::ownerFor((string) $ticket['contact_id'], (string) $queue->id);
             $agentId = $owner && array_key_exists($owner, $candidates)
                 ? $owner
                 : self::pick($queue->distribution_mode, $candidates, $queue->last_assigned_agent_id);

@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal, ImageDown } from "lucide-react";
+import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal, ImageDown, Merge } from "lucide-react";
 import { ContactDialog } from "./ContactDialog";
 import { ContactImportDialog } from "./ContactImportDialog";
+import { DuplicatesDialog } from "./DuplicatesDialog";
 import { ContactFieldsManager } from "./customFields";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -40,6 +41,7 @@ export const ContactList = () => {
   const [contactToDelete, setContactToDelete] = useState<any>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [photosBusy, setPhotosBusy] = useState(false);
+  const [dupsOpen, setDupsOpen] = useState(false);
   const [brokenAvatars, setBrokenAvatars] = useState<Set<string>>(new Set());
 
   // Busca a foto do WhatsApp de quem ainda não tem (importados, agenda, extraídos de grupos).
@@ -408,6 +410,11 @@ export const ContactList = () => {
           Importar
         </Button>
 
+        <Button variant="outline" onClick={() => setDupsOpen(true)} title="Acha e junta contatos com o mesmo telefone ou e-mail">
+          <Merge className="mr-2 h-4 w-4" />
+          Duplicados
+        </Button>
+
         <Button variant="outline" onClick={refreshPhotos} disabled={photosBusy} title="Busca a foto de perfil do WhatsApp de quem ainda não tem">
           {photosBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageDown className="mr-2 h-4 w-4" />}
           Fotos do WhatsApp
@@ -551,6 +558,9 @@ export const ContactList = () => {
       </AlertDialog>
 
       <ContactFieldsManager open={fieldsOpen} onOpenChange={setFieldsOpen} tenantId={effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null} />
+
+      <DuplicatesDialog open={dupsOpen} onOpenChange={setDupsOpen} onMerged={fetchContacts}
+        tenantId={effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null} />
 
       <ContactImportDialog
         open={importDialogOpen}

@@ -156,8 +156,28 @@ Guia completo em [docs/whatsapp-bob](../whatsapp-bob/README.md#chamadas-de-voz-e
   sozinho na primeira mensagem.
 - **Nova conversa** abre um ticket com o contato pelo canal escolhido.
 - A ficha mostra telefone, e-mail, tags, notas e o histórico de atendimentos.
+- **Duplicados** acha contatos com o mesmo telefone (com ou sem o nono dígito) ou o mesmo e-mail. Em cada
+  grupo, escolha qual fica e clique em **Juntar**: conversas, negócios do CRM, tarefas, agendamentos,
+  sequências, vendas e etiquetas do outro passam para ele, e o duplicado é apagado.
 
-**Quem vê:** todos da empresa.
+![Contatos duplicados](../screenshots/crm/duplicados.png)
+
+**Carteira de clientes** (Configurações › Atendimento › Carteira de clientes): o dono do contato recebe
+primeiro os atendimentos novos dele, quando está online na fila.
+
+- **Única** (pré-venda): um dono por contato. **Múltipla** (pós-venda): um dono por fila, cada equipe com o seu.
+- **Carteirização automática:** quem assumir o atendimento, ou quem ganhar o negócio no CRM, vira dono. Só
+  preenche carteira vazia ou vencida.
+- **Prazo:** de 1 a 12 meses (ou sem prazo). No fim, o contato volta a ficar sem dono.
+- **Atendente só vê os contatos da carteira dele:** contatos de outro dono somem da lista do atendente; ele
+  continua vendo os sem dono, os dos atendimentos dele e os que esperam na fila.
+- Administrador e supervisor trocam o dono no painel do contato, na conversa (na múltipla, fila por fila).
+
+![Carteira de clientes nas configurações](../screenshots/crm/carteira.png)
+
+![Dono do contato por fila, no painel da conversa](../screenshots/crm/carteira-contato.png)
+
+**Quem vê:** todos da empresa (com a carteira restrita, o atendente vê só os dele, os sem dono e os da fila).
 
 ### Filas
 

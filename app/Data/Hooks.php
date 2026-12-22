@@ -13,6 +13,7 @@ use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\SendDelay;
+use App\Services\Crm\ContactWallets;
 use App\Services\Crm\CrmAutomations;
 use App\Services\Crm\CrmRules;
 use App\Services\Events\EventBus;
@@ -164,6 +165,15 @@ class Hooks
                 if (in_array((string) ($old['tenant_id'] ?? ''), Access::maskedContactTenants($viewer), true)) {
                     unset($changes['phone'], $changes['email']);
                 }
+                // Dono da carteira: só administrador ou supervisor troca (a carteirização automática usa o sistema)
+                if ($table === 'contacts' && ! $viewer->isService && ! $viewer->isSuperAdmin && ! Access::manages($viewer, $old['tenant_id'] ?? null)) {
+                    unset($changes['owner_id'], $changes['owner_until']);
+                }
+                // Dono trocado à mão: a carteira começa de novo com o prazo da empresa
+                if ($table === 'contacts' && array_key_exists('owner_id', $changes) && ! array_key_exists('owner_until', $changes)
+                    && ($changes['owner_id'] ?? null) !== ($old['owner_id'] ?? null)) {
+                    $changes['owner_until'] = empty($changes['owner_id']) ? null : ContactWallets::until($old['tenant_id'] ?? null);
+                }
                 break;
             case 'profiles':
                 // O próprio atendente edita o perfil, mas o perfil de acesso só quem administra a empresa troca
@@ -204,6 +214,7 @@ class Hooks
                         'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent',
                         'partner_wallet_balance', 'partner_wallet_empty_since', 'wallet_suspended_status']));
                 }
+                $changes = ContactWallets::validateSettings($changes);
                 break;
             case 'payment_gateways':
                 if (array_key_exists('config', $changes)) {
@@ -238,6 +249,7 @@ class Hooks
                 case 'tickets':
                     if (! empty($row['assigned_to'])) {
                         self::adjustTicketCount($row['assigned_to'], +1);
+                        ContactWallets::claim($row['tenant_id'] ?? null, $row['contact_id'] ?? null, $row['assigned_to'], $row['queue_id'] ?? null, 'first_ticket');
                     }
                     self::createCrmLead($row);
                     break;
@@ -286,6 +298,11 @@ class Hooks
                     if ($closed($new) && ! $closed($old) && ! empty($new['contact_id']) && ($new['column_id'] ?? null) === ($old['column_id'] ?? null)) {
                         CrmAutomations::stopSequences((string) $new['column_id'], (string) $new['contact_id']);
                     }
+                    // Negócio ganho: o contato entra na carteira de quem atende (ou de quem marcou o ganho)
+                    if (($new['status'] ?? null) === 'won' && ($old['status'] ?? null) !== 'won' && ! empty($new['contact_id'])) {
+                        $t = empty($new['ticket_id']) ? null : DB::table('tickets')->where('id', $new['ticket_id'])->first(['assigned_to', 'queue_id']);
+                        ContactWallets::claim($new['tenant_id'] ?? null, $new['contact_id'], $t->assigned_to ?? $viewer->id, $t->queue_id ?? null, 'won');
+                    }
                     break;
                 case 'sst_employees':
                     SstRules::recordHistory($new, $old);
@@ -329,6 +346,7 @@ class Hooks
                     if (($new['assigned_to'] ?? null) !== ($old['assigned_to'] ?? null)) {
                         if (! empty($new['assigned_to'])) {
                             self::adjustTicketCount($new['assigned_to'], +1);
+                            ContactWallets::claim($new['tenant_id'] ?? null, $new['contact_id'] ?? null, $new['assigned_to'], $new['queue_id'] ?? null, 'first_ticket');
                         }
                         if (! empty($old['assigned_to'])) {
                             self::adjustTicketCount($old['assigned_to'], -1);
