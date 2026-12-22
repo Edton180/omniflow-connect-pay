@@ -399,7 +399,7 @@ export default function SstPpePage() {
                         <TableCell>{d.quantity}× {p?.name}{d.ca_number && <div className="text-xs text-muted-foreground">CA {d.ca_number}</div>}</TableCell>
                         <TableCell className="hidden md:table-cell">{DELIVERY_REASONS[d.reason]}{d.returned_at && <div className="text-xs">Devolvido em {fmtDate(d.returned_at)}{d.return_reason ? ` (${RETURN_REASONS[d.return_reason]})` : ""}</div>}</TableCell>
                         <TableCell className={cn("hidden md:table-cell", changeDue(d, today) && "text-amber-600 font-medium")}>{d.returned_at ? "" : fmtDate(d.next_change_on)}</TableCell>
-                        <TableCell>{d.signed_at ? <Badge variant="secondary">Assinada {fmtDate(d.signed_at)}</Badge> : d.returned_at ? "" : <Button size="sm" variant="outline" onClick={() => openSign(d)}><Signature className="h-4 w-4 mr-1" />Assinar</Button>}</TableCell>
+                        <TableCell>{d.signed_at ? <Badge variant="secondary" className="whitespace-nowrap">Assinada {fmtDate(d.signed_at)}</Badge> : d.returned_at ? "" : <Button size="sm" variant="outline" onClick={() => openSign(d)}><Signature className="h-4 w-4 mr-1" />Assinar</Button>}</TableCell>
                         <TableCell className="text-right whitespace-nowrap">
                           {!d.returned_at && <Button size="icon" variant="ghost" aria-label="Registrar devolução" onClick={() => setRet({ d, when: nowLocal(), reason: "troca", toStock: false })}><RotateCcw className="h-4 w-4" /></Button>}
                           <Button size="icon" variant="ghost" aria-label="Ficha de EPI do funcionário" onClick={() => ficha(d.employee_id)}><FileText className="h-4 w-4" /></Button>
