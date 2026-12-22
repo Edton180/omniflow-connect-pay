@@ -4,7 +4,7 @@ Módulo opcional para clínicas, consultorias e empresas que cuidam da saúde e 
 trabalhadores de seus clientes. É vendido à parte: fica desligado até o super admin marcar
 **Segurança do Trabalho** em **Módulos Habilitados** do plano ou liberar para uma empresa.
 
-## Etapa 1 (12.73.0): cadastros
+## Etapa 1 (12.74.0): cadastros
 
 | Tela | Endereço | O que faz |
 |---|---|---|
@@ -17,7 +17,7 @@ trabalhadores de seus clientes. É vendido à parte: fica desligado até o super
 ### Tabelas
 
 `sst_professionals`, `sst_companies`, `sst_units`, `sst_sectors`, `sst_roles`, `sst_ghes` e
-`sst_employees` (migração `2026_01_01_000075_create_sst_tables.php`). Todas têm `tenant_id` e passam
+`sst_employees` (migração `2026_01_01_000077_create_sst_tables.php`). Todas têm `tenant_id` e passam
 pela API de dados com as regras de `app/Data/policies.php`: cadastros abertos a toda a equipe da
 empresa; profissionais só o administrador grava.
 
