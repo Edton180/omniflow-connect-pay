@@ -36,6 +36,10 @@ return new class extends Migration
             $table->integer('delay_minutes')->default(0);
             $table->text('message')->nullable();
             $table->foreignUuid('flow_id')->nullable()->constrained('flows')->nullOnDelete();
+            // WhatsApp oficial: modelo aprovado para quem está fora da janela de 24 h
+            $table->string('template_name', 512)->nullable();
+            $table->string('template_language', 20)->nullable();
+            $table->json('template_params')->nullable();
             $table->integer('sent_count')->default(0);
             $table->timestamps();
             $table->index(['sequence_id', 'position']);

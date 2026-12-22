@@ -21,14 +21,15 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { ListOrdered, Loader2, Pencil, Plus, Trash2, UserPlus, Users } from "lucide-react";
 
-type Channel = { id: string; name: string; status?: string };
+type Channel = { id: string; name: string; type?: string; status?: string };
+type Tpl = { name: string; language: string; status: string; components?: { type: string; format?: string; text?: string }[] };
 type Contact = { id: string; name: string; phone?: string; tags?: string[] };
 type Unit = "minutes" | "hours" | "days";
-type StepDraft = { id?: string; amount: number; unit: Unit; mode: "text" | "flow"; message: string; flow_id: string; sent_count?: number };
+type StepDraft = { id?: string; amount: number; unit: Unit; mode: "text" | "flow"; message: string; flow_id: string; template: string; params: Record<string, string>; sent_count?: number };
 type Sequence = {
   id: string; name: string; channel_id: string | null; is_active: boolean; exit_on_reply: boolean; on_finish: string;
   window_start: string; window_end: string; days: number[] | null;
-  steps?: { id: string; position: number; delay_minutes: number; message: string | null; flow_id: string | null; sent_count: number }[];
+  steps?: { id: string; position: number; delay_minutes: number; message: string | null; flow_id: string | null; template_name: string | null; template_language: string | null; template_params: Record<string, string> | null; sent_count: number }[];
 };
 type Enrollment = { id: string; step: number; status: string; next_at: string | null; last_error: string | null; contact: { name: string; phone: string | null } | null };
 
@@ -50,6 +51,14 @@ const delayLabel = (minutes: number) => {
   return `${amount} ${unit === "days" ? (amount === 1 ? "dia" : "dias") : unit === "hours" ? (amount === 1 ? "hora" : "horas") : "min"}`;
 };
 const hhmm = (t: string) => (t || "").slice(0, 5);
+const OFFICIAL = ["waba", "whatsapp"];
+const tplBody = (t?: Tpl) => (t?.components || []).find((c) => String(c.type).toUpperCase() === "BODY")?.text || "";
+const tplVars = (text: string) => Array.from(new Set(Array.from(text.matchAll(/\{\{\s*([\w]+)\s*\}\}/g), (m) => m[1])));
+// Só modelos sem mídia e sem variável no cabeçalho: a sequência preenche apenas o corpo
+const plainHeader = (t: Tpl) => {
+  const h = (t.components || []).find((c) => String(c.type).toUpperCase() === "HEADER");
+  return !h || ((!h.format || String(h.format).toUpperCase() === "TEXT") && !tplVars(h.text || "").length);
+};
 
 type Props = { tenantId: string | null; channels: Channel[]; contacts: Contact[]; tags: string[] };
 
@@ -66,7 +75,7 @@ export function SequencesPanel({ tenantId, channels, contacts, tags }: Props) {
     if (!tenantId) return;
     setLoading(true);
     const [{ data }, { data: fl }, { data: en }] = await Promise.all([
-      db.from("sequences").select("*, steps:sequence_steps(id, position, delay_minutes, message, flow_id, sent_count)").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
+      db.from("sequences").select("*, steps:sequence_steps(id, position, delay_minutes, message, flow_id, template_name, template_language, template_params, sent_count)").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
       db.from("flows").select("id, name").eq("tenant_id", tenantId).order("name"),
       db.from("sequence_enrollments").select("sequence_id, status").eq("tenant_id", tenantId).limit(10000),
     ]);
@@ -158,6 +167,7 @@ export function SequencesPanel({ tenantId, channels, contacts, tags }: Props) {
                             <span>{step.sent_count} enviadas</span>
                           </div>
                           <p className="line-clamp-2">{step.flow_id ? `Fluxo: ${flowName(step.flow_id)}` : step.message}</p>
+                          {step.template_name && <p className="text-xs text-muted-foreground mt-1">Fora da janela de 24 h: modelo {step.template_name}</p>}
                         </li>
                       ))}
                     </ol>
@@ -186,10 +196,19 @@ function SequenceEditor({ seq, tenantId, channels, flows, onClose, onSaved }: { 
   const [onFinish, setOnFinish] = useState(seq.on_finish || "finish");
   const [steps, setSteps] = useState<StepDraft[]>(
     seq.steps?.length
-      ? seq.steps.map((s) => ({ id: s.id, ...toDraft(s.delay_minutes), mode: s.flow_id ? "flow" : "text", message: s.message || "", flow_id: s.flow_id || "", sent_count: s.sent_count }))
-      : [{ amount: 0, unit: "minutes", mode: "text", message: "", flow_id: "" }],
+      ? seq.steps.map((s) => ({ id: s.id, ...toDraft(s.delay_minutes), mode: s.flow_id ? "flow" : "text", message: s.message || "", flow_id: s.flow_id || "",
+          template: s.template_name ? `${s.template_name}|${s.template_language || "pt_BR"}` : "", params: s.template_params || {}, sent_count: s.sent_count }))
+      : [{ amount: 0, unit: "minutes", mode: "text", message: "", flow_id: "", template: "", params: {} }],
   );
   const [saving, setSaving] = useState(false);
+  const [templates, setTemplates] = useState<Tpl[]>([]);
+  const official = OFFICIAL.includes(channels.find((c) => c.id === channelId)?.type || "");
+
+  useEffect(() => {
+    if (!official) return setTemplates([]);
+    db.functions.invoke("manage-waba-templates", { body: { action: "list", channelId } })
+      .then(({ data }) => setTemplates(((data?.templates || []) as Tpl[]).filter((t) => t.status === "APPROVED" && plainHeader(t))));
+  }, [official, channelId]);
 
   const patch = (i: number, p: Partial<StepDraft>) => setSteps((list) => list.map((s, k) => (k === i ? { ...s, ...p } : s)));
 
@@ -198,7 +217,9 @@ function SequenceEditor({ seq, tenantId, channels, flows, onClose, onSaved }: { 
     if (!channelId) return toast.error("Escolha o canal que vai enviar.");
     if (!days.length) return toast.error("Marque pelo menos um dia.");
     if (start >= end) return toast.error("O horário de início precisa ser antes do fim.");
-    if (steps.some((s) => (s.mode === "text" ? !s.message.trim() : !s.flow_id))) return toast.error("Toda etapa precisa de uma mensagem ou de um fluxo.");
+    if (steps.some((s) => (s.mode === "text" ? !s.message.trim() && !(official && s.template) : !s.flow_id))) return toast.error("Toda etapa precisa de uma mensagem ou de um fluxo.");
+    if (official && steps.some((s) => s.template && tplVars(tplBody(templates.find((t) => `${t.name}|${t.language}` === s.template))).some((k) => !s.params[k]?.trim())))
+      return toast.error("Preencha as variáveis do modelo.");
     setSaving(true);
     try {
       const values = { name: name.trim(), channel_id: channelId, window_start: start, window_end: end, days: [...days].sort(), exit_on_reply: exitOnReply, on_finish: onFinish };
@@ -219,7 +240,12 @@ function SequenceEditor({ seq, tenantId, channels, flows, onClose, onSaved }: { 
         if (error) throw error;
       }
       for (const [position, s] of steps.entries()) {
-        const row = { position, delay_minutes: Math.max(0, Math.round(Number(s.amount) || 0)) * UNIT_MIN[s.unit], message: s.mode === "text" ? s.message.trim() : null, flow_id: s.mode === "flow" ? s.flow_id : null };
+        const [tName, tLang] = official && s.template ? s.template.split("|") : [null, null];
+        const tVars = tName ? tplVars(tplBody(templates.find((t) => `${t.name}|${t.language}` === s.template))) : [];
+        const row = {
+          position, delay_minutes: Math.max(0, Math.round(Number(s.amount) || 0)) * UNIT_MIN[s.unit], message: s.mode === "text" ? s.message.trim() : null, flow_id: s.mode === "flow" ? s.flow_id : null,
+          template_name: tName, template_language: tLang, template_params: tName ? Object.fromEntries(tVars.map((k) => [k, s.params[k] || ""])) : null,
+        };
         const { error } = s.id ? await db.from("sequence_steps").update(row).eq("id", s.id) : await db.from("sequence_steps").insert({ ...row, sequence_id: id });
         if (error) throw error;
       }
@@ -309,9 +335,24 @@ function SequenceEditor({ seq, tenantId, channels, flows, onClose, onSaved }: { 
                   <SelectContent>{flows.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
                 </Select>
               )}
+              {official && (
+                <div className="space-y-2 rounded-md bg-muted/50 p-2">
+                  <Label className="text-xs">Modelo aprovado para quem não escreveu nas últimas 24 h</Label>
+                  <Select value={s.template || "none"} onValueChange={(v) => patch(i, { template: v === "none" ? "" : v })}>
+                    <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sem modelo (a etapa falha fora da janela)</SelectItem>
+                      {templates.map((t) => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} ({t.language})</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  {s.template && tplVars(tplBody(templates.find((t) => `${t.name}|${t.language}` === s.template))).map((k) => (
+                    <Input key={k} className="h-8" placeholder={`{{${k}}}: ex.: {{primeiro_nome}}`} value={s.params[k] || ""} onChange={(e) => patch(i, { params: { ...s.params, [k]: e.target.value } })} aria-label={`Variável ${k}`} />
+                  ))}
+                </div>
+              )}
             </div>
           ))}
-          <Button variant="outline" size="sm" onClick={() => setSteps((list) => [...list, { amount: 1, unit: "days", mode: "text", message: "", flow_id: "" }])}><Plus className="h-4 w-4 mr-1" /> Adicionar etapa</Button>
+          <Button variant="outline" size="sm" onClick={() => setSteps((list) => [...list, { amount: 1, unit: "days", mode: "text", message: "", flow_id: "", template: "", params: {} }])}><Plus className="h-4 w-4 mr-1" /> Adicionar etapa</Button>
         </div>
 
         <DialogFooter>

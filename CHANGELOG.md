@@ -10,6 +10,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   envio, parada quando o cliente responde e opção de recomeçar no fim (no mínimo um dia depois).
 - Inscrição por contatos escolhidos, por etiqueta, pelo bloco **Inscrever em sequência** do fluxo e pela
   API (`GET /api/v1/sequencias`, `POST /api/v1/sequencias/{id}/inscrever`).
+- WhatsApp oficial: cada etapa pode ter um modelo aprovado para quem está fora da janela de 24 h; sem
+  modelo, a etapa falha para esse contato com o motivo e não conta como enviada.
 - Acompanhamento: contagem por situação (em andamento, concluiu, respondeu, falhou), envios por etapa e
   lista de inscritos com a etapa atual, o próximo envio e o botão **Tirar**.
 - Manual: Sequências e Mensagens agendadas (conversa, CRM, fluxo, painel) com capturas novas.

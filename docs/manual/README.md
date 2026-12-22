@@ -459,6 +459,9 @@ de orçamento ou boas-vindas.
   tem um intervalo (minutos, horas ou dias) e uma mensagem ou um fluxo do robô. A primeira etapa sai
   depois do intervalo dela, contado da inscrição; as outras, depois da anterior. Fora do horário ou num
   dia não marcado, a etapa espera o próximo horário permitido.
+- **WhatsApp oficial:** mensagem livre só vai para quem escreveu nas últimas 24 horas. Para os demais,
+  escolha em cada etapa um **modelo aprovado** (com as variáveis, que aceitam `{{primeiro_nome}}` etc.);
+  sem modelo, a etapa falha para esse contato, com o motivo em **Inscritos**, e não conta como enviada.
 - **Parar quando o cliente responder** (ligado por padrão): a resposta do cliente tira ele da sequência.
   **No fim da última etapa:** encerrar ou recomeçar (no mínimo um dia depois).
 - **Inscrever contatos:** escolha os contatos ou uma etiqueta. Também dá para inscrever pelo bloco

@@ -210,6 +210,30 @@ class SequencesTest extends EvolutionGoTestCase
         $this->postJson("/api/v1/sequencias/{$seq}/inscrever", ['contact_id' => $other], $h)->assertNotFound();
     }
 
+    public function test_whatsapp_oficial_fora_da_janela_usa_modelo_ou_falha_sem_contar(): void
+    {
+        $this->at('2026-12-21 10:00');
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.X']]])]);
+        $waba = Store::system()->insert('channels', ['tenant_id' => $this->tenant, 'name' => 'Oficial', 'type' => 'waba', 'status' => 'active',
+            'config' => ['phone_number_id' => 'PN1', 'access_token' => 'EAAG', 'business_account_id' => 'WABA1']]);
+        $seq = $this->sequence([[0, 'Oi {{primeiro_nome}}']], ['channel_id' => $waba['id']]);
+        $ana = $this->contact('Ana Lima', '5511977776666');
+        $svc = app(SequenceService::class);
+        $svc->enroll($seq, [$ana]);
+        $this->artisan('sequences:run')->assertSuccessful();
+        $row = $this->enrollment($seq, $ana);
+        $this->assertSame('failed', $row->status);
+        $this->assertStringContainsString('janela de 24 h', (string) $row->last_error);
+        $this->assertSame(0, (int) DB::table('sequence_steps')->where('sequence_id', $seq)->value('sent_count'), 'nada enviado, nada contado');
+
+        DB::table('sequence_steps')->where('sequence_id', $seq)->update(['template_name' => 'pos_venda', 'template_language' => 'pt_BR', 'template_params' => json_encode(['1' => '{{primeiro_nome}}'])]);
+        $svc->enroll($seq, [$ana]);
+        $this->artisan('sequences:run')->assertSuccessful();
+        $this->assertSame('finished', $this->enrollment($seq, $ana)->status);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/PN1/messages') && $r['type'] === 'template'
+            && $r['template']['name'] === 'pos_venda' && $r['template']['components'][0]['parameters'][0]['text'] === 'Ana');
+    }
+
     private function user(string $tenant): User
     {
         $id = Schema::newId();

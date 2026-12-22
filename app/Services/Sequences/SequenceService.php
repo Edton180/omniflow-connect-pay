@@ -9,6 +9,8 @@ namespace App\Services\Sequences;
 use App\Data\Schema;
 use App\Data\Store;
 use App\Services\Broadcast\BroadcastService;
+use App\Services\Channels\ChannelManager;
+use App\Services\Channels\MetaCosts;
 use App\Services\Flows\FlowRunner;
 use App\Services\Outbound\OutboundService;
 use Carbon\CarbonImmutable;
@@ -130,7 +132,13 @@ class SequenceService
         if (! $channel || ! $contact || $channel['tenant_id'] !== $seq->tenant_id || $contact['tenant_id'] !== $seq->tenant_id) {
             throw new InvalidArgumentException('Canal da sequência ou contato não encontrado.');
         }
-        if ($step->flow_id) {
+        // WhatsApp oficial: fora da janela de 24 h só sai modelo aprovado; sem modelo, falha aqui (antes de contar)
+        $closed = MetaCosts::isWaba($channel) && ! MetaCosts::inWindow((string) $contact['id']);
+        if ($closed && $step->template_name) {
+            $this->template($channel, $contact, $step);
+        } elseif ($closed) {
+            throw new InvalidArgumentException('Fora da janela de 24 h do WhatsApp oficial: escolha um modelo aprovado nesta etapa.');
+        } elseif ($step->flow_id) {
             $this->flows->start((string) $step->flow_id, $channel, $this->outbound->ticket($channel, $contact), $contact);
         } else {
             $this->outbound->send($channel, $contact, BroadcastService::personalize((string) $step->message, $contact));
@@ -152,6 +160,24 @@ class SequenceService
         }
 
         return true;
+    }
+
+    /** Modelo aprovado na conversa do contato; variáveis aceitam {{nome}}, {{primeiro_nome}}... */
+    private function template(array $channel, array $contact, object $step): void
+    {
+        // shortcut: só variáveis do corpo; modelo com mídia ou variável no cabeçalho não entra na lista da tela
+        $params = [];
+        foreach ((array) json_decode((string) ($step->template_params ?? '[]'), true) as $key => $value) {
+            $params[] = ['type' => 'text', 'text' => BroadcastService::personalize((string) $value, $contact) ?: '-'] + (ctype_digit((string) $key) ? [] : ['parameter_name' => (string) $key]);
+        }
+        $ticket = $this->outbound->ticket($channel, $contact, null, '[Template] '.$step->template_name);
+        $message = Store::system()->insert('messages', [
+            'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
+            'content' => '[Template '.$step->template_name.']',
+            'payload' => ['rich' => ['type' => 'template', 'templateName' => $step->template_name, 'languageCode' => $step->template_language ?: 'pt_BR',
+                'components' => $params ? [['type' => 'body', 'parameters' => $params]] : []]],
+        ]);
+        ChannelManager::queue($message['id']);
     }
 
     /** Primeiro momento a partir de $at dentro da janela de horário e dos dias da sequência. */
