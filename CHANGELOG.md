@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.89.0] - 2026-12-22
+
+### Adicionado
+- **Sequências** (Disparo em massa › Sequências): mensagens em etapas para cada contato, com intervalo
+  entre as etapas (minutos, horas ou dias), mensagem ou fluxo do robô em cada etapa, horário e dias de
+  envio, parada quando o cliente responde e opção de recomeçar no fim (no mínimo um dia depois).
+- Inscrição por contatos escolhidos, por etiqueta, pelo bloco **Inscrever em sequência** do fluxo e pela
+  API (`GET /api/v1/sequencias`, `POST /api/v1/sequencias/{id}/inscrever`).
+- Acompanhamento: contagem por situação (em andamento, concluiu, respondeu, falhou), envios por etapa e
+  lista de inscritos com a etapa atual, o próximo envio e o botão **Tirar**.
+- Manual: Sequências e Mensagens agendadas (conversa, CRM, fluxo, painel) com capturas novas.
+
 ## [12.88.0] - 2026-12-22
 
 ### Adicionado
