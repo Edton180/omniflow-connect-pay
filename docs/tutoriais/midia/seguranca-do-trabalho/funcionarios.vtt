@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.085
+Funcionários reúne os trabalhadores de todas as empresas atendidas, com setor, cargo e situação.
+
+2
+00:00:07.085 --> 00:00:13.340
+As abas separam ativos, afastados e desligados. Filtre também por empresa.
+
+3
+00:00:13.340 --> 00:00:19.404
+Busque por nome, CPF ou matrícula.
+
+4
+00:00:19.404 --> 00:00:25.700
+Para cadastrar um, clique em Novo funcionário.
+
+5
+00:00:25.700 --> 00:00:39.752
+Escolha a empresa e preencha nome e CPF. O CPF é conferido e não se repete na mesma empresa.
+
+6
+00:00:39.752 --> 00:00:47.874
+Matrícula, nascimento, sexo e admissão são os dados pedidos pelo eSocial. Depois escolha unidade, setor, cargo e GHE.
+
+7
+00:00:47.874 --> 00:00:52.500
+Clique em Salvar.
+
+8
+00:00:52.500 --> 00:00:57.634
+Para trazer muitos de uma vez, use Importar planilha.
+
+9
+00:00:57.634 --> 00:01:06.068
+Baixe o modelo, preencha no Excel e envie o arquivo .xlsx ou .csv. O sistema mostra a prévia com os erros antes de gravar.
+
+10
+00:01:06.068 --> 00:01:13.994
+Setores, cargos e GHE que ainda não existem são criados pelo nome. Quem já está cadastrado com o mesmo CPF é atualizado.

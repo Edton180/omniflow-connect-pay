@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera } from "lucide-react";
+import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera, Send, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
@@ -29,7 +29,8 @@ import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
 import { PdvShortcutsDialog, shortcutAction, shortcutKeys, type ShortcutMap } from "@/components/serviceOrders/PdvShortcutsDialog";
 import { CameraScanner, cameraScanSupported } from "@/components/common/CameraScanner";
 import { PixQrDialog, pixReady, type PixSettings } from "@/components/serviceOrders/PixQrDialog";
-import { HeldSalesDialog, heldSales, type HeldSale } from "@/components/serviceOrders/HeldSalesDialog";
+import { HeldSalesDialog, heldSales, type HeldSale, type Presale } from "@/components/serviceOrders/HeldSalesDialog";
+import { DiscountApprovalsDialog, DiscountRequestDialog, useDiscountApprovals } from "@/components/serviceOrders/DiscountApproval";
 import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvExtrasDialog";
 import { OfflineSalesBar } from "@/components/serviceOrders/OfflineSalesBar";
 import { canSellOffline, enqueueOffline, isOfflineError } from "@/lib/offlineSales";
@@ -114,6 +115,14 @@ export default function ServiceOrders() {
   const [pixAmount, setPixAmount] = useState<number | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
+  // Pré-venda: venda montada sem caixa aberto e mandada ao caixa
+  const [presaleMode, setPresaleMode] = useState(false);
+  // Desconto acima do limite: pedido ao gerente; a aprovação vai junto ao gravar a venda
+  const [approvalAsk, setApprovalAsk] = useState(false);
+  const [approvalsOpen, setApprovalsOpen] = useState(() => new URLSearchParams(window.location.search).has("aprovar"));
+  const approvalRef = useRef<string | null>(null);
+  // Pré-venda recebida: sai da lista do caixa quando a venda é gravada
+  const presaleRef = useRef<string | null>(null);
   const [heldList, setHeldList] = useState<HeldSale[]>([]);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -490,8 +499,8 @@ export default function ServiceOrders() {
   }, []);
 
   // ========== FORM HELPERS ==========
-  const handleNewOrder = (kind: "sale" | "os" = "sale") => {
-    if (!currentCashRegister) {
+  const handleNewOrder = (kind: "sale" | "os" = "sale", presale = false) => {
+    if (!currentCashRegister && !presale) {
       toast({ title: "Caixa fechado", description: "Abra o caixa antes de registrar vendas.", variant: "destructive" });
       return;
     }
@@ -500,6 +509,7 @@ export default function ServiceOrders() {
       return;
     }
     resetForm(kind);
+    setPresaleMode(presale);
     setDialogOpen(true);
   };
 
@@ -514,6 +524,7 @@ export default function ServiceOrders() {
     });
     setItems([]); setPayments([]); setDiscount(0); setSelectedContactId(null); setCashReceived(0); setReservationIds([]);
     setFocusProduct(null); setSaleTab("product"); setProductSearch("");
+    setPresaleMode(false); approvalRef.current = null; presaleRef.current = null;
   };
 
   // Item com a promoção do produto aplicada (oferta, atacarejo, leve X pague Y)
@@ -668,12 +679,58 @@ export default function ServiceOrders() {
     if (!currentCashRegister) return;
     holdSale(); // a venda que está na tela vai para a espera
     heldSales.save(currentCashRegister.id, heldSales.list(currentCashRegister.id).filter((x) => x.id !== h.id));
+    loadSaleState(h.state);
+  };
+  const loadSaleState = (st: Record<string, any>) => {
     if (!dialogOpen) { resetForm("sale"); setDialogOpen(true); }
-    const st = h.state;
     setEditingOrder(null); setFormData(st.formData); setItems(st.items || []); setDiscount(st.discount || 0); setPayments([]);
     setSelectedContactId(st.selectedContactId || null); setReservationIds(st.reservationIds || []); setAssignedTo(st.assignedTo || "");
+    setPresaleMode(false); approvalRef.current = null; presaleRef.current = null;
     refreshHeld(); setHeldOpen(false);
   };
+
+  // Pré-vendas: o vendedor manda, o caixa vê em Vendas em espera (confere a cada 20 segundos)
+  const sendPresale = async () => {
+    if (items.length === 0) { toast({ title: "Lance ao menos um item." }); return; }
+    try {
+      await pdv({ action: "presale_send", tenant_id: tenantId, store_id: selectedStoreId || null, title: formData.title, total,
+        contact_name: selectedContact?.name || null, state: { formData, items, discount, selectedContactId, assignedTo } });
+      toast({ title: "Pré-venda enviada ao caixa", description: "O caixa recebe em Vendas em espera." });
+      resetForm("sale"); setDialogOpen(false);
+    } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+  };
+  const { data: presales = [] } = useQuery({
+    queryKey: ["pdv_presales", tenantId, selectedStoreId],
+    queryFn: async () => (await pdv<{ presales: Presale[] }>({ action: "presales", tenant_id: tenantId, store_id: selectedStoreId || null })).presales,
+    enabled: !!tenantId && !!currentCashRegister,
+    refetchInterval: 20000,
+  });
+  const seenPresales = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(presales.map((p) => p.id));
+    if (seenPresales.current) {
+      const fresh = presales.filter((p) => !seenPresales.current!.has(p.id));
+      if (fresh.length) toast({ title: "Pré-venda chegou", description: `${fresh[0].seller_name || "Vendedor"}: ${fresh[0].title} · R$ ${Number(fresh[0].total).toFixed(2)}. Receba em Vendas em espera (${sk.held}).` });
+    }
+    seenPresales.current = ids;
+  }, [presales]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takePresale = async (p: Presale) => {
+    try {
+      const r = await pdv<{ presale: { state: Record<string, any> } }>({ action: "presale_take", tenant_id: tenantId, id: p.id });
+      holdSale(); // a venda que está na tela vai para a espera
+      loadSaleState(r.presale.state);
+      presaleRef.current = p.id;
+    } catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+    queryClient.invalidateQueries({ queryKey: ["pdv_presales"] });
+  };
+  const cancelPresale = async (p: Presale) => {
+    if (!window.confirm(`Apagar a pré-venda "${p.title}"?`)) return;
+    try { await pdv({ action: "presale_cancel", tenant_id: tenantId, id: p.id }); }
+    catch (err: any) { toast({ title: t("common.error"), description: err.message, variant: "destructive" }); }
+    queryClient.invalidateQueries({ queryKey: ["pdv_presales"] });
+  };
+  const { data: discountQueue } = useDiscountApprovals(tenantId);
+  const pendingApprovals = discountQueue?.can_approve ? discountQueue.approvals : [];
   const discardHeld = (id: string) => {
     if (!currentCashRegister) return;
     heldSales.save(currentCashRegister.id, heldSales.list(currentCashRegister.id).filter((x) => x.id !== id));
@@ -683,6 +740,7 @@ export default function ServiceOrders() {
   const fiscalActive = [true, 1, "1", "true"].includes(fiscalConfig?.is_active);
   const openPayment = () => {
     if (!formData.title) return;
+    if (presaleMode) { sendPresale(); return; }
     // Forma padrão: entra sozinha cobrindo o total quando ainda não há pagamento
     if (!editingOrder && payments.length === 0 && total > 0 && ["completed", "delivered"].includes(formData.status)) {
       const auto: PaymentSplit[] = [];
@@ -776,6 +834,8 @@ export default function ServiceOrders() {
         reservation_ids: reservationIds.filter((id) => contactReservations.some((r: any) => r.id === id)),
         // Código da venda nova: se a internet cair, ela é guardada e reenviada sem duplicar
         offline_id: editingOrder ? undefined : crypto.randomUUID(),
+        discount_approval_id: approvalRef.current,
+        presale_id: editingOrder ? undefined : presaleRef.current,
       };
       try {
         return (await pdv<{ sale: any }>(body)).sale;
@@ -812,8 +872,13 @@ export default function ServiceOrders() {
       queryClient.invalidateQueries({ queryKey: ["products_pdv"] });
       queryClient.invalidateQueries({ queryKey: ["stock_overview"] });
       queryClient.invalidateQueries({ queryKey: ["pdv_reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["pdv_presales"] });
     },
-    onError: (err: any) => toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => {
+      // Desconto acima do limite: oferece pedir ao gerente em vez de só mostrar o erro
+      if (/Peça a aprovação do gerente|Peça de novo/.test(err.message || "")) { approvalRef.current = null; setApprovalAsk(true); return; }
+      toast({ title: t("common.error"), description: err.message, variant: "destructive" });
+    },
   });
 
   const filteredProducts = products.filter((p: any) => {
@@ -940,6 +1005,14 @@ export default function ServiceOrders() {
             <Button size="sm" variant="secondary" onClick={() => handleNewOrder("os")} disabled={!currentCashRegister} className="gap-1">
               <ClipboardList className="h-4 w-4" /> Nova OS
             </Button>
+            <Button size="sm" variant="outline" onClick={() => handleNewOrder("sale", true)} className="gap-1" title="Monte a venda e mande ao caixa (não precisa de caixa aberto)">
+              <Send className="h-4 w-4" /> Pré-venda
+            </Button>
+            {pendingApprovals.length > 0 && (
+              <Button size="sm" variant="destructive" onClick={() => setApprovalsOpen(true)} className="gap-1">
+                <ShieldCheck className="h-4 w-4" /> Descontos para aprovar ({pendingApprovals.length})
+              </Button>
+            )}
             <Select value={listView} onValueChange={(v) => setListView(v as "register" | "open_os")}>
               <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -1170,6 +1243,7 @@ export default function ServiceOrders() {
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs">
+              {presaleMode && <Badge variant="secondary" className="gap-1"><Send className="h-3 w-3" />Pré-venda: vai para o caixa</Badge>}
               {selectedContact && <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{selectedContact.name}</Badge>}
               {!editingOrder && (
                 <button type="button" onClick={holdAndClose} title={`Pôr esta venda de lado e atender o próximo (${sk.hold})`}>
@@ -1177,7 +1251,7 @@ export default function ServiceOrders() {
                 </button>
               )}
               <button type="button" onClick={() => { refreshHeld(); setHeldOpen(true); }} title={`Vendas em espera (${sk.held})`}>
-                <Badge variant="secondary" className="gap-1 cursor-pointer">{sk.held} em espera ({heldList.length})</Badge>
+                <Badge variant="secondary" className="gap-1 cursor-pointer">{sk.held} em espera ({heldList.length + presales.length})</Badge>
               </button>
               <button type="button" onClick={() => setShortcutsOpen(true)} title="Ver todas as teclas de atalho">
                 <Badge variant="secondary" className="gap-1 cursor-pointer"><Keyboard className="h-3 w-3" />{sk.help} atalhos · {sk.finish} finalizar</Badge>
@@ -1478,7 +1552,7 @@ export default function ServiceOrders() {
                       <Printer className="h-4 w-4 mr-1" /> Imprimir
                     </Button>
                     <Button className="h-12 px-8 text-base" onClick={openPayment} disabled={!formData.title || (items.length === 0 && !editingOrder)}>
-                      {editingOrder ? "Atualizar" : "Finalizar"} ({sk.finish})
+                      {presaleMode ? <><Send className="h-4 w-4 mr-1" /> Enviar ao caixa</> : editingOrder ? "Atualizar" : "Finalizar"} ({sk.finish})
                     </Button>
                   </div>
                 </div>
@@ -2005,7 +2079,11 @@ export default function ServiceOrders() {
       <PdvShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} custom={pdvConfig?.shortcuts} />
       <CameraScanner open={cameraOpen} onOpenChange={setCameraOpen} onCode={handleBarcodeScan} />
       <PixQrDialog open={pixAmount !== null} onOpenChange={(o) => { if (!o) setPixAmount(null); }} settings={pdvConfig} amount={pixAmount ?? undefined} />
-      <HeldSalesDialog open={heldOpen} onOpenChange={setHeldOpen} sales={heldList} onResume={resumeHeld} onDiscard={discardHeld} />
+      <HeldSalesDialog open={heldOpen} onOpenChange={setHeldOpen} sales={heldList} onResume={resumeHeld} onDiscard={discardHeld}
+        presales={currentCashRegister ? presales : []} onTakePresale={takePresale} onCancelPresale={cancelPresale} />
+      <DiscountRequestDialog open={approvalAsk} onOpenChange={setApprovalAsk} tenantId={tenantId} items={items} discount={discount}
+        onApproved={(id) => { approvalRef.current = id; saveMutation.mutate(); }} />
+      <DiscountApprovalsDialog open={approvalsOpen} onOpenChange={setApprovalsOpen} tenantId={tenantId} approvals={pendingApprovals} />
       <PdvExtrasDialog open={extrasOpen} onOpenChange={setExtrasOpen} tenantId={tenantId} isAdmin={isTenantAdmin} />
       <SalesReportDialog open={reportOpen} onOpenChange={setReportOpen} tenantId={tenantId} stores={stores} />
       <PDVPermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} tenantId={tenantId} />

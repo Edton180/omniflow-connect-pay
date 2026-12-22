@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { ALL_MODULES, isOptionalModule } from "@/hooks/useFeatureAccess";
 import { PlanModulesConfig } from "@/components/plans/PlanModulesConfig";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,7 +98,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_tickets: formData.max_tickets ? parseInt(formData.max_tickets) : null,
         features: {
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
-          modules: Object.keys(modules).length > 0 ? modules : null,
+          // Grava todas as chaves: o que a tela mostra marcado é exatamente o que vale
+          modules: Object.keys(modules).length > 0 ? Object.fromEntries(ALL_MODULES.map((m) => [m.key, modules[m.key] ?? !isOptionalModule(m.key)])) : null,
         },
         currency: "BRL",
         is_active: true,

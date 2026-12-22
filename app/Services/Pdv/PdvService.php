@@ -299,7 +299,7 @@ class PdvService
         if ($discount > $subtotal) {
             throw new InvalidArgumentException('O desconto é maior que o total da venda.');
         }
-        $this->discountLimit($perms, $items, $discount, $existing);
+        $approval = $this->discountLimit($perms, $items, $discount, $existing, $viewer, $tenantId, $d['discount_approval_id'] ?? null);
         $total = round($subtotal - $discount, 2);
         $payments = $this->payments((array) ($d['payments'] ?? []), $tenantId, $perms, $existing->id ?? null);
         // OS em andamento pode ficar sem pagamento; venda concluída/entregue precisa estar coberta
@@ -362,7 +362,11 @@ class PdvService
         }
 
         $cashback = 0.0;
-        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status, $closing, $creditUsed, $offlineId, &$cashback) {
+        $id = DB::transaction(function () use ($viewer, $d, $tenantId, $existing, $items, $total, $discount, $payments, $paymentStatus, $registerId, $status, $closing, $creditUsed, $offlineId, $approval, &$cashback) {
+            // Aprovação do gerente vale uma vez só (duas abas com a mesma aprovação: só uma passa)
+            if ($approval && ! DB::table('pdv_discount_approvals')->where('id', $approval)->where('status', 'approved')->update(['status' => 'used', 'updated_at' => now()])) {
+                throw new InvalidArgumentException('Esta aprovação de desconto já foi usada. Peça outra ao gerente.');
+            }
             $now = $this->now();
             $fields = [
                 'title' => mb_substr((string) ($d['title'] ?? '') ?: 'Venda', 0, 255),
@@ -449,6 +453,14 @@ class PdvService
 
             return $id;
         });
+        if ($approval) {
+            DB::table('pdv_discount_approvals')->where('id', $approval)->update(['used_order_id' => $id]);
+        }
+        // Pré-venda recebida por este caixa: sai da lista quando a venda é gravada
+        if (! empty($d['presale_id'])) {
+            DB::table('pdv_presales')->where('id', $d['presale_id'])->where('tenant_id', $tenantId)->where('status', 'taken')
+                ->where('taken_by', $viewer->id)->update(['status' => 'done', 'updated_at' => now()]);
+        }
 
         $sale = $this->sale($id);
         $sale['cashback'] = $cashback;
@@ -765,30 +777,67 @@ class PdvService
         throw new InvalidArgumentException('O pagamento na maquininha já foi estornado por inteiro.');
     }
 
-    /** Saldo de crédito do cliente na loja (devoluções menos o que já usou). */
-    /** Limite de desconto do operador: desconto dele (itens + venda, sem promoção) até max_discount_percent do valor. */
-    private function discountLimit(array $perms, array $items, float $discount, ?object $existing): void
+    /**
+     * Pedido de aprovação de desconto acima do limite: calcula o desconto como a gravação da venda calcularia
+     * e manda para o CounterService registrar e avisar os gerentes.
+     */
+    public function discountRequest(Viewer $viewer, string $tenantId, array $rawItems, float $discount): array
+    {
+        $perms = $this->permissions($viewer, $tenantId);
+        if (! $perms['can_give_discount']) {
+            throw new InvalidArgumentException('Você não tem permissão para dar desconto.');
+        }
+        [$gross, $given] = $this->givenDiscount($this->items($tenantId, $rawItems, $perms['can_change_price']), round(max(0, $discount), 2));
+        if ($given <= 0.001 || $gross <= 0) {
+            throw new InvalidArgumentException('Esta venda não tem desconto para aprovar.');
+        }
+
+        return [$gross, $given];
+    }
+
+    /** Valor cheio (sem promoção) e desconto dado pelo operador (itens + venda, sem a parte da promoção). */
+    private function givenDiscount(array $items, float $discount): array
+    {
+        return [
+            round(array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['promo_discount'], $items)), 2),
+            round($discount + array_sum(array_map(fn ($i) => max(0, $i['discount'] - $i['promo_discount']), $items)), 2),
+        ];
+    }
+
+    /**
+     * Limite de desconto do operador: desconto dele até max_discount_percent do valor. Acima disso, só com a
+     * aprovação do gerente (pdv_discount_approvals), que é devolvida para ser gasta na gravação da venda.
+     */
+    private function discountLimit(array $perms, array $items, float $discount, ?object $existing, Viewer $viewer, string $tenantId, mixed $approvalId): ?string
     {
         $max = $perms['max_discount_percent'] ?? null;
         if ($max === null) {
-            return;
+            return null;
         }
-        $gross = array_sum(array_map(fn ($i) => $i['quantity'] * $i['unit_price'] - $i['promo_discount'], $items));
-        $given = $discount + array_sum(array_map(fn ($i) => max(0, $i['discount'] - $i['promo_discount']), $items));
+        [$gross, $given] = $this->givenDiscount($items, $discount);
         if ($given <= 0.001 || $gross <= 0) {
-            return;
+            return null;
         }
         // Venda já gravada sem mudar o desconto (ex.: dado pelo gerente) passa
         if ($existing) {
             $before = (float) $existing->discount_value + (float) DB::table('service_order_items')->where('service_order_id', $existing->id)->sum('discount');
             if (abs($before - ($discount + array_sum(array_column($items, 'discount')))) < 0.001) {
-                return;
+                return null;
             }
         }
         if ($given / $gross * 100 > $max + 0.001) {
+            if (is_string($approvalId) && $approvalId !== '') {
+                $a = DB::table('pdv_discount_approvals')->where('id', $approvalId)->where('tenant_id', $tenantId)->where('requested_by', $viewer->id)->first();
+                if ($a && $a->status === 'approved' && Carbon::parse($a->expires_at)->isFuture() && $given <= (float) $a->amount + 0.01) {
+                    return (string) $a->id;
+                }
+                throw new InvalidArgumentException('A aprovação do gerente não vale para este desconto (vencida, já usada ou menor que o desconto). Peça de novo.');
+            }
             throw new InvalidArgumentException('Seu limite de desconto é '.rtrim(rtrim(number_format($max, 2, ',', ''), '0'), ',').'% da venda (até R$ '
-                .number_format(floor($gross * $max) / 100, 2, ',', '.').'). Peça ao gerente para dar este desconto.');
+                .number_format(floor($gross * $max) / 100, 2, ',', '.').'). Peça a aprovação do gerente.');
         }
+
+        return null;
     }
 
     /** Limite de crédito do cliente (contacts.credit_limit): parcelas em aberto + esta venda a prazo. */
@@ -831,6 +880,7 @@ class PdvService
         ];
     }
 
+    /** Saldo de crédito do cliente na loja (devoluções menos o que já usou). */
     public function creditBalance(string $tenantId, string $contactId, ?string $ignoreOrderId = null): float
     {
         $q = DB::table('customer_credits')->where('tenant_id', $tenantId)->where('contact_id', $contactId);

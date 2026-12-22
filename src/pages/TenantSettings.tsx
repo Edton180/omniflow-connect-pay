@@ -56,6 +56,7 @@ export default function TenantSettings() {
     hide_contact_data: false,
     send_delay_seconds: 0,
     send_delay_group: false,
+    auto_transcribe: false,
     reopen_grace_minutes: null as number | null,
   });
 
@@ -111,6 +112,7 @@ export default function TenantSettings() {
         hide_contact_data: data.hide_contact_data ?? false,
         send_delay_seconds: data.send_delay_seconds ?? 0,
         send_delay_group: data.send_delay_group ?? false,
+        auto_transcribe: data.auto_transcribe ?? false,
         reopen_grace_minutes: data.reopen_grace_minutes ?? null,
       });
     } catch (error: any) {
@@ -142,6 +144,7 @@ export default function TenantSettings() {
           hide_contact_data: formData.hide_contact_data,
           send_delay_seconds: formData.send_delay_seconds,
           send_delay_group: formData.send_delay_group,
+          auto_transcribe: formData.auto_transcribe,
           reopen_grace_minutes: formData.reopen_grace_minutes,
         })
         .eq('id', tenant.id);
@@ -392,6 +395,15 @@ export default function TenantSettings() {
                         </div>
                         <Switch id="send_delay_group" checked={formData.send_delay_group} disabled={!formData.send_delay_seconds}
                           onCheckedChange={(checked) => setFormData({ ...formData, send_delay_group: checked })} />
+                      </div>
+
+                      <div className="flex items-center justify-between space-x-2">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="auto_transcribe" className="text-base">Transcrever áudios recebidos</Label>
+                          <p className="text-sm text-muted-foreground">O texto de cada áudio do cliente aparece embaixo dele. Usa a chave da OpenAI ou da Groq cadastrada em IA (o custo é cobrado por elas). Desligado, cada áudio tem o botão "Transcrever".</p>
+                        </div>
+                        <Switch id="auto_transcribe" checked={formData.auto_transcribe}
+                          onCheckedChange={(checked) => setFormData({ ...formData, auto_transcribe: checked })} />
                       </div>
 
                       <div className="space-y-2">

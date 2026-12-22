@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { ALL_MODULES } from "@/hooks/useFeatureAccess";
+import { ALL_MODULES, isOptionalModule } from "@/hooks/useFeatureAccess";
 import { Loader2 } from "lucide-react";
 
 interface TenantFeatureOverridesProps {
@@ -68,7 +68,7 @@ export function TenantFeatureOverrides({ tenantId }: TenantFeatureOverridesProps
           <div key={mod.key} className="flex items-center justify-between p-2 rounded-lg border">
             <Label className="text-sm">{mod.label}</Label>
             <Switch
-              checked={overrides[mod.key] ?? true}
+              checked={overrides[mod.key] ?? !isOptionalModule(mod.key)}
               onCheckedChange={(v) => setOverrides({ ...overrides, [mod.key]: v })}
             />
           </div>
