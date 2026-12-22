@@ -58,7 +58,7 @@ Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedid
 
 Caixa com sangria, suprimento e fechamento por forma de pagamento; pagamento dividido, troca e devolução;
 maquininha integrada com conciliação das taxas; NFC-e, NF-e e NFS-e com contingência e cálculo da reforma
-tributária (CBS e IBS); Pix com QR Code no caixa, câmera do celular como leitor, pré-venda do vendedor e
+tributária (CBS e IBS); Pix com QR Code no caixa, câmera do celular como leitor (Chrome e Edge), pré-venda do vendedor e
 desconto acima do limite aprovado pelo gerente pelo WhatsApp.
 
 | Tela de venda | Finalizar venda |
