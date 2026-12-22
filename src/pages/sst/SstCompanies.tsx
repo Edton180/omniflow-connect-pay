@@ -19,6 +19,9 @@ import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Building2, Loader2, Plus } from "lucide-react";
 import { formatDoc, type SstCompany } from "@/lib/sst";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const ALL = "__all";
 
 export default function SstCompanies() {
   const { effectiveTenantId } = useAuth();
@@ -28,6 +31,7 @@ export default function SstCompanies() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [view, setView] = useState<"active" | "inactive">("active");
+  const [group, setGroup] = useState(ALL);
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
@@ -51,8 +55,11 @@ export default function SstCompanies() {
     const term = q.trim().toLowerCase();
     const digits = term.replace(/\D/g, "");
     return items.filter((c) => (view === "active" ? c.is_active : !c.is_active)
-      && (!term || [c.name, c.trade_name, c.city].some((v) => v?.toLowerCase().includes(term)) || (digits && c.document.includes(digits))));
-  }, [items, q, view]);
+      && (group === ALL || c.group_name === group)
+      && (!term || [c.name, c.trade_name, c.city, c.group_name].some((v) => v?.toLowerCase().includes(term)) || (digits && c.document.includes(digits))));
+  }, [items, q, view, group]);
+  const groups = useMemo(() => [...new Set(items.map((c) => c.group_name).filter(Boolean) as string[])].sort(), [items]);
+  const names = useMemo(() => Object.fromEntries(items.map((c) => [c.id, c.trade_name || c.name])), [items]);
 
   return (
     <AppLayout>
@@ -63,7 +70,13 @@ export default function SstCompanies() {
           <Tabs value={view} onValueChange={(v) => setView(v as any)}>
             <TabsList><TabsTrigger value="active">Ativas</TabsTrigger><TabsTrigger value="inactive">Inativas</TabsTrigger></TabsList>
           </Tabs>
-          <Input className="max-w-xs" placeholder="Buscar por nome, CNPJ ou cidade" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input className="max-w-xs" placeholder="Buscar por nome, CNPJ, cidade ou grupo" value={q} onChange={(e) => setQ(e.target.value)} />
+          {groups.length > 0 && (
+            <Select value={group} onValueChange={setGroup}>
+              <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value={ALL}>Todos os grupos</SelectItem>{groups.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
         </div>
         {loading ? (
           <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" /></div>
@@ -78,7 +91,8 @@ export default function SstCompanies() {
               <TableBody>
                 {visible.map((c) => (
                   <TableRow key={c.id} className="cursor-pointer" onClick={() => navigate(`/sst/empresas/${c.id}`)}>
-                    <TableCell><Link to={`/sst/empresas/${c.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{c.trade_name || c.name}</Link>{c.trade_name && <p className="text-xs text-muted-foreground">{c.name}</p>}</TableCell>
+                    <TableCell><Link to={`/sst/empresas/${c.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{c.trade_name || c.name}</Link>{c.trade_name && <p className="text-xs text-muted-foreground">{c.name}</p>}
+                      {(c.group_name || c.contractor_company_id) && <p className="text-xs text-muted-foreground">{[c.group_name, c.contractor_company_id && `Terceirizada de ${names[c.contractor_company_id] ?? "outra empresa"}`].filter(Boolean).join(" · ")}</p>}</TableCell>
                     <TableCell className="whitespace-nowrap">{formatDoc(c.document, c.doc_type)}</TableCell>
                     <TableCell className="hidden md:table-cell">{c.city ? `${c.city}${c.state ? "/" + c.state : ""}` : "—"}</TableCell>
                     <TableCell className="hidden sm:table-cell">{c.risk_grade ? `Grau ${c.risk_grade}` : "—"}</TableCell>

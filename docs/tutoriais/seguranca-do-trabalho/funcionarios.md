@@ -1,6 +1,6 @@
 ---
 titulo: Funcionários das empresas atendidas
-resumo: Cadastrar, buscar e importar de planilha os trabalhadores, com setor, cargo, GHE e situação.
+resumo: Cadastrar, buscar e importar (planilha ou XML do eSocial) os trabalhadores, com setor, cargo, GHE, situação e histórico de lotação.
 categoria: Segurança do Trabalho
 ordem: 20
 telas: /sst/funcionarios
@@ -31,13 +31,20 @@ Reúne os trabalhadores de todas as empresas atendidas. Cada funcionário fica l
 5. **Situação:** Ativo, Afastado ou Desligado. Para desligado, informe a data de desligamento.
 6. Clique em **Salvar**.
 
-## Importar de planilha
+## Histórico de lotação
 
-1. Clique em **Importar planilha** e escolha a empresa.
+Ao abrir um funcionário com o **lápis**, o fim da janela mostra o **Histórico de lotação**: cada período com a unidade, o setor, o cargo e o GHE, de quando até quando. O sistema grava sozinho: sempre que você muda um desses campos e salva, o período anterior é fechado na data de hoje e um novo começa. O primeiro período começa na data de admissão. Esse histórico é a base do PPP e dos exames por mudança de função.
+
+![Histórico de lotação](midia/seguranca-do-trabalho/funcionarios-3.jpg)
+
+## Importar de planilha ou do eSocial
+
+1. Clique em **Importar** e escolha a empresa.
 2. Clique em **Baixar planilha modelo**, preencha no Excel (uma linha por funcionário) e envie o arquivo **.xlsx** ou **.csv**.
+   Ou envie um ou mais **XML do eSocial** de admissão (**S-2200**) ou de início de trabalhador sem vínculo (**S-2300**), um por arquivo ou em lote. Nome, CPF, nascimento, sexo, matrícula, admissão, cargo, CBO, telefone e e-mail vêm do XML.
 3. Confira a prévia: linhas com CPF inválido ou sem nome aparecem com o erro e não são gravadas.
 4. Clique em **Importar**. Setores, cargos e GHE que ainda não existem são criados pelo nome, e quem já está cadastrado com o mesmo CPF é atualizado.
 
-![Importar planilha](midia/seguranca-do-trabalho/funcionarios-3.jpg)
+![Importar funcionários](midia/seguranca-do-trabalho/funcionarios-4.jpg)
 
 O **lápis** edita e a **lixeira** exclui. Para quem saiu da empresa, prefira mudar a situação para **Desligado**, que mantém o histórico.

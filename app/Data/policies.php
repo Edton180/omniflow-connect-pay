@@ -132,4 +132,6 @@ return [
     'sst_ghes' => ['all' => ['tenant']],
     'sst_employees' => ['all' => ['tenant']],
     'sst_professionals' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    // Histórico de cargo/setor: o servidor grava a cada mudança; a tela só lê.
+    'sst_employee_history' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
 ];

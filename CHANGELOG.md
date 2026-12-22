@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.86.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 1b:** empresa atendida com **grupo econômico** (filtro na lista) e **terceirizada** (escolhe a empresa contratante; a ficha da contratante lista quem a atende).
+- **Histórico de lotação do funcionário:** cada mudança de unidade, setor, cargo ou GHE fecha o período anterior e abre outro, gravado pelo servidor; a janela do funcionário mostra os períodos. Cadastro que aparece no histórico não é excluído.
+- **Importar funcionários pelo XML do eSocial:** o botão Importar aceita, além da planilha, um ou mais XML de admissão (S-2200) ou de início de trabalhador sem vínculo (S-2300).
+- **Dimensionamento do SESMT (NR-4) e da CIPA (NR-5):** nova aba "SESMT e CIPA" na ficha da empresa, pelo grau de risco e pelos funcionários da empresa e de cada unidade.
+- Tutoriais de empresas atendidas e de funcionários atualizados, com vídeo.
+
+
 ## [12.85.1] - 2026-12-22
 
 ### Documentação
