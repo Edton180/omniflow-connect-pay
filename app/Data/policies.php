@@ -153,5 +153,7 @@ return [
     'sst_exam_rules' => ['all' => ['tenant']],
     'sst_asos' => ['all' => ['tenant']],
     'sst_exam_schedules' => ['all' => ['tenant']],
+    'sst_accidents' => ['all' => ['tenant']],
+    'sst_leaves' => ['all' => ['tenant']],
     'sst_employee_exams' => ['all' => ['tenant']],
 ];

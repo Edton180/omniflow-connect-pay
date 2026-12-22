@@ -350,6 +350,7 @@ export const en = {
     sstRiskMatrix: 'Risk matrix',
     sstExams: 'Exams',
     sstExamSchedules: 'Exam schedule',
+    sstLeaves: 'Leaves and accidents',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Finance',
