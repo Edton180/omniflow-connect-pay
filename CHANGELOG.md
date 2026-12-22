@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.121.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4c:** **revisão** de programas e laudos antes da emissão. O revisor recebe a tarefa em Tarefas, o documento fica travado em revisão e o revisor aprova e emite, ou devolve com a observação.
+- **Laudo externo**: laudo de outro prestador com o PDF anexado (guardado em pasta privada da empresa), vigência e entrada no painel de vencimentos.
+- No Painel SST, o quadro **Programas e laudos a vencer ou em revisão** e o número de **afastados hoje** pelos afastamentos lançados.
+- Tutoriais "Laudos" e "Painel e empresas atendidas" atualizados, com vídeo.
+
 ## [12.112.0] - 2026-12-22
 
 ### Adicionado

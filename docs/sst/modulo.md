@@ -163,3 +163,15 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   FAP = 0,5 + 0,5 × índice; a partir de 1, FAP = índice (máximo 2,0).
 - PPP: `printPpp` monta o documento a partir do histórico de lotação, dos riscos que valem para cada
   período, dos exames, das CATs emitidas e dos responsáveis da empresa.
+
+## Etapa 4c (12.121.0): revisão, laudo externo e vencimentos
+
+- `sst_programs.status` ganhou `review`. Rascunho → revisão pede `reviewer_id` (profissional) e cria a
+  tarefa "Revisar ..." (`review_task_id`, com `assigned_to` = usuário do profissional, se houver). Em
+  revisão nada muda além de `status` (`issued` aprova e emite; `draft` devolve com `review_note`) e
+  `reviewed_at` é gravado. A tarefa é concluída quando a revisão é decidida.
+- Laudo externo: `external` + `attachment_url` (PDF obrigatório para emitir). O arquivo vai para o bucket
+  privado `sst-docs` (`/files/sst-docs/{empresa}/...`, só quem é da empresa abre).
+- Painel SST: documentos emitidos vencidos ou que vencem em 60 dias (sem versão nova emitida) e os em
+  revisão; "Afastados hoje" conta pelos `sst_leaves`.
+- Assinatura ICP-Brasil nos PDFs fica para a fase 8, junto com o certificado A1 do eSocial.
