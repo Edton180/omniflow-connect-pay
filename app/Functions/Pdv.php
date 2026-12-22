@@ -8,6 +8,7 @@ namespace App\Functions;
 
 use App\Data\Viewer;
 use App\Services\Pdv\BatchService;
+use App\Services\Pdv\CounterService;
 use App\Services\Pdv\DeliveryService;
 use App\Services\Pdv\FiscalService;
 use App\Services\Pdv\LoyaltyService;
@@ -36,13 +37,16 @@ use InvalidArgumentException;
  * purchase_order_receive, purchase_orders_from_restock, product_batches, kit_get, kit_save, variations,
  * variations_generate, reservations, reservation_create, reservation_cancel, stock_overview,
  * supplier_return, supplier_returns, save_store, delete_store, fiscal_issue (nfce_issue),
- * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers.
+ * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers,
+ * presale_send, presales, presale_take, presale_cancel (pré-venda), discount_request, discount_approval,
+ * discount_pending, discount_decide (aprovação de desconto pelo gerente).
  */
 class Pdv extends ServerFunction
 {
     public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
-        private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu, private readonly DeliveryService $delivery) {}
+        private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu, private readonly DeliveryService $delivery,
+        private readonly CounterService $counter) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -87,6 +91,14 @@ class Pdv extends ServerFunction
                 'sales_report' => ['report' => $this->reports->sales($this->reportTenant($viewer, $in), (string) ($in['from'] ?? ''), (string) ($in['to'] ?? ''), $in['store_id'] ?? null)],
                 'customer_status' => ['status' => $this->pdv->customerStatus($this->tenant($viewer, $in['tenant_id'] ?? null), $this->contact($viewer, $in))],
                 'settings' => ['settings' => $this->loyalty->settings($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'presale_send' => ['presale' => $this->counter->presaleSend($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'presales' => ['presales' => $this->counter->presales($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
+                'presale_take' => ['presale' => $this->counter->presaleTake($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'presale_cancel' => ['ok' => $this->counter->presaleCancel($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'discount_request' => ['approval' => $this->counter->discountRequest($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'discount_approval' => ['approval' => $this->counter->discountApproval($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'discount_pending' => ['approvals' => $this->counter->discountPending($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null)), 'can_approve' => $this->counter->canApprove($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'discount_decide' => ['approval' => $this->counter->discountDecide($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (bool) ($in['approve'] ?? false))],
                 'settings_save' => ['settings' => $this->loyalty->save($this->admin($viewer, $in), $in)],
                 'summary' => ['summary' => $this->pdv->summary($this->register($viewer, $in))],
                 'stores_today' => ['stores' => $this->pdv->storesToday($this->tenant($viewer, $in['tenant_id'] ?? null))],
