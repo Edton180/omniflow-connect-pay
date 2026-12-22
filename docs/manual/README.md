@@ -388,6 +388,11 @@ do mesmo jeito e a nota fica pendente, com reenvio automático; com provedor que
 cupom sai na hora para entregar ao cliente e é transmitido quando a SEFAZ volta. Detalhes em
 [Nota fiscal do PDV](../pdv/nota-fiscal.md).
 
+A empresa também pode emitir **direto na SEFAZ, sem provedor**: escolhe "SEFAZ direto" em Configurações › Fiscal,
+envia o **certificado digital A1** (guardado criptografado) e testa a conexão com a SEFAZ do estado. O sistema monta,
+assina e transmite a NFC-e e a NF-e pelos web services oficiais e gratuitos, gera o DANFE com a logo da nota e faz
+cancelamento, carta de correção, inutilização e contingência offline da NFC-e.
+
 Com a calculadora da Receita ligada no servidor, a venda e a ordem de serviço mostram abaixo do total os
 **impostos da reforma (CBS e IBS)** estimados item por item. Para isso a empresa informa em Configurações ›
 Fiscal o regime tributário e o código IBGE do município, e cada produto recebe a **classificação tributária**
