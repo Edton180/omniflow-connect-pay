@@ -71,34 +71,34 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![analises e relatorios › exportar](../screenshots/abas/analises-e-relatorios--exportar.png)<br>analises e relatorios › exportar | ![analises e relatorios › horarios](../screenshots/abas/analises-e-relatorios--horarios.png)<br>analises e relatorios › horarios |
 | ![atendimentos › abertos](../screenshots/abas/atendimentos--abertos.png)<br>atendimentos › abertos | ![atendimentos › fechados](../screenshots/abas/atendimentos--fechados.png)<br>atendimentos › fechados |
 | ![atendimentos › pendentes](../screenshots/abas/atendimentos--pendentes.png)<br>atendimentos › pendentes | ![avaliacoes › painel](../screenshots/abas/avaliacoes--painel.png)<br>avaliacoes › painel |
-| ![chat interno › config](../screenshots/abas/chat-interno--config.png)<br>chat interno › config | ![chat interno › equipes](../screenshots/abas/chat-interno--equipes.png)<br>chat interno › equipes |
-| ![chatbot com ia › assistente de mensagens](../screenshots/abas/chatbot-com-ia--assistente-de-mensagens.png)<br>chatbot com ia › assistente de mensagens | ![chatbot com ia › base de conhecimento](../screenshots/abas/chatbot-com-ia--base-de-conhecimento.png)<br>chatbot com ia › base de conhecimento |
-| ![chatbot com ia › intencoes](../screenshots/abas/chatbot-com-ia--intencoes.png)<br>chatbot com ia › intencoes | ![chatbot com ia › provedores de ia](../screenshots/abas/chatbot-com-ia--provedores-de-ia.png)<br>chatbot com ia › provedores de ia |
-| ![configuracoes da empresa › avaliacoes](../screenshots/abas/configuracoes-da-empresa--avaliacoes.png)<br>configuracoes da empresa › avaliacoes | ![configuracoes da empresa › fiscal](../screenshots/abas/configuracoes-da-empresa--fiscal.png)<br>configuracoes da empresa › fiscal |
-| ![configuracoes da empresa › pagamentos pdv](../screenshots/abas/configuracoes-da-empresa--pagamentos-pdv.png)<br>configuracoes da empresa › pagamentos pdv | ![configuracoes da empresa › usuarios](../screenshots/abas/configuracoes-da-empresa--usuarios.png)<br>configuracoes da empresa › usuarios |
-| ![dashboard › financeiro](../screenshots/abas/dashboard--financeiro.png)<br>dashboard › financeiro | ![dashboard › integracoes](../screenshots/abas/dashboard--integracoes.png)<br>dashboard › integracoes |
-| ![dashboard › relatorios](../screenshots/abas/dashboard--relatorios.png)<br>dashboard › relatorios | ![dashboard › sistema ia](../screenshots/abas/dashboard--sistema-ia.png)<br>dashboard › sistema ia |
-| ![dashboard › visual](../screenshots/abas/dashboard--visual.png)<br>dashboard › visual | ![disparo em massa › historico](../screenshots/abas/disparo-em-massa--historico.png)<br>disparo em massa › historico |
-| ![integracao n8n › documentacao](../screenshots/abas/integracao-n8n--documentacao.png)<br>integracao n8n › documentacao | ![landing page › banners](../screenshots/abas/landing-page--banners.png)<br>landing page › banners |
-| ![landing page › beneficios](../screenshots/abas/landing-page--beneficios.png)<br>landing page › beneficios | ![landing page › cta](../screenshots/abas/landing-page--cta.png)<br>landing page › cta |
-| ![landing page › depoimentos](../screenshots/abas/landing-page--depoimentos.png)<br>landing page › depoimentos | ![landing page › estilo](../screenshots/abas/landing-page--estilo.png)<br>landing page › estilo |
-| ![landing page › links](../screenshots/abas/landing-page--links.png)<br>landing page › links | ![landing page › recursos](../screenshots/abas/landing-page--recursos.png)<br>landing page › recursos |
-| ![landing page › seo](../screenshots/abas/landing-page--seo.png)<br>landing page › seo | ![landing page › suporte](../screenshots/abas/landing-page--suporte.png)<br>landing page › suporte |
-| ![marca branca › cores](../screenshots/abas/marca-branca--cores.png)<br>marca branca › cores | ![marca branca › dominio](../screenshots/abas/marca-branca--dominio.png)<br>marca branca › dominio |
-| ![marca branca › e mail](../screenshots/abas/marca-branca--e-mail.png)<br>marca branca › e mail | ![marca branca › favicon](../screenshots/abas/marca-branca--favicon.png)<br>marca branca › favicon |
-| ![marca branca › fonte](../screenshots/abas/marca-branca--fonte.png)<br>marca branca › fonte | ![marca branca › landing](../screenshots/abas/marca-branca--landing.png)<br>marca branca › landing |
-| ![marca branca › login](../screenshots/abas/marca-branca--login.png)<br>marca branca › login | ![mensagens agendadas › enviadas](../screenshots/abas/mensagens-agendadas--enviadas.png)<br>mensagens agendadas › enviadas |
-| ![mensagens agendadas › falhas](../screenshots/abas/mensagens-agendadas--falhas.png)<br>mensagens agendadas › falhas | ![mensagens agendadas › todas](../screenshots/abas/mensagens-agendadas--todas.png)<br>mensagens agendadas › todas |
-| ![pagamentos › cobrancas](../screenshots/abas/pagamentos--cobrancas.png)<br>pagamentos › cobrancas | ![pagamentos › planos](../screenshots/abas/pagamentos--planos.png)<br>pagamentos › planos |
-| ![privacidade › configuracao](../screenshots/abas/privacidade--configuracao.png)<br>privacidade › configuracao | ![privacidade › consentimento](../screenshots/abas/privacidade--consentimento.png)<br>privacidade › consentimento |
-| ![privacidade › dados de uma pessoa](../screenshots/abas/privacidade--dados-de-uma-pessoa.png)<br>privacidade › dados de uma pessoa | ![produtos › devolucao de compra](../screenshots/abas/produtos--devolucao-de-compra.png)<br>produtos › devolucao de compra |
-| ![produtos › estoque por loja](../screenshots/abas/produtos--estoque-por-loja.png)<br>produtos › estoque por loja | ![produtos › lojas](../screenshots/abas/produtos--lojas.png)<br>produtos › lojas |
-| ![produtos › pedidos de compra](../screenshots/abas/produtos--pedidos-de-compra.png)<br>produtos › pedidos de compra | ![produtos › repor e validade](../screenshots/abas/produtos--repor-e-validade.png)<br>produtos › repor e validade |
-| ![produtos › reservas](../screenshots/abas/produtos--reservas.png)<br>produtos › reservas | ![receita › pagamentos recentes](../screenshots/abas/receita--pagamentos-recentes.png)<br>receita › pagamentos recentes |
-| ![receita › por mes e gateway](../screenshots/abas/receita--por-mes-e-gateway.png)<br>receita › por mes e gateway | ![tarefas › atrasadas](../screenshots/abas/tarefas--atrasadas.png)<br>tarefas › atrasadas |
-| ![tarefas › concluidas](../screenshots/abas/tarefas--concluidas.png)<br>tarefas › concluidas | ![typebot › aparencia](../screenshots/abas/typebot--aparencia.png)<br>typebot › aparencia |
-| ![typebot › canais](../screenshots/abas/typebot--canais.png)<br>typebot › canais | ![typebot › documentacao](../screenshots/abas/typebot--documentacao.png)<br>typebot › documentacao |
-| ![typebot › embed](../screenshots/abas/typebot--embed.png)<br>typebot › embed |  |
+| ![central de suporte › videos e links 40](../screenshots/abas/central-de-suporte--videos-e-links-40.png)<br>central de suporte › videos e links 40 | ![chat interno › config](../screenshots/abas/chat-interno--config.png)<br>chat interno › config |
+| ![chat interno › equipes](../screenshots/abas/chat-interno--equipes.png)<br>chat interno › equipes | ![chatbot com ia › assistente de mensagens](../screenshots/abas/chatbot-com-ia--assistente-de-mensagens.png)<br>chatbot com ia › assistente de mensagens |
+| ![chatbot com ia › base de conhecimento](../screenshots/abas/chatbot-com-ia--base-de-conhecimento.png)<br>chatbot com ia › base de conhecimento | ![chatbot com ia › intencoes](../screenshots/abas/chatbot-com-ia--intencoes.png)<br>chatbot com ia › intencoes |
+| ![chatbot com ia › provedores de ia](../screenshots/abas/chatbot-com-ia--provedores-de-ia.png)<br>chatbot com ia › provedores de ia | ![configuracoes da empresa › avaliacoes](../screenshots/abas/configuracoes-da-empresa--avaliacoes.png)<br>configuracoes da empresa › avaliacoes |
+| ![configuracoes da empresa › fiscal](../screenshots/abas/configuracoes-da-empresa--fiscal.png)<br>configuracoes da empresa › fiscal | ![configuracoes da empresa › pagamentos pdv](../screenshots/abas/configuracoes-da-empresa--pagamentos-pdv.png)<br>configuracoes da empresa › pagamentos pdv |
+| ![configuracoes da empresa › usuarios](../screenshots/abas/configuracoes-da-empresa--usuarios.png)<br>configuracoes da empresa › usuarios | ![dashboard › financeiro](../screenshots/abas/dashboard--financeiro.png)<br>dashboard › financeiro |
+| ![dashboard › integracoes](../screenshots/abas/dashboard--integracoes.png)<br>dashboard › integracoes | ![dashboard › relatorios](../screenshots/abas/dashboard--relatorios.png)<br>dashboard › relatorios |
+| ![dashboard › sistema ia](../screenshots/abas/dashboard--sistema-ia.png)<br>dashboard › sistema ia | ![dashboard › visual](../screenshots/abas/dashboard--visual.png)<br>dashboard › visual |
+| ![disparo em massa › historico](../screenshots/abas/disparo-em-massa--historico.png)<br>disparo em massa › historico | ![integracao n8n › documentacao](../screenshots/abas/integracao-n8n--documentacao.png)<br>integracao n8n › documentacao |
+| ![landing page › banners](../screenshots/abas/landing-page--banners.png)<br>landing page › banners | ![landing page › beneficios](../screenshots/abas/landing-page--beneficios.png)<br>landing page › beneficios |
+| ![landing page › cta](../screenshots/abas/landing-page--cta.png)<br>landing page › cta | ![landing page › depoimentos](../screenshots/abas/landing-page--depoimentos.png)<br>landing page › depoimentos |
+| ![landing page › estilo](../screenshots/abas/landing-page--estilo.png)<br>landing page › estilo | ![landing page › links](../screenshots/abas/landing-page--links.png)<br>landing page › links |
+| ![landing page › recursos](../screenshots/abas/landing-page--recursos.png)<br>landing page › recursos | ![landing page › seo](../screenshots/abas/landing-page--seo.png)<br>landing page › seo |
+| ![landing page › suporte](../screenshots/abas/landing-page--suporte.png)<br>landing page › suporte | ![marca branca › cores](../screenshots/abas/marca-branca--cores.png)<br>marca branca › cores |
+| ![marca branca › dominio](../screenshots/abas/marca-branca--dominio.png)<br>marca branca › dominio | ![marca branca › e mail](../screenshots/abas/marca-branca--e-mail.png)<br>marca branca › e mail |
+| ![marca branca › favicon](../screenshots/abas/marca-branca--favicon.png)<br>marca branca › favicon | ![marca branca › fonte](../screenshots/abas/marca-branca--fonte.png)<br>marca branca › fonte |
+| ![marca branca › landing](../screenshots/abas/marca-branca--landing.png)<br>marca branca › landing | ![marca branca › login](../screenshots/abas/marca-branca--login.png)<br>marca branca › login |
+| ![mensagens agendadas › enviadas](../screenshots/abas/mensagens-agendadas--enviadas.png)<br>mensagens agendadas › enviadas | ![mensagens agendadas › falhas](../screenshots/abas/mensagens-agendadas--falhas.png)<br>mensagens agendadas › falhas |
+| ![mensagens agendadas › todas](../screenshots/abas/mensagens-agendadas--todas.png)<br>mensagens agendadas › todas | ![pagamentos › cobrancas](../screenshots/abas/pagamentos--cobrancas.png)<br>pagamentos › cobrancas |
+| ![pagamentos › planos](../screenshots/abas/pagamentos--planos.png)<br>pagamentos › planos | ![privacidade › configuracao](../screenshots/abas/privacidade--configuracao.png)<br>privacidade › configuracao |
+| ![privacidade › consentimento](../screenshots/abas/privacidade--consentimento.png)<br>privacidade › consentimento | ![privacidade › dados de uma pessoa](../screenshots/abas/privacidade--dados-de-uma-pessoa.png)<br>privacidade › dados de uma pessoa |
+| ![produtos › devolucao de compra](../screenshots/abas/produtos--devolucao-de-compra.png)<br>produtos › devolucao de compra | ![produtos › estoque por loja](../screenshots/abas/produtos--estoque-por-loja.png)<br>produtos › estoque por loja |
+| ![produtos › lojas](../screenshots/abas/produtos--lojas.png)<br>produtos › lojas | ![produtos › pedidos de compra](../screenshots/abas/produtos--pedidos-de-compra.png)<br>produtos › pedidos de compra |
+| ![produtos › repor e validade](../screenshots/abas/produtos--repor-e-validade.png)<br>produtos › repor e validade | ![produtos › reservas](../screenshots/abas/produtos--reservas.png)<br>produtos › reservas |
+| ![receita › pagamentos recentes](../screenshots/abas/receita--pagamentos-recentes.png)<br>receita › pagamentos recentes | ![receita › por mes e gateway](../screenshots/abas/receita--por-mes-e-gateway.png)<br>receita › por mes e gateway |
+| ![tarefas › atrasadas](../screenshots/abas/tarefas--atrasadas.png)<br>tarefas › atrasadas | ![tarefas › concluidas](../screenshots/abas/tarefas--concluidas.png)<br>tarefas › concluidas |
+| ![typebot › aparencia](../screenshots/abas/typebot--aparencia.png)<br>typebot › aparencia | ![typebot › canais](../screenshots/abas/typebot--canais.png)<br>typebot › canais |
+| ![typebot › documentacao](../screenshots/abas/typebot--documentacao.png)<br>typebot › documentacao | ![typebot › embed](../screenshots/abas/typebot--embed.png)<br>typebot › embed |
 
 ## Empresa
 
@@ -106,8 +106,10 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 |---|---|
 | ![assinatura vencida admin](../screenshots/empresa/assinatura-vencida-admin.png)<br>assinatura vencida admin | ![assinatura vencida funcionario](../screenshots/empresa/assinatura-vencida-funcionario.png)<br>assinatura vencida funcionario |
 | ![central de ajuda](../screenshots/empresa/central-de-ajuda.png)<br>central de ajuda | ![configuracoes da empresa](../screenshots/empresa/configuracoes-da-empresa.png)<br>configuracoes da empresa |
+| ![danfce sefaz direto](../screenshots/empresa/danfce-sefaz-direto.png)<br>danfce sefaz direto | ![danfe sefaz direto](../screenshots/empresa/danfe-sefaz-direto.png)<br>danfe sefaz direto |
 | ![faturas da empresa](../screenshots/empresa/faturas-da-empresa.png)<br>faturas da empresa | ![login da empresa](../screenshots/empresa/login-da-empresa.png)<br>login da empresa |
-| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |
+| ![modelos de mensagem](../screenshots/empresa/modelos-de-mensagem.png)<br>modelos de mensagem | ![sefaz direto](../screenshots/empresa/sefaz-direto.png)<br>sefaz direto |
+| ![sua marca](../screenshots/empresa/sua-marca.png)<br>sua marca |  |
 
 ## Páginas públicas
 
