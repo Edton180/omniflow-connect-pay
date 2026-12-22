@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.81.0] - 2026-12-22
+
+### Adicionado
+- **Enviar e encerrar (atendimento oculto):** novo botão ao lado de Enviar na conversa. A mensagem sai e o atendimento encerra na hora, sem mensagem de despedida e sem pesquisa de satisfação; a conversa só volta para a fila se o cliente responder. O motivo fica registrado como "Atendimento oculto".
+- **Nota interna em atendimento encerrado:** com o cadeado ligado, dá para anotar em conversas já encerradas (nas duas telas de conversa).
+
+### Corrigido
+- **Nota interna não assume a conversa:** escrever uma nota num atendimento novo (sem ninguém) não faz mais o atendente assumir a conversa; só uma resposta ao cliente assume.
+
 ## [12.80.0] - 2026-12-22
 
 ### Adicionado
