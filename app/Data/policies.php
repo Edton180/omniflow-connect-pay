@@ -137,4 +137,7 @@ return [
     'sst_professionals' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     // Histórico de cargo/setor: o servidor grava a cada mudança; a tela só lê.
     'sst_employee_history' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'sst_risk_matrices' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
+    'sst_risks' => ['all' => ['tenant']],
+    'sst_actions' => ['all' => ['tenant']],
 ];

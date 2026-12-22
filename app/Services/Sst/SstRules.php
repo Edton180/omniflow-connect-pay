@@ -31,6 +31,24 @@ class SstRules
         'pcmso_doctor_id' => ['sst_professionals', false],
         'environment_responsible_id' => ['sst_professionals', false],
         'contact_id' => ['contacts', false],
+        'risk_matrix_id' => ['sst_risk_matrices', false],
+        'matrix_id' => ['sst_risk_matrices', false],
+        'assessor_id' => ['sst_professionals', false],
+        'risk_id' => ['sst_risks', true],
+        'task_id' => ['tasks', false],
+    ];
+
+    /** Valores aceitos por coluna (null sempre aceito). */
+    private const ENUMS = [
+        'sst_risks' => [
+            'hazard_type' => ['fisico', 'quimico', 'biologico', 'ergonomico', 'acidente', 'psicossocial'],
+            'exposure' => ['habitual', 'intermitente', 'eventual'],
+            'assessment' => ['qualitativa', 'quantitativa'],
+        ],
+        'sst_actions' => [
+            'status' => ['pending', 'doing', 'done', 'canceled'],
+            'control' => ['eliminacao', 'substituicao', 'engenharia', 'administrativa', 'epi'],
+        ],
     ];
 
     /**
@@ -61,6 +79,23 @@ class SstRules
             throw new DataException('Situação do funcionário inválida.', 422);
         }
 
+        foreach (self::ENUMS[$table] ?? [] as $col => $allowed) {
+            if (array_key_exists($col, $changes) && $changes[$col] !== null && ! in_array($changes[$col], $allowed, true)) {
+                throw new DataException("Valor inválido em {$col}.", 422, 'invalid_value');
+            }
+        }
+        if ($table === 'sst_risk_matrices') {
+            RiskMatrix::validate([
+                'probability_labels' => self::json($merged['probability_labels'] ?? null),
+                'severity_labels' => self::json($merged['severity_labels'] ?? null),
+                'formula' => $merged['formula'] ?? 'multiply',
+                'bands' => self::json($merged['bands'] ?? null),
+            ]);
+        }
+        if ($table === 'sst_actions' && array_key_exists('status', $changes)) {
+            $changes['completed_at'] = $changes['status'] === 'done' ? ($merged['completed_at'] ?? null ?: now()->toDateTimeString()) : null;
+        }
+
         if ($table === 'sst_companies' && ! empty($changes['contractor_company_id']) && $changes['contractor_company_id'] === ($merged['id'] ?? null)) {
             throw new DataException('A empresa não pode ser contratante dela mesma.', 422, 'invalid_reference');
         }
@@ -79,19 +114,102 @@ class SstRules
             }
         }
 
+        if ($table === 'sst_risks') {
+            $changes = self::scoreRisk($changes, array_merge($merged, $changes));
+        }
+
         return $changes;
+    }
+
+    /**
+     * Nota e nível do risco pela matriz (a do risco, da empresa ou a padrão). Guarda no risco a
+     * matriz usada: mudar a padrão depois não muda avaliações já feitas.
+     */
+    private static function scoreRisk(array $changes, array $r): array
+    {
+        $touched = array_intersect(['probability', 'severity', 'matrix_id', 'company_id'], array_keys($changes));
+        if (! $touched && array_key_exists('score', $r)) {
+            unset($changes['score'], $changes['level'], $changes['level_color']);
+
+            return $changes;
+        }
+        $m = RiskMatrix::resolve((string) $r['tenant_id'], $r['matrix_id'] ?? null, $r['company_id'] ?? null);
+        $changes['matrix_id'] = $m['id'];
+        $p = $r['probability'] ?? null;
+        $s = $r['severity'] ?? null;
+        if ($p === null || $s === null || $p === '' || $s === '') {
+            return array_merge($changes, ['probability' => $p ?: null, 'severity' => $s ?: null, 'score' => null, 'level' => null, 'level_color' => null]);
+        }
+        if ((int) $p < 1 || (int) $p > count($m['probability_labels']) || (int) $s < 1 || (int) $s > count($m['severity_labels'])) {
+            throw new DataException('Probabilidade ou severidade fora da matriz escolhida.', 422, 'invalid_value');
+        }
+        $e = RiskMatrix::evaluate($m, (int) $p, (int) $s);
+
+        return array_merge($changes, ['score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color']]);
+    }
+
+    /** Depois de gravar uma matriz: só uma padrão por clínica, e riscos avaliados nela são recalculados. */
+    public static function afterMatrixSaved(array $row): void
+    {
+        if (! empty($row['is_default'])) {
+            DB::table('sst_risk_matrices')->where('tenant_id', $row['tenant_id'])->where('id', '!=', $row['id'])->update(['is_default' => false]);
+        }
+        $m = RiskMatrix::resolve((string) $row['tenant_id'], (string) $row['id'], null);
+        DB::table('sst_risks')->where('matrix_id', $row['id'])->whereNotNull('probability')->whereNotNull('severity')
+            ->orderBy('id')->chunk(500, function ($risks) use ($m) {
+                foreach ($risks as $r) {
+                    $p = min((int) $r->probability, count($m['probability_labels']));
+                    $s = min((int) $r->severity, count($m['severity_labels']));
+                    $e = RiskMatrix::evaluate($m, $p, $s);
+                    DB::table('sst_risks')->where('id', $r->id)->update(['probability' => $p, 'severity' => $s, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color']]);
+                }
+            });
+    }
+
+    /** Ação do plano concluída ou reaberta: a tarefa ligada acompanha (e vice-versa). */
+    public static function syncActionTask(array $new, array $old): void
+    {
+        if (($new['status'] ?? null) === ($old['status'] ?? null) || empty($new['task_id'])) {
+            return;
+        }
+        $done = $new['status'] === 'done';
+        // Cancelar não reabre a tarefa; só voltar para A fazer ou Em andamento reabre
+        if (! $done && $new['status'] === 'canceled') {
+            return;
+        }
+        DB::table('tasks')->where('id', $new['task_id'])->where('tenant_id', $new['tenant_id'])->where('status', $done ? '!=' : '=', 'done')
+            ->update(['status' => $done ? 'done' : 'pending', 'completed_at' => $done ? now() : null, 'updated_at' => now()]);
+    }
+
+    public static function syncTaskAction(array $new, array $old): void
+    {
+        if (($new['status'] ?? null) === ($old['status'] ?? null)) {
+            return;
+        }
+        $done = ($new['status'] ?? null) === 'done';
+        $q = DB::table('sst_actions')->where('task_id', $new['id'])->where('tenant_id', $new['tenant_id'] ?? null);
+        $done
+            ? $q->whereNotIn('status', ['done', 'canceled'])->update(['status' => 'done', 'completed_at' => now(), 'updated_at' => now()])
+            : $q->where('status', 'done')->update(['status' => 'pending', 'completed_at' => null, 'updated_at' => now()]);
+    }
+
+    private static function json(mixed $v): mixed
+    {
+        return is_string($v) ? json_decode($v, true) : $v;
     }
 
     /** Registro em uso não é excluído (o histórico de SST precisa dele): a tela sugere inativar. */
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
-            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id']],
-            'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id']],
-            'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id']],
-            'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id']],
+            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id']],
+            'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id']],
+            'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id'], ['sst_risks', 'ghe_id']],
+            'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id'], ['sst_risks', 'assessor_id']],
+            'sst_risk_matrices' => [['sst_risks', 'matrix_id'], ['sst_companies', 'risk_matrix_id']],
+            'sst_risks' => [['sst_actions', 'risk_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {

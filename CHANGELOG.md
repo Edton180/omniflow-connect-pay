@@ -8,6 +8,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Avisos automáticos por situação do pedido (PDV):** em Configurações do caixa › Avisos de cada situação do pedido, o administrador escolhe em quais situações (Aberta, Em andamento, Aguardando peças, Pronta, Entregue) o cliente recebe a mensagem no WhatsApp sozinho, com texto próprio e os campos `{nome}`, `{numero}`, `{equipamento}`, `{valor}` e `{situacao}`. Cada mudança de situação gera o evento `order.status_changed` para webhooks e n8n. Doc: `docs/pdv/situacoes-do-pedido.md`.
 - **Faturamento do orçamento em partes:** ao finalizar a venda de um orçamento com menos itens ou quantidades, ele fica "Faturado em parte" com só o que falta (o desconto geral já usado sai do restante) e pode virar outras vendas; quando tudo é vendido, vira venda. A lista mostra as vendas já geradas.
 
+## [12.92.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2a:** **matriz de risco** configurável em Segurança do Trabalho › Matriz de risco (2 a 10 níveis de probabilidade e severidade, nota P × S ou P + S, faixas com nome e cor, uma matriz padrão e outra por empresa, se quiser).
+- **Inventário de riscos** na ficha da empresa (aba Riscos): perigo ou agente por setor, GHE ou cargo, exposição, avaliação qualitativa ou quantitativa (técnica, instrumento, valor medido e limite), código do eSocial, atividade especial, medidas de controle, EPC e EPI. O nível sai clicando na matriz e é calculado pelo servidor.
+- **Plano de ação** (aba Plano de ação): medidas pela hierarquia da NR-1, com responsável, prazo e atrasadas em destaque. A ação pode virar tarefa em Tarefas: concluir uma conclui a outra.
+- Tutoriais "Inventário de riscos e plano de ação" e "Matriz de risco", com vídeo.
 ## [12.91.0] - 2026-12-22
 
 ### Adicionado
