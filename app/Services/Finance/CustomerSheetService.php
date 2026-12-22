@@ -53,7 +53,7 @@ class CustomerSheetService
         $open = $receivables->whereIn('status', ['pending', 'overdue']);
         $late = $open->where('late_days', '>', 0);
 
-        $sales = DB::table('service_orders')->where('tenant_id', $tenantId)->where('contact_id', $contactId)->where('status', '!=', 'cancelled');
+        $sales = DB::table('service_orders')->where('tenant_id', $tenantId)->where('contact_id', $contactId)->whereIn('status', ['completed', 'delivered']);
         $credit = round((float) DB::table('customer_credits')->where('tenant_id', $tenantId)->where('contact_id', $contactId)->sum('amount'), 2);
         $limit = $contact->credit_limit === null ? null : (float) $contact->credit_limit;
         $openTotal = round((float) $open->sum('amount'), 2);

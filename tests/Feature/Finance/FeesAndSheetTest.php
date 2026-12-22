@@ -89,6 +89,7 @@ class FeesAndSheetTest extends TestCase
                 'due_date' => $today->copy()->addDays($d)->toDateString(), 'status' => $st]);
         }
         DB::table('service_orders')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'contact_id' => $c, 'title' => 'Venda', 'order_number' => 7, 'status' => 'completed', 'total_value' => 250]);
+        DB::table('service_orders')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'contact_id' => $c, 'title' => 'OS aberta', 'order_number' => 8, 'status' => 'open', 'total_value' => 900]);
 
         $s = app(CustomerSheetService::class)->sheet($this->tenant, $c);
         $this->assertCount(3, $s['receivables'], 'cancelada fica fora');
@@ -98,7 +99,7 @@ class FeesAndSheetTest extends TestCase
         $this->assertSame(103.0, $s['totals']['late_updated']);
         $this->assertSame(50.0, $s['totals']['paid']);
         $this->assertSame(800.0, $s['totals']['available']);
-        $this->assertSame(1, $s['totals']['sales_count']);
+        $this->assertSame(1, $s['totals']['sales_count'], 'OS ainda aberta não é compra');
         $this->assertSame(250.0, $s['totals']['sales_total']);
     }
 }

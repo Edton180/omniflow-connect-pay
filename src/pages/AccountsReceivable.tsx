@@ -23,7 +23,8 @@ const COLORS = ["hsl(var(--primary))", "hsl(var(--secondary))", "#F59E0B", "#EF4
 
 /** Multa (uma vez) e juros ao mês proporcionais aos dias de atraso; o mesmo cálculo de CustomerSheetService::updatedAmount. */
 function updatedAmount(amount: number, due: string, fee: number, interest: number): number {
-  const days = Math.floor((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(due.slice(0, 10))) / 86400000);
+  // Data local (a da loja), não a UTC: depois das 21h em Brasília a UTC já virou o dia.
+  const days = Math.floor((Date.parse(format(new Date(), "yyyy-MM-dd")) - Date.parse(due.slice(0, 10))) / 86400000);
   if (days <= 0) return amount;
   return Math.round((amount + amount * fee / 100 + amount * interest / 100 / 30 * days) * 100) / 100;
 }
