@@ -78,6 +78,36 @@ class PixAutomaticTest extends TestCase
         $this->assertSame('paid', DB::table('invoices')->where('id', $next)->value('status'));
     }
 
+    public function test_qr_pago_e_autorizacao_recusada_baixa_a_fatura_e_ativo_repetido_tenta_de_novo(): void
+    {
+        Http::fake([
+            'api.asaas.com/v3/customers' => Http::response(['id' => 'cus_1']),
+            'api.asaas.com/v3/pix/automatic/authorizations' => Http::response(['id' => 'aut_1', 'status' => 'CREATED']),
+            'api.asaas.com/v3/payments/pay_qr' => Http::response(['id' => 'pay_qr', 'status' => 'RECEIVED']),
+        ]);
+        $pix = app(PixAutomatic::class);
+        $pix->start($this->tenant);
+        $h = ['asaas-access-token' => 'tok'];
+
+        // Pagamento de outro valor (ou de outro cliente) não é ligado à fatura
+        $this->postJson('/api/webhooks/pagamentos/asaas', ['event' => 'PAYMENT_RECEIVED', 'payment' => ['id' => 'pay_x', 'customer' => 'cus_1', 'billingType' => 'PIX', 'value' => 10]], $h)->assertOk();
+        $this->assertFalse(DB::table('checkout_sessions')->where('external_id', 'pay_x')->exists());
+
+        $this->postJson('/api/webhooks/pagamentos/asaas', ['event' => 'PAYMENT_RECEIVED', 'payment' => ['id' => 'pay_qr', 'customer' => 'cus_1', 'billingType' => 'PIX', 'value' => 99.9]], $h)->assertOk();
+        $this->assertSame('paid', DB::table('invoices')->where('id', $this->invoice)->value('status'));
+        $this->postJson('/api/webhooks/pagamentos/asaas', ['event' => 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED', 'authorization' => ['id' => 'aut_1', 'status' => 'REFUSED']], $h)->assertOk();
+        $this->assertSame('paid', DB::table('invoices')->where('id', $this->invoice)->value('status'));
+        $this->assertSame(1, DB::table('payments')->where('tenant_id', $this->tenant)->count());
+        $this->assertNull($pix->state($this->tenant)['authorization']);
+
+        // Autorização já gravada como ativa, mas a baixa falhou antes: o aviso repetido baixa a fatura
+        $next = Schema::newId();
+        DB::table('invoices')->insert(['id' => $next, 'tenant_id' => $this->tenant, 'amount' => 99.9, 'currency' => 'BRL', 'status' => 'pending', 'due_date' => now()->addDays(4), 'description' => 'Renovação', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('pix_authorizations')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'gateway' => 'asaas', 'external_id' => 'aut_9', 'status' => 'ACTIVE', 'frequency' => 'MONTHLY', 'amount' => 99.9, 'invoice_id' => $next]);
+        $this->postJson('/api/webhooks/pagamentos/asaas', ['event' => 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED', 'authorization' => ['id' => 'aut_9', 'status' => 'ACTIVE']], $h)->assertOk();
+        $this->assertSame('paid', DB::table('invoices')->where('id', $next)->value('status'));
+    }
+
     public function test_cancelar_e_webhook_de_cancelamento(): void
     {
         Http::fake([

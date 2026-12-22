@@ -103,6 +103,9 @@ class PixAutomatic
     {
         $id = (string) $request->input('authorization.id', '');
         if ($id === '') {
+            // Aviso de pagamento: o do QR Code da autorização é ligado à fatura e segue o caminho normal
+            $this->linkInitialPayment($request);
+
             return null;
         }
         $row = DB::table('pix_authorizations')->where('gateway', self::GATEWAY)->where('external_id', $id)->first();
@@ -110,20 +113,58 @@ class PixAutomatic
             return "autorização $id desconhecida";
         }
         $status = strtoupper((string) $request->input('authorization.status', ''));
-        if (! in_array($status, ['CREATED', 'ACTIVE', 'CANCELLED', 'REFUSED', 'EXPIRED'], true) || $status === $row->status) {
+        if (! in_array($status, ['CREATED', 'ACTIVE', 'CANCELLED', 'REFUSED', 'EXPIRED'], true)) {
             return "autorização $id=$row->status";
         }
-        DB::table('pix_authorizations')->where('id', $row->id)->update([
-            'status' => $status,
-            'cancel_reason' => $request->input('authorization.cancellationReason') ? mb_substr((string) $request->input('authorization.cancellationReason'), 0, 255) : $row->cancel_reason,
-            'updated_at' => now()->utc()->format('Y-m-d H:i:s.u'),
-        ]);
-        // A autorização só fica ativa depois que o QR Code foi pago
+        if ($status !== $row->status) {
+            DB::table('pix_authorizations')->where('id', $row->id)->update([
+                'status' => $status,
+                'cancel_reason' => $request->input('authorization.cancellationReason') ? mb_substr((string) $request->input('authorization.cancellationReason'), 0, 255) : $row->cancel_reason,
+                'updated_at' => now()->utc()->format('Y-m-d H:i:s.u'),
+            ]);
+        }
+        // Ativa só depois que o QR Code foi pago. A baixa é idempotente: aviso repetido tenta de novo sem duplicar.
         if ($status === 'ACTIVE' && $row->invoice_id) {
             $this->payments->markPaid($row->invoice_id, self::GATEWAY, $id, 'pix', ['pix_automatic' => true]);
         }
 
         return "autorização $id=$status";
+    }
+
+    /**
+     * O QR Code da autorização é uma cobrança criada pelo Asaas, fora do checkout. Quando chega
+     * o aviso dela, registra a sessão ligando o pagamento à fatura, para a baixa sair mesmo se o
+     * banco depois recusar a autorização (o valor inicial continua recebido).
+     */
+    private function linkInitialPayment(Request $request): void
+    {
+        $paymentId = (string) $request->input('payment.id', '');
+        if ($paymentId === '' || DB::table('checkout_sessions')->where('gateway', self::GATEWAY)->where('external_id', $paymentId)->exists()) {
+            return;
+        }
+        $auth = (string) $request->input('payment.pixAutomaticAuthorizationId', '');
+        $q = DB::table('pix_authorizations')->where('gateway', self::GATEWAY)->whereNotNull('invoice_id');
+        if ($auth !== '') {
+            $row = $q->where('external_id', $auth)->first();
+        } else {
+            // Sem o vínculo no aviso: mesmo cliente Asaas, Pix, mesmo valor e autorização ainda pendente
+            $tenantId = DB::table('gateway_customers')->whereIn('gateway', ['asaas', 'asaas_sandbox'])
+                ->where('gateway_customer_id', (string) $request->input('payment.customer', ''))->value('tenant_id');
+            $row = $tenantId && strtoupper((string) $request->input('payment.billingType')) === 'PIX'
+                ? $q->where('tenant_id', $tenantId)->where('status', 'CREATED')->orderByDesc('created_at')->first() : null;
+            if ($row && abs((float) $row->amount - (float) $request->input('payment.value', 0)) > 0.009) {
+                $row = null;
+            }
+        }
+        if (! $row) {
+            return;
+        }
+        $now = now()->utc()->format('Y-m-d H:i:s.u');
+        DB::table('checkout_sessions')->insert([
+            'id' => Schema::newId(), 'invoice_id' => $row->invoice_id, 'gateway' => self::GATEWAY, 'external_id' => $paymentId,
+            'status' => 'pending', 'metadata' => json_encode(['method' => 'pix', 'amount' => (float) $row->amount, 'pix_automatic' => $row->external_id]),
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
     }
 
     /** Cria as cobranças automáticas das faturas de renovação (billing:check). */
