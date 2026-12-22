@@ -5,6 +5,7 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 - **A pagar:** boletos, notas de fornecedor, impostos e outras despesas.
 - **A receber:** as parcelas do crediário e do carnê, como antes. Veja o tutorial "Contas a receber".
 - **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
+- **Conciliação:** o extrato do banco (arquivo OFX) conferido com os lançamentos do sistema.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
 - **Ajustes:** o aviso diário das contas que vencem e a multa e os juros das parcelas atrasadas.
@@ -69,6 +70,28 @@ Depois clique em **Salvar taxas**.
 No fechamento do caixa, o sistema calcula a taxa de cada pagamento no cartão e lança a soma como uma saída à parte na conta do banco ("Taxa da maquininha"). A linha de uma bandeira vale mais que a de "Todas". A bandeira só é conhecida nas vendas passadas na maquininha integrada; nas outras, vale a linha de "Todas". Pagamento sem linha que sirva não tem taxa. Reabrir o caixa tira também a taxa.
 
 ![Taxas da maquininha](../screenshots/abas/financeiro--taxas-da-maquininha.png)
+
+## Conciliação bancária
+
+Serve para conferir se o que está no sistema bate com o que o banco mostra.
+
+1. No internet banking, exporte o extrato da conta no formato **OFX** (todo banco tem; às vezes aparece
+   como "Money" ou "Quicken").
+2. Em **Financeiro › Conciliação**, escolha a conta e clique em **Importar extrato (OFX)**.
+3. Cada linha do banco aparece como **pendente**, com o que dá para fazer:
+   - **lançamento sugerido** (mesmo valor, até 5 dias de diferença): um clique liga os dois;
+   - **Pagar: conta a pagar** em aberto com o mesmo valor: dá baixa na conta com a data do banco;
+   - **Lançar**: cria o lançamento a partir da linha (tarifa, rendimento, Pix recebido), com categoria;
+   - **Ignorar**: para o que não interessa.
+4. Linha do banco com o mesmo valor e a mesma data de um só lançamento já é conciliada sozinha.
+
+Importar o mesmo período de novo não repete as linhas. **Desfazer** volta a linha para pendente; se o
+lançamento foi criado na conciliação, ele é apagado (e a conta a pagar volta a ficar em aberto).
+
+Embaixo aparecem os **lançamentos do sistema que não estão no extrato** no mesmo período: pode ser um
+lançamento errado, em outra conta, ou que o banco ainda não compensou.
+
+Importou o arquivo errado? **Apagar as linhas pendentes** tira só as que ainda não foram conciliadas.
 
 ## Contas fixas
 
