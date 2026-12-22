@@ -42,8 +42,8 @@ class SendScheduledMessages extends Command
                     throw new \InvalidArgumentException('Canal ou contato de outra empresa.');
                 }
                 if (! empty($row['flow_id'])) {
-                    // Fluxo do robô: abre (ou usa) a conversa e começa o fluxo escolhido
-                    $ticket = $outbound->ticket($channel, $contact, $row['created_by']);
+                    // Fluxo do robô: abre (ou usa) a conversa sem dono, senão o robô sai ao esperar a resposta
+                    $ticket = $outbound->ticket($channel, $contact);
                     $flows->start((string) $row['flow_id'], $channel, $ticket, $contact);
                 } else {
                     $text = BroadcastService::personalize((string) $row['body'], $contact);

@@ -95,7 +95,9 @@ class OutboundTest extends EvolutionGoTestCase
         $alien = (string) Str::uuid();
         DB::table('flows')->insert(['id' => $alien, 'tenant_id' => $other, 'name' => 'Outra', 'is_active' => true, 'trigger_type' => 'new_ticket', 'channel_ids' => '[]', 'execution_count' => 0, 'priority' => 0,
             'nodes' => json_encode([['id' => 's', 'type' => 'start', 'data' => []]]), 'edges' => '[]']);
-        $rows = ['text' => ['body' => 'Oi {{primeiro_nome}}!'], 'flow' => ['flow_id' => $flow], 'alien' => ['flow_id' => $alien]];
+        $agent = (string) Str::uuid();
+        DB::table('users')->insert(['id' => $agent, 'name' => 'Agente', 'email' => 'agente@loja.test', 'password' => 'x']);
+        $rows = ['text' => ['body' => 'Oi {{primeiro_nome}}!'], 'flow' => ['flow_id' => $flow, 'created_by' => $agent], 'alien' => ['flow_id' => $alien]];
         foreach ($rows as $id => $extra) {
             DB::table('scheduled_messages')->insert($extra + ['id' => $ids[$id] = (string) Str::uuid(), 'tenant_id' => $this->tenant, 'contact_id' => $contact['id'], 'channel_id' => $this->channel['id'], 'send_at' => now()->subMinute(), 'status' => 'pending']);
         }
@@ -108,6 +110,9 @@ class OutboundTest extends EvolutionGoTestCase
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text') && $r['text'] === 'Oi Ana!');
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/send/text') && $r['text'] === 'Voltou, Ana?');
         $this->assertSame(1, (int) DB::table('flows')->where('id', $flow)->value('execution_count'));
+        // o fluxo roda numa conversa sem dono: a resposta do cliente volta para o robô
+        $ticket = DB::table('scheduled_messages')->where('id', $ids['flow'])->value('ticket_id');
+        $this->assertNull(DB::table('tickets')->where('id', $ticket)->value('assigned_to'));
     }
 
     public function test_disparo_em_massa_personaliza_e_respeita_pausa(): void
