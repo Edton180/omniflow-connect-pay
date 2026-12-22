@@ -145,22 +145,24 @@ class QuoteService
      * Chamado pelo save_sale dentro da transação da venda: só um caixa consegue faturar o orçamento por vez.
      * Venda com menos itens ou quantidades fatura em parte: o orçamento fica com o que falta e pode virar outra venda.
      */
-    public function claim(string $tenantId, string $id, array $items): bool
+    public function claim(string $tenantId, string $id, array $items, float $saleDiscount = 0): bool
     {
         $q = DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', self::LIVE)->lockForUpdate()->first();
         if (! $q) {
             return false;
         }
         $state = json_decode((string) $q->state, true) ?: [];
-        [$rest, $total] = self::remaining($state, $items);
+        [$rest, $total, $took] = self::remaining($state, $items);
+        if ($took <= 0) {
+            throw new InvalidArgumentException('Esta venda não leva nenhum item do orçamento.');
+        }
         if (! $rest) {
             DB::table('pdv_quotes')->where('id', $id)->update(['status' => 'converted', 'updated_at' => now()]);
 
             return true;
         }
-        $gross = fn (array $list) => array_sum(array_map(fn ($i) => (float) ($i['quantity'] ?? 1) * (float) ($i['unit_price'] ?? 0), $list));
-        $before = $gross((array) ($state['items'] ?? []));
-        $state['discount'] = $before > 0 ? round((float) ($state['discount'] ?? 0) * $gross($rest) / $before, 2) : 0;
+        // O desconto geral do orçamento é um só: o que esta venda já deu sai do que fica para as próximas
+        $state['discount'] = max(0, round((float) ($state['discount'] ?? 0) - $saleDiscount, 2));
         $state['items'] = $rest;
         DB::table('pdv_quotes')->where('id', $id)->update(['status' => 'partial', 'state' => json_encode($state),
             'total' => max(0, round($total - $state['discount'], 2)), 'updated_at' => now()]);
@@ -169,33 +171,47 @@ class QuoteService
     }
 
     /**
-     * Itens do orçamento que a venda ainda não levou (mesmo produto, ou mesma descrição quando é item avulso),
-     * com o desconto de cada item proporcional ao que sobrou. Devolve [itens, soma dos itens].
+     * Itens do orçamento que a venda ainda não levou (mesmo produto, ou mesma descrição quando é item avulso;
+     * com o mesmo produto em linhas de preços diferentes, vale primeiro a linha do mesmo preço), com o desconto
+     * de cada item proporcional ao que sobrou. Devolve [itens, soma dos itens, quantidade levada do orçamento].
      */
     public static function remaining(array $state, array $sold): array
     {
         $key = fn (array $i) => ! empty($i['product_id']) ? 'p:'.$i['product_id'] : 'd:'.mb_strtolower(trim((string) ($i['description'] ?? '')));
-        $pool = [];
-        foreach ($sold as $i) {
-            $pool[$key($i)] = ($pool[$key($i)] ?? 0) + (float) ($i['quantity'] ?? 0);
+        $pool = array_map(fn ($i) => ['key' => $key($i), 'price' => round((float) ($i['unit_price'] ?? 0), 2), 'qty' => (float) ($i['quantity'] ?? 0)], $sold);
+        $lines = array_values((array) ($state['items'] ?? []));
+        $left = array_map(fn ($i) => (float) ($i['quantity'] ?? 1), $lines);
+        $tookAll = 0.0;
+        foreach ([true, false] as $samePrice) {
+            foreach ($lines as $n => $i) {
+                foreach ($pool as &$p) {
+                    if ($left[$n] <= 0 || $p['qty'] <= 0 || $p['key'] !== $key($i)
+                        || ($samePrice && abs($p['price'] - round((float) ($i['unit_price'] ?? 0), 2)) > 0.001)) {
+                        continue;
+                    }
+                    $took = min($left[$n], $p['qty']);
+                    $left[$n] -= $took;
+                    $p['qty'] -= $took;
+                    $tookAll += $took;
+                }
+                unset($p);
+            }
         }
         $rest = [];
         $total = 0.0;
-        foreach ((array) ($state['items'] ?? []) as $i) {
+        foreach ($lines as $n => $i) {
             $qty = (float) ($i['quantity'] ?? 1);
-            $took = min($qty, $pool[$key($i)] ?? 0);
-            $pool[$key($i)] = ($pool[$key($i)] ?? 0) - $took;
-            $left = round($qty - $took, 3);
-            if ($left <= 0.0005) {
+            $rem = round($left[$n], 3);
+            if ($rem <= 0.0005) {
                 continue;
             }
-            $i['discount'] = round((float) ($i['discount'] ?? 0) * $left / $qty, 2);
-            $i['quantity'] = $left;
+            $i['discount'] = round((float) ($i['discount'] ?? 0) * $rem / $qty, 2);
+            $i['quantity'] = $rem;
             $rest[] = $i;
-            $total += round($left * (float) ($i['unit_price'] ?? 0) - $i['discount'], 2);
+            $total += round($rem * (float) ($i['unit_price'] ?? 0) - $i['discount'], 2);
         }
 
-        return [$rest, round($total, 2)];
+        return [$rest, round($total, 2), $tookAll];
     }
 
     /** Liga a venda gravada ao orçamento (a última fica em order_id; todas em billed_orders). */

@@ -369,7 +369,7 @@ class PdvService
                 throw new InvalidArgumentException('Esta aprovação de desconto já foi usada. Peça outra ao gerente.');
             }
             // Orçamento aberto em dois caixas: só a primeira venda converte, a segunda é recusada
-            if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'], $items)) {
+            if (! empty($d['quote_id']) && ! $existing && ! app(QuoteService::class)->claim($tenantId, (string) $d['quote_id'], $items, $discount)) {
                 throw new InvalidArgumentException('Este orçamento já virou venda, foi cancelado ou tem versão mais nova.');
             }
             $now = $this->now();

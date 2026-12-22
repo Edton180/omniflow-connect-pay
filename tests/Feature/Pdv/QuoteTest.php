@@ -150,8 +150,8 @@ class QuoteTest extends TestCase
         $this->assertSame('partial', $got['status']);
         $this->assertEquals([6, 6], [$got['state']['items'][0]['quantity'], $got['state']['items'][0]['discount']]);
         $this->assertSame('Instalação', $got['state']['items'][1]['description']);
-        $this->assertEquals(11, $got['state']['discount']); // 15 × 110/150 (bruto que sobrou ÷ bruto do orçamento)
-        $this->assertEquals(93, $got['total']); // 54 + 50 − 11
+        $this->assertEquals(15, $got['state']['discount']); // a 1ª venda não usou o desconto geral: ele fica para o resto
+        $this->assertEquals(89, $got['total']); // 54 + 50 − 15
         $this->assertSame([$s1['id']], $got['billed_orders']);
         $this->assertSame([$q['id']], array_column($this->quotes->list($this->tenant, 'partial', null), 'id'));
         try {
@@ -160,10 +160,20 @@ class QuoteTest extends TestCase
         } catch (InvalidArgumentException) {
         }
 
+        // Venda sem nenhum item do orçamento não conta como faturada
+        try {
+            $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'quote_id' => $q['id'], 'discount' => 0,
+                'items' => [['description' => 'Outra coisa', 'quantity' => 1, 'unit_price' => 5]], 'payments' => $pay(5)]);
+            $this->fail('venda sem item do orçamento');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('nenhum item do orçamento', $e->getMessage());
+        }
+        $this->assertSame('partial', DB::table('pdv_quotes')->where('id', $q['id'])->value('status'));
+
         // 2ª venda leva o resto: vira venda, com as duas vendas ligadas
-        $s2 = $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'quote_id' => $q['id'], 'discount' => 0,
+        $s2 = $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'quote_id' => $q['id'], 'discount' => 15,
             'items' => [['product_id' => $this->product, 'quantity' => 6, 'unit_price' => 10, 'discount' => 6], ['description' => 'instalação', 'quantity' => 1, 'unit_price' => 50]],
-            'payments' => $pay(104)]);
+            'payments' => $pay(89)]);
         $row = $this->quotes->get($this->tenant, $q['id']);
         $this->assertSame(['converted', $s2['id'], [$s1['id'], $s2['id']]], [$row['status'], $row['order_id'], $row['billed_orders']]);
     }
@@ -187,5 +197,13 @@ class QuoteTest extends TestCase
 
         $this->expectExceptionMessage('até 1.000 caracteres');
         $loyalty->save($this->tenant, ['status_actions' => ['completed' => ['auto' => true, 'message' => str_repeat('a', 1001)]]]);
+    }
+
+    public function test_mesmo_produto_em_precos_diferentes(): void
+    {
+        $state = ['items' => [['product_id' => 'p1', 'quantity' => 1, 'unit_price' => 100], ['product_id' => 'p1', 'quantity' => 1, 'unit_price' => 50]]];
+        [$rest, $total, $took] = QuoteService::remaining($state, [['product_id' => 'p1', 'quantity' => 1, 'unit_price' => 50]]);
+        $this->assertSame([100.0, 1.0], [$total, $took]);
+        $this->assertEquals(100, $rest[0]['unit_price']);
     }
 }
