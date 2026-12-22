@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.89.0] - 2026-12-22
+## [12.90.0] - 2026-12-22
 
 ### Adicionado
 - **Sequências** (Disparo em massa › Sequências): mensagens em etapas para cada contato, com intervalo
