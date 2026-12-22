@@ -242,8 +242,10 @@ class DemoSeeder extends Seeder
         $store = $this->row('stores', ['tenant_id' => $tenant, 'name' => 'Loja Matriz', 'address' => 'Avenida Principal, 1200', 'phone' => '1133334444', 'manager_id' => $admin, 'is_active' => true]);
         foreach (array_slice($agents, 0, 3) as $i => $user) {
             $this->row('pdv_permissions', ['tenant_id' => $tenant, 'user_id' => $user, 'can_create_sale' => true,
-                'can_cancel_sale' => $i === 0, 'can_give_discount' => $i < 2, 'can_view_reports' => $i === 0,
-                'can_change_payment' => true, 'can_change_price' => $i === 0, 'can_card_without_tef' => false]);
+                'can_cancel_sale' => $i === 0, 'can_give_discount' => true, 'can_view_reports' => $i === 0,
+                'can_change_payment' => true, 'can_change_price' => $i === 0, 'can_card_without_tef' => false,
+                // Mariana (atendente@) dá até 5% de desconto; acima disso pede ao gerente (tutorial de pré-venda)
+                'max_discount_percent' => $i === 2 ? 5 : null]);
         }
         $register = $this->row('cash_registers', ['tenant_id' => $tenant, 'store_id' => $store, 'opened_by' => $admin,
             'opened_at' => $this->now->copy()->startOfDay()->addHours(8), 'opening_balance' => 200, 'status' => 'open']);

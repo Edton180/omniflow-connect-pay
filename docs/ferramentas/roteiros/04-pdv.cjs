@@ -215,7 +215,7 @@ module.exports = [
             { legenda: 'Salve.',
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1200) },
             { legenda: 'A engrenagem abre as Permissões do PDV de cada operador.',
-                acao: (h) => h.clicar('main button:has(svg.lucide-settings)', 1200) },
+                acao: (h) => h.clicar('main button:has(svg.lucide-settings):not(:has-text("Configurações"))', 1200) },
             { legenda: 'Marque o que cada pessoa pode fazer: vender, cancelar, dar desconto (e o máximo), ver relatórios, mudar preço e a comissão.', foto: true,
                 acao: (h) => h.mostrar(dialogo(h)) },
             { legenda: 'Salvar Permissões grava. Acima do desconto máximo, só o gerente libera.',
