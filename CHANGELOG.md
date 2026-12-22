@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.72.0] - 2026-12-22
+
+### Adicionado
+- **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
+- **Juntar mensagens seguidas:** com o tempo de segurança ligado, textos que o atendente manda em sequência na mesma conversa saem numa mensagem só (cada texto novo reinicia a contagem). Arquivos e respostas citadas continuam saindo separados.
+- **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
+- **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
+
 ## [12.71.1] - 2026-12-22
 
 ### Documentação
