@@ -63,7 +63,7 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
   const { data: incomeCategories = [] } = useQuery({
     queryKey: ["finance-categories", tenantId],
     queryFn: async () => {
-      const { data, error } = await db.functions.invoke("finance", { body: { action: "categories" } });
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "categories" } });
       if (error) throw error;
       return (data?.categories || []) as Array<{ id: string; name: string; kind: string; is_active: boolean }>;
     },
@@ -74,7 +74,7 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
   const reload = () => queryClient.invalidateQueries({ queryKey: ["accounts_receivable"] });
 
   const setCategory = async (r: any, categoryId: string) => {
-    const { error } = await db.functions.invoke("finance", { body: { action: "receivable_category", id: r.id, category_id: categoryId === "none" ? null : categoryId } });
+    const { error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "receivable_category", id: r.id, category_id: categoryId === "none" ? null : categoryId } });
     if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
     reload();
   };

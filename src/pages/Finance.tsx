@@ -36,8 +36,9 @@ const today = () => format(new Date(), "yyyy-MM-dd");
 /** Chama a função do Financeiro; mostra o erro e devolve null quando falha. */
 function useFinance() {
   const { toast } = useToast();
+  const { tenantId } = useTenantAccess();
   return async (body: Record<string, unknown>) => {
-    const { data, error } = await db.functions.invoke("finance", { body });
+    const { data, error } = await db.functions.invoke("finance", { body: { ...body, tenant_id: tenantId } });
     if (error) {
       toast({ title: "Não deu certo", description: error.message, variant: "destructive" });
       return null;
@@ -51,7 +52,7 @@ function useCategories() {
   return useQuery({
     queryKey: ["finance-categories", tenantId],
     queryFn: async () => {
-      const { data, error } = await db.functions.invoke("finance", { body: { action: "categories" } });
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "categories" } });
       if (error) throw error;
       return (data?.categories || []) as Category[];
     },
@@ -119,7 +120,7 @@ function PayablesTab() {
   const { data, isLoading } = useQuery({
     queryKey: ["finance-payables", tenantId, status, category, search],
     queryFn: async () => {
-      const { data, error } = await db.functions.invoke("finance", { body: { action: "payables", status, category_id: category === "all" ? "" : category, search } });
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "payables", status, category_id: category === "all" ? "" : category, search } });
       if (error) throw error;
       return data as { payables: Payable[]; totals: { open: number; late: number; late_count: number; today: number; next7: number; paid_month: number } };
     },
@@ -310,7 +311,7 @@ function RecurringTab() {
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["finance-recurring", tenantId],
     queryFn: async () => {
-      const { data, error } = await db.functions.invoke("finance", { body: { action: "recurring" } });
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "recurring" } });
       if (error) throw error;
       return (data?.recurring || []) as Recurring[];
     },
@@ -459,8 +460,8 @@ function AlertTab() {
     queryKey: ["finance-settings", tenantId],
     queryFn: async () => {
       const [s, p] = await Promise.all([
-        db.functions.invoke("finance", { body: { action: "settings" } }),
-        db.functions.invoke("finance", { body: { action: "alert_preview" } }),
+        db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "settings" } }),
+        db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "alert_preview" } }),
       ]);
       if (s.error) throw s.error;
       return { settings: s.data.settings as { alert_whatsapp: boolean; alert_days: number }, preview: (p.data?.text as string | null) ?? null };
