@@ -66,6 +66,19 @@ class SstProgramsTest extends TestCase
         $this->assertSame($pro, $v2['responsible_id']);
         $call('delete', 'sst_programs', [], $v2['id'])->assertOk();
 
+        // Empresa troca de matriz: o documento novo mostra o critério de cada matriz usada
+        $mx = Schema::newId();
+        DB::table('sst_risk_matrices')->insert(['id' => $mx, 'tenant_id' => $t, 'name' => 'Matriz 3 x 3', 'probability_labels' => json_encode(['B', 'M', 'A']), 'severity_labels' => json_encode(['B', 'M', 'A']), 'formula' => 'sum', 'bands' => json_encode([['max' => 6, 'label' => 'Único', 'color' => '#000000']]), 'is_default' => false]);
+        DB::table('sst_companies')->where('id', $company)->update(['risk_matrix_id' => $mx]);
+        $call('insert', 'sst_risks', ['tenant_id' => $t, 'company_id' => $company, 'hazard_type' => 'fisico', 'hazard' => 'Calor', 'probability' => 1, 'severity' => 1])->assertOk();
+        $pre = $call('insert', 'sst_programs', ['tenant_id' => $t, 'company_id' => $company, 'kind' => 'preliminar', 'title' => 'Levantamento', 'responsible_id' => $pro])->json('data.0.id');
+        $snap = $call('update', 'sst_programs', ['status' => 'issued'], $pre)->assertOk()->json('data.0.snapshot');
+        $this->assertSame(['Matriz padrão do sistema', 'Matriz 3 x 3'], array_column($snap['matrices'], 'name'));
+        $byHazard = array_column($snap['risks'], 'matrix', 'hazard');
+        $this->assertSame(0, $byHazard['Ruído']);
+        $this->assertSame(1, $byHazard['Calor']);
+        $this->assertSame('sum', $snap['matrix']['formula']);
+
         // Cancelar o emitido é permitido; depois disso nada muda
         $call('update', 'sst_programs', ['status' => 'canceled'], $pgr['id'])->assertOk();
         $call('update', 'sst_programs', ['status' => 'issued'], $pgr['id'])->assertStatus(409);

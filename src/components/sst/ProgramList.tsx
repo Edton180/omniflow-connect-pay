@@ -99,15 +99,29 @@ export function ProgramList({ companyId, tenantId, defaultResponsible }: { compa
   };
 
   const print = async (p: SstProgram) => {
+    // A janela abre já no clique: depois de esperar os dados o navegador bloquearia o pop-up
+    const w = window.open("", "_blank", "width=900,height=1000");
+    if (!w) { toast.error("Libere as janelas pop-up para imprimir."); return; }
+    w.document.write("<p style='font-family:sans-serif'>Montando o documento…</p>");
     setBusy(p.id);
     try {
       const [snap, t] = await Promise.all([
         p.status === "issued" && p.snapshot ? Promise.resolve(p.snapshot) : draftSnapshot(companyId, p.responsible_id),
         db.from("tenants").select("name, logo_url").eq("id", tenantId).maybeSingle(),
       ]);
-      // Histórico: todas as versões do mesmo tipo, da mais antiga até esta
-      const history = items.filter((h) => h.kind === p.kind && h.version <= p.version && h.status !== "canceled").sort((a, b) => a.version - b.version);
-      if (!printProgram(p, snap, { name: (t.data as any)?.name ?? "", logo_url: (t.data as any)?.logo_url ?? null }, history)) toast.error("Libere as janelas pop-up para imprimir.");
+      // Histórico: só as versões anteriores deste documento (cadeia de previous_id)
+      const history: SstProgram[] = [];
+      let cur: SstProgram | undefined = p;
+      while (cur && history.length < 50) {
+        history.unshift(cur);
+        const prev: string | null = cur.previous_id;
+        cur = items.find((x) => x.id === prev);
+      }
+      w.document.open();
+      printProgram(w, p, snap, { name: (t.data as any)?.name ?? "", logo_url: (t.data as any)?.logo_url ?? null }, history.filter((h) => h.status !== "canceled"));
+    } catch (e) {
+      w.close();
+      toast.error((e as Error).message);
     } finally { setBusy(null); }
   };
 

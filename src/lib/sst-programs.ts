@@ -7,17 +7,22 @@
  */
 import { db } from "@/lib/db";
 import { DOC_TYPES, fmtDate, formatCnae, formatDoc, PROFESSIONAL_KINDS, type DocType } from "@/lib/sst";
-import { CONTROLS, EXPOSURES, HAZARD_TYPES, ACTION_STATUS, pickMatrix, toMatrix } from "@/lib/sst-risk";
+import { BUILTIN_MATRIX, CONTROLS, EXPOSURES, HAZARD_TYPES, ACTION_STATUS, pickMatrix, toMatrix } from "@/lib/sst-risk";
 
 export interface Section { title: string; body: string }
 export interface Snapshot {
   company: { name: string; trade_name: string | null; doc_type: DocType; document: string; cnae: string | null; risk_grade: number | null; address: string; city: string | null; state: string | null } | null;
   employees: number;
   responsible: { name: string; kind: string; council: string | null; council_number: string | null; council_state: string | null } | null;
-  matrix: { probability_labels: string[]; severity_labels: string[]; formula: string; bands: { max: number; label: string; color: string }[] };
+  matrix: MatrixDef;
+  /** Matrizes em que os riscos foram avaliados (risks[].matrix é o índice aqui). */
+  matrices?: (MatrixDef & { name: string })[];
   risks: Record<string, any>[];
   actions: { title: string; risk: string | null; control: string | null; responsible: string | null; due_date: string | null; status: string }[];
 }
+type MatrixDef = { probability_labels: string[]; severity_labels: string[]; formula: string; bands: { max: number; label: string; color: string }[] };
+const def = (m: MatrixDef): MatrixDef => ({ probability_labels: m.probability_labels, severity_labels: m.severity_labels, formula: m.formula, bands: m.bands });
+
 export interface SstProgram {
   id: string;
   company_id: string;
@@ -112,28 +117,41 @@ export async function draftSnapshot(companyId: string, responsibleId: string | n
   const [sec, ghe, rol] = [names(s.data), names(g.data), names(r.data)];
   const riskRows = (risks.data as any[]) || [];
   const hazard = Object.fromEntries(riskRows.map((x) => [x.id, x.hazard]));
-  const m = pickMatrix(((mx.data as any[]) || []).map(toMatrix), co?.risk_matrix_id);
+  const all = ((mx.data as any[]) || []).map(toMatrix);
+  const m = pickMatrix(all, co?.risk_matrix_id);
+  const used: (MatrixDef & { name: string; key: string })[] = [];
+  const matrixOf = (r: { score: number | null; matrix_id: string | null }) => {
+    if (r.score == null) return null;
+    const x = (r.matrix_id && all.find((a) => a.id === r.matrix_id)) || BUILTIN_MATRIX;
+    const key = x.id ?? "builtin";
+    let i = used.findIndex((u) => u.key === key);
+    if (i < 0) i = used.push({ ...def(x), name: x.name, key }) - 1;
+    return i;
+  };
   return {
     company: co ? { name: co.name, trade_name: co.trade_name, doc_type: co.doc_type, document: co.document, cnae: co.cnae, risk_grade: co.risk_grade, address: [co.address, co.number, co.district].filter(Boolean).join(", "), city: co.city, state: co.state } : null,
     employees: ((emp.data as any[]) || []).length,
     responsible: (pro.data as any) || null,
-    matrix: { probability_labels: m.probability_labels, severity_labels: m.severity_labels, formula: m.formula, bands: m.bands },
-    risks: riskRows.map((x) => ({ ...x, where: [sec[x.sector_id], ghe[x.ghe_id] && `GHE ${ghe[x.ghe_id]}`, rol[x.role_id]].filter(Boolean).join(" · ") || "Empresa toda" })),
+    matrix: def(m),
+    risks: riskRows.map((x) => ({ ...x, matrix: matrixOf(x), where: [sec[x.sector_id], ghe[x.ghe_id] && `GHE ${ghe[x.ghe_id]}`, rol[x.role_id]].filter(Boolean).join(" · ") || "Empresa toda" })),
     actions: ((acts.data as any[]) || []).map((a) => ({ title: a.title, risk: hazard[a.risk_id] ?? null, control: a.control, responsible: a.responsible, due_date: a.due_date, status: a.status })),
+    matrices: used.map(({ key: _key, ...u }) => u),
   };
 }
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 const para = (t: string) => esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 
-/** Abre o documento numa janela pronta para imprimir ou salvar em PDF. */
-export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: string; logo_url: string | null }, history: Pick<SstProgram, "version" | "issued_at" | "revision_note" | "status">[]) {
-  const w = window.open("", "_blank", "width=900,height=1000");
-  if (!w) return false;
+/** Escreve o documento na janela (aberta no clique, antes de buscar os dados) e chama a impressão. */
+export function printProgram(w: Window, p: SstProgram, snap: Snapshot, brand: { name: string; logo_url: string | null }, history: Pick<SstProgram, "version" | "issued_at" | "revision_note" | "status">[]) {
   const kind = PROGRAM_KINDS[p.kind];
   const co = snap.company;
   const pro = snap.responsible;
   const draft = p.status !== "issued";
+  const matrices = snap.matrices?.length ? snap.matrices : [{ ...snap.matrix, name: "" }];
+  const many = matrices.length > 1;
+  const criteria = matrices.map((m, i) => `<p>${many ? `<b>Matriz ${i + 1}${m.name ? `: ${esc(m.name)}` : ""}</b><br>` : ""}Probabilidade: ${m.probability_labels.map((l, j) => `${j + 1}. ${esc(l)}`).join(" · ")}<br>Severidade: ${m.severity_labels.map((l, j) => `${j + 1}. ${esc(l)}`).join(" · ")}<br>
+      Nota = probabilidade ${m.formula === "sum" ? "+" : "×"} severidade. Faixas: ${m.bands.map((b) => `<span class="lvl" style="background:${esc(b.color)}">${esc(b.label)} (até ${esc(b.max)})</span>`).join(" ")}</p>`).join("");
   const risks = snap.risks.map((r) => `<tr>
       <td><span class="dot" style="background:${esc(HAZARD_TYPES[r.hazard_type]?.color)}"></span>${esc(HAZARD_TYPES[r.hazard_type]?.label)}</td>
       <td><b>${esc(r.hazard)}</b>${r.source ? `<br><small>${esc(r.source)}</small>` : ""}${r.esocial_code ? `<br><small>eSocial ${esc(r.esocial_code)}</small>` : ""}</td>
@@ -141,11 +159,10 @@ export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: strin
       <td>${esc(r.damage)}</td>
       <td>${esc(EXPOSURES[r.exposure] ?? "")}${r.exposure_time ? `<br><small>${esc(r.exposure_time)}</small>` : ""}</td>
       <td>${r.assessment === "quantitativa" && r.measured_value != null ? `${esc(r.measured_value)} ${esc(r.unit)}${r.limit_value != null ? `<br><small>limite ${esc(r.limit_value)}</small>` : ""}` : "Qualitativa"}${r.technique ? `<br><small>${esc(r.technique)}</small>` : ""}</td>
-      <td>${r.level ? `<span class="lvl" style="background:${esc(r.level_color)}">${esc(r.level)} · ${esc(r.score)}</span>` : "—"}</td>
+      <td>${r.level ? `<span class="lvl" style="background:${esc(r.level_color)}">${esc(r.level)} · ${esc(r.score)}</span>${many && r.matrix != null ? `<br><small>matriz ${Number(r.matrix) + 1}</small>` : ""}` : "—"}</td>
       <td>${[r.controls, r.epc && `EPC: ${r.epc}`, r.epi && `EPI: ${r.epi}`].filter(Boolean).map(esc).join("<br>")}</td>
     </tr>`).join("");
   const actions = snap.actions.map((a) => `<tr><td>${esc(a.title)}</td><td>${esc(a.risk)}</td><td>${esc(a.control ? CONTROLS[a.control] : "")}</td><td>${esc(a.responsible)}</td><td>${esc(fmtDate(a.due_date))}</td><td>${esc(ACTION_STATUS[a.status]?.label)}</td></tr>`).join("");
-  const bands = snap.matrix.bands.map((b) => `<span class="lvl" style="background:${esc(b.color)}">${esc(b.label)} (até ${esc(b.max)})</span>`).join(" ");
   const proLine = pro ? `${esc(pro.name)} · ${esc(PROFESSIONAL_KINDS[pro.kind]?.label ?? "")}${pro.council ? ` · ${esc(pro.council)} ${esc(pro.council_number)}${pro.council_state ? "/" + esc(pro.council_state) : ""}` : ""}` : "";
   w.document.write(`<!doctype html><html><head><title>${esc(p.title)} v${p.version} - ${esc(co?.trade_name || co?.name)}</title><style>
     @page{size:A4;margin:18mm 14mm}body{font-family:Arial,sans-serif;color:#111;font-size:12px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -174,8 +191,7 @@ export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: strin
       <tr><th>Trabalhadores</th><td>${snap.employees}</td><th>Responsável técnico</th><td>${proLine}</td></tr></table>
     ${(p.sections || []).map((s) => `<h3>${esc(s.title)}</h3>${para(s.body)}`).join("")}
     ${kind.risks ? `<h3>Critério de avaliação (matriz de risco)</h3>
-      <p>Probabilidade: ${snap.matrix.probability_labels.map((l, i) => `${i + 1}. ${esc(l)}`).join(" · ")}<br>Severidade: ${snap.matrix.severity_labels.map((l, i) => `${i + 1}. ${esc(l)}`).join(" · ")}<br>
-      Nota = probabilidade ${snap.matrix.formula === "sum" ? "+" : "×"} severidade. Faixas: ${bands}</p>
+      ${criteria}
       <h3>Inventário de riscos</h3>
       ${snap.risks.length ? `<table><thead><tr><th>Tipo</th><th>Perigo / agente</th><th>Onde</th><th>Possíveis lesões</th><th>Exposição</th><th>Avaliação</th><th>Nível</th><th>Controles</th></tr></thead><tbody>${risks}</tbody></table>` : `<p>Nenhum risco registrado.</p>`}` : ""}
     ${kind.actions ? `<h3>Plano de ação</h3>${snap.actions.length ? `<table><thead><tr><th>Ação</th><th>Risco</th><th>Medida</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>${actions}</tbody></table>` : "<p>Nenhuma ação registrada.</p>"}` : ""}
@@ -183,5 +199,4 @@ export function printProgram(p: SstProgram, snap: Snapshot, brand: { name: strin
     <div class="sign"><div>${pro ? proLine : "Responsável técnico"}</div></div>
     <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`);
   w.document.close();
-  return true;
 }

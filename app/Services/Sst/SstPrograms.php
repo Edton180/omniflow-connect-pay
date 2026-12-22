@@ -101,6 +101,22 @@ class SstPrograms
             ->orderByDesc('score')->orderBy('hazard')->get();
         $matrix = RiskMatrix::resolve((string) $p['tenant_id'], null, (string) $p['company_id']);
         $hazards = $risks->pluck('hazard', 'id')->all();
+        // Cada risco guarda a matriz em que foi avaliado: o documento mostra o critério de cada uma
+        $matrices = [];
+        $matrixOf = function ($r) use (&$matrices, $p) {
+            if ($r->score === null) {
+                return null;
+            }
+            // Risco avaliado sem matriz gravada foi avaliado na embutida (não na da empresa de hoje)
+            $m = $r->matrix_id ? RiskMatrix::resolve((string) $p['tenant_id'], $r->matrix_id, null) : RiskMatrix::builtin();
+            $key = $m['id'] ?? 'builtin';
+            if (! isset($matrices[$key])) {
+                $name = $m['id'] ? DB::table('sst_risk_matrices')->where('id', $m['id'])->value('name') : 'Matriz padrão do sistema';
+                $matrices[$key] = ['name' => $name] + self::matrixDef($m);
+            }
+
+            return array_search($key, array_keys($matrices), true);
+        };
 
         return [
             'company' => $company ? [
@@ -111,8 +127,9 @@ class SstPrograms
             ] : null,
             'employees' => DB::table('sst_employees')->where('company_id', $p['company_id'])->where('status', '!=', 'dismissed')->count(),
             'responsible' => $pro ? (array) $pro : null,
-            'matrix' => ['probability_labels' => $matrix['probability_labels'], 'severity_labels' => $matrix['severity_labels'], 'formula' => $matrix['formula'], 'bands' => $matrix['bands']],
+            'matrix' => self::matrixDef($matrix),
             'risks' => $risks->map(fn ($r) => [
+                'matrix' => $matrixOf($r),
                 'hazard_type' => $r->hazard_type, 'hazard' => $r->hazard, 'esocial_code' => $r->esocial_code,
                 'where' => implode(' · ', array_filter([$sectors[$r->sector_id] ?? null, isset($ghes[$r->ghe_id]) ? 'GHE '.$ghes[$r->ghe_id] : null, $roles[$r->role_id] ?? null])) ?: 'Empresa toda',
                 'source' => $r->source, 'damage' => $r->damage, 'exposure' => $r->exposure, 'assessment' => $r->assessment,
@@ -125,6 +142,12 @@ class SstPrograms
             'actions' => DB::table('sst_actions')->where('company_id', $p['company_id'])->where('status', '!=', 'canceled')
                 ->orderByRaw('due_date is null')->orderBy('due_date')->get()
                 ->map(fn ($a) => ['title' => $a->title, 'risk' => $hazards[$a->risk_id] ?? null, 'control' => $a->control, 'responsible' => $a->responsible, 'due_date' => $a->due_date, 'status' => $a->status])->all(),
+            'matrices' => array_values($matrices),
         ];
+    }
+
+    private static function matrixDef(array $m): array
+    {
+        return ['probability_labels' => $m['probability_labels'], 'severity_labels' => $m['severity_labels'], 'formula' => $m['formula'], 'bands' => $m['bands']];
     }
 }
