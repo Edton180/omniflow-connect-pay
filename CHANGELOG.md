@@ -2,13 +2,29 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.71.0] - 2026-12-22
+## [12.72.0] - 2026-12-22
 
 ### Adicionado
 - **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
 - **Juntar mensagens seguidas:** com o tempo de segurança ligado, textos que o atendente manda em sequência na mesma conversa saem numa mensagem só (cada texto novo reinicia a contagem). Arquivos e respostas citadas continuam saindo separados.
 - **Encaminhar mensagem:** novo item "Encaminhar" no menu da mensagem; busca o contato pelo nome e copia texto e arquivo para uma conversa aberta dele, saindo pelo canal daquela conversa. Notas internas não são encaminhadas.
 - **Velocidade do áudio:** o player de áudio da conversa ganhou o botão 1x / 1,5x / 2x.
+
+## [12.71.1] - 2026-12-22
+
+### Documentação
+- **Capturas de todas as telas refeitas** com o menu novo (Minha empresa, Configurações do sistema, Revenda) e a galeria do manual.
+- **Manual:** Revenda no super admin e o grupo Minha empresa explicados.
+- **Proposta comercial:** o slide de revenda fala dos revendedores (clientes, planos, divisão automática e carteira) e mostra a tela Revenda; PDF regerado.
+- **Banco de demonstração:** a Loja do Centro é empresa parceira e a Pet Feliz é cliente dela, para as capturas e os tutoriais mostrarem a revenda.
+
+## [12.71.0] - 2026-12-22
+
+### Adicionado
+- **Revenda no super admin** (menu Gestão › Revenda, `/admin/revenda`): lista das empresas parceiras com clientes (usados / limite), taxa da plataforma, modo de recebimento, saldo da carteira e situação. Botões para tornar uma empresa parceira (com limite e taxa), editar, desligar a revenda e **Abrir painel**, que mostra ao super admin os clientes, planos, faturas e a carteira do parceiro, com o ajuste manual de saldo (antes essa opção existia, mas nenhuma tela levava até ela).
+
+### Corrigido
+- **Faturas aberta por um atendente:** o quadro do Pix Automático só aparece para o administrador, e a tela não pede mais ao servidor um dado que o atendente não pode ver (erro 403 escondido).
 
 ## [12.70.0] - 2026-12-22
 

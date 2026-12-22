@@ -11,6 +11,7 @@
 /branding
 /landing-page-editor
 /admin/tenants
+/admin/revenda
 /admin/users
 /admin/settings
 /admin/revenue
