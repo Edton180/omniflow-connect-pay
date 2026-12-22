@@ -14,6 +14,18 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Relatório de vendas** do painel: ganhos e perdidos no período (7, 30, 90 dias ou 12 meses), taxa de
   ganho, ticket médio, tempo médio até fechar, motivos de perda e o que está em aberto por etapa.
 
+## [12.96.0] - 2026-12-22
+
+### Adicionado
+- **Consignado (PDV):** botão "Consignado" no rodapé da venda manda os produtos com o cliente (revendedora, sacoleira) sem ser venda: eles saem do estoque na hora, com data do acerto e observações. Em "Consignados" (topo do PDV): filtros Com o cliente, Atrasados, Acertados e Tudo voltou; romaneio para imprimir e o cliente assinar; "Acertar no caixa" abre os produtos na venda, o operador tira o que voltou e finaliza (só o vendido é cobrado e baixado); "Tudo voltou" encerra sem venda e devolve tudo ao estoque. Doc: `docs/pdv/consignado.md`.
+
+## [12.95.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 2b:** aba **Programas** na ficha da empresa, com PGR, PGRTR (rural), PAE, declaração de ausência de risco e levantamento preliminar de perigos. O texto vem de um modelo editável por seções; a matriz, o inventário de riscos e o plano de ação entram sozinhos.
+- **Emitir** grava o inventário e o plano daquele dia no documento, que não muda mais. **Renovar** cria a próxima versão com o texto da anterior; vencidos e a vencer em 60 dias aparecem em destaque.
+- PDF com capa e logo da conta, histórico de revisões e assinatura do responsável técnico; o rascunho sai com a marca RASCUNHO.
+- Tutorial "Programas (PGR, PGRTR e PAE)", com vídeo.
 ## [12.94.0] - 2026-12-22
 
 ### Adicionado

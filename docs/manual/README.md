@@ -346,7 +346,7 @@ cashback, a etiqueta, o Pix do caixa (QR Code com o valor da venda e QR fixo do 
 O botão de câmera na busca de produto lê o código de barras pelo celular. **Pré-venda** deixa o vendedor montar a
 venda sem caixa aberto e mandar ao caixa, e o desconto acima do limite do operador pode ser aprovado pelo gerente
 (botão **Descontos para aprovar**). Detalhes em
-[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md), [Caixa mais rápido](../pdv/caixa-rapido.md), [Orçamentos](../pdv/orcamentos.md), [Tabelas de preço](../pdv/tabelas-de-preco.md) e [Situações do pedido e avisos automáticos](../pdv/situacoes-do-pedido.md).
+[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md), [Caixa mais rápido](../pdv/caixa-rapido.md), [Orçamentos](../pdv/orcamentos.md), [Tabelas de preço](../pdv/tabelas-de-preco.md), [Situações do pedido e avisos automáticos](../pdv/situacoes-do-pedido.md) e [Consignado](../pdv/consignado.md).
 Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente

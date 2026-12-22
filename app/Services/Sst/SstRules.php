@@ -36,6 +36,7 @@ class SstRules
         'assessor_id' => ['sst_professionals', false],
         'risk_id' => ['sst_risks', true],
         'task_id' => ['tasks', false],
+        'responsible_id' => ['sst_professionals', false],
     ];
 
     /** Valores aceitos por coluna (null sempre aceito). */
@@ -202,12 +203,12 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
             'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id']],
             'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id']],
             'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id'], ['sst_risks', 'ghe_id']],
-            'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id'], ['sst_risks', 'assessor_id']],
+            'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id'], ['sst_risks', 'assessor_id'], ['sst_programs', 'responsible_id']],
             'sst_risk_matrices' => [['sst_risks', 'matrix_id'], ['sst_companies', 'risk_matrix_id']],
             'sst_risks' => [['sst_actions', 'risk_id']],
             default => [],
