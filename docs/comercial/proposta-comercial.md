@@ -55,6 +55,11 @@ preciso. OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, Cohere e Groq, com res
 |---|---|
 | ![CRM](../screenshots/barra-lateral/crm-kanban.png) | ![Funil](../screenshots/08-funil-de-vendas.png) |
 
+Vários painéis (vendas e gestão) em quadro, lista ou calendário; ganho e perda com motivo, perda automática
+por inatividade e lixeira de 30 dias; prazo com alerta de atraso, campos personalizados e relatório de vendas.
+Automações por etapa (mensagem, sequência, tarefa, etiqueta) com follow-up automático. Carteira de clientes
+única ou por equipe, com prazo e carteirização automática, e junção de contatos duplicados.
+
 Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedidos de compra e etiquetas.
 
 ## PDV e nota fiscal
