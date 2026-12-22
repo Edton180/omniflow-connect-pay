@@ -1816,6 +1816,8 @@ return [
             'lost_reason_id' => 'uuid',
             'lost_note' => 'string',
             'deleted_at' => 'datetime',
+            'due_date' => 'date',
+            'custom' => 'json',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],
@@ -3423,6 +3425,25 @@ return [
         'fks' => [
             ['name' => 'sst_programs_company_id_ref', 'column' => 'company_id', 'table' => 'sst_companies', 'ref' => 'id'],
             ['name' => 'sst_programs_responsible_id_ref', 'column' => 'responsible_id', 'table' => 'sst_professionals', 'ref' => 'id'],
+        ],
+    ],
+    'crm_fields' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'pipeline_id' => 'uuid',
+            'label' => 'string',
+            'type' => 'string',
+            'options' => 'json',
+            'position' => 'int',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'crm_fields_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+            ['name' => 'crm_fields_pipeline_id_foreign', 'column' => 'pipeline_id', 'table' => 'crm_pipelines', 'ref' => 'id'],
         ],
     ],
 ];

@@ -30,11 +30,18 @@ class CrmRules
         }
         $same = fn (string $t, $id) => $id === null || DB::table($t)->where('id', $id)->where('tenant_id', $tenant)->exists();
 
-        if ($table === 'crm_columns' && array_key_exists('pipeline_id', $changes) && ! $same('crm_pipelines', $changes['pipeline_id'])) {
+        if (in_array($table, ['crm_columns', 'crm_fields'], true) && array_key_exists('pipeline_id', $changes) && ! $same('crm_pipelines', $changes['pipeline_id'])) {
             throw new DataException('Painel não encontrado.', 422, 'invalid_pipeline');
+        }
+        if ($table === 'crm_fields') {
+            return self::field($changes, $merged);
         }
         if ($table !== 'crm_leads') {
             return $changes;
+        }
+        $custom = $changes['custom'] ?? null;
+        if ($custom !== null && ! is_array(is_string($custom) ? json_decode($custom, true) : $custom)) {
+            throw new DataException('Campos personalizados inválidos.', 422, 'invalid_custom');
         }
         if (array_key_exists('column_id', $changes) && ! $same('crm_columns', $changes['column_id'])) {
             throw new DataException('Etapa não encontrada.', 422, 'invalid_column');
@@ -51,6 +58,30 @@ class CrmRules
                 $changes['lost_reason_id'] = null;
                 $changes['lost_note'] = null;
             }
+        }
+
+        return $changes;
+    }
+
+    public const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'];
+
+    /** Campo personalizado: tipo conhecido, nome obrigatório e lista de opções quando é de escolher. */
+    private static function field(array $changes, array $merged): array
+    {
+        if (! in_array($merged['type'] ?? 'text', self::FIELD_TYPES, true)) {
+            throw new DataException('Tipo de campo inválido.', 422, 'invalid_field_type');
+        }
+        if (trim((string) ($merged['label'] ?? '')) === '') {
+            throw new DataException('Dê um nome ao campo.', 422, 'invalid_field_label');
+        }
+        if (($merged['type'] ?? '') === 'select') {
+            $raw = $merged['options'] ?? [];
+            $raw = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
+            $options = array_values(array_filter(array_map(fn ($o) => trim((string) $o), $raw), 'strlen'));
+            if (! $options) {
+                throw new DataException('Informe as opções do campo.', 422, 'invalid_field_options');
+            }
+            $changes['options'] = json_encode($options, JSON_UNESCAPED_UNICODE); // a gravação já chega com o JSON montado
         }
 
         return $changes;
