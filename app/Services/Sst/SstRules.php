@@ -45,6 +45,8 @@ class SstRules
         'doctor_id' => ['sst_professionals', false],
         'aso_id' => ['sst_asos', true],
         'accident_id' => ['sst_accidents', true],
+        'ppe_id' => ['sst_ppe', false],
+        'product_id' => ['products', false],
     ];
 
     /** Assuntos da NR-12 usados nas não conformidades das máquinas. */
@@ -83,6 +85,13 @@ class SstRules
         ],
         'sst_leaves' => [
             'reason' => ['doenca', 'acidente_trabalho', 'doenca_ocupacional', 'acidente_trajeto', 'maternidade', 'outros'],
+        ],
+        'sst_ppe' => [
+            'category' => ['cabeca', 'olhos_face', 'auditiva', 'respiratoria', 'tronco', 'membros_superiores', 'membros_inferiores', 'corpo_inteiro', 'quedas'],
+        ],
+        'sst_ppe_deliveries' => [
+            'reason' => ['entrega', 'troca', 'perda', 'dano', 'rodizio'],
+            'return_reason' => ['troca', 'desligamento', 'rodizio', 'dano', 'outros'],
         ],
         'sst_machine_findings' => [
             'topic' => self::NR12_TOPICS,
@@ -278,9 +287,9 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_exam_schedules', 'company_id'], ['sst_accidents', 'company_id'], ['sst_leaves', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_exam_schedules', 'company_id'], ['sst_accidents', 'company_id'], ['sst_leaves', 'company_id'], ['sst_ppe_deliveries', 'company_id'], ['sst_epcs', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
-            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id'], ['sst_machines', 'sector_id']],
+            'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id'], ['sst_machines', 'sector_id'], ['sst_epcs', 'sector_id']],
             'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id'], ['sst_exam_rules', 'role_id']],
             'sst_ghes' => [['sst_employees', 'ghe_id'], ['sst_employee_history', 'ghe_id'], ['sst_risks', 'ghe_id'], ['sst_exam_rules', 'ghe_id']],
             'sst_professionals' => [['sst_companies', 'pcmso_doctor_id'], ['sst_companies', 'environment_responsible_id'], ['sst_risks', 'assessor_id'], ['sst_programs', 'responsible_id'], ['sst_programs', 'reviewer_id'], ['sst_asos', 'doctor_id']],
@@ -289,7 +298,8 @@ class SstRules
             'sst_machines' => [['sst_machine_findings', 'machine_id']],
             'sst_actions' => [['sst_machine_findings', 'action_id']],
             'sst_exams' => [['sst_exam_rules', 'exam_id'], ['sst_employee_exams', 'exam_id']],
-            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id'], ['sst_accidents', 'employee_id'], ['sst_leaves', 'employee_id']],
+            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id'], ['sst_accidents', 'employee_id'], ['sst_leaves', 'employee_id'], ['sst_ppe_deliveries', 'employee_id']],
+            'sst_ppe' => [['sst_ppe_deliveries', 'ppe_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {
