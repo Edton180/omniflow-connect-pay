@@ -18,7 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { Ban, ClipboardList, Loader2, PackageCheck, Plus, Printer, Send, Trash2 } from "lucide-react";
+import { Ban, ClipboardList, Loader2, PackageCheck, Plus, Printer, ScanBarcode, Send, Trash2 } from "lucide-react";
+import { ScanCheck, conferenceLines, divergenceText, scanClass, type ScanCounts, type ScanLine } from "./ScanCheck";
 
 type POItem = { product_id: string; name?: string; sku?: string; supplier_code?: string; quantity: number; unit_cost: number; received?: number };
 type PO = { id: string; number: number; status: string; supplier_name?: string; supplier_document?: string; supplier_contact?: string; store_id?: string;
@@ -144,7 +145,7 @@ export function PurchaseOrdersPanel({ tenantId, products, stores }: { tenantId: 
 
       {editing && <EditDialog po={editing} products={products} stores={stores} onClose={() => setEditing(null)}
         onSave={async (body) => { if (await act({ action: "purchase_order_save", ...body }, "Pedido salvo.")) setEditing(null); }} busy={busy} />}
-      {receiving && <ReceiveDialog po={receiving} onClose={() => setReceiving(null)} busy={busy}
+      {receiving && <ReceiveDialog po={receiving} products={products} onClose={() => setReceiving(null)} busy={busy}
         onReceive={async (body) => { if (await act({ action: "purchase_order_receive", id: receiving.id, ...body }, "Mercadoria recebida e estoque atualizado.")) setReceiving(null); }} />}
     </div>
   );
@@ -226,15 +227,29 @@ function EditDialog({ po, products, stores, onClose, onSave, busy }: { po: Parti
   );
 }
 
-function ReceiveDialog({ po, onClose, onReceive, busy }: { po: PO; onClose: () => void; onReceive: (b: Record<string, unknown>) => void; busy: boolean }) {
+function ReceiveDialog({ po, products, onClose, onReceive, busy }: { po: PO; products: any[]; onClose: () => void; onReceive: (b: Record<string, unknown>) => void; busy: boolean }) {
+  const remaining = (i: POItem) => Math.max(0, Number(i.quantity) - Number(i.received || 0));
   const [lines, setLines] = useState<Record<string, { qty: string; cost: string }>>(() =>
-    Object.fromEntries(po.items.map((i) => [i.product_id, { qty: String(Math.max(0, Number(i.quantity) - Number(i.received || 0))), cost: String(i.unit_cost) }])));
+    Object.fromEntries(po.items.map((i) => [i.product_id, { qty: String(remaining(i)), cost: String(i.unit_cost) }])));
   const [nf, setNf] = useState({ nf_number: "", nf_key: "" });
-  const send = () => onReceive({
-    ...nf,
-    items: Object.entries(lines).map(([product_id, l]) => ({ product_id, quantity: Number(l.qty.replace(",", ".")) || 0, unit_cost: Number(l.cost.replace(",", ".")) }))
-      .filter((l) => l.quantity > 0),
-  });
+  // Conferência por bipagem: o que se espera é o que falta chegar de cada item
+  const [checking, setChecking] = useState(false);
+  const [counts, setCounts] = useState<ScanCounts>({});
+  const scanLines: ScanLine[] = useMemo(() => po.items.filter((i) => remaining(i) > 0).map((i) => {
+    const p = products.find((x) => x.id === i.product_id);
+    return { key: i.product_id, name: i.name || p?.name || "", expected: remaining(i), codes: [p?.barcode, p?.gtin, p?.sku, i.sku, i.supplier_code].filter(Boolean) as string[] };
+  }), [po, products]);
+  const useCounted = () => setLines(Object.fromEntries(po.items.map((i) => [i.product_id, { ...lines[i.product_id], qty: String(counts[i.product_id] || 0) }])));
+  const send = () => {
+    const diff = checking ? divergenceText(scanLines, counts, `Pedido de compra nº ${po.number}`) : "";
+    if (diff) navigator.clipboard?.writeText(diff).then(() => toast.info("As diferenças foram copiadas para mandar ao fornecedor.")).catch(() => {});
+    onReceive({
+      ...nf,
+      items: Object.entries(lines).map(([product_id, l]) => ({ product_id, quantity: Number(l.qty.replace(",", ".")) || 0, unit_cost: Number(l.cost.replace(",", ".")) }))
+        .filter((l) => l.quantity > 0),
+      ...(checking ? { conference: conferenceLines(scanLines, counts, (k) => k) } : {}),
+    });
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -243,14 +258,23 @@ function ReceiveDialog({ po, onClose, onReceive, busy }: { po: PO; onClose: () =
           <DialogTitle>Receber pedido nº {po.number}</DialogTitle>
           <DialogDescription>Confira o que chegou. O que faltar fica em aberto e pode ser recebido depois.</DialogDescription>
         </DialogHeader>
+        {checking ? (
+          <div className="space-y-2">
+            <ScanCheck lines={scanLines} counts={counts} onChange={setCounts} />
+            <Button type="button" variant="secondary" size="sm" onClick={useCounted}>Usar as quantidades conferidas</Button>
+          </div>
+        ) : (
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setChecking(true)}><ScanBarcode className="h-4 w-4 mr-1" />Conferir por bipagem</Button>
+        )}
         <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground"><tr><th className="p-1">Produto</th><th className="p-1 text-right">Pedido</th><th className="p-1 text-right">Já chegou</th><th className="p-1 w-24">Chegou agora</th><th className="p-1 w-28">Custo</th></tr></thead>
+          <thead className="text-left text-muted-foreground"><tr><th className="p-1">Produto</th><th className="p-1 text-right">Pedido</th><th className="p-1 text-right">Já chegou</th>{checking && <th className="p-1 text-right">Bipado</th>}<th className="p-1 w-24">Chegou agora</th><th className="p-1 w-28">Custo</th></tr></thead>
           <tbody>
             {po.items.map((i) => (
               <tr key={i.product_id} className="border-t">
                 <td className="p-1">{i.name}</td>
                 <td className="p-1 text-right">{i.quantity}</td>
                 <td className="p-1 text-right">{Number(i.received || 0)}</td>
+                {checking && <td className={`p-1 text-right ${scanClass(counts[i.product_id], remaining(i))}`}>{counts[i.product_id] || 0}</td>}
                 <td className="p-1"><Input className="h-8" inputMode="decimal" value={lines[i.product_id].qty} onChange={(e) => setLines({ ...lines, [i.product_id]: { ...lines[i.product_id], qty: e.target.value } })} /></td>
                 <td className="p-1"><Input className="h-8" inputMode="decimal" value={lines[i.product_id].cost} onChange={(e) => setLines({ ...lines, [i.product_id]: { ...lines[i.product_id], cost: e.target.value } })} /></td>
               </tr>

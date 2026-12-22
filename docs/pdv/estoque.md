@@ -49,6 +49,20 @@ O que o sistema faz numa transação só (ou tudo, ou nada):
 
 Produto de **serviço** não tem estoque e é recusado na entrada.
 
+## Conferência por bipagem
+
+Na **Entrada de nota (XML)** e no **Receber** do pedido de compra há o botão **Conferir por bipagem**.
+
+1. Bipe cada peça com o leitor de código de barras (ele digita o código e aperta Enter) ou pelo botão da
+   **câmera**. Para somar várias de uma vez, digite `3*código`.
+2. O sistema reconhece o produto pelo código de barras, GTIN, SKU ou código do fornecedor e mostra quantas
+   já foram bipadas de quantas eram esperadas. A coluna **Bipado** fica verde quando bate, laranja quando
+   falta e vermelha quando passa. Código que não está na nota ou no pedido aparece como "fora da lista".
+3. **Dar entrada só no que foi conferido** (nota) ou **Usar as quantidades conferidas** (pedido) troca as
+   quantidades pelas bipadas. Item com zero não entra.
+4. Ao dar entrada, a conferência fica guardada na própria entrada (esperado, bipado, quem conferiu e quando),
+   e o texto com as diferenças é copiado para mandar ao fornecedor no WhatsApp.
+
 ## Inventário (balanço)
 
 **Produtos › Inventário**. Serve para conferir o estoque físico, de tempos em tempos ou na virada do ano.
@@ -81,7 +95,7 @@ de custo**. Cada produto com diferença vira uma movimentação "Inventário", e
 2. Preencha fornecedor, previsão de entrega, loja de destino e os itens com quantidade e custo.
 3. **Enviar**: o pedido passa a *Enviado* e o texto fica copiado para colar no WhatsApp do fornecedor. Também
    dá para **imprimir**.
-4. **Receber**: quando a mercadoria chega, confira item por item. Pode receber só uma parte (o pedido fica
+4. **Receber**: quando a mercadoria chega, confira item por item (ou por bipagem, veja acima). Pode receber só uma parte (o pedido fica
    *Parcial*) e o resto depois. Cada recebimento entra no estoque como uma entrada de nota, com custo médio,
    número e chave da nota (opcionais).
 
@@ -165,12 +179,13 @@ traz o que o emissor fiscal pede para a **NF-e de devolução**: finalidade 4, C
 | `stock_overview` | Reservado por produto, kits que dá para montar e lotes com saldo |
 | `supplier_return` / `supplier_returns` | Devolução de compra (`stock_entry_id` opcional, `items[]`, `reason`) / lista |
 
-`purchase_entry` aceita `batch`, `expiry_date` e `manufactured_at` em cada item; `adjust_stock` aceita `batch` e
+`purchase_entry` e `purchase_order_receive` aceitam `conference` (`[{product_id, name, code, expected, counted}]`),
+guardada em `stock_entries.conference` com as divergências; `purchase_entry` aceita `batch`, `expiry_date` e `manufactured_at` em cada item; `adjust_stock` aceita `batch` e
 `expiry_date`; `save_sale` aceita `reservation_ids` (reservas do cliente que entraram na venda).
 
 ## O que ainda não entrou
 
-Ideias vistas em ERPs e PDVs de mercado que podem vir depois:
+Ideias que podem vir depois:
 
 - **Emitir a NF-e de devolução de compra** direto pelo sistema (hoje sai o espelho com os dados para o emissor).
 - **Manifestação do destinatário (MD-e)**: buscar na Sefaz as notas emitidas contra o CNPJ da empresa.
