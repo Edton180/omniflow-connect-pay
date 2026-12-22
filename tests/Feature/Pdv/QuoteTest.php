@@ -100,6 +100,15 @@ class QuoteTest extends TestCase
         ]);
         $row = DB::table('pdv_quotes')->where('id', $q2['id'])->first();
         $this->assertSame(['converted', $sale['id']], [$row->status, $row->order_id]);
+        // O mesmo orçamento aberto em outro caixa não vira uma segunda venda
+        $before = DB::table('service_orders')->count();
+        try {
+            $this->pdv->saveSale($seller, ['tenant_id' => $this->tenant, 'store_id' => $this->store, 'items' => $this->items(), 'discount' => 0, 'quote_id' => $q2['id'],
+                'payments' => [['method' => 'pix_manual', 'amount' => 100]]]);
+            $this->fail('orçamento convertido duas vezes');
+        } catch (InvalidArgumentException) {
+        }
+        $this->assertSame($before, DB::table('service_orders')->count());
         $this->assertSame(['open'], array_column($this->quotes->list($this->tenant, 'open', null), 'status'));
     }
 

@@ -137,11 +137,18 @@ class QuoteService
         return $this->row($this->find($tenantId, $id));
     }
 
-    /** Chamado pelo save_sale: o orçamento aberto no caixa virou esta venda. */
-    public function markConverted(string $tenantId, string $id, string $orderId): void
+    /** Chamado pelo save_sale dentro da transação da venda: só um caixa consegue converter o orçamento. */
+    public function claim(string $tenantId, string $id): bool
     {
-        DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', self::LIVE)
-            ->update(['status' => 'converted', 'order_id' => $orderId, 'updated_at' => now()]);
+        return DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->whereIn('status', self::LIVE)
+            ->update(['status' => 'converted', 'updated_at' => now()]) > 0;
+    }
+
+    /** Liga o orçamento convertido à venda gravada. */
+    public function link(string $tenantId, string $id, string $orderId): void
+    {
+        DB::table('pdv_quotes')->where('id', $id)->where('tenant_id', $tenantId)->where('status', 'converted')->whereNull('order_id')
+            ->update(['order_id' => $orderId, 'updated_at' => now()]);
     }
 
     private function text(array $q): string
