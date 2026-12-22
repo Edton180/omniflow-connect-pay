@@ -1,4 +1,5 @@
 import { test, expect, as, open, api, select } from "./fixtures";
+import { pixCode } from "../../src/lib/pixCode";
 
 test.describe("CRM e contatos (Atendente)", () => {
   as("agent");
@@ -100,6 +101,12 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await expect(card).toBeVisible();
     await card.getByRole("button", { name: "Começar preparo" }).click();
     await expect(page.locator("div.rounded-xl", { hasText: "Em preparo" }).getByText(cliente)).toBeVisible();
+  });
+
+  test("Pix do caixa: código igual ao exemplo do Banco Central", async () => {
+    expect(pixCode({ key: "123e4567-e12b-12d1-a456-426655440000", name: "Fulano de Tal", city: "BRASILIA" }))
+      .toBe("00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D");
+    expect(pixCode({ key: "a@b.com", name: "Padaria São João", city: "São Paulo", amount: 12.5 })).toContain("540512.50");
   });
 
   test("caixa avisa quando a internet cai", async ({ page }) => {

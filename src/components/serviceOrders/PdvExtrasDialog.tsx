@@ -1,10 +1,12 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Configurações do caixa: cashback da empresa (no servidor, só o administrador muda)
- * e etiqueta de balança (neste computador). Ver docs/pdv/promocoes-e-fidelidade.md.
+ * Configurações do caixa: cashback, taxa de serviço, Pix do caixa e teclas de atalho (no servidor, só o
+ * administrador muda) e etiqueta de balança (neste computador). Ver docs/pdv/promocoes-e-fidelidade.md
+ * e docs/pdv/caixa-rapido.md.
  */
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +15,9 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Gift, Loader2, Scale } from "lucide-react";
+import { Gift, Keyboard, Loader2, QrCode, Scale } from "lucide-react";
+import { PixQrDialog, pixReady } from "./PixQrDialog";
+import { SHORTCUT_ACTIONS, shortcutKeys, type ShortcutMap } from "./PdvShortcutsDialog";
 
 export interface ScalePrefs { codeLength: number; mode: "price" | "weight" }
 
@@ -30,15 +34,18 @@ interface Props { open: boolean; onOpenChange: (o: boolean) => void; tenantId: s
 
 export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
-  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0 });
+  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0, pix_key: "", pix_name: "", pix_city: "", shortcuts: {} as ShortcutMap });
+  const [fixedQr, setFixedQr] = useState(false);
+  const keys = shortcutKeys(cashback.shortcuts);
   const [scale, setScale] = useState<ScalePrefs>(getScalePrefs);
 
   useEffect(() => {
     if (!open || !tenantId) return;
     setScale(getScalePrefs());
     db.functions.invoke("pdv", { body: { action: "settings", tenant_id: tenantId } }).then(({ data }) => {
-      if (data?.settings) setCashback(data.settings);
+      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {} });
     });
   }, [open, tenantId]);
 
@@ -49,7 +56,9 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
       const { data, error } = await db.functions.invoke("pdv", { body: { action: "settings_save", tenant_id: tenantId, ...cashback } });
       setLoading(false);
       if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-      if (data?.settings) setCashback(data.settings);
+      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {} });
+      // O caixa passa a usar o Pix e as teclas novas na hora
+      queryClient.invalidateQueries({ queryKey: ["pdv_config"] });
     }
     toast({ title: "Configurações salvas" });
     onOpenChange(false);
@@ -57,10 +66,10 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Cashback, taxa de serviço e balança</DialogTitle>
-          <DialogDescription>Fidelidade dos clientes e leitura da etiqueta da balança no caixa.</DialogDescription>
+          <DialogTitle>Configurações do caixa</DialogTitle>
+          <DialogDescription>Cashback, taxa de serviço, Pix do caixa, teclas de atalho e etiqueta da balança.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 rounded-lg border p-3">
@@ -92,6 +101,48 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
         </div>
 
         <div className="space-y-3 rounded-lg border p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold"><QrCode className="h-4 w-4" /> Pix do caixa</p>
+          <p className="text-xs text-muted-foreground">
+            Na forma "PIX (Manual)", o caixa mostra o QR Code com o valor da venda, sem taxa e sem internet.
+            O dinheiro cai direto na conta da chave; confira no celular da loja antes de finalizar.
+          </p>
+          <div className="space-y-1"><Label className="text-xs">Chave Pix (CPF, CNPJ, e-mail, telefone com +55 ou aleatória)</Label>
+            <Input maxLength={77} disabled={!isAdmin} value={cashback.pix_key} onChange={(e) => setCashback({ ...cashback, pix_key: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1"><Label className="text-xs">Nome do recebedor</Label>
+              <Input maxLength={25} disabled={!isAdmin} value={cashback.pix_name} onChange={(e) => setCashback({ ...cashback, pix_name: e.target.value })} /></div>
+            <div className="space-y-1"><Label className="text-xs">Cidade</Label>
+              <Input maxLength={15} disabled={!isAdmin} value={cashback.pix_city} onChange={(e) => setCashback({ ...cashback, pix_city: e.target.value })} /></div>
+          </div>
+          <Button variant="outline" size="sm" disabled={!pixReady(cashback)} onClick={() => setFixedQr(true)}>
+            <QrCode className="mr-2 h-4 w-4" /> QR Code fixo para imprimir no balcão
+          </Button>
+        </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold"><Keyboard className="h-4 w-4" /> Teclas de atalho</p>
+          <p className="text-xs text-muted-foreground">Escolha a tecla de cada ação (F1 a F12). Vale para todos os caixas da empresa.</p>
+          <div className="grid grid-cols-1 gap-1.5">
+            {SHORTCUT_ACTIONS.map((a) => (
+              <div key={a.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="truncate">{a.label}</span>
+                <Select value={keys[a.id]} disabled={!isAdmin} onValueChange={(v) => {
+                  // A tecla que já era de outra ação troca de lugar com esta
+                  const next: ShortcutMap = { ...keys, [a.id]: v };
+                  const other = SHORTCUT_ACTIONS.find((o) => o.id !== a.id && keys[o.id] === v);
+                  if (other) next[other.id] = keys[a.id];
+                  setCashback({ ...cashback, shortcuts: next });
+                }}>
+                  <SelectTrigger className="h-8 w-20" aria-label={`Tecla: ${a.label}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{Array.from({ length: 12 }, (_, i) => `F${i + 1}`).map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+          {isAdmin && <Button variant="ghost" size="sm" onClick={() => setCashback({ ...cashback, shortcuts: {} })}>Voltar ao padrão</Button>}
+        </div>
+
+        <div className="space-y-3 rounded-lg border p-3">
           <p className="flex items-center gap-2 text-sm font-semibold"><Scale className="h-4 w-4" /> Etiqueta da balança (neste computador)</p>
           <p className="text-xs text-muted-foreground">
             Código de 13 números começando com 2, impresso pela balança. O código do produto na balança deve ser igual ao
@@ -119,6 +170,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
           <Button onClick={save} disabled={loading}>{loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar</Button>
         </div>
       </DialogContent>
+      <PixQrDialog open={fixedQr} onOpenChange={setFixedQr} settings={cashback} />
     </Dialog>
   );
 }
