@@ -141,7 +141,7 @@ class Pdv extends ServerFunction
                 'purchase_order_save' => ['order' => $this->purchases->save($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'purchase_order_send' => ['order' => $this->purchases->send($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'purchase_order_cancel' => ['order' => $this->purchases->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
-                'purchase_order_receive' => ['order' => $this->purchases->receive($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['items'] ?? []), ['nf_key' => $in['nf_key'] ?? null, 'nf_number' => $in['nf_number'] ?? null])],
+                'purchase_order_receive' => ['order' => $this->purchases->receive($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['items'] ?? []), ['nf_key' => $in['nf_key'] ?? null, 'nf_number' => $in['nf_number'] ?? null, 'conference' => $in['conference'] ?? null])],
                 'purchase_orders_from_restock' => ['orders' => $this->purchases->fromRestock($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), isset($in['product_ids']) ? (array) $in['product_ids'] : null)],
                 'product_batches' => ['batches' => $this->batches->list($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['product_id'] ?? ''), (bool) ($in['open'] ?? false))],
                 'kit_get' => ['kit' => $this->structure->kit($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['kit_id'] ?? ''))],
