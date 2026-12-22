@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.74.0] - 2026-12-22
+## [12.75.0] - 2026-12-22
 
 ### Adicionado
 - **Pré-venda (PDV):** botão "Pré-venda" para o vendedor montar a venda sem caixa aberto (até pelo celular) e clicar em "Enviar ao caixa". O caixa recebe em Vendas em espera, com aviso na tela, e clica em "Receber" para cobrar. Só um caixa consegue receber a mesma pré-venda; o estoque só sai quando a venda fecha.
