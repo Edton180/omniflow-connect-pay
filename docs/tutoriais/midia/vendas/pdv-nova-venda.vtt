@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.945
+O PDV fica em Vendas › Ordens de Serviço. Aqui você vende no balcão, abre ordens de serviço e cuida do caixa.
+
+2
+00:00:07.945 --> 00:00:15.615
+O selo verde mostra que o caixa da loja está aberto e desde que horas. Sem caixa aberto, não dá para vender.
+
+3
+00:00:15.615 --> 00:00:22.334
+Cada cartão é uma venda ou ordem de serviço deste caixa, com situação, cliente, hora e valor.
+
+4
+00:00:22.334 --> 00:00:26.872
+Clique em Nova Venda (atalho Alt + N).
+
+5
+00:00:26.872 --> 00:00:34.225
+Pesquise pelo nome, pelo código (SKU) ou passe o leitor de código de barras.
+
+6
+00:00:34.225 --> 00:00:40.908
+Enter escolhe o produto. Ele aparece no item em foco para conferir quantidade, preço e desconto.
+
+7
+00:00:40.908 --> 00:00:45.996
+Enter de novo (ou Adicionar) coloca o produto na lista da direita.
+
+8
+00:00:45.996 --> 00:00:57.638
+Adicione outro produto do mesmo jeito. Na lista dá para mudar quantidade, preço e desconto de cada item; a lixeira tira o item.
+
+9
+00:00:57.638 --> 00:01:03.813
+Desconto na venda vale para o total. O botão R$ troca para porcentagem.
+
+10
+00:01:03.813 --> 00:01:16.255
+Na aba Cliente, escolha quem está comprando. Ela mostra crédito na loja, limite do crediário e parcelas vencidas.
+
+11
+00:01:16.255 --> 00:01:22.143
+Pronto para receber? Aperte F2 ou clique em Finalizar.
+
+12
+00:01:22.143 --> 00:01:30.622
+Confira o resumo e escolha a forma de pagamento. Dá para dividir em várias formas. Pix na hora: PIX (Manual).
+
+13
+00:01:30.622 --> 00:01:38.990
+Mostrar QR Code do Pix abre o QR com o valor da venda. O cliente lê com o app do banco e só confirma.
+
+14
+00:01:38.990 --> 00:01:46.181
+Vire a tela para o cliente ou imprima. Confira o Pix no celular da loja antes de fechar a venda.
+
+15
+00:01:46.181 --> 00:01:53.698
+Neste exemplo o cliente paga em dinheiro: feche o QR e tire o Pix na lixeira.
+
+16
+00:01:53.698 --> 00:01:57.761
+Escolha Dinheiro.
+
+17
+00:01:57.761 --> 00:02:04.492
+Em dinheiro, informe quanto o cliente entregou: o sistema calcula o troco.
+
+18
+00:02:04.492 --> 00:02:12.625
+Imprimir comprovante abre o comprovante sozinho ao fechar. Clique em Fechar venda (F2).
+
+19
+00:02:12.625 --> 00:02:21.689
+A venda é gravada e o comprovante não fiscal aparece para imprimir na bobina. Com a nota fiscal ativa, a NFC-e sai daqui também.
+
+20
+00:02:21.689 --> 00:02:26.105
+Feche o comprovante: a venda entra na lista do caixa.

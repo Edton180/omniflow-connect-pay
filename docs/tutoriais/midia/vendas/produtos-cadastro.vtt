@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.631
+Em Vendas e CRM › Produtos fica o catálogo: cada cartão mostra preço, estoque e situação.
+
+2
+00:00:06.631 --> 00:00:12.957
+Busque pelo nome ou filtre por categoria.
+
+3
+00:00:12.957 --> 00:00:17.137
+Clique em Novo Produto.
+
+4
+00:00:17.137 --> 00:00:30.018
+Identificação: nome, SKU, código interno, código de barras, categoria, tipo, imagem e descrição.
+
+5
+00:00:30.018 --> 00:00:37.367
+As chaves marcam o produto como favorito no PDV, se vai para a cozinha e se aparece no cardápio digital.
+
+6
+00:00:37.367 --> 00:00:48.070
+Estoque: saldo inicial, estoque mínimo (para o aviso de reposição), localização e lote.
+
+7
+00:00:48.070 --> 00:00:55.351
+Fiscal: classificação tributária, NCM, CFOP, CST, CEST e origem, usados na nota fiscal.
+
+8
+00:00:55.351 --> 00:01:07.791
+Financeiro: custo e preço de venda (a margem é calculada), preço de oferta com datas, atacado e leve X pague Y.
+
+9
+00:01:07.791 --> 00:01:12.635
+Clique em Criar Produto.
+
+10
+00:01:12.635 --> 00:01:19.388
+Os três pontinhos do cartão abrem etiquetas, kit, variações e reservas do produto.
+
+11
+00:01:19.388 --> 00:01:25.989
+Variações cria tamanhos e cores, cada um com código, preço e estoque próprios.
+
+12
+00:01:25.989 --> 00:01:37.233
+Dê o nome da característica (Tamanho, Cor) e as opções separadas por vírgula. Criar variações gera cada combinação.
+
+13
+00:01:37.233 --> 00:01:44.137
+Feche sem criar. Transformar em kit junta vários produtos num só: a venda do kit baixa cada componente.
+
+14
+00:01:44.137 --> 00:01:47.511
+Exportar baixa o catálogo em planilha.

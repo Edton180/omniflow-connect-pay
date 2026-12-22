@@ -116,6 +116,8 @@ function ajudantes(page) {
         async digitar(s, texto, ms = 600) {
             await h.clicar(s, 200);
             await alvo(s).fill('');
+            // Campo numérico volta para 0 ao ser esvaziado: seleciona tudo para o texto substituir
+            await page.keyboard.press('ControlOrMeta+A');
             await page.keyboard.type(texto, { delay: 45 });
             await page.waitForTimeout(ms);
         },
