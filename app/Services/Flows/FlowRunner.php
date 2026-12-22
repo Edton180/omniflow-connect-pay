@@ -141,6 +141,7 @@ class FlowRunner
         $ad = is_array($ticket['ad_referral'] ?? null) ? $ticket['ad_referral'] : (json_decode((string) ($ticket['ad_referral'] ?? ''), true) ?: []);
         $candidates = [];
         $fromAd = [];
+        $fromAdExact = [];
         foreach ($rows as $row) {
             $flow = $this->decode((array) $row);
             $channels = $flow['channel_ids'];
@@ -163,7 +164,10 @@ class FlowRunner
                 }
             } elseif ($trigger === 'ad') {
                 $ids = array_filter(array_map('trim', explode(',', (string) ($flow['trigger_value'] ?? ''))));
-                if ($isNew && $ad && (! $ids || in_array((string) ($ad['source_id'] ?? ''), $ids, true))) {
+                // fluxo do anúncio escolhido vale antes do fluxo de "qualquer anúncio"
+                if ($isNew && $ad && $ids && in_array((string) ($ad['source_id'] ?? ''), $ids, true)) {
+                    $fromAdExact[] = $flow;
+                } elseif ($isNew && $ad && ! $ids) {
                     $fromAd[] = $flow;
                 }
             } elseif ($isNew) {
@@ -171,7 +175,7 @@ class FlowRunner
             }
         }
 
-        return $fromAd[0] ?? $candidates[0] ?? null;
+        return $fromAdExact[0] ?? $fromAd[0] ?? $candidates[0] ?? null;
     }
 
     /** Palavra-chave: a mensagem inteira igual a uma das palavras, ou (contains) a palavra em qualquer parte. */
