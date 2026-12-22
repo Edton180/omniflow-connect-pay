@@ -62,7 +62,9 @@ Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedid
 Caixa com sangria, suprimento e fechamento por forma de pagamento; pagamento dividido, troca e devolução;
 maquininha integrada com conciliação das taxas; NFC-e, NF-e e NFS-e com contingência e cálculo da reforma
 tributária (CBS e IBS); Pix com QR Code no caixa, câmera do celular como leitor (Chrome e Edge), pré-venda do vendedor e
-desconto acima do limite aprovado pelo gerente pelo WhatsApp.
+desconto acima do limite aprovado pelo gerente pelo WhatsApp. Orçamentos com versões, PDF e envio no WhatsApp,
+faturados em partes; tabelas de preço por cliente e comissão por produto; consignado com acerto no caixa (só o vendido é
+cobrado); ordens de serviço com aviso automático ao cliente em cada etapa.
 
 **Nota direto na SEFAZ, sem intermediário:** o sistema monta, assina com o certificado A1 da própria empresa e
 envia a NFC-e e a NF-e aos web services oficiais e gratuitos da SEFAZ do estado, e a NFS-e ao emissor nacional do governo, com DANFE e DANFCE gerados
