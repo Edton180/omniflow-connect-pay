@@ -80,7 +80,7 @@ class TicketsBulkTest extends TestCase
     {
         $code = $this->code();
         try {
-            $this->bulk(['action' => 'close', 'code' => '000000' === $code ? '111111' : '000000']);
+            $this->bulk(['action' => 'close', 'code' => $code === '000000' ? '111111' : '000000']);
             $this->fail('Encerrou com código errado');
         } catch (FunctionException) {
         }
