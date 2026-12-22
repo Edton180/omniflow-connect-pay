@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.76.0] - 2026-12-22
+
+### Adicionado
+- **Transcrever áudio:** cada áudio da conversa ganhou o botão "Transcrever"; o texto aparece embaixo do áudio para todos da equipe. Usa a chave da OpenAI (modelo `gpt-transcribe`) ou da Groq (`whisper-large-v3-turbo`) cadastrada em Configurações › IA.
+- **Transcrição automática:** em Configurações da empresa, "Transcrever áudios recebidos" transcreve sozinho todo áudio que o cliente manda.
+- Só são transcritos arquivos guardados no próprio servidor, até 25 MB, respeitando quem pode ver a conversa.
+
 ## [12.73.1] - 2026-12-22
 
 ### Corrigido
