@@ -6,6 +6,7 @@
  * e docs/pdv/caixa-rapido.md.
  */
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ interface Props { open: boolean; onOpenChange: (o: boolean) => void; tenantId: s
 
 export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0, pix_key: "", pix_name: "", pix_city: "", shortcuts: {} as ShortcutMap });
   const [fixedQr, setFixedQr] = useState(false);
@@ -55,6 +57,8 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
       setLoading(false);
       if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
       if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {} });
+      // O caixa passa a usar o Pix e as teclas novas na hora
+      queryClient.invalidateQueries({ queryKey: ["pdv_config"] });
     }
     toast({ title: "Configurações salvas" });
     onOpenChange(false);

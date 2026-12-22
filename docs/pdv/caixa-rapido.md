@@ -16,6 +16,10 @@ O caixa mostra o QR Code do Pix com o valor da venda. O cliente lê com o app do
 
 O sistema não confirma o Pix sozinho nesse modo. Para confirmação automática, use **PIX (Gateway)** com um gateway ligado em Pagamentos.
 
+![Configurações do caixa: Pix do caixa](../screenshots/barra-lateral/pdv-configuracoes-do-caixa.png)
+
+![QR Code do Pix com o valor da venda](../screenshots/barra-lateral/pdv-pix-qr-code.png)
+
 ## Câmera do celular como leitor de código de barras
 
 No caixa, o botão de câmera fica dentro do campo de busca de produto. Aponte para o código de barras (EAN, Code 128 ou a etiqueta da balança) e o produto entra na venda.

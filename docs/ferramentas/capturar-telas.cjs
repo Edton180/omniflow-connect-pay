@@ -234,6 +234,19 @@ async function pdv(browser) {
 
     await home();
     await shot(page, 'barra-lateral/pdv-vendas-do-caixa.png');
+    await step('pdv-configuracoes-do-caixa', async () => {
+        await page.getByRole('button', { name: 'Configurações do caixa' }).click();
+        await page.waitForTimeout(800);
+        await dialog().locator('input[maxlength="77"]').fill('financeiro@bellamoda.com.br');
+        await dialog().locator('input[maxlength="25"]').fill('Bella Moda');
+        await dialog().locator('input[maxlength="15"]').fill('Sao Paulo');
+    });
+    await step('pdv-pix-qr-fixo', () => page.getByRole('button', { name: /QR Code fixo/ }).click());
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await dialog().getByRole('button', { name: 'Salvar' }).click().catch(() => {});
+    await page.waitForTimeout(800);
+    await home();
     await step('pdv-tela-de-venda', async () => {
         await page.getByRole('button', { name: 'Nova Venda' }).click();
         await page.waitForTimeout(800);
@@ -255,9 +268,21 @@ async function pdv(browser) {
         await page.waitForTimeout(1500);
     });
     await home();
+    await step('pdv-pix-qr-code', async () => {
+        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.waitForTimeout(800);
+        await add('Camisa');
+        await page.keyboard.press('F2');
+        await page.waitForTimeout(600);
+        await dialog().getByText('PIX (Manual)').first().click();
+        await page.waitForTimeout(400);
+        await page.getByRole('button', { name: 'Mostrar QR Code do Pix' }).click();
+        await page.waitForTimeout(600);
+    });
+    await home();
     await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
     await page.keyboard.press('Escape');
-    await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).click());
+    await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).first().click());
     await page.keyboard.press('Escape');
     await home();
     await step('pdv-caixas-das-lojas', () => page.getByRole('button', { name: 'Caixas das lojas' }).click());
@@ -303,10 +328,11 @@ function gallery() {
 (async () => {
     const browser = await chromium.launch();
     try {
-        await publicPages(browser);
-        await system(browser);
+        // SOMENTE=pdv refaz só as capturas do PDV
+        if (process.env.SOMENTE !== 'pdv') await publicPages(browser);
+        if (process.env.SOMENTE !== 'pdv') await system(browser);
         await pdv(browser);
-        await agent(browser);
+        if (process.env.SOMENTE !== 'pdv') await agent(browser);
     } finally {
         await browser.close();
     }
