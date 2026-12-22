@@ -62,7 +62,9 @@ Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedid
 Caixa com sangria, suprimento e fechamento por forma de pagamento; pagamento dividido, troca e devolução;
 maquininha integrada com conciliação das taxas; NFC-e, NF-e e NFS-e com contingência e cálculo da reforma
 tributária (CBS e IBS); Pix com QR Code no caixa, câmera do celular como leitor (Chrome e Edge), pré-venda do vendedor e
-desconto acima do limite aprovado pelo gerente pelo WhatsApp.
+desconto acima do limite aprovado pelo gerente pelo WhatsApp. Orçamentos com versões, PDF e envio no WhatsApp,
+faturados em partes; tabelas de preço por cliente e comissão por produto; consignado com acerto no caixa (só o vendido é
+cobrado); ordens de serviço com aviso automático ao cliente nas situações escolhidas.
 
 **Nota direto na SEFAZ, sem intermediário:** o sistema monta, assina com o certificado A1 da própria empresa e
 envia a NFC-e e a NF-e aos web services oficiais e gratuitos da SEFAZ do estado, e a NFS-e ao emissor nacional do governo, com DANFE e DANFCE gerados
@@ -89,7 +91,7 @@ conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, se
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
 dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
 inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa), plano de ação ligado às Tarefas
-e documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF.
+documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, e máquinas da NR-12 com não conformidades.
 Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |

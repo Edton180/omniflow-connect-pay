@@ -55,7 +55,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -261,6 +261,9 @@ class Hooks
                 case 'sst_risk_matrices':
                     SstRules::afterMatrixSaved($row);
                     break;
+                case 'sst_machine_findings':
+                    SstRules::refreshMachine($row['machine_id'] ?? null);
+                    break;
             }
         });
         self::safely(fn () => self::emitInsert($table, $row));
@@ -292,6 +295,13 @@ class Hooks
                     break;
                 case 'sst_actions':
                     SstRules::syncActionTask($new, $old);
+                    SstRules::syncActionFindings($new, $old);
+                    break;
+                case 'sst_machine_findings':
+                    SstRules::refreshMachine($new['machine_id'] ?? null);
+                    if (($old['machine_id'] ?? null) !== ($new['machine_id'] ?? null)) {
+                        SstRules::refreshMachine($old['machine_id'] ?? null);
+                    }
                     break;
                 case 'tasks':
                     SstRules::syncTaskAction($new, $old);
@@ -369,6 +379,9 @@ class Hooks
             }
             if ($table === 'sst_employees') {
                 DB::table('sst_employee_history')->where('employee_id', $old['id'])->delete();
+            }
+            if ($table === 'sst_machine_findings') {
+                SstRules::refreshMachine($old['machine_id'] ?? null);
             }
             if ($table === 'channels' && in_array($old['type'] ?? null, ['evolution_go', 'whatsapp_bob'], true)) {
                 EvolutionGoService::forChannel($old)->onChannelDeleted(self::decode('channels', $old));

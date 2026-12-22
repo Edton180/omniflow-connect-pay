@@ -91,7 +91,20 @@ ficha da empresa.
 
 Migração `2026_01_01_000092_sst_programs.php`. Tela: aba Programas da ficha da empresa.
 
+## Etapa 2c (12.98.0): máquinas e equipamentos (NR-12)
+
+- **Máquinas** (`sst_machines`): nome, tipo, setor da mesma empresa, fabricante, modelo, série, ano,
+  capacidade, energia, localização, última inspeção, manual em português e operadores capacitados.
+  `status`: `adequate` ou `pending` calculados pelo servidor (há não conformidade aberta?) e
+  `blocked` (interditada), que só a tela põe ou tira.
+- **Não conformidades** (`sst_machine_findings`): assunto da NR-12 (`SstRules::NR12_TOPICS`),
+  descrição, gravidade `low|medium|high`, `open|fixed` com `fixed_at` e `action_id` (ação do plano
+  da mesma empresa). Concluir a ação corrige as não conformidades ligadas; reabrir a ação reabre.
+- Máquina com não conformidades, ação ligada a não conformidade e setor com máquina não são excluídos.
+
+Migração `2026_01_01_000095_sst_machines.php`. Tela: aba Máquinas da ficha da empresa.
+
 ## Próximas etapas
 
-Máquinas (NR-12), PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
+PCMSO e exames, ASO, agenda de exames integrada à Agenda, documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.
