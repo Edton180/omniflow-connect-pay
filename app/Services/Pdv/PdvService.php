@@ -457,6 +457,10 @@ class PdvService
             DB::table('pdv_presales')->where('id', $d['presale_id'])->where('tenant_id', $tenantId)->where('status', 'taken')
                 ->where('taken_by', $viewer->id)->update(['status' => 'done', 'updated_at' => now()]);
         }
+        // Orçamento aberto no caixa: vira esta venda
+        if (! empty($d['quote_id']) && ! $existing) {
+            app(QuoteService::class)->markConverted($tenantId, (string) $d['quote_id'], $id);
+        }
 
         $sale = $this->sale($id);
         $sale['cashback'] = $cashback;
