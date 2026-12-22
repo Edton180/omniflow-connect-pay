@@ -10,8 +10,10 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MessageActions;
+use App\Services\Channels\SendDelay;
 use App\Services\Privacy\PrivacyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -22,6 +24,8 @@ use Throwable;
  *  {action: delete_local, messageId}             → apaga para mim: some só do OmniFlow (qualquer mensagem)
  *  {action: edit, messageId, text}               → edita o texto (só mensagens do atendente)
  *  {action: delete_conversation, ticketId}       → apaga o atendimento inteiro do OmniFlow (só administradores)
+ *  {action: cancel_send, messageId}              → cancela uma mensagem ainda no tempo de segurança
+ *  {action: forward, messageId, ticketId}        → encaminha a mensagem para outra conversa da empresa
  * Webchat e conversas sem canal externo fazem a ação só no OmniFlow.
  */
 class MessageAction extends ServerFunction
@@ -54,7 +58,7 @@ class MessageAction extends ServerFunction
 
             return ['success' => true] + app(PrivacyService::class)->deleteConversation($ticket, $viewer->id);
         }
-        if (! in_array($action, ['react', 'delete', 'delete_local', 'edit'], true)) {
+        if (! in_array($action, ['react', 'delete', 'delete_local', 'edit', 'cancel_send', 'forward'], true)) {
             $this->fail('Ação inválida.');
         }
 
@@ -67,6 +71,12 @@ class MessageAction extends ServerFunction
             $this->fail('Esta mensagem já foi apagada.');
         }
         $mine = empty($message['is_from_contact']);
+        if ($action === 'cancel_send') {
+            return $this->cancelSend($message, $viewer);
+        }
+        if ($action === 'forward') {
+            return $this->forward($message, $ticket, (string) $request->input('ticketId'), $viewer);
+        }
         if ($action === 'delete_local') {
             // "Apagar para mim": nada é enviado ao canal; o cliente continua vendo a mensagem
             $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);
@@ -119,6 +129,60 @@ class MessageAction extends ServerFunction
         $db->update('messages', $message['id'], $update);
 
         return ['success' => true, 'message' => $db->find('messages', $message['id'])];
+    }
+
+    /** Cancela antes de sair: só quem escreveu (ou um administrador) e só enquanto a contagem não acabou. */
+    private function cancelSend(array $message, Viewer $viewer): array
+    {
+        $ticket = Store::system()->find('tickets', $message['ticket_id']);
+        if ($message['sender_id'] !== $viewer->id && ! $viewer->isAdminOf($ticket['tenant_id'])) {
+            $this->fail('Só quem escreveu a mensagem pode cancelar o envio.', 403);
+        }
+        if (empty(SendDelay::payload($message['payload'] ?? null)['hold_until'])) {
+            $this->fail('Esta mensagem não está no tempo de segurança.');
+        }
+        // Troca o status só se ainda estiver esperando: o envio confere o status antes de sair
+        $changed = DB::table('messages')->where('id', $message['id'])->where('status', 'sending')
+            ->where('payload', 'like', '%"hold_until"%')
+            ->update(['status' => 'cancelled', 'deleted_at' => now()->utc()->format('Y-m-d H:i:s.u')]);
+        if (! $changed) {
+            $this->fail('A mensagem já foi enviada.');
+        }
+        Store::system()->update('messages', $message['id'], [
+            'payload' => array_merge(SendDelay::payload($message['payload'] ?? null), ['deleted_scope' => 'cancelled', 'deleted_by' => $viewer->id]),
+        ]);
+        if (! empty(SendDelay::payload($message['payload'] ?? null)['hold_group'])) {
+            SendDelay::resume($message['ticket_id'], $message['sender_id']);
+        }
+
+        return ['success' => true, 'message' => Store::system()->find('messages', $message['id'])];
+    }
+
+    /** Copia texto e arquivo para outra conversa da mesma empresa; sai pelo canal daquela conversa. */
+    private function forward(array $message, array $ticket, string $targetId, Viewer $viewer): array
+    {
+        $db = Store::system();
+        $target = $db->find('tickets', $targetId);
+        if (! $target || $target['tenant_id'] !== $ticket['tenant_id'] || ! $viewer->canAccessTenant($target['tenant_id'])) {
+            $this->fail('Conversa de destino não encontrada.', 404);
+        }
+        if (! empty($message['is_private'])) {
+            $this->fail('Notas internas não podem ser encaminhadas.');
+        }
+        $copy = $db->insert('messages', [
+            'ticket_id' => $target['id'],
+            'contact_id' => $target['contact_id'],
+            'sender_id' => $viewer->id,
+            'content' => $message['content'],
+            'media_url' => $message['media_url'],
+            'media_type' => $message['media_type'],
+            'is_from_contact' => false,
+            'status' => 'sending',
+            'payload' => ['forwarded_from' => $message['id']],
+        ]);
+        $db->update('tickets', $target['id'], ['last_message' => mb_substr((string) ($message['content'] ?: '[Mídia]'), 0, 500)]);
+
+        return ['success' => true, 'message' => $copy];
     }
 
     /** @return array{local: bool, react: bool, delete: bool, edit: bool, read: bool, channel_type: ?string, channel_label: string} */
