@@ -38,7 +38,8 @@ class LoyaltyService
             'pix_name' => (string) ($row->pix_name ?? ''),
             'pix_city' => (string) ($row->pix_city ?? ''),
             'shortcuts' => (object) (json_decode((string) ($row->shortcuts ?? ''), true) ?: []),
-        ] : ['shortcuts' => (object) []] + self::DEFAULTS;
+            'status_actions' => (object) (json_decode((string) ($row->status_actions ?? ''), true) ?: []),
+        ] : ['shortcuts' => (object) [], 'status_actions' => (object) []] + self::DEFAULTS;
     }
 
     public function save(string $tenantId, array $in): array
@@ -57,6 +58,9 @@ class LoyaltyService
         }
         $fields = ['cashback_percent' => $percent, 'cashback_min_purchase' => $min, 'cashback_notify' => ! empty($in['cashback_notify']), 'service_fee_percent' => $fee, 'updated_at' => now()]
             + $this->pixFields($in) + ['shortcuts' => $this->shortcuts($in['shortcuts'] ?? [])];
+        if (array_key_exists('status_actions', $in)) {
+            $fields['status_actions'] = $this->statusActions($in['status_actions']);
+        }
         if (DB::table('pdv_settings')->where('tenant_id', $tenantId)->exists()) {
             DB::table('pdv_settings')->where('tenant_id', $tenantId)->update($fields);
         } else {
@@ -80,6 +84,26 @@ class LoyaltyService
         }
 
         return ['pix_key' => $key, 'pix_name' => $name, 'pix_city' => $city];
+    }
+
+    /** Situação do pedido/OS → aviso automático ao cliente e o texto dele (vazio = texto padrão). */
+    private function statusActions(mixed $in): ?string
+    {
+        $out = [];
+        foreach (is_array($in) ? $in : [] as $status => $a) {
+            if (! in_array($status, PdvService::STATUSES, true) || ! is_array($a)) {
+                continue;
+            }
+            $message = trim((string) ($a['message'] ?? ''));
+            if (mb_strlen($message) > 1000) {
+                throw new InvalidArgumentException('A mensagem de cada situação pode ter até 1.000 caracteres.');
+            }
+            if (! empty($a['auto']) || $message !== '') {
+                $out[$status] = ['auto' => ! empty($a['auto']), 'message' => $message];
+            }
+        }
+
+        return $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null;
     }
 
     /** Teclas escolhidas: só F1 a F12 (não atrapalham a digitação nem o leitor) e sem repetir. */

@@ -1,7 +1,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Configurações do caixa: cashback, taxa de serviço, Pix do caixa e teclas de atalho (no servidor, só o
+ * Configurações do caixa: cashback, taxa de serviço, Pix do caixa, teclas de atalho e avisos por situação (no servidor, só o
  * administrador muda) e etiqueta de balança (neste computador). Ver docs/pdv/promocoes-e-fidelidade.md
  * e docs/pdv/caixa-rapido.md.
  */
@@ -10,12 +10,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Gift, Keyboard, Loader2, QrCode, Scale, Tags } from "lucide-react";
+import { BellRing, Gift, Keyboard, Loader2, QrCode, Scale, Tags } from "lucide-react";
 import { PixQrDialog, pixReady } from "./PixQrDialog";
 import { PriceTablesDialog } from "./PriceTablesDialog";
 import { SHORTCUT_ACTIONS, shortcutKeys, type ShortcutMap } from "./PdvShortcutsDialog";
@@ -31,23 +32,28 @@ export function getScalePrefs(): ScalePrefs {
   } catch { return { codeLength: 5, mode: "price" }; }
 }
 
+type StatusActions = Record<string, { auto: boolean; message: string }>;
+const STATUS_STEPS: [string, string][] = [["open", "Aberta"], ["in_progress", "Em andamento"], ["awaiting_parts", "Aguardando peças"], ["completed", "Pronta"], ["delivered", "Entregue"]];
+
 interface Props { open: boolean; onOpenChange: (o: boolean) => void; tenantId: string | null; isAdmin: boolean }
 
 export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
-  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0, pix_key: "", pix_name: "", pix_city: "", shortcuts: {} as ShortcutMap });
+  const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0, pix_key: "", pix_name: "", pix_city: "", shortcuts: {} as ShortcutMap, status_actions: {} as StatusActions });
   const [fixedQr, setFixedQr] = useState(false);
   const [tablesOpen, setTablesOpen] = useState(false);
   const keys = shortcutKeys(cashback.shortcuts);
+  const setAction = (st: string, a: Partial<{ auto: boolean; message: string }>) =>
+    setCashback({ ...cashback, status_actions: { ...cashback.status_actions, [st]: { auto: false, message: "", ...cashback.status_actions[st], ...a } } });
   const [scale, setScale] = useState<ScalePrefs>(getScalePrefs);
 
   useEffect(() => {
     if (!open || !tenantId) return;
     setScale(getScalePrefs());
     db.functions.invoke("pdv", { body: { action: "settings", tenant_id: tenantId } }).then(({ data }) => {
-      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {} });
+      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {}, status_actions: data.settings.status_actions || {} });
     });
   }, [open, tenantId]);
 
@@ -58,7 +64,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
       const { data, error } = await db.functions.invoke("pdv", { body: { action: "settings_save", tenant_id: tenantId, ...cashback } });
       setLoading(false);
       if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {} });
+      if (data?.settings) setCashback({ ...data.settings, shortcuts: data.settings.shortcuts || {}, status_actions: data.settings.status_actions || {} });
       // O caixa passa a usar o Pix e as teclas novas na hora
       queryClient.invalidateQueries({ queryKey: ["pdv_config"] });
     }
@@ -71,7 +77,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Configurações do caixa</DialogTitle>
-          <DialogDescription>Cashback, taxa de serviço, Pix do caixa, teclas de atalho e etiqueta da balança.</DialogDescription>
+          <DialogDescription>Cashback, taxa de serviço, Pix do caixa, teclas de atalho, avisos das situações do pedido e etiqueta da balança.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 rounded-lg border p-3">
@@ -142,6 +148,27 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
             ))}
           </div>
           {isAdmin && <Button variant="ghost" size="sm" onClick={() => setCashback({ ...cashback, shortcuts: {} })}>Voltar ao padrão</Button>}
+        </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold"><BellRing className="h-4 w-4" /> Avisos de cada situação do pedido</p>
+          <p className="text-xs text-muted-foreground">
+            Quando a ordem de serviço ou o pedido muda de situação, o cliente recebe a mensagem pelo WhatsApp sozinho (sem marcar "avisar o cliente").
+            Deixe o texto vazio para usar a mensagem padrão. Pode usar {"{nome}"}, {"{numero}"}, {"{equipamento}"}, {"{valor}"} e {"{situacao}"}.
+          </p>
+          {STATUS_STEPS.map(([st, label]) => {
+            const a = cashback.status_actions[st] || { auto: false, message: "" };
+            return (
+              <div key={st} className="space-y-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={a.auto} disabled={!isAdmin} onCheckedChange={(v) => setAction(st, { auto: v })} aria-label={`Avisar sozinho: ${label}`} />
+                  {label}
+                </label>
+                {a.auto && <Textarea rows={2} maxLength={1000} disabled={!isAdmin} value={a.message} placeholder="Mensagem padrão"
+                  onChange={(e) => setAction(st, { message: e.target.value })} />}
+              </div>
+            );
+          })}
         </div>
 
         <div className="space-y-2 rounded-lg border p-3">
