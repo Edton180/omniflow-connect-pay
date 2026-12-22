@@ -19,6 +19,7 @@ use App\Services\GoEngineBridge;
 use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
+use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstRules;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -89,6 +90,9 @@ class Hooks
 
         if (str_starts_with($table, 'sst_')) {
             $row = SstRules::apply($table, $row, $row);
+            if ($table === 'sst_programs') {
+                $row = SstPrograms::beforeSave($row, null, $viewer->id);
+            }
         }
 
         switch ($table) {
@@ -140,6 +144,9 @@ class Hooks
 
         if (str_starts_with($table, 'sst_')) {
             $changes = SstRules::apply($table, $changes, array_merge($old, $changes));
+            if ($table === 'sst_programs') {
+                $changes = SstPrograms::beforeSave($changes, $old, $viewer->id);
+            }
         }
 
         switch ($table) {
@@ -205,6 +212,9 @@ class Hooks
     {
         if (str_starts_with($table, 'sst_')) {
             SstRules::checkDelete($table, $old);
+            if ($table === 'sst_programs') {
+                SstPrograms::checkDelete($old);
+            }
         }
     }
 

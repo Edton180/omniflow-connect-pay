@@ -1,0 +1,130 @@
+<?php
+
+/*
+ * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
+ */
+
+namespace App\Services\Sst;
+
+use App\Data\DataException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Programas e documentos da empresa atendida (PGR, PGRTR, PAE, declaração de ausência de risco e
+ * levantamento preliminar). O rascunho é livre; ao emitir, o servidor congela empresa, responsável,
+ * inventário de riscos e plano de ação no documento. Emitido não muda: só cancela ou renova
+ * (nova versão a partir da anterior).
+ */
+class SstPrograms
+{
+    public const KINDS = ['pgr', 'pgrtr', 'pae', 'ausencia', 'preliminar'];
+
+    /** Programas com validade padrão de 2 anos (NR-1: revisão do PGR a cada dois anos, no máximo). */
+    private const TWO_YEARS = ['pgr', 'pgrtr'];
+
+    public static function beforeSave(array $changes, ?array $old, ?string $userId): array
+    {
+        $merged = array_merge($old ?? [], $changes);
+        if (array_key_exists('kind', $changes) && ! in_array($changes['kind'], self::KINDS, true)) {
+            throw new DataException('Tipo de documento inválido.', 422, 'invalid_value');
+        }
+        if (array_key_exists('status', $changes) && ! in_array($changes['status'], ['draft', 'issued', 'canceled'], true)) {
+            throw new DataException('Situação do documento inválida.', 422, 'invalid_value');
+        }
+        // O que o servidor preenche não vem da tela
+        unset($changes['snapshot'], $changes['issued_at'], $changes['issued_by']);
+
+        if ($old === null) {
+            $changes['status'] = 'draft';
+            $changes['version'] = 1;
+            if (! empty($changes['previous_id'])) {
+                $prev = DB::table('sst_programs')->where('id', $changes['previous_id'])->first();
+                if (! $prev || $prev->company_id !== ($changes['company_id'] ?? null) || $prev->tenant_id !== ($changes['tenant_id'] ?? null)) {
+                    throw new DataException('Versão anterior inválida.', 422, 'invalid_reference');
+                }
+                $changes['version'] = (int) $prev->version + 1;
+                $changes['kind'] ??= $prev->kind;
+                $changes['title'] ??= $prev->title;
+                $changes['responsible_id'] ??= $prev->responsible_id;
+                $changes['sections'] ??= $prev->sections;
+            }
+
+            return $changes;
+        }
+
+        $was = $old['status'] ?? 'draft';
+        if ($was === 'canceled') {
+            throw new DataException('Documento cancelado não muda.', 409, 'locked');
+        }
+        if ($was === 'issued') {
+            if (array_diff(array_keys($changes), ['status', 'updated_at']) || ($changes['status'] ?? null) !== 'canceled') {
+                throw new DataException('Documento emitido não muda. Use Renovar para criar a próxima versão.', 409, 'locked');
+            }
+
+            return $changes;
+        }
+        unset($changes['version'], $changes['previous_id']);
+
+        if (($changes['status'] ?? null) === 'issued') {
+            if (empty($merged['responsible_id'])) {
+                throw new DataException('Escolha o profissional responsável antes de emitir.', 422, 'missing_responsible');
+            }
+            $from = $merged['valid_from'] ?: now()->toDateString();
+            $changes['valid_from'] = $from;
+            if (empty($merged['valid_until']) && in_array($merged['kind'], self::TWO_YEARS, true)) {
+                $changes['valid_until'] = date('Y-m-d', strtotime($from.' +2 years'));
+            }
+            $changes['snapshot'] = json_encode(self::snapshot($merged), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $changes['issued_at'] = now()->toDateTimeString();
+            $changes['issued_by'] = $userId;
+        }
+
+        return $changes;
+    }
+
+    /** Rascunho pode ser apagado; emitido fica como histórico (cancele). */
+    public static function checkDelete(array $old): void
+    {
+        if (($old['status'] ?? 'draft') !== 'draft') {
+            throw new DataException('Documento emitido não é excluído. Cancele se não vale mais.', 409, 'locked');
+        }
+    }
+
+    /** Cópia do que o documento mostra, como estava no dia da emissão. */
+    public static function snapshot(array $p): array
+    {
+        $company = DB::table('sst_companies')->where('id', $p['company_id'])->first();
+        $pro = DB::table('sst_professionals')->where('id', $p['responsible_id'])->first(['name', 'kind', 'council', 'council_number', 'council_state']);
+        $names = fn (string $t) => DB::table($t)->where('company_id', $p['company_id'])->pluck('name', 'id')->all();
+        [$sectors, $ghes, $roles] = [$names('sst_sectors'), $names('sst_ghes'), $names('sst_roles')];
+        $risks = DB::table('sst_risks')->where('company_id', $p['company_id'])->where('is_active', true)
+            ->orderByDesc('score')->orderBy('hazard')->get();
+        $matrix = RiskMatrix::resolve((string) $p['tenant_id'], null, (string) $p['company_id']);
+        $hazards = $risks->pluck('hazard', 'id')->all();
+
+        return [
+            'company' => $company ? [
+                'name' => $company->name, 'trade_name' => $company->trade_name, 'doc_type' => $company->doc_type, 'document' => $company->document,
+                'cnae' => $company->cnae, 'risk_grade' => $company->risk_grade,
+                'address' => trim(implode(', ', array_filter([$company->address, $company->number, $company->district]))),
+                'city' => $company->city, 'state' => $company->state,
+            ] : null,
+            'employees' => DB::table('sst_employees')->where('company_id', $p['company_id'])->where('status', '!=', 'dismissed')->count(),
+            'responsible' => $pro ? (array) $pro : null,
+            'matrix' => ['probability_labels' => $matrix['probability_labels'], 'severity_labels' => $matrix['severity_labels'], 'formula' => $matrix['formula'], 'bands' => $matrix['bands']],
+            'risks' => $risks->map(fn ($r) => [
+                'hazard_type' => $r->hazard_type, 'hazard' => $r->hazard, 'esocial_code' => $r->esocial_code,
+                'where' => implode(' · ', array_filter([$sectors[$r->sector_id] ?? null, isset($ghes[$r->ghe_id]) ? 'GHE '.$ghes[$r->ghe_id] : null, $roles[$r->role_id] ?? null])) ?: 'Empresa toda',
+                'source' => $r->source, 'damage' => $r->damage, 'exposure' => $r->exposure, 'assessment' => $r->assessment,
+                'technique' => $r->technique, 'measured_value' => $r->measured_value !== null ? (float) $r->measured_value : null,
+                'limit_value' => $r->limit_value !== null ? (float) $r->limit_value : null, 'unit' => $r->unit, 'exposure_time' => $r->exposure_time,
+                'special_activity' => (bool) $r->special_activity, 'probability' => $r->probability, 'severity' => $r->severity,
+                'score' => $r->score, 'level' => $r->level, 'level_color' => $r->level_color,
+                'controls' => $r->controls, 'epc' => $r->epc, 'epi' => $r->epi, 'assessed_at' => $r->assessed_at,
+            ])->all(),
+            'actions' => DB::table('sst_actions')->where('company_id', $p['company_id'])->where('status', '!=', 'canceled')
+                ->orderByRaw('due_date is null')->orderBy('due_date')->get()
+                ->map(fn ($a) => ['title' => $a->title, 'risk' => $hazards[$a->risk_id] ?? null, 'control' => $a->control, 'responsible' => $a->responsible, 'due_date' => $a->due_date, 'status' => $a->status])->all(),
+        ];
+    }
+}
