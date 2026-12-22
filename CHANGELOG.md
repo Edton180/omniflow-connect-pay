@@ -11,6 +11,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Dimensionamento do SESMT (NR-4) e da CIPA (NR-5):** nova aba "SESMT e CIPA" na ficha da empresa, pelo grau de risco e pelos funcionários da empresa e de cada unidade.
 - Tutoriais de empresas atendidas e de funcionários atualizados, com vídeo.
 
+
+## [12.85.1] - 2026-12-22
+
+### Documentação
+- Manual: tempo de segurança, encaminhar, transcrever áudio, "Enviar e encerrar", nota em atendimento encerrado e ações em massa, com capturas em `docs/screenshots/atendimento/`.
+- Proposta comercial (HTML, Markdown e PDF) com as novidades do atendimento.
 ## [12.85.0] - 2026-12-22
 
 ### Adicionado
