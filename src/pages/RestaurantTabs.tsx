@@ -5,6 +5,7 @@
  * observação; a cozinha acompanha em /pdv/cozinha; o caixa fecha a conta com taxa de serviço e
  * divisão por pessoa, e a mesa vira uma venda normal do PDV. Ver docs/pdv/mesas-e-comandas.md.
  */
+import { semAcento } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -122,9 +123,9 @@ export default function RestaurantTabs() {
   };
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = semAcento(search.trim());
     if (!q) return [];
-    return products.filter((p: any) => p.product_type !== "variable" && (p.name.toLowerCase().includes(q) || [p.sku, p.barcode, p.internal_code].some((v) => v && String(v).toLowerCase() === q))).slice(0, 20);
+    return products.filter((p: any) => p.product_type !== "variable" && (semAcento(p.name).includes(q) || [p.sku, p.barcode, p.internal_code].some((v) => v && String(v).toLowerCase() === q))).slice(0, 20);
   }, [products, search]);
 
   const addProduct = (p: any) => run({ action: "tab_add_items", id: current.id, items: [{ product_id: p.id, quantity: qty, notes }] }, () => {

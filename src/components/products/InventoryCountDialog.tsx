@@ -5,6 +5,7 @@
  * o saldo de uma vez, guardando a diferença de cada produto (pdv › inventory_count).
  * Produto deixado em branco não é mexido.
  */
+import { semAcento } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,7 +37,7 @@ export function InventoryCountDialog({ open, onOpenChange, tenantId, products, s
   useEffect(() => { if (open) { setCounts({}); setSearch(""); setResult(null); setStoreId("none"); } }, [open]);
 
   const items = useMemo(() => products.filter((p) => !["service", "kit", "variable"].includes(p.product_type) && p.is_active !== false
-    && (!search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase()) || p.barcode === search)), [products, search]);
+    && (!search || semAcento(p.name).includes(semAcento(search)) || p.sku?.toLowerCase().includes(search.toLowerCase()) || p.barcode === search)), [products, search]);
 
   const current = (p: any) => storeId === "none"
     ? Number(p.stock_quantity || 0)

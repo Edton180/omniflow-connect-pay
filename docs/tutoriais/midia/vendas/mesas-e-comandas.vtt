@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.213
+Mesas e comandas é o caixa do restaurante, bar ou cafeteria. Fica em Vendas e CRM.
+
+2
+00:00:06.213 --> 00:00:10.383
+Clique em Abrir mesa ou comanda.
+
+3
+00:00:10.383 --> 00:00:20.495
+Mesa tem número; comanda é o cartão numerado do cliente (balcão, bar). Informe o número e quantas pessoas.
+
+4
+00:00:20.495 --> 00:00:25.146
+Clique em Abrir.
+
+5
+00:00:25.146 --> 00:00:30.888
+Escolha o garçom. Trocar/juntar com muda a mesa de lugar ou junta duas contas.
+
+6
+00:00:30.888 --> 00:00:41.938
+Busque o produto, ajuste a quantidade e escreva a observação para a cozinha.
+
+7
+00:00:41.938 --> 00:00:51.452
+Clicar no produto já lança na mesa. Itens de cozinha vão direto para a tela da Cozinha.
+
+8
+00:00:51.452 --> 00:00:57.909
+A coluna Cozinha mostra se o item está na fila, preparando ou pronto. O X cancela um item.
+
+9
+00:00:57.909 --> 00:01:02.923
+Pré-conta imprime a conta para o cliente conferir antes de pagar.
+
+10
+00:01:02.923 --> 00:01:07.943
+Feche a janela: a mesa fica aberta no quadro, com valor e tempo.
+
+11
+00:01:07.943 --> 00:01:14.909
+Para receber, abra a mesa e clique em Fechar conta.
+
+12
+00:01:14.909 --> 00:01:23.442
+Confira consumo, taxa de serviço e desconto, e escolha como o cliente paga. Dá para dividir em várias formas.
+
+13
+00:01:23.442 --> 00:01:28.177
+Confirmar e fechar registra a venda no caixa e libera a mesa.
+
+14
+00:01:28.177 --> 00:01:35.271
+Voltar deixa a mesa aberta. Neste exemplo, os pedidos seguem para a cozinha.
+
+15
+00:01:35.271 --> 00:01:43.915
+Cardápio QR liga o cardápio digital: o cliente lê o QR Code da mesa, vê os produtos e faz o pedido pelo celular.
+
+16
+00:01:43.915 --> 00:01:52.837
+Ligue a chave. Os pedidos do cliente aparecem nas Mesas e só vão para a cozinha depois que o garçom confirma.
+
+17
+00:01:52.837 --> 00:02:00.070
+Escolha da mesa até a mesa e clique em Imprimir QR Codes. Gerar novo código invalida os QR antigos.
+
+18
+00:02:00.070 --> 00:02:03.027
+Fecha a janela.

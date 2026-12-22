@@ -1,3 +1,5 @@
+import { semAcento } from "@/lib/utils";
+import { usePrompt } from "@/components/common/usePrompt";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { RtcTaxEstimate } from "@/components/fiscal/RtcTaxEstimate";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -87,6 +89,7 @@ async function pdv<T = any>(body: Record<string, unknown>): Promise<T> {
 }
 
 export default function ServiceOrders() {
+  const [perguntar, janela] = usePrompt();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
@@ -802,8 +805,8 @@ export default function ServiceOrders() {
 
   const filteredProducts = products.filter((p: any) => {
     if (p.product_type === "variable") return false; // vende-se a variação (tamanho/cor), não o produto principal
-    const q = productSearch.trim().toLowerCase();
-    return !q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, p.gtin, p.internal_code].some((v) => v && String(v).toLowerCase().includes(q));
+    const q = semAcento(productSearch.trim());
+    return !q || semAcento(p.name).includes(q) || [p.sku, p.barcode, p.gtin, p.internal_code].some((v) => v && String(v).toLowerCase().includes(q));
   });
 
   // Cash dashboard calculations
@@ -850,6 +853,7 @@ export default function ServiceOrders() {
 
   return (
     <AppLayout>
+      {janela}
       <div className="h-[calc(100vh-4rem)] flex flex-col">
         {tenantId && <div className="px-3 pt-2 empty:hidden"><OfflineSalesBar tenantId={tenantId} registerId={currentCashRegister?.id || null} /></div>}
         {/* Header Bar */}
@@ -1470,7 +1474,7 @@ export default function ServiceOrders() {
                       if (!userPermissions?.can_cancel_sale) {
                         toast({ title: "Sem permissão para cancelar vendas", variant: "destructive" }); return;
                       }
-                      const reason = prompt("Motivo do cancelamento (o estoque volta e as parcelas em aberto são canceladas):");
+                      const reason = await perguntar("Motivo do cancelamento. O estoque volta e as parcelas em aberto são canceladas.", { minimo: 0, placeholder: "Opcional", confirmar: "Cancelar venda" });
                       if (reason === null) return;
                       try {
                         await pdv({ action: "cancel_sale", id: editingOrder.id, reason });

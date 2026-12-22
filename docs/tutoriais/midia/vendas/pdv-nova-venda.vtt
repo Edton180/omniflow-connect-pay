@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.862
+O PDV fica em Vendas › Ordens de Serviço. Aqui você vende no balcão, abre ordens de serviço e cuida do caixa.
+
+2
+00:00:07.862 --> 00:00:15.508
+O selo verde mostra que o caixa da loja está aberto e desde que horas. Sem caixa aberto, não dá para vender.
+
+3
+00:00:15.508 --> 00:00:22.215
+Cada cartão é uma venda ou ordem de serviço deste caixa, com situação, cliente, hora e valor.
+
+4
+00:00:22.215 --> 00:00:26.759
+Clique em Nova Venda (atalho Alt + N).
+
+5
+00:00:26.759 --> 00:00:34.058
+Pesquise pelo nome, pelo código (SKU) ou passe o leitor de código de barras.
+
+6
+00:00:34.058 --> 00:00:40.743
+Enter escolhe o produto. Ele aparece no item em foco para conferir quantidade, preço e desconto.
+
+7
+00:00:40.743 --> 00:00:45.813
+Enter de novo (ou Adicionar) coloca o produto na lista da direita.
+
+8
+00:00:45.813 --> 00:00:57.479
+Adicione outro produto do mesmo jeito. Na lista dá para mudar quantidade, preço e desconto de cada item; a lixeira tira o item.
+
+9
+00:00:57.479 --> 00:01:03.700
+Desconto na venda vale para o total. O botão R$ troca para porcentagem.
+
+10
+00:01:03.700 --> 00:01:16.155
+Na aba Cliente, escolha quem está comprando. Ela mostra crédito na loja, limite do crediário e parcelas vencidas.
+
+11
+00:01:16.155 --> 00:01:21.772
+Pronto para receber? Aperte F2 ou clique em Finalizar.
+
+12
+00:01:21.772 --> 00:01:28.523
+Confira o resumo e escolha a forma de pagamento. Dá para dividir em várias formas.
+
+13
+00:01:28.523 --> 00:01:35.120
+Em dinheiro, informe quanto o cliente entregou: o sistema calcula o troco.
+
+14
+00:01:35.120 --> 00:01:43.402
+Imprimir comprovante abre o comprovante sozinho ao fechar. Clique em Fechar venda (F2).
+
+15
+00:01:43.402 --> 00:01:52.469
+A venda é gravada e o comprovante não fiscal aparece para imprimir na bobina. Com a nota fiscal ativa, a NFC-e sai daqui também.
+
+16
+00:01:52.470 --> 00:01:56.893
+Feche o comprovante: a venda entra na lista do caixa.

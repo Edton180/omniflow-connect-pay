@@ -403,6 +403,10 @@ class PdvService
             } else {
                 $id = Schema::newId();
                 $number = (int) DB::table('service_orders')->where('tenant_id', $tenantId)->lockForUpdate()->max('order_number') + 1;
+                // Título provisório da tela ("Venda #123456") vira o número oficial da venda
+                if (preg_match('/^Venda #\d+$/', $fields['title'])) {
+                    $fields['title'] = 'Venda '.$number;
+                }
                 DB::table('service_orders')->insert($fields + [
                     'id' => $id, 'tenant_id' => $tenantId, 'order_number' => $number, 'created_by' => $viewer->id, 'created_at' => $now, 'offline_id' => $offlineId,
                 ]);

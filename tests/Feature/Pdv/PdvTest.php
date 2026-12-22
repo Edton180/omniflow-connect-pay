@@ -86,6 +86,9 @@ class PdvTest extends TestCase
         $this->assertSame(5.0, (float) $sale['payment_details'][0]['change']);
         $this->assertEquals(7, DB::table('products')->where('id', $this->product)->value('stock_quantity'));
         $this->assertSame(1, (int) $sale['order_number']);
+        $titled = $this->sale([['method' => 'cash', 'amount' => 15]], 1, extra: ['cash_register_id' => $reg['id'], 'title' => 'Venda #901088']);
+        $this->assertSame('Venda 2', $titled['title']);
+        $this->pdv->cancelSale($this->admin, $titled['id'], 'Teste');
 
         $this->sale([['method' => 'credit_card', 'amount' => 30, 'installments' => 2]], 2, extra: ['cash_register_id' => $reg['id']]);
         $this->pdv->movement($this->admin, $reg['id'], 'withdrawal', 20, 'Troco do banco');

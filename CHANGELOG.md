@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.71.0] - 2026-12-22
+
+### Adicionado
+- **Tutoriais de vendas (20):** CRM e funil, PDV (nova venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório/cashback/permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
+- **Banco de demonstração:** produtos de cafeteria que vão para a cozinha (mesas, cozinha e delivery) e parcelas de crediário (contas a receber).
+
+### Corrigido
+- **Janelas de texto no lugar do aviso do navegador:** cancelar nota, carta de correção, criar/renomear loja e motivo de cancelamento no delivery e no PDV agora abrem uma janela do sistema, com mínimo de letras quando a SEFAZ exige.
+- **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
+- **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
+- **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
 ## [12.69.0] - 2026-12-22
 
 ### Adicionado

@@ -124,9 +124,21 @@ class DemoSeeder extends Seeder
             $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão']);
         }
 
+        // Crediário (Contas a Receber): parcelas paga, vencida e a vencer
+        foreach ([[1, 1, 3, -35, 'paid'], [1, 2, 3, -5, 'pending'], [1, 3, 3, 5, 'pending'], [2, 1, 2, 12, 'pending'], [2, 2, 2, 42, 'pending']] as [$who, $n, $of, $days, $status]) {
+            $this->row('accounts_receivable', ['tenant_id' => $tenant, 'contact_id' => $contacts[$who], 'installment_number' => $n, 'total_installments' => $of,
+                'amount' => $who === 1 ? 186.30 : 124.95, 'due_date' => now()->addDays($days)->toDateString(), 'status' => $status,
+                'paid_at' => $status === 'paid' ? now()->addDays($days) : null, 'payment_method' => $status === 'paid' ? 'pix' : null, 'notes' => 'Crediário da loja']);
+        }
+
         $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {
             $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.45, 2), 'stock_quantity' => $stock, 'stock_min' => 5, 'sku' => 'BM-'.(1001 + $i), 'is_active' => true, 'product_type' => 'product', 'ncm' => '61091000', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);
+        }
+
+        // Café da loja: produtos de cozinha para Mesas e comandas, Cozinha, Delivery e cardápio digital
+        foreach ([['Café expresso', 7.5], ['Pão de queijo', 6.0], ['Suco de laranja', 9.9]] as $i => [$name, $price]) {
+            $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'Cafeteria', 'unit_price' => $price, 'cost_price' => round($price * 0.35, 2), 'stock_quantity' => 200, 'stock_min' => 10, 'sku' => 'CF-'.(101 + $i), 'is_active' => true, 'product_type' => 'product', 'kitchen' => true, 'show_in_menu' => true, 'ncm' => '21011110', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);
         }
 
         foreach ([[0, 2, 'Prova do vestido de festa'], [1, 26, 'Reunião com fornecedor'], [2, 50, 'Entrega de pedido atacado']] as [$k, $hours, $title]) {

@@ -1,3 +1,5 @@
+import { semAcento } from "@/lib/utils";
+import { usePrompt } from "@/components/common/usePrompt";
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import { VariationsDialog } from "@/components/products/VariationsDialog";
 import { ReservationsPanel } from "@/components/products/ReservationsPanel";
 import { SupplierReturnsPanel } from "@/components/products/SupplierReturnsPanel";
 export default function ProductCatalog() {
+  const [perguntar, janela] = usePrompt();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
@@ -207,10 +210,11 @@ export default function ProductCatalog() {
     setDialogOpen(true);
   };
 
-  const filtered = products.filter((p: any) => !search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase()));
+  const filtered = products.filter((p: any) => !search || semAcento(p.name).includes(semAcento(search)) || p.sku?.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <AppLayout>
+      {janela}
       <div className="p-4 md:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -340,7 +344,7 @@ export default function ProductCatalog() {
 
           <TabsContent value="stores" className="mt-4 space-y-4">
             <div className="flex justify-end">
-              <Button onClick={() => { const name = prompt("Nome da loja:"); if (name) storeAction({ action: "save_store", name }, "Loja criada!"); }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
+              <Button onClick={async () => { const name = await perguntar("Nome da loja", { placeholder: "Ex.: Loja Centro", confirmar: "Criar loja" }); if (name) storeAction({ action: "save_store", name }, "Loja criada!"); }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
             </div>
             {stores.length === 0 ? (
               <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhuma loja cadastrada. Crie uma para gerenciar estoque por local.</CardContent></Card>
@@ -353,8 +357,8 @@ export default function ProductCatalog() {
                         <h3 className="font-semibold flex items-center gap-2"><Store className="h-4 w-4 text-primary" /> {s.name}</h3>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="outline" size="sm" onClick={() => {
-                          const newName = prompt("Novo nome:", s.name);
+                        <Button variant="outline" size="sm" onClick={async () => {
+                          const newName = await perguntar("Novo nome da loja", { inicial: s.name, confirmar: "Salvar" });
                           if (newName) storeAction({ action: "save_store", id: s.id, name: newName }, "Loja atualizada!");
                         }}>Editar</Button>
                         <Button variant="destructive" size="sm" onClick={() => {
