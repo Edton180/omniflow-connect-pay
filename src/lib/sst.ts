@@ -81,6 +81,8 @@ export interface SstCompany {
   tenant_id: string;
   name: string;
   trade_name: string | null;
+  group_name: string | null;
+  contractor_company_id: string | null;
   doc_type: DocType;
   document: string;
   cnae: string | null;

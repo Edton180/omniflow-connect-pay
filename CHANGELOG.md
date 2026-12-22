@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.87.0] - 2026-12-22
+## [12.89.0] - 2026-12-22
 
 ### Adicionado
 - **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
@@ -13,6 +13,16 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.86.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 1b:** empresa atendida com **grupo econômico** (filtro na lista) e **terceirizada** (escolhe a empresa contratante; a ficha da contratante lista quem a atende).
+- **Histórico de lotação do funcionário:** cada mudança de unidade, setor, cargo ou GHE fecha o período anterior e abre outro, gravado pelo servidor; a janela do funcionário mostra os períodos. Cadastro que aparece no histórico não é excluído.
+- **Importar funcionários pelo XML do eSocial:** o botão Importar aceita, além da planilha, um ou mais XML de admissão (S-2200) ou de início de trabalhador sem vínculo (S-2300).
+- **Dimensionamento do SESMT (NR-4) e da CIPA (NR-5):** nova aba "SESMT e CIPA" na ficha da empresa, pelo grau de risco e pelos funcionários da empresa e de cada unidade.
+- Tutoriais de empresas atendidas e de funcionários atualizados, com vídeo.
+
 
 ## [12.85.1] - 2026-12-22
 

@@ -179,16 +179,30 @@ class DemoSeeder extends Seeder
         ];
         $names = ['Adriano Costa', 'Beatriz Fonseca', 'Carlos Eduardo Reis', 'Daniela Barros', 'Elias Moura', 'Fernanda Lopes', 'Gustavo Prates', 'Helena Antunes', 'Igor Sampaio', 'Juliana Freitas', 'Kleber Nogueira', 'Luana Batista', 'Márcio Teles', 'Natália Cunha'];
         $n = 0;
+        $first = null;
+        $prevRole = null;
         foreach ($companies as $ci => [$name, $trade, $cnpj, $cnae, $grade, $city, $structure]) {
-            $company = $this->row('sst_companies', ['tenant_id' => $tenant, 'name' => $name, 'trade_name' => $trade, 'doc_type' => 'cnpj', 'document' => $this->cnpj($cnpj), 'cnae' => $cnae, 'risk_grade' => $grade, 'city' => $city, 'state' => 'SP', 'contact_name' => 'RH '.$trade, 'phone' => '551130'.str_pad((string) (400000 + $ci * 1111), 6, '0'), 'pcmso_doctor_id' => $ci < 2 ? $doctor : null, 'environment_responsible_id' => $ci < 2 ? $engineer : null, 'is_active' => true]);
+            // As duas primeiras são do mesmo grupo; a construtora presta serviço para a metalúrgica
+            $company = $this->row('sst_companies', ['tenant_id' => $tenant, 'name' => $name, 'trade_name' => $trade, 'group_name' => $ci < 2 ? 'Grupo Horizonte' : null, 'contractor_company_id' => $ci === 1 ? $first : null, 'doc_type' => 'cnpj', 'document' => $this->cnpj($cnpj), 'cnae' => $cnae, 'risk_grade' => $grade, 'city' => $city, 'state' => 'SP', 'contact_name' => 'RH '.$trade, 'phone' => '551130'.str_pad((string) (400000 + $ci * 1111), 6, '0'), 'pcmso_doctor_id' => $ci < 2 ? $doctor : null, 'environment_responsible_id' => $ci < 2 ? $engineer : null, 'is_active' => true]);
+            $first ??= $company;
             $unit = $this->row('sst_units', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => 'Matriz', 'city' => $city, 'state' => 'SP', 'is_active' => true]);
             $ghe = $this->row('sst_ghes', ['tenant_id' => $tenant, 'company_id' => $company, 'code' => 'GHE 01', 'name' => 'Operacional', 'is_active' => true]);
             foreach ($structure as $sector => [$role, $cbo]) {
                 $sectorId = $this->row('sst_sectors', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'name' => $sector, 'is_active' => true]);
                 $roleId = $this->row('sst_roles', ['tenant_id' => $tenant, 'company_id' => $company, 'name' => $role, 'cbo' => $ci === 2 && $sector === 'Atendimento' ? null : $cbo, 'is_active' => true]);
                 for ($k = 0; $k < 2 && $n < count($names); $k++, $n++) {
-                    $this->row('sst_employees', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $roleId, 'ghe_id' => $sector === 'Administrativo' || $sector === 'Atendimento' ? null : $ghe, 'name' => $names[$n], 'cpf' => $this->cpf((string) (200000000 + $n * 7654321)), 'birth_date' => $this->now->copy()->subYears(24 + $n * 2)->subDays($n * 40)->toDateString(), 'gender' => $n % 2 ? 'F' : 'M', 'registration' => (string) (1000 + $n), 'admission_date' => $this->now->copy()->subMonths(3 + $n * 5)->toDateString(), 'phone' => '55119'.(76540000 + $n * 311), 'status' => $n === 4 ? 'away' : 'active']);
+                    $gheId = $sector === 'Administrativo' || $sector === 'Atendimento' ? null : $ghe;
+                    $admission = $this->now->copy()->subMonths(3 + $n * 5);
+                    $emp = $this->row('sst_employees', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $roleId, 'ghe_id' => $gheId, 'name' => $names[$n], 'cpf' => $this->cpf((string) (200000000 + $n * 7654321)), 'birth_date' => $this->now->copy()->subYears(24 + $n * 2)->subDays($n * 40)->toDateString(), 'gender' => $n % 2 ? 'F' : 'M', 'registration' => (string) (1000 + $n), 'admission_date' => $admission->toDateString(), 'phone' => '55119'.(76540000 + $n * 311), 'status' => $n === 4 ? 'away' : 'active']);
+                    // Histórico de lotação; o terceiro funcionário começou em outro cargo e foi promovido
+                    $start = $admission->toDateString();
+                    if ($n === 2 && $prevRole) {
+                        $start = $admission->copy()->addMonths(6)->toDateString();
+                        $this->row('sst_employee_history', ['tenant_id' => $tenant, 'employee_id' => $emp, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $prevRole, 'ghe_id' => $gheId, 'started_at' => $admission->toDateString(), 'ended_at' => $start]);
+                    }
+                    $this->row('sst_employee_history', ['tenant_id' => $tenant, 'employee_id' => $emp, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorId, 'role_id' => $roleId, 'ghe_id' => $gheId, 'started_at' => $start]);
                 }
+                $prevRole = $roleId;
             }
         }
     }

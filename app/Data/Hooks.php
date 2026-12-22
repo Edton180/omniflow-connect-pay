@@ -233,6 +233,9 @@ class Hooks
                         RegisterChannelWebhook::enqueue($row['id']);
                     }
                     break;
+                case 'sst_employees':
+                    SstRules::recordHistory($row, null);
+                    break;
             }
         });
         self::safely(fn () => self::emitInsert($table, $row));
@@ -247,6 +250,9 @@ class Hooks
         }
         self::safely(function () use ($table, $new, $old, $viewer) {
             switch ($table) {
+                case 'sst_employees':
+                    SstRules::recordHistory($new, $old);
+                    break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
                     $ticket = self::decode('tickets', $new);
@@ -317,6 +323,9 @@ class Hooks
         self::safely(function () use ($table, $old) {
             if ($table === 'tickets' && ! empty($old['assigned_to'])) {
                 self::adjustTicketCount($old['assigned_to'], -1);
+            }
+            if ($table === 'sst_employees') {
+                DB::table('sst_employee_history')->where('employee_id', $old['id'])->delete();
             }
             if ($table === 'channels' && in_array($old['type'] ?? null, ['evolution_go', 'whatsapp_bob'], true)) {
                 EvolutionGoService::forChannel($old)->onChannelDeleted(self::decode('channels', $old));
