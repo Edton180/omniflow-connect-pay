@@ -55,7 +55,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.restaurantTabs", href: "/pdv/mesas", icon: UtensilsCrossed, section: "vendas" },
   { titleKey: "navigation.kitchen", href: "/pdv/cozinha", icon: ChefHat, section: "vendas" },
   { titleKey: "navigation.delivery", href: "/pdv/delivery", icon: Bike, section: "vendas" },
-  { titleKey: "navigation.accountsReceivable", href: "/accounts-receivable", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
+  { titleKey: "navigation.accountsReceivable", href: "/financeiro", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.sstDashboard", href: "/sst", icon: ShieldCheck, section: "sst" },
   { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2, section: "sst" },
   { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat, section: "sst" },

@@ -366,7 +366,7 @@ export const ptBR = {
     sstExams: 'Exames',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
-    accountsReceivable: 'Contas a Receber',
+    accountsReceivable: 'Financeiro',
     support: 'Central de Suporte',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',

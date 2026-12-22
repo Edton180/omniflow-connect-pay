@@ -42,6 +42,7 @@ class FunctionsController extends Controller
         'api-tokens' => Functions\ApiTokens::class,
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
+        'finance' => Functions\Finance::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,
@@ -95,6 +96,7 @@ class FunctionsController extends Controller
         'contacts-sync' => Functions\ContactsSync::class,
         'group-members-import' => Functions\GroupMembersImport::class,
         'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
+        'contacts-merge' => Functions\ContactsMerge::class,
     ];
 
     public function __invoke(Request $request, string $name): Response

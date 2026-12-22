@@ -31,7 +31,7 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![chamadas](../screenshots/barra-lateral/chamadas.png)<br>chamadas | ![chat interno](../screenshots/barra-lateral/chat-interno.png)<br>chat interno |
 | ![chatbot com ia](../screenshots/barra-lateral/chatbot-com-ia.png)<br>chatbot com ia | ![comprovantes](../screenshots/barra-lateral/comprovantes.png)<br>comprovantes |
 | ![config webhooks](../screenshots/barra-lateral/config-webhooks.png)<br>config webhooks | ![configuracoes da empresa](../screenshots/barra-lateral/configuracoes-da-empresa.png)<br>configuracoes da empresa |
-| ![configuracoes do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)<br>configuracoes do sistema | ![contas a receber](../screenshots/barra-lateral/contas-a-receber.png)<br>contas a receber |
+| ![configuracoes do sistema](../screenshots/barra-lateral/configuracoes-do-sistema.png)<br>configuracoes do sistema | ![financeiro](../screenshots/barra-lateral/financeiro.png)<br>financeiro |
 | ![contatos](../screenshots/barra-lateral/contatos.png)<br>contatos | ![cozinha](../screenshots/barra-lateral/cozinha.png)<br>cozinha |
 | ![crm kanban](../screenshots/barra-lateral/crm-kanban.png)<br>crm kanban | ![custos do whatsapp](../screenshots/barra-lateral/custos-do-whatsapp.png)<br>custos do whatsapp |
 | ![dashboard](../screenshots/barra-lateral/dashboard.png)<br>dashboard | ![delivery e retirada](../screenshots/barra-lateral/delivery-e-retirada.png)<br>delivery e retirada |

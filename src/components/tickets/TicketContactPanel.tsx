@@ -25,35 +25,80 @@ type Ticket = any;
 /** Número curto do atendimento para o cliente e a equipe citarem (8 primeiros caracteres do id). */
 export const ticketProtocol = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
 
-/** Carteira: atendente dono do contato. Atendimento novo dele vai primeiro para esse atendente, se estiver online na fila. */
+/**
+ * Carteira: atendente dono do contato. Atendimento novo dele vai primeiro para esse atendente, se estiver
+ * online na fila. Na carteira múltipla (Configurações › Atendimento) cada fila tem o seu dono.
+ */
 function WalletOwner({ contactId }: { contactId: string }) {
   const { hasRole, isSuperAdmin } = useAuth();
   const canEdit = isSuperAdmin || hasRole("tenant_admin") || hasRole("supervisor");
   const qc = useQueryClient();
+  const key = ["contact-owner", contactId];
   const { data } = useQuery({
-    queryKey: ["contact-owner", contactId],
+    queryKey: key,
     queryFn: async () => {
-      const [{ data: c }, { data: team }] = await Promise.all([
-        db.from("contacts").select("owner_id").eq("id", contactId).maybeSingle(),
+      const { data: c } = await db.from("contacts").select("owner_id, owner_until, tenant_id").eq("id", contactId).maybeSingle();
+      const contact = c as { owner_id: string | null; owner_until: string | null; tenant_id: string } | null;
+      const [{ data: t }, { data: team }, { data: queues }, { data: wallets }] = await Promise.all([
+        db.from("tenants").select("wallet_mode").eq("id", contact?.tenant_id ?? "").maybeSingle(),
         db.from("profiles").select("id, full_name").order("full_name"),
+        db.from("queues").select("id, name").order("name"),
+        db.from("contact_wallets").select("id, queue_id, user_id, expires_at").eq("contact_id", contactId),
       ]);
-      return { owner: (c as { owner_id?: string | null } | null)?.owner_id ?? null, team: (team || []) as { id: string; full_name: string | null }[] };
+      return {
+        contact,
+        multiple: (t as { wallet_mode?: string } | null)?.wallet_mode === "multiple",
+        team: (team || []) as { id: string; full_name: string | null }[],
+        queues: (queues || []) as { id: string; name: string }[],
+        wallets: (wallets || []) as { id: string; queue_id: string; user_id: string; expires_at: string | null }[],
+      };
     },
   });
-  const owner = data?.owner ?? null;
-  const name = data?.team.find((p) => p.id === owner)?.full_name;
-  if (!canEdit) return <>{name || "Sem carteira"}</>;
-  return (
-    <Select value={owner ?? "none"} onValueChange={async (v) => {
-      await db.from("contacts").update({ owner_id: v === "none" ? null : v }).eq("id", contactId);
-      qc.invalidateQueries({ queryKey: ["contact-owner", contactId] });
-    }}>
-      <SelectTrigger className="h-7 w-40 text-xs" aria-label="Carteira do atendente"><SelectValue placeholder="Sem carteira" /></SelectTrigger>
+  if (!data?.contact) return null;
+  const nameOf = (id?: string | null) => data.team.find((p) => p.id === id)?.full_name || "Sem nome";
+  const until = (d?: string | null) => (d ? ` (até ${format(new Date(d), "dd/MM/yyyy")})` : "");
+  const pick = (value: string | null, label: string, onChange: (v: string | null) => void) => (
+    <Select value={value ?? "none"} onValueChange={(v) => onChange(v === "none" ? null : v)}>
+      <SelectTrigger className="h-7 w-40 text-xs" aria-label={label}><SelectValue placeholder="Sem carteira" /></SelectTrigger>
       <SelectContent>
         <SelectItem value="none">Sem carteira</SelectItem>
-        {data?.team.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
+        {data.team.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name || "Sem nome"}</SelectItem>)}
       </SelectContent>
     </Select>
+  );
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+
+  if (data.multiple) {
+    return (
+      <div className="space-y-1 text-right" data-testid="wallet-queues">
+        {data.queues.map((q) => {
+          const w = data.wallets.find((x) => x.queue_id === q.id);
+          return (
+            <div key={q.id} className="flex items-center justify-end gap-2 text-xs">
+              <span className="text-muted-foreground">{q.name}</span>
+              {canEdit ? pick(w?.user_id ?? null, `Carteira na fila ${q.name}`, async (v) => {
+                if (!v) { if (w) await db.from("contact_wallets").delete().eq("id", w.id); }
+                else if (w) await db.from("contact_wallets").update({ user_id: v }).eq("id", w.id);
+                else await db.from("contact_wallets").insert({ tenant_id: data.contact!.tenant_id, contact_id: contactId, queue_id: q.id, user_id: v });
+                refresh();
+              }) : <span>{w ? nameOf(w.user_id) + until(w.expires_at) : "Sem carteira"}</span>}
+            </div>
+          );
+        })}
+        {!data.queues.length && <span className="text-xs text-muted-foreground">Cadastre filas para usar a carteira múltipla</span>}
+      </div>
+    );
+  }
+  const owner = data.contact.owner_id;
+  if (!canEdit) return <>{owner ? nameOf(owner) + until(data.contact.owner_until) : "Sem carteira"}</>;
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      {pick(owner, "Carteira do atendente", async (v) => {
+        await db.from("contacts").update({ owner_id: v }).eq("id", contactId);
+        refresh();
+      })}
+      {owner && data.contact.owner_until && <span className="text-[11px] text-muted-foreground">até {format(new Date(data.contact.owner_until), "dd/MM/yyyy")}</span>}
+    </div>
   );
 }
 

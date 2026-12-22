@@ -244,7 +244,7 @@ export const ptPT = {
     sstExams: 'Exames',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
-    accountsReceivable: 'Contas a Receber',
+    accountsReceivable: 'Financeiro',
     support: 'Central de Suporte',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',

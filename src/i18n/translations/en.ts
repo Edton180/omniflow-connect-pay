@@ -351,7 +351,7 @@ export const en = {
     sstExams: 'Exams',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
-    accountsReceivable: 'Accounts Receivable',
+    accountsReceivable: 'Finance',
     support: 'Support Hub',
     typebot: 'Typebot',
     webchatSetup: 'WebChat Setup',

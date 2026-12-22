@@ -18,12 +18,13 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw, LayoutGrid, List, CalendarDays, BarChart3, SlidersHorizontal, CalendarX
+  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw, LayoutGrid, List, CalendarDays, BarChart3, SlidersHorizontal, CalendarX, Zap
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { RecordTasks } from "@/components/tasks/TicketTasks";
 import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
 import { FieldsDialog, FieldInput, LeadsTable, LeadsCalendar, SalesReport, isOverdue, dueOf, fmtDate, type CrmField } from "@/components/crm/CrmViews";
+import { StageAutomationsDialog, automationCount } from "@/components/crm/StageAutomations";
 import { PipelinesDialog, LoseDialog, TrashDialog, StatusTabs, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
 
 const PIPELINE_KEY = "crm.pipeline";
@@ -53,6 +54,7 @@ export default function CRM() {
   const [view, setView] = useState<string>(() => localStorage.getItem(VIEW_KEY) || "board");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [automationStage, setAutomationStage] = useState<any>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [pickedPipeline, setPickedPipeline] = useState<string>(() => localStorage.getItem(PIPELINE_KEY) || "");
 
@@ -815,6 +817,9 @@ export default function CRM() {
                       {pipelineMetrics.conversionFunnel[idx]?.conversionRate || 0}%
                     </span>
                   )}
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setAutomationStage(col)} title="Automações da etapa">
+                    <Zap className="h-3.5 w-3.5 mr-1" />{automationCount(col) || "Automações"}
+                  </Button>
                   {columns.length > 1 && (
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Excluir "${col.name}"? Leads nesta etapa serão removidos.`)) deleteColumnMutation.mutate(col.id); }}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -939,6 +944,7 @@ export default function CRM() {
           <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} tenantId={tenantId} onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_leads"] })} />
           <FieldsDialog open={fieldsOpen} onOpenChange={setFieldsOpen} tenantId={tenantId} pipelineId={pipeline?.id} fields={fields} onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_fields"] })} />
           <SalesReport open={reportOpen} onOpenChange={setReportOpen} leads={boardLeads} columns={columns} pipelineName={pipeline?.name} />
+          <StageAutomationsDialog stage={automationStage} tenantId={tenantId} onClose={() => setAutomationStage(null)} onSaved={() => { setAutomationStage(null); queryClient.invalidateQueries({ queryKey: ["crm_columns"] }); }} />
           <LoseDialog lead={loseLead} tenantId={tenantId} onClose={() => setLoseLead(null)} onDone={() => { setLoseLead(null); queryClient.invalidateQueries({ queryKey: ["crm_leads"] }); }} />
         </>
       )}

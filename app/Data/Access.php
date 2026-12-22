@@ -117,6 +117,12 @@ class Access
             case 'ticket_visible':
                 self::ticketVisible($q, $v, $p);
                 break;
+            case 'contact_visible':
+                self::contactVisible($q, $v, $p);
+                break;
+            case 'tenant_manager':
+                self::tenantManager($q, $v, $p);
+                break;
             case 'admin_any':
                 $v->adminTenantIds ? $q->whereRaw('1 = 1') : $none();
                 break;
@@ -165,6 +171,57 @@ class Access
                             ->orWhere(fn (Builder $x) => $x->whereIn($p.'tenant_id', $mode('own'))->whereNull($p.'assigned_to')->whereIn($p.'queue_id', $myQueues)))));
             });
         });
+    }
+
+    /** Empresas em que o usuário administra ou supervisiona (vê tudo do atendimento). */
+    private static function managedTenants(Viewer $v): array
+    {
+        return array_values(array_unique(array_merge($v->adminTenantIds, array_column(
+            array_filter($v->roles, fn ($r) => $r['tenant_id'] && in_array($r['role'], self::SEE_ALL_ROLES, true)), 'tenant_id'))));
+    }
+
+    /**
+     * Contatos: com "Atendente só vê os contatos da carteira dele" (tenants.wallet_restrict), o atendente
+     * vê os contatos sem dono (ou com a carteira vencida), os da carteira dele, os de atendimentos dele e
+     * os que esperam numa fila que ele enxerga. Administrador e supervisor veem todos.
+     */
+    private static function contactVisible(Builder $q, Viewer $v, string $p): void
+    {
+        if (! $v->tenantIds) {
+            $q->whereRaw('1 = 0');
+
+            return;
+        }
+        $me = $v->id ?? '-';
+        $now = now()->toDateTimeString();
+        $ownerActive = fn (Builder $x) => $x->whereNull($p.'owner_until')->orWhere($p.'owner_until', '>', $now);
+        $wallets = fn ($s) => $s->select('contact_id')->from('contact_wallets')
+            ->where(fn ($e) => $e->whereNull('expires_at')->orWhere('expires_at', '>', $now));
+        $q->whereIn($p.'tenant_id', $v->tenantIds)->where(fn (Builder $w) => $w
+            ->whereIn($p.'tenant_id', self::managedTenants($v) ?: ['-'])
+            ->orWhereNotIn($p.'tenant_id', fn ($s) => $s->select('id')->from('tenants')->where('wallet_restrict', true))
+            ->orWhere(fn (Builder $o) => $o->where($p.'owner_id', $me)->where($ownerActive))
+            ->orWhereIn($p.'id', fn ($s) => $wallets($s)->where('user_id', $me))
+            ->orWhere(fn (Builder $o) => $o->where(fn (Builder $x) => $x->whereNull($p.'owner_id')->orWhereNot($ownerActive))
+                ->whereNotIn($p.'id', $wallets))
+            ->orWhereIn($p.'id', function ($s) use ($v, $me) {
+                // os dele e os que esperam alguém aceitar numa fila que ele vê (sem o nome, ninguém saberia quem está na fila)
+                $s->select('contact_id')->from('tickets')->whereNotNull('contact_id')
+                    ->where(fn ($t) => $t->where('assigned_to', $me)->orWhere(fn ($x) => $x->whereNull('assigned_to')->whereIn('status', ['open', 'pending'])));
+                self::ticketVisible($s, $v, '');
+            }));
+    }
+
+    /** O usuário administra ou supervisiona esta empresa. */
+    public static function manages(Viewer $v, ?string $tenantId): bool
+    {
+        return $tenantId !== null && in_array($tenantId, self::managedTenants($v), true);
+    }
+
+    /** Administrador ou supervisor da empresa do registro. */
+    private static function tenantManager(Builder $q, Viewer $v, string $p): void
+    {
+        $q->whereIn($p.'tenant_id', self::managedTenants($v) ?: ['-']);
     }
 
     /** Confere se os registros (pela chave primária) passam na regra da operação. */

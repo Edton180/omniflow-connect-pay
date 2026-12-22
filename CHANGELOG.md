@@ -9,6 +9,43 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Aba **PCMSO** na ficha da empresa: que exames cada cargo ou GHE faz, em que tipo de ASO e a periodicidade. Mostra a situação dos exames de cada funcionário (em dia, vencendo, vencido ou pendente); o vencimento é calculado sozinho.
 - Aba **ASO**: atestado com os exames sugeridos pelo PCMSO, resultado de cada exame, médico e conclusão (apto, apto com restrição ou inapto). Emitido, fica travado e sai em PDF com os riscos, os exames e os campos de assinatura.
 - Tutorial "Exames, PCMSO e ASO", com vídeo.
+## [12.102.0] - 2026-12-22
+
+### Adicionado
+- **Carteira de clientes** (Configurações › Atendimento): **única** (um dono por contato, para pré-venda)
+  ou **múltipla** (um dono por fila, para pós-venda), com prazo de 1 a 12 meses. O atendimento novo do
+  contato vai primeiro para o dono da carteira naquela fila.
+- **Carteirização automática**: quem assume o atendimento ou quem ganha o negócio no CRM vira dono do
+  contato (só quando a carteira está vazia ou vencida). Carteiras vencidas são liberadas sozinhas.
+- **Atendente só vê os contatos da carteira dele** (opcional, conferido no servidor). Administrador e
+  supervisor veem todos.
+- **Contatos duplicados** (Contatos › Duplicados): acha contatos com o mesmo telefone (com ou sem o nono
+  dígito) ou e-mail e junta num só, levando conversas, negócios, tarefas, agendamentos e etiquetas.
+
+## [12.101.0] - 2026-12-22
+
+### Adicionado
+- **Financeiro:** o item "Contas a Receber" do menu virou **Financeiro**, com as abas A pagar, A receber, Contas fixas, Categorias e Aviso no WhatsApp. O endereço antigo abre a aba A receber.
+- **Contas a pagar:** lançamento com fornecedor, categoria, documento (nota, boleto ou Pix) e parcelas mensais. Totais de vencidas, de hoje, dos próximos 7 dias e do pago no mês. Pagar (com valor, data e forma), editar, cancelar e desfazer.
+- **Contas fixas:** aluguel, internet e salário são lançados sozinhos todo mês no dia escolhido. Se o dia já passou, a primeira conta é lançada no mês seguinte.
+- **Categorias de receita e despesa**, criadas já com sugestões. Categoria com lançamentos é desativada, e não apagada. As parcelas a receber também ganham categoria.
+- **Aviso de vencimento no WhatsApp** dos administradores, uma vez por dia a partir das 8h, com as contas vencidas e as que vão vencer (antecedência de 0 a 15 dias). Comando `finance:daily`. Doc: `docs/pdv/financeiro.md`.
+
+## [12.100.0] - 2026-12-22
+
+### Adicionado
+- **Automações por etapa do CRM** (Etapas › Automações): quando o card entra na etapa, o sistema pode
+  mandar uma mensagem ao cliente, inscrever numa sequência, criar uma tarefa com prazo e pôr uma etiqueta
+  no contato. Vale para cards movidos na tela, pela lista, pelos fluxos e para os criados pelo atendimento.
+- **Follow-up automático**: se o card fica parado na etapa por N dias (1 a 90) e o cliente não manda nada,
+  o sistema envia a mensagem da etapa uma vez. Mudar de etapa libera de novo.
+- Ao sair da etapa, o cliente sai das sequências que ela iniciou. As mensagens vão pelo canal da última
+  conversa do contato e aparecem em **Mensagens agendadas**.
+
+## [12.99.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide do PDV passa a citar orçamentos (PDF, WhatsApp e faturamento em partes), tabelas de preço, comissão por produto, consignado e o aviso automático ao cliente nas ordens de serviço. PDF refeito.
 
 ## [12.98.0] - 2026-12-22
 
@@ -16,6 +53,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Segurança do Trabalho, etapa 2c:** aba **Máquinas** na ficha da empresa atendida, com o inventário de máquinas e equipamentos da NR-12 (tipo, setor, série, ano, energia, manual, capacitação dos operadores e última inspeção).
 - **Não conformidades** por assunto da NR-12 e gravidade. Cada uma pode virar ação do plano de ação: concluir a ação corrige a não conformidade. A situação da máquina (adequada, com pendências ou interditada) se atualiza sozinha.
 - Tutorial "Máquinas e equipamentos (NR-12)", com vídeo.
+
 ## [12.97.0] - 2026-12-22
 
 ### Adicionado
