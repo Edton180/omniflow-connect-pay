@@ -705,7 +705,7 @@ export default function ServiceOrders() {
   const saveQuote = async (validDays: number, notes: string) => {
     try {
       const r = await pdv<{ quote: { number: number; version: number } }>({ action: "quote_save", tenant_id: tenantId, id: quoteRef.current, store_id: selectedStoreId || null,
-        title: formData.title, total, contact_id: selectedContactId, contact_name: selectedContact?.name || null, valid_days: validDays, notes,
+        title: /^Venda #/.test(formData.title) ? (selectedContact?.name || "Orçamento") : formData.title, total, contact_id: selectedContactId, contact_name: selectedContact?.name || null, valid_days: validDays, notes,
         state: { formData, items: items.map(priced), discount, selectedContactId, assignedTo } });
       toast({ title: `Orçamento nº ${r.quote.number}${r.quote.version > 1 ? ` (versão ${r.quote.version})` : ""} salvo`, description: "Mande ao cliente em Orçamentos." });
       setSaveQuoteOpen(false); resetForm("sale"); setDialogOpen(false);
