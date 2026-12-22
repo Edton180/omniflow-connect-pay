@@ -15,6 +15,8 @@ import { CompanyDialog } from "@/components/sst/CompanyDialog";
 import { StructureList } from "@/components/sst/StructureList";
 import { EmployeeTable } from "@/components/sst/EmployeeTable";
 import { DimensioningCard } from "@/components/sst/DimensioningCard";
+import { RiskInventory } from "@/components/sst/RiskInventory";
+import { ActionPlan } from "@/components/sst/ActionPlan";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { ArrowLeft, Building2, Loader2, Pencil } from "lucide-react";
@@ -83,6 +85,8 @@ export default function SstCompanyDetail() {
             <TabsTrigger value="cargos">Cargos</TabsTrigger>
             <TabsTrigger value="ghe">GHE</TabsTrigger>
             <TabsTrigger value="unidades">Unidades</TabsTrigger>
+            <TabsTrigger value="riscos">Riscos</TabsTrigger>
+            <TabsTrigger value="acoes">Plano de ação</TabsTrigger>
             <TabsTrigger value="dimensionamento">SESMT e CIPA</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">
@@ -100,6 +104,8 @@ export default function SstCompanyDetail() {
           <TabsContent value="setores"><StructureList table="sst_sectors" companyId={company.id} tenantId={effectiveTenantId} units={units} /></TabsContent>
           <TabsContent value="cargos"><StructureList table="sst_roles" companyId={company.id} tenantId={effectiveTenantId} /></TabsContent>
           <TabsContent value="ghe"><StructureList table="sst_ghes" companyId={company.id} tenantId={effectiveTenantId} /></TabsContent>
+          <TabsContent value="riscos"><RiskInventory company={company} tenantId={effectiveTenantId} onCompanyChanged={load} /></TabsContent>
+          <TabsContent value="acoes"><ActionPlan companyId={company.id} companyName={company.trade_name || company.name} tenantId={effectiveTenantId} /></TabsContent>
           <TabsContent value="dimensionamento"><DimensioningCard companyId={company.id} grade={company.risk_grade} units={units} /></TabsContent>
           <TabsContent value="unidades"><StructureList table="sst_units" companyId={company.id} tenantId={effectiveTenantId} onChanged={loadUnits} /></TabsContent>
         </Tabs>

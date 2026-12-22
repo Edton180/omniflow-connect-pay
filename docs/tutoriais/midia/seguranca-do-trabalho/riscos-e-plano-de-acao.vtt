@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.859
+O inventário de riscos fica na ficha da empresa atendida. Abra a empresa e clique na aba Riscos.
+
+2
+00:00:10.859 --> 00:00:23.667
+Os riscos de nível mais alto vêm primeiro. Filtre por setor ou GHE e por tipo de risco.
+
+3
+00:00:23.667 --> 00:00:28.358
+Para registrar um risco, clique em Novo risco.
+
+4
+00:00:28.358 --> 00:00:46.388
+Escolha o tipo, escreva o perigo ou agente e diga onde ele está: setor, GHE ou cargo.
+
+5
+00:00:46.388 --> 00:01:01.028
+Na avaliação, escolha qualitativa ou quantitativa. Na quantitativa, informe valor medido, limite e unidade.
+
+6
+00:01:01.028 --> 00:01:09.706
+Clique na célula da matriz que cruza probabilidade e severidade. O nível aparece na hora, com a cor da faixa.
+
+7
+00:01:09.706 --> 00:01:19.665
+Escreva as medidas de controle, o EPC e o EPI, e clique em Salvar.
+
+8
+00:01:19.665 --> 00:01:29.644
+A aba Plano de ação mostra o que vai ser feito para reduzir os riscos, com responsável, prazo e as ações atrasadas em vermelho.
+
+9
+00:01:29.644 --> 00:01:48.579
+Clique em Nova ação, escreva o que fazer e escolha o risco tratado e o tipo de medida, na ordem da NR-1.
+
+10
+00:01:48.579 --> 00:01:59.300
+Informe responsável e prazo. Com Criar tarefa marcado, a ação também entra em Tarefas: concluir uma conclui a outra.
+
+11
+00:01:59.300 --> 00:02:06.221
+Clique em Salvar. Troque a situação direto na lista quando a ação andar.
