@@ -20,7 +20,7 @@ final class FiscalSale
     /**
      * @param  list<array{numero:int, codigo:string, descricao:string, ncm:string, cfop:string, cest:?string,
      *     unidade:string, quantidade:float, valor_unitario:float, valor_bruto:float, desconto:float,
-     *     origem:string, cst:string, gtin:?string}>  $items
+     *     origem:string, cst:string, gtin:?string, nbs?:?string}>  $items
      * @param  list<array{tpag:string, valor:float, integrado:bool, bandeira:?string, autorizacao:?string,
      *     credenciadora:?string, terminal:?string, descricao:?string}>  $payments
      */

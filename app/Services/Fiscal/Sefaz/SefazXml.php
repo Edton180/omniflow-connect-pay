@@ -304,7 +304,7 @@ class SefazXml
      * Código IBGE da cidade do destinatário: o informado, o da loja (mesma cidade)
      * ou o da consulta pública do CEP.
      */
-    private function cityCode(array $a, string $destUf, string $uf, string $cMun, object $c): string
+    public function cityCode(array $a, string $destUf, string $uf, string $cMun, object $c): string
     {
         $given = FiscalCodes::digits((string) ($a['codigo_municipio'] ?? ''));
         if (strlen($given) === 7) {
