@@ -84,6 +84,7 @@ const SstProfessionals = lazy(() => import("./pages/sst/SstProfessionals"));
 const SstRiskMatrix = lazy(() => import("./pages/sst/SstRiskMatrix"));
 const SstExams = lazy(() => import("./pages/sst/SstExams"));
 const SstExamSchedules = lazy(() => import("./pages/sst/SstExamSchedules"));
+const SstLeaves = lazy(() => import("./pages/sst/SstLeaves"));
 const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
@@ -264,6 +265,7 @@ const App = () => (
             <Route path="/sst/matriz" element={<AuthGuard requireAuth><SstRiskMatrix /></AuthGuard>} />
             <Route path="/sst/exames" element={<AuthGuard requireAuth><SstExams /></AuthGuard>} />
             <Route path="/sst/agenda" element={<AuthGuard requireAuth><SstExamSchedules /></AuthGuard>} />
+            <Route path="/sst/afastamentos" element={<AuthGuard requireAuth><SstLeaves /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />

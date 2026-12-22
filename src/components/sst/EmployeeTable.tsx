@@ -16,7 +16,8 @@ import { ImportEmployeesDialog } from "@/components/sst/ImportEmployeesDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileBadge, FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { printPpp } from "@/lib/sst-leaves";
 import { EMPLOYEE_STATUS, fmtDate, formatDoc, type EmployeeStatus, type SstEmployee } from "@/lib/sst";
 
 type Row = SstEmployee & { sector?: { name: string } | null; role?: { name: string } | null; company?: { name: string; trade_name: string | null } | null };
@@ -53,6 +54,15 @@ export function EmployeeTable({ companyId }: { companyId?: string }) {
     db.from("sst_companies").select("id, name, trade_name").eq("tenant_id", effectiveTenantId).eq("is_active", true).order("name")
       .then(({ data }) => setCompanies(((data as any[]) || []).map((c) => ({ id: c.id, name: c.trade_name || c.name }))));
   }, [effectiveTenantId]);
+
+  const ppp = async (r: Row) => {
+    // A janela abre já no clique: depois de esperar os dados o navegador bloquearia o pop-up
+    const w = window.open("", "_blank", "width=1000,height=1000");
+    if (!w) { toast.error("Libere as janelas pop-up para imprimir."); return; }
+    const { data } = await db.from("tenants").select("name, logo_url").eq("id", effectiveTenantId).maybeSingle();
+    w.document.open();
+    await printPpp(w, r.id, { name: (data as any)?.name ?? "", logo_url: (data as any)?.logo_url ?? null });
+  };
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -114,6 +124,7 @@ export function EmployeeTable({ companyId }: { companyId?: string }) {
                   <TableCell className="hidden sm:table-cell">{fmtDate(r.admission_date) || "—"}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${EMPLOYEE_STATUS[r.status]?.tone}`}>{EMPLOYEE_STATUS[r.status]?.label || r.status}</span></TableCell>
                   <TableCell className="whitespace-nowrap text-right">
+                    <Button size="icon" variant="ghost" aria-label="PPP" title="PPP (Perfil Profissiográfico Previdenciário)" onClick={() => ppp(r)}><FileBadge className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Excluir" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
                   </TableCell>
