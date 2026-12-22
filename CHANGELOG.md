@@ -2,13 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.73.0] - 2026-12-22
+## [12.76.0] - 2026-12-22
 
 ### Adicionado
 - **Transcrever áudio:** cada áudio da conversa ganhou o botão "Transcrever"; o texto aparece embaixo do áudio para todos da equipe. Usa a chave da OpenAI (modelo `gpt-transcribe`) ou da Groq (`whisper-large-v3-turbo`) cadastrada em Configurações › IA.
 - **Transcrição automática:** em Configurações da empresa, "Transcrever áudios recebidos" transcreve sozinho todo áudio que o cliente manda.
 - Só são transcritos arquivos guardados no próprio servidor, até 25 MB, respeitando quem pode ver a conversa.
 
+## [12.73.0] - 2026-12-22
+
+### Adicionado
 - **Pix do caixa (PDV):** em Configurações do caixa, a empresa informa a chave Pix, o nome e a cidade. No pagamento "Pix (manual)" aparece "Mostrar QR Code do Pix" com o valor da venda (copia e cola e imprimir), e há um QR Code fixo, sem valor, para imprimir e deixar no balcão. O código segue o padrão do Banco Central.
 - **Câmera como leitor de código de barras:** botão de câmera na busca de produtos do PDV e na contagem de estoque (cada leitura soma 1). Funciona no Chrome e no Edge, inclusive no celular Android.
 - **Teclas de atalho da empresa:** em Configurações do caixa, cada ação do PDV (ajuda, finalizar, cliente, desconto, produto, espera, pagamento etc.) pode usar qualquer tecla de F1 a F12; a ajuda (F1 por padrão) mostra as teclas escolhidas.
