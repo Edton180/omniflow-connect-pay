@@ -279,6 +279,10 @@ class Hooks
                     if (($new['column_id'] ?? null) !== ($old['column_id'] ?? null)) {
                         CrmAutomations::onStageEnter($new, $old['column_id'] ?? null);
                     }
+                    $closed = fn (array $l) => ($l['status'] ?? 'open') !== 'open' || ! empty($l['deleted_at']);
+                    if ($closed($new) && ! $closed($old) && ! empty($new['contact_id']) && ($new['column_id'] ?? null) === ($old['column_id'] ?? null)) {
+                        CrmAutomations::stopSequences((string) $new['column_id'], (string) $new['contact_id']);
+                    }
                     break;
                 case 'sst_employees':
                     SstRules::recordHistory($new, $old);

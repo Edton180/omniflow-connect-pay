@@ -68,17 +68,13 @@ class CrmAutomations
     /** Card entrou numa etapa (criado nela ou movido para ela). */
     public static function onStageEnter(array $lead, ?string $fromColumn): void
     {
+        $contactId = $lead['contact_id'] ?? null;
+        // Sequências da etapa anterior param sempre (mesmo com o card fechado): o cliente mudou de momento
+        if ($fromColumn && $contactId) {
+            self::stopSequences($fromColumn, $contactId);
+        }
         if (($lead['status'] ?? 'open') !== 'open' || ! empty($lead['deleted_at'])) {
             return;
-        }
-        $contactId = $lead['contact_id'] ?? null;
-        // Sequências da etapa anterior param: o cliente mudou de momento
-        if ($fromColumn && $contactId) {
-            $old = array_column(self::actions($fromColumn), 'sequence_id');
-            if ($old) {
-                DB::table('sequence_enrollments')->where('contact_id', $contactId)->where('source', 'crm')->where('status', 'active')
-                    ->whereIn('sequence_id', $old)->update(['status' => 'removed', 'updated_at' => now()]);
-            }
         }
         foreach (self::actions((string) $lead['column_id']) as $a) {
             try {
@@ -120,6 +116,16 @@ class CrmAutomations
         }
 
         return $sent;
+    }
+
+    /** Tira o contato das sequências que a etapa iniciou (card saiu dela, foi fechado ou foi para a lixeira). */
+    public static function stopSequences(string $columnId, string $contactId): void
+    {
+        $ids = array_filter(array_column(self::actions($columnId), 'sequence_id'));
+        if ($ids) {
+            DB::table('sequence_enrollments')->where('contact_id', $contactId)->where('source', 'crm')->where('status', 'active')
+                ->whereIn('sequence_id', $ids)->update(['status' => 'removed', 'updated_at' => now()]);
+        }
     }
 
     private static function actions(string $columnId): array

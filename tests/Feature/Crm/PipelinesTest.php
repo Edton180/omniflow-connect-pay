@@ -199,5 +199,15 @@ class PipelinesTest extends TestCase
         $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $novo['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
         $this->assertSame('removed', DB::table('sequence_enrollments')->where('contact_id', $contact)->value('status'));
         $this->assertNull(DB::table('crm_leads')->where('id', $lead['id'])->value('follow_up_at'));
+
+        // Card fechado também sai das sequências da etapa, e mover card fechado não dispara nada novo
+        $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $proposta['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+        $this->assertSame('active', DB::table('sequence_enrollments')->where('contact_id', $contact)->value('status'));
+        $this->data($u, 'update', 'crm_leads', ['values' => ['status' => 'won'], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+        $this->assertSame('removed', DB::table('sequence_enrollments')->where('contact_id', $contact)->value('status'));
+        $antes = DB::table('scheduled_messages')->count();
+        $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $novo['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+        $this->data($u, 'update', 'crm_leads', ['values' => ['column_id' => $proposta['id']], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $lead['id']]]])->assertOk();
+        $this->assertSame($antes, DB::table('scheduled_messages')->count());
     }
 }
