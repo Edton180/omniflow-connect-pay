@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.050
+Repor e validade lista o que chegou no estoque mínimo, com sugestão de compra, e o que vence nos próximos 30 dias.
+
+2
+00:00:09.050 --> 00:00:12.936
+Lista de compras baixa a sugestão em planilha.
+
+3
+00:00:12.936 --> 00:00:22.684
+Em Pedidos de compra, Gerar pela reposição cria os rascunhos de pedido, um por fornecedor.
+
+4
+00:00:22.684 --> 00:00:29.163
+Cada pedido pode ser editado, impresso, enviado ao fornecedor pelo WhatsApp e recebido.
+
+5
+00:00:29.163 --> 00:00:35.028
+O avião marca como enviado e copia o texto do pedido para mandar ao fornecedor.
+
+6
+00:00:35.028 --> 00:00:41.204
+Quando a mercadoria chegar, clique na caixa verde: Receber mercadoria.
+
+7
+00:00:41.204 --> 00:00:47.730
+Informe o que chegou agora. O que faltar fica em aberto para receber depois.
+
+8
+00:00:47.730 --> 00:00:53.057
+Dar entrada no estoque lança o recebimento.
+
+9
+00:00:53.057 --> 00:01:00.380
+Novo pedido monta um pedido à mão: fornecedor, contato, entrega desejada, loja e produtos.
+
+10
+00:01:00.380 --> 00:01:06.179
+Salvar rascunho guarda o pedido.
+
+11
+00:01:06.179 --> 00:01:09.097
+Feche sem salvar.

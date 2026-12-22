@@ -6,6 +6,7 @@
  * O código impresso é o código de barras do produto; sem ele, o SKU ou o código
  * interno, que o leitor do PDV também encontra.
  */
+import { semAcento } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,7 +47,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, initial }: { op
   }, [open, initial]);
 
   const list = useMemo(() => products.filter((p) => !["service", "variable"].includes(p.product_type) && p.is_active !== false
-    && (!search || p.name?.toLowerCase().includes(search.toLowerCase()) || labelCode(p).includes(search))), [products, search]);
+    && (!search || semAcento(p.name).includes(semAcento(search)) || labelCode(p).includes(search))), [products, search]);
   const chosen = products.filter((p) => Number(qty[p.id]) > 0);
   const total = chosen.reduce((s, p) => s + Number(qty[p.id]), 0);
 

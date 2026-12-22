@@ -27,7 +27,6 @@
 /admin/dominios
 /tenant/settings
 /tenant/invoices
-/crm
 /broadcast
 /flows
 /flows/:id
@@ -46,18 +45,10 @@
 /partner/clients
 /chatbot-settings
 /webchat-setup
-/service-orders
-/pdv/mesas
-/pdv/cozinha
-/pdv/delivery
-/sales-funnel
 /tasks
 /help-center
 /calendar
-/products
-/fiscal-reports
 /admin/all-service-orders
 /admin/all-products
-/accounts-receivable
 /support
 /typebot-integration

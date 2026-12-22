@@ -5,6 +5,8 @@
  * andamento (recebido, em preparo, pronto/saiu, entregue) e o cliente recebe cada etapa pelo
  * WhatsApp que a empresa escolher. Ver docs/pdv/delivery.md.
  */
+import { semAcento } from "@/lib/utils";
+import { usePrompt } from "@/components/common/usePrompt";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -48,6 +50,7 @@ type Line = { product_id: string; name: string; quantity: number; price: number;
 const emptyOrder = { kind: "delivery", customer_name: "", phone: "", address: "", zone_id: "", pay_on_delivery: true, payment_hint: "cash", change_for: "", method: "pix_manual", notes: "" };
 
 export default function Delivery() {
+  const [perguntar, janela] = usePrompt();
   const { toast } = useToast();
   const { tenantId } = useTenantAccess();
   const { hasRole } = useAuth();
@@ -115,9 +118,9 @@ export default function Delivery() {
   };
 
   const found = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = semAcento(search.trim());
     if (!q) return [];
-    return products.filter((p: any) => p.product_type !== "variable" && (p.name.toLowerCase().includes(q) || [p.sku, p.barcode, p.internal_code].some((v) => v && String(v).toLowerCase() === q))).slice(0, 15);
+    return products.filter((p: any) => p.product_type !== "variable" && (semAcento(p.name).includes(q) || [p.sku, p.barcode, p.internal_code].some((v) => v && String(v).toLowerCase() === q))).slice(0, 15);
   }, [products, search]);
   const add = (p: any) => {
     setLines((ls) => [...ls, { product_id: p.id, name: p.name, quantity: 1, price: Number(p.unit_price) || 0, notes: "" }]);
@@ -172,7 +175,7 @@ export default function Delivery() {
           <div className="flex gap-2">
             <Button size="sm" className="flex-1" disabled={busy} onClick={() => advance(d)}>{nextLabel(d)}</Button>
             <Button size="sm" variant="ghost" className="text-destructive" title="Cancelar pedido" disabled={busy}
-              onClick={() => { const reason = window.prompt("Motivo do cancelamento?"); if (reason !== null) run({ action: "delivery_status", id: d.id, status: "cancelled", reason }); }}>
+              onClick={async () => { const reason = await perguntar("Motivo do cancelamento do pedido", { minimo: 0, placeholder: "Opcional", confirmar: "Cancelar pedido" }); if (reason !== null) run({ action: "delivery_status", id: d.id, status: "cancelled", reason }); }}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -184,6 +187,7 @@ export default function Delivery() {
 
   return (
     <AppLayout>
+      {janela}
       <div className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-bold"><Bike className="h-5 w-5 text-primary" /> Delivery e retirada</h1>

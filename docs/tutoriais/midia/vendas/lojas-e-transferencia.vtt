@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.302
+Na aba Lojas você cadastra as lojas da empresa. Cada uma tem estoque e caixa próprios.
+
+2
+00:00:07.302 --> 00:00:16.302
+Nova Loja: dê o nome e confirme.
+
+3
+00:00:16.302 --> 00:00:20.215
+Editar muda o nome; a lixeira exclui a loja.
+
+4
+00:00:20.215 --> 00:00:25.789
+Estoque por Loja mostra o saldo de cada produto em cada loja.
+
+5
+00:00:25.789 --> 00:00:31.452
+Transferir entre Lojas move mercadoria de uma loja para outra.
+
+6
+00:00:31.452 --> 00:00:49.847
+Escolha o produto, a loja de origem, a de destino e a quantidade, e clique em Transferir.
+
+7
+00:00:49.847 --> 00:00:54.776
+O saldo das duas lojas muda na hora.

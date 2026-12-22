@@ -119,7 +119,7 @@ class CounterService
 
     public function discountRequest(Viewer $viewer, string $tenantId, array $in): array
     {
-        [$gross, $given] = $this->pdv->discountRequest($viewer, $tenantId, (array) ($in['items'] ?? []), (float) ($in['discount'] ?? 0));
+        [$gross, $given] = $this->pdv->discountRequest($viewer, $tenantId, (array) ($in['items'] ?? []), (float) ($in['discount'] ?? 0), $in['contact_id'] ?? null);
         $name = (string) DB::table('profiles')->where('id', $viewer->id)->value('full_name') ?: 'Operador';
         // Um pedido aberto por operador: o novo substitui o anterior
         DB::table('pdv_discount_approvals')->where('tenant_id', $tenantId)->where('requested_by', $viewer->id)->where('status', 'pending')

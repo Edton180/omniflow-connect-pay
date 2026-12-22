@@ -259,6 +259,21 @@ async function pdv(browser) {
         await dialog().locator('input[maxlength="25"]').fill('Bella Moda');
         await dialog().locator('input[maxlength="15"]').fill('Sao Paulo');
     });
+    await step('pdv-tabelas-de-preco', async () => {
+        await page.getByRole('button', { name: 'Abrir tabelas de preço' }).click();
+        await page.waitForTimeout(800);
+        await dialog().getByRole('button', { name: 'Nova tabela' }).click();
+        await dialog().locator('#pt-name').fill('Revenda');
+        await dialog().locator('#pt-adj').fill('-10');
+        await dialog().getByPlaceholder(/Buscar produto/).fill('Vestido');
+        await page.waitForTimeout(1200);
+        await dialog().getByRole('button', { name: /^\+ Vestido/ }).first().click();
+        await dialog().getByPlaceholder(/Buscar cliente/).fill('Ana');
+        await page.waitForTimeout(1200);
+        await dialog().getByRole('button', { name: /^\+ Ana/ }).first().click();
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
     await step('pdv-pix-qr-fixo', () => page.getByRole('button', { name: /QR Code fixo/ }).click());
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);

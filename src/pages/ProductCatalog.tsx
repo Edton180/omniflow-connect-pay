@@ -1,3 +1,5 @@
+import { semAcento } from "@/lib/utils";
+import { usePrompt } from "@/components/common/usePrompt";
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import { VariationsDialog } from "@/components/products/VariationsDialog";
 import { ReservationsPanel } from "@/components/products/ReservationsPanel";
 import { SupplierReturnsPanel } from "@/components/products/SupplierReturnsPanel";
 export default function ProductCatalog() {
+  const [perguntar, janela] = usePrompt();
   const { toast } = useToast();
   const { t } = useLanguage();
   const { tenantId } = useTenantAccess();
@@ -47,7 +50,7 @@ export default function ProductCatalog() {
   const [formData, setFormData] = useState({
     name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true,
     barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, kitchen: false, show_in_menu: false,
-    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "",
+    stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "", commission_percent: "",
   });
 
   const { data: products = [], isLoading } = useQuery({
@@ -147,6 +150,7 @@ export default function ProductCatalog() {
         promo_price: num(formData.promo_price), promo_start: formData.promo_start || null, promo_end: formData.promo_end || null,
         wholesale_price: num(formData.wholesale_price), wholesale_min_qty: num(formData.wholesale_min_qty),
         take_qty: num(formData.take_qty), pay_qty: num(formData.pay_qty),
+        commission_percent: formData.commission_percent.trim() === "" ? null : Math.min(100, Math.max(0, Number(formData.commission_percent) || 0)),
       };
       // O saldo só muda por movimentação (entrada, venda, inventário...), para ficar no histórico
       const initialStock = data.stock_quantity;
@@ -184,7 +188,7 @@ export default function ProductCatalog() {
 
   const resetForm = () => {
     setDialogOpen(false); setEditingProduct(null);
-    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, kitchen: false, show_in_menu: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "" });
+    setFormData({ name: "", description: "", sku: "", category: "", unit_price: "0", cost_price: "0", stock_quantity: "0", image_url: "", is_active: true, barcode: "", gtin: "", internal_code: "", product_type: "product", is_favorite: false, kitchen: false, show_in_menu: false, stock_min: "0", stock_location: "", batch: "", ncm: "", cfop: "", cst: "", cest: "", origin: "0", margin: "0", cclass_trib: "", nbs: "", promo_price: "", promo_start: "", promo_end: "", wholesale_price: "", wholesale_min_qty: "", take_qty: "", pay_qty: "", commission_percent: "" });
   };
 
   const openEdit = (p: any) => {
@@ -203,14 +207,16 @@ export default function ProductCatalog() {
       promo_price: p.promo_price?.toString() ?? "", promo_start: p.promo_start?.slice(0, 10) ?? "", promo_end: p.promo_end?.slice(0, 10) ?? "",
       wholesale_price: p.wholesale_price?.toString() ?? "", wholesale_min_qty: p.wholesale_min_qty != null ? String(Number(p.wholesale_min_qty)) : "",
       take_qty: p.take_qty?.toString() ?? "", pay_qty: p.pay_qty?.toString() ?? "",
+      commission_percent: p.commission_percent != null ? String(Number(p.commission_percent)) : "",
     });
     setDialogOpen(true);
   };
 
-  const filtered = products.filter((p: any) => !search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase()));
+  const filtered = products.filter((p: any) => !search || semAcento(p.name).includes(semAcento(search)) || p.sku?.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <AppLayout>
+      {janela}
       <div className="p-4 md:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -340,7 +346,7 @@ export default function ProductCatalog() {
 
           <TabsContent value="stores" className="mt-4 space-y-4">
             <div className="flex justify-end">
-              <Button onClick={() => { const name = prompt("Nome da loja:"); if (name) storeAction({ action: "save_store", name }, "Loja criada!"); }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
+              <Button onClick={async () => { const name = await perguntar("Nome da loja", { placeholder: "Ex.: Loja Centro", confirmar: "Criar loja" }); if (name) storeAction({ action: "save_store", name }, "Loja criada!"); }}><Plus className="h-4 w-4 mr-2" /> Nova Loja</Button>
             </div>
             {stores.length === 0 ? (
               <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhuma loja cadastrada. Crie uma para gerenciar estoque por local.</CardContent></Card>
@@ -353,8 +359,8 @@ export default function ProductCatalog() {
                         <h3 className="font-semibold flex items-center gap-2"><Store className="h-4 w-4 text-primary" /> {s.name}</h3>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="outline" size="sm" onClick={() => {
-                          const newName = prompt("Novo nome:", s.name);
+                        <Button variant="outline" size="sm" onClick={async () => {
+                          const newName = await perguntar("Novo nome da loja", { inicial: s.name, confirmar: "Salvar" });
                           if (newName) storeAction({ action: "save_store", id: s.id, name: newName }, "Loja atualizada!");
                         }}>Editar</Button>
                         <Button variant="destructive" size="sm" onClick={() => {
@@ -594,6 +600,11 @@ export default function ProductCatalog() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2"><Label>Leve (quantidade)</Label><Input type="number" step="1" min="0" value={formData.take_qty} onChange={(e) => setFormData({ ...formData, take_qty: e.target.value })} placeholder="Ex.: 3" /></div>
                     <div className="space-y-2"><Label>Pague (quantidade)</Label><Input type="number" step="1" min="0" value={formData.pay_qty} onChange={(e) => setFormData({ ...formData, pay_qty: e.target.value })} placeholder="Ex.: 2" /></div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Comissão do vendedor neste produto (%)</Label>
+                    <Input type="number" step="0.01" min="0" max="100" value={formData.commission_percent} onChange={(e) => setFormData({ ...formData, commission_percent: e.target.value })} placeholder="Vazio = comissão do vendedor" />
+                    <p className="text-xs text-muted-foreground">Entra no Relatório de vendas no lugar da comissão do vendedor para este produto.</p>
                   </div>
                 </div>
               </TabsContent>

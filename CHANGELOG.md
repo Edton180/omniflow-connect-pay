@@ -16,6 +16,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   lista de inscritos com a etapa atual, o próximo envio e o botão **Tirar**.
 - Manual: Sequências e Mensagens agendadas (conversa, CRM, fluxo, painel) com capturas novas.
 
+## [12.90.0] - 2026-12-22
+
+### Adicionado
+- **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
+- **Banco de demonstração:** produtos de cafeteria que vão para a cozinha (mesas, cozinha e delivery) e parcelas de crediário (contas a receber).
+
+### Corrigido
+- **Janelas de texto no lugar do aviso do navegador:** cancelar nota, carta de correção, criar/renomear loja e motivo de cancelamento no delivery e no PDV agora abrem uma janela do sistema, com mínimo de letras quando a SEFAZ exige.
+- **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
+- **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
+- **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.89.0] - 2026-12-22
+
+### Adicionado
+- **Tabelas de preço (PDV):** em Configurações do caixa › Tabelas de preço, o administrador cria tabelas (ex.: Revenda, Atacado) com ajuste em % sobre o preço do produto, preço próprio por produto e os clientes da tabela (um cliente por tabela). Ao escolher o cliente na venda, os produtos entram pelo preço da tabela e aparece a etiqueta "Tabela: nome"; se a promoção do produto for mais barata, vale a promoção. O servidor aceita o preço da tabela sem a permissão de alterar preço. Doc: `docs/pdv/tabelas-de-preco.md`.
+- **Comissão por produto:** campo "Comissão do vendedor neste produto (%)" no cadastro do produto (aba Financeiro). No Relatório de vendas, a comissão soma a % do produto nos produtos que têm comissão própria e a % do vendedor no resto, considerando desconto e devoluções.
+
 ## [12.88.0] - 2026-12-22
 
 ### Adicionado

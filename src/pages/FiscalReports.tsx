@@ -13,6 +13,7 @@ import { TenantSelector } from "@/components/common/TenantSelector";
 import { useLanguage } from "@/hooks/useLanguage";
 import { FileText, Download, Loader2, DollarSign, TrendingUp, Receipt, Users } from "lucide-react";
 import { format, startOfMonth, endOfMonth, subDays } from "date-fns";
+import { PAYMENT_LABELS } from "@/components/serviceOrders/cashReport";
 import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 
 const COLORS = ["hsl(var(--primary))", "hsl(217,91%,60%)", "hsl(25,95%,53%)", "hsl(142,76%,36%)", "hsl(0,84%,60%)", "hsl(45,93%,47%)", "hsl(280,70%,55%)", "hsl(190,80%,45%)"];
@@ -41,6 +42,7 @@ export default function FiscalReports() {
     queryFn: async () => {
       if (!tenantId) return [];
       let query = db.from("service_orders").select("*, contacts(name), profiles:created_by(full_name)").eq("tenant_id", tenantId)
+        .neq("status", "cancelled") // venda cancelada não é faturamento
         .gte("created_at", `${startDate}T00:00:00`).lte("created_at", `${endDate}T23:59:59`)
         .order("created_at", { ascending: false });
       if (storeFilter && storeFilter !== "all") query = query.eq("store_id", storeFilter);
@@ -76,7 +78,7 @@ export default function FiscalReports() {
     acc[method] = (acc[method] || 0) + (Number(o.total_value) || 0);
     return acc;
   }, {});
-  const pieData = Object.entries(paymentData).map(([name, value]) => ({ name, value }));
+  const pieData = Object.entries(paymentData).map(([name, value]) => ({ name: PAYMENT_LABELS[name] || name, value }));
 
   // Daily sales
   const dailyData = filteredOrders.reduce((acc: Record<string, number>, o: any) => {
@@ -207,10 +209,11 @@ export default function FiscalReports() {
               <CardContent className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <RechartsPie>
-                    <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                    <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} label={({ percent }) => `${(percent * 100).toFixed(0)}%`}>
                       {pieData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                     </Pie>
                     <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                    <Legend />
                   </RechartsPie>
                 </ResponsiveContainer>
               </CardContent>
@@ -229,7 +232,7 @@ export default function FiscalReports() {
                     <BarChart data={sellerChartData} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis type="number" fontSize={10} />
-                      <YAxis type="category" dataKey="name" fontSize={10} width={100} />
+                      <YAxis type="category" dataKey="name" fontSize={10} width={100} interval={0} />
                       <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
                       <Bar dataKey="total" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                     </BarChart>
@@ -288,7 +291,7 @@ export default function FiscalReports() {
                         <td className="p-2 text-xs">{(o as any).profiles?.full_name || "—"}</td>
                         <td className="p-2 text-right font-medium text-xs">R$ {Number(o.total_value).toFixed(2)}</td>
                         <td className="p-2 text-right text-xs">{Number(o.discount_value || 0) > 0 ? `R$ ${Number(o.discount_value).toFixed(2)}` : "—"}</td>
-                        <td className="p-2"><Badge variant="outline" className="text-xs">{o.payment_method || "—"}</Badge></td>
+                        <td className="p-2"><Badge variant="outline" className="text-xs">{PAYMENT_LABELS[o.payment_method] || o.payment_method || "—"}</Badge></td>
                         <td className="p-2">
                           <Badge variant={o.payment_status === "paid" ? "default" : "secondary"} className={`text-xs ${o.payment_status === "paid" ? "bg-green-600 dark:bg-green-700" : ""}`}>
                             {o.payment_status === "paid" ? "Pago" : o.payment_status === "partially_paid" ? "Parcial" : "Pendente"}

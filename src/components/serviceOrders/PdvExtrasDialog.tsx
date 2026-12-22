@@ -15,8 +15,9 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Gift, Keyboard, Loader2, QrCode, Scale } from "lucide-react";
+import { Gift, Keyboard, Loader2, QrCode, Scale, Tags } from "lucide-react";
 import { PixQrDialog, pixReady } from "./PixQrDialog";
+import { PriceTablesDialog } from "./PriceTablesDialog";
 import { SHORTCUT_ACTIONS, shortcutKeys, type ShortcutMap } from "./PdvShortcutsDialog";
 
 export interface ScalePrefs { codeLength: number; mode: "price" | "weight" }
@@ -38,6 +39,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
   const [loading, setLoading] = useState(false);
   const [cashback, setCashback] = useState({ cashback_percent: 0, cashback_min_purchase: 0, cashback_notify: false, service_fee_percent: 0, pix_key: "", pix_name: "", pix_city: "", shortcuts: {} as ShortcutMap });
   const [fixedQr, setFixedQr] = useState(false);
+  const [tablesOpen, setTablesOpen] = useState(false);
   const keys = shortcutKeys(cashback.shortcuts);
   const [scale, setScale] = useState<ScalePrefs>(getScalePrefs);
 
@@ -142,6 +144,12 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
           {isAdmin && <Button variant="ghost" size="sm" onClick={() => setCashback({ ...cashback, shortcuts: {} })}>Voltar ao padrão</Button>}
         </div>
 
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold"><Tags className="h-4 w-4" /> Tabelas de preço</p>
+          <p className="text-xs text-muted-foreground">Preço diferente para revenda, atacado ou funcionários. O cliente da tabela paga o preço dela no caixa.</p>
+          <Button variant="outline" size="sm" onClick={() => setTablesOpen(true)}>Abrir tabelas de preço</Button>
+        </div>
+
         <div className="space-y-3 rounded-lg border p-3">
           <p className="flex items-center gap-2 text-sm font-semibold"><Scale className="h-4 w-4" /> Etiqueta da balança (neste computador)</p>
           <p className="text-xs text-muted-foreground">
@@ -171,6 +179,7 @@ export function PdvExtrasDialog({ open, onOpenChange, tenantId, isAdmin }: Props
         </div>
       </DialogContent>
       <PixQrDialog open={fixedQr} onOpenChange={setFixedQr} settings={cashback} />
+      <PriceTablesDialog open={tablesOpen} onOpenChange={setTablesOpen} tenantId={tenantId} isAdmin={isAdmin} />
     </Dialog>
   );
 }
