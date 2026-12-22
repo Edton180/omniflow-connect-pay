@@ -505,11 +505,11 @@ Fiscal o regime tributário e o código IBGE do município, e cada produto receb
 
 ![Financeiro](../screenshots/barra-lateral/financeiro.png)
 
-**Para que serve:** contas a pagar (com parcelas), contas a receber dos clientes, contas fixas do mês, categorias de receita e despesa e o aviso de vencimento no WhatsApp do dono. Passo a passo em [Financeiro](../pdv/financeiro.md).
+**Para que serve:** contas a pagar (com parcelas), contas a receber dos clientes, caixa e bancos (saldos, extrato e transferências), contas fixas do mês, categorias de receita e despesa e o aviso de vencimento no WhatsApp do dono. Passo a passo em [Financeiro](../pdv/financeiro.md).
 
-| Contas fixas | Aviso no WhatsApp |
-|---|---|
-| ![Contas fixas](../screenshots/abas/financeiro--contas-fixas.png) | ![Aviso no WhatsApp](../screenshots/abas/financeiro--aviso-no-whatsapp.png) |
+| Caixa e bancos | Contas fixas | Aviso no WhatsApp |
+|---|---|---|
+| ![Caixa e bancos](../screenshots/abas/financeiro--caixa-e-bancos.png) | ![Contas fixas](../screenshots/abas/financeiro--contas-fixas.png) | ![Aviso no WhatsApp](../screenshots/abas/financeiro--aviso-no-whatsapp.png) |
 
 As **ordens de serviço** (botão **Nova OS** no PDV) seguem o mesmo caixa:
 

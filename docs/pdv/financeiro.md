@@ -4,6 +4,7 @@ O menu **Financeiro** (só para o administrador da empresa) junta o que entra e 
 
 - **A pagar:** boletos, notas de fornecedor, impostos e outras despesas.
 - **A receber:** as parcelas do crediário e do carnê, como antes. Veja o tutorial "Contas a receber".
+- **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
 - **Aviso no WhatsApp:** o aviso diário das contas que vencem.
@@ -26,10 +27,32 @@ No topo aparecem quatro totais: o total vencido (com a quantidade de contas), o 
 
 Em cada conta:
 
-- **Pagar:** informe o valor pago (com juros ou desconto, se houver), a data e a forma de pagamento.
+- **Pagar:** informe o valor pago (com juros ou desconto, se houver), a data, a forma de pagamento e **de qual conta saiu** o dinheiro. A conta padrão já vem escolhida. Com uma conta escolhida, a saída aparece no extrato dela. Escolha "Não lançar no extrato" se não quiser.
 - **Editar:** só para conta em aberto.
 - **Cancelar:** a conta sai da lista de abertas, mas fica no histórico.
-- **Desfazer pagamento / Reabrir:** a conta paga ou cancelada volta a ficar em aberto.
+- **Desfazer pagamento / Reabrir:** a conta paga ou cancelada volta a ficar em aberto. Se o pagamento tinha saído de uma conta, o lançamento sai do extrato.
+
+## Caixa e bancos
+
+Cadastre em **Nova conta** cada lugar onde a empresa guarda dinheiro: a gaveta do caixa, as contas do banco ou outra carteira. Informe o nome, o tipo e o **saldo inicial** (quanto tinha no dia em que você começou a usar). A primeira conta criada vira a **padrão**, que é a sugerida ao pagar uma conta. Você pode trocar a padrão ao editar outra conta.
+
+Cada conta mostra o **saldo**: o saldo inicial, mais as entradas, menos as saídas. Clique na conta para ver o **extrato** do período, com o saldo antes do período, o saldo depois de cada lançamento e o saldo no fim.
+
+- **Lançamento:** entrada ou saída fora das vendas e das contas a pagar, como um aporte do sócio ou a tarifa do banco. Escolha a conta, o valor, a data e a categoria.
+- **Transferir:** passa dinheiro de uma conta para outra, como o depósito do dinheiro da gaveta no banco. Sai de uma conta e entra na outra no mesmo dia.
+- **Apagar:** só lançamentos manuais e transferências. Apagar uma transferência apaga as duas pontas. O pagamento de uma conta se desfaz em A pagar, e o fechamento do caixa se desfaz reabrindo o caixa no PDV.
+- Uma conta que já tem lançamentos não é apagada: ela é **desativada**, e o extrato continua guardado.
+
+### Fechamento do caixa do PDV
+
+No quadro **Fechamento do caixa do PDV**, escolha para onde vão as vendas quando o operador fecha o caixa:
+
+- **Dinheiro vai para:** normalmente a gaveta. Entra o dinheiro das vendas menos as devoluções pagas em dinheiro.
+- **Pix, cartões e transferências vão para:** normalmente o banco. Entram Pix, cartão de crédito (à vista e parcelado) e de débito e transferência. Boleto, crediário e carnê não entram aqui: viram contas a receber e só contam quando o cliente paga. Devoluções em dinheiro saem da conta da gaveta e estornos aprovados no cartão saem da conta do banco, cada um num lançamento próprio. A taxa da maquininha ainda não é descontada (vem na próxima etapa).
+
+Crediário, carnê e crédito da loja não entram, porque o dinheiro ainda não chegou. Se o caixa for reaberto, os lançamentos saem, e entram de novo, sem repetir, quando ele for fechado outra vez. Se as duas opções ficarem em "Não lançar", nada muda no fechamento.
+
+![Caixa e bancos](../screenshots/abas/financeiro--caixa-e-bancos.png)
 
 ## Contas fixas
 
