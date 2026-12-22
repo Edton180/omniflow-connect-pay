@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.70.0] - 2026-12-22
+## [12.71.0] - 2026-12-22
 
 ### Adicionado
 - **Tempo de segurança no envio:** em Configurações da empresa dá para escolher de 5 a 60 segundos de espera antes de a mensagem do atendente sair. Enquanto o contador corre, a própria mensagem mostra "Envia em Xs" e o botão "Cancelar envio"; a mensagem cancelada fica marcada como "Envio cancelado" e nunca chega ao cliente.
