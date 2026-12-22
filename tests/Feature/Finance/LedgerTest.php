@@ -101,7 +101,7 @@ class LedgerTest extends TestCase
         $reg = $pdv->openRegister($this->owner, $this->tenant, $store, 100);
         DB::table('service_orders')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'title' => 'Venda', 'order_number' => 1, 'status' => 'completed',
             'cash_register_id' => $reg['id'], 'total_value' => 300, 'payment_details' => json_encode([
-                ['method' => 'cash', 'amount' => 80], ['method' => 'pix_manual', 'amount' => 100], ['method' => 'credit_card', 'amount' => 70], ['method' => 'carne', 'amount' => 50]])]);
+                ['method' => 'cash', 'amount' => 80], ['method' => 'pix_manual', 'amount' => 100], ['method' => 'credit_card', 'amount' => 40], ['method' => 'credit_installments', 'amount' => 30], ['method' => 'carne', 'amount' => 50]])]);
 
         $pdv->closeRegister($this->owner, $reg['id'], 180, null);
         $this->assertSame(80.0, $this->balance($drawer['id']));

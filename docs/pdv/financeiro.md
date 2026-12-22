@@ -48,7 +48,7 @@ Cada conta mostra o **saldo**: o saldo inicial, mais as entradas, menos as saíd
 No quadro **Fechamento do caixa do PDV**, escolha para onde vão as vendas quando o operador fecha o caixa:
 
 - **Dinheiro vai para:** normalmente a gaveta. Entra o dinheiro das vendas menos as devoluções pagas em dinheiro.
-- **Pix, cartões e transferências vão para:** normalmente o banco. Entram Pix, cartão de crédito e de débito, transferência e boleto. A taxa da maquininha ainda não é descontada (vem na próxima etapa).
+- **Pix, cartões e transferências vão para:** normalmente o banco. Entram Pix, cartão de crédito (à vista e parcelado) e de débito, transferência e boleto. A taxa da maquininha ainda não é descontada (vem na próxima etapa).
 
 Crediário, carnê e crédito da loja não entram, porque o dinheiro ainda não chegou. Se o caixa for reaberto, os lançamentos saem, e entram de novo, sem repetir, quando ele for fechado outra vez. Se as duas opções ficarem em "Não lançar", nada muda no fechamento.
 

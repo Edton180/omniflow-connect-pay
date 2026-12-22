@@ -19,7 +19,7 @@ use InvalidArgumentException;
 class LedgerService
 {
     /** Formas do PDV que caem na conta do banco no fechamento; dinheiro vai para a conta da gaveta. Crediário, carnê e crédito da loja não são dinheiro recebido. */
-    public const PDV_BANK_METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'debit_card', 'transfer', 'boleto'];
+    public const PDV_BANK_METHODS = ['pix_gateway', 'pix_manual', 'credit_card', 'credit_installments', 'debit_card', 'transfer', 'boleto'];
 
     public function accounts(string $tenantId): array
     {
