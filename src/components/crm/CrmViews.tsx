@@ -124,7 +124,8 @@ const STATUS: Record<string, string> = { open: "Em aberto", won: "Ganho", lost: 
 
 /** Lista com edição direto na célula: etapa, valor, prazo e campos personalizados. */
 export function LeadsTable({ leads, columns, fields, isSales, onUpdate, onOpen }: {
-  leads: Lead[]; columns: Column[]; fields: CrmField[]; isSales: boolean; onUpdate: (lead: Lead, patch: Record<string, unknown>) => void; onOpen: (lead: Lead) => void;
+  leads: Lead[]; columns: Column[]; fields: CrmField[]; isSales: boolean; /** `custom` no patch traz só os campos alterados; quem grava junta com o que está salvo. */
+  onUpdate: (lead: Lead, patch: Record<string, unknown>) => void; onOpen: (lead: Lead) => void;
 }) {
   return (
     <div className="rounded-lg border overflow-x-auto bg-card">
@@ -155,18 +156,18 @@ export function LeadsTable({ leads, columns, fields, isSales, onUpdate, onOpen }
               </TableCell>
               {isSales && (
                 <TableCell>
-                  <Input className="h-8 w-28" type="number" step="0.01" aria-label={`Valor de ${l.name}`} defaultValue={l.value ?? ""}
+                  <Input key={`v-${l.value}`} className="h-8 w-28" type="number" step="0.01" aria-label={`Valor de ${l.name}`} defaultValue={l.value ?? ""}
                     onBlur={(e) => Number(e.target.value || 0) !== Number(l.value || 0) && onUpdate(l, { value: e.target.value === "" ? null : Number(e.target.value) })} />
                 </TableCell>
               )}
               <TableCell>
-                <Input className={`h-8 w-40 ${isOverdue(l) ? "border-destructive text-destructive" : ""}`} type="date" aria-label={`Prazo de ${l.name}`} defaultValue={dueOf(l) ?? ""}
+                <Input key={`d-${dueOf(l)}`} className={`h-8 w-40 ${isOverdue(l) ? "border-destructive text-destructive" : ""}`} type="date" aria-label={`Prazo de ${l.name}`} defaultValue={dueOf(l) ?? ""}
                   onBlur={(e) => e.target.value !== (dueOf(l) ?? "") && onUpdate(l, { due_date: e.target.value || null })} />
               </TableCell>
               {isSales && <TableCell><Badge className="whitespace-nowrap" variant={l.status === "won" ? "default" : l.status === "lost" ? "destructive" : "secondary"}>{STATUS[l.status || "open"]}</Badge></TableCell>}
               {fields.map((f) => (
                 <TableCell key={f.id}>
-                  <FieldInput compact field={f} value={l.custom?.[f.id]} onChange={(v) => onUpdate(l, { custom: { ...(l.custom || {}), [f.id]: v } })} />
+                  <FieldInput key={`f-${JSON.stringify(l.custom?.[f.id] ?? null)}`} compact field={f} value={l.custom?.[f.id]} onChange={(v) => onUpdate(l, { custom: { [f.id]: v } })} />
                 </TableCell>
               ))}
             </TableRow>

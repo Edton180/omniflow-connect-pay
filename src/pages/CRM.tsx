@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getReadableForeground } from "@/lib/color-utils";
 import { Button } from "@/components/ui/button";
@@ -191,10 +191,18 @@ export default function CRM() {
   }, [boardLeads, statusFilter, overdueOnly, searchQuery, filterColumn]);
   const overdueCount = boardLeads.filter(isOverdue).length;
 
-  const updateLead = async (lead: any, patch: Record<string, unknown>) => {
-    const { error } = await db.from("crm_leads").update(patch).eq("id", lead.id);
-    if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
-    queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
+  // Edições da lista em fila: cada uma lê os campos personalizados já salvos e junta só o que mudou
+  const updateQueue = useRef(Promise.resolve());
+  const updateLead = (lead: any, patch: Record<string, unknown>) => {
+    updateQueue.current = updateQueue.current.then(async () => {
+      if (patch.custom) {
+        const { data } = await db.from("crm_leads").select("custom").eq("id", lead.id).single();
+        patch = { ...patch, custom: { ...(data?.custom || {}), ...(patch.custom as object) } };
+      }
+      const { error } = await db.from("crm_leads").update(patch).eq("id", lead.id);
+      if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
+      await queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
+    });
   };
 
   // Pipeline metrics with conversion rates
