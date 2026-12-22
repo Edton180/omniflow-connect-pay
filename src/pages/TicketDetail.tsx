@@ -278,11 +278,13 @@ export default function TicketDetail() {
 
       if (insertError) throw insertError;
 
-      // Update ticket's last_message
-      await db
-        .from("tickets")
-        .update({ last_message: finalMessage || "[Mídia enviada]" })
-        .eq("id", id);
+      // Update ticket's last_message (nota interna não aparece na prévia da conversa)
+      if (!isPrivateNote) {
+        await db
+          .from("tickets")
+          .update({ last_message: finalMessage || "[Mídia enviada]" })
+          .eq("id", id);
+      }
 
       // O servidor envia pelo canal do ticket assim que a mensagem é gravada com
       // status "sending"; o status (enviada, entregue, lida, falhou) chega em tempo real.

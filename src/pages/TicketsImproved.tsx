@@ -567,7 +567,7 @@ export default function TicketsImproved() {
         status: "closed", closed_at: now, close_reason: "Atendimento oculto",
         bot_state: { ...(typeof selectedTicket.bot_state === "object" && selectedTicket.bot_state ? selectedTicket.bot_state : {}), hidden_at: now },
       } : {};
-      await db
+      const { error: closeError } = await db
         .from("tickets")
         .update({ 
           last_message: finalMessage || '[Mídia enviada]',
@@ -575,7 +575,10 @@ export default function TicketsImproved() {
           ...hidden,
         })
         .eq("id", selectedTicket.id);
-      if (hide) {
+      if (hide && closeError) {
+        // A mensagem já saiu; só o encerramento foi recusado (ex.: o canal exige etiqueta)
+        toast({ title: "Mensagem enviada, mas o atendimento não foi encerrado", description: closeError.message, variant: "destructive" });
+      } else if (hide) {
         setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, ...hidden } : t));
         setSelectedTicket((prev: any) => prev?.id === selectedTicket.id ? { ...prev, ...hidden } : prev);
         toast({ title: "Enviada e encerrada", description: "A conversa só volta para a fila se o cliente responder." });
