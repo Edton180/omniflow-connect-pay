@@ -2,6 +2,19 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.102.0] - 2026-12-22
+
+### Adicionado
+- **Carteira de clientes** (Configurações › Atendimento): **única** (um dono por contato, para pré-venda)
+  ou **múltipla** (um dono por fila, para pós-venda), com prazo de 1 a 12 meses. O atendimento novo do
+  contato vai primeiro para o dono da carteira naquela fila.
+- **Carteirização automática**: quem assume o atendimento ou quem ganha o negócio no CRM vira dono do
+  contato (só quando a carteira está vazia ou vencida). Carteiras vencidas são liberadas sozinhas.
+- **Atendente só vê os contatos da carteira dele** (opcional, conferido no servidor). Administrador e
+  supervisor veem todos.
+- **Contatos duplicados** (Contatos › Duplicados): acha contatos com o mesmo telefone (com ou sem o nono
+  dígito) ou e-mail e junta num só, levando conversas, negócios, tarefas, agendamentos e etiquetas.
+
 ## [12.100.0] - 2026-12-22
 
 ### Adicionado
