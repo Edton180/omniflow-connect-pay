@@ -589,7 +589,8 @@ class PdvTest extends TestCase
     public function test_a_tela_lista_os_provedores_e_quem_tem_contingencia_offline(): void
     {
         $p = collect(app(FiscalService::class)->providers())->keyBy('provider');
-        $this->assertSame(['focus_nfe', 'webmania'], $p->keys()->all());
+        $this->assertSame(['focus_nfe', 'webmania', 'sefaz_direto'], $p->keys()->all());
+        $this->assertTrue($p['sefaz_direto']['offline_contingency']);
         $this->assertFalse($p['focus_nfe']['offline_contingency']);
         $this->assertTrue($p['webmania']['offline_contingency']);
         $this->assertSame(['nfce', 'nfe', 'nfse'], $p['webmania']['models']);

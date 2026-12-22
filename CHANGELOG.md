@@ -2,10 +2,10 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.79.0] - 2026-12-22
+## [12.81.0] - 2026-12-22
 
 ### Adicionado
-- **Tutoriais de vendas (20):** CRM e funil, PDV (nova venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório/cashback/permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
+- **Tutoriais de vendas (22):** CRM e funil, PDV (nova venda, pré-venda e aprovação de desconto, recebimento da pré-venda, atalhos/espera/favoritos, ordem de serviço, caixa, devolução e troca, maquininha e conciliação, relatório, configurações do caixa e permissões), nota fiscal da venda, produtos e variações, ajuste/inventário/etiquetas, entrada de nota (XML), lojas e transferência, reposição e pedidos de compra, reservas e devolução de compra, mesas e comandas, cozinha, delivery, contas a receber e relatórios fiscais. Todos com texto, imagens e vídeo legendado gravado no sistema.
 - **Banco de demonstração:** produtos de cafeteria que vão para a cozinha (mesas, cozinha e delivery) e parcelas de crediário (contas a receber).
 
 ### Corrigido
@@ -13,6 +13,22 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Busca de produtos sem acento:** "cafe" encontra "Café" no PDV, mesas, delivery, catálogo, inventário e etiquetas.
 - **Venda nova:** o título provisório "Venda #123456" passa a ser o número oficial da venda ao salvar.
 - **Relatórios fiscais:** vendas canceladas deixam de entrar no total vendido e no imposto estimado; formas de pagamento aparecem em português (antes "pix_manual", "credit_installments") e o gráfico de vendedores mostra o nome de todos.
+
+## [12.80.0] - 2026-12-22
+
+### Adicionado
+- **Nota fiscal direto na SEFAZ, sem provedor:** novo provedor "SEFAZ direto" em Configurações › Fiscal. O sistema monta o XML da NFC-e e da NF-e (leiaute 4.00 com a reforma tributária), valida no schema oficial, assina com o certificado A1 da própria empresa e envia aos web services oficiais e gratuitos da SEFAZ do estado. DANFE e DANFCE gerados pelo sistema, com a logo da nota. Consulta, cancelamento, carta de correção (NF-e) e inutilização também direto na SEFAZ.
+- **Certificado digital A1:** quadro em Configurações › Fiscal para enviar o .pfx e a senha (guardados criptografados, nunca voltam para a tela), com titular, validade, aviso de vencimento e "Testar conexão com a SEFAZ". Certificados com criptografia antiga são convertidos sozinhos.
+- **Contingência offline da NFC-e:** se a SEFAZ não responder na venda, a NFC-e sai em contingência com DANFCE e QR Code, e o reenvio automático a transmite quando a SEFAZ voltar.
+- **Numeração própria:** um número por venda e modelo, reaproveitado no reenvio (sem pular nem repetir); resposta perdida e duplicidade viram consulta pela chave. Série e próximo número da NF-e e alíquota de ICMS (regime normal) na tela.
+- **NF-e para outro estado:** CFOP 5xxx vira 6xxx e o código IBGE da cidade do cliente vem do CEP.
+- **CEP da empresa** no cadastro fiscal.
+- Doc: seção "SEFAZ direto" em `docs/pdv/nota-fiscal.md`.
+
+## [12.78.1] - 2026-12-22
+
+### Documentação
+- **Proposta comercial:** o slide do PDV cita o Pix com QR Code no caixa, a câmera do celular como leitor, a pré-venda e a aprovação de desconto pelo gerente; PDF refeito.
 
 ## [12.78.0] - 2026-12-22
 

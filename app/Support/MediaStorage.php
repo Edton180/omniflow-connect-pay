@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  */
 class MediaStorage
 {
-    public const BUCKETS = ['avatars', 'tenant-logos', 'ticket-media', 'payment-proofs', 'menu-media', 'branding'];
+    public const BUCKETS = ['avatars', 'tenant-logos', 'ticket-media', 'payment-proofs', 'menu-media', 'branding', 'notas-fiscais'];
 
     private const EXTENSIONS = [
         'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',

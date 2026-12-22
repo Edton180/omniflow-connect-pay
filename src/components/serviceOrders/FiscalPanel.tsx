@@ -87,7 +87,7 @@ export function FiscalPanel({ order, onChange, defaultDocument = "", large = fal
     const nomeDoc = MODELO[f.modelo || "nfce"] || "Nota";
     if (f.status === "autorizado") toast.success(`${nomeDoc} autorizada.`);
     else if (f.status === "cancelado") toast.success(`${nomeDoc} cancelada.`);
-    else if (f.status === "contingencia") toast.warning(f.mensagem || "Nota emitida em contingência offline: entregue o DANFE ao cliente. O provedor transmite à SEFAZ quando ela voltar.");
+    else if (f.status === "contingencia") toast.warning(f.mensagem || "Nota emitida em contingência offline: entregue o DANFE ao cliente. Ela é transmitida à SEFAZ sozinha quando a SEFAZ voltar.");
     else if (f.status === "processando_autorizacao") toast.info("Nota enviada. Use Consultar para ver o resultado da SEFAZ.");
     else if (f.status === "pendente_comunicacao") toast.warning("A venda está fechada. A nota ficou pendente e o sistema reenvia sozinho a cada 10 minutos.");
     else toast.error(f.mensagem || "A SEFAZ não autorizou a nota.");
