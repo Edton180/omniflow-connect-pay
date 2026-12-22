@@ -91,7 +91,7 @@ export default function SstCompanyDetail() {
             <TabsTrigger value="unidades">Unidades</TabsTrigger>
             <TabsTrigger value="riscos">Riscos</TabsTrigger>
             <TabsTrigger value="acoes">Plano de ação</TabsTrigger>
-            <TabsTrigger value="programas">Programas</TabsTrigger>
+            <TabsTrigger value="programas">Programas e laudos</TabsTrigger>
             <TabsTrigger value="maquinas">Máquinas</TabsTrigger>
             <TabsTrigger value="pcmso">PCMSO</TabsTrigger>
             <TabsTrigger value="aso">ASO</TabsTrigger>

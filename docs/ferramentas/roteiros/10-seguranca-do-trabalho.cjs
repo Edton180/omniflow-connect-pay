@@ -130,7 +130,7 @@ module.exports = [
         login: 'admin',
         inicio: '/sst/empresas',
         passos: [
-            { legenda: 'PGR, PGRTR, PAE, declaração de ausência de risco e levantamento preliminar ficam na aba Programas da empresa atendida. Vencidos e a vencer aparecem destacados.', foto: true,
+            { legenda: 'PGR, PGRTR, PAE, declaração de ausência de risco e levantamento preliminar ficam na aba Programas e laudos da empresa atendida. Vencidos e a vencer aparecem destacados.', foto: true,
                 acao: async (h) => { await h.clicar('main a:text-is("Metalúrgica Horizonte")', 1500); await h.clicar('main [role=tab]:has-text("Programas")', 1200); } },
             { legenda: 'Para criar um documento, clique em Novo documento e escolha o tipo. O texto já vem com as seções do modelo.',
                 acao: async (h) => { await h.clicar('main button:has-text("Novo documento")'); await h.mostrar(h.page.locator('[role=menuitem]').first()); await h.page.keyboard.press('Escape'); } },
@@ -144,6 +144,21 @@ module.exports = [
                 acao: async (h) => { h.page.once('dialog', (d) => d.accept()); await h.clicar(h.page.locator('main button:has-text("Emitir")').first(), 2000); } },
             { legenda: 'No PDF saem a capa com a sua logo, a identificação da empresa, as seções, a matriz, o inventário, o plano de ação, o histórico de revisões e a assinatura do responsável.',
                 acao: (h) => h.mostrar(h.page.locator('main button[aria-label="Imprimir ou salvar PDF"]').first()) },
+        ],
+    },
+    {
+        video: 'seguranca-do-trabalho/laudos',
+        login: 'admin',
+        inicio: '/sst/empresas',
+        passos: [
+            { legenda: 'Os laudos ficam na aba Programas e laudos, junto com o PGR. O emitido mostra o código de autenticidade, que também sai no PDF.', foto: true,
+                acao: async (h) => { await h.clicar('main a:text-is("Metalúrgica Horizonte")', 1500); await h.clicar('main [role=tab]:has-text("Programas e laudos")', 1200); } },
+            { legenda: 'Em Novo documento escolha o laudo: LTCAT, insalubridade e periculosidade, AEP, AET, PPR ou PCA. O texto já vem com as seções do modelo.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Novo documento")'); await h.clicar(h.page.locator('[role=menuitem]').filter({ hasText: 'LTCAT' }).first(), 1000); } },
+            { legenda: 'Escolha o responsável técnico e clique em Salvar rascunho. A Prévia mostra o laudo; o quadro de conclusão sai dos riscos da empresa.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar rascunho")'), 1500) },
+            { legenda: 'A conclusão vem de cada risco, na aba Riscos: atividade especial para o LTCAT, grau e anexo da NR-15 e anexo da NR-16 para o laudo de insalubridade e periculosidade.', foto: true,
+                acao: async (h) => { await h.clicar('main [role=tab]:text-is("Riscos")', 1200); await h.clicar(h.page.locator('main button[aria-label="Editar"]').first(), 1000); await h.mostrar(dialogo(h).getByText('Insalubridade (NR-15)')); } },
         ],
     },
     {

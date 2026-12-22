@@ -51,6 +51,19 @@ class SstProgramsTest extends TestCase
         $this->assertSame('Alto', $issued['snapshot']['risks'][0]['level']);
         $this->assertSame('Eng. Lins', $issued['snapshot']['responsible']['name']);
         $this->assertSame($id, $issued['issued_by']);
+        $this->assertMatchesRegularExpression('/^[2-9A-F]{10}$/', $issued['auth_code']);
+
+        // Laudo de insalubridade: grau validado e conclusão por risco no retrato emitido
+        $call('insert', 'sst_risks', ['tenant_id' => $t, 'company_id' => $company, 'hazard_type' => 'fisico', 'hazard' => 'Calor', 'insalubrity' => 'alto'])->assertStatus(422);
+        $call('insert', 'sst_risks', ['tenant_id' => $t, 'company_id' => $company, 'hazard_type' => 'fisico', 'hazard' => 'Calor', 'insalubrity' => 'medio', 'insalubrity_annex' => '3 - Calor', 'danger_annex' => '4 - Energia elétrica'])->assertOk();
+        $ltip = $call('insert', 'sst_programs', ['tenant_id' => $t, 'company_id' => $company, 'kind' => 'ltip', 'title' => 'Laudo', 'responsible_id' => $pro, 'auth_code' => 'XXXX'])->assertOk()->json('data.0');
+        $this->assertNull($ltip['auth_code']);
+        $l = $call('update', 'sst_programs', ['status' => 'issued'], $ltip['id'])->assertOk()->json('data.0');
+        $this->assertNull($l['valid_until']);
+        $this->assertNotSame($issued['auth_code'], $l['auth_code']);
+        $calor = collect($l['snapshot']['risks'])->firstWhere('hazard', 'Calor');
+        $this->assertSame(['medio', '3 - Calor', '4 - Energia elétrica'], [$calor['insalubrity'], $calor['insalubrity_annex'], $calor['danger_annex']]);
+        $call('delete', 'sst_risks', [], DB::table('sst_risks')->where('hazard', 'Calor')->value('id'));
 
         // Mudar o inventário depois não muda o documento emitido; o emitido não aceita edição nem exclusão
         $call('insert', 'sst_risks', ['tenant_id' => $t, 'company_id' => $company, 'hazard_type' => 'quimico', 'hazard' => 'Fumos'])->assertOk();
