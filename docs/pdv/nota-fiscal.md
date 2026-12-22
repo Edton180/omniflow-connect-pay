@@ -77,6 +77,12 @@ o XML de cada evento fica guardado.
 nota. Ele vem das variáveis `OMNIFLOW_FISCAL_RESP_CNPJ`, `_CONTATO`, `_EMAIL` e
 `_FONE` do servidor; vazias, o grupo não vai.
 
+| DANFCE (NFC-e) | DANFE (NF-e) |
+| --- | --- |
+| ![DANFCE gerado pelo sistema](../screenshots/empresa/danfce-sefaz-direto.png) | ![DANFE gerado pelo sistema](../screenshots/empresa/danfe-sefaz-direto.png) |
+
+![Certificado A1 em Configurações › Fiscal](../screenshots/empresa/sefaz-direto.png)
+
 **Testes.** A homologação da SEFAZ é feita por cada empresa com o certificado
 dela. Os testes automáticos do sistema usam uma SEFAZ simulada e um certificado
 gerado na hora (`tests/Feature/Pdv/SefazDirectTest.php`).
