@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag, Boxes, Layers, Bookmark, Undo2, MoreVertical, Factory, Percent } from "lucide-react";
+import { Plus, Search, Loader2, Package, Trash2, Upload, Download, Store, ArrowRightLeft, AlertTriangle, ClipboardCheck, ShoppingCart, Truck, Tag, Boxes, Layers, Bookmark, Undo2, MoreVertical, Factory, Percent, FileSpreadsheet } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { NFImportDialog } from "@/components/products/NFImportDialog";
@@ -30,6 +30,7 @@ import { KitDialog } from "@/components/products/KitDialog";
 import { VariationsDialog } from "@/components/products/VariationsDialog";
 import { ReservationsPanel } from "@/components/products/ReservationsPanel";
 import { SupplierReturnsPanel } from "@/components/products/SupplierReturnsPanel";
+import { SheetImportDialog, type ImportKind } from "@/components/products/SheetImportDialog";
 import { ProductionPanel } from "@/components/products/ProductionPanel";
 import { RepricePanel, loadPricing, suggestedPrice } from "@/components/products/RepricePanel";
 import { useAuth } from "@/hooks/useAuth";
@@ -87,6 +88,7 @@ export default function ProductCatalog() {
 
   const categories = [...new Set(products.map((p: any) => p.category).filter(Boolean))];
   const [activeTab, setActiveTab] = useState("products");
+  const [sheetKind, setSheetKind] = useState<ImportKind | null>(null);
   const { data: pricing } = useQuery({ queryKey: ["pdv_pricing", tenantId], enabled: !!tenantId && dialogOpen, queryFn: () => loadPricing(tenantId!), staleTime: 60_000 });
   const [transferDialog, setTransferDialog] = useState(false);
   const [transferData, setTransferData] = useState({ product_id: "", from_store_id: "", to_store_id: "", quantity: "1" });
@@ -223,6 +225,8 @@ export default function ProductCatalog() {
   return (
     <AppLayout>
       {janela}
+      {sheetKind && <SheetImportDialog kind={sheetKind} tenantId={tenantId} open onOpenChange={(o) => !o && setSheetKind(null)}
+        onDone={refreshStock} />}
       <div className="p-4 md:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -231,6 +235,15 @@ export default function ProductCatalog() {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Entrada de nota (XML)</Button>
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button variant="outline"><FileSpreadsheet className="h-4 w-4 mr-2" /> Planilha</Button></DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => setSheetKind("products")}>Importar produtos</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSheetKind("stock")}>Importar saldo de estoque</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <Button variant="outline" onClick={() => setInventoryOpen(true)}><ClipboardCheck className="h-4 w-4 mr-2" /> Inventário</Button>
             <Button variant="outline" onClick={() => { setLabelProduct(null); setLabelsOpen(true); }}><Tag className="h-4 w-4 mr-2" /> Etiquetas</Button>
             <Button variant="outline" onClick={() => {

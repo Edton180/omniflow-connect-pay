@@ -343,6 +343,8 @@ dados fiscais (NCM, CFOP, CST), e o controle de estoque:
   com um clique.
 - **Devolução de compra**: devolva mercadoria ao fornecedor pela nota de compra, com espelho para a NF-e de
   devolução.
+- **Planilha** (administrador): importe produtos ou o saldo de estoque de um .xlsx ou .csv, com prévia linha
+  a linha e planilha com os erros. Clientes entram por **Contatos › Planilha de clientes**.
 - **Produção**: ficha técnica (os insumos de uma unidade) e ordem de produção, que baixa os insumos e dá
   entrada no produto pronto com o custo calculado.
 - **Preços** (administrador): formação de preço da empresa (frete, impostos, taxa do cartão, comissão,

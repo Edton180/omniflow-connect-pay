@@ -76,6 +76,29 @@ O resultado mostra quantos produtos foram contados, quantos tinham diferença e 
 de custo**. Cada produto com diferença vira uma movimentação "Inventário", e o balanço fica guardado em
 **stock_counts**.
 
+## Importar por planilha
+
+Em **Produtos › Planilha** (só administrador), escolha **Importar produtos** ou **Importar saldo de
+estoque**. Clientes ficam em **Contatos › Planilha de clientes**. Aceita .xlsx e .csv (separado por `;` ou
+`,`), até 5.000 linhas por arquivo.
+
+1. Clique em **Baixar modelo** para ver os nomes das colunas (ou use a sua planilha: a tela reconhece
+   nomes comuns como Código, Preço, Custo, Quantidade, CPF, WhatsApp).
+2. Escolha a planilha. A prévia mostra, linha a linha, o que fica **Novo**, o que **Atualiza** (e quais
+   campos mudam), o que já está **Igual** e o que tem **Erro**.
+3. Se houver erros, clique em **Baixar planilha com os erros**, corrija e mande de novo.
+4. Clique em **Importar**. As linhas com erro ficam de fora; as outras são gravadas de uma vez.
+
+Como cada uma funciona:
+
+- **Produtos:** acha pelo código, código de barras, GTIN ou código interno; sem código, pelo nome.
+  Célula vazia não apaga nada. Produto novo entra com estoque zero.
+- **Saldo de estoque:** a quantidade da planilha vira o saldo do produto (ou da loja, com a coluna Loja).
+  A diferença fica no histórico como **Importação (planilha)**. Kit, serviço e produto com variações não
+  têm saldo próprio.
+- **Clientes:** acha pelo CPF/CNPJ, WhatsApp ou e-mail. Guarda CPF/CNPJ e endereço (que vão para a NF-e),
+  nascimento, limite de crédito e etiquetas (somadas às que já existem).
+
 ## Repor e validade
 
 **Produtos › Repor e validade** mostra:
@@ -156,6 +179,10 @@ traz o que o emissor fiscal pede para a **NF-e de devolução**: finalidade 4, C
 (outro estado) e a chave da nota de compra referenciada.
 
 ## Para quem integra (função `pdv`)
+
+- `import_sheet` (administrador): `kind` = `products`, `stock` ou `customers`; `rows` = lista de linhas
+  com os nomes dos campos (`_line` = número da linha na planilha). Sem `apply`, devolve a prévia; com
+  `apply: true`, grava. A resposta traz `created`, `updated`, `unchanged`, `errors` e `lines`.
 
 | Ação | O que faz |
 | --- | --- |
