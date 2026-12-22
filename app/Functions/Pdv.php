@@ -9,6 +9,7 @@ namespace App\Functions;
 use App\Data\Viewer;
 use App\Services\Fiscal\Sefaz\SefazCertificate;
 use App\Services\Pdv\BatchService;
+use App\Services\Pdv\ConsignmentService;
 use App\Services\Pdv\CounterService;
 use App\Services\Pdv\DeliveryService;
 use App\Services\Pdv\FiscalService;
@@ -44,6 +45,7 @@ use InvalidArgumentException;
  * presale_send, presales, presale_take, presale_cancel (pré-venda), discount_request, discount_approval,
  * discount_pending, discount_decide (aprovação de desconto pelo gerente),
  * quote_save, quotes, quote_get, quote_send, quote_status (orçamentos),
+ * consignment_save, consignments, consignment_get, consignment_close (consignado; o acerto é o save_sale com consignment_id),
  * price_tables, price_table_get, price_table_save, price_table_delete, price_table_for (tabelas de preço),
  * fiscal_certificate, fiscal_certificate_remove.
  */
@@ -52,7 +54,8 @@ class Pdv extends ServerFunction
     public function __construct(private readonly PdvService $pdv, private readonly FiscalService $fiscal, private readonly StockService $stock, private readonly PurchaseOrderService $purchases,
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
         private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu, private readonly DeliveryService $delivery,
-        private readonly CounterService $counter, private readonly QuoteService $quotes, private readonly PriceTableService $priceTables) {}
+        private readonly CounterService $counter, private readonly QuoteService $quotes, private readonly PriceTableService $priceTables,
+        private readonly ConsignmentService $consignments) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -105,6 +108,10 @@ class Pdv extends ServerFunction
                 'discount_approval' => ['approval' => $this->counter->discountApproval($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'discount_pending' => ['approvals' => $this->counter->discountPending($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null)), 'can_approve' => $this->counter->canApprove($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'discount_decide' => ['approval' => $this->counter->discountDecide($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (bool) ($in['approve'] ?? false))],
+                'consignment_save' => ['consignment' => $this->consignments->create($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'consignments' => ['consignments' => $this->consignments->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['status'] ?? null, isset($in['search']) ? trim((string) $in['search']) : null)],
+                'consignment_get' => ['consignment' => $this->consignments->get($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'consignment_close' => ['consignment' => $this->consignments->close($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'quote_save' => ['quote' => $this->quotes->save($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'quotes' => ['quotes' => $this->quotes->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['status'] ?? null, isset($in['search']) ? trim((string) $in['search']) : null)],
                 'quote_get' => ['quote' => $this->quotes->get($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
