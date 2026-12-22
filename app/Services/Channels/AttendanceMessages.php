@@ -178,6 +178,17 @@ class AttendanceMessages
         return ! empty(self::state($ticket)['auto_closed']);
     }
 
+    /**
+     * Encerrado como atendimento oculto ("Enviar e encerrar"): a tela grava bot_state.hidden_at
+     * no mesmo update que encerra. Sem despedida nem pesquisa; só vale para esse encerramento.
+     */
+    public static function hiddenClose(array $new, array $old): bool
+    {
+        $at = self::state($new)['hidden_at'] ?? null;
+
+        return ! empty($at) && $at !== (self::state($old)['hidden_at'] ?? null);
+    }
+
     private static function state(array $ticket): array
     {
         return is_array($ticket['bot_state'] ?? null) ? $ticket['bot_state'] : (json_decode((string) ($ticket['bot_state'] ?? ''), true) ?: []);
