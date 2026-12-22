@@ -91,6 +91,16 @@ class TicketsBulkTest extends TestCase
         $this->bulk(['action' => 'close', 'code' => $code]);
     }
 
+    public function test_limita_pedidos_de_codigo(): void
+    {
+        Mail::shouldReceive('raw')->times(5);
+        for ($i = 0; $i < 5; $i++) {
+            $this->bulk(['action' => 'request_code']);
+        }
+        $this->expectException(FunctionException::class);
+        $this->bulk(['action' => 'request_code']);
+    }
+
     public function test_atendente_nao_usa_acoes_em_massa(): void
     {
         $agent = new Viewer;

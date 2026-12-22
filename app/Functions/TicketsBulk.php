@@ -10,10 +10,12 @@ use App\Data\Store;
 use App\Data\Viewer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 use ZipArchive;
 
@@ -80,8 +82,15 @@ class TicketsBulk extends ServerFunction
         if (! $email) {
             $this->fail('Seu usuário não tem e-mail para receber o código.');
         }
+        // pedir código de novo zera as tentativas: limita os envios para não virar chute sem fim
+        $sends = "tickets-bulk-send:{$tenantId}:{$viewer->id}";
+        if (RateLimiter::tooManyAttempts($sends, 5)) {
+            $this->fail('Muitos códigos pedidos. Tente de novo em '.ceil(RateLimiter::availableIn($sends) / 60).' min.');
+        }
+        RateLimiter::hit($sends, 3600);
         $code = (string) random_int(100000, 999999);
-        Cache::put($this->cacheKey($tenantId, $viewer), ['hash' => Hash::make($code), 'tries' => 0], now()->addMinutes(10));
+        $expires = now()->addMinutes(10);
+        Cache::put($this->cacheKey($tenantId, $viewer), ['hash' => Hash::make($code), 'tries' => 0, 'expires' => $expires->getTimestamp()], $expires);
         try {
             Mail::raw(
                 "Seu código para encerrar atendimentos em massa é: {$code}\n\nEle vale por 10 minutos. Se não foi você, troque sua senha.",
@@ -105,7 +114,8 @@ class TicketsBulk extends ServerFunction
             $this->fail('Peça um novo código.');
         }
         if (! Hash::check(trim($code), $saved['hash'])) {
-            Cache::put($key, ['tries' => $saved['tries'] + 1] + $saved, now()->addMinutes(10));
+            // mantém o vencimento original: tentativa errada não estica os 10 minutos
+            Cache::put($key, ['tries' => $saved['tries'] + 1] + $saved, Carbon::createFromTimestamp($saved['expires']));
             $this->fail('Código incorreto.');
         }
         Cache::forget($key);
