@@ -282,6 +282,17 @@ taxa de ganho, ticket médio, tempo médio até fechar, os motivos de perda e o 
 
 ![Relatório de vendas](../screenshots/crm/relatorio.png)
 
+**Automações por etapa:** em **Etapas**, clique em **Automações** ao lado da etapa. Escolha o que acontece
+quando um card entra nela: mandar mensagem ao cliente (aceita {{primeiro_nome}}), inscrever numa sequência,
+criar tarefa (com prazo em dias) ou pôr etiqueta no contato. Em **Follow-up automático**, defina depois de
+quantos dias parado (sem o cliente responder) o sistema manda uma mensagem de retorno. As mensagens saem
+pelo canal da última conversa do contato e aparecem em **Mensagens agendadas**; se o card sai da etapa, o
+cliente sai das sequências dela.
+
+![Automações da etapa](../screenshots/crm/automacoes.png)
+
+![Mensagem da automação em Mensagens agendadas](../screenshots/crm/automacao-agendada.png)
+
 ### Funil de vendas
 
 ![Funil de vendas](../screenshots/08-funil-de-vendas.png)

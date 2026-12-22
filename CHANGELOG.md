@@ -11,6 +11,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Categorias de receita e despesa**, criadas já com sugestões. Categoria com lançamentos é desativada, e não apagada. As parcelas a receber também ganham categoria.
 - **Aviso de vencimento no WhatsApp** dos administradores, uma vez por dia a partir das 8h, com as contas vencidas e as que vão vencer (antecedência de 0 a 15 dias). Comando `finance:daily`. Doc: `docs/pdv/financeiro.md`.
 
+## [12.100.0] - 2026-12-22
+
+### Adicionado
+- **Automações por etapa do CRM** (Etapas › Automações): quando o card entra na etapa, o sistema pode
+  mandar uma mensagem ao cliente, inscrever numa sequência, criar uma tarefa com prazo e pôr uma etiqueta
+  no contato. Vale para cards movidos na tela, pela lista, pelos fluxos e para os criados pelo atendimento.
+- **Follow-up automático**: se o card fica parado na etapa por N dias (1 a 90) e o cliente não manda nada,
+  o sistema envia a mensagem da etapa uma vez. Mudar de etapa libera de novo.
+- Ao sair da etapa, o cliente sai das sequências que ela iniciou. As mensagens vão pelo canal da última
+  conversa do contato e aparecem em **Mensagens agendadas**.
+
 ## [12.99.0] - 2026-12-22
 
 ### Alterado
@@ -22,6 +33,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Segurança do Trabalho, etapa 2c:** aba **Máquinas** na ficha da empresa atendida, com o inventário de máquinas e equipamentos da NR-12 (tipo, setor, série, ano, energia, manual, capacitação dos operadores e última inspeção).
 - **Não conformidades** por assunto da NR-12 e gravidade. Cada uma pode virar ação do plano de ação: concluir a ação corrige a não conformidade. A situação da máquina (adequada, com pendências ou interditada) se atualiza sozinha.
 - Tutorial "Máquinas e equipamentos (NR-12)", com vídeo.
+
 ## [12.97.0] - 2026-12-22
 
 ### Adicionado
