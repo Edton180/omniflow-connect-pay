@@ -42,7 +42,7 @@ class OwnerAssistantTest extends TestCase
                 return ['id' => $id];
             });
             $m->shouldReceive('send')->andReturnUsing(function (array $ch, array $contact, string $text) {
-                $this->sent[] = ['channel' => $ch['id'], 'text' => $text];
+                $this->sent[] = ['channel' => $ch['id'], 'text' => $text, 'to' => DB::table('contacts')->where('id', $contact['id'])->value('phone')];
                 // Como o envio real: abre um atendimento se o contato não tiver um aberto.
                 if (! DB::table('tickets')->where('contact_id', $contact['id'])->where('status', 'open')->exists()) {
                     DB::table('tickets')->insert(['id' => Schema::newId(), 'tenant_id' => $ch['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $ch['id'], 'channel' => $ch['type'], 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
@@ -61,6 +61,7 @@ class OwnerAssistantTest extends TestCase
         $this->assertSame(0, DB::table('tickets')->whereIn('status', ['open', 'in_progress', 'pending'])->count(), 'a resposta não deixa atendimento aberto');
         $this->assertSame($channel, $this->sent[0]['channel']);
         $this->assertStringContainsString('Saldo nas contas', $this->sent[0]['text']);
+        $this->assertSame('551188887777', $this->sent[0]['to'], 'responde no número que escreveu');
         app(OwnerAssistant::class)->handle($msg('5511988887777', '# xyz'));
         $this->assertStringContainsString('#resumo', $this->sent[1]['text'], 'comando desconhecido mostra a ajuda');
 
@@ -80,5 +81,6 @@ class OwnerAssistantTest extends TestCase
         $this->assertSame(1, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 19:05', 'America/Sao_Paulo')));
         $this->assertSame(0, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 20:05', 'America/Sao_Paulo')));
         $this->assertStringStartsWith('Resumo do dia', end($this->sent)['text']);
+        $this->assertSame('5511988887777', end($this->sent)['to'], 'perfil sem DDI recebe com o 55');
     }
 }

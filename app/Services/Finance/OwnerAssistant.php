@@ -52,7 +52,8 @@ class OwnerAssistant
         $text = isset(self::COMMANDS[$cmd]) && $cmd !== 'ajuda'
             ? $this->panel->text($this->panel->summary($tenantId), $cmd)
             : $this->help();
-        $this->send($tenantId, $admin['phone'], $admin['name'], $text, (string) ($in->channel['id'] ?? '') ?: null);
+        // Responde no número que escreveu (com DDI), não no salvo no perfil, que pode estar sem o código do país.
+        $this->send($tenantId, ContactMatcher::digits($in->phone ?: $in->from), $admin['name'], $text, (string) ($in->channel['id'] ?? '') ?: null);
 
         return true;
     }
@@ -98,8 +99,14 @@ class OwnerAssistant
         $ids = DB::table('user_roles')->where('tenant_id', $tenantId)->where('role', 'tenant_admin')->pluck('user_id')->all();
 
         return DB::table('profiles')->whereIn('id', $ids)->get(['full_name', 'phone'])
-            ->map(fn ($p) => ['phone' => ContactMatcher::digits((string) $p->phone), 'name' => $p->full_name ?: null])
+            ->map(fn ($p) => ['phone' => self::international(ContactMatcher::digits((string) $p->phone)), 'name' => $p->full_name ?: null])
             ->filter(fn ($p) => strlen($p['phone']) >= 10)->values()->all();
+    }
+
+    /** Telefone do perfil salvo só com DDD (10 ou 11 dígitos) ganha o 55 do Brasil. */
+    private static function international(string $digits): string
+    {
+        return in_array(strlen($digits), [10, 11], true) ? '55'.$digits : $digits;
     }
 
     private function admin(string $tenantId, string $phone): ?array
