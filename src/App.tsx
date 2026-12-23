@@ -86,6 +86,8 @@ const SstExams = lazy(() => import("./pages/sst/SstExams"));
 const SstExamSchedules = lazy(() => import("./pages/sst/SstExamSchedules"));
 const SstLeaves = lazy(() => import("./pages/sst/SstLeaves"));
 const SstPpe = lazy(() => import("./pages/sst/SstPpe"));
+const SstTrainings = lazy(() => import("./pages/sst/SstTrainings"));
+const PublicDocumentCheck = lazy(() => import("./pages/PublicDocumentCheck"));
 const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
@@ -268,10 +270,13 @@ const App = () => (
             <Route path="/sst/agenda" element={<AuthGuard requireAuth><SstExamSchedules /></AuthGuard>} />
             <Route path="/sst/afastamentos" element={<AuthGuard requireAuth><SstLeaves /></AuthGuard>} />
             <Route path="/sst/epi" element={<AuthGuard requireAuth><SstPpe /></AuthGuard>} />
+            <Route path="/sst/treinamentos" element={<AuthGuard requireAuth><SstTrainings /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
             <Route path="/cardapio/:token" element={<PublicMenu />} />
+            <Route path="/validar" element={<PublicDocumentCheck />} />
+            <Route path="/validar/:code" element={<PublicDocumentCheck />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />

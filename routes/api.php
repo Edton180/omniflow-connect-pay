@@ -80,6 +80,10 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
 Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginController::class, 'show'])
     ->middleware('throttle:webhooks')->where('tenant', '[a-z0-9-]{1,100}');
 
+// ------------------------------------------------------------------ conferência de documentos de SST (QR Code)
+Route::get('validar/{code}', [\App\Http\Controllers\Public\DocumentCheckController::class, 'show'])
+    ->middleware('throttle:20,1')->where('code', '[A-Za-z0-9]{10}');
+
 // ------------------------------------------------------------------ cardápio digital (QR Code da mesa)
 Route::prefix('cardapio/{token}')->middleware('throttle:webhooks')->where(['token' => '[A-Za-z0-9]{32}'])
     ->controller(\App\Http\Controllers\Public\MenuController::class)->group(function () {

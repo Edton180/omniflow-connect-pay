@@ -158,5 +158,9 @@ return [
     'sst_ppe' => ['all' => ['tenant']],
     'sst_ppe_deliveries' => ['all' => ['tenant']],
     'sst_epcs' => ['all' => ['tenant']],
+    'sst_courses' => ['all' => ['tenant']],
+    'sst_course_requirements' => ['all' => ['tenant']],
+    'sst_trainings' => ['all' => ['tenant']],
+    'sst_training_participants' => ['all' => ['tenant']],
     'sst_employee_exams' => ['all' => ['tenant']],
 ];
