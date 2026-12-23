@@ -256,6 +256,39 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/epi-e-epc',
+        login: 'admin',
+        inicio: '/sst/epi',
+        passos: [
+            { legenda: 'EPI e EPC mostra os alertas: CA vencido ou vencendo, trocas dos próximos dias, estoque abaixo do mínimo e EPC com manutenção vencida.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/epi"]') },
+            { legenda: 'Cada alerta tem o botão para resolver: atualizar o CA, abrir o Estoque, trocar o EPI ou registrar a manutenção.',
+                acao: (h) => h.mostrar(h.page.locator('main button:has-text("Trocar")').first()) },
+            { legenda: 'Para cadastrar um EPI, clique em Novo EPI. Informe o nome, o grupo, o número e a validade do CA e de quantos em quantos dias ele é trocado.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Novo EPI")'); await h.digitar(campo(h, 'Nome'), 'Avental de raspa'); await opcao(h, campo(h, 'Grupo (NR-6)'), 'Tronco'); await h.digitar(campo(h, 'Número do CA'), '15532'); await campo(h, 'Validade do CA').fill('2028-03-31'); await h.digitar(campo(h, 'Troca a cada (dias)'), '90'); } },
+            { legenda: 'Ligue o EPI a um produto do Estoque: cada entrega dá baixa sozinha. A entrada é feita em Produtos, inclusive pelo XML da nota de compra.',
+                acao: async (h) => { await h.mostrar(campo(h, 'Produto do Estoque (baixa na entrega)')); await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500); } },
+            { legenda: 'No Catálogo de EPI ficam o cadastro em lote, a atualização dos CAs pelo arquivo do Ministério do Trabalho e as etiquetas com QR Code.', foto: true,
+                acao: (h) => h.clicar('main [role="tab"]:has-text("Catálogo de EPI")', 1000) },
+            { legenda: 'Para entregar, clique em Entregar EPI. Escolha o EPI, a empresa e um ou vários funcionários. Com vários, a entrega é feita em lote.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Entregar EPI")'); await opcao(h, campo(h, 'EPI'), 'Óculos de proteção'); await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte'); await h.clicar(dialogo(h).locator('label:has-text("Elias Moura") button[role=checkbox]')); } },
+            { legenda: 'Clique em Registrar entrega. O funcionário assina na tela com o dedo e pode tirar uma selfie. A data, a hora e o local ficam gravados.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Registrar entrega")'), 1500);
+                    const box = await dialogo(h).locator('canvas').boundingBox();
+                    await h.page.mouse.move(box.x + 30, box.y + 80); await h.page.mouse.down();
+                    for (let i = 0; i < 36; i++) await h.page.mouse.move(box.x + 30 + i * 10, box.y + 80 + Math.sin(i / 2.2) * 28 - i * 0.6, { steps: 2 });
+                    await h.page.mouse.up();
+                } },
+            { legenda: 'Clique em Confirmar assinatura. A entrega assinada não pode mais ser alterada nem excluída.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Confirmar assinatura")'), 2000) },
+            { legenda: 'Em Entregas, a seta registra a devolução, que pode voltar ao estoque, e o ícone de folha imprime a ficha de EPI do funcionário.', foto: true,
+                acao: (h) => h.mostrar(h.page.locator('main button[aria-label="Ficha de EPI do funcionário"]').first()) },
+            { legenda: 'Em EPC ficam os equipamentos de proteção coletiva. Cada um tem a manutenção periódica com tarefa em Tarefas. Concluir a tarefa já agenda a próxima.', foto: true,
+                acao: (h) => h.clicar('main [role="tab"]:has-text("EPC")', 1000) },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/matriz-de-risco',
         login: 'admin',
         inicio: '/sst/matriz',

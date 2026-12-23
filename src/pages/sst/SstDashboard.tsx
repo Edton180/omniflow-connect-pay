@@ -24,6 +24,9 @@ interface Data {
   roles: { cbo: string | null; is_active: boolean }[];
   pros: number;
   leaves: { employee_id: string; starts_on: string; ends_on: string | null }[];
+  ppe: { active: boolean; ca_expires_on: string | null }[];
+  changes: number;
+  epcLate: number;
   docs: Pick<SstProgram, "id" | "company_id" | "kind" | "title" | "version" | "status" | "valid_until" | "previous_id">[];
 }
 
@@ -40,7 +43,13 @@ export default function SstDashboard() {
       db.from("sst_professionals").select("id").eq("tenant_id", effectiveTenantId).eq("is_active", true),
       db.from("sst_programs").select("id, company_id, kind, title, version, status, valid_until, previous_id").eq("tenant_id", effectiveTenantId).in("status", ["issued", "review"]),
       db.from("sst_leaves").select("employee_id, starts_on, ends_on").eq("tenant_id", effectiveTenantId).lte("starts_on", todayIso()),
-    ]).then(([c, e, r, p, g, l]) => setD({ companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length, docs: (g.data as any[]) || [], leaves: (l.data as any[]) || [] }));
+      db.from("sst_ppe").select("active, ca_expires_on").eq("tenant_id", effectiveTenantId),
+      db.from("sst_ppe_deliveries").select("id").eq("tenant_id", effectiveTenantId).is("returned_at", null).lt("next_change_on", todayIso()),
+      db.from("sst_epcs").select("id").eq("tenant_id", effectiveTenantId).eq("active", true).lte("next_due_on", todayIso()),
+    ]).then(([c, e, r, p, g, l, pp, ch, ep]) => setD({
+      companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length, docs: (g.data as any[]) || [], leaves: (l.data as any[]) || [],
+      ppe: (pp.data as any[]) || [], changes: ((ch.data as any[]) || []).length, epcLate: ((ep.data as any[]) || []).length,
+    }));
   }, [effectiveTenantId]);
 
   const view = useMemo(() => {
@@ -55,6 +64,9 @@ export default function SstDashboard() {
       { text: "funcionário(s) sem setor ou cargo", count: d.employees.filter((e) => !e.sector_id || !e.role_id).length, to: "/sst/funcionarios" },
       { text: "funcionário(s) sem data de admissão", count: d.employees.filter((e) => !e.admission_date).length, to: "/sst/funcionarios" },
       { text: "cargo(s) sem código CBO", count: d.roles.filter((r) => r.is_active && !r.cbo).length, to: "/sst/empresas" },
+      { text: "EPI(s) com CA vencido", count: d.ppe.filter((x) => x.active && x.ca_expires_on && x.ca_expires_on.slice(0, 10) < todayIso()).length, to: "/sst/epi" },
+      { text: "troca(s) de EPI atrasada(s)", count: d.changes, to: "/sst/epi" },
+      { text: "EPC com manutenção vencida", count: d.epcLate, to: "/sst/epi" },
     ].filter((a) => a.count > 0);
     // Documento já substituído por uma versão emitida não conta como vencendo
     const replaced = new Set(d.docs.filter((x) => x.status === "issued" && x.previous_id).map((x) => x.previous_id));

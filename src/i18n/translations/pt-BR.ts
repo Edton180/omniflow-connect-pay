@@ -366,6 +366,7 @@ export const ptBR = {
     sstExams: 'Exames',
     sstExamSchedules: 'Agenda de exames',
     sstLeaves: 'Afastamentos e acidentes',
+    sstPpe: 'EPI e EPC',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
     accountsReceivable: 'Financeiro',

@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.467
+EPI e EPC mostra os alertas: CA vencido ou vencendo, trocas dos próximos dias, estoque abaixo do mínimo e EPC com manutenção vencida.
+
+2
+00:00:09.467 --> 00:00:17.236
+Cada alerta tem o botão para resolver: atualizar o CA, abrir o Estoque, trocar o EPI ou registrar a manutenção.
+
+3
+00:00:17.236 --> 00:00:38.112
+Para cadastrar um EPI, clique em Novo EPI. Informe o nome, o grupo, o número e a validade do CA e de quantos em quantos dias ele é trocado.
+
+4
+00:00:38.112 --> 00:00:49.780
+Ligue o EPI a um produto do Estoque: cada entrega dá baixa sozinha. A entrada é feita em Produtos, inclusive pelo XML da nota de compra.
+
+5
+00:00:49.780 --> 00:00:59.882
+No Catálogo de EPI ficam o cadastro em lote, a atualização dos CAs pelo arquivo do Ministério do Trabalho e as etiquetas com QR Code.
+
+6
+00:00:59.882 --> 00:01:19.015
+Para entregar, clique em Entregar EPI. Escolha o EPI, a empresa e um ou vários funcionários. Com vários, a entrega é feita em lote.
+
+7
+00:01:19.015 --> 00:01:30.955
+Clique em Registrar entrega. O funcionário assina na tela com o dedo e pode tirar uma selfie. A data, a hora e o local ficam gravados.
+
+8
+00:01:30.955 --> 00:01:39.393
+Clique em Confirmar assinatura. A entrega assinada não pode mais ser alterada nem excluída.
+
+9
+00:01:39.393 --> 00:01:48.328
+Em Entregas, a seta registra a devolução, que pode voltar ao estoque, e o ícone de folha imprime a ficha de EPI do funcionário.
+
+10
+00:01:48.328 --> 00:01:59.251
+Em EPC ficam os equipamentos de proteção coletiva. Cada um tem a manutenção periódica com tarefa em Tarefas. Concluir a tarefa já agenda a próxima.

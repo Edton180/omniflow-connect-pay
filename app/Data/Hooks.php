@@ -23,6 +23,7 @@ use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
 use App\Services\Sst\SstLeaves;
+use App\Services\Sst\SstPpe;
 use App\Services\Sst\SstPcmso;
 use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstPrograms;
@@ -59,7 +60,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -105,6 +106,9 @@ class Hooks
             }
             if ($table === 'sst_accidents' || $table === 'sst_leaves') {
                 $row = SstLeaves::beforeSave($table, $row, null);
+            }
+            if (in_array($table, ['sst_ppe', 'sst_ppe_deliveries', 'sst_epcs'], true)) {
+                $row = SstPpe::beforeSave($table, $row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -169,6 +173,9 @@ class Hooks
             }
             if ($table === 'sst_accidents' || $table === 'sst_leaves') {
                 $changes = SstLeaves::beforeSave($table, $changes, $old);
+            }
+            if (in_array($table, ['sst_ppe', 'sst_ppe_deliveries', 'sst_epcs'], true)) {
+                $changes = SstPpe::beforeSave($table, $changes, $old);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -252,6 +259,7 @@ class Hooks
                 SstPrograms::checkDelete($old);
             }
             SstPcmso::checkDelete($table, $old);
+            SstPpe::checkDelete($table, $old);
         }
     }
 
@@ -262,7 +270,7 @@ class Hooks
         if (self::$muted || ! $row) {
             return;
         }
-        self::safely(function () use ($table, $row) {
+        self::safely(function () use ($table, $row, $viewer) {
             switch ($table) {
                 case 'tickets':
                     if (! empty($row['assigned_to'])) {
@@ -299,6 +307,12 @@ class Hooks
                     break;
                 case 'sst_accidents':
                     SstLeaves::syncAccident($row);
+                    break;
+                case 'sst_ppe_deliveries':
+                    SstPpe::afterDeliveryInsert($row, $viewer);
+                    break;
+                case 'sst_epcs':
+                    SstPpe::syncEpc($row, null);
                     break;
             }
         });
@@ -349,12 +363,19 @@ class Hooks
                     break;
                 case 'tasks':
                     SstRules::syncTaskAction($new, $old);
+                    SstPpe::syncTaskEpc($new, $old);
                     break;
                 case 'sst_exam_schedules':
                     SstSchedule::sync($new);
                     break;
                 case 'sst_accidents':
                     SstLeaves::syncAccident($new);
+                    break;
+                case 'sst_ppe_deliveries':
+                    SstPpe::afterDeliveryUpdate($new, $old, $viewer);
+                    break;
+                case 'sst_epcs':
+                    SstPpe::syncEpc($new, $old);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
@@ -424,7 +445,7 @@ class Hooks
         if (self::$muted) {
             return;
         }
-        self::safely(function () use ($table, $old) {
+        self::safely(function () use ($table, $old, $viewer) {
             if ($table === 'tickets' && ! empty($old['assigned_to'])) {
                 self::adjustTicketCount($old['assigned_to'], -1);
             }
@@ -440,6 +461,15 @@ class Hooks
             }
             if ($table === 'sst_accidents') {
                 SstLeaves::accidentRemoved($old);
+            }
+            if ($table === 'sst_ppe_deliveries') {
+                SstPpe::deliveryRemoved($old, $viewer);
+            }
+            if ($table === 'sst_epcs') {
+                SstPpe::epcRemoved($old);
+            }
+            if ($table === 'tasks') {
+                SstPpe::taskRemoved($old);
             }
             if ($table === 'sst_exam_schedules') {
                 SstSchedule::removed($old);
