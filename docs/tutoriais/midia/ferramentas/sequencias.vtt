@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.001 --> 00:00:09.635
+Sequências mandam várias mensagens com dias ou horas entre elas, para acompanhar o cliente depois da compra ou do orçamento.
+
+2
+00:00:09.635 --> 00:00:14.223
+Clique em Nova sequência.
+
+3
+00:00:14.223 --> 00:00:22.121
+Dê um nome e escolha o canal que envia.
+
+4
+00:00:22.121 --> 00:00:29.489
+Escolha o horário e os dias em que a sequência pode enviar. Fora deles, a etapa espera a próxima janela.
+
+5
+00:00:29.489 --> 00:00:35.596
+Parar quando o cliente responder tira o contato da sequência assim que ele escreve.
+
+6
+00:00:35.596 --> 00:00:52.061
+Etapa 1: quanto tempo esperar e a mensagem. A etapa também pode chamar um fluxo do robô.
+
+7
+00:00:52.061 --> 00:01:03.164
+Clique em Adicionar etapa para a próxima mensagem.
+
+8
+00:01:03.164 --> 00:01:10.018
+No fim da última etapa, a sequência encerra ou recomeça. Clique em Salvar.
+
+9
+00:01:10.018 --> 00:01:16.135
+Inscreva os contatos: escolha um a um ou todos de uma etiqueta.
+
+10
+00:01:16.135 --> 00:01:27.333
+Feche e veja os Inscritos: onde cada contato está e quando sai a próxima etapa. Também entram por fluxo do robô e pelas automações do CRM.

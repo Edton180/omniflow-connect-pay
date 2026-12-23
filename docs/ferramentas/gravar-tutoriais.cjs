@@ -36,6 +36,7 @@ const LOGINS = {
     super: [process.env.ADMIN_LOGIN || 'admin@demo.omniflow', process.env.ADMIN_SENHA || 'demo12345'],
     admin: [process.env.EMPRESA_LOGIN || 'gerente@demo.omniflow', process.env.EMPRESA_SENHA || 'demo12345'],
     agente: [process.env.AGENTE_LOGIN || 'atendente@demo.omniflow', process.env.AGENTE_SENHA || 'demo12345'],
+    parceiro: [process.env.PARCEIRO_LOGIN || 'parceiro@demo.omniflow', process.env.PARCEIRO_SENHA || 'demo12345'],
 };
 const OUT = path.join(__dirname, '..', 'tutoriais', 'midia');
 const VIEW = { width: 1440, height: 900 };
@@ -228,7 +229,7 @@ function reiniciarDemo() {
     const roteiros = fs.readdirSync(dir).filter((f) => f.endsWith('.cjs')).sort()
         .flatMap((f) => require(path.join(dir, f)))
         .filter((r) => r.video.startsWith(filtro));
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ args: ['--lang=pt-BR'] });
     const estados = {};
     for (const quem of new Set(roteiros.map((r) => r.login))) estados[quem] = await sessao(browser, quem);
     const falhas = [];

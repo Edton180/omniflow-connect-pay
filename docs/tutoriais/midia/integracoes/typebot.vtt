@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.000
+Integração Typebot: um bot do Typebot atende nos canais escolhidos e pode aparecer no seu site.
+
+2
+00:00:07.000 --> 00:00:17.638
+Informe a URL do servidor Typebot, o ID do bot (slug) e, se precisar, o token da API.
+
+3
+00:00:17.638 --> 00:00:22.232
+Clique em Salvar Configuração.
+
+4
+00:00:22.232 --> 00:00:27.379
+Canais: escolha em quais canais o Typebot responde.
+
+5
+00:00:27.379 --> 00:00:35.248
+Aparência: posição e cor do botão, texto de boas-vindas, abrir sozinho e esconder no celular.
+
+6
+00:00:35.248 --> 00:00:41.914
+Embed: o código para colar no seu site. Documentação traz o passo a passo.
