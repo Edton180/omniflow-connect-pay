@@ -452,6 +452,46 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/avaliacao-psicossocial',
+        login: 'admin',
+        inicio: '/sst/psicossocial',
+        passos: [
+            { legenda: 'A Avaliação psicossocial atende à NR-1: pesquisa anônima com os funcionários, resultado por setor e plano de ação no PGR.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/psicossocial"]') },
+            { legenda: 'Em Nova avaliação, escolha a empresa e um questionário pronto, ou monte o seu. Cada pergunta tem um fator e um peso. Setor com menos respostas que o mínimo não aparece no resultado.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main button:has-text("Nova avaliação")', 1200);
+                    await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte');
+                    await h.mostrar(dialogo(h).getByText('Perguntas (').first());
+                } },
+            { legenda: 'Com a avaliação aberta, clique em Divulgar. Envie o convite pelo WhatsApp, e-mail ou SMS, ou imprima o cartaz com o QR Code. O link não identifica quem responde.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape');
+                    await h.clicar(h.page.locator('main button:has-text("Divulgar")').first(), 1500);
+                } },
+            { legenda: 'O funcionário abre o link no celular, escolhe o setor e responde de Nunca a Sempre. Não pedimos nome, CPF, telefone nem e-mail.', foto: true,
+                acao: async (h) => {
+                    const link = await dialogo(h).locator('input[readonly]').inputValue();
+                    await h.ir(new URL(link).pathname + '?c=qr');
+                    await opcao(h, h.page.locator('button[role="combobox"]').first(), 'Solda');
+                    const grupos = h.page.locator('[role="radiogroup"]');
+                    for (let i = 0; i < Math.min(4, await grupos.count()); i++) await h.clicar(grupos.nth(i).locator('button').nth(1 + (i % 3)), 150);
+                } },
+            { legenda: 'Respondeu no papel? Em Lançar, imprima o questionário em branco e digite cada folha. Também dá para importar uma planilha.', foto: true,
+                acao: async (h) => {
+                    await h.ir('/sst/psicossocial');
+                    await h.clicar(h.page.locator('main button:has-text("Lançar")').first(), 1500);
+                } },
+            { legenda: 'Em Resultado, cada fator tem uma nota de 0 a 100 por setor, com semáforo: verde, amarelo ou vermelho. As setas comparam com a avaliação anterior.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape');
+                    await h.clicar(h.page.locator('main button:has-text("Resultado")').first(), 1500);
+                } },
+            { legenda: 'Levar ao PGR registra os fatores em amarelo e vermelho no inventário de riscos, com ação no plano, responsável, prazo e tarefa. Analisar com IA sugere as prioridades, e Relatório imprime tudo.', foto: true,
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Levar ao PGR")'), 2000) },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/matriz-de-risco',
         login: 'admin',
         inicio: '/sst/matriz',
