@@ -39,7 +39,8 @@ LABEL org.opencontainers.image.title="OmniFlow" \
       org.opencontainers.image.vendor="Edton Braz"
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_mysql intl zip gd bcmath exif opcache pcntl redis soap \
+# redis 6.4.0 quebra o instalador (phpser); fixado até o instalador corrigir.
+RUN install-php-extensions pdo_mysql intl zip gd bcmath exif opcache pcntl redis-6.3.0 soap \
  && a2enmod rewrite headers expires remoteip proxy proxy_http proxy_wstunnel \
  && a2dissite 000-default
 
