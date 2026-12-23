@@ -3413,6 +3413,21 @@ return [
             ['name' => 'crm_loss_reasons_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
         ],
     ],
+    'ai_agent_logs' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'agent_id' => 'uuid',
+            'ticket_id' => 'uuid',
+            'kind' => 'string',
+            'summary' => 'string',
+            'detail' => 'json',
+            'created_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
+    ],
     'contact_wallets' => [
         'pk' => 'id',
         'columns' => [
