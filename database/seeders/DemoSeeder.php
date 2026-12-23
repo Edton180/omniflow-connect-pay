@@ -275,6 +275,17 @@ class DemoSeeder extends Seeder
         $ltip['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $ltip);
 
+        // Vale Verde: PGR aguardando revisão (com tarefa para o revisor) e laudo externo de PCA anexado
+        $review = ['tenant_id' => $tenant, 'company_id' => $companyIds[1], 'kind' => 'pgr', 'title' => 'Programa de Gerenciamento de Riscos', 'version' => 1, 'status' => 'review', 'responsible_id' => $engineer, 'reviewer_id' => $doctor,
+            'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Inventário de riscos e plano de ação da obra, conforme a NR-1 e a NR-18.']], JSON_UNESCAPED_UNICODE)];
+        $review['id'] = $this->row('sst_programs', $review);
+        \App\Services\Sst\SstPrograms::afterUpdate($review, ['status' => 'draft']);
+        $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 60>>stream\nBT /F1 18 Tf 60 760 Td (Programa de Conservacao Auditiva) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+        \App\Support\MediaStorage::disk()->put("sst-docs/{$tenant}/pca-vale-verde.pdf", $pdf);
+        $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[1], 'kind' => 'pca', 'title' => 'PCA (prestador externo)', 'version' => 1, 'status' => 'issued', 'external' => true, 'responsible_id' => $engineer,
+            'attachment_url' => "/files/sst-docs/{$tenant}/pca-vale-verde.pdf", 'valid_from' => $this->now->copy()->subDays(320)->toDateString(), 'valid_until' => $this->now->copy()->addDays(45)->toDateString(),
+            'issued_at' => $this->now->copy()->subDays(320), 'auth_code' => '9C4E2B7FD3', 'sections' => json_encode([])]);
+
         // PCMSO da metalúrgica: catálogo de exames, regras por GHE/cargo e ASOs (um vencido, um a vencer e um rascunho)
         $exam = fn (string $name, string $kind, ?string $code = null) => $this->row('sst_exams', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'esocial_code' => $code, 'is_active' => true]);
         $clinico = $exam('Exame clínico (anamnese e exame físico)', 'clinico');

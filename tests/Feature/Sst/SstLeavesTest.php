@@ -48,6 +48,14 @@ class SstLeavesTest extends TestCase
         $this->assertSame('2026-12-21', Carbon::parse($task->due_at, 'UTC')->setTimezone('America/Sao_Paulo')->toDateString());
         $this->assertSame('2026-12-18', SstLeaves::catDeadline(Carbon::parse($friday), true)->toDateString());
 
+        // Feriado da empresa não conta como dia útil; corrigir a data recalcula o prazo; óbito vence no dia
+        DB::table('holidays')->insert(['id' => Schema::newId(), 'tenant_id' => $t, 'date' => '2026-12-21', 'name' => 'Feriado local', 'every_year' => false, 'created_at' => now()]);
+        $this->assertSame('2026-12-22', SstLeaves::catDeadline(Carbon::parse($friday), false, $t)->toDateString());
+        $call('update', 'sst_accidents', ['occurred_at' => '2026-12-16T14:00:00-03:00'], $acc)->assertOk();
+        $this->assertSame('2026-12-17', Carbon::parse(DB::table('tasks')->where('id', $row->task_id)->value('due_at'), 'UTC')->setTimezone('America/Sao_Paulo')->toDateString());
+        $call('update', 'sst_accidents', ['death' => true], $acc)->assertOk();
+        $this->assertSame('2026-12-16', Carbon::parse(DB::table('tasks')->where('id', $row->task_id)->value('due_at'), 'UTC')->setTimezone('America/Sao_Paulo')->toDateString());
+
         // CAT emitida conclui a tarefa e grava a data de emissão
         $call('update', 'sst_accidents', ['status' => 'issued', 'cat_number' => '2026.000123-4'], $acc)->assertOk();
         $this->assertSame('done', DB::table('tasks')->where('id', $row->task_id)->value('status'));

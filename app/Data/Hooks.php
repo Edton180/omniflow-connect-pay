@@ -334,6 +334,9 @@ class Hooks
                 case 'sst_risk_matrices':
                     SstRules::afterMatrixSaved($new);
                     break;
+                case 'sst_programs':
+                    SstPrograms::afterUpdate($new, $old);
+                    break;
                 case 'sst_actions':
                     SstRules::syncActionTask($new, $old);
                     SstRules::syncActionFindings($new, $old);
