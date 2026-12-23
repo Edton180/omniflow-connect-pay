@@ -7,6 +7,7 @@
 namespace App\Services\Finance;
 
 use App\Services\Pdv\PdvService;
+use App\Services\Pdv\QuoteService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -76,7 +77,8 @@ class BusinessPanelService
             'balance' => round(array_sum(array_map(fn ($a) => (float) $a['balance'], $accounts)), 2),
             'accounts' => array_map(fn ($a) => ['name' => $a['name'], 'balance' => (float) $a['balance']], $accounts),
             'low_stock' => ['count' => (clone $low)->count(), 'items' => (clone $low)->orderBy('name')->limit(8)->get(['name', 'stock_quantity', 'stock_min'])->map(fn ($r) => (array) $r)->all()],
-            'open_quotes' => DB::table('pdv_quotes')->where('tenant_id', $tenantId)->whereIn('status', ['open', 'sent'])->count(),
+            'open_quotes' => DB::table('pdv_quotes')->where('tenant_id', $tenantId)->whereIn('status', QuoteService::LIVE)
+                ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', $day->toDateString()))->count(),
             'picking_queue' => DB::table('service_orders')->where('tenant_id', $tenantId)->whereIn('picking_status', ['pending', 'picking'])->count(),
         ];
     }

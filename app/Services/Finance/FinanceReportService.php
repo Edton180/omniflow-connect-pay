@@ -143,6 +143,12 @@ class FinanceReportService
 
         $accounts = array_filter($this->ledger->accounts($tenantId), fn ($a) => (bool) $a['is_active']);
         $opening = round(array_sum(array_map(fn ($a) => (float) $a['balance'], $accounts)), 2);
+        // Lançamento com data futura sai do saldo de hoje e entra no dia dele.
+        $future = DB::table('finance_transactions')->where('tenant_id', $tenantId)->whereIn('account_id', array_column($accounts, 'id'))
+            ->where('date', '>', $today->toDateString())->get(['date', 'direction', 'amount', 'description', 'source']);
+        foreach ($future as $t) {
+            $opening = round($opening - ($t->direction === 'in' ? 1 : -1) * (float) $t->amount, 2);
+        }
         $flows = [];
         $put = function (string $date, string $dir, float $v, string $what) use (&$flows, $today) {
             $date = max($date, $today->toDateString());
@@ -152,6 +158,11 @@ class FinanceReportService
                 $flows[$date]['items'][] = ['direction' => $dir, 'amount' => round($v, 2), 'description' => $what];
             }
         };
+        foreach ($future as $t) {
+            if ($t->source !== 'transfer' && substr((string) $t->date, 0, 10) <= $end->toDateString()) {
+                $put(substr((string) $t->date, 0, 10), $t->direction, (float) $t->amount, $t->description ?: 'Lançamento');
+            }
+        }
         foreach (DB::table('accounts_receivable as r')->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')->where('r.tenant_id', $tenantId)
             ->whereIn('r.status', ['pending', 'overdue'])->where('r.due_date', '<=', $end->toDateString())
             ->get(['r.due_date', 'r.amount', 'r.description', 'c.name']) as $r) {

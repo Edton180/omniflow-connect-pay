@@ -78,5 +78,18 @@ class FinanceReportTest extends TestCase
         DB::table('service_order_items')->where('service_order_id', $order)->update(['discount' => 5]);
         $t = $r->dre($tenant, $month, $today->toDateString())['total'];
         $this->assertSame([105.0, 15.0, 90.0], [$t['gross'], $t['discounts'], $t['net']]);
+
+        // Lançamento com data futura não entra no saldo de hoje; aparece no dia dele.
+        $tomorrow = $today->addDay()->toDateString();
+        $l->addManual($tenant, $owner->id, ['account_id' => $bank, 'direction' => 'in', 'amount' => 40, 'description' => 'Pix agendado', 'date' => $tomorrow]);
+        $cf = $r->cashflow($tenant, 90);
+        $this->assertSame(95.0, $cf['opening']);
+        $this->assertTrue(collect(collect($cf['days'])->firstWhere('date', $tomorrow)['items'])->contains('description', 'Pix agendado'));
+
+        // Orçamento aprovado ainda conta como em aberto; vencido não.
+        foreach ([['approved', null], ['partial', $tomorrow], ['open', '2020-01-01'], ['converted', null]] as $i => [$status, $valid]) {
+            DB::table('pdv_quotes')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'number' => $i + 1, 'title' => 'Orç', 'state' => '{}', 'status' => $status, 'valid_until' => $valid]);
+        }
+        $this->assertSame(2, $panel->summary($tenant)['open_quotes']);
     }
 }
