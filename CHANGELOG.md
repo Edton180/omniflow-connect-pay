@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.123.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 7: avaliação psicossocial** (nova tela **Avaliação psicossocial**), para os riscos psicossociais exigidos pela NR-1. Questionários prontos (COPSOQ II curto e HSE-IT) ou próprios, com fatores e pesos.
+- Pesquisa **anônima** pelo link, **QR Code** (cartaz para imprimir), convite pelo **WhatsApp**, **e-mail** ou **SMS**, questionário em papel ou planilha. A resposta guarda só o setor e o dia.
+- **Resultado por setor** com nota de 0 a 100 e semáforo por fator, setor com poucas respostas oculto, comparação com a avaliação anterior, leitura pela **IA** e relatório para o PGR.
+- **Levar ao PGR**: fatores em atenção viram risco psicossocial no inventário, ação no plano com responsável, prazo e forma de aferição, e tarefa. O Painel SST avisa a avaliação encerrada sem plano.
+- Tutorial "Avaliação psicossocial" com vídeo.
+
 ## [12.122.0] - 2026-12-23
 
 ### Adicionado

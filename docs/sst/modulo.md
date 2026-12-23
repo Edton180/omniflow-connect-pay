@@ -250,3 +250,18 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   ligados ao acidente; taxas = valor × 1.000.000 ÷ horas trabalhadas.
 - Fila sem internet no `localStorage` do aparelho (a tela precisa estar aberta antes de perder o sinal).
 - Telas `/sst/inspecoes` e `/denuncia/:key` (pública).
+
+## Fase 7 (12.119.0): avaliação psicossocial (NR-1)
+
+- Tabelas `sst_psy_surveys` (perguntas em JSON: id, fator, texto, invertida, peso; setores; mínimo por setor,
+  pelo menos 3; `token` de 32 caracteres gerado ao abrir; resultado calculado em `results`), `sst_psy_responses`
+  (só setor, canal, respostas e dia; sem quem respondeu nem a hora; fora da API de dados) e `sst_psy_invites`
+  (um convite por funcionário e canal, mensagem em `scheduled_messages`). `sst_risks.psy_survey_id` e
+  `sst_actions.psy_survey_id`. Regras em `SstPsychosocial`; só administradores e gerentes.
+- Nota por fator de 0 a 100: média ponderada de `(v-1)/4` (ou `(5-v)/4` na invertida). Semáforo: verde < 33,4,
+  amarelo < 66,7, vermelho. Setor abaixo do mínimo sai como oculto. Perguntas travam após a primeira resposta.
+- `GET/POST /api/psicossocial/{link}` (sem login, 30 por minuto) e `POST /api/functions/sst-psy` com `results`,
+  `add` (papel ou planilha), `invite` (whatsapp, email, sms), `analyze` (IA recebe só as notas agregadas) e
+  `to_pgr` (risco psicossocial, ação com responsável, prazo de 30 ou 90 dias e aferição, e tarefa; sem duplicar).
+- Telas `/sst/psicossocial` e `/psicossocial/:token` (pública).
+
