@@ -1,0 +1,44 @@
+---
+titulo: Configurações do sistema
+resumo: Ajuste o que vale para toda a plataforma: domínio, manutenção, testes e renovação, login, idioma, e-mail de saída e boas-vindas.
+categoria: Super admin
+ordem: 4
+telas: /admin/settings
+perfil: super
+video: super-admin/configuracoes-do-sistema
+---
+
+As **Configurações do sistema** valem para a plataforma inteira. Elas ficam no menu do super admin, em Configurações do sistema.
+
+![Configurações do sistema](midia/super-admin/configuracoes-do-sistema-1.jpg)
+
+## Geral
+
+- **Webhook URL** e **IP do Servidor**: os endereços para configurar gateways e canais.
+- **Domínio e marca**: atalhos para Domínios e SSL e Marca branca.
+- **Gateways de pagamento** e **Landing Page**: atalhos para as telas de cada um.
+- **Modo Manutenção**: mostra o aviso de manutenção para todos, menos o super admin.
+- **Dias de teste para empresas novas**, **Gerar a fatura de renovação** (quantos dias antes do vencimento) e **Tolerância após o vencimento**.
+- **Zona de Perigo**: o reset completo do sistema. Ele apaga os dados; use só numa instalação de teste.
+
+## Autenticação
+
+**Permitir Cadastros**, **Verificação de Email**, **Obrigar verificação em duas etapas para administradores** e **Timeout de Sessão**.
+
+![Autenticação](midia/super-admin/configuracoes-do-sistema-2.jpg)
+
+## Idioma
+
+O idioma padrão do sistema, a detecção automática pelo navegador e os idiomas disponíveis.
+
+## E-mail (SMTP)
+
+O servidor que envia os e-mails do sistema (recuperação de senha, faturas, códigos). Escolha o **Provedor** para preencher servidor e porta, informe usuário, senha e remetente e use **Enviar teste**.
+
+![E-mail de saída](midia/super-admin/configuracoes-do-sistema-3.jpg)
+
+## Boas-vindas
+
+A mensagem que a empresa nova recebe: por WhatsApp (escolha o canal que envia) e por e-mail (assunto e texto).
+
+Clique em **Salvar** em cada aba.
