@@ -115,7 +115,7 @@ class SstEsocialTest extends TestCase
 
                 return Http::response('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><EnviarLoteEventosResponse><EnviarLoteEventosResult><eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/retornoEnvio/v1_1_0"><retornoEnvioLoteEventos><status><cdResposta>201</cdResposta><descResposta>Lote recebido com sucesso.</descResposta></status><dadosRecepcaoLote><protocoloEnvio>1.2.202612.0000000000000000001</protocoloEnvio></dadosRecepcaoLote></retornoEnvioLoteEventos></eSocial></EnviarLoteEventosResult></EnviarLoteEventosResponse></s:Body></s:Envelope>');
             }
-            $ids = DB::table('sst_esocial_events')->where('status', 'sent')->pluck('event_id');
+            $ids = DB::table('sst_esocial_events')->where('status', 'sent')->orderByRaw("event = 'S-2210'")->pluck('event_id'); // a CAT é a recusada
             $evs = '';
             foreach ($ids as $i => $id) {
                 $ok = $i < 2;

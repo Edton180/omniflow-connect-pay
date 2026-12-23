@@ -152,7 +152,8 @@ class SstEsocial
         $cats = $q('sst_accidents')->where('status', 'issued')->orderByDesc('occurred_at')->limit(500)->get(['id', 'company_id', 'employee_id', 'kind', 'cat_type', 'occurred_at'])
             ->reject(fn ($a) => isset($catDone[$a->id]))->values();
         $last = DB::table('sst_esocial_events')->where('tenant_id', $tenantId)->where('event', 'S-2240')->whereIn('status', self::LIVE)
-            ->orderBy('created_at')->get(['employee_id', 'data'])->keyBy('employee_id');
+            ->orderBy('created_at')->orderByRaw("status = 'accepted' desc") // mesmo segundo: o aceito é sempre o anterior
+            ->get(['employee_id', 'data'])->keyBy('employee_id');
         $exposures = [];
         $q('sst_employees')->where('status', '!=', 'dismissed')->orderBy('name')->limit(2000)->get()->each(function ($e) use ($last, &$exposures) {
             $prev = $last[$e->id] ?? null;
