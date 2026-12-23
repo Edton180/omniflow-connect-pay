@@ -15,34 +15,87 @@ module.exports = [
         login: 'admin',
         inicio: '/crm',
         passos: [
-            { legenda: 'CRM / Kanban é o funil de vendas. No topo: leads, valor no funil, fechamentos, conversão, ticket médio e valor ganho.', foto: true,
+            { legenda: 'CRM / Kanban é o funil de vendas. No topo: leads, valor em aberto, ganhos, taxa de ganho, ticket médio e valor ganho.', foto: true,
                 acao: (h) => h.mostrar('aside a[href="/crm"]') },
             { legenda: 'A barra colorida mostra quantos leads há em cada etapa e a conversão de uma etapa para a outra.',
                 acao: (h) => h.mostrar('main [title*="leads ("] >> nth=0') },
-            { legenda: 'Busque pelo nome, e-mail ou telefone, ou filtre uma etapa.',
-                acao: async (h) => { await h.digitar('main input[placeholder^="Buscar leads"]', 'camila', 900); await h.digitar('main input[placeholder^="Buscar leads"]', ''); } },
+            { legenda: 'Cada painel é um funil separado (vendas, pós-venda, recrutamento). Painéis cria, renomeia, duplica e liga a perda automática por dias parado.', foto: true,
+                acao: (h) => h.clicar('main button:has-text("Painéis")', 1500) },
+            { legenda: 'Feche a janela. Busque pelo nome, e-mail ou telefone, ou filtre uma etapa.',
+                acao: async (h) => { await h.clicar(dialogo(h).locator('button:has(svg.lucide-x)').last(), 600); await h.digitar('main input[placeholder^="Buscar leads"]', 'camila', 900); await h.digitar('main input[placeholder^="Buscar leads"]', ''); } },
             { legenda: 'Clique em Novo Lead.',
                 acao: (h) => h.clicar('main button:has-text("Novo Lead")', 1000) },
             { legenda: 'Vincule a um contato (nome, e-mail e telefone vêm dele) ou preencha à mão. Informe o valor, a etapa e uma observação.', foto: true,
                 acao: async (h) => {
                     await opcao(h, dialogo(h).locator('[role=combobox]').nth(0), 'Marcelo Vieira');
                     await h.digitar(dialogo(h).locator('input[type=number]'), '1850');
-                    await h.digitar(dialogo(h).locator('textarea'), 'Quer 30 peças da coleção de verão');
+                    await h.digitar(dialogo(h).locator('textarea').first(), 'Quer 30 peças da coleção de verão');
                 } },
             { legenda: 'Clique em Criar Lead. O cartão entra na etapa escolhida.',
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Criar Lead")'), 1500) },
             { legenda: 'Arraste o cartão para a próxima etapa quando a negociação avançar.',
                 acao: async (h) => { await h.mostrar(lead(h, 'Marcelo Vieira')); await lead(h, 'Marcelo Vieira').dragTo(etapa(h, 'Em negociação')); await h.esperar(1500); } },
-            { legenda: 'Passe o mouse no cartão: o lápis edita, o balão abre a conversa do contato e o X exclui o lead.', foto: true,
-                acao: async (h) => { await lead(h, 'Marcelo Vieira').hover(); await h.mostrar(lead(h, 'Marcelo Vieira').locator('button').first()); } },
-            { legenda: 'O lápis abre o lead. Em Lembretes, Nova cria uma tarefa com data para você não esquecer o retorno.', foto: true,
-                acao: async (h) => { await lead(h, 'Marcelo Vieira').hover(); await h.clicar(lead(h, 'Marcelo Vieira').locator('button').first(), 1000); await h.mostrar(dialogo(h).locator('button:has-text("Nova")')); } },
-            { legenda: 'O lembrete aparece no cartão, em vermelho quando atrasado. Feche sem salvar.',
-                acao: (h) => h.tecla('Escape') },
-            { legenda: 'Etapas cria, colore e remove as etapas do funil. Cada uma mostra a conversão.', foto: true,
-                acao: async (h) => { await h.clicar('main button:has-text("Etapas")', 1000); await h.digitar(dialogo(h).locator('input[placeholder^="Nome da nova etapa"]'), 'Pós-venda'); } },
-            { legenda: 'Adicionar cria a etapa. Feche sem adicionar.',
-                acao: (h) => h.tecla('Escape') },
+            { legenda: 'Passe o mouse no cartão: agendar mensagem, Ganhar, Perder e mandar para a lixeira. Clicar no cartão abre a edição com os lembretes.', foto: true,
+                acao: async (h) => { await lead(h, 'Marcelo Vieira').hover(); await h.mostrar(lead(h, 'Marcelo Vieira').locator('button[aria-label="Ganhar"]')); } },
+            { legenda: 'Ganhar fecha o negócio com uma comemoração. O cartão sai de Em aberto e entra em Ganhos.',
+                acao: async (h) => { await lead(h, 'Marcelo Vieira').hover(); await h.clicar(lead(h, 'Marcelo Vieira').locator('button[aria-label="Ganhar"]'), 2500); } },
+            { legenda: 'Perder pede o motivo (preço, sem resposta…). O motivo vai para o relatório de vendas.', foto: true,
+                acao: async (h) => {
+                    await lead(h, 'Bruno Henrique Lima').hover(); await h.clicar(lead(h, 'Bruno Henrique Lima').locator('button[aria-label="Perder"]'), 1000);
+                    await opcao(h, dialogo(h).locator('[role=combobox]').first(), 'Preço');
+                    await h.digitar(dialogo(h).locator('textarea'), 'Achou caro o frete');
+                } },
+            { legenda: 'Clique em Marcar como perdido.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Marcar como perdido")'), 1500) },
+            { legenda: 'As abas Em aberto, Ganhos, Perdidos e Todos separam os negócios. Num ganho ou perdido, Reabrir devolve ao funil.',
+                acao: async (h) => { await h.clicar('main [role=tab]:has-text("Ganhos")', 1500); await h.clicar('main [role=tab]:has-text("Perdidos")', 1500); await h.clicar('main [role=tab]:has-text("Em aberto")', 800); } },
+            { legenda: 'O botão vermelho de atrasados mostra só os cartões com prazo vencido.',
+                acao: (h) => h.mostrar('main button:has-text("atrasado")') },
+            { legenda: 'Lista mostra tudo numa tabela: mude etapa, valor e prazo direto na linha.', foto: true,
+                acao: (h) => h.clicar('main button:has-text("Lista")', 1500) },
+            { legenda: 'Calendário mostra os cartões pelo prazo, mês a mês.',
+                acao: async (h) => { await h.clicar('main button:has-text("Calendário")', 1500); await h.clicar('main button:has-text("Quadro")', 800); } },
+            { legenda: 'A lixeira guarda por 30 dias os cartões apagados. Restaurar devolve o cartão ao funil.',
+                acao: async (h) => { await h.clicar('main button[aria-label="Lixeira do CRM"]', 1500); await h.clicar(dialogo(h).locator('button:has(svg.lucide-x)').last(), 600); } },
+        ],
+    },
+    {
+        video: 'vendas/crm-automacoes-e-relatorio',
+        login: 'admin',
+        inicio: '/crm',
+        passos: [
+            { legenda: 'Etapas cria, colore e reordena as etapas do painel. Cada etapa mostra a conversão em relação à anterior.', foto: true,
+                acao: (h) => h.clicar('main button:has-text("Etapas")', 1500) },
+            { legenda: 'Automações da etapa: o que acontece quando um cartão entra nela.',
+                acao: (h) => h.clicar(dialogo(h).locator('button[title="Automações da etapa"]').nth(2), 1500) },
+            { legenda: 'Adicione uma mensagem automática. Use {{primeiro_nome}} para o nome do cliente.', foto: true,
+                acao: async (h) => {
+                    await opcao(h, dialogo(h).locator('[aria-label="Adicionar automação"]'), 'Mandar mensagem');
+                    await h.digitar(dialogo(h).locator('textarea[aria-label="Mensagem"]'), 'Oi {{primeiro_nome}}, acabei de enviar sua proposta! Qualquer dúvida, me chame.');
+                } },
+            { legenda: 'Também dá para pôr o cliente numa sequência, criar uma tarefa com prazo e pôr uma etiqueta.',
+                acao: async (h) => {
+                    await opcao(h, dialogo(h).locator('[aria-label="Adicionar automação"]'), 'Criar tarefa');
+                    await h.digitar(dialogo(h).locator('input[aria-label="Título da tarefa"]'), 'Ligar para confirmar a proposta');
+                    await h.digitar(dialogo(h).locator('input[aria-label="Prazo da tarefa em dias"]'), '2');
+                } },
+            { legenda: 'Follow-up automático: se o cartão ficar parado e o cliente não responder, manda esta mensagem uma vez.', foto: true,
+                acao: async (h) => {
+                    await h.digitar(dialogo(h).locator('input[aria-label="Dias para o follow-up"]'), '3');
+                    await h.digitar(dialogo(h).locator('textarea[aria-label="Mensagem de follow-up"]'), 'Oi {{primeiro_nome}}, conseguiu ver a proposta? Fico à disposição.');
+                } },
+            { legenda: 'Clique em Salvar. As mensagens aparecem em Mensagens agendadas e saem pelo canal da última conversa.',
+                acao: async (h) => { await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500); await h.clicar(dialogo(h).locator('button:has(svg.lucide-x)').last(), 800); } },
+            { legenda: 'Campos cria informações extras nos cartões: texto, número, data, lista ou caixa de marcar.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Campos")', 1500); await h.digitar(dialogo(h).locator('input[placeholder^="Nome do campo"]'), 'Origem'); } },
+            { legenda: 'Escolha se o campo vale só neste painel ou em todos e clique em Adicionar campo.',
+                acao: async (h) => { await h.clicar(dialogo(h).locator('button:has-text("Adicionar campo")'), 1500); await h.clicar(dialogo(h).locator('button:has(svg.lucide-x)').last(), 800); } },
+            { legenda: 'Os campos aparecem ao editar o lead e como colunas na Lista.',
+                acao: (h) => h.clicar('main button:has-text("Lista")', 1800) },
+            { legenda: 'Relatório mostra o funil do período, os motivos de perda e o que está em aberto em cada etapa.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Quadro")', 600); await h.clicar('main button:has-text("Relatório")', 2000); } },
+            { legenda: 'Troque o período para comparar meses.',
+                acao: async (h) => { await opcao(h, dialogo(h).locator('[aria-label="Período"]'), '90'); await h.esperar(1500); } },
         ],
     },
     {

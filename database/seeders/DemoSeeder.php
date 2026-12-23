@@ -142,7 +142,20 @@ class DemoSeeder extends Seeder
             if ($i > 7) {
                 break;
             }
-            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão']);
+            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão',
+                // dois com prazo (um atrasado) para o quadro mostrar "N atrasados"
+                'due_date' => [4 => $this->now->copy()->subDays(2)->toDateString(), 2 => $this->now->copy()->addDays(4)->toDateString()][$i] ?? null]);
+        }
+        // Negócios fechados no mês: ganhos e perdidos com motivo, para o relatório de vendas
+        $reasons = [];
+        foreach (['Preço', 'Sem resposta', 'Comprou em outro lugar'] as $p => $name) {
+            $reasons[] = $this->row('crm_loss_reasons', ['tenant_id' => $tenant, 'name' => $name, 'position' => $p]);
+        }
+        foreach ([[8, 'won', null, 2380, 6], [9, 'won', null, 1640, 3], [10, 'lost', 0, 990, 4], [11, 'lost', 1, 720, 1]] as $k => [$who, $status, $reason, $value, $daysAgo]) {
+            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$status === 'won' ? 3 : 2], 'contact_id' => $contacts[$who] ?? null, 'name' => $people[$who], 'phone' => null,
+                'email' => $this->slug($people[$who]).'@exemplo.com.br', 'position' => 8 + $k, 'value' => $value, 'notes' => 'Pedido de atacado',
+                'status' => $status, 'closed_at' => $this->now->copy()->subDays($daysAgo), 'lost_reason_id' => $reason === null ? null : $reasons[$reason],
+                'created_at' => $this->now->copy()->subDays($daysAgo + 9)]);
         }
 
         // Crediário (Contas a Receber): parcelas paga, vencida e a vencer
