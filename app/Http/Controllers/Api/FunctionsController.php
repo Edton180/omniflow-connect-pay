@@ -43,6 +43,7 @@ class FunctionsController extends Controller
         'outgoing-webhooks' => Functions\OutgoingWebhooks::class,
         'pdv' => Functions\Pdv::class,
         'finance' => Functions\Finance::class,
+        'sst-psy' => Functions\SstPsy::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,
