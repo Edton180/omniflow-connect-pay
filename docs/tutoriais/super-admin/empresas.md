@@ -1,0 +1,36 @@
+---
+titulo: Empresas da plataforma
+resumo: Veja todas as empresas, busque e filtre, cadastre uma empresa nova com o responsável e edite ou exclua.
+categoria: Super admin
+ordem: 1
+telas: /admin/tenants
+perfil: super
+video: super-admin/empresas
+---
+
+A tela **Empresas** lista todas as empresas que usam a plataforma, com a situação da assinatura, os usuários (usados e o limite), o limite de atendimentos e a data de criação. Ela fica no menu do super admin, em Plataforma › Empresas.
+
+![Empresas](midia/super-admin/empresas-1.jpg)
+
+## Encontrar uma empresa
+
+- Busque pelo nome ou pelo endereço (slug).
+- Filtre pela situação: ativa, em teste, vencida, suspensa ou cancelada.
+- **Exportar** baixa a lista.
+
+## Ações de cada empresa
+
+No menu **⋯** de cada linha:
+
+- **Editar**: nome, WhatsApp, vencimento, situação da assinatura e limites.
+- **Usuários e funcionalidades**: as pessoas da empresa e as funções que o plano libera.
+- **Excluir**: apaga a empresa. Use só quando tiver certeza, porque os dados da empresa saem junto.
+
+## Cadastrar uma empresa
+
+1. Clique em **Nova empresa**.
+2. Em **Informações**, envie a foto (opcional) e preencha o **Nome**, o **WhatsApp**, a **Data/Hora Vencimento** e o **Status da Assinatura** (teste ou ativa).
+3. Em **Cadastrar Usuário Responsável**, informe o nome, o **E-mail** e a **Senha** (mínimo 8 caracteres) do administrador da empresa.
+4. Clique em **Salvar**. A empresa recebe a mensagem de boas-vindas configurada em [Configurações do sistema](#super-admin/configuracoes-do-sistema).
+
+![Cadastrar empresa](midia/super-admin/empresas-2.jpg)

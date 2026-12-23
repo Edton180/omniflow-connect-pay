@@ -65,6 +65,11 @@ class DemoSeeder extends Seeder
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
+        // Comprovante de Pix aguardando conferência (Super admin › Comprovantes) e uma fatura vencida
+        $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Essencial - dezembro',
+            'due_date' => $this->now->copy()->subDay(), 'proof_file_url' => '/images/demo-comprovante-pix.png', 'proof_submitted_at' => $this->now->copy()->subHours(5)]);
+        $this->row('invoices', ['tenant_id' => $demoTenants[2], 'amount' => 99, 'currency' => 'BRL', 'status' => 'overdue', 'description' => 'Plano Básico - dezembro',
+            'due_date' => $this->now->copy()->subDays(3)]);
 
         $queues = [];
         foreach ([['Vendas', '#22c55e'], ['Suporte', '#3b82f6'], ['Financeiro', '#f59e0b']] as [$name, $color]) {
