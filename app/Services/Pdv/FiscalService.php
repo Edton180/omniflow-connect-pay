@@ -11,6 +11,7 @@ namespace App\Services\Pdv;
 use App\Data\Schema;
 use App\Services\Fiscal\FiscalCodes;
 use App\Services\Fiscal\FiscalDriver;
+use App\Services\Fiscal\FiscalNoteService;
 use App\Services\Fiscal\FiscalSale;
 use App\Services\Fiscal\FocusNfeDriver;
 use App\Services\Fiscal\Rtc\TaxEstimator;
@@ -498,6 +499,14 @@ class FiscalService
             }
         }
         if (! $order) {
+            // Nota avulsa (devolução, remessa etc.).
+            $notes = app(FiscalNoteService::class);
+            foreach ($keys as $key) {
+                if ($id = $notes->findByKey($tenantId, $key)) {
+                    return ['ok' => true, 'status' => $notes->refreshSystem($tenantId, $id)['fiscal_data']['status'] ?? null];
+                }
+            }
+
             return ['ok' => false, 'message' => 'Nota não encontrada nesta empresa.'];
         }
         $fiscal = $this->refresh((string) $order->id);

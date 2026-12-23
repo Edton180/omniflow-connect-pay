@@ -8,6 +8,7 @@ namespace App\Functions;
 
 use App\Data\Viewer;
 use App\Services\Finance\CustomerSheetService;
+use App\Services\Fiscal\FiscalNoteService;
 use App\Services\Fiscal\Sefaz\SefazCertificate;
 use App\Services\Pdv\BatchService;
 use App\Services\Pdv\ConsignmentService;
@@ -50,6 +51,8 @@ use InvalidArgumentException;
  * variations_generate, reservations, reservation_create, reservation_cancel, stock_overview,
  * supplier_return, supplier_returns, save_store, delete_store, fiscal_issue (nfce_issue),
  * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers,
+ * fiscal_operations, fiscal_operation_save, fiscal_notes, fiscal_note_save, fiscal_note_from_return, fiscal_note_delete,
+ * fiscal_note_issue, fiscal_note_refresh, fiscal_note_cancel (notas avulsas, só administrador),
  * presale_send, presales, presale_take, presale_cancel (pré-venda), discount_request, discount_approval,
  * discount_pending, discount_decide (aprovação de desconto pelo gerente),
  * quote_save, quotes, quote_get, quote_send, quote_status (orçamentos),
@@ -192,6 +195,15 @@ class Pdv extends ServerFunction
                 'fiscal_test' => ['test' => $this->fiscal->test($this->admin($viewer, $in))],
                 'fiscal_logo' => ['logo' => $this->fiscal->sendLogo($this->admin($viewer, $in), isset($in['png']) ? (string) $in['png'] : null)],
                 'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
+                'fiscal_operations' => ['operations' => app(FiscalNoteService::class)->operations($this->admin($viewer, $in))],
+                'fiscal_operation_save' => ['operation' => app(FiscalNoteService::class)->saveOperation($this->admin($viewer, $in), (array) ($in['operation'] ?? []))],
+                'fiscal_notes' => ['notes' => app(FiscalNoteService::class)->notes($this->admin($viewer, $in), isset($in['status']) ? (string) $in['status'] : null)],
+                'fiscal_note_save' => ['note' => app(FiscalNoteService::class)->save($viewer, $this->admin($viewer, $in), (array) ($in['note'] ?? []))],
+                'fiscal_note_from_return' => ['note' => app(FiscalNoteService::class)->fromSupplierReturn($viewer, $this->admin($viewer, $in), (string) ($in['return_id'] ?? ''))],
+                'fiscal_note_delete' => ['deleted' => app(FiscalNoteService::class)->delete($this->admin($viewer, $in), (string) ($in['id'] ?? ''))],
+                'fiscal_note_issue' => ['note' => app(FiscalNoteService::class)->issue($viewer, $this->admin($viewer, $in), (string) ($in['id'] ?? ''))],
+                'fiscal_note_refresh' => ['note' => app(FiscalNoteService::class)->refresh($viewer, $this->admin($viewer, $in), (string) ($in['id'] ?? ''))],
+                'fiscal_note_cancel' => ['note' => app(FiscalNoteService::class)->cancel($viewer, $this->admin($viewer, $in), (string) ($in['id'] ?? ''), (string) ($in['reason'] ?? ''))],
                 default => $this->fail('Ação inválida.'),
             } + ['success' => true];
         } catch (InvalidArgumentException $e) {
