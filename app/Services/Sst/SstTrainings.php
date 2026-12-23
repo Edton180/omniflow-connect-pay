@@ -53,6 +53,11 @@ class SstTrainings
 
         if ($table === 'sst_trainings') {
             unset($changes['appointment_id'], $changes['billed_at']);
+            // Certificado emitido confere o curso da turma: o curso não muda depois disso
+            if ($old && array_key_exists('course_id', $changes) && $changes['course_id'] !== ($old['course_id'] ?? null)
+                && DB::table('sst_training_participants')->where('training_id', $old['id'])->whereNotNull('cert_code')->exists()) {
+                throw new DataException('A turma já tem certificados emitidos: o curso não muda. Crie uma nova turma.', 422, 'locked');
+            }
             $kind = $merged['kind'] ?? 'training';
             if ($kind === 'training' && empty($merged['course_id'])) {
                 throw new DataException('Escolha o curso da turma.', 422, 'missing_fields');
@@ -103,6 +108,9 @@ class SstTrainings
                 throw new DataException('Turma não encontrada.', 422, 'invalid_reference');
             }
             if ($old === null || array_key_exists('employee_id', $changes) || array_key_exists('training_id', $changes)) {
+                if (! empty($training->billed)) {
+                    throw new DataException('Turma já cobrada: as inscrições não mudam. Crie uma nova turma para mais participantes.', 422, 'billed');
+                }
                 if ($training->status === 'canceled') {
                     throw new DataException('Turma cancelada.', 422, 'canceled');
                 }
@@ -147,6 +155,9 @@ class SstTrainings
     {
         if ($table === 'sst_training_participants' && ! empty($old['cert_code'])) {
             throw new DataException('Certificado já emitido: marque a falta ou a reprovação para cancelá-lo antes de excluir.', 409, 'in_use');
+        }
+        if ($table === 'sst_training_participants' && DB::table('sst_trainings')->where('id', $old['training_id'])->value('billed')) {
+            throw new DataException('Turma já cobrada: as inscrições não mudam.', 409, 'in_use');
         }
         if ($table === 'sst_trainings') {
             if (! empty($old['billed'])) {

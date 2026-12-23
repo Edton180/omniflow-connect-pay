@@ -114,6 +114,12 @@ class SstTrainingsTest extends TestCase
         $this->assertEquals([150.0, 150.0], $ar->pluck('amount')->map(fn ($v) => (float) $v)->all());
         $this->assertNotNull(DB::table('sst_trainings')->where('id', $tr)->value('billed_at'));
         $call('update', 'sst_trainings', ['billed' => false], $tr)->assertStatus(422);
+        // Depois de cobrada, a lista de inscritos não muda; com certificado emitido, o curso não muda
+        $e4 = $call('insert', 'sst_employees', ['tenant_id' => $t, 'company_id' => $company, 'name' => 'Lia Prado', 'cpf' => '86288366757', 'status' => 'active'])->assertOk()->json('data.0.id');
+        $call('insert', 'sst_training_participants', ['tenant_id' => $t, 'training_id' => $tr, 'employee_id' => $e4, 'company_id' => $company])->assertStatus(422);
+        $call('delete', 'sst_training_participants', [], $p1)->assertStatus(409);
+        $nr10 = $call('insert', 'sst_courses', ['tenant_id' => $t, 'name' => 'NR-10 básico', 'nr' => 'NR-10', 'hours' => 40])->assertOk()->json('data.0.id');
+        $call('update', 'sst_trainings', ['course_id' => $nr10], $tr)->assertStatus(422);
 
         // Evento sem curso; excluir apaga inscrições, lembretes e Agenda
         $ev = $call('insert', 'sst_trainings', ['tenant_id' => $t, 'kind' => 'event', 'title' => 'SIPAT 2027', 'starts_at' => $start])->assertOk()->json('data.0.id');
