@@ -61,7 +61,9 @@ class FinanceReportService
         $sales = DB::table('service_orders')->where('tenant_id', $tenantId)->whereIn('status', ['completed', 'delivered'])
             ->whereRaw('coalesce(completed_at, created_at) between ? and ?', [$a, $b]);
         $net = (float) (clone $sales)->sum('total_value');
-        $discounts = (float) (clone $sales)->sum('discount_value');
+        // Desconto da venda e dos itens (o total da venda já vem com os dois descontados).
+        $discounts = (float) (clone $sales)->sum('discount_value')
+            + (float) DB::table('service_order_items')->whereIn('service_order_id', (clone $sales)->select('id'))->sum('discount');
         $returns = (float) DB::table('sale_returns')->where('tenant_id', $tenantId)->whereBetween('created_at', [$a, $b])->sum('total');
         // Custo do que saiu nas vendas menos o que voltou nas devoluções; sem custo na movimentação, usa o custo do cadastro.
         $cogs = (float) DB::table('stock_movements as m')->join('products as p', 'p.id', '=', 'm.product_id')

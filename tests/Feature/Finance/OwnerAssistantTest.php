@@ -43,6 +43,10 @@ class OwnerAssistantTest extends TestCase
             });
             $m->shouldReceive('send')->andReturnUsing(function (array $ch, array $contact, string $text) {
                 $this->sent[] = ['channel' => $ch['id'], 'text' => $text];
+                // Como o envio real: abre um atendimento se o contato não tiver um aberto.
+                if (! DB::table('tickets')->where('contact_id', $contact['id'])->where('status', 'open')->exists()) {
+                    DB::table('tickets')->insert(['id' => Schema::newId(), 'tenant_id' => $ch['tenant_id'], 'contact_id' => $contact['id'], 'channel_id' => $ch['id'], 'channel' => $ch['type'], 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+                }
 
                 return ['message' => []];
             });
@@ -53,7 +57,8 @@ class OwnerAssistantTest extends TestCase
         // Do dono (sem o 9, com 55): responde no mesmo canal e não abre atendimento.
         $r = app(InboundMessageService::class)->handle($msg('551188887777', '#saldo'));
         $this->assertNull($r['ticket']);
-        $this->assertSame(0, DB::table('tickets')->count());
+        $this->assertSame(1, DB::table('tickets')->count(), 'o envio guarda a mensagem num atendimento');
+        $this->assertSame(0, DB::table('tickets')->whereIn('status', ['open', 'in_progress', 'pending'])->count(), 'a resposta não deixa atendimento aberto');
         $this->assertSame($channel, $this->sent[0]['channel']);
         $this->assertStringContainsString('Saldo nas contas', $this->sent[0]['text']);
         app(OwnerAssistant::class)->handle($msg('5511988887777', '# xyz'));

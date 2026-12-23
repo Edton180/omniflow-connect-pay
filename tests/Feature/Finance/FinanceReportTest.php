@@ -73,5 +73,10 @@ class FinanceReportTest extends TestCase
         $this->assertSame(30.0, $p['payable_today']['total']);
         $this->assertStringContainsString('1 venda(s), R$ 90,00', $panel->text($p));
         $this->assertStringContainsString('1. Caneca: 2 un', $panel->text($p, 'top'));
+
+        // Desconto dado no item também entra no bruto e nos descontos da DRE.
+        DB::table('service_order_items')->where('service_order_id', $order)->update(['discount' => 5]);
+        $t = $r->dre($tenant, $month, $today->toDateString())['total'];
+        $this->assertSame([105.0, 15.0, 90.0], [$t['gross'], $t['discounts'], $t['net']]);
     }
 }

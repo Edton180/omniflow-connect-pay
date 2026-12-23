@@ -118,8 +118,13 @@ class OwnerAssistant
     {
         try {
             $contact = app(OutboundService::class)->contact($tenantId, $phone, $name);
+            $open = DB::table('tickets')->where('contact_id', $contact['id'])->whereIn('status', ['open', 'in_progress', 'pending'])->pluck('id')->all();
+            $sent = $this->pdv->notifyContact($tenantId, (string) $contact['id'], $text, $channelId);
+            // O envio precisa de um atendimento para guardar a mensagem; o que ele abriu agora já nasce concluído.
+            DB::table('tickets')->where('contact_id', $contact['id'])->whereIn('status', ['open', 'in_progress', 'pending'])->whereNotIn('id', $open)
+                ->update(['status' => 'closed', 'closed_at' => now()->utc(), 'updated_at' => now()->utc()]);
 
-            return $this->pdv->notifyContact($tenantId, (string) $contact['id'], $text, $channelId);
+            return $sent;
         } catch (Throwable $e) {
             report($e);
 
