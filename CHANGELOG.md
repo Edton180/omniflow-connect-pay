@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.115.0] - 2026-12-23
+## [12.116.0] - 2026-12-23
 
 ### Adicionado
 - **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
@@ -14,6 +14,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
 - Modelos do WhatsApp: a tela ganhou o espaçamento das demais.
 - Disparo em massa: "Selecionar todos" marca só os contatos que aparecem na lista (busca, canal e etiqueta) e clicar no texto também marca.
+
+## [12.115.0] - 2026-12-23
+
+### Corrigido
+- **PDV:** a venda que acabou de ser aberta mostrava "Concluída" no topo antes de ser salva. Agora mostra "Nova venda" (ou "Nova" na OS), e o campo de situação diz "Status ao salvar".
+
+### Alterado
+- **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
 
 ## [12.114.0] - 2026-12-23
 
@@ -60,6 +68,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
 - **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
 - Tutorial "Laudos", com vídeo.
+
 ## [12.107.0] - 2026-12-22
 
 ### Alterado
