@@ -316,6 +316,26 @@ Pela API (função `pdv`, só administrador): `fiscal_operations`,
 `fiscal_note_from_return`, `fiscal_note_delete`, `fiscal_note_issue`,
 `fiscal_note_refresh` e `fiscal_note_cancel`.
 
+## Espaço do contador
+
+Em **Relatórios Fiscais › Contador**:
+
+- **Pacote do mês:** escolha o mês e clique em **Baixar pacote**. Vem um ZIP com
+  os XMLs das notas autorizadas e canceladas (vendas e notas avulsas, separados
+  por modelo), a lista das notas (`notas.csv`), as inutilizações do mês
+  (`inutilizacoes.csv`) e o resumo do resultado (`resumo.csv`: vendas,
+  descontos, devoluções, custo, taxas e resultado). Se o XML de alguma nota não
+  puder ser baixado do provedor, ela aparece em `xml-nao-baixados.csv` com o
+  endereço.
+- **Link para o contador:** informe o nome (e, se quiser, o e-mail e os dias de
+  validade, até 365) e clique em **Criar link**. Copie o link na hora: ele só
+  aparece completo essa vez. O contador abre o link, vê os últimos 12 meses com
+  quantas notas cada um tem e baixa o pacote que quiser, sem login e sem ver mais
+  nada do sistema. A lista mostra quantos downloads houve e o último acesso;
+  **Desativar** corta o link na hora.
+
+O sistema guarda só um resumo (hash) do código do link, nunca o link inteiro.
+
 ## O que ainda não entrou
 
 - **Substituição de NFS-e** (evento e105102) no SEFAZ direto: para corrigir uma

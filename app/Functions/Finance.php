@@ -13,6 +13,7 @@ use App\Services\Finance\FinanceReportService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\ReconcileService;
+use App\Services\Fiscal\AccountantService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
@@ -78,6 +79,9 @@ class Finance extends ServerFunction
                 'bank_ignore' => ['line' => $this->reconcile->ignore($tenantId, $id, $viewer->id)],
                 'bank_undo' => ['line' => $this->reconcile->undo($tenantId, $id)],
                 'panel' => ['panel' => $this->panel->summary($tenantId, $in['date'] ?? null)],
+                'accountant_links' => ['links' => app(AccountantService::class)->links($tenantId)],
+                'accountant_link_create' => ['link' => app(AccountantService::class)->createLink($tenantId, $viewer->id ?: null, $in)],
+                'accountant_link_revoke' => ['success' => app(AccountantService::class)->revokeLink($tenantId, $id)],
                 'dre' => $this->reports->dre($tenantId, $in['from'] ?? null, $in['to'] ?? null),
                 'cashflow' => $this->reports->cashflow($tenantId, (int) ($in['days'] ?? 90), (int) ($in['past_months'] ?? 6)),
                 'bank_clear' => ['removed' => $this->reconcile->clearPending($tenantId, (string) ($in['account_id'] ?? ''))],

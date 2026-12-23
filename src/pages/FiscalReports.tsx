@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FiscalNotesPanel, FiscalOperationsPanel } from "@/components/fiscal/FiscalNotesPanel";
+import { AccountantPanel } from "@/components/fiscal/AccountantPanel";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -150,11 +151,13 @@ export default function FiscalReports() {
             <TabsTrigger value="relatorios">Relatórios</TabsTrigger>
             <TabsTrigger value="notas">Notas avulsas</TabsTrigger>
             <TabsTrigger value="naturezas">Naturezas de operação</TabsTrigger>
+            <TabsTrigger value="contador">Contador</TabsTrigger>
           </TabsList>
           <TabsContent value="notas" className="mt-4">
             <FiscalNotesPanel tenantId={tenantId} openId={params.get("note")} onOpened={() => setParams({ tab: "notas" })} />
           </TabsContent>
           <TabsContent value="naturezas" className="mt-4"><FiscalOperationsPanel tenantId={tenantId} /></TabsContent>
+          <TabsContent value="contador" className="mt-4"><AccountantPanel tenantId={tenantId} /></TabsContent>
           <TabsContent value="relatorios" className="mt-4 space-y-6">
 
         <div className="flex flex-col sm:flex-row gap-3 items-end flex-wrap">

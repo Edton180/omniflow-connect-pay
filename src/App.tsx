@@ -92,6 +92,7 @@ const Calls = lazy(() => import("./pages/Calls"));
 const HelpCenterAdmin = lazy(() => import("./pages/HelpCenterAdmin"));
 const PublicHelpCenter = lazy(() => import("./pages/PublicHelpCenter"));
 const PublicMenu = lazy(() => import("./pages/PublicMenu"));
+const PublicAccountant = lazy(() => import("./pages/PublicAccountant"));
 import { TaskReminders } from "@/hooks/useTaskReminders";
 import { CallsProvider } from "@/components/calls/CallsProvider";
 import { Softphone } from "@/components/calls/Softphone";
@@ -277,6 +278,7 @@ const App = () => (
             <Route path="/cardapio/:token" element={<PublicMenu />} />
             <Route path="/validar" element={<PublicDocumentCheck />} />
             <Route path="/validar/:code" element={<PublicDocumentCheck />} />
+            <Route path="/contador/:token" element={<PublicAccountant />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
