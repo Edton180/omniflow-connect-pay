@@ -117,9 +117,12 @@ class KnowledgeFiles
                 ->map(fn ($r) => [array_sum(array_map(fn ($w) => str_contains($r->search, $w) ? 1 : 0, $terms)), $r->data])
                 ->sortByDesc(0)->take(15);
             if ($rows->isNotEmpty()) {
-                $meta = (json_decode((string) $t->metadata, true) ?: []) + ['rows' => 0];
+                $meta = (json_decode((string) $t->metadata, true) ?: []) + ['rows' => 0, 'columns' => []];
+                // O MySQL guarda JSON com as chaves reordenadas: volta para a ordem das colunas da planilha
+                $order = array_flip(array_map('strval', (array) $meta['columns']));
                 $out .= "\n\n## TABELA \"{$t->title}\" ({$meta['rows']} linhas; estas combinam com a conversa):\n"
-                    .$rows->map(fn ($r) => collect(json_decode($r[1], true))->map(fn ($v, $k) => "{$k}: {$v}")->implode('; '))->implode("\n");
+                    .$rows->map(fn ($r) => collect(json_decode($r[1], true))->sortBy(fn ($v, $k) => $order[$k] ?? PHP_INT_MAX)
+                        ->map(fn ($v, $k) => "{$k}: {$v}")->implode('; '))->implode("\n");
             }
         }
 
