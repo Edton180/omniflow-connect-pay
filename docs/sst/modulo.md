@@ -164,7 +164,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - PPP: `printPpp` monta o documento a partir do histórico de lotação, dos riscos que valem para cada
   período, dos exames, das CATs emitidas e dos responsáveis da empresa.
 
-## Etapa 4c (12.113.0): revisão, laudo externo e vencimentos
+## Etapa 4c (12.114.0): revisão, laudo externo e vencimentos
 
 - `sst_programs.status` ganhou `review`. Rascunho → revisão pede `reviewer_id` (profissional) e cria a
   tarefa "Revisar ..." (`review_task_id`, com `assigned_to` = usuário do profissional, se houver). Em

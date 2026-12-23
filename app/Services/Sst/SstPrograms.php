@@ -7,6 +7,7 @@
 namespace App\Services\Sst;
 
 use App\Data\DataException;
+use App\Data\Viewer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -74,6 +75,12 @@ class SstPrograms
             if (array_diff(array_keys($changes), ['status', 'review_note', 'updated_at']) || ! in_array($changes['status'] ?? null, ['draft', 'issued'], true)) {
                 throw new DataException('Documento em revisão. Devolva para rascunho para editar.', 409, 'locked');
             }
+            // O revisor escolhido decide; se ele não tem acesso ao sistema, qualquer um da equipe pode
+            $reviewerUser = DB::table('sst_professionals')->where('id', $merged['reviewer_id'] ?? null)->value('user_id');
+            $viewer = Viewer::current();
+            if ($reviewerUser && $reviewerUser !== $viewer->id && ! $viewer->isAdminOf($merged['tenant_id'] ?? null)) {
+                throw new DataException('Só o revisor escolhido ou o administrador pode aprovar ou devolver este documento.', 403, 'not_reviewer');
+            }
             $changes['reviewed_at'] = now()->toDateTimeString();
         }
         if (($changes['status'] ?? null) === 'review') {
@@ -127,7 +134,8 @@ class SstPrograms
                 'title' => mb_substr('Revisar '.($new['title'] ?: strtoupper((string) $new['kind'])).' v'.$new['version'].': '.($company->trade_name ?? $company->name ?? ''), 0, 255),
                 'description' => 'Revisor: '.($reviewer->name ?? '').'. Abra a empresa em Segurança do Trabalho › Empresas atendidas, aba Programas e laudos, para aprovar ou devolver.',
                 'due_at' => now()->addDays(2)->format('Y-m-d H:i:s'), 'status' => 'pending', 'priority' => 'medium',
-                'assigned_to' => $reviewer->user_id ?? null, 'created_at' => now(), 'updated_at' => now(),
+                // Revisor sem acesso ao sistema: a tarefa fica com quem mandou para revisão, para não sumir
+                'assigned_to' => $reviewer->user_id ?? Viewer::current()->id ?: null, 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('sst_programs')->where('id', $new['id'])->update(['review_task_id' => $id]);
 
@@ -191,6 +199,8 @@ class SstPrograms
             'risks' => $risks->map(fn ($r) => [
                 'matrix' => $matrixOf($r),
                 'hazard_type' => $r->hazard_type, 'hazard' => $r->hazard, 'esocial_code' => $r->esocial_code,
+                // Lotação do risco: o PPP usa para montar os períodos passados com o documento da época
+                'sector_id' => $r->sector_id, 'ghe_id' => $r->ghe_id, 'role_id' => $r->role_id,
                 'where' => implode(' · ', array_filter([$sectors[$r->sector_id] ?? null, isset($ghes[$r->ghe_id]) ? 'GHE '.$ghes[$r->ghe_id] : null, $roles[$r->role_id] ?? null])) ?: 'Empresa toda',
                 'source' => $r->source, 'damage' => $r->damage, 'exposure' => $r->exposure, 'assessment' => $r->assessment,
                 'technique' => $r->technique, 'measured_value' => $r->measured_value !== null ? (float) $r->measured_value : null,

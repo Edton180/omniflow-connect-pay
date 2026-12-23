@@ -56,8 +56,16 @@ class SstReviewTest extends TestCase
         $this->assertNotNull($row->reviewed_at);
         $this->assertSame('done', DB::table('tasks')->where('id', $task->id)->value('status'));
 
-        // Nova revisão, aprovada: emite com código de autenticidade
+        // Nova revisão: outro membro da equipe não decide no lugar do revisor
         $call('update', 'sst_programs', ['status' => 'review'], $doc)->assertOk();
+        $other = Schema::newId();
+        DB::table('users')->insert(['id' => $other, 'name' => 'Outro', 'email' => 'outro@teste.dev', 'password' => Hash::make('senha12345'), 'is_active' => true, 'email_verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('profiles')->insert(['id' => $other, 'tenant_id' => $t, 'full_name' => 'Outro']);
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $other, 'tenant_id' => $t, 'role' => 'agent']);
+        $this->actingAs(User::findOrFail($other))->postJson('/api/data', ['table' => 'sst_programs', 'op' => 'update', 'select' => '*', 'values' => ['status' => 'issued'],
+            'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $doc]]])->assertStatus(403);
+
+        // Aprovada pelo revisor: emite com código de autenticidade
         $call('update', 'sst_programs', ['status' => 'issued'], $doc)->assertOk();
         $row = DB::table('sst_programs')->where('id', $doc)->first();
         $this->assertSame('issued', $row->status);

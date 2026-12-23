@@ -24,9 +24,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Bot, Info, Loader2, MessageCircle, Pencil, Plus, Send, Trash2, UserRound } from "lucide-react";
+import { Bot, History, Info, Loader2, MessageCircle, Pencil, Plus, Send, Trash2, UserRound, Users, Zap } from "lucide-react";
+import { AgentTeamFields } from "@/components/ai/AgentTeamFields";
+import { SKILLS, type TeamFields } from "@/components/ai/agentSkills";
+import { AgentHistory } from "@/components/ai/AgentHistory";
 
-export interface AiAgent {
+export interface AiAgent extends TeamFields {
   id: string;
   name: string;
   instructions: string | null;
@@ -42,7 +45,7 @@ export interface AiAgent {
 }
 
 type Draft = Omit<AiAgent, "id"> & { id?: string };
-type ChatLine = { role: "cliente" | "agente"; text: string; handoff?: boolean };
+type ChatLine = { role: "cliente" | "agente"; text: string; handoff?: boolean; note?: boolean };
 
 const DEFAULT_KEYWORDS = "atendente, humano, pessoa, falar com alguem, falar com alguém, suporte humano";
 
@@ -58,6 +61,14 @@ const newDraft = (): Draft => ({
   use_knowledge: true,
   temperature: 0.4,
   is_active: true,
+  description: "",
+  role: "agent",
+  team_ids: [],
+  skills: [],
+  tone: "friendly",
+  reply_length: "short",
+  split_messages: false,
+  silent: false,
 });
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -74,6 +85,7 @@ export default function AiAgents() {
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [history, setHistory] = useState(false);
   const chatEnd = useRef<HTMLDivElement>(null);
 
   const { data, isLoading } = useQuery({
@@ -109,7 +121,7 @@ export default function AiAgents() {
   const open = (a?: AiAgent) => {
     setChat([]);
     setChatInput("");
-    setDraft(a ? { ...a, instructions: a.instructions ?? "", handoff_message: a.handoff_message ?? "", handoff_keywords: a.handoff_keywords ?? DEFAULT_KEYWORDS } : newDraft());
+    setDraft(a ? { ...a, description: a.description ?? "", instructions: a.instructions ?? "", handoff_message: a.handoff_message ?? "", handoff_keywords: a.handoff_keywords ?? DEFAULT_KEYWORDS } : newDraft());
   };
 
   const save = async () => {
@@ -156,15 +168,19 @@ export default function AiAgents() {
     setChatInput("");
     setThinking(true);
     try {
-      const res = await call<{ reply: string | null; handoff: boolean }>({
+      const res = await call<{ reply: string | null; handoff: boolean; parts?: string[]; actions?: { type: string }[]; routed_to?: string | null }>({
         action: "test",
         tenant_id: tenantId,
         id: draft.id,
         agent: draft,
-        messages: lines.filter((l) => !l.handoff).map(({ role, text }) => ({ role, text })),
+        messages: lines.filter((l) => !l.handoff && !l.note).map(({ role, text }) => ({ role, text })),
       });
       const next = [...lines];
-      if (res.reply) next.push({ role: "agente", text: res.reply });
+      if (res.routed_to) next.push({ role: "agente", text: `➜ O supervisor passou para ${res.routed_to}.`, note: true });
+      if (res.reply && !draft.silent) (res.parts?.length ? res.parts : [res.reply]).forEach((p) => next.push({ role: "agente", text: p }));
+      for (const a of res.actions ?? []) {
+        next.push({ role: "agente", text: `⚙ Usaria: ${SKILLS.find((s) => s.type === a.type)?.label ?? a.type} ${JSON.stringify(a)}`, note: true });
+      }
       if (res.handoff) next.push({ role: "agente", text: "➜ Aqui a conversa passaria para um atendente.", handoff: true });
       setChat(next);
     } catch (e) {
@@ -184,6 +200,7 @@ export default function AiAgents() {
           </div>
           <div className="flex gap-2 flex-wrap">
             {isSuperAdmin && tenants.length > 0 && <TenantSelector tenants={tenants} value={tenantId} onChange={setSelectedTenantId} />}
+            <Button variant="outline" onClick={() => setHistory(true)} disabled={!tenantId}><History className="h-4 w-4 mr-2" /> Histórico da IA</Button>
             <Button onClick={() => open()} disabled={!tenantId}><Plus className="h-4 w-4 mr-2" /> Novo agente</Button>
           </div>
         </div>
@@ -195,6 +212,7 @@ export default function AiAgents() {
             <p>Com menu no canal, o agente responde depois que o cliente escolhe a opção "Encaminhar para o chatbot". Sem menu, o primeiro agente ativo do canal responde direto.</p>
             <p>Ele passa para um atendente quando o cliente pede (palavras como "atendente"), quando não sabe responder ou depois do limite de respostas. O atendente pode devolver a conversa para a IA pelo botão no atendimento.</p>
             <p>As respostas usam a base de conhecimento (Chatbot › Base de conhecimento): quanto mais completa, melhor o agente.</p>
+            <p>Monte uma equipe: um supervisor entende o que o cliente quer e passa para o agente certo. Cada agente pode ganhar habilidades (etiquetas, transferir, concluir, CRM, contato, sequência), e tudo fica no Histórico da IA.</p>
           </AlertDescription>
         </Alert>
 
@@ -214,13 +232,16 @@ export default function AiAgents() {
               <Card key={a.id}>
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-lg flex items-center gap-2"><Bot className="h-5 w-5 text-primary" /> {a.name}</CardTitle>
+                    <CardTitle className="text-lg flex items-center gap-2">{a.role === "supervisor" ? <Users className="h-5 w-5 text-primary" /> : <Bot className="h-5 w-5 text-primary" />} {a.name}</CardTitle>
                     <Switch checked={a.is_active} onCheckedChange={(v) => toggle(a, v)} title={a.is_active ? "Ativo" : "Desativado"} />
                   </div>
-                  <CardDescription className="line-clamp-2">{a.instructions || "Sem instruções próprias: usa a personalidade do chatbot."}</CardDescription>
+                  <CardDescription className="line-clamp-2">{a.description || a.instructions || "Sem instruções próprias: usa a personalidade do chatbot."}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap gap-1">
+                    {a.role === "supervisor" && <Badge>Supervisor · {a.team_ids.length} na equipe</Badge>}
+                    {a.skills.length > 0 && <Badge variant="secondary"><Zap className="h-3 w-3 mr-1" />{a.skills.length} habilidade{a.skills.length > 1 ? "s" : ""}</Badge>}
+                    {a.silent && <Badge variant="outline">Silencioso</Badge>}
                     {a.channel_ids.length === 0 ? <Badge variant="secondary">Todos os canais</Badge> : a.channel_ids.map((c) => <Badge key={c} variant="outline">{channelName(c)}</Badge>)}
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -267,6 +288,7 @@ export default function AiAgents() {
                   <Textarea rows={6} value={draft.instructions ?? ""} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
                     placeholder="Você atende a Pizzaria Bella. Ajude com cardápio, horários e pedidos. Para pedidos, pergunte sabor, tamanho e endereço. Seja simpático e use emojis com moderação." />
                 </div>
+                <AgentTeamFields<Draft> tenantId={tenantId} draft={draft} setDraft={setDraft} agents={agents} queues={queues} />
                 <div className="space-y-2">
                   <Label>Canais onde o agente responde</Label>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -325,8 +347,8 @@ export default function AiAgents() {
                   {chat.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">Escreva como se fosse o cliente.</p>}
                   {chat.map((l, i) => (
                     <div key={i} className={`flex ${l.role === "cliente" ? "justify-end" : "justify-start"}`}>
-                      <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${l.handoff ? "bg-amber-500/15 text-foreground" : l.role === "cliente" ? "bg-primary text-primary-foreground" : "bg-background border"}`}>
-                        {l.role === "agente" && !l.handoff && <Bot className="h-3 w-3 inline mr-1" />}
+                      <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${l.note ? "bg-sky-500/10 text-xs text-muted-foreground" : l.handoff ? "bg-amber-500/15 text-foreground" : l.role === "cliente" ? "bg-primary text-primary-foreground" : "bg-background border"}`}>
+                        {l.role === "agente" && !l.handoff && !l.note && <Bot className="h-3 w-3 inline mr-1" />}
                         {l.role === "cliente" && <UserRound className="h-3 w-3 inline mr-1" />}
                         {l.text}
                       </div>
@@ -348,6 +370,7 @@ export default function AiAgents() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AgentHistory tenantId={tenantId} agents={agents} open={history} onOpenChange={setHistory} />
     </AppLayout>
   );
 }

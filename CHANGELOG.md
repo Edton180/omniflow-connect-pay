@@ -2,13 +2,33 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.113.0] - 2026-12-22
+## [12.114.0] - 2026-12-23
 
 ### Adicionado
 - **Segurança do Trabalho, etapa 4c:** **revisão** de programas e laudos antes da emissão. O revisor recebe a tarefa em Tarefas, o documento fica travado em revisão e o revisor aprova e emite, ou devolve com a observação.
 - **Laudo externo**: laudo de outro prestador com o PDF anexado (guardado em pasta privada da empresa), vigência e entrada no painel de vencimentos.
 - No Painel SST, o quadro **Programas e laudos a vencer ou em revisão** e o número de **afastados hoje** pelos afastamentos lançados.
 - Tutoriais "Laudos" e "Painel e empresas atendidas" atualizados, com vídeo.
+
+### Corrigido
+- Só o revisor escolhido (ou o administrador) aprova ou devolve um documento em revisão; revisor sem acesso ao sistema deixa a tarefa com quem mandou para revisão.
+- Prazo da CAT pula os feriados cadastrados da empresa e é recalculado quando a data do acidente muda ou o óbito é marcado.
+- Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
+- PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
+
+## [12.113.0] - 2026-12-22
+
+### Adicionado
+- **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
+  quer e passa a conversa para o agente certo da equipe (ou faz uma pergunta quando não dá para saber).
+- **Habilidades do agente**: pôr e tirar etiquetas, transferir para uma fila, passar para outro agente,
+  concluir o atendimento, criar e mover card no CRM, alterar e ler os dados do contato e inscrever em
+  sequência. Cada uma com "quando usar" e a lista do que está liberado; o servidor bloqueia o resto.
+- **Tom** (simpático, formal, direto), **tamanho da resposta** (curta, média, completa) e **quebra de textos
+  longos** em várias mensagens.
+- **Modo silencioso**: o agente só usa as habilidades, sem responder.
+- **Histórico da IA**: cada resposta, passagem, habilidade usada, ação bloqueada e erro, com link para a conversa.
+- O **Testar conversa** mostra as ações que o agente usaria, sem executá-las.
 
 ## [12.112.0] - 2026-12-22
 
