@@ -396,6 +396,62 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/inspecoes-e-denuncias',
+        login: 'admin',
+        inicio: '/sst/inspecoes',
+        passos: [
+            { legenda: 'Inspeções e denúncias reúne as inspeções com checklist, a investigação de acidentes, o canal de denúncias anônimo e o quadro de acidentes da NR-4.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/inspecoes"]') },
+            { legenda: 'Em Checklists ficam os modelos de inspeção, com os itens agrupados por seção. Há modelos prontos para começar.', foto: true,
+                acao: (h) => h.clicar('main [role="tab"]:has-text("Checklists")', 1000) },
+            { legenda: 'Para inspecionar, clique em Nova inspeção, escolha a empresa e o checklist e informe o local. Funciona no celular.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main [role="tab"]:has-text("Inspeções")', 800);
+                    await h.clicar('main button:has-text("Nova inspeção")');
+                    await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte');
+                    await opcao(h, campo(h, 'Checklist'), 'Inspeção geral de segurança');
+                    await h.digitar(campo(h, 'Local'), 'Setor de solda');
+                } },
+            { legenda: 'Marque cada item como Conforme, Não conforme ou Não se aplica. No item não conforme, anote o que encontrou e tire fotos com o celular.', foto: true,
+                acao: async (h) => {
+                    const itens = dialogo(h).locator('div.rounded-lg.border');
+                    const n = await itens.count();
+                    for (let i = 0; i < n; i++) {
+                        const b = itens.nth(i).locator(`button:text-is("${i === 2 ? 'Não conforme' : 'Conforme'}")`);
+                        if (await b.count()) await h.clicar(b.first(), 150);
+                    }
+                    await h.digitar(dialogo(h).locator('textarea[placeholder="O que foi encontrado"]').first(), 'Extintor do corredor vencido em novembro');
+                    await h.mostrar(dialogo(h).getByText('Gerar ação no plano e tarefa').first());
+                } },
+            { legenda: 'Concluir inspeção grava o resultado. Cada item não conforme vira uma ação no plano de ação da empresa e uma tarefa em Tarefas. Sem internet, a inspeção fica no aparelho e é enviada quando o sinal voltar.', foto: true,
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Concluir inspeção")'), 2000) },
+            { legenda: 'Na aba Investigação de acidentes, clique em Investigar. Registre a equipe, a sequência dos fatos, as causas e os por quês até a causa raiz.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main [role="tab"]:has-text("Investigação de acidentes")', 1000);
+                    await h.clicar(h.page.locator('main button:has-text("Investigar")').first(), 1000);
+                } },
+            { legenda: 'Inclua as ações para não acontecer de novo. Elas entram no plano e em Tarefas. O ícone de documento imprime o relatório da investigação.',
+                acao: (h) => h.mostrar(dialogo(h).getByText('Ações para não acontecer de novo')) },
+            { legenda: 'Em Denúncias, ative o canal de cada empresa. Divulgue o link ou imprima o cartaz com o QR Code. Quem denuncia não precisa se identificar.', foto: true,
+                acao: async (h) => {
+                    await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(600);
+                    await h.clicar('main [role="tab"]:has-text("Denúncias")', 1000);
+                    await h.clicar(h.page.locator('main button:has-text("Metalúrgica Horizonte")').first(), 1500);
+                } },
+            { legenda: 'Cada denúncia tem protocolo. Mude a situação, responda ao denunciante e faça anotações internas. Tudo fica no histórico, com quem abriu e quando.', foto: true,
+                acao: async (h) => {
+                    await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(600);
+                    await h.clicar(h.page.locator('main tr').filter({ hasText: 'Em apuração' }).first(), 1500);
+                } },
+            { legenda: 'O Quadro NR-4 mostra os acidentes por setor no período. Informe as horas trabalhadas para ver as taxas de frequência e de gravidade, e imprima.', foto: true,
+                acao: async (h) => {
+                    await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(600);
+                    await h.clicar('main [role="tab"]:has-text("Quadro NR-4")', 1000);
+                    await h.digitar(h.page.locator('main label:text-is("Horas trabalhadas no período") + *'), '176000');
+                } },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/matriz-de-risco',
         login: 'admin',
         inicio: '/sst/matriz',
