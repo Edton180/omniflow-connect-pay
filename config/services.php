@@ -50,4 +50,8 @@ return [
         ],
     ],
 
+    // Base pública dos Certificados de Aprovação de EPI (Ministério do Trabalho), lida toda semana
+    'sst' => [
+        'caepi_url' => env('SST_CAEPI_URL', 'ftp://ftp.mtps.gov.br/portal/fiscalizacao/seguranca-e-saude-no-trabalho/caepi/tgg_export_caepi.zip'),
+    ],
 ];
