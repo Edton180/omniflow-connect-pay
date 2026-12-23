@@ -73,6 +73,10 @@ class OwnerAssistantTest extends TestCase
         app(FinanceService::class)->saveSettings($tenant, ['daily_summary' => true, 'daily_summary_hour' => 19]);
         $a = app(OwnerAssistant::class);
         $this->assertSame(0, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 18:00', 'America/Sao_Paulo')));
+        DB::table('channels')->where('id', $channel)->update(['status' => 'inactive']);
+        DB::table('tickets')->update(['channel_id' => null]);
+        $this->assertSame(0, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 19:01', 'America/Sao_Paulo')), 'sem canal não envia');
+        DB::table('channels')->where('id', $channel)->update(['status' => 'active']);
         $this->assertSame(1, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 19:05', 'America/Sao_Paulo')));
         $this->assertSame(0, $a->dailySummaries(CarbonImmutable::parse('2026-12-22 20:05', 'America/Sao_Paulo')));
         $this->assertStringStartsWith('Resumo do dia', end($this->sent)['text']);

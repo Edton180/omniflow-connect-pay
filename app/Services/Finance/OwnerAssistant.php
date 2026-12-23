@@ -74,12 +74,19 @@ class OwnerAssistant
         $today = $now->toDateString();
         $sent = 0;
         foreach (DB::table('finance_settings')->where('daily_summary', true)->where('daily_summary_hour', '<=', $now->hour)
-            ->where(fn ($q) => $q->whereNull('last_summary_date')->orWhere('last_summary_date', '<', $today))->pluck('tenant_id') as $tenantId) {
+            ->where(fn ($q) => $q->whereNull('last_summary_date')->orWhere('last_summary_date', '<', $today))->get(['tenant_id', 'last_summary_date']) as $row) {
+            $tenantId = $row->tenant_id;
+            // Marca antes de enviar para não duplicar; se nada saiu, desfaz para tentar de novo na próxima hora.
             DB::table('finance_settings')->where('tenant_id', $tenantId)->update(['last_summary_date' => $today]);
             $text = "Resumo do dia\n".$this->panel->text($this->panel->summary($tenantId, $today))."\n\nMande #ajuda para ver o que mais posso responder.";
+            $ok = 0;
             foreach ($this->admins($tenantId) as $a) {
-                $sent += $this->send($tenantId, $a['phone'], $a['name'], $text) ? 1 : 0;
+                $ok += $this->send($tenantId, $a['phone'], $a['name'], $text) ? 1 : 0;
             }
+            if ($ok === 0) {
+                DB::table('finance_settings')->where('tenant_id', $tenantId)->update(['last_summary_date' => $row->last_summary_date]);
+            }
+            $sent += $ok;
         }
 
         return $sent;
