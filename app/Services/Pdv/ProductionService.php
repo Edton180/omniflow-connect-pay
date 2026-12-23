@@ -88,11 +88,12 @@ class ProductionService
 
     // ---------- Ordens de produção ----------
 
-    public function orders(string $tenantId, ?string $status = null): array
+    public function orders(string $tenantId, ?string $status = null, ?string $id = null): array
     {
         return DB::table('production_orders as o')->join('products as p', 'p.id', '=', 'o.product_id')
             ->leftJoin('stores as s', 's.id', '=', 'o.store_id')
             ->where('o.tenant_id', $tenantId)->when($status, fn ($q) => $q->where('o.status', $status))
+            ->when($id, fn ($q) => $q->where('o.id', $id))
             ->orderByDesc('o.number')->limit(200)
             ->get(['o.*', 'p.name as product_name', 's.name as store_name'])
             ->map(fn ($r) => ['components' => json_decode((string) ($r->components ?? ''), true)] + (array) $r)->all();
@@ -274,7 +275,7 @@ class ProductionService
 
     private function order(string $tenantId, string $id): array
     {
-        return collect($this->orders($tenantId))->firstWhere('id', $id) ?? throw new InvalidArgumentException('Ordem de produção não encontrada.');
+        return $this->orders($tenantId, null, $id)[0] ?? throw new InvalidArgumentException('Ordem de produção não encontrada.');
     }
 
     private function product(string $tenantId, string $id): object

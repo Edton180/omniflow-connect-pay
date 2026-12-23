@@ -63,5 +63,12 @@ class PickingTest extends TestCase
         $this->assertNull($p->cancel($tenant, $order)['picking_status']);
         $p->request($tenant, $order);
         $this->assertSame('done', $p->finish($viewer, $tenant, $order, [$item => 2])['picking_status']);
+
+        // Venda cancelada na fila sai dela e não pode ser concluída.
+        $p->request($tenant, $order);
+        DB::table('service_orders')->where('id', $order)->update(['status' => 'cancelled']);
+        $this->assertCount(0, $p->list($tenant));
+        $this->expectException(InvalidArgumentException::class);
+        $p->finish($viewer, $tenant, $order, [$item => 2]);
     }
 }

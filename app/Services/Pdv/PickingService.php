@@ -26,7 +26,7 @@ class PickingService
     {
         $orders = DB::table('service_orders as o')->leftJoin('contacts as c', 'c.id', '=', 'o.contact_id')
             ->leftJoin('profiles as p', 'p.id', '=', 'o.picked_by')
-            ->where('o.tenant_id', $tenantId)
+            ->where('o.tenant_id', $tenantId)->where('o.status', '!=', 'cancelled')
             ->when($storeId, fn ($q) => $q->where('o.store_id', $storeId))
             ->when($done, fn ($q) => $q->where('o.picking_status', 'done')->where('o.picked_at', '>=', now()->utc()->subDays(2)),
                 fn ($q) => $q->whereIn('o.picking_status', ['pending', 'picking']))
@@ -61,7 +61,7 @@ class PickingService
     public function start(Viewer $viewer, string $tenantId, string $orderId): array
     {
         $o = $this->order($tenantId, $orderId);
-        if (! in_array($o->picking_status, ['pending', 'picking'], true)) {
+        if ($o->status === 'cancelled' || ! in_array($o->picking_status, ['pending', 'picking'], true)) {
             throw new InvalidArgumentException('Este pedido não está na fila de separação.');
         }
         DB::table('service_orders')->where('id', $o->id)->update(['picking_status' => 'picking', 'picked_by' => $viewer->id ?: null, 'updated_at' => now()->utc()]);
@@ -76,7 +76,7 @@ class PickingService
     public function finish(Viewer $viewer, string $tenantId, string $orderId, array $counts, bool $partial = false, bool $notify = false): array
     {
         $o = $this->order($tenantId, $orderId);
-        if (! in_array($o->picking_status, ['pending', 'picking'], true)) {
+        if ($o->status === 'cancelled' || ! in_array($o->picking_status, ['pending', 'picking'], true)) {
             throw new InvalidArgumentException('Este pedido não está na fila de separação.');
         }
         $lines = [];
