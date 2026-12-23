@@ -103,7 +103,7 @@ module.exports = [
         login: 'admin',
         inicio: '/financeiro?aba=receber',
         passos: [
-            { legenda: 'Contas a Receber mostra as parcelas do crediário e do carnê: pendentes, vencidas, pagas e quantos clientes devem.', foto: true,
+            { legenda: 'Financeiro › A receber mostra as parcelas do crediário e do carnê: pendentes, vencidas, pagas e quantos clientes devem.', foto: true,
                 acao: (h) => h.mostrar('aside a[href="/financeiro"]') },
             { legenda: 'Os gráficos mostram o valor por mês, a situação das parcelas e os clientes que mais devem.',
                 acao: (h) => h.mostrar('main :text("Top Clientes")') },

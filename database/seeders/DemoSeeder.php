@@ -165,6 +165,20 @@ class DemoSeeder extends Seeder
                 'paid_at' => $status === 'paid' ? now()->addDays($days) : null, 'payment_method' => $status === 'paid' ? 'pix' : null, 'notes' => 'Crediário da loja']);
         }
 
+        // Financeiro: gaveta e banco com movimento, contas a pagar (vencida, a vencer, paga) e uma conta fixa
+        $gaveta = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Gaveta do caixa', 'kind' => 'cash', 'opening_balance' => 300, 'is_default' => false]);
+        $banco = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Banco do Brasil', 'kind' => 'bank', 'opening_balance' => 8500, 'is_default' => true]);
+        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual']] as [$acc, $d, $dir, $val, $desc, $src]) {
+            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src]);
+        }
+        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
+            'status' => 'paid', 'paid_at' => now()->subDays(8), 'paid_amount' => 149.90, 'payment_method' => 'pix', 'account_id' => $banco]);
+        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet]);
+        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null]] as [$desc, $sup, $val, $d, $doc]) {
+            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc]);
+        }
+        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
+
         $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {
             $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.45, 2), 'stock_quantity' => $stock, 'stock_min' => 5, 'sku' => 'BM-'.(1001 + $i), 'is_active' => true, 'product_type' => 'product', 'ncm' => '61091000', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);

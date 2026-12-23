@@ -1,37 +1,37 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.077
-Contas a Receber mostra as parcelas do crediário e do carnê: pendentes, vencidas, pagas e quantos clientes devem.
+00:00:00.001 --> 00:00:08.606
+Financeiro › A receber mostra as parcelas do crediário e do carnê: pendentes, vencidas, pagas e quantos clientes devem.
 
 2
-00:00:08.077 --> 00:00:14.656
+00:00:08.606 --> 00:00:15.173
 Os gráficos mostram o valor por mês, a situação das parcelas e os clientes que mais devem.
 
 3
-00:00:14.656 --> 00:00:25.841
+00:00:15.173 --> 00:00:26.442
 Busque pelo cliente ou filtre por situação.
 
 4
-00:00:25.841 --> 00:00:33.218
+00:00:26.442 --> 00:00:33.792
 Cada parcela mostra o cliente, o número da parcela, o vencimento e o valor. Vencida fica em vermelho.
 
 5
-00:00:33.218 --> 00:00:41.561
+00:00:33.792 --> 00:00:42.186
 Cobrar gera Pix, boleto ou link de pagamento pelo meio de pagamento ativo e manda ao cliente pelo WhatsApp.
 
 6
-00:00:41.561 --> 00:00:49.062
+00:00:42.186 --> 00:00:49.750
 Depois de cobrar, o mesmo menu reenvia, confere o pagamento e copia o código Pix ou a linha do boleto.
 
 7
-00:00:49.062 --> 00:00:53.937
+00:00:49.750 --> 00:00:54.630
 Recebeu no balcão? Clique em Baixar.
 
 8
-00:00:53.937 --> 00:00:59.623
+00:00:54.630 --> 00:01:00.316
 Escolha como o cliente pagou e clique em Confirmar Pagamento.
 
 9
-00:00:59.623 --> 00:01:05.093
+00:01:00.316 --> 00:01:05.739
 A parcela vira Paga, com a data do pagamento.
