@@ -265,3 +265,22 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `to_pgr` (risco psicossocial, ação com responsável, prazo de 30 ou 90 dias e aferição, e tarefa; sem duplicar).
 - Telas `/sst/psicossocial` e `/psicossocial/:token` (pública).
 
+## Fase 8 (12.120.0): eSocial (SST)
+
+- Tabelas `sst_esocial_config` (por empresa cliente do sistema: ambiente 1 produção ou 2 produção restrita,
+  certificado A1 e senha criptografados, titular, documento e validade) e `sst_esocial_events` (evento, origem,
+  `event_id` de 36 caracteres, `ind_retif`, `original_id`, recibo, dados completados na tela, XML sem assinatura,
+  situação ready, error, sent, accepted, rejected, replaced ou excluded, mensagens e protocolo do lote).
+  `sst_companies.esocial_key` (link do contador) e `sst_employees.esocial_category` (sem matrícula).
+- `App\Services\Sst\Esocial\EsocialEvents` monta S-2210, S-2220, S-2221, S-2240 e S-3000; `EsocialXml` confere
+  com os XSD oficiais em `resources/esocial/v_S_01_03_00` (sem assinatura, com uma cópia em que a assinatura é
+  opcional) e assina (RSA-SHA256, C14N, referência ao documento todo); `EsocialClient` envia o lote (grupo 2) e
+  consulta o processamento por SOAP 1.1 com o certificado do cliente.
+- `POST /api/functions/sst-esocial`: status, environment, certificate, remove_certificate, pending, generate,
+  rebuild, retify, exclude, delete, send, check, xml, export, accountant_key e sign_file (assinatura destacada
+  CAdES .p7s pelo `openssl cms`). Só administradores e gerentes.
+- `GET /api/esocial-contador/{link}` e `/xml/{id}` (sem login, 30 por minuto); tela pública `/contador/esocial/:key`.
+- `php artisan sst:esocial-check` a cada 10 minutos consulta os lotes enviados.
+- S-2240 volta às pendências quando muda a impressão digital da exposição (setor, cargo, unidade, responsável e
+  riscos com código da tabela 24, medição e EPC/EPI).
+

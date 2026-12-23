@@ -60,7 +60,7 @@ export function EmployeeDialog({ open, onOpenChange, employee, companies, defaul
     const values = {
       company_id: f.company_id, unit_id: f.unit_id || null, sector_id: f.sector_id || null, role_id: f.role_id || null, ghe_id: f.ghe_id || null,
       name: f.name.trim(), cpf: onlyDigits(f.cpf), birth_date: f.birth_date || null, gender: f.gender || null,
-      registration: f.registration || null, admission_date: f.admission_date || null, dismissal_date: f.dismissal_date || null,
+      registration: f.registration || null, esocial_category: onlyDigits(f.esocial_category || "").slice(0, 3) || null, admission_date: f.admission_date || null, dismissal_date: f.dismissal_date || null,
       phone: f.phone || null, email: f.email || null, status: f.status || "active", notes: f.notes || null,
     };
     const { error } = employee
@@ -101,6 +101,7 @@ export function EmployeeDialog({ open, onOpenChange, employee, companies, defaul
           <div className="space-y-1 sm:col-span-2"><Label>Nome completo *</Label><Input value={f.name || ""} onChange={(e) => set("name", e.target.value)} /></div>
           <div className="space-y-1"><Label>CPF *</Label><Input value={f.cpf || ""} onChange={(e) => set("cpf", e.target.value)} onBlur={() => set("cpf", formatDoc(f.cpf, "cpf"))} /></div>
           <div className="space-y-1"><Label>Matrícula (eSocial)</Label><Input value={f.registration || ""} onChange={(e) => set("registration", e.target.value)} /></div>
+          {!f.registration && <div className="space-y-1"><Label>Categoria do eSocial (sem vínculo de emprego)</Label><Input inputMode="numeric" maxLength={3} placeholder="Ex.: 901 estagiário" value={f.esocial_category || ""} onChange={(e) => set("esocial_category", e.target.value)} /></div>}
           <div className="space-y-1"><Label>Data de nascimento</Label><Input type="date" value={f.birth_date || ""} onChange={(e) => set("birth_date", e.target.value)} /></div>
           <div className="space-y-1">
             <Label>Sexo</Label>

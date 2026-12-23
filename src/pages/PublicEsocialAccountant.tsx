@@ -39,7 +39,7 @@ export default function PublicEsocialAccountant() {
   return (
     <div className="min-h-screen bg-muted/30 p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-4">
-        <div className="flex items-center gap-3"><FileCheck2 className="h-7 w-7 text-primary" /><div><h1 className="text-xl font-semibold">eSocial: eventos de SST</h1><p className="text-sm text-muted-foreground">{panel.company.name}{panel.company.document ? ` · ${panel.company.document}` : ""}</p></div></div>
+        <div className="flex items-center gap-3"><FileCheck2 className="h-7 w-7 text-primary" /><div><h1 className="text-xl font-semibold">eSocial: eventos de SST</h1><p className="text-sm text-muted-foreground">{panel.company.name}{panel.company.document ? ` · ${panel.company.document.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}` : ""}</p></div></div>
         <div className="max-w-sm space-y-1"><Label htmlFor="q">Buscar</Label><Input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Evento, funcionário ou recibo" /></div>
         <div className="rounded-md border bg-background overflow-x-auto">
           <Table>
