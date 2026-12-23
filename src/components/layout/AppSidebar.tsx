@@ -1,10 +1,10 @@
-import { 
+import {
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
   Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -65,6 +65,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock, section: "sst" },
   { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance, section: "sst" },
   { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat, section: "sst" },
+  { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },

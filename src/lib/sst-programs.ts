@@ -259,7 +259,7 @@ export function printProgram(w: Window, p: SstProgram, snap: Snapshot, brand: { 
     ${kind.actions ? `<h3>Plano de ação</h3>${snap.actions.length ? `<table><thead><tr><th>Ação</th><th>Risco</th><th>Medida</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>${actions}</tbody></table>` : "<p>Nenhuma ação registrada.</p>"}` : ""}
     ${history.length ? `<h3>Histórico de revisões</h3><table><thead><tr><th>Versão</th><th>Emissão</th><th>O que mudou</th></tr></thead><tbody>${history.map((h) => `<tr><td>${h.version}</td><td>${esc(fmtDate(h.issued_at)) || "Rascunho"}</td><td>${esc(h.revision_note)}</td></tr>`).join("")}</tbody></table>` : ""}
     <div class="sign"><div>${pro ? proLine : "Responsável técnico"}</div></div>
-    ${p.auth_code ? `<p class="muted" style="text-align:center;margin-top:24px">Código de autenticidade: <b>${esc(p.auth_code)}</b></p>` : ""}
+    ${p.auth_code ? `<p class="muted" style="text-align:center;margin-top:24px">Código de autenticidade: <b>${esc(p.auth_code)}</b><br>Confira em ${esc(window.location.origin)}/validar/${esc(p.auth_code)}</p>` : ""}
     <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`);
   w.document.close();
 }
