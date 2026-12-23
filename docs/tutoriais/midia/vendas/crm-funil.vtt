@@ -1,49 +1,69 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.450
-CRM / Kanban é o funil de vendas. No topo: leads, valor no funil, fechamentos, conversão, ticket médio e valor ganho.
+00:00:00.000 --> 00:00:08.422
+CRM / Kanban é o funil de vendas. No topo: leads, valor em aberto, ganhos, taxa de ganho, ticket médio e valor ganho.
 
 2
-00:00:08.450 --> 00:00:15.332
+00:00:08.422 --> 00:00:15.309
 A barra colorida mostra quantos leads há em cada etapa e a conversão de uma etapa para a outra.
 
 3
-00:00:15.332 --> 00:00:23.030
-Busque pelo nome, e-mail ou telefone, ou filtre uma etapa.
+00:00:15.309 --> 00:00:26.473
+Cada painel é um funil separado (vendas, pós-venda, recrutamento). Painéis cria, renomeia, duplica e liga a perda automática por dias parado.
 
 4
-00:00:23.030 --> 00:00:27.228
-Clique em Novo Lead.
+00:00:26.473 --> 00:00:36.753
+Feche a janela. Busque pelo nome, e-mail ou telefone, ou filtre uma etapa.
 
 5
-00:00:27.228 --> 00:00:43.814
-Vincule a um contato (nome, e-mail e telefone vêm dele) ou preencha à mão. Informe o valor, a etapa e uma observação.
+00:00:36.753 --> 00:00:40.923
+Clique em Novo Lead.
 
 6
-00:00:43.814 --> 00:00:49.606
-Clique em Criar Lead. O cartão entra na etapa escolhida.
+00:00:40.923 --> 00:00:57.602
+Vincule a um contato (nome, e-mail e telefone vêm dele) ou preencha à mão. Informe o valor, a etapa e uma observação.
 
 7
-00:00:49.606 --> 00:00:56.330
-Arraste o cartão para a próxima etapa quando a negociação avançar.
+00:00:57.602 --> 00:01:03.388
+Clique em Criar Lead. O cartão entra na etapa escolhida.
 
 8
-00:00:56.330 --> 00:01:03.460
-Passe o mouse no cartão: o lápis edita, o balão abre a conversa do contato e o X exclui o lead.
+00:01:03.388 --> 00:01:10.135
+Arraste o cartão para a próxima etapa quando a negociação avançar.
 
 9
-00:01:03.460 --> 00:01:12.864
-O lápis abre o lead. Em Lembretes, Nova cria uma tarefa com data para você não esquecer o retorno.
+00:01:10.135 --> 00:01:19.448
+Passe o mouse no cartão: agendar mensagem, Ganhar, Perder e mandar para a lixeira. Clicar no cartão abre a edição com os lembretes.
 
 10
-00:01:12.864 --> 00:01:18.158
-O lembrete aparece no cartão, em vermelho quando atrasado. Feche sem salvar.
+00:01:19.448 --> 00:01:28.253
+Ganhar fecha o negócio com uma comemoração. O cartão sai de Em aberto e entra em Ganhos.
 
 11
-00:01:18.158 --> 00:01:27.300
-Etapas cria, colore e remove as etapas do funil. Cada uma mostra a conversão.
+00:01:28.253 --> 00:01:41.862
+Perder pede o motivo (preço, sem resposta…). O motivo vai para o relatório de vendas.
 
 12
-00:01:27.300 --> 00:01:30.680
-Adicionar cria a etapa. Feche sem adicionar.
+00:01:41.862 --> 00:01:46.485
+Clique em Marcar como perdido.
+
+13
+00:01:46.485 --> 00:01:59.822
+As abas Em aberto, Ganhos, Perdidos e Todos separam os negócios. Num ganho ou perdido, Reabrir devolve ao funil.
+
+14
+00:01:59.822 --> 00:02:05.026
+O botão vermelho de atrasados mostra só os cartões com prazo vencido.
+
+15
+00:02:05.026 --> 00:02:12.153
+Lista mostra tudo numa tabela: mude etapa, valor e prazo direto na linha.
+
+16
+00:02:12.153 --> 00:02:19.444
+Calendário mostra os cartões pelo prazo, mês a mês.
+
+17
+00:02:19.444 --> 00:02:28.703
+A lixeira guarda por 30 dias os cartões apagados. Restaurar devolve o cartão ao funil.

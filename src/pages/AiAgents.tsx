@@ -42,6 +42,7 @@ export interface AiAgent extends TeamFields {
   use_knowledge: boolean;
   temperature: number;
   is_active: boolean;
+  knowledge_categories: string[];
 }
 
 type Draft = Omit<AiAgent, "id"> & { id?: string };
@@ -70,6 +71,7 @@ const newDraft = (): Draft => ({
   split_messages: false,
   silent: false,
   follow_up: null,
+  knowledge_categories: [],
 });
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -109,6 +111,15 @@ export default function AiAgents() {
     queryFn: async () => {
       const { data } = await db.from("queues").select("id, name").eq("tenant_id", tenantId).order("name");
       return (data ?? []) as { id: string; name: string }[];
+    },
+    enabled: !!tenantId,
+  });
+
+  const { data: kbCategories = [] } = useQuery({
+    queryKey: ["ai-agent-kb-categories", tenantId],
+    queryFn: async () => {
+      const { data } = await db.from("ai_knowledge_base").select("category").eq("tenant_id", tenantId);
+      return [...new Set(((data ?? []) as { category: string | null }[]).map((r) => r.category).filter((c): c is string => !!c))].sort();
     },
     enabled: !!tenantId,
   });
@@ -333,6 +344,21 @@ export default function AiAgents() {
                     <Label>Usar a base de conhecimento</Label>
                     <Switch checked={draft.use_knowledge} onCheckedChange={(v) => setDraft({ ...draft, use_knowledge: v })} />
                   </div>
+                  {draft.use_knowledge && kbCategories.length > 0 && (
+                    <div className="space-y-1 sm:col-span-2 rounded-md border p-3" data-testid="agent-kb-categories">
+                      <Label>Categorias da base que este agente usa</Label>
+                      <div className="flex flex-wrap gap-3">
+                        {kbCategories.map((c) => (
+                          <label key={c} className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={draft.knowledge_categories.includes(c)}
+                              onCheckedChange={(v) => setDraft({ ...draft, knowledge_categories: v ? [...draft.knowledge_categories, c] : draft.knowledge_categories.filter((x) => x !== c) })} />
+                            {c}
+                          </label>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">Nenhuma marcada = toda a base. Arquivos e tabelas entram só no trecho ligado à conversa.</p>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <Label>Criatividade ({draft.temperature.toFixed(1)})</Label>
                     <input type="range" min={0} max={1} step={0.1} value={draft.temperature} className="w-full"

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.121.0] - 2026-12-23
+## [12.123.0] - 2026-12-23
 
 ### Adicionado
 - **Conciliação bancária** (Financeiro › Conciliação): importe o extrato do banco em OFX e confira linha a linha. O sistema sugere o lançamento com o mesmo valor (até 5 dias de diferença), dá baixa numa conta a pagar em aberto com a data do banco ou cria o lançamento da linha (tarifa, rendimento, Pix recebido). O que bate certinho é conciliado sozinho, o mesmo extrato não entra duas vezes e a lista mostra o que está no sistema e não apareceu no banco.
@@ -13,6 +13,36 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - O financeiro não apaga uma conta com extrato importado (só desativa), o fluxo de caixa põe o lançamento com data futura no dia dele e o resumo conta todo orçamento ainda válido.
+
+## [12.122.0] - 2026-12-23
+
+### Adicionado
+- **Tutoriais do super admin** na Central de Suporte, com texto, imagens reais e vídeo legendado: empresas,
+  usuários, revenda, configurações do sistema, cobrança da plataforma, visão de todas as empresas, servidor
+  (saúde, backup, atualização e domínios), servidores de WhatsApp, site e temas, webhooks e auditoria.
+- **Tutoriais do CRM refeitos**: painéis, ganhar e perder com motivo, atrasados, lista, calendário e lixeira;
+  tutorial novo de automações das etapas, follow-up automático, campos personalizados e relatório de vendas.
+- **Tutoriais do Financeiro**: contas a pagar, contas fixas e categorias; caixa e bancos com transferências,
+  fechamento do caixa do PDV e taxas da maquininha; aviso de vencimento, multa e juros e ficha do cliente.
+  O vídeo de contas a receber foi regravado na tela nova.
+- Banco de demonstração com negócios ganhos e perdidos, contas e despesas do Financeiro, usuários de revenda
+  e faturas com comprovante e vencida.
+
+### Corrigido
+- Faturas e pagamentos do super admin mostravam "Empresa não encontrada": a relação com a empresa pegava a
+  coluna de quem cobra em vez da empresa cobrada.
+- A busca do CRM sumia ao filtrar quando apareciam o total de resultados e os atrasados.
+- As taxas da maquininha sumiam da tela depois de salvar, até recarregar a página.
+- As janelas de novo usuário e de comprovante de pagamento passavam da altura da tela.
+
+## [12.121.0] - 2026-12-23
+
+### Adicionado
+- **Base de conhecimento com arquivos** (Chatbot › Base de conhecimento › Enviar arquivo): PDF, Word (.docx),
+  TXT, Excel (.xlsx) e CSV. Texto vira consulta da IA; planilhas viram tabelas e a IA recebe só as linhas
+  ligadas à conversa (ex.: preço e estoque do produto citado).
+- **Categorias da base por agente**: cada agente de IA usa só as categorias marcadas.
+- O chatbot e os agentes recebem os trechos dos arquivos ligados ao que o cliente escreveu.
 
 ## [12.120.0] - 2026-12-23
 

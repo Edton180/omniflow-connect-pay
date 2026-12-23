@@ -615,7 +615,7 @@ function CardFeesCard() {
   const { toast } = useToast();
   const [rows, setRows] = useState<Fee[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const { data } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: ["finance-card-fees", tenantId],
     queryFn: async () => {
       const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "card_fees" } });
@@ -632,6 +632,7 @@ function CardFeesCard() {
     setBusy(false);
     if (r) {
       toast({ title: "Taxas salvas", description: "Valem para os próximos fechamentos de caixa." });
+      await refetch(); // sem isso a lista some até recarregar a página
       setRows(null);
     }
   };
