@@ -175,3 +175,22 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - Painel SST: documentos emitidos vencidos ou que vencem em 60 dias (sem versão nova emitida) e os em
   revisão; "Afastados hoje" conta pelos `sst_leaves`.
 - Assinatura ICP-Brasil nos PDFs fica para a fase 8, junto com o certificado A1 do eSocial.
+
+## Fase 5 (12.115.0): EPI e EPC
+
+- Tabelas `sst_ppe` (catálogo: CA, validade e situação do CA, fabricante, troca em dias, rodízio,
+  `product_id` do Estoque), `sst_ppe_deliveries` (entrega com CA da data, próxima troca, assinatura,
+  selfie, local, devolução) e `sst_epcs` (manutenção periódica com tarefa). Regras em `SstPpe`.
+- Entrega: recusa EPI inativo ou com CA vencido (NR-6); guarda o CA da data; com produto ligado, dá
+  baixa no Estoque (`PdvService::moveStock`, tipo `exit`); troca devolve a entrega anterior do mesmo EPI;
+  devolução com "voltar ao estoque" faz a entrada; entrega não assinada excluída devolve ao estoque.
+- Assinatura: PNG do quadro e selfie no bucket privado `sst-docs`; `signed_at` é a hora do servidor e a
+  entrega assinada fica travada (só devolução e observações mudam) e não é excluída.
+- CA: `php artisan sst:caepi` (toda segunda, 05:00) lê a base pública de CA (`SST_CAEPI_URL`, .zip ou
+  .txt) e atualiza validade, situação e fabricante dos EPIs com aquele número. A tela aceita o mesmo
+  arquivo enviado à mão.
+- EPC: `next_due_on` = última manutenção + período; tarefa "Manutenção do EPC" em Tarefas. Concluir a
+  tarefa (ou "Registrar manutenção") grava a manutenção de hoje e abre a próxima.
+- Tela `/sst/epi`: painel de alertas, catálogo (lote, arquivo de CA, etiquetas com QR Code que abrem a
+  entrega daquele EPI), entregas em lote, assinatura, devolução, ficha de EPI em PDF e EPC. O Painel SST
+  mostra CA vencido, troca atrasada e EPC com manutenção vencida.

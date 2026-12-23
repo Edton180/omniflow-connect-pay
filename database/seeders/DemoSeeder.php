@@ -371,9 +371,9 @@ class DemoSeeder extends Seeder
             $ppeIds[$name] = $this->row('sst_ppe', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'ca_number' => $ca, 'ca_expires_on' => $this->now->copy()->addDays($valid)->toDateString(), 'ca_status' => $valid > 0 ? 'VÁLIDO' : 'VENCIDO',
                 'manufacturer' => $maker, 'product_id' => $product, 'replace_days' => $every, 'shared' => false, 'active' => true]);
         }
-        $deliver = function (array $emp, int $company, string $ppe, int $ago, bool $signed) use ($tenant, $companyIds, $ppeIds, $sigFile) {
+        $deliver = function (array $emp, int $company, string $ppe, int $ago, bool $signed) use ($tenant, $companyIds, $ppeIds, $sigFile, $tz) {
             $p = DB::table('sst_ppe')->where('id', $ppeIds[$ppe])->first();
-            $at = $this->now->copy()->subDays($ago)->setTime(8, 15);
+            $at = Carbon::now($tz)->subDays($ago)->setTime(8, 15)->utc();
             $this->row('sst_ppe_deliveries', ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'ppe_id' => $p->id, 'quantity' => 1, 'reason' => 'entrega',
                 'delivered_at' => $at, 'ca_number' => $p->ca_number, 'ca_expires_on' => $p->ca_expires_on, 'next_change_on' => $at->copy()->addDays((int) $p->replace_days)->toDateString(),
                 'signature_url' => $signed ? "/files/sst-docs/{$tenant}/epi/{$sigFile}" : null, 'signed_at' => $signed ? $at->copy()->addMinutes(2) : null, 'geo' => $signed ? '-23.46280,-46.53330' : null,

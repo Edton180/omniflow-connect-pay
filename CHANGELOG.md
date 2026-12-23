@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.115.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 5: EPI e EPC** (nova tela **EPI e EPC**). Catálogo de EPI com o número e a validade do CA, grupo da NR-6, fabricante, troca periódica, uso em rodízio e ligação com o produto do Estoque. Cadastro em lote.
+- Validade e situação do CA atualizadas toda semana pela base pública do Ministério do Trabalho, ou pelo arquivo da base enviado na tela.
+- **Entrega de EPI** para um ou vários funcionários, com **assinatura na tela** (dedo ou caneta), **selfie**, data, hora e local. EPI com CA vencido não é entregue. Entrega assinada fica travada.
+- Baixa automática no Estoque, devolução (com volta ao estoque), troca que devolve a entrega anterior e aviso de troca vencendo.
+- **Ficha de controle de EPI** em PDF, com o CA de cada entrega, as assinaturas e a declaração da NR-6, e **etiquetas com QR Code** que abrem a entrega daquele EPI no celular.
+- **EPC** com manutenção periódica: a tarefa vai para Tarefas e, ao ser concluída, registra a manutenção e agenda a próxima.
+- Painel SST com CA vencido, troca atrasada e EPC com manutenção vencida. Tutorial "EPI e EPC" com vídeo.
+
 ## [12.114.0] - 2026-12-23
 
 ### Adicionado
