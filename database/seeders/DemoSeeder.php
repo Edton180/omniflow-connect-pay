@@ -434,6 +434,51 @@ class DemoSeeder extends Seeder
             $row['id'] = $this->row('sst_epcs', $row);
             \App\Services\Sst\SstPpe::syncEpc($row, null);
         }
+
+        // Treinamentos: cursos exigidos por cargo, certificados em dia, vencendo e vencidos, turma
+        // prevista com inscritos e um evento (SIPAT); certificados com código de conferência
+        $courses = [];
+        foreach ([
+            ['NR-06', 'Uso correto de EPI', 2, 12, "Tipos de EPI e CA\nUso, guarda e conservação\nResponsabilidades do empregado e do empregador"],
+            ['NR-12', 'Segurança em máquinas e equipamentos', 8, 24, "Riscos mecânicos\nDispositivos de segurança e parada de emergência\nBloqueio e etiquetagem"],
+            ['NR-35', 'Trabalho em altura', 8, 24, "Análise de risco e permissão de trabalho\nSistemas de proteção contra quedas\nResgate e primeiros socorros"],
+            ['NR-23', 'Brigada de incêndio', 8, 12, "Classes de fogo e extintores\nAbandono de área\nPrimeiros socorros"],
+        ] as [$nr, $name, $hours, $months, $content]) {
+            $courses[$nr] = $this->row('sst_courses', ['tenant_id' => $tenant, 'name' => $name, 'nr' => $nr, 'hours' => $hours, 'validity_months' => $months, 'content' => $content, 'active' => true]);
+        }
+        $this->row('sst_course_requirements', ['tenant_id' => $tenant, 'course_id' => $courses['NR-06'], 'company_id' => $companyIds[0], 'role_id' => null]);
+        $this->row('sst_course_requirements', ['tenant_id' => $tenant, 'course_id' => $courses['NR-12'], 'company_id' => $companyIds[0], 'role_id' => $roleIds[0]['Usinagem']]);
+        $this->row('sst_course_requirements', ['tenant_id' => $tenant, 'course_id' => $courses['NR-35'], 'company_id' => $companyIds[1], 'role_id' => $roleIds[1]['Obra']]);
+        $class = function (array $t, array $people) use ($tenant, $tz, $sigFile) {
+            $start = Carbon::now($tz)->addDays($t['in'])->setTime($t['hour'] ?? 8, 0)->utc();
+            unset($t['in'], $t['hour']);
+            $row = $t + ['tenant_id' => $tenant, 'kind' => 'training', 'starts_at' => $start, 'ends_at' => $start->copy()->addHours($t['hours'] ?? 8), 'status' => 'planned', 'remind' => true, 'billed' => false];
+            unset($row['hours']);
+            $row['id'] = $this->row('sst_trainings', $row);
+            $months = $row['course_id'] ? (int) DB::table('sst_courses')->where('id', $row['course_id'])->value('validity_months') : 0;
+            foreach ($people as [$emp, $company, $status]) {
+                $present = $status === 'present' && $row['status'] === 'done';
+                $this->row('sst_training_participants', ['tenant_id' => $tenant, 'training_id' => $row['id'], 'employee_id' => $emp['id'], 'company_id' => $company, 'status' => $status,
+                    'passed' => $present, 'signature_url' => $present ? "/files/sst-docs/{$tenant}/epi/{$sigFile}" : null, 'signed_at' => $present ? $start->copy()->addMinutes(5) : null,
+                    'cert_code' => $present ? substr(str_replace(['0', 'O', '1', 'I'], '', strtoupper(bin2hex(random_bytes(8)))), 0, 10) : null,
+                    'cert_issued_at' => $present ? $row['ends_at'] : null,
+                    'valid_until' => $present && $months ? $start->copy()->setTimezone($tz)->addMonthsNoOverflow($months)->toDateString() : null]);
+            }
+            \App\Services\Sst\SstTrainings::afterTrainingSave((array) DB::table('sst_trainings')->where('id', $row['id'])->first(), null);
+            if (! empty($row['billed_at'])) {
+                DB::table('sst_trainings')->where('id', $row['id'])->update(['billed_at' => $row['billed_at']]);
+            }
+        };
+        $m = $companyIds[0];
+        $class(['course_id' => $courses['NR-06'], 'company_id' => $m, 'in' => -335, 'hours' => 2, 'status' => 'done', 'place' => 'Refeitório', 'instructor_id' => null, 'instructor_name' => 'Téc. Sandra Melo', 'price' => 60, 'cost' => 80, 'billed' => true, 'billed_at' => $this->now->copy()->subDays(334)],
+            [[$empIds[0][0], $m, 'present'], [$empIds[0][1], $m, 'present'], [$empIds[0][2], $m, 'present'], [$empIds[0][3], $m, 'present'], [$empIds[0][4], $m, 'absent']]);
+        $class(['course_id' => $courses['NR-12'], 'company_id' => $m, 'in' => -760, 'status' => 'done', 'place' => 'Usinagem', 'instructor_name' => 'Eng. Roberto Lins', 'price' => 220, 'cost' => 300],
+            [[$empIds[0][0], $m, 'present'], [$empIds[0][1], $m, 'present']]);
+        $v = $companyIds[1];
+        $class(['course_id' => $courses['NR-35'], 'company_id' => null, 'in' => 6, 'place' => 'Centro de treinamento, sala 2', 'instructor_name' => 'Eng. Roberto Lins', 'seats' => 12, 'price' => 180, 'cost' => 650],
+            [[$empIds[1][0], $v, 'enrolled'], [$empIds[1][1], $v, 'enrolled'], [$empIds[0][2], $m, 'enrolled']]);
+        $class(['kind' => 'event', 'course_id' => null, 'title' => 'SIPAT 2027: saúde mental e ergonomia', 'company_id' => $m, 'in' => 20, 'hour' => 14, 'hours' => 2, 'place' => 'Auditório', 'instructor_name' => 'Dra. Helena Prado'],
+            [[$empIds[0][0], $m, 'enrolled'], [$empIds[0][3], $m, 'enrolled']]);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
