@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -280,5 +281,29 @@ class AiAgentTeamTest extends TestCase
         $this->assertContains('Vou encerrar por aqui. Qualquer coisa, é só chamar!', $this->botMessages());
         $this->assertSame('closed', DB::table('tickets')->value('status'));
         $this->assertSame(0, $agents->runFollowUps());
+    }
+
+    public function test_follow_up_tenta_de_novo_se_a_ia_falha_e_zera_quando_o_cliente_responde(): void
+    {
+        $this->save(['name' => 'Vendas', 'channel_ids' => [$this->channel['id']],
+            'follow_up' => ['enabled' => true, 'minutes' => 10, 'attempts' => 2, 'final_message' => '', 'close' => false]]);
+        $seq = Http::sequence()->push(['choices' => [['message' => ['content' => '{"reply": "Qual sabor?", "handoff": false}']]]])
+            ->push(['error' => 'fora do ar'], 500)
+            ->push(['choices' => [['message' => ['content' => '{"reply": "Calabresa, anotado!", "handoff": false}']]]]);
+        Http::fake(['api.openai.com/*' => $seq, '*' => Http::response(['messages' => [['id' => 'wamid.OUT']]])]);
+        $this->inbound('wamid.1', 'Quero uma pizza');
+
+        $agents = app(AiAgents::class);
+        $this->travel(11)->minutes();
+        $this->assertSame(0, $agents->runFollowUps());
+        $session = DB::table('ticket_ai_sessions')->first();
+        $this->assertNotNull($session->follow_up_at, 'falha da IA não pode cancelar o follow-up');
+        $this->assertSame(0, (int) $session->follow_ups);
+
+        // Resposta do cliente marca um novo prazo a partir de agora, com as tentativas zeradas
+        $this->inbound('wamid.2', 'Calabresa');
+        $session = DB::table('ticket_ai_sessions')->first();
+        $this->assertSame(0, (int) $session->follow_ups);
+        $this->assertTrue(Carbon::parse($session->follow_up_at, 'UTC')->greaterThan(now()->addMinutes(9)));
     }
 }

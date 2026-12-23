@@ -170,6 +170,8 @@ class AiAgents
     public function handle(array $agent, array $channel, array $ticket, array $contact, string $text, callable $reply): bool
     {
         $session = $this->session($ticket, $agent);
+        // O cliente respondeu: o follow-up pendente perde a validade (o próximo é marcado depois da resposta)
+        DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_up_at' => null, 'follow_ups' => 0]);
         if (self::wantsHuman($text, (string) ($agent['handoff_keywords'] ?? self::DEFAULT_KEYWORDS))) {
             $this->handoff($agent, $ticket, $reply, 'customer_request');
 
@@ -307,9 +309,12 @@ class AiAgents
                         "\n\nO cliente parou de responder. Escreva UMA mensagem curta e gentil retomando a conversa de onde parou (tentativa "
                         .((int) $session->follow_ups + 1)." de {$follow['attempts']}). Não use ações nem handoff.")['reply'];
                 } catch (RuntimeException) {
-                    continue;
+                    $text = '';
                 }
                 if ($text === '') {
+                    // A IA falhou agora: tenta de novo em 5 minutos sem gastar a tentativa
+                    DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_up_at' => now()->utc()->addMinutes(5)->format('Y-m-d H:i:s.u')]);
+
                     continue;
                 }
                 $channels->reply($ticket, $text);
