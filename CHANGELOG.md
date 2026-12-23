@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.116.0] - 2026-12-23
+## [12.118.0] - 2026-12-23
 
 ### Adicionado
 - **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
@@ -14,6 +14,31 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
 - Modelos do WhatsApp: a tela ganhou o espaçamento das demais.
 - Disparo em massa: "Selecionar todos" marca só os contatos que aparecem na lista (busca, canal e etiqueta) e clicar no texto também marca.
+
+## [12.117.0] - 2026-12-23
+
+### Adicionado
+- **Follow-up do agente de IA**: quando o cliente para de responder, a IA retoma a conversa depois do tempo
+  escolhido (até 5 tentativas) e depois manda a mensagem final, podendo concluir o atendimento.
+- **Habilidade "Chamar API"**: o agente consulta sistemas da empresa (GET ou POST, com cabeçalho de chave) e
+  responde o cliente com o resultado.
+- **Habilidade "Consultar servidor MCP"**: o agente usa as ferramentas de um servidor MCP da empresa.
+- **Habilidade "Iniciar fluxo do robô"**: o agente começa um fluxo na conversa.
+- Comando `ai:follow-ups` (a cada minuto).
+
+### Segurança
+- Chave das APIs e token do servidor MCP só aparecem para o administrador; só endereços públicos são aceitos.
+
+## [12.116.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 5: EPI e EPC** (nova tela **EPI e EPC**). Catálogo de EPI com o número e a validade do CA, grupo da NR-6, fabricante, troca periódica, uso em rodízio e ligação com o produto do Estoque. Cadastro em lote.
+- Validade e situação do CA atualizadas toda semana pela base pública do Ministério do Trabalho, ou pelo arquivo da base enviado na tela.
+- **Entrega de EPI** para um ou vários funcionários, com **assinatura na tela** (dedo ou caneta), **selfie**, data, hora e local. EPI com CA vencido não é entregue. Entrega assinada fica travada.
+- Baixa automática no Estoque, devolução (com volta ao estoque), troca que devolve a entrega anterior e aviso de troca vencendo.
+- **Ficha de controle de EPI** em PDF, com o CA de cada entrega, as assinaturas e a declaração da NR-6, e **etiquetas com QR Code** que abrem a entrega daquele EPI no celular.
+- **EPC** com manutenção periódica: a tarefa vai para Tarefas e, ao ser concluída, registra a manutenção e agenda a próxima.
+- Painel SST com CA vencido, troca atrasada e EPC com manutenção vencida. Tutorial "EPI e EPC" com vídeo.
 
 ## [12.115.0] - 2026-12-23
 

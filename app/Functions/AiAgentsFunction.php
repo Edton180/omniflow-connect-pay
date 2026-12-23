@@ -42,7 +42,7 @@ class AiAgentsFunction extends ServerFunction
             return match ($action) {
                 'list' => [
                     'success' => true,
-                    'agents' => AiAgents::list($tenant),
+                    'agents' => $viewer->isSuperAdmin || $viewer->isAdminOf($tenant) ? AiAgents::list($tenant) : array_map(self::hideSecrets(...), AiAgents::list($tenant)),
                     'own_keys' => DB::table('ai_configs')->where('tenant_id', $tenant)->where('is_active', true)->pluck('provider')->all(),
                 ],
                 'save' => ['success' => true, 'agent' => AiAgents::save($tenant, $request->input('id') ?: null, (array) $request->input('agent', []))],
@@ -57,6 +57,21 @@ class AiAgentsFunction extends ServerFunction
         } catch (InvalidArgumentException $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    /** Quem não é administrador não vê chaves das APIs nem o token do servidor MCP. */
+    private static function hideSecrets(array $agent): array
+    {
+        $agent['skills'] = array_map(function ($s) {
+            unset($s['token']);
+            if (isset($s['apis'])) {
+                $s['apis'] = array_map(fn ($a) => array_diff_key($a, ['header_value' => 1]), $s['apis']);
+            }
+
+            return $s;
+        }, $agent['skills']);
+
+        return $agent;
     }
 
     /** Conversa de teste com o agente (nada é enviado ao cliente). */
@@ -77,7 +92,7 @@ class AiAgentsFunction extends ServerFunction
         $agent = array_merge(['name' => 'Assistente', 'instructions' => null, 'model' => null, 'use_knowledge' => true, 'temperature' => 0.4,
             'handoff_keywords' => AiAgents::DEFAULT_KEYWORDS, 'tenant_id' => $tenant, 'role' => 'agent', 'team_ids' => [], 'skills' => []], $agent ?? [],
             array_intersect_key($data, array_flip(['name', 'instructions', 'model', 'use_knowledge', 'temperature', 'handoff_keywords', 'description',
-                'role', 'team_ids', 'skills', 'tone', 'reply_length', 'split_messages', 'silent'])));
+                'role', 'team_ids', 'skills', 'tone', 'reply_length', 'split_messages', 'silent', 'follow_up'])));
         $history = [];
         foreach (array_slice((array) $request->input('messages', []), -20) as $m) {
             $text = trim((string) ($m['text'] ?? ''));

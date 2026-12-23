@@ -8,6 +8,7 @@ namespace App\Services\AI;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Channels\ChannelManager;
 use App\Services\Channels\MenuRouter;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -57,6 +58,7 @@ class AiAgents
         $a['skills'] = json_decode((string) ($a['skills'] ?? '[]'), true) ?: [];
         $a['split_messages'] = (bool) ($a['split_messages'] ?? false);
         $a['silent'] = (bool) ($a['silent'] ?? false);
+        $a['follow_up'] = json_decode((string) ($a['follow_up'] ?? ''), true) ?: null;
         $a['role'] ??= 'agent';
         $a['tone'] ??= 'friendly';
         $a['reply_length'] ??= 'short';
@@ -96,6 +98,7 @@ class AiAgents
             'reply_length' => in_array($data['reply_length'] ?? '', array_keys(self::LENGTHS), true) ? $data['reply_length'] : 'short',
             'split_messages' => (bool) ($data['split_messages'] ?? false),
             'silent' => (bool) ($data['silent'] ?? false),
+            'follow_up' => ($f = self::followUp(['follow_up' => $data['follow_up'] ?? null])) ? json_encode($f, JSON_UNESCAPED_UNICODE) : null,
             'name' => mb_substr($name, 0, 120),
             'instructions' => trim((string) ($data['instructions'] ?? '')) ?: null,
             'model' => trim((string) ($data['model'] ?? '')) ?: null,
@@ -167,6 +170,8 @@ class AiAgents
     public function handle(array $agent, array $channel, array $ticket, array $contact, string $text, callable $reply): bool
     {
         $session = $this->session($ticket, $agent);
+        // O cliente respondeu: o follow-up pendente perde a validade (o próximo é marcado depois da resposta)
+        DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_up_at' => null, 'follow_ups' => 0]);
         if (self::wantsHuman($text, (string) ($agent['handoff_keywords'] ?? self::DEFAULT_KEYWORDS))) {
             $this->handoff($agent, $ticket, $reply, 'customer_request');
 
@@ -204,7 +209,23 @@ class AiAgents
             return true;
         }
         $silent = ! empty($agent['silent']);
-        $done = $answer['actions'] ? AgentSkills::run($agent, $ticket, $contact, $answer['actions']) : ['transfer' => false, 'agent' => null, 'closed' => false, 'done' => []];
+        $done = AgentSkills::run($agent, $ticket, $contact, $answer['actions']);
+        // Consultou API/MCP: a IA responde de novo com o resultado (uma vez só, sem novas consultas)
+        if ($done['data'] && ! $done['closed'] && ! $done['agent'] && ! $done['transfer'] && ! $done['flow']) {
+            try {
+                $answer = $this->answer($agent, $channel['tenant_id'], $contact, $this->history($ticket['id']), $channel['type'] ?? null, $ticket,
+                    "\n\nResultados das consultas que você pediu (use para responder; não peça de novo):\n".implode("\n", $done['data']));
+            } catch (RuntimeException) {
+                $this->handoff($agent, $ticket, $reply, 'ai_error');
+
+                return true;
+            }
+            $again = AgentSkills::run($agent, $ticket, $contact, $answer['actions'], false);
+            foreach (['transfer', 'closed', 'flow'] as $k) {
+                $done[$k] = $done[$k] || $again[$k];
+            }
+            $done['agent'] ??= $again['agent'];
+        }
         $say = function (string $text) use ($agent, $ticket, $reply, $silent) {
             if ($silent || $text === '') {
                 return;
@@ -216,6 +237,9 @@ class AiAgents
         };
         if ($silent) {
             return false;
+        }
+        if ($done['flow']) {
+            return true;
         }
         if ($done['closed'] || $done['agent']) {
             $say($answer['reply']);
@@ -235,9 +259,81 @@ class AiAgents
             return true;
         }
         $say($answer['reply']);
-        DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['ai_replies' => (int) $session->ai_replies + 1, 'updated_at' => now()->utc()]);
+        $follow = self::followUp($agent);
+        DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['ai_replies' => (int) $session->ai_replies + 1, 'follow_ups' => 0,
+            'follow_up_at' => $follow ? now()->utc()->addMinutes($follow['minutes'])->format('Y-m-d H:i:s.u') : null, 'updated_at' => now()->utc()]);
 
         return true;
+    }
+
+    /**
+     * Follow-up do agente (retomar quando o cliente some), já conferido; null = desligado.
+     *
+     * @return array{minutes: int, attempts: int, final_message: string, close: bool}|null
+     */
+    public static function followUp(array $agent): ?array
+    {
+        $f = $agent['follow_up'] ?? null;
+        $f = is_array($f) ? $f : (json_decode((string) $f, true) ?: null);
+        if (! $f || empty($f['enabled'])) {
+            return null;
+        }
+
+        return ['enabled' => true, 'minutes' => max(5, min(1440, (int) ($f['minutes'] ?? 30))), 'attempts' => max(1, min(5, (int) ($f['attempts'] ?? 1))),
+            'final_message' => mb_substr(trim((string) ($f['final_message'] ?? '')), 0, 1000), 'close' => (bool) ($f['close'] ?? false)];
+    }
+
+    /**
+     * Manda os follow-ups que chegaram na hora (comando ai:follow-ups, a cada minuto): a IA retoma a conversa;
+     * depois da última tentativa vai a mensagem final e, se marcado, o atendimento é concluído.
+     */
+    public function runFollowUps(int $limit = 100): int
+    {
+        $sent = 0;
+        $due = DB::table('ticket_ai_sessions')->where('is_ai_active', true)->whereNotNull('follow_up_at')
+            ->where('follow_up_at', '<=', now()->utc()->format('Y-m-d H:i:s.u'))->orderBy('follow_up_at')->limit($limit)->get();
+        foreach ($due as $session) {
+            DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_up_at' => null]);
+            $agent = $session->agent_id ? self::find($session->agent_id) : null;
+            $ticket = Store::system()->find('tickets', $session->ticket_id);
+            $follow = $agent ? self::followUp($agent) : null;
+            $last = DB::table('messages')->where('ticket_id', $session->ticket_id)->where('is_private', false)->orderByDesc('created_at')->value('is_from_contact');
+            if (! $follow || ! $agent['is_active'] || ! $ticket || in_array($ticket['status'], ['closed', 'resolved'], true) || ! empty($ticket['assigned_to']) || $last) {
+                continue;
+            }
+            $channels = app(ChannelManager::class);
+            if ((int) $session->follow_ups < $follow['attempts']) {
+                $contact = $ticket['contact_id'] ? (Store::system()->find('contacts', $ticket['contact_id']) ?? []) : [];
+                try {
+                    $text = $this->answer(['skills' => []] + $agent, $ticket['tenant_id'], $contact, $this->history($ticket['id']), null, $ticket,
+                        "\n\nO cliente parou de responder. Escreva UMA mensagem curta e gentil retomando a conversa de onde parou (tentativa "
+                        .((int) $session->follow_ups + 1)." de {$follow['attempts']}). Não use ações nem handoff.")['reply'];
+                } catch (RuntimeException) {
+                    $text = '';
+                }
+                if ($text === '') {
+                    // A IA falhou agora: tenta de novo em 5 minutos sem gastar a tentativa
+                    DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_up_at' => now()->utc()->addMinutes(5)->format('Y-m-d H:i:s.u')]);
+
+                    continue;
+                }
+                $channels->reply($ticket, $text);
+                AgentLog::write($agent, $ticket, 'follow_up', $text);
+                DB::table('ticket_ai_sessions')->where('id', $session->id)->update(['follow_ups' => (int) $session->follow_ups + 1,
+                    'follow_up_at' => now()->utc()->addMinutes($follow['minutes'])->format('Y-m-d H:i:s.u'), 'updated_at' => now()->utc()]);
+            } else {
+                if ($follow['final_message'] !== '') {
+                    $channels->reply($ticket, $follow['final_message']);
+                }
+                if ($follow['close']) {
+                    Store::system()->update('tickets', $ticket['id'], ['status' => 'closed', 'close_reason' => 'Sem resposta do cliente', 'closed_at' => now()->utc()]);
+                }
+                AgentLog::write($agent, $ticket, 'follow_up', $follow['close'] ? 'Mensagem final e atendimento concluído' : 'Mensagem final enviada');
+            }
+            $sent++;
+        }
+
+        return $sent;
     }
 
     /** Quebra um texto longo em mensagens (uma por parágrafo, no máximo 5). */
@@ -281,7 +377,7 @@ class AiAgents
      *
      * @return array{reply: string, handoff: bool, actions: list<array>, provider: ?string, model: ?string}
      */
-    public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null, array $ticket = []): array
+    public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null, array $ticket = [], string $extra = ''): array
     {
         $settings = $this->assistant->settings($tenantId);
         $kb = ! empty($agent['use_knowledge']) ? $this->assistant->knowledge($tenantId, 40) : '';
@@ -294,7 +390,7 @@ class AiAgents
             .($channelType ? " ({$channelType})" : '').". Responda em português do Brasil, num tom {$tone}, com respostas {$length}, como numa conversa de WhatsApp.\n"
             .($first !== '' ? "O nome do cliente é {$first}.\n" : '')
             ."Use só as informações da empresa abaixo e do histórico. Não invente preços, prazos, políticas nem dados. Se não souber, se o assunto exigir uma pessoa (reclamação séria, negociação, dados sensíveis) ou se o cliente pedir um atendente, passe para um atendente.\n"
-            .$kb.$skills
+            .$kb.$skills.$extra
             ."\n\nResponda SEMPRE só com JSON: {\"reply\": \"texto para o cliente\", \"handoff\": false".($skills !== '' ? ', "actions": []' : '').'}. Use "handoff": true para passar para um atendente (o reply pode avisar o cliente).';
         $conversation = collect($history)->map(fn ($m) => ($m['role'] === 'cliente' ? 'Cliente' : 'Você').': '.$m['text'])->implode("\n");
         $model = $agent['model'] ?: (($settings['default_model'] ?? null) ?: null);

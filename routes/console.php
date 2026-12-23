@@ -60,6 +60,9 @@ Schedule::command('tickets:overflow')->everyMinute()->withoutOverlapping(5);
 // Fluxos do robô: bloco "Esperar" continua sozinho quando o tempo passa
 Schedule::command('flows:resume')->everyMinute()->withoutOverlapping(5);
 // Parabéns no aniversário do contato: de hora em hora das 9h às 20h no fuso da empresa (continua o lote e tenta de novo o que falhou)
+// Segurança do Trabalho: validade do CA dos EPIs pela base pública
+Schedule::command('sst:caepi')->weeklyOn(1, '05:00')->withoutOverlapping(60);
+
 Schedule::command('contacts:birthdays')->hourly()->between('9:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(60);
 
 // Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
@@ -97,6 +100,8 @@ if (config('omniflow.engine.enabled')) {
 Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(5);
 // Sequências: próxima etapa de cada contato inscrito, dentro da janela de horário
 Schedule::command('sequences:run')->everyMinute()->withoutOverlapping(5);
+// Agentes de IA: follow-up quando o cliente para de responder
+Schedule::command('ai:follow-ups')->everyMinute()->withoutOverlapping(5);
 // Financeiro: contas fixas do mês e aviso de vencimento no WhatsApp do dono (de hora em hora das 8h às 21h; o aviso sai uma vez por dia).
 Schedule::command('finance:daily')->hourly()->between('8:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(30);
 // CRM: perda automática por inatividade e lixeira de 30 dias
