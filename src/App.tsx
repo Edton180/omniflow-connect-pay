@@ -92,6 +92,8 @@ const SstInspections = lazy(() => import("./pages/sst/SstInspections"));
 const PublicReportChannel = lazy(() => import("./pages/PublicReportChannel"));
 const SstPsychosocial = lazy(() => import("./pages/sst/SstPsychosocial"));
 const PublicPsychosocialSurvey = lazy(() => import("./pages/PublicPsychosocialSurvey"));
+const SstEsocial = lazy(() => import("./pages/sst/SstEsocial"));
+const PublicEsocialAccountant = lazy(() => import("./pages/PublicEsocialAccountant"));
 const PublicCipaVote = lazy(() => import("./pages/PublicCipaVote"));
 const PublicDocumentCheck = lazy(() => import("./pages/PublicDocumentCheck"));
 const Calls = lazy(() => import("./pages/Calls"));
@@ -280,6 +282,7 @@ const App = () => (
             <Route path="/sst/cipa" element={<AuthGuard requireAuth><SstCipa /></AuthGuard>} />
             <Route path="/sst/inspecoes" element={<AuthGuard requireAuth><SstInspections /></AuthGuard>} />
             <Route path="/sst/psicossocial" element={<AuthGuard requireAuth><SstPsychosocial /></AuthGuard>} />
+            <Route path="/sst/esocial" element={<AuthGuard requireAuth><SstEsocial /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
@@ -290,6 +293,7 @@ const App = () => (
             <Route path="/denuncia" element={<PublicReportChannel />} />
             <Route path="/denuncia/:key" element={<PublicReportChannel />} />
             <Route path="/psicossocial/:token" element={<PublicPsychosocialSurvey />} />
+            <Route path="/contador/esocial/:key" element={<PublicEsocialAccountant />} />
             <Route path="/ajuda/:tenant/:article" element={<PublicHelpCenter />} />
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />

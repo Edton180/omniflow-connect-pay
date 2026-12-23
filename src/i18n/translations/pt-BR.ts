@@ -371,6 +371,7 @@ export const ptBR = {
     sstCipa: 'CIPA e brigada',
     sstInspections: 'Inspeções e denúncias',
     sstPsychosocial: 'Avaliação psicossocial',
+    sstEsocial: 'eSocial (SST)',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
     accountsReceivable: 'Financeiro',

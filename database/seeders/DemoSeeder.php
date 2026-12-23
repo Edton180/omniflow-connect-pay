@@ -557,6 +557,25 @@ TXT]);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'status', 'body' => $status, 'created_at' => $at->copy()->addDay()]);
         }
         $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
+        $this->sstEsocialDemo($tenant, $m);
+    }
+
+    /** Fase 8: eventos de SST do eSocial da metalúrgica (um S-2240 aceito com recibo e outro pronto para enviar). */
+    private function sstEsocialDemo(string $tenant, string $company): void
+    {
+        $doc = DB::table('sst_companies')->where('id', $company)->value('document');
+        DB::table('sst_units')->where('company_id', $company)->whereNull('document')->update(['document' => $doc]);
+        DB::table('sst_risks')->where('company_id', $company)->where('hazard', 'Ruído contínuo')->update(['esocial_code' => '02.01.001']);
+        $usinagem = DB::table('sst_sectors')->where('company_id', $company)->where('name', 'Usinagem')->value('id');
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('sector_id', $usinagem)->where('status', 'active')->orderBy('name')->limit(2)->pluck('id');
+        foreach ($emps as $i => $emp) {
+            $ev = \App\Services\Sst\SstEsocial::generate($tenant, null, 'S-2240', $emp, []);
+            if ($i === 0 && $ev->status === 'ready') {
+                $at = $this->now->copy()->subDays(12);
+                DB::table('sst_esocial_events')->where('id', $ev->id)->update(['status' => 'accepted', 'receipt' => '1.1.0000000000004827315', 'protocol' => '1.2.202612.0000000000004827315',
+                    'sent_at' => $at, 'processed_at' => $at->copy()->addMinutes(4), 'created_at' => $at, 'updated_at' => $at]);
+            }
+        }
     }
 
     /** Fase 7: duas avaliações psicossociais da metalúrgica (a anterior e a atual), com respostas anônimas por setor. */
