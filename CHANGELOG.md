@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.120.0] - 2026-12-23
+
+### Adicionado
+- **Conciliação bancária** (Financeiro › Conciliação): importe o extrato do banco em OFX e confira linha a linha. O sistema sugere o lançamento com o mesmo valor (até 5 dias de diferença), dá baixa numa conta a pagar em aberto com a data do banco ou cria o lançamento da linha (tarifa, rendimento, Pix recebido). O que bate certinho é conciliado sozinho, o mesmo extrato não entra duas vezes e a lista mostra o que está no sistema e não apareceu no banco.
+- **Fluxo de caixa:** saldo de hoje das contas mais o que está a receber, menos as contas a pagar e as contas fixas ainda não lançadas, dia a dia, por 30 a 180 dias, com gráfico e aviso do dia em que o saldo ficaria negativo. Mostra também o realizado dos últimos meses.
+- **DRE gerencial** (Financeiro › DRE e fluxo de caixa): mês a mês com total, de receita bruta, descontos, devoluções, custo dos produtos vendidos, taxa da maquininha, outras receitas e despesas por categoria até o resultado e a margem. Baixa em Excel.
+- **Resumo do negócio** (Financeiro › Resumo, a primeira aba): vendas de hoje e do mês com comparação com o mês passado até o mesmo dia, ticket médio, saldo nas contas, a receber e a pagar hoje com o vencido, orçamentos em aberto, pedidos para separar, vendas dos últimos 30 dias, formas de pagamento, mais vendidos e estoque baixo.
+- **Assistente do dono no WhatsApp:** o administrador manda #resumo, #hoje, #mes, #saldo, #contas, #top ou #estoque para o WhatsApp da empresa, do telefone do perfil, e recebe os números na hora, sem abrir atendimento. Em Financeiro › Ajustes dá para desligar o assistente e ligar o resumo do dia no horário escolhido.
+
 ## [12.119.0] - 2026-12-23
 
 ### Adicionado
