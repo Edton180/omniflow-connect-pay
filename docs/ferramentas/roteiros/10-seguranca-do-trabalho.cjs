@@ -289,6 +289,63 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/treinamentos',
+        login: 'admin',
+        inicio: '/sst/treinamentos',
+        passos: [
+            { legenda: 'Treinamentos mostra quem está sem o treinamento exigido, quem tem o certificado vencido ou vencendo e as turmas previstas.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/treinamentos"]') },
+            { legenda: 'Na lista de pendências, o botão Inscrever leva o funcionário para a próxima turma daquele curso.',
+                acao: (h) => h.mostrar(h.page.locator('main button:has-text("Inscrever")').first()) },
+            { legenda: 'Em Cursos ficam os treinamentos das NRs, com a carga horária, a reciclagem e as empresas ou cargos que exigem cada um.', foto: true,
+                acao: (h) => h.clicar('main [role="tab"]:has-text("Cursos")', 1000) },
+            { legenda: 'Clique em Novo curso. Informe o nome, a norma, a carga horária, a reciclagem e o conteúdo, que vai no certificado. Em Exigido para, escolha a empresa e o cargo.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main button:has-text("Novo curso")');
+                    await h.digitar(campo(h, 'Nome'), 'Espaço confinado'); await h.digitar(campo(h, 'Norma'), 'NR-33');
+                    await h.digitar(campo(h, 'Carga horária (h)'), '16'); await h.digitar(campo(h, 'Reciclagem (meses)'), '12');
+                    await h.digitar(campo(h, 'Conteúdo programático'), 'Reconhecimento e controle de riscos; permissão de entrada; resgate');
+                    await h.clicar(dialogo(h).locator('button:has-text("Empresa ou cargo")'));
+                    await opcao(h, dialogo(h).locator('button[role=combobox]').nth(0), 'Metalúrgica Horizonte');
+                    await opcao(h, dialogo(h).locator('button[role=combobox]').nth(1), 'Soldador');
+                } },
+            { legenda: 'Salve. Para marcar a turma, clique em Nova turma ou evento, escolha o curso, a empresa, a data, o local, o instrutor, as vagas e o valor por participante.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500);
+                    await h.clicar('main button:has-text("Nova turma ou evento")');
+                    await opcao(h, campo(h, 'Curso'), 'Espaço confinado'); await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte');
+                    const d = new Date(Date.now() + 8 * 864e5); const z = (n) => String(n).padStart(2, '0');
+                    await campo(h, 'Início').fill(`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T08:00`);
+                    await h.digitar(campo(h, 'Local'), 'Sala de treinamento'); await opcao(h, campo(h, 'Instrutor'), 'Eng. Roberto Lins');
+                    await h.digitar(campo(h, 'Vagas'), '10'); await h.digitar(campo(h, 'Valor por participante'), '350'); await h.digitar(campo(h, 'Custo da turma'), '900');
+                } },
+            { legenda: 'Ao salvar, a turma entra na Agenda. Clique em Inscrever e em Só quem precisa: entram os funcionários que ainda não têm o curso em dia.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 2000);
+                    await h.clicar(dialogo(h).locator('button:has-text("Inscrever")'));
+                    await h.clicar(dialogo(h).locator('button:has-text("Só quem precisa")'));
+                } },
+            { legenda: 'Os inscritos com WhatsApp recebem o lembrete na véspera. No dia, cada um assina a presença na tela.',
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Inscrever")').last(), 1500);
+                    await h.clicar(dialogo(h).locator('button:has-text("Assinar")').first());
+                    const box = await dialogo(h).locator('canvas').boundingBox();
+                    await h.page.mouse.move(box.x + 30, box.y + 80); await h.page.mouse.down();
+                    for (let i = 0; i < 36; i++) await h.page.mouse.move(box.x + 30 + i * 10, box.y + 80 + Math.sin(i / 2.2) * 28 - i * 0.6, { steps: 2 });
+                    await h.page.mouse.up();
+                    await h.clicar(dialogo(h).locator('button:has-text("Confirmar presença")'), 1500);
+                } },
+            { legenda: 'Marque a presença, a nota e a aprovação. Em Concluir turma saem os certificados, com validade e QR Code de conferência. A Lista de presença imprime as assinaturas.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main [role="tab"]:has-text("Turmas e eventos")', 800);
+                    await h.clicar(h.page.locator('main tr:has-text("Espaço confinado")').first(), 1000);
+                    await h.clicar(dialogo(h).locator('button:has-text("Concluir turma")'), 1800);
+                } },
+            { legenda: 'Em Financeiro aparecem a receita, o custo e o resultado de cada turma. Cobrar lança uma conta em Contas a Receber para cada empresa.', foto: true,
+                acao: async (h) => { await h.page.keyboard.press('Escape'); await h.clicar('main [role="tab"]:has-text("Financeiro")', 1000); } },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/matriz-de-risco',
         login: 'admin',
         inicio: '/sst/matriz',

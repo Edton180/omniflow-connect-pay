@@ -300,7 +300,7 @@ export default function SstTrainingsPage() {
                           <TableRow key={`${s.employee_id}|${s.course_id}`}>
                             <TableCell className="font-medium">{e?.name}</TableCell>
                             <TableCell className="text-sm text-muted-foreground">{companyName(e?.company_id ?? null)}</TableCell>
-                            <TableCell>{c?.name}{c?.nr && <span className="text-xs text-muted-foreground"> · {c.nr}</span>}</TableCell>
+                            <TableCell>{c?.name}{c?.nr && <span className="text-xs text-muted-foreground whitespace-nowrap"> · {c.nr}</span>}</TableCell>
                             <TableCell><Badge variant={s.state === "soon" ? "outline" : "destructive"} className={s.state === "soon" ? "border-amber-500 text-amber-700" : ""}>{COMPLIANCE[s.state]}</Badge>
                               {s.valid_until && <span className="text-xs text-muted-foreground ml-2">{fmtDate(s.valid_until)}</span>}</TableCell>
                             <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => enrollFromPending(s.employee_id, s.course_id)}><UserPlus className="h-4 w-4 mr-1" />Inscrever</Button></TableCell>
@@ -378,10 +378,10 @@ export default function SstTrainingsPage() {
                         <TableCell className="whitespace-nowrap">{fmtDate(t.starts_at.slice(0, 10))}</TableCell>
                         <TableCell className="font-medium">{title(t)}</TableCell>
                         <TableCell>{n}</TableCell>
-                        <TableCell>{t.price ? brl(Number(t.price)) : "—"}</TableCell>
-                        <TableCell>{brl(r)}</TableCell>
-                        <TableCell>{brl(c)}</TableCell>
-                        <TableCell className={r - c < 0 ? "text-destructive" : "text-emerald-600"}>{brl(r - c)}</TableCell>
+                        <TableCell className="whitespace-nowrap">{t.price ? brl(Number(t.price)) : "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{brl(r)}</TableCell>
+                        <TableCell className="whitespace-nowrap">{brl(c)}</TableCell>
+                        <TableCell className={cn("whitespace-nowrap", r - c < 0 ? "text-destructive" : "text-emerald-600")}>{brl(r - c)}</TableCell>
                         <TableCell className="text-right">{t.billed ? <Badge variant="secondary" className="whitespace-nowrap">Cobrado {t.billed_at ? fmtDate(t.billed_at.slice(0, 10)) : ""}</Badge>
                           : t.price ? <Button size="sm" variant="outline" onClick={() => bill(t)}><Receipt className="h-4 w-4 mr-1" />Cobrar</Button> : null}</TableCell>
                       </TableRow>
@@ -391,7 +391,7 @@ export default function SstTrainingsPage() {
                     <Table>
                       <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Turma</TableHead><TableHead>Participantes</TableHead><TableHead>Valor</TableHead><TableHead>Receita</TableHead><TableHead>Custo</TableHead><TableHead>Resultado</TableHead><TableHead /></TableRow></TableHeader>
                       <TableBody>{body}
-                        <TableRow className="font-semibold"><TableCell colSpan={4}>Total</TableCell><TableCell>{brl(rev)}</TableCell><TableCell>{brl(cost)}</TableCell><TableCell className={rev - cost < 0 ? "text-destructive" : "text-emerald-600"}>{brl(rev - cost)}</TableCell><TableCell /></TableRow>
+                        <TableRow className="font-semibold"><TableCell colSpan={4}>Total</TableCell><TableCell className="whitespace-nowrap">{brl(rev)}</TableCell><TableCell className="whitespace-nowrap">{brl(cost)}</TableCell><TableCell className={cn("whitespace-nowrap", rev - cost < 0 ? "text-destructive" : "text-emerald-600")}>{brl(rev - cost)}</TableCell><TableCell /></TableRow>
                       </TableBody>
                     </Table>
                   );
