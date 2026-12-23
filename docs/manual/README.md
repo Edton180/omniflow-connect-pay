@@ -535,10 +535,34 @@ As **ordens de serviço** (botão **Nova OS** no PDV) seguem o mesmo caixa:
   `{{nome}}`, `{{primeiro_nome}}`, `{{telefone}}` e `{{email}}`) e anexe imagem ou arquivo.
 - **Agendar** marca dia e hora; **Intervalo entre mensagens** define a pausa entre os envios (com uma
   pequena variação, para reduzir o risco de bloqueio do número).
+- **Público:** escolha **Contatos** (lista com filtros) ou **Planilha** (.xlsx ou .csv, até 50 mil linhas).
+  Na planilha, diga qual coluna é o **Telefone** e qual é o **Nome**; as outras viram variáveis da mensagem
+  (a coluna "Número do pedido" vira `{{numero_do_pedido}}`). Quem ainda não é contato é cadastrado; quem pediu
+  para não receber divulgação fica de fora. Use **Baixar planilha modelo** para começar.
+- **Dias e horários de envio:** marque os dias da semana e a faixa de horário (ex.: seg. a sex., das 9h às
+  18h). Fora da faixa a campanha espera e continua sozinha. O **Prazo final** encerra a campanha: quem não
+  recebeu até lá fica sem receber.
+- **Rascunho** guarda a campanha para disparar depois pelo Histórico (botão **Disparar**).
 - O envio é feito pelo servidor: continua com a página fechada. No **Histórico**, acompanhe enviados e
-  falhas e use **Pausar**, **Continuar** ou **Cancelar**.
+  falhas e use **Pausar**, **Continuar**, **Cancelar** e **Arquivar** (campanhas arquivadas ficam no botão
+  **Arquivadas**).
+- **Detalhes** mostra o funil (enviadas, entregues, lidas e respondidas), cada envio com a situação e o motivo
+  das falhas, com busca, filtro e **Exportar** em planilha. Entregue e lida vêm do recibo do canal; respondida
+  conta quem escreveu até 3 dias depois do envio.
 
-![Histórico de disparos](../screenshots/abas/disparo-em-massa--historico.png)
+| | |
+|---|---|
+| ![Público por planilha](../screenshots/disparos/publico-por-planilha.png) | ![Funil da campanha](../screenshots/disparos/funil.png) |
+
+**Quem vê e aprovação:** o botão **Permissões** (para quem tem gestão completa) define o nível de cada
+usuário: **Gestão completa** (cria, dispara, aprova, pausa, cancela, exporta e arquiva qualquer campanha),
+**Criador de campanhas** (cria e cuida só das próprias) ou **Sem acesso**. Administradores sempre têm gestão
+completa. Com **Aprovar antes de enviar** ligado, as campanhas de quem é criador ficam **Aguardando
+aprovação** até um gestor **Aprovar** ou **Recusar** (com o motivo, que aparece para quem criou).
+
+| | |
+|---|---|
+| ![Aprovação no histórico](../screenshots/abas/disparo-em-massa--historico.png) | ![Permissões dos disparos](../screenshots/disparos/permissoes.png) |
 
 **Sequências** (aba de Disparo em massa): mensagens em etapas para cada contato, como pós-venda, retorno
 de orçamento ou boas-vindas.

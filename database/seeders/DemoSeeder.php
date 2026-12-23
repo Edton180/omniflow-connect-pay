@@ -203,7 +203,19 @@ class DemoSeeder extends Seeder
 
         $campaign = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Coleção de verão', 'message' => 'Oi {{primeiro_nome}}! A coleção de verão chegou com 15% de desconto até domingo.', 'status' => 'completed', 'interval_seconds' => 5, 'total_contacts' => 12, 'sent_count' => 11, 'failed_count' => 1, 'started_at' => $this->now->copy()->subDay(), 'completed_at' => $this->now->copy()->subDay()->addMinutes(2), 'created_by' => $admin]);
         foreach ($contacts as $i => $c) {
-            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $this->now->copy()->subDay()]);
+            $sent = $this->now->copy()->subDay();
+            // Funil: quase todas entregues, a maioria lida e algumas respondidas
+            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $sent,
+                'delivered_at' => $i !== 5 && $i < 10 ? $sent->copy()->addMinute() : null, 'read_at' => $i !== 5 && $i < 8 ? $sent->copy()->addMinutes(9) : null,
+                'replied_at' => in_array($i, [0, 2, 4, 7], true) ? $sent->copy()->addMinutes(25) : null] + ($i === 5 ? ['error_message' => 'O número não tem WhatsApp.'] : []));
+        }
+        DB::table('broadcast_campaigns')->where('id', $campaign)->update(['delivered_count' => 10, 'read_count' => 7]);
+        // Aprovação: a atendente cria, a gerente aprova
+        DB::table('tenants')->where('id', $tenant)->update(['broadcast_approval' => true]);
+        DB::table('profiles')->where('id', $agents[2])->update(['campaign_access' => 'creator']);
+        $pending = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Clientes VIP - prova exclusiva', 'message' => 'Oi {{primeiro_nome}}! Sábado tem prova exclusiva da coleção nova para clientes VIP. Posso reservar um horário?', 'status' => 'pending_approval', 'interval_seconds' => 10, 'total_contacts' => 4, 'send_days' => json_encode([1, 2, 3, 4, 5]), 'send_from' => '09:00', 'send_until' => '18:00', 'created_by' => $agents[2]]);
+        foreach (array_slice($contacts, 0, 4) as $c) {
+            $this->row('broadcast_recipients', ['campaign_id' => $pending, 'contact_id' => $c, 'status' => 'pending']);
         }
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
 
