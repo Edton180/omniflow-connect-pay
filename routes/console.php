@@ -62,6 +62,7 @@ Schedule::command('flows:resume')->everyMinute()->withoutOverlapping(5);
 // Parabéns no aniversário do contato: de hora em hora das 9h às 20h no fuso da empresa (continua o lote e tenta de novo o que falhou)
 // Segurança do Trabalho: validade do CA dos EPIs pela base pública
 Schedule::command('sst:caepi')->weeklyOn(1, '05:00')->withoutOverlapping(60);
+Schedule::command('sst:esocial-check')->everyTenMinutes()->withoutOverlapping(30);
 
 Schedule::command('contacts:birthdays')->hourly()->between('9:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(60);
 

@@ -44,6 +44,7 @@ class FunctionsController extends Controller
         'pdv' => Functions\Pdv::class,
         'finance' => Functions\Finance::class,
         'sst-psy' => Functions\SstPsy::class,
+        'sst-esocial' => Functions\SstEsocialFunction::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,
