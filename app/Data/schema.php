@@ -3776,6 +3776,7 @@ return [
             'return_reason' => 'string',
             'returned_to_stock' => 'bool',
             'stock_moved' => 'bool',
+            'stock_product_id' => 'uuid',
             'notes' => 'string',
             'created_by' => 'uuid',
             'created_at' => 'datetime',

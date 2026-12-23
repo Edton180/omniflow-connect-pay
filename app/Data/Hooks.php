@@ -468,6 +468,9 @@ class Hooks
             if ($table === 'sst_epcs') {
                 SstPpe::epcRemoved($old);
             }
+            if ($table === 'tasks') {
+                SstPpe::taskRemoved($old);
+            }
             if ($table === 'sst_exam_schedules') {
                 SstSchedule::removed($old);
             }

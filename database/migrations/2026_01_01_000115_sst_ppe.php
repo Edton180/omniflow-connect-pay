@@ -51,6 +51,7 @@ return new class extends Migration
             $table->string('return_reason', 12)->nullable(); // troca, desligamento, rodizio, dano, outros
             $table->boolean('returned_to_stock')->default(false);
             $table->boolean('stock_moved')->default(false);
+            $table->uuid('stock_product_id')->nullable(); // produto que saiu do estoque (devolução volta para ele)
             $table->string('notes', 500)->nullable();
             $table->uuid('created_by')->nullable();
             $table->timestamp('created_at')->nullable()->useCurrent();

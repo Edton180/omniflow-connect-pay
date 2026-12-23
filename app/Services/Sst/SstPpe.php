@@ -50,7 +50,7 @@ class SstPpe
             }
         }
         if ($table === 'sst_ppe_deliveries') {
-            unset($changes['stock_moved'], $changes['created_by']);
+            unset($changes['stock_moved'], $changes['stock_product_id'], $changes['created_by']);
             if ($old !== null && ! empty($old['signed_at'])) {
                 foreach (self::SIGNED_LOCK as $c) {
                     if (array_key_exists($c, $changes) && (string) $changes[$c] !== (string) ($old[$c] ?? '')) {
@@ -144,7 +144,7 @@ class SstPpe
         }
         $name = DB::table('sst_employees')->where('id', $row['employee_id'])->value('name');
         app(PdvService::class)->moveStock($row['tenant_id'], $ppe->product_id, -(float) $row['quantity'], 'exit', $viewer, null, null, mb_substr("EPI entregue: {$name}", 0, 250));
-        DB::table('sst_ppe_deliveries')->where('id', $row['id'])->update(['stock_moved' => true]);
+        DB::table('sst_ppe_deliveries')->where('id', $row['id'])->update(['stock_moved' => true, 'stock_product_id' => $ppe->product_id]);
     }
 
     /** Devolução marcada para voltar ao estoque: entrada do produto. */
@@ -153,7 +153,8 @@ class SstPpe
         if (empty($new['returned_at']) || empty($new['returned_to_stock']) || ! empty($old['returned_to_stock']) || empty($new['stock_moved'])) {
             return;
         }
-        $productId = DB::table('sst_ppe')->where('id', $new['ppe_id'])->value('product_id');
+        // Volta para o produto que saiu, mesmo que o EPI tenha sido ligado a outro depois
+        $productId = $new['stock_product_id'] ?? DB::table('sst_ppe')->where('id', $new['ppe_id'])->value('product_id');
         if (! $productId || ! DB::table('products')->where('id', $productId)->exists()) {
             return;
         }
@@ -167,7 +168,7 @@ class SstPpe
         if (empty($old['stock_moved']) || ! empty($old['returned_to_stock'])) {
             return;
         }
-        $productId = DB::table('sst_ppe')->where('id', $old['ppe_id'])->value('product_id');
+        $productId = $old['stock_product_id'] ?? DB::table('sst_ppe')->where('id', $old['ppe_id'])->value('product_id');
         if ($productId && DB::table('products')->where('id', $productId)->exists()) {
             app(PdvService::class)->moveStock($old['tenant_id'], $productId, (float) $old['quantity'], 'entry', $viewer, null, null, 'Entrega de EPI excluída');
         }
@@ -205,7 +206,8 @@ class SstPpe
             'id' => $id, 'tenant_id' => $row['tenant_id'],
             'title' => mb_substr('Manutenção do EPC: '.$row['name'].' ('.($company->trade_name ?? $company->name ?? '').')', 0, 255),
             'description' => trim(($row['location'] ?? '') ? 'Local: '.$row['location'].'. ' : '').'Manutenção a cada '.$row['every_days'].' dias. Ao concluir esta tarefa, a manutenção fica registrada e a próxima é agendada.',
-            'due_at' => $due, 'status' => 'pending', 'priority' => 'medium', 'created_at' => now(), 'updated_at' => now(),
+            'due_at' => $due, 'status' => 'pending', 'priority' => 'medium', 'assigned_to' => self::owner($row['tenant_id']),
+            'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('sst_epcs')->where('id', $row['id'])->update(['task_id' => $id]);
     }
@@ -225,6 +227,25 @@ class SstPpe
         $next = $epc->every_days ? Carbon::parse($today)->addDays((int) $epc->every_days)->toDateString() : null;
         DB::table('sst_epcs')->where('id', $epc->id)->update(['last_done_on' => $today, 'next_due_on' => $next, 'updated_at' => now()]);
         self::syncEpc(array_merge($prev, ['last_done_on' => $today, 'next_due_on' => $next]), $prev);
+    }
+
+    /** Tarefa de manutenção excluída em Tarefas: o EPC ganha uma nova, para o lembrete não sumir. */
+    public static function taskRemoved(array $old): void
+    {
+        $epc = DB::table('sst_epcs')->where('task_id', $old['id'] ?? null)->where('tenant_id', $old['tenant_id'] ?? null)->first();
+        if (! $epc) {
+            return;
+        }
+        DB::table('sst_epcs')->where('id', $epc->id)->update(['task_id' => null]);
+        self::syncEpc(array_merge((array) $epc, ['task_id' => null]), null);
+    }
+
+    /** Responsável pela tarefa: quem está gravando ou, sem usuário (rotina), o primeiro administrador. */
+    private static function owner(string $tenantId): ?string
+    {
+        $id = Viewer::current()->id ?? null;
+
+        return $id ?: DB::table('user_roles')->where('tenant_id', $tenantId)->where('role', 'admin')->orderBy('id')->value('user_id');
     }
 
     public static function epcRemoved(array $old): void

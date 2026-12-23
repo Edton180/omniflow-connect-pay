@@ -70,6 +70,16 @@ class SstPpeTest extends TestCase
         $call('delete', 'sst_ppe_deliveries', [], $d3)->assertOk();
         $this->assertEquals(8, (float) DB::table('products')->where('id', $product)->value('stock_quantity'));
 
+        // EPI ligado a outro produto depois da entrega: a devolução volta para o produto que saiu
+        $other = Schema::newId();
+        DB::table('products')->insert(['id' => $other, 'tenant_id' => $t, 'name' => 'Luva nova', 'stock_quantity' => 0, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $d4 = $call('insert', 'sst_ppe_deliveries', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'ppe_id' => $ppe])->assertOk()->json('data.0.id');
+        $this->assertEquals(7, (float) DB::table('products')->where('id', $product)->value('stock_quantity'));
+        $call('update', 'sst_ppe', ['product_id' => $other], $ppe)->assertOk();
+        $call('update', 'sst_ppe_deliveries', ['returned_at' => now()->addHour()->toDateTimeString(), 'return_reason' => 'outros', 'returned_to_stock' => true], $d4)->assertOk();
+        $this->assertEquals(8, (float) DB::table('products')->where('id', $product)->value('stock_quantity'));
+        $this->assertEquals(0, (float) DB::table('products')->where('id', $other)->value('stock_quantity'));
+
         // CA vencido não é entregue
         $call('update', 'sst_ppe', ['ca_expires_on' => '2026-01-01'], $ppe)->assertOk();
         $call('insert', 'sst_ppe_deliveries', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'ppe_id' => $ppe])->assertStatus(422);
@@ -111,6 +121,14 @@ class SstPpeTest extends TestCase
         $this->assertSame('2027-01-30', substr((string) $row->next_due_on, 0, 10));
         $task = DB::table('tasks')->where('id', $row->task_id)->first();
         $this->assertStringStartsWith('Manutenção do EPC: Exaustor', $task->title);
+        $this->assertSame($id, $task->assigned_to);
+
+        // Tarefa excluída em Tarefas: o EPC ganha outra
+        $call('delete', 'tasks', [], $task->id)->assertOk();
+        $row = DB::table('sst_epcs')->where('id', $epc)->first();
+        $this->assertNotNull($row->task_id);
+        $this->assertNotSame($task->id, $row->task_id);
+        $task = DB::table('tasks')->where('id', $row->task_id)->first();
 
         // Concluir a tarefa registra a manutenção de hoje e abre a próxima
         $call('update', 'tasks', ['status' => 'done'], $task->id)->assertOk();
