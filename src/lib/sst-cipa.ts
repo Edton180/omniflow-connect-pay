@@ -13,7 +13,7 @@ export interface CipaTerm {
   election_starts_at: string | null; election_ends_at: string | null; tallied_at: string | null; notes: string | null;
 }
 export interface CipaCandidate { id: string; term_id: string; company_id: string; employee_id: string; number: number | null; votes: number | null; result: "elected" | "alternate" | null }
-export interface CipaVoter { id: string; term_id: string; employee_id: string; token: string; voted_at: string | null; message_id: string | null }
+export interface CipaVoter { id: string; term_id: string; employee_id: string; voted_at: string | null; message_id: string | null }
 export type MemberRole = "presidente" | "vice" | "secretario" | "titular" | "suplente";
 export interface CipaMember { id: string; term_id: string; company_id: string; employee_id: string; side: "employer" | "employees"; role: MemberRole }
 export interface CipaMeeting { id: string; term_id: string; company_id: string; kind: "ordinaria" | "extraordinaria"; scheduled_at: string; place: string | null; agenda: string | null; minutes: string | null; status: "planned" | "done" | "canceled" }

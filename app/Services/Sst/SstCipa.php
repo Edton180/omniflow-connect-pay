@@ -228,7 +228,7 @@ class SstCipa
                     'send_at' => now()->format('Y-m-d H:i:s'), 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
-            DB::table('sst_cipa_voters')->insert(['id' => $id, 'tenant_id' => $term['tenant_id'], 'term_id' => $term['id'], 'employee_id' => $e->id, 'token' => $token, 'message_id' => $message, 'created_at' => now()]);
+            DB::table('sst_cipa_voters')->insert(['id' => $id, 'tenant_id' => $term['tenant_id'], 'term_id' => $term['id'], 'employee_id' => $e->id, 'token' => self::hash($token), 'message_id' => $message, 'created_at' => now()]);
         }
     }
 
@@ -288,10 +288,35 @@ class SstCipa
         }
     }
 
+    /** O banco guarda só o hash do link: quem lê a tabela não consegue votar por ninguém. */
+    private static function hash(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    /** Novo link para um eleitor que ainda não votou (o anterior deixa de valer). Só gestores. */
+    public static function newLink(string $voterId): string
+    {
+        $v = DB::table('sst_cipa_voters')->where('id', $voterId)->first();
+        if (! $v) {
+            throw new DataException('Eleitor não encontrado.', 404, 'not_found');
+        }
+        if ($v->voted_at) {
+            throw new DataException('Este funcionário já votou.', 409, 'already_voted');
+        }
+        if (DB::table('sst_cipa_terms')->where('id', $v->term_id)->value('status') !== 'election') {
+            throw new DataException('A votação não está aberta.', 422, 'closed');
+        }
+        $token = Str::random(40);
+        DB::table('sst_cipa_voters')->where('id', $v->id)->update(['token' => self::hash($token)]);
+
+        return rtrim((string) config('app.url'), '/').'/cipa/votar/'.$token;
+    }
+
     /** Link público de votação: dados da eleição para quem abriu o link. */
     public static function ballotFor(string $token): array
     {
-        $v = DB::table('sst_cipa_voters')->where('token', $token)->first();
+        $v = DB::table('sst_cipa_voters')->where('token', self::hash($token))->first();
         abort_unless($v, 404, 'Link de votação inválido.');
         $term = DB::table('sst_cipa_terms')->where('id', $v->term_id)->first();
         $company = DB::table('sst_companies')->where('id', $term->company_id)->first(['name', 'trade_name']);
@@ -310,7 +335,7 @@ class SstCipa
     public static function vote(string $token, ?string $candidateId): void
     {
         DB::transaction(function () use ($token, $candidateId) {
-            $v = DB::table('sst_cipa_voters')->where('token', $token)->lockForUpdate()->first();
+            $v = DB::table('sst_cipa_voters')->where('token', self::hash($token))->lockForUpdate()->first();
             abort_unless($v, 404, 'Link de votação inválido.');
             if ($v->voted_at) {
                 throw new DataException('Você já votou nesta eleição.', 409, 'already_voted');
