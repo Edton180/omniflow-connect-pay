@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera, Send, ShieldCheck, FileText, PackageOpen } from "lucide-react";
+import { PackageSearch, Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera, Send, ShieldCheck, FileText, PackageOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
@@ -32,6 +32,7 @@ import { PixQrDialog, pixReady, type PixSettings } from "@/components/serviceOrd
 import { HeldSalesDialog, heldSales, type HeldSale, type Presale } from "@/components/serviceOrders/HeldSalesDialog";
 import { QuotesDialog, SaveQuoteDialog } from "@/components/serviceOrders/QuotesDialog";
 import { ConsignmentsDialog, SaveConsignmentDialog, type Consignment } from "@/components/serviceOrders/ConsignmentsDialog";
+import { PickingDialog } from "@/components/serviceOrders/PickingDialog";
 import { DiscountApprovalsDialog, DiscountRequestDialog, useDiscountApprovals } from "@/components/serviceOrders/DiscountApproval";
 import { PdvExtrasDialog, getScalePrefs } from "@/components/serviceOrders/PdvExtrasDialog";
 import { OfflineSalesBar } from "@/components/serviceOrders/OfflineSalesBar";
@@ -129,6 +130,7 @@ export default function ServiceOrders() {
   // Orçamento aberto na tela: finalizar converte em venda; salvar orçamento cria a versão seguinte
   const quoteRef = useRef<string | null>(null);
   const [quotesOpen, setQuotesOpen] = useState(false);
+  const [pickingOpen, setPickingOpen] = useState(false);
   const consignmentRef = useRef<string | null>(null);
   const [consignmentsOpen, setConsignmentsOpen] = useState(false);
   const [saveConsignmentOpen, setSaveConsignmentOpen] = useState(false);
@@ -1078,6 +1080,9 @@ export default function ServiceOrders() {
             <Button size="sm" variant="outline" onClick={() => setConsignmentsOpen(true)} className="gap-1" title="Consignados: produtos com revendedoras e clientes, acerto no caixa">
               <PackageOpen className="h-4 w-4" /> Consignados
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setPickingOpen(true)} className="gap-1" title="Separação de pedidos: bipe os itens e avise o cliente">
+              <PackageSearch className="h-4 w-4" /> Separação
+            </Button>
             {pendingApprovals.length > 0 && (
               <Button size="sm" variant="destructive" onClick={() => setApprovalsOpen(true)} className="gap-1">
                 <ShieldCheck className="h-4 w-4" /> Descontos para aprovar ({pendingApprovals.length})
@@ -1661,6 +1666,20 @@ export default function ServiceOrders() {
                         toast({ title: t("common.error"), description: err.message, variant: "destructive" });
                       }
                     }}><Trash2 className="h-3 w-3 mr-1" /> Cancelar</Button>
+                    {editingOrder.status !== "cancelled" && (
+                      <Button variant="outline" size="sm" className="text-xs col-span-4" disabled={["pending", "picking"].includes(editingOrder.picking_status)} onClick={async () => {
+                        try {
+                          const r = await pdv<{ order: { picking_status: string } }>({ action: "picking_request", tenant_id: tenantId, id: editingOrder.id });
+                          setEditingOrder({ ...editingOrder, picking_status: r.order.picking_status });
+                          toast({ title: "Pedido na fila de separação", description: "Abra Separação para bipar os itens." });
+                          queryClient.invalidateQueries({ queryKey: ["picking"] });
+                        } catch (err: any) {
+                          toast({ title: t("common.error"), description: err.message, variant: "destructive" });
+                        }
+                      }}><PackageSearch className="h-3 w-3 mr-1" />
+                        {editingOrder.picking_status === "done" ? "Separado · separar de novo" : ["pending", "picking"].includes(editingOrder.picking_status) ? "Na fila de separação" : "Separar"}
+                      </Button>
+                    )}
                   </div>
                 )}
                 {editingOrder && editingOrder.status !== "cancelled" && (
@@ -2166,6 +2185,7 @@ export default function ServiceOrders() {
       <DiscountRequestDialog open={approvalAsk} onOpenChange={setApprovalAsk} tenantId={tenantId} items={items} discount={discount} contactId={selectedContactId}
         onApproved={(id) => { approvalRef.current = id; saveMutation.mutate(); }} />
       <QuotesDialog open={quotesOpen} onOpenChange={setQuotesOpen} tenantId={tenantId} onOpen={openQuote} />
+      <PickingDialog open={pickingOpen} onOpenChange={setPickingOpen} tenantId={tenantId} />
       <ConsignmentsDialog open={consignmentsOpen} onOpenChange={setConsignmentsOpen} tenantId={tenantId} onSettle={settleConsignment} />
       <SaveConsignmentDialog open={saveConsignmentOpen} onOpenChange={setSaveConsignmentOpen} hasContact={!!selectedContactId} onSave={saveConsignment} />
       <SaveQuoteDialog open={saveQuoteOpen} onOpenChange={setSaveQuoteOpen} revising={!!quoteRef.current} onSave={saveQuote} />
