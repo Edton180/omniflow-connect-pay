@@ -176,7 +176,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   revisão; "Afastados hoje" conta pelos `sst_leaves`.
 - Assinatura ICP-Brasil nos PDFs fica para a fase 8, junto com o certificado A1 do eSocial.
 
-## Fase 5 (12.115.0): EPI e EPC
+## Fase 5 (12.116.0): EPI e EPC
 
 - Tabelas `sst_ppe` (catálogo: CA, validade e situação do CA, fabricante, troca em dias, rodízio,
   `product_id` do Estoque), `sst_ppe_deliveries` (entrega com CA da data, próxima troca, assinatura,

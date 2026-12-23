@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.115.0] - 2026-12-23
+## [12.116.0] - 2026-12-23
 
 ### Adicionado
 - **Segurança do Trabalho, fase 5: EPI e EPC** (nova tela **EPI e EPC**). Catálogo de EPI com o número e a validade do CA, grupo da NR-6, fabricante, troca periódica, uso em rodízio e ligação com o produto do Estoque. Cadastro em lote.
@@ -12,6 +12,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Ficha de controle de EPI** em PDF, com o CA de cada entrega, as assinaturas e a declaração da NR-6, e **etiquetas com QR Code** que abrem a entrega daquele EPI no celular.
 - **EPC** com manutenção periódica: a tarefa vai para Tarefas e, ao ser concluída, registra a manutenção e agenda a próxima.
 - Painel SST com CA vencido, troca atrasada e EPC com manutenção vencida. Tutorial "EPI e EPC" com vídeo.
+
+## [12.115.0] - 2026-12-23
+
+### Corrigido
+- **PDV:** a venda que acabou de ser aberta mostrava "Concluída" no topo antes de ser salva. Agora mostra "Nova venda" (ou "Nova" na OS), e o campo de situação diz "Status ao salvar".
+
+### Alterado
+- **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
 
 ## [12.114.0] - 2026-12-23
 
@@ -58,6 +66,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
 - **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
 - Tutorial "Laudos", com vídeo.
+
 ## [12.107.0] - 2026-12-22
 
 ### Alterado
