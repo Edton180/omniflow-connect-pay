@@ -2,7 +2,8 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Segurança do Trabalho › Painel: números das empresas atendidas e pendências de cadastro que
- * travam os próximos passos (PCMSO, laudos e eSocial precisam de setor, cargo e responsáveis).
+ * travam os próximos passos (PCMSO, laudos e eSocial precisam de setor, cargo e responsáveis),
+ * programas e laudos vencidos ou a vencer em 60 dias e os que aguardam revisão.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,13 +13,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
-import { AlertTriangle, Building2, CheckCircle2, ChevronRight, HardHat, Loader2, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, ChevronRight, FileClock, HardHat, Loader2, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { fmtDate } from "@/lib/sst";
+import { todayIso } from "@/lib/sst-leaves";
+import { PROGRAM_KINDS, validity, type SstProgram } from "@/lib/sst-programs";
 
 interface Data {
   companies: { id: string; name: string; trade_name: string | null; is_active: boolean; pcmso_doctor_id: string | null; environment_responsible_id: string | null }[];
   employees: { company_id: string; sector_id: string | null; role_id: string | null; admission_date: string | null; status: string }[];
   roles: { cbo: string | null; is_active: boolean }[];
   pros: number;
+  leaves: { employee_id: string; starts_on: string; ends_on: string | null }[];
+  docs: Pick<SstProgram, "id" | "company_id" | "kind" | "title" | "version" | "status" | "valid_until" | "previous_id">[];
 }
 
 export default function SstDashboard() {
@@ -32,7 +38,9 @@ export default function SstDashboard() {
       db.from("sst_employees").select("company_id, sector_id, role_id, admission_date, status").eq("tenant_id", effectiveTenantId).neq("status", "dismissed").limit(20000),
       db.from("sst_roles").select("cbo, is_active").eq("tenant_id", effectiveTenantId),
       db.from("sst_professionals").select("id").eq("tenant_id", effectiveTenantId).eq("is_active", true),
-    ]).then(([c, e, r, p]) => setD({ companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length }));
+      db.from("sst_programs").select("id, company_id, kind, title, version, status, valid_until, previous_id").eq("tenant_id", effectiveTenantId).in("status", ["issued", "review"]),
+      db.from("sst_leaves").select("employee_id, starts_on, ends_on").eq("tenant_id", effectiveTenantId).lte("starts_on", todayIso()),
+    ]).then(([c, e, r, p, g, l]) => setD({ companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length, docs: (g.data as any[]) || [], leaves: (l.data as any[]) || [] }));
   }, [effectiveTenantId]);
 
   const view = useMemo(() => {
@@ -48,15 +56,21 @@ export default function SstDashboard() {
       { text: "funcionário(s) sem data de admissão", count: d.employees.filter((e) => !e.admission_date).length, to: "/sst/funcionarios" },
       { text: "cargo(s) sem código CBO", count: d.roles.filter((r) => r.is_active && !r.cbo).length, to: "/sst/empresas" },
     ].filter((a) => a.count > 0);
+    // Documento já substituído por uma versão emitida não conta como vencendo
+    const replaced = new Set(d.docs.filter((x) => x.status === "issued" && x.previous_id).map((x) => x.previous_id));
+    const expiring = d.docs.filter((x) => !replaced.has(x.id) && validity(x) && validity(x) !== "ok").sort((a, b) => (a.valid_until || "").localeCompare(b.valid_until || ""));
+    const inReview = d.docs.filter((x) => x.status === "review");
+    const companyName = (id: string) => { const c = d.companies.find((x) => x.id === id); return c?.trade_name || c?.name || ""; };
     const top = active.map((c) => ({ name: c.trade_name || c.name, id: c.id, n: perCompany[c.id] || 0 })).sort((a, b) => b.n - a.n).slice(0, 8);
     return {
       kpis: [
         { label: "Empresas ativas", value: active.length, icon: Building2, to: "/sst/empresas" },
         { label: "Funcionários ativos", value: d.employees.filter((e) => e.status === "active").length, icon: HardHat, to: "/sst/funcionarios" },
-        { label: "Afastados", value: d.employees.filter((e) => e.status === "away").length, icon: Users, to: "/sst/funcionarios" },
+        // Afastado hoje: afastamento em aberto ou que termina hoje ou depois
+        { label: "Afastados hoje", value: new Set(d.leaves.filter((l) => !l.ends_on || l.ends_on >= todayIso()).map((l) => l.employee_id)).size, icon: Users, to: "/sst/afastamentos" },
         { label: "Profissionais", value: d.pros, icon: Stethoscope, to: "/sst/profissionais" },
       ],
-      alerts, top, max: Math.max(1, ...top.map((t) => t.n)),
+      expiring, inReview, companyName, alerts, top, max: Math.max(1, ...top.map((t) => t.n)),
     };
   }, [d]);
 
@@ -103,6 +117,25 @@ export default function SstDashboard() {
                       <div className="h-2 rounded bg-muted"><div className="h-2 rounded bg-primary" style={{ width: `${(t.n / view.max) * 100}%` }} /></div>
                     </Link>
                   ))}
+                </CardContent>
+              </Card>
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><FileClock className="h-4 w-4" />Programas e laudos a vencer ou em revisão</CardTitle></CardHeader>
+                <CardContent className="space-y-1">
+                  {view.expiring.length + view.inReview.length === 0 ? (
+                    <p className="flex items-center gap-2 text-sm text-emerald-600 py-4"><CheckCircle2 className="h-4 w-4" />Nenhum documento vencido, a vencer em 60 dias ou aguardando revisão.</p>
+                  ) : [...view.expiring, ...view.inReview].map((x) => {
+                    const v = x.status === "review" ? null : validity(x);
+                    return (
+                      <Link key={x.id} to={`/sst/empresas/${x.company_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 hover:bg-muted text-sm">
+                        <span className="font-medium">{x.title} <span className="text-xs text-muted-foreground font-normal">v{x.version} · {PROGRAM_KINDS[x.kind]?.label}</span></span>
+                        <span className="text-muted-foreground">{view.companyName(x.company_id)}</span>
+                        <span className={`ml-auto text-xs font-medium ${v === "expired" ? "text-destructive" : v === "soon" ? "text-amber-600" : "text-blue-600"}`}>
+                          {x.status === "review" ? "Aguardando revisão" : v === "expired" ? `Venceu em ${fmtDate(x.valid_until)}` : `Vence em ${fmtDate(x.valid_until)}`}
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </CardContent>
               </Card>
             </div>
