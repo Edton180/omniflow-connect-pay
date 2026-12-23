@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.789
+Integração N8N: o sistema avisa o seu N8N a cada evento, e o N8N pode mandar ações de volta.
+
+2
+00:00:06.789 --> 00:00:17.412
+Cole a URL do Webhook do N8N e, se usar, a chave de autenticação.
+
+3
+00:00:17.412 --> 00:00:26.157
+Escolha os gatilhos: novo ticket, nova mensagem, mudança de status, ticket fechado, avaliação recebida, fatura paga e outros.
+
+4
+00:00:26.157 --> 00:00:30.986
+Em Canais Vinculados, escolha de quais canais os eventos saem.
+
+5
+00:00:30.986 --> 00:00:38.374
+Clique em Salvar Configuração. Testar Conexão manda um evento de teste para o N8N.
+
+6
+00:00:38.374 --> 00:00:46.502
+A aba Documentação explica como receber eventos, como enviar ações e traz exemplos de cada evento.

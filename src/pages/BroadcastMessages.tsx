@@ -269,10 +269,9 @@ export default function BroadcastMessages() {
 
   const handleSelectAll = (checked: boolean) => {
     setSelectAll(checked);
-    setContacts(prev => prev.map(c => {
-      const matchesFilter = channelFilter === "all" || getContactChannel(c) === channelFilter;
-      return { ...c, selected: matchesFilter ? checked : c.selected };
-    }));
+    // Marca só quem aparece na lista (busca, canal e etiqueta)
+    const visible = new Set(filteredContacts.map(c => c.id));
+    setContacts(prev => prev.map(c => visible.has(c.id) ? { ...c, selected: checked } : c));
   };
 
   const handleSelectContact = (contactId: string, checked: boolean) => {
@@ -554,10 +553,11 @@ export default function BroadcastMessages() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Checkbox
+                          id="broadcast-select-all"
                           checked={selectAll}
                           onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
                         />
-                        <Label>Selecionar todos</Label>
+                        <Label htmlFor="broadcast-select-all" className="cursor-pointer">Selecionar todos</Label>
                       </div>
                     </div>
                   </CardHeader>

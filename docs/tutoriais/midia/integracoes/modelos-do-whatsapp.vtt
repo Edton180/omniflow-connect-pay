@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.687
+Modelos (templates) são mensagens aprovadas pela Meta. Eles iniciam conversa fora da janela de 24 horas no WhatsApp oficial.
+
+2
+00:00:08.687 --> 00:00:14.191
+Escolha o número do WhatsApp oficial.
+
+3
+00:00:14.191 --> 00:00:23.679
+Cada modelo mostra a situação (aprovado, pendente ou rejeitado), a categoria e o idioma. Sincronizar com Meta traz os modelos criados lá.
+
+4
+00:00:23.679 --> 00:00:27.990
+Clique em Criar Template.
+
+5
+00:00:27.990 --> 00:00:36.445
+Nome em letras minúsculas e sem espaço, categoria (utilidade, marketing ou autenticação) e idioma.
+
+6
+00:00:36.445 --> 00:00:45.675
+Escreva o corpo. {{1}} e {{2}} são as variáveis preenchidas no envio.
+
+7
+00:00:45.675 --> 00:00:53.740
+As abas Header e Botões adicionam imagem, título e botões. Preview mostra como o cliente vai ver.
+
+8
+00:00:53.740 --> 00:01:02.144
+Criar e Enviar para Aprovação manda o modelo para a Meta. A resposta costuma sair em minutos.
+
+9
+00:01:02.144 --> 00:01:07.412
+Usar em Disparo leva o modelo aprovado direto para o Disparo em Massa.
