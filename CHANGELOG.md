@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.121.0] - 2026-12-23
+## [12.122.0] - 2026-12-23
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6b: CIPA, brigada e ordem de serviço** (nova tela **CIPA e brigada**). Mandatos da CIPA por empresa com titulares e suplentes, inscrição de candidatos com número na cédula.
@@ -12,6 +12,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Brigada de incêndio** por empresa, com função, turno e a validade do curso NR-23.
 - **Ordem de serviço da NR-1** gerada com os riscos do cargo e os EPIs entregues, emitida e travada, com **ciência assinada na tela** e PDF com as assinaturas.
 - Tutorial "CIPA, brigada e ordem de serviço" com vídeo.
+
+## [12.121.0] - 2026-12-23
+
+### Adicionado
+- **Base de conhecimento com arquivos** (Chatbot › Base de conhecimento › Enviar arquivo): PDF, Word (.docx),
+  TXT, Excel (.xlsx) e CSV. Texto vira consulta da IA; planilhas viram tabelas e a IA recebe só as linhas
+  ligadas à conversa (ex.: preço e estoque do produto citado).
+- **Categorias da base por agente**: cada agente de IA usa só as categorias marcadas.
+- O chatbot e os agentes recebem os trechos dos arquivos ligados ao que o cliente escreveu.
 
 ## [12.120.0] - 2026-12-23
 

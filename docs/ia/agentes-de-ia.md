@@ -116,6 +116,23 @@ filtrar por agente.
 
 ![Histórico da IA](../screenshots/ia/historico.png)
 
+### Base de conhecimento com arquivos e tabelas
+
+Em **Chatbot › Base de conhecimento › Enviar arquivo**, envie PDF, Word (.docx), TXT, Excel (.xlsx) ou CSV
+(até 8 MB) e escolha uma **categoria**.
+
+- **PDF, Word e TXT** viram texto. Na conversa, a IA recebe os trechos mais ligados ao que o cliente
+  escreveu (até 4). O PDF é lido no navegador; PDF escaneado (só imagem) não tem texto.
+- **Excel e CSV** viram **tabelas**: a primeira linha são os títulos das colunas (até 5.000 linhas; no Excel
+  vale a primeira planilha). A IA recebe só as linhas que combinam com a conversa (até 15 por tabela), por
+  exemplo o preço e o estoque do produto que o cliente citou.
+- No agente, em **Usar a base de conhecimento**, marque as **categorias** que ele usa. Assim o agente de
+  vendas usa a tabela de preços e o de suporte usa o manual. Nenhuma marcada = toda a base.
+
+![Enviar arquivo](../screenshots/ia/enviar-arquivo.png)
+
+![Arquivos e tabelas na base](../screenshots/ia/base-arquivos.png)
+
 ### Dicas
 
 - Quanto mais completa a **base de conhecimento** (Chatbot › Base de conhecimento: perguntas frequentes,
