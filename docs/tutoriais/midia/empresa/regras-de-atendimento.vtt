@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.136
+Ainda na aba Empresa, desça até Configurações de Atendimento. Elas valem para toda a equipe.
+
+2
+00:00:07.136 --> 00:00:15.248
+Assinatura do agente: o nome do atendente vai no começo de cada mensagem. Dá para deixar a assinatura sempre ligada.
+
+3
+00:00:15.248 --> 00:00:21.930
+Quem vê os atendimentos: todos veem tudo, ou cada atendente vê só os da fila dele e os dele.
+
+4
+00:00:21.930 --> 00:00:29.557
+Exigir motivo ao resolver: ao encerrar, o atendente escolhe um dos motivos de encerramento cadastrados aqui.
+
+5
+00:00:29.557 --> 00:00:36.503
+Escreva um motivo novo e clique em Adicionar.
+
+6
+00:00:36.503 --> 00:00:44.382
+LGPD: esconda telefone e e-mail dos atendentes. Eles conversam normalmente, mas não veem nem copiam os dados.
+
+7
+00:00:44.383 --> 00:00:53.755
+Carteira de clientes: única ou por fila, carteirização automática, prazo e a opção de o atendente só ver os contatos da carteira dele.
+
+8
+00:00:53.755 --> 00:01:04.009
+Tempo de segurança: a mensagem espera alguns segundos antes de sair, com contagem e botão Cancelar envio. Juntar mensagens manda as seguidas de uma vez.
+
+9
+00:01:04.009 --> 00:01:11.305
+Transcrever áudios recebidos usa a chave de IA da empresa para escrever o que foi falado em cada áudio.
+
+10
+00:01:11.305 --> 00:01:19.479
+Carência pós-atendimento: por quantos minutos a resposta do cliente volta para o mesmo atendente depois de resolvido.
+
+11
+00:01:19.479 --> 00:01:27.694
+Feriados: nesses dias o canal responde com a mensagem de fora do horário. Marque Repete todo ano para datas fixas.
+
+12
+00:01:27.694 --> 00:01:32.337
+Salve as alterações.

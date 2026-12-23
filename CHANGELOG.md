@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.118.0] - 2026-12-23
+## [12.119.0] - 2026-12-23
 
 ### Adicionado
 - **Base de conhecimento com arquivos** (Chatbot › Base de conhecimento › Enviar arquivo): PDF, Word (.docx),
@@ -10,6 +10,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   ligadas à conversa (ex.: preço e estoque do produto citado).
 - **Categorias da base por agente**: cada agente de IA usa só as categorias marcadas.
 - O chatbot e os agentes recebem os trechos dos arquivos ligados ao que o cliente escreveu.
+
+## [12.118.0] - 2026-12-23
+
+### Adicionado
+- **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
+- **Tutoriais de ferramentas e relatórios**, com texto e vídeo: disparo em massa, sequências, mensagens agendadas, tarefas, agenda, avaliações e ranking, relatórios de atendimento e exportar com ações em massa.
+- **Tutoriais de integrações**, com texto e vídeo: API e tokens, modelos, custos e Flows do WhatsApp oficial, N8N, Typebot, chat do site e Central de ajuda para os clientes. Também os tutoriais da Central de Suporte e da revenda (Meus clientes).
+- Banco de demonstração com faturas do plano e a forma de pagamento manual (Pix com comprovante) para os vídeos.
+
+### Corrigido
+- Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
+- Modelos do WhatsApp: a tela ganhou o espaçamento das demais.
+- Disparo em massa: "Selecionar todos" marca só os contatos que aparecem na lista (busca, canal e etiqueta) e clicar no texto também marca.
 
 ## [12.117.0] - 2026-12-23
 

@@ -151,7 +151,7 @@ export default function TransactionHistory() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">Histórico de Transações</h1>
           <p className="text-muted-foreground">
-            Acompanhe todos os pagamentos, faturas e checkout sessions
+            Acompanhe todos os pagamentos, faturas e sessões de pagamento
           </p>
         </div>
 
@@ -179,7 +179,7 @@ export default function TransactionHistory() {
             </TabsTrigger>
             <TabsTrigger value="checkouts" className="gap-2">
               <ShoppingCart className="h-4 w-4" />
-              Checkout Sessions ({filteredCheckouts.length})
+              Sessões de pagamento ({filteredCheckouts.length})
             </TabsTrigger>
           </TabsList>
 

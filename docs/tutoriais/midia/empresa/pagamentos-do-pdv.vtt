@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.270
+Pagamentos PDV liga as contas de pagamento da própria empresa: Pix com QR Code, link de pagamento e boleto no caixa.
+
+2
+00:00:09.270 --> 00:00:15.042
+Os gateways ligados aparecem aqui, com as formas de pagamento de cada um.
+
+3
+00:00:15.042 --> 00:00:19.420
+Clique em Conectar gateway.
+
+4
+00:00:19.420 --> 00:00:26.641
+Escolha o gateway em que a empresa já tem conta. Cada um mostra as formas de pagamento que aceita.
+
+5
+00:00:26.641 --> 00:00:35.638
+Ao escolher, informe as credenciais do painel do gateway e teste a conexão. Elas ficam cifradas no servidor.
+
+6
+00:00:35.638 --> 00:00:39.228
+Neste exemplo, feche sem salvar.
+
+7
+00:00:39.228 --> 00:00:42.352
+Feche a janela.
