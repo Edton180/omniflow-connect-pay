@@ -172,8 +172,9 @@ return [
     'sst_training_participants' => ['all' => ['tenant']],
     'sst_cipa_terms' => ['all' => ['tenant']],
     'sst_cipa_candidates' => ['all' => ['tenant']],
-    'sst_cipa_voters' => ['all' => ['tenant']],
-    'sst_cipa_ballots' => ['all' => ['tenant']],
+    // Eleitores e cédulas só pelo servidor (link de votação); pela API, só leitura
+    'sst_cipa_voters' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'sst_cipa_ballots' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'sst_cipa_members' => ['all' => ['tenant']],
     'sst_cipa_meetings' => ['all' => ['tenant']],
     'sst_brigade_members' => ['all' => ['tenant']],

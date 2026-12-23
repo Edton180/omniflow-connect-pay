@@ -463,7 +463,7 @@ class DemoSeeder extends Seeder
             $this->row('sst_cipa_candidates', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'company_id' => $m, 'employee_id' => $empIds[0][$k]['id'], 'number' => $num, 'votes' => $votes, 'result' => $result]);
         }
         foreach ([0, 1, 2, 3, 5] as $i => $k) {
-            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'employee_id' => $empIds[0][$k]['id'], 'token' => Str::random(40), 'voted_at' => $this->now->copy()->subMonths(5)->addDays(2)]);
+            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'employee_id' => $empIds[0][$k]['id'], 'token' => hash('sha256', Str::random(40)), 'voted_at' => $this->now->copy()->subMonths(5)->addDays(2)]);
         }
         foreach ([[0, 'employer', 'presidente'], [1, 'employer', 'secretario'], [2, 'employees', 'vice'], [3, 'employees', 'suplente']] as [$k, $side, $role]) {
             $this->row('sst_cipa_members', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'company_id' => $m, 'employee_id' => $empIds[0][$k]['id'], 'side' => $side, 'role' => $role]);
@@ -487,7 +487,7 @@ class DemoSeeder extends Seeder
             if ($k < 2) {
                 $cand[] = $this->row('sst_cipa_candidates', ['tenant_id' => $tenant, 'term_id' => $vote['id'], 'company_id' => $v, 'employee_id' => $e['id'], 'number' => $k + 1]);
             }
-            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $vote['id'], 'employee_id' => $e['id'], 'token' => Str::random(40), 'voted_at' => $k === 0 ? $this->now->copy()->subHours(3) : null]);
+            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $vote['id'], 'employee_id' => $e['id'], 'token' => hash('sha256', Str::random(40)), 'voted_at' => $k === 0 ? $this->now->copy()->subHours(3) : null]);
         }
         DB::table('sst_cipa_ballots')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'term_id' => $vote['id'], 'candidate_id' => $cand[1] ?? null]); // voto secreto: sem data
         foreach ([[1, 'lider', 'Manhã'], [4, 'brigadista', 'Manhã'], [2, 'socorrista', 'Tarde']] as [$k, $role, $shift]) {

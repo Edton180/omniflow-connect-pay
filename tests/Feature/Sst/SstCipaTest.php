@@ -54,8 +54,24 @@ class SstCipaTest extends TestCase
         // Abre a votação: um link por funcionário e convite no WhatsApp
         $call('update', 'sst_cipa_terms', ['status' => 'election', 'election_ends_at' => now()->addDays(3)->toDateTimeString()], $term)->assertOk();
         $this->assertSame(4, DB::table('sst_cipa_voters')->where('term_id', $term)->count());
-        $tokens = DB::table('sst_cipa_voters')->where('term_id', $term)->pluck('token', 'employee_id');
-        $this->assertTrue(DB::table('scheduled_messages')->where('tenant_id', $t)->where('body', 'like', '%/cipa/votar/'.$tokens[$e[0]])->exists());
+        // O link vai só no convite; o banco guarda o hash
+        $tokens = DB::table('sst_cipa_voters as v')->join('scheduled_messages as m', 'm.id', '=', 'v.message_id')->where('v.term_id', $term)
+            ->pluck('m.body', 'v.employee_id')->map(fn ($b) => substr($b, -40));
+        $this->assertCount(4, $tokens);
+        $this->assertSame(hash('sha256', $tokens[$e[0]]), DB::table('sst_cipa_voters')->where('employee_id', $e[0])->value('token'));
+        $voter3 = DB::table('sst_cipa_voters')->where('employee_id', $e[3])->value('id');
+        $call('delete', 'sst_cipa_voters', [], $voter3);
+        $this->assertTrue(DB::table('sst_cipa_voters')->where('id', $voter3)->exists()); // eleitor não se apaga pela API
+        // Novo link: só gestor; o anterior deixa de valer
+        $old3 = $tokens[$e[3]];
+        $url = $this->actingAs($u)->postJson('/api/functions/sst-cipa', ['action' => 'link', 'voter_id' => $voter3])->assertOk()->json('url');
+        $tokens[$e[3]] = substr($url, -40);
+        $this->getJson('/api/cipa/votar/'.$old3)->assertNotFound();
+        $agentId = Schema::newId();
+        DB::table('users')->insert(['id' => $agentId, 'name' => 'Agente', 'email' => 'agente@teste.dev', 'password' => Hash::make('senha12345'), 'is_active' => true, 'email_verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('profiles')->insert(['id' => $agentId, 'tenant_id' => $t, 'full_name' => 'Agente']);
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $agentId, 'tenant_id' => $t, 'role' => 'agent']);
+        $this->actingAs(User::findOrFail($agentId))->postJson('/api/functions/sst-cipa', ['action' => 'link', 'voter_id' => $voter3])->assertNotFound();
         $call('insert', 'sst_cipa_candidates', ['tenant_id' => $t, 'term_id' => $term, 'company_id' => $company, 'employee_id' => $e[3]])->assertStatus(422); // fechou
         $call('insert', 'sst_cipa_ballots', ['tenant_id' => $t, 'term_id' => $term, 'candidate_id' => $c1])->assertStatus(403);
         $call('update', 'sst_cipa_terms', ['seats' => 3], $term)->assertStatus(422);
@@ -71,6 +87,8 @@ class SstCipaTest extends TestCase
         $this->getJson('/api/cipa/votar/'.str_repeat('x', 40))->assertNotFound();
         // Cédula sem eleitor e sem hora
         $this->assertSame(['id', 'tenant_id', 'term_id', 'candidate_id'], array_keys((array) DB::table('sst_cipa_ballots')->first()));
+        $call('delete', 'sst_cipa_ballots', [], (string) DB::table('sst_cipa_ballots')->value('id'));
+        $this->assertSame(4, DB::table('sst_cipa_ballots')->where('term_id', $term)->count()); // cédula não se apaga pela API
         $call('update', 'sst_cipa_terms', ['status' => 'planning'], $term)->assertStatus(422);
 
         // Apuração: mais votado titular, o seguinte suplente
