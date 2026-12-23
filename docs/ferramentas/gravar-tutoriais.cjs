@@ -36,6 +36,7 @@ const LOGINS = {
     super: [process.env.ADMIN_LOGIN || 'admin@demo.omniflow', process.env.ADMIN_SENHA || 'demo12345'],
     admin: [process.env.EMPRESA_LOGIN || 'gerente@demo.omniflow', process.env.EMPRESA_SENHA || 'demo12345'],
     agente: [process.env.AGENTE_LOGIN || 'atendente@demo.omniflow', process.env.AGENTE_SENHA || 'demo12345'],
+    parceiro: [process.env.PARCEIRO_LOGIN || 'parceiro@demo.omniflow', process.env.PARCEIRO_SENHA || 'demo12345'],
 };
 const OUT = path.join(__dirname, '..', 'tutoriais', 'midia');
 const VIEW = { width: 1440, height: 900 };
