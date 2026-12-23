@@ -99,7 +99,7 @@ class TaxEstimator
      */
     public function estimate(string $tenantId, array $items, float $orderDiscount = 0, ?string $date = null): array
     {
-        $config = DB::table('fiscal_config')->where('tenant_id', $tenantId)->first();
+        $config = DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->first();
         $regime = $config->regime_tributario ?? null;
         $when = $date ? CarbonImmutable::parse($date, 'America/Sao_Paulo') : CarbonImmutable::now('America/Sao_Paulo');
         $base = [

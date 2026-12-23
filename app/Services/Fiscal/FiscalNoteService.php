@@ -196,7 +196,7 @@ class FiscalNoteService
         if (in_array($fiscal['status'] ?? '', FiscalService::QUERY_ONLY, true)) {
             return $this->refresh($viewer, $tenantId, $id);
         }
-        $c = $this->fiscal->config($tenantId);
+        $c = $this->fiscal->config($tenantId, $note->store_id);
         $driver = $this->fiscal->driver((string) $c->nfe_provider);
         if (! in_array('nfe', $driver->models, true)) {
             throw new InvalidArgumentException($driver->label.' não emite NF-e neste sistema. Escolha outro provedor em Configurações › Fiscal.');
@@ -219,7 +219,7 @@ class FiscalNoteService
     public function refresh(Viewer $viewer, string $tenantId, string $id): array
     {
         $note = $this->note($tenantId, $id);
-        $c = $this->fiscal->config($tenantId);
+        $c = $this->fiscal->config($tenantId, $note->store_id);
         $op = DB::table('fiscal_operations')->where('id', $note->operation_id)->first();
         try {
             $result = $this->fiscal->driver((string) $c->nfe_provider)->refresh($this->pseudo($note), $c, json_decode((string) $note->fiscal_data, true) ?: []);
@@ -237,7 +237,7 @@ class FiscalNoteService
         if (mb_strlen($reason) < 15 || mb_strlen($reason) > 255) {
             throw new InvalidArgumentException('A justificativa do cancelamento precisa ter entre 15 e 255 caracteres.');
         }
-        $c = $this->fiscal->config($tenantId);
+        $c = $this->fiscal->config($tenantId, $note->store_id);
         $op = DB::table('fiscal_operations')->where('id', $note->operation_id)->first();
         $result = $this->fiscal->driver((string) $c->nfe_provider)->cancel($this->pseudo($note), $c, json_decode((string) $note->fiscal_data, true) ?: [], $reason);
 

@@ -52,9 +52,27 @@ class FiscalService
     /** Situações que são consultadas, nunca reemitidas. */
     public const QUERY_ONLY = ['processando_autorizacao', 'contingencia', 'processando_cancelamento'];
 
-    public function config(string $tenantId): object
+    /** Campos que a filial com CNPJ próprio pode ter diferentes da matriz. O resto vem da matriz. */
+    public const BRANCH_FIELDS = ['cnpj', 'inscricao_estadual', 'razao_social', 'nome_fantasia', 'endereco', 'codigo_municipio_ibge', 'inscricao_municipal',
+        'csc_token', 'csc_id', 'serie_nfce', 'numero_nfce', 'serie_nfe', 'numero_nfe', 'serie_nfse', 'numero_nfse', 'nfe_api_key',
+        'webmania_consumer_key', 'webmania_consumer_secret', 'webmania_access_token', 'webmania_access_token_secret', 'webmania_nfse_token'];
+
+    /**
+     * Configuração fiscal da empresa. Com a loja, e se ela tem CNPJ próprio ativo, os dados dela por cima
+     * dos da matriz (o id passa a ser o da filial, para a numeração ser dela).
+     */
+    public function config(string $tenantId, ?string $storeId = null): object
     {
-        $c = DB::table('fiscal_config')->where('tenant_id', $tenantId)->first();
+        $c = DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->first();
+        if ($c && $storeId && ($b = DB::table('fiscal_config')->where('tenant_id', $tenantId)->where('store_id', $storeId)->where('is_active', true)->first())) {
+            foreach (self::BRANCH_FIELDS as $k) {
+                if ($b->{$k} !== null && $b->{$k} !== '') {
+                    $c->{$k} = $b->{$k};
+                }
+            }
+            $c->id = $b->id;
+            $c->store_id = $b->store_id;
+        }
         if (! $c || ! $c->is_active) {
             throw new InvalidArgumentException('Ative a emissão fiscal em Configurações › Fiscal.');
         }
@@ -120,7 +138,7 @@ class FiscalService
             // Já está no provedor: consultar, nunca emitir de novo.
             return $this->refresh($orderId);
         }
-        $c = $this->config((string) $order->tenant_id);
+        $c = $this->config((string) $order->tenant_id, $order->store_id ?? null);
         $driver = $this->driver((string) $c->nfe_provider);
         if (! in_array($model, $driver->models, true)) {
             throw new InvalidArgumentException($driver->label.' não emite '.mb_strtoupper($model).' neste sistema. Escolha outro provedor em Configurações › Fiscal.');
@@ -140,7 +158,7 @@ class FiscalService
     public function refresh(string $orderId): array
     {
         $order = $this->order($orderId);
-        $c = $this->config((string) $order->tenant_id);
+        $c = $this->config((string) $order->tenant_id, $order->store_id ?? null);
         $fiscal = $this->fiscal($order);
         try {
             $result = $this->driver((string) $c->nfe_provider)->refresh($order, $c, $fiscal);
@@ -159,7 +177,7 @@ class FiscalService
         if (mb_strlen($reason) < 15 || mb_strlen($reason) > 255) {
             throw new InvalidArgumentException('A justificativa do cancelamento precisa ter entre 15 e 255 caracteres.');
         }
-        $c = $this->config((string) $order->tenant_id);
+        $c = $this->config((string) $order->tenant_id, $order->store_id ?? null);
         $result = $this->driver((string) $c->nfe_provider)->cancel($order, $c, $this->fiscal($order), $reason);
 
         return $this->store($order, $result, null);
@@ -187,7 +205,7 @@ class FiscalService
             throw new InvalidArgumentException('Só nota autorizada recebe carta de correção.');
         }
         $model = (string) ($fiscal['modelo'] ?? 'nfce');
-        $c = $this->config((string) $order->tenant_id);
+        $c = $this->config((string) $order->tenant_id, $order->store_id ?? null);
         $driver = $this->driver((string) ($fiscal['provider'] ?? $c->nfe_provider));
         if (! in_array($model, $driver->correctionModels, true)) {
             throw new InvalidArgumentException($model === 'nfe'
@@ -214,7 +232,7 @@ class FiscalService
      * reemitida com o mesmo número, falha do sistema). Fica registrada para a
      * tela e para o contador.
      */
-    public function disable(string $tenantId, ?string $userId, string $model, string $serie, int $from, int $to, string $reason): array
+    public function disable(string $tenantId, ?string $userId, string $model, string $serie, int $from, int $to, string $reason, ?string $storeId = null): array
     {
         $reason = trim($reason);
         $serie = trim($serie);
@@ -233,7 +251,7 @@ class FiscalService
         if (mb_strlen($reason) < 15 || mb_strlen($reason) > 255) {
             throw new InvalidArgumentException('A justificativa precisa ter entre 15 e 255 caracteres.');
         }
-        $c = $this->config($tenantId);
+        $c = $this->config($tenantId, $storeId);
         $driver = $this->driver((string) $c->nfe_provider);
         if (! in_array($model, $driver->disableModels, true)) {
             throw new InvalidArgumentException($driver->label.' não inutiliza numeração de '.mb_strtoupper($model).' neste sistema.');
@@ -250,6 +268,68 @@ class FiscalService
         return $row;
     }
 
+    /** Lojas e, de cada uma, o CNPJ próprio (filial) se tiver. */
+    public function branches(string $tenantId): array
+    {
+        $rows = DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNotNull('store_id')->get()->keyBy('store_id');
+
+        return DB::table('stores')->where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name', 'is_active'])
+            ->map(function ($s) use ($rows) {
+                $b = $rows[$s->id] ?? null;
+
+                return ['store_id' => $s->id, 'store_name' => $s->name, 'store_active' => (bool) $s->is_active, 'branch' => $b ? array_intersect_key((array) $b,
+                    array_flip(array_merge(['id', 'is_active'], array_diff(self::BRANCH_FIELDS, self::BRANCH_SECRETS)))) + [
+                        'endereco' => json_decode((string) $b->endereco, true) ?: [], 'is_active' => (bool) $b->is_active,
+                        'has_own_token' => (bool) ($b->nfe_api_key || $b->webmania_access_token || $b->webmania_nfse_token)] : null];
+            })->all();
+    }
+
+    /** Tokens do provedor: a tela nunca recebe de volta; vazio ao salvar = mantém (ou usa o da matriz). */
+    private const BRANCH_SECRETS = ['nfe_api_key', 'webmania_consumer_key', 'webmania_consumer_secret', 'webmania_access_token', 'webmania_access_token_secret', 'webmania_nfse_token', 'csc_token'];
+
+    /** Liga, muda ou desliga o CNPJ próprio da loja. */
+    public function saveBranch(string $tenantId, string $storeId, array $in): array
+    {
+        if (! DB::table('stores')->where('tenant_id', $tenantId)->where('id', $storeId)->exists()) {
+            throw new InvalidArgumentException('Loja não encontrada.');
+        }
+        if (! DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->exists()) {
+            throw new InvalidArgumentException('Configure primeiro a matriz em Configurações › Fiscal.');
+        }
+        $cnpj = FiscalCodes::digits((string) ($in['cnpj'] ?? ''));
+        if (strlen($cnpj) !== 14) {
+            throw new InvalidArgumentException('O CNPJ da filial tem 14 números.');
+        }
+        $addr = (array) ($in['endereco'] ?? []);
+        foreach (['street' => 'endereço', 'number' => 'número', 'neighborhood' => 'bairro', 'city' => 'cidade', 'state' => 'UF', 'zip_code' => 'CEP'] as $k => $label) {
+            if (trim((string) ($addr[$k] ?? '')) === '') {
+                throw new InvalidArgumentException('Preencha o '.$label.' da filial.');
+            }
+        }
+        $row = ['cnpj' => $cnpj, 'is_active' => (bool) ($in['is_active'] ?? true), 'updated_at' => now()->utc(),
+            'endereco' => json_encode(array_map(fn ($v) => mb_substr(trim((string) $v), 0, 120), array_intersect_key($addr, array_flip(['street', 'number', 'complement', 'neighborhood', 'city', 'state', 'zip_code']))), JSON_UNESCAPED_UNICODE)];
+        foreach (['inscricao_estadual', 'razao_social', 'nome_fantasia', 'codigo_municipio_ibge', 'inscricao_municipal', 'csc_id'] as $k) {
+            $row[$k] = mb_substr(trim((string) ($in[$k] ?? '')), 0, 255) ?: null;
+        }
+        foreach (['serie_nfce', 'numero_nfce', 'serie_nfe', 'numero_nfe', 'serie_nfse', 'numero_nfse'] as $k) {
+            $row[$k] = max(str_starts_with($k, 'serie') ? 0 : 1, (int) ($in[$k] ?? 1));
+        }
+        foreach (self::BRANCH_SECRETS as $k) {
+            if (trim((string) ($in[$k] ?? '')) !== '') {
+                $row[$k] = trim((string) $in[$k]);
+            }
+        }
+        $id = DB::table('fiscal_config')->where('tenant_id', $tenantId)->where('store_id', $storeId)->value('id');
+        if ($id) {
+            DB::table('fiscal_config')->where('id', $id)->update($row);
+        } else {
+            DB::table('fiscal_config')->insert($row + ['id' => Schema::newId(), 'tenant_id' => $tenantId, 'store_id' => $storeId,
+                'nfe_provider' => null, 'ambiente' => null, 'created_at' => now()->utc()]);
+        }
+
+        return collect($this->branches($tenantId))->firstWhere('store_id', $storeId);
+    }
+
     /** Inutilizações já feitas pela empresa, da mais nova para a mais antiga. */
     public function disablements(string $tenantId): array
     {
@@ -263,7 +343,7 @@ class FiscalService
      */
     public function sendLogo(string $tenantId, ?string $base64): array
     {
-        $c = DB::table('fiscal_config')->where('tenant_id', $tenantId)->first();
+        $c = DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->first();
         if (! $c || ! $c->is_active || ! in_array($c->nfe_provider, self::PROVIDERS, true)) {
             return ['ok' => null, 'message' => 'Emissão fiscal desligada: a logo fica só no sistema e no comprovante.'];
         }

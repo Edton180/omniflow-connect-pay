@@ -29,7 +29,7 @@ class SefazCertificate
     /** Guarda o certificado da empresa. Devolve titular e validade. */
     public function store(string $tenantId, string $base64, string $password): array
     {
-        $config = DB::table('fiscal_config')->where('tenant_id', $tenantId)->first();
+        $config = DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->first();
         if (! $config) {
             throw new InvalidArgumentException('Salve primeiro os dados da empresa em Configurações › Fiscal.');
         }
@@ -55,7 +55,7 @@ class SefazCertificate
             'certificado_titular' => mb_substr((string) $cert->getCompanyName(), 0, 255),
             'certificado_validade' => $cert->getValidTo()->format('Y-m-d H:i:s'),
         ];
-        DB::table('fiscal_config')->where('tenant_id', $tenantId)->update($info + [
+        DB::table('fiscal_config')->where('id', $config->id)->update($info + [
             'sefaz_certificado' => Crypt::encryptString(base64_encode($pfx)),
             'sefaz_certificado_senha' => Crypt::encryptString($password),
             'updated_at' => now()->utc(),
@@ -66,7 +66,7 @@ class SefazCertificate
 
     public function remove(string $tenantId): void
     {
-        DB::table('fiscal_config')->where('tenant_id', $tenantId)->update([
+        DB::table('fiscal_config')->where('tenant_id', $tenantId)->whereNull('store_id')->update([
             'sefaz_certificado' => null, 'sefaz_certificado_senha' => null,
             'certificado_titular' => null, 'certificado_validade' => null, 'updated_at' => now()->utc(),
         ]);
@@ -76,6 +76,10 @@ class SefazCertificate
     public function load(object $config): Certificate
     {
         $row = DB::table('fiscal_config')->where('id', $config->id)->first(['sefaz_certificado', 'sefaz_certificado_senha']);
+        if (! $row?->sefaz_certificado && ! empty($config->store_id)) {
+            // Filial usa o certificado da matriz (mesma raiz de CNPJ).
+            $row = DB::table('fiscal_config')->where('tenant_id', $config->tenant_id)->whereNull('store_id')->first(['sefaz_certificado', 'sefaz_certificado_senha']);
+        }
         if (! $row?->sefaz_certificado || ! $row->sefaz_certificado_senha) {
             throw new InvalidArgumentException('SEFAZ direto: envie o certificado digital A1 da empresa em Configurações › Fiscal.');
         }

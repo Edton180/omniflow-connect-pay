@@ -51,7 +51,7 @@ use InvalidArgumentException;
  * variations_generate, reservations, reservation_create, reservation_cancel, stock_overview,
  * supplier_return, supplier_returns, save_store, delete_store, fiscal_issue (nfce_issue),
  * fiscal_refresh (nfce_refresh), fiscal_cancel (nfce_cancel), fiscal_correct, fiscal_disable, fiscal_disablements, fiscal_providers,
- * fiscal_operations, fiscal_operation_save, fiscal_notes, fiscal_note_save, fiscal_note_from_return, fiscal_note_delete,
+ * fiscal_branches, fiscal_branch_save, fiscal_operations, fiscal_operation_save, fiscal_notes, fiscal_note_save, fiscal_note_from_return, fiscal_note_delete,
  * fiscal_note_issue, fiscal_note_refresh, fiscal_note_cancel (notas avulsas, só administrador),
  * presale_send, presales, presale_take, presale_cancel (pré-venda), discount_request, discount_approval,
  * discount_pending, discount_decide (aprovação de desconto pelo gerente),
@@ -188,13 +188,15 @@ class Pdv extends ServerFunction
                 'nfce_refresh', 'fiscal_refresh' => ['fiscal' => $this->fiscal->refresh($this->order($viewer, $in))],
                 'nfce_cancel', 'fiscal_cancel' => ['fiscal' => $this->fiscal->cancel($this->order($viewer, $in), (string) ($in['reason'] ?? ''))],
                 'fiscal_correct' => ['fiscal' => $this->fiscal->correct($this->order($viewer, $in), (string) ($in['text'] ?? ''))],
-                'fiscal_disable' => ['disablement' => $this->fiscal->disable($this->tenant($viewer, $in['tenant_id'] ?? null), $viewer->id ?: null, (string) ($in['model'] ?? ''), (string) ($in['serie'] ?? ''), (int) ($in['from'] ?? 0), (int) ($in['to'] ?? 0), (string) ($in['reason'] ?? ''))],
+                'fiscal_disable' => ['disablement' => $this->fiscal->disable($this->tenant($viewer, $in['tenant_id'] ?? null), $viewer->id ?: null, (string) ($in['model'] ?? ''), (string) ($in['serie'] ?? ''), (int) ($in['from'] ?? 0), (int) ($in['to'] ?? 0), (string) ($in['reason'] ?? ''), ($in['store_id'] ?? null) ?: null)],
                 'fiscal_disablements' => ['disablements' => $this->fiscal->disablements($this->tenant($viewer, $in['tenant_id'] ?? null))],
                 'fiscal_certificate' => ['certificate' => app(SefazCertificate::class)->store($this->admin($viewer, $in), (string) ($in['pfx'] ?? ''), (string) ($in['password'] ?? ''))],
                 'fiscal_certificate_remove' => ['certificate' => app(SefazCertificate::class)->remove($this->admin($viewer, $in))],
                 'fiscal_test' => ['test' => $this->fiscal->test($this->admin($viewer, $in))],
                 'fiscal_logo' => ['logo' => $this->fiscal->sendLogo($this->admin($viewer, $in), isset($in['png']) ? (string) $in['png'] : null)],
                 'fiscal_providers' => ['providers' => $this->fiscal->providers(), 'provider' => $this->providerOf($viewer, $in)],
+                'fiscal_branches' => ['branches' => $this->fiscal->branches($this->admin($viewer, $in))],
+                'fiscal_branch_save' => ['branch' => $this->fiscal->saveBranch($this->admin($viewer, $in), (string) ($in['store_id'] ?? ''), (array) ($in['branch'] ?? []))],
                 'fiscal_operations' => ['operations' => app(FiscalNoteService::class)->operations($this->admin($viewer, $in))],
                 'fiscal_operation_save' => ['operation' => app(FiscalNoteService::class)->saveOperation($this->admin($viewer, $in), (array) ($in['operation'] ?? []))],
                 'fiscal_notes' => ['notes' => app(FiscalNoteService::class)->notes($this->admin($viewer, $in), isset($in['status']) ? (string) $in['status'] : null)],
@@ -228,7 +230,7 @@ class Pdv extends ServerFunction
      */
     private function providerOf(Viewer $viewer, array $in): ?string
     {
-        return DB::table('fiscal_config')->where('tenant_id', $this->tenant($viewer, $in['tenant_id'] ?? null))->value('nfe_provider');
+        return DB::table('fiscal_config')->where('tenant_id', $this->tenant($viewer, $in['tenant_id'] ?? null))->whereNull('store_id')->value('nfe_provider');
     }
 
     private function tenant(Viewer $viewer, ?string $tenantId): string

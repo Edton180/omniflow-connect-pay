@@ -336,6 +336,22 @@ Em **Relatórios Fiscais › Contador**:
 
 O sistema guarda só um resumo (hash) do código do link, nunca o link inteiro.
 
+## Filial com CNPJ próprio
+
+Quando uma loja tem CNPJ próprio (filial), em **Configurações › Fiscal › Filiais com
+CNPJ próprio** clique em **CNPJ próprio** ao lado da loja e preencha CNPJ, IE,
+razão social, endereço, código IBGE da cidade, CSC (NFC-e) e a série e o próximo
+número de cada modelo. As vendas e notas avulsas dessa loja saem com esses dados
+e com a numeração dela; as outras lojas continuam com os dados da matriz.
+
+Provedor, ambiente, regime e alíquotas vêm sempre da matriz. O token do provedor
+da filial é opcional: vazio, usa o da matriz. No SEFAZ direto, o certificado A1 da
+matriz vale para a filial de mesma raiz de CNPJ (os 8 primeiros números). Tokens e
+CSC nunca voltam para a tela: deixe o campo vazio para manter o que está salvo.
+
+Desligar a chave **Emitir com o CNPJ desta filial** faz a loja voltar a emitir pela
+matriz. Na inutilização de numeração, escolha de qual CNPJ é a faixa.
+
 ## O que ainda não entrou
 
 - **Substituição de NFS-e** (evento e105102) no SEFAZ direto: para corrigir uma
