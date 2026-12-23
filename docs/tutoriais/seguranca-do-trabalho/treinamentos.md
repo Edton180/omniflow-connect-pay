@@ -3,7 +3,7 @@ titulo: Treinamentos
 resumo: Cadastrar os cursos das NRs exigidos por empresa e cargo, marcar turmas e eventos com vagas, colher a presença na tela, emitir certificados com QR Code e cobrar as empresas.
 categoria: Segurança do Trabalho
 ordem: 24
-telas: /sst/treinamentos, /validar
+telas: /sst/treinamentos
 perfil: todos
 video: seguranca-do-trabalho/treinamentos
 ---

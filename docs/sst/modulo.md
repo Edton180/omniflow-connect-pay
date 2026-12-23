@@ -194,3 +194,23 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - Tela `/sst/epi`: painel de alertas, catálogo (lote, arquivo de CA, etiquetas com QR Code que abrem a
   entrega daquele EPI), entregas em lote, assinatura, devolução, ficha de EPI em PDF e EPC. O Painel SST
   mostra CA vencido, troca atrasada e EPC com manutenção vencida.
+
+## Fase 6a (12.117.0): Treinamentos
+
+- Tabelas `sst_courses` (carga, reciclagem em meses, conteúdo), `sst_course_requirements` (curso × empresa ×
+  cargo; sem cargo = todos), `sst_trainings` (turma de curso ou evento, empresa ou turma aberta, vagas, valor,
+  custo, `billed`) e `sst_training_participants` (presença, nota, aprovado, assinatura, certificado). Regras em
+  `SstTrainings`.
+- Inscrição: só da empresa da turma (quando tem), sem repetir e até as vagas; turma cancelada não recebe.
+  Assinatura grava `signed_at` do servidor e marca presente; presença marca aprovado, falta reprova.
+- Certificado: sai quando a turma está `done` e o participante está presente e aprovado; `valid_until` = fim
+  da turma + reciclagem. Perdeu a condição, o certificado é cancelado. Participante com certificado e turma
+  com certificado ou já cobrada não são excluídos.
+- Turma → compromisso em `appointments`; lembrete em `scheduled_messages` na véspera para cada inscrito
+  (mesmo canal e contato do agendamento de exames, `SstSchedule::contactFor`/`whatsappChannel`).
+- `billed` = true lança uma conta em `accounts_receivable` por empresa (participantes sem os faltosos ×
+  valor), com `metadata.sst_training_id`; não volta atrás.
+- Conferência pública: `GET /api/validar/{código}` (sem login, 20/min) devolve o certificado (CPF mascarado)
+  ou o programa/laudo emitido pelo `auth_code`; página `/validar/:code`. O PDF dos laudos traz o endereço.
+- Tela `/sst/treinamentos`: Painel (pendências por funcionário), Turmas e eventos, Cursos, Financeiro.
+

@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.117.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 6a: Treinamentos** (nova tela **Treinamentos**). Cursos das NRs com carga horária, reciclagem e conteúdo programático, exigidos por empresa ou por cargo.
+- Painel com os funcionários sem o treinamento exigido, com certificado vencido ou vencendo em 60 dias, e botão para inscrever na próxima turma. O Painel SST também avisa.
+- **Turmas e eventos** (palestra, SIPAT, simulado) com vagas, turma aberta a várias empresas, instrutor, compromisso na **Agenda** e **lembrete no WhatsApp** na véspera para cada inscrito.
+- **Lista de presença** com assinatura na tela, nota e aprovação; lista em PDF com as assinaturas.
+- **Certificados** emitidos ao concluir a turma, com validade pela reciclagem e **QR Code** que abre a nova página pública **Conferir documento** (`/validar`), que também confere laudos e programas pelo código de autenticidade.
+- **Financeiro** das turmas: receita, custo e resultado, e cobrança que lança uma conta por empresa em **Contas a Receber**.
+- Tutorial "Treinamentos" com vídeo.
+
 ## [12.116.0] - 2026-12-23
 
 ### Adicionado

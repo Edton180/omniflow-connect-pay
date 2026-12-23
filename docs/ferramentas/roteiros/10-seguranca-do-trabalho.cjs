@@ -336,11 +336,7 @@ module.exports = [
                     await h.clicar(dialogo(h).locator('button:has-text("Confirmar presença")'), 1500);
                 } },
             { legenda: 'Marque a presença, a nota e a aprovação. Em Concluir turma saem os certificados, com validade e QR Code de conferência. A Lista de presença imprime as assinaturas.', foto: true,
-                acao: async (h) => {
-                    await h.clicar('main [role="tab"]:has-text("Turmas e eventos")', 800);
-                    await h.clicar(h.page.locator('main tr:has-text("Espaço confinado")').first(), 1000);
-                    await h.clicar(dialogo(h).locator('button:has-text("Concluir turma")'), 1800);
-                } },
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Concluir turma")'), 1800) },
             { legenda: 'Em Financeiro aparecem a receita, o custo e o resultado de cada turma. Cobrar lança uma conta em Contas a Receber para cada empresa.', foto: true,
                 acao: async (h) => { await h.page.keyboard.press('Escape'); await h.clicar('main [role="tab"]:has-text("Financeiro")', 1000); } },
         ],
