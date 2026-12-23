@@ -145,6 +145,10 @@ return [
     'sst_risk_matrices' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'sst_risks' => ['all' => ['tenant']],
     'sst_actions' => ['all' => ['tenant']],
+    'sst_checklists' => ['all' => ['tenant']],
+    'sst_inspections' => ['all' => ['tenant']],
+    'sst_reports' => ['all' => ['tenant_manager']], // denúncias: só administradores e gerentes
+    'sst_report_events' => ['all' => ['tenant_manager']],
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
     'sst_machines' => ['all' => ['tenant']],

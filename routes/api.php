@@ -84,6 +84,14 @@ Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginControll
 Route::get('validar/{code}', [\App\Http\Controllers\Public\DocumentCheckController::class, 'show'])
     ->middleware('throttle:20,1')->where('code', '[A-Za-z0-9]{10}');
 
+// ------------------------------------------------------------------ canal de denúncias anônimo (Lei 14.457/2022)
+Route::post('denuncia/acompanhar', [\App\Http\Controllers\Public\ReportChannelController::class, 'follow'])->middleware('throttle:10,1');
+Route::prefix('denuncia/{key}')->where(['key' => '[A-Za-z0-9]{32}'])
+    ->controller(\App\Http\Controllers\Public\ReportChannelController::class)->group(function () {
+        Route::get('/', 'show')->middleware('throttle:30,1');
+        Route::post('/', 'submit')->middleware('throttle:5,1');
+    });
+
 // ------------------------------------------------------------------ eleição da CIPA (link pessoal do eleitor)
 Route::prefix('cipa/votar/{token}')->middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40}'])
     ->controller(\App\Http\Controllers\Public\CipaVoteController::class)->group(function () {
