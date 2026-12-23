@@ -7,7 +7,7 @@
  */
 import { db } from "@/lib/db";
 import { DOC_TYPES, fmtDate, formatCnae, formatDoc, PROFESSIONAL_KINDS, type DocType } from "@/lib/sst";
-import { BUILTIN_MATRIX, CONTROLS, EXPOSURES, HAZARD_TYPES, ACTION_STATUS, pickMatrix, toMatrix } from "@/lib/sst-risk";
+import { BUILTIN_MATRIX, CONTROLS, EXPOSURES, HAZARD_TYPES, ACTION_STATUS, INSALUBRITY, pickMatrix, toMatrix } from "@/lib/sst-risk";
 
 export interface Section { title: string; body: string }
 export interface Snapshot {
@@ -38,12 +38,14 @@ export interface SstProgram {
   previous_id: string | null;
   revision_note: string | null;
   issued_at: string | null;
+  auth_code?: string | null;
 }
 
-export type ProgramKind = "pgr" | "pgrtr" | "pae" | "ausencia" | "preliminar";
+export type ProgramKind = "pgr" | "pgrtr" | "pae" | "ausencia" | "preliminar" | "ltcat" | "ltip" | "aep" | "aet" | "ppr" | "pca";
 
 /** Tipos de documento: nome, se mostra inventário e plano, e textos iniciais editáveis. */
-export const PROGRAM_KINDS: Record<ProgramKind, { label: string; title: string; risks: boolean; actions: boolean; sections: Section[] }> = {
+/** conclusion: quadro de conclusão por risco no fim do laudo (LTCAT: aposentadoria especial; LTIP: adicionais). */
+export const PROGRAM_KINDS: Record<ProgramKind, { label: string; title: string; risks: boolean; actions: boolean; sections: Section[]; conclusion?: "ltcat" | "ltip" }> = {
   pgr: {
     label: "PGR (NR-1)", title: "Programa de Gerenciamento de Riscos", risks: true, actions: true,
     sections: [
@@ -82,6 +84,58 @@ export const PROGRAM_KINDS: Record<ProgramKind, { label: string; title: string; 
     label: "Levantamento preliminar de perigos", title: "Levantamento Preliminar de Perigos", risks: true, actions: false,
     sections: [
       { title: "Objetivo", body: "Registrar os perigos identificados na fase inicial do gerenciamento de riscos, antes da avaliação completa." },
+    ],
+  },
+  ltcat: {
+    label: "LTCAT (laudo para aposentadoria especial)", title: "Laudo Técnico das Condições Ambientais do Trabalho", risks: true, actions: false, conclusion: "ltcat",
+    sections: [
+      { title: "Objetivo", body: "Avaliar as condições ambientais de trabalho e a exposição aos agentes nocivos, para fins de comprovação de atividade especial junto à Previdência Social e preenchimento do PPP." },
+      { title: "Metodologia", body: "Inspeção dos locais de trabalho, entrevistas com os trabalhadores e avaliações quantitativas conforme as Normas de Higiene Ocupacional da Fundacentro e a NR-15." },
+      { title: "Eficácia dos EPI e EPC", body: "Descreva se os equipamentos de proteção neutralizam o agente nocivo, com o CA, a periodicidade de troca e o treinamento." },
+    ],
+  },
+  ltip: {
+    label: "Laudo de insalubridade e periculosidade", title: "Laudo Técnico de Insalubridade e Periculosidade", risks: true, actions: false, conclusion: "ltip",
+    sections: [
+      { title: "Objetivo", body: "Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT." },
+      { title: "Metodologia", body: "Inspeção dos locais de trabalho e avaliações qualitativas e quantitativas dos agentes, comparadas aos limites de tolerância dos anexos da NR-15 e às condições da NR-16." },
+      { title: "Observações", body: "O adicional de insalubridade é calculado sobre o salário mínimo; o de periculosidade é de 30% sobre o salário-base. Os dois não se acumulam: o trabalhador escolhe o mais vantajoso." },
+    ],
+  },
+  aep: {
+    label: "AEP (avaliação ergonômica preliminar, NR-17)", title: "Avaliação Ergonômica Preliminar", risks: true, actions: true,
+    sections: [
+      { title: "Objetivo", body: "Identificar os perigos ergonômicos das situações de trabalho e indicar as medidas de prevenção, conforme a NR-17." },
+      { title: "Situações de trabalho avaliadas", body: "Descreva os postos, as tarefas, o mobiliário, os equipamentos, a organização do trabalho e as condições ambientais observadas." },
+      { title: "Conclusão", body: "Indique se as medidas propostas resolvem os perigos encontrados ou se é preciso fazer a análise ergonômica completa (AET)." },
+    ],
+  },
+  aet: {
+    label: "AET (análise ergonômica do trabalho, NR-17)", title: "Análise Ergonômica do Trabalho", risks: true, actions: true,
+    sections: [
+      { title: "Demanda", body: "O que motivou a análise: queixas, afastamentos, mudança de processo ou indicação da avaliação preliminar." },
+      { title: "Análise do funcionamento da organização", body: "Processos, tarefas prescritas e reais, ritmo, pausas, metas e jornada." },
+      { title: "Análise das situações de trabalho", body: "Posturas, esforços, repetitividade, mobiliário, equipamentos, iluminação, ruído e conforto térmico, com as ferramentas de avaliação usadas." },
+      { title: "Diagnóstico e recomendações", body: "Conclusões e recomendações, que entram no plano de ação abaixo." },
+      { title: "Restituição dos resultados", body: "Como os resultados foram apresentados e discutidos com os trabalhadores." },
+    ],
+  },
+  ppr: {
+    label: "PPR (proteção respiratória)", title: "Programa de Proteção Respiratória", risks: true, actions: true,
+    sections: [
+      { title: "Objetivo", body: "Garantir a seleção, o uso e a manutenção adequados dos respiradores onde as medidas coletivas não eliminam a exposição a contaminantes do ar." },
+      { title: "Seleção dos respiradores", body: "Tipo de respirador e filtro para cada agente e concentração, com o fator de proteção atribuído." },
+      { title: "Ensaio de vedação e treinamento", body: "Ensaios de vedação, treinamento dos usuários e avaliação médica para uso de respirador." },
+      { title: "Higienização, guarda e troca", body: "Rotina de limpeza, armazenamento e periodicidade de troca dos filtros e respiradores." },
+    ],
+  },
+  pca: {
+    label: "PCA (conservação auditiva)", title: "Programa de Conservação Auditiva", risks: true, actions: true,
+    sections: [
+      { title: "Objetivo", body: "Prevenir a perda auditiva induzida por níveis de pressão sonora elevados, conforme o Anexo II da NR-7 e o Anexo 1 da NR-15." },
+      { title: "Monitoramento da exposição", body: "Avaliações de ruído por GHE, com dosimetria e o nível de exposição normalizado." },
+      { title: "Controle e protetores auditivos", body: "Medidas de engenharia e administrativas, seleção dos protetores auriculares e treinamento." },
+      { title: "Audiometrias", body: "Audiometria admissional, seis meses após a admissão, anual e demissional, com a análise da evolução." },
     ],
   },
 };
@@ -194,9 +248,12 @@ export function printProgram(w: Window, p: SstProgram, snap: Snapshot, brand: { 
       ${criteria}
       <h3>Inventário de riscos</h3>
       ${snap.risks.length ? `<table><thead><tr><th>Tipo</th><th>Perigo / agente</th><th>Onde</th><th>Possíveis lesões</th><th>Exposição</th><th>Avaliação</th><th>Nível</th><th>Controles</th></tr></thead><tbody>${risks}</tbody></table>` : `<p>Nenhum risco registrado.</p>`}` : ""}
+    ${kind.conclusion === "ltcat" ? `<h3>Conclusão</h3>${snap.risks.length ? `<table><thead><tr><th>Agente nocivo</th><th>Onde</th><th>Código eSocial</th><th>Avaliação</th><th>Enseja aposentadoria especial</th></tr></thead><tbody>${snap.risks.filter((r) => r.hazard_type !== "acidente" && r.hazard_type !== "ergonomico" && r.hazard_type !== "psicossocial").map((r) => `<tr><td>${esc(r.hazard)}</td><td>${esc(r.where)}</td><td>${esc(r.esocial_code)}</td><td>${r.assessment === "quantitativa" && r.measured_value != null ? `${esc(r.measured_value)} ${esc(r.unit)}${r.limit_value != null ? ` (limite ${esc(r.limit_value)})` : ""}` : "Qualitativa"}</td><td><b>${r.special_activity ? "Sim" : "Não"}</b></td></tr>`).join("")}</tbody></table>` : "<p>Nenhum agente nocivo identificado.</p>"}` : ""}
+    ${kind.conclusion === "ltip" ? `<h3>Conclusão</h3><table><thead><tr><th>Agente / atividade</th><th>Onde</th><th>Insalubridade (NR-15)</th><th>Periculosidade (NR-16)</th></tr></thead><tbody>${snap.risks.map((r) => `<tr><td>${esc(r.hazard)}</td><td>${esc(r.where)}</td><td>${r.insalubrity ? `<b>${esc(INSALUBRITY[r.insalubrity as keyof typeof INSALUBRITY])}</b>${r.insalubrity_annex ? `<br><small>Anexo ${esc(r.insalubrity_annex)}</small>` : ""}` : "Não insalubre"}</td><td>${r.danger_annex ? `<b>Perigoso (30%)</b><br><small>Anexo ${esc(r.danger_annex)}</small>` : "Não perigoso"}</td></tr>`).join("") || `<tr><td colspan="4">Nenhum risco registrado.</td></tr>`}</tbody></table>` : ""}
     ${kind.actions ? `<h3>Plano de ação</h3>${snap.actions.length ? `<table><thead><tr><th>Ação</th><th>Risco</th><th>Medida</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>${actions}</tbody></table>` : "<p>Nenhuma ação registrada.</p>"}` : ""}
     ${history.length ? `<h3>Histórico de revisões</h3><table><thead><tr><th>Versão</th><th>Emissão</th><th>O que mudou</th></tr></thead><tbody>${history.map((h) => `<tr><td>${h.version}</td><td>${esc(fmtDate(h.issued_at)) || "Rascunho"}</td><td>${esc(h.revision_note)}</td></tr>`).join("")}</tbody></table>` : ""}
     <div class="sign"><div>${pro ? proLine : "Responsável técnico"}</div></div>
+    ${p.auth_code ? `<p class="muted" style="text-align:center;margin-top:24px">Código de autenticidade: <b>${esc(p.auth_code)}</b></p>` : ""}
     <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`);
   w.document.close();
 }

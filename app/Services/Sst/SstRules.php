@@ -43,6 +43,7 @@ class SstRules
         'employee_id' => ['sst_employees', true],
         'doctor_id' => ['sst_professionals', false],
         'aso_id' => ['sst_asos', true],
+        'accident_id' => ['sst_accidents', true],
     ];
 
     /** Assuntos da NR-12 usados nas não conformidades das máquinas. */
@@ -51,6 +52,7 @@ class SstRules
     /** Valores aceitos por coluna (null sempre aceito). */
     private const ENUMS = [
         'sst_risks' => [
+            'insalubrity' => ['minimo', 'medio', 'maximo'],
             'hazard_type' => ['fisico', 'quimico', 'biologico', 'ergonomico', 'acidente', 'psicossocial'],
             'exposure' => ['habitual', 'intermitente', 'eventual'],
             'assessment' => ['qualitativa', 'quantitativa'],
@@ -72,6 +74,14 @@ class SstRules
         'sst_exam_schedules' => [
             'kind' => ['admissional', 'periodico', 'retorno', 'mudanca', 'demissional', 'monitoracao'],
             'status' => ['scheduled', 'done', 'missed', 'canceled'],
+        ],
+        'sst_accidents' => [
+            'kind' => ['tipico', 'trajeto', 'doenca'],
+            'cat_type' => ['inicial', 'reabertura', 'obito'],
+            'status' => ['pending', 'issued'],
+        ],
+        'sst_leaves' => [
+            'reason' => ['doenca', 'acidente_trabalho', 'doenca_ocupacional', 'acidente_trajeto', 'maternidade', 'outros'],
         ],
         'sst_machine_findings' => [
             'topic' => self::NR12_TOPICS,
@@ -267,7 +277,7 @@ class SstRules
     public static function checkDelete(string $table, array $old): void
     {
         $uses = match ($table) {
-            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_exam_schedules', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
+            'sst_companies' => [['sst_companies', 'contractor_company_id'], ['sst_risks', 'company_id'], ['sst_actions', 'company_id'], ['sst_programs', 'company_id'], ['sst_machines', 'company_id'], ['sst_asos', 'company_id'], ['sst_exam_rules', 'company_id'], ['sst_exam_schedules', 'company_id'], ['sst_accidents', 'company_id'], ['sst_leaves', 'company_id'], ['sst_employees', 'company_id'], ['sst_sectors', 'company_id'], ['sst_roles', 'company_id'], ['sst_ghes', 'company_id'], ['sst_units', 'company_id']],
             'sst_units' => [['sst_employees', 'unit_id'], ['sst_sectors', 'unit_id'], ['sst_employee_history', 'unit_id']],
             'sst_sectors' => [['sst_employees', 'sector_id'], ['sst_employee_history', 'sector_id'], ['sst_risks', 'sector_id'], ['sst_machines', 'sector_id']],
             'sst_roles' => [['sst_employees', 'role_id'], ['sst_employee_history', 'role_id'], ['sst_risks', 'role_id'], ['sst_exam_rules', 'role_id']],
@@ -278,7 +288,7 @@ class SstRules
             'sst_machines' => [['sst_machine_findings', 'machine_id']],
             'sst_actions' => [['sst_machine_findings', 'action_id']],
             'sst_exams' => [['sst_exam_rules', 'exam_id'], ['sst_employee_exams', 'exam_id']],
-            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id']],
+            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id'], ['sst_accidents', 'employee_id'], ['sst_leaves', 'employee_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {

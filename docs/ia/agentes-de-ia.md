@@ -36,6 +36,58 @@ O cliente recebe a mensagem de passagem, o atendimento vai para a fila escolhida
 naquele atendimento. No atendimento, o botão de IA permite **devolver para a IA** (o contador de respostas
 recomeça).
 
+### Equipe de agentes (supervisor)
+
+1. Crie os agentes atendentes, cada um com uma **Descrição** clara do que resolve (ex.: "Pedidos, cardápio
+   e orçamentos").
+2. Crie um agente com o **Papel Supervisor** e marque a **equipe**. No canal, o supervisor tem a vez sobre
+   os outros agentes ativos.
+3. Na primeira mensagem, o supervisor lê a conversa e passa para o agente certo, que responde na hora.
+   Daquele ponto em diante, o agente escolhido continua a conversa. Se o assunto não estiver claro, o
+   supervisor faz uma pergunta curta ao cliente.
+
+![Supervisor e equipe](../screenshots/ia/supervisor.png)
+
+### Habilidades
+
+Marque o que o agente pode fazer além de responder. Cada habilidade aceita um **Quando usar** (ex.: "quando o
+cliente pedir orçamento") e, quando faz sentido, a lista do que está liberado:
+
+| Habilidade | O que faz |
+|---|---|
+| Pôr e tirar etiquetas | Muda as etiquetas do contato. |
+| Transferir para uma fila | Passa a conversa para os atendentes de uma das filas marcadas e a IA para de responder. |
+| Passar para outro agente de IA | Outro agente marcado continua a conversa a partir da próxima mensagem. |
+| Concluir o atendimento | Encerra o atendimento quando o assunto foi resolvido, com o motivo. |
+| Criar e mover card no CRM | Cria o card do cliente ou move o card aberto para uma das etapas marcadas, com valor. |
+| Alterar dados do contato | Grava nome, e-mail e campos personalizados que o cliente informar. |
+| Ler os dados do contato | O agente vê nome, telefone, e-mail, etiquetas, campos, aniversário e o negócio no CRM. |
+| Inscrever em sequência | Coloca o cliente numa das sequências marcadas (Disparo em massa › Sequências). |
+
+O servidor confere cada ação: o que não estiver liberado é **bloqueado** e fica no histórico. No **Testar
+conversa**, as ações aparecem como "Usaria: ..." e não são executadas.
+
+![Habilidades do agente](../screenshots/ia/habilidades.png)
+
+### Tom, tamanho e quebra de textos
+
+- **Tom:** simpático, formal ou direto.
+- **Tamanho da resposta:** curta (até duas frases), média (um parágrafo) ou completa.
+- **Quebrar textos longos:** cada parágrafo vai numa mensagem separada (até 5).
+
+### Modo silencioso
+
+O agente lê a conversa, usa as habilidades (por exemplo, etiquetar o produto citado ou mover o card no CRM)
+e **não responde**. O atendimento segue o caminho normal (saudação, fila, atendente).
+
+### Histórico da IA
+
+O botão **Histórico da IA** mostra as últimas 200 ações dos agentes: respostas, passagens do supervisor,
+habilidades usadas, ações bloqueadas, passagens para humano e erros, com o link **abrir conversa**. Dá para
+filtrar por agente.
+
+![Histórico da IA](../screenshots/ia/historico.png)
+
 ### Dicas
 
 - Quanto mais completa a **base de conhecimento** (Chatbot › Base de conhecimento: perguntas frequentes,

@@ -234,6 +234,8 @@ class DemoSeeder extends Seeder
             $e = \App\Services\Sst\RiskMatrix::evaluate($m, $p, $sev);
             $riskIds[$hazard] = $this->row('sst_risks', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'sector_id' => $sectorIds[0][$sector], 'ghe_id' => $sector === 'Administrativo' ? null : $gheIds[0], 'hazard_type' => $type, 'hazard' => $hazard, 'source' => $source, 'damage' => $damage, 'exposure' => 'habitual', 'assessment' => $assessment, 'technique' => $technique, 'instrument' => $instrument, 'measured_value' => $measured, 'limit_value' => $limit, 'unit' => $unitName, 'exposure_time' => '8 h/dia', 'special_activity' => $special, 'probability' => $p, 'severity' => $sev, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color'], 'controls' => $controls, 'epc' => $epc, 'epi' => $epi, 'assessed_at' => $this->now->copy()->subDays(20)->toDateString(), 'assessor_id' => $engineer, 'is_active' => true]);
         }
+        // Conclusões de laudo: ruído acima do limite é insalubre (grau médio, anexo 1 da NR-15)
+        DB::table('sst_risks')->where('id', $riskIds['Ruído contínuo'])->update(['insalubrity' => 'medio', 'insalubrity_annex' => '1 - Ruído contínuo']);
         $task = $this->row('tasks', ['tenant_id' => $tenant, 'title' => 'Metalúrgica Horizonte: instalar proteção fixa no torno', 'status' => 'pending', 'priority' => 'high', 'due_at' => $this->now->copy()->addDays(10)]);
         $lathe = $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Partes móveis sem proteção'], 'title' => 'Instalar proteção fixa no torno', 'control' => 'engenharia', 'responsible' => 'Manutenção', 'due_date' => $this->now->copy()->addDays(10)->toDateString(), 'status' => 'pending', 'task_id' => $task]);
         $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'risk_id' => $riskIds['Ruído contínuo'], 'title' => 'Enclausurar o compressor da usinagem', 'control' => 'engenharia', 'responsible' => 'Eng. Roberto Lins', 'due_date' => $this->now->copy()->subDays(3)->toDateString(), 'status' => 'doing']);
@@ -262,6 +264,13 @@ class DemoSeeder extends Seeder
         $this->row('sst_programs', $pgr);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
             'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
+
+        // Laudo de insalubridade e periculosidade emitido, com código de autenticidade
+        $ltip = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'ltip', 'title' => 'Laudo Técnico de Insalubridade e Periculosidade', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
+            'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => '7KD4F9B2CE',
+            'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT.']], JSON_UNESCAPED_UNICODE)];
+        $ltip['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->row('sst_programs', $ltip);
 
         // PCMSO da metalúrgica: catálogo de exames, regras por GHE/cargo e ASOs (um vencido, um a vencer e um rascunho)
         $exam = fn (string $name, string $kind, ?string $code = null) => $this->row('sst_exams', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'esocial_code' => $code, 'is_active' => true]);
@@ -298,6 +307,29 @@ class DemoSeeder extends Seeder
                 'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
             $row['id'] = $this->row('sst_exam_schedules', $row);
             \App\Services\Sst\SstSchedule::sync($row);
+        }
+
+        // Acidentes e afastamentos: CAT a emitir (vira tarefa), CAT emitida com afastamento longo
+        // (pede exame de retorno), um afastado pelo INSS e outros dois afastamentos
+        $accident = function (array $emp, int $company, int $daysAgo, array $extra) use ($tenant, $companyIds, $tz) {
+            $row = $extra + ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'kind' => 'tipico', 'cat_type' => 'inicial', 'status' => 'pending',
+                'occurred_at' => Carbon::now($tz)->subDays($daysAgo)->setTime(10, 30)->utc()->format('Y-m-d H:i:s')];
+            $row['id'] = $this->row('sst_accidents', $row);
+            \App\Services\Sst\SstLeaves::syncAccident($row);
+
+            return $row['id'];
+        };
+        $accident($empIds[0][2], 0, 1, ['place' => 'Setor de usinagem, torno 3', 'body_part' => 'Mão esquerda', 'agent' => 'Cavaco metálico', 'injury' => 'Corte', 'cid' => 'S610', 'removal' => false, 'witness' => 'Adriano Costa', 'hospital' => 'Pronto-socorro municipal', 'description' => 'Ao retirar a peça do torno, o cavaco cortou a palma da mão.']);
+        $long = $accident($empIds[0][3], 0, 41, ['place' => 'Setor de solda', 'body_part' => 'Pé direito', 'agent' => 'Chapa de aço', 'injury' => 'Fratura', 'cid' => 'S925', 'removal' => true, 'hospital' => 'Hospital Geral', 'description' => 'Chapa escorregou da bancada e atingiu o pé.', 'status' => 'issued', 'cat_number' => '2026.004512-7', 'cat_issued_at' => $this->now->copy()->subDays(40)->toDateString()]);
+        $day = fn (int $ago) => $this->now->copy()->subDays($ago)->toDateString();
+        foreach ([
+            [$empIds[0][3], 0, 'acidente_trabalho', 'S925', 40, 5, $long],
+            [$empIds[1][0] ?? $empIds[0][4], 1, 'doenca', 'M545', 20, null, null],
+            [$empIds[2][0] ?? $empIds[0][5], 2, 'doenca', 'J11', 3, null, null],
+            [$empIds[0][1], 0, 'doenca', 'K297', 90, 84, null],
+        ] as [$emp, $company, $reason, $cid, $from, $to, $acc]) {
+            $this->row('sst_leaves', ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'accident_id' => $acc, 'reason' => $reason, 'cid' => $cid,
+                'starts_on' => $day($from), 'ends_on' => $to === null ? null : $day($to), 'days' => $to === null ? null : $from - $to + 1]);
         }
     }
 

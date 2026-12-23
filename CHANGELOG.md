@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.130.0] - 2026-12-22
+## [12.114.0] - 2026-12-23
 
 ### Adicionado
 - **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
@@ -10,6 +10,44 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
+
+## [12.113.0] - 2026-12-22
+
+### Adicionado
+- **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
+  quer e passa a conversa para o agente certo da equipe (ou faz uma pergunta quando não dá para saber).
+- **Habilidades do agente**: pôr e tirar etiquetas, transferir para uma fila, passar para outro agente,
+  concluir o atendimento, criar e mover card no CRM, alterar e ler os dados do contato e inscrever em
+  sequência. Cada uma com "quando usar" e a lista do que está liberado; o servidor bloqueia o resto.
+- **Tom** (simpático, formal, direto), **tamanho da resposta** (curta, média, completa) e **quebra de textos
+  longos** em várias mensagens.
+- **Modo silencioso**: o agente só usa as habilidades, sem responder.
+- **Histórico da IA**: cada resposta, passagem, habilidade usada, ação bloqueada e erro, com link para a conversa.
+- O **Testar conversa** mostra as ações que o agente usaria, sem executá-las.
+
+## [12.112.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4b:** nova tela **Afastamentos e acidentes**, com painel de afastados hoje, de quem já recebe pelo INSS (a partir do 16º dia), CATs a emitir e dias de afastamento no ano.
+- Lista de quem precisa de **exame de retorno** (afastamento de 30 dias ou mais), com atalho para a Agenda de exames.
+- **Acidentes com a CAT**: cadastro completo, PDF da CAT e tarefa "Emitir CAT" criada em Tarefas com o prazo legal (primeiro dia útil seguinte ou no mesmo dia em caso de óbito), concluída quando a CAT é marcada como emitida.
+- **Simulador do FAP** com RAT ajustado e economia ou custo extra por mês, e relatório de afastamentos por **CNAE e capítulo da CID**.
+- **PPP** em PDF na lista de funcionários, montado com o histórico de lotação, os riscos de cada período, os exames e as CATs.
+- Tutorial "Afastamentos, acidentes e CAT", com vídeo.
+
+## [12.111.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4a:** laudos na aba **Programas e laudos** da empresa: LTCAT, laudo de insalubridade e periculosidade, AEP e AET (NR-17), PPR e PCA, com modelos de texto, versões e renovação.
+- Nos riscos, **grau de insalubridade** e anexo da NR-15 e **periculosidade** pelo anexo da NR-16. O LTCAT e o laudo de insalubridade e periculosidade trazem o quadro de conclusão por risco.
+- **Código de autenticidade** gerado na emissão de cada programa ou laudo, na lista e no PDF.
+- Tutorial "Laudos", com vídeo.
+## [12.107.0] - 2026-12-22
+
+### Alterado
+- **Proposta comercial:** o slide de Vendas e CRM passa a citar os vários painéis (quadro, lista e calendário),
+  ganho e perda com motivo, prazos, campos personalizados, relatório de vendas, automações por etapa com
+  follow-up, carteira de clientes e junção de contatos duplicados. PDF refeito.
 
 ## [12.106.0] - 2026-12-22
 

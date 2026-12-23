@@ -31,7 +31,7 @@ O **Histórico de consentimento** mostra quando cada pessoa aceitou ou recusou, 
 
 ## Configuração
 
-- **Encarregado de dados e documentos**: nome, e-mail e telefone do encarregado, versão da política e os endereços da política de privacidade e dos termos de uso. A LGPD e a GDPR exigem um responsável com contato público.
+- **Encarregado de dados e documentos**: nome, e-mail e telefone do encarregado, versão da política e os endereços da política de privacidade e dos termos de uso. A LGPD pede um encarregado com contato público; agentes de pequeno porte podem ser dispensados, mas precisam manter um canal de contato com o titular. Na GDPR, o encarregado (DPO) só é obrigatório em alguns casos, como o tratamento de dados sensíveis em grande escala.
 - **Avisos para o titular**: aviso de cookies no site e aviso de privacidade no chat do site.
 - **Descadastro da divulgação**: com **Descadastrar automaticamente**, quem responde com uma das palavras aceitas (por exemplo, "sair") deixa de receber disparos e recebe a resposta automática.
 - **Prazos e transferência internacional**: prazo para responder um pedido (15 dias pela LGPD, 30 pela GDPR), anonimização de contatos parados e o registro de quando os dados saem do país.

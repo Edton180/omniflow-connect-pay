@@ -133,7 +133,33 @@ Migração `2026_01_01_000099_sst_pcmso.php`. Telas: Exames, abas PCMSO e ASO da
 
 Migração `2026_01_01_000100_sst_exam_schedules.php`.
 
+## Etapa 4a (12.111.0): laudos
+
+- `sst_programs.kind` ganhou `ltcat`, `ltip` (insalubridade e periculosidade), `aep`, `aet`, `ppr` e
+  `pca`, com modelos de texto em `src/lib/sst-programs.ts`. O LTCAT e o LTIP têm quadro de conclusão
+  por risco no PDF; AEP, AET, PPR e PCA mostram inventário e plano de ação. Sem vigência padrão.
+- `sst_risks`: `insalubrity` (`minimo|medio|maximo`), `insalubrity_annex` (NR-15) e `danger_annex` (NR-16).
+- `sst_programs.auth_code`: código de autenticidade de 10 caracteres, único, gerado pelo servidor na
+  emissão; aparece na lista e no rodapé do PDF.
+
+Migração `2026_01_01_000106_sst_reports.php`. A aba da empresa passou a se chamar Programas e laudos.
+
 ## Próximas etapas
 
-Documentos e
+PPP, CAT, afastamentos, simulador do FAP, nexo CNAE × CID, documentos e
 laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do cliente e relatórios.
+
+## Etapa 4b (12.112.0): afastamentos, acidentes, CAT, FAP e PPP
+
+- Tela `/sst/afastamentos` (`src/pages/sst/SstLeaves.tsx`): painel, afastamentos, acidentes e CAT,
+  simulador do FAP e relatório CNAE × capítulo da CID. Regras de tela em `src/lib/sst-leaves.ts`.
+- `sst_accidents`: dados da CAT (`kind` `tipico|trajeto|doenca`, `cat_type` `inicial|reabertura|obito`,
+  `status` `pending|issued`). Ao gravar, `SstLeaves::syncAccident` cria a tarefa "Emitir CAT" com o prazo
+  legal (dia útil seguinte; óbito no mesmo dia) e a conclui quando a CAT é emitida.
+- `sst_leaves`: afastamentos (`reason`, `cid`, `starts_on`, `ends_on`). `days` é calculado pelo servidor
+  quando há retorno. O painel mostra quem passa de 15 dias (INSS) e quem precisa de exame de retorno
+  (30 dias ou mais, exceto licença-maternidade).
+- FAP: índice composto = (0,50 × gravidade + 0,35 × frequência + 0,15 × custo) × 0,02; abaixo de 1,
+  FAP = 0,5 + 0,5 × índice; a partir de 1, FAP = índice (máximo 2,0).
+- PPP: `printPpp` monta o documento a partir do histórico de lotação, dos riscos que valem para cada
+  período, dos exames, das CATs emitidas e dos responsáveis da empresa.
