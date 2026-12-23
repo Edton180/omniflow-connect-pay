@@ -30,6 +30,31 @@ Ao emitir, o sistema gera um **código de autenticidade**, que aparece na lista 
 
 ![Novo laudo](midia/seguranca-do-trabalho/laudos-2.jpg)
 
+## Revisão antes de emitir
+
+Quando outro profissional precisa conferir o documento antes da emissão:
+
+1. No rascunho, clique em **Revisão** e escolha o **Revisor**.
+2. Clique em **Enviar**. O revisor recebe a tarefa em **Tarefas** (se ele tiver acesso ao sistema, a tarefa já fica com ele).
+3. Enquanto estiver **Em revisão**, o documento não é editado nem excluído.
+4. O revisor clica em **Aprovar e emitir**, ou em **Devolver** e escreve o que precisa mudar. O rascunho devolvido mostra essa observação.
+
+A revisão é opcional: o rascunho também pode ser emitido direto.
+
+![Revisão](midia/seguranca-do-trabalho/laudos-3.jpg)
+
+## Laudo externo
+
+Para um laudo feito por outro prestador, use **Novo documento › Laudo externo (anexar PDF)**:
+
+1. Escolha o tipo do laudo, o título, o responsável e a vigência.
+2. Anexe o **PDF do laudo**.
+3. Salve e emita.
+
+O laudo externo fica na lista com os outros, e o botão **PDF** abre o arquivo anexado. Ele também entra no painel de documentos a vencer. O arquivo fica guardado de forma privada: só quem é da sua empresa abre.
+
+![Laudo externo](midia/seguranca-do-trabalho/laudos-4.jpg)
+
 ## De onde vem a conclusão
 
 O quadro de conclusão sai dos riscos da aba **Riscos**. Em cada risco, preencha:
@@ -40,4 +65,4 @@ O quadro de conclusão sai dos riscos da aba **Riscos**. Em cada risco, preencha
 
 A AEP, a AET, o PPR e o PCA mostram o inventário de riscos e o plano de ação, como o PGR.
 
-![Conclusão nos riscos](midia/seguranca-do-trabalho/laudos-3.jpg)
+![Conclusão nos riscos](midia/seguranca-do-trabalho/laudos-5.jpg)

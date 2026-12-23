@@ -1,73 +1,77 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.215
+00:00:00.000 --> 00:00:08.166
 Segurança do Trabalho é um módulo opcional. Com ele liberado no plano, o menu ganha a seção Segurança do Trabalho.
 
 2
-00:00:08.215 --> 00:00:14.992
+00:00:08.166 --> 00:00:14.895
 O Painel SST mostra quantas empresas, funcionários ativos, afastados e profissionais você tem.
 
 3
-00:00:14.992 --> 00:00:25.546
+00:00:14.895 --> 00:00:25.388
 Pendências de cadastro avisa o que falta para os próximos passos, como empresa sem médico coordenador ou cargo sem CBO. Clique para ir direto ao cadastro.
 
 4
-00:00:25.546 --> 00:00:32.165
-Em Empresas atendidas ficam os clientes da sua clínica ou consultoria.
+00:00:25.388 --> 00:00:35.311
+Abaixo, Programas e laudos a vencer ou em revisão lista o que venceu, o que vence em 60 dias e o que espera o revisor. Clique para abrir a empresa.
 
 5
-00:00:32.165 --> 00:00:42.799
-Busque por nome, CNPJ, cidade ou grupo e filtre ativas e inativas. Empresas do mesmo grupo e terceirizadas aparecem indicadas abaixo do nome.
+00:00:35.311 --> 00:00:41.926
+Em Empresas atendidas ficam os clientes da sua clínica ou consultoria.
 
 6
-00:00:42.799 --> 00:00:48.760
-Para cadastrar, clique em Nova empresa.
+00:00:41.926 --> 00:00:52.511
+Busque por nome, CNPJ, cidade ou grupo e filtre ativas e inativas. Empresas do mesmo grupo e terceirizadas aparecem indicadas abaixo do nome.
 
 7
-00:00:48.760 --> 00:01:03.420
-Preencha a razão social e o documento. O sistema aceita CNPJ, CPF, CAEPF ou CNO e confere se o número é válido.
+00:00:52.511 --> 00:00:58.376
+Para cadastrar, clique em Nova empresa.
 
 8
-00:01:03.420 --> 00:01:14.576
-Grupo econômico junta empresas do mesmo dono. Se esta empresa for prestadora de serviço de outra cliente sua, escolha a contratante em Terceirizada.
+00:00:58.376 --> 00:01:12.753
+Preencha a razão social e o documento. O sistema aceita CNPJ, CPF, CAEPF ou CNO e confere se o número é válido.
 
 9
-00:01:14.576 --> 00:01:23.139
-CNAE e grau de risco ajudam a dimensionar o atendimento. Ao digitar o CEP, o endereço é preenchido sozinho.
+00:01:12.753 --> 00:01:23.908
+Grupo econômico junta empresas do mesmo dono. Se esta empresa for prestadora de serviço de outra cliente sua, escolha a contratante em Terceirizada.
 
 10
-00:01:23.139 --> 00:01:31.466
-Escolha o médico coordenador do PCMSO e o responsável pelos registros ambientais entre os profissionais cadastrados.
+00:01:23.908 --> 00:01:32.411
+CNAE e grau de risco ajudam a dimensionar o atendimento. Ao digitar o CEP, o endereço é preenchido sozinho.
 
 11
-00:01:31.466 --> 00:01:37.367
-Clique em Salvar. A ficha da empresa nova abre em seguida.
+00:01:32.411 --> 00:01:40.682
+Escolha o médico coordenador do PCMSO e o responsável pelos registros ambientais entre os profissionais cadastrados.
 
 12
-00:01:37.367 --> 00:01:46.041
-Volte para a lista e clique numa empresa para abrir a ficha completa.
+00:01:40.682 --> 00:01:46.640
+Clique em Salvar. A ficha da empresa nova abre em seguida.
 
 13
-00:01:46.041 --> 00:01:52.784
-A ficha tem os dados da empresa e abas para funcionários, setores, cargos, GHE e unidades.
+00:01:46.640 --> 00:01:55.285
+Volte para a lista e clique numa empresa para abrir a ficha completa.
 
 14
-00:01:52.784 --> 00:02:00.957
-Em Setores, cadastre as áreas da empresa. O número ao lado mostra quantos funcionários estão em cada uma.
+00:01:55.285 --> 00:02:01.918
+A ficha tem os dados da empresa e abas para funcionários, setores, cargos, GHE e unidades.
 
 15
-00:02:00.957 --> 00:02:09.040
-Em Cargos, informe o código CBO e a descrição das atividades, que vão para o PCMSO e para os laudos.
+00:02:01.918 --> 00:02:10.054
+Em Setores, cadastre as áreas da empresa. O número ao lado mostra quantos funcionários estão em cada uma.
 
 16
-00:02:09.040 --> 00:02:19.700
-GHE agrupa quem tem a mesma exposição a riscos. Unidades são as filiais ou obras, cada uma com o próprio CNPJ ou CNO.
+00:02:10.054 --> 00:02:17.973
+Em Cargos, informe o código CBO e a descrição das atividades, que vão para o PCMSO e para os laudos.
 
 17
-00:02:19.700 --> 00:02:27.223
-Um cadastro em uso não pode ser excluído, para não perder o histórico. Nesse caso, edite e desmarque Ativo.
+00:02:17.973 --> 00:02:28.559
+GHE agrupa quem tem a mesma exposição a riscos. Unidades são as filiais ou obras, cada uma com o próprio CNPJ ou CNO.
 
 18
-00:02:27.223 --> 00:02:38.184
+00:02:28.559 --> 00:02:36.054
+Um cadastro em uso não pode ser excluído, para não perder o histórico. Nesse caso, edite e desmarque Ativo.
+
+19
+00:02:36.054 --> 00:02:46.997
 A aba SESMT e CIPA calcula o dimensionamento pela NR-4 e pela NR-5, com o grau de risco e o número de funcionários da empresa e de cada unidade.

@@ -27,7 +27,7 @@ import { fmtDate, formatCnae } from "@/lib/sst";
 import { toast } from "sonner";
 import { Ambulance, CalendarClock, FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
-  ACCIDENT_KINDS, CAT_TYPES, LEAVE_REASONS, WORK_RELATED, cidChapter, fapEstimate, fmtCid, fmtWhen, isActiveLeave, isInss, leaveDays, printCat, todayIso,
+  ACCIDENT_KINDS, CAT_TYPES, LEAVE_REASONS, WORK_RELATED, cidChapter, fapEstimate, fmtCid, fmtWhen, isActiveLeave, isInss, leaveDays, leaveDaysInYear, printCat, todayIso,
   type AccidentKind, type CatType, type LeaveReason, type SstAccident, type SstLeave,
 } from "@/lib/sst-leaves";
 
@@ -76,7 +76,7 @@ export default function SstLeaves() {
   const active = useMemo(() => leaves.filter((l) => isActiveLeave(l, today)), [leaves, today]);
   // NR-7: afastamento de 30 dias ou mais por doença ou acidente pede exame de retorno antes de voltar
   const needReturn = useMemo(() => leaves.filter((l) => l.ends_on && l.reason !== "maternidade" && leaveDays(l) >= 30 && l.ends_on >= addDays(today, -30)), [leaves, today]);
-  const yearDays = useMemo(() => leaves.filter((l) => l.starts_on.slice(0, 4) === today.slice(0, 4)).reduce((s, l) => s + leaveDays(l, today), 0), [leaves, today]);
+  const yearDays = useMemo(() => leaves.reduce((s, l) => s + leaveDaysInYear(l, today.slice(0, 4), today), 0), [leaves, today]);
   const pendingCats = accidents.filter((a) => a.status === "pending");
 
   const saveLeave = async () => {
@@ -206,7 +206,7 @@ export default function SstLeaves() {
                           <TableCell>{LEAVE_REASONS[l.reason]}{l.cid ? ` · ${fmtCid(l.cid)}` : ""}</TableCell>
                           <TableCell>{fmtDate(l.starts_on)}{l.ends_on ? ` até ${fmtDate(l.ends_on)}` : ""}</TableCell>
                           <TableCell>{leaveDays(l, today)}</TableCell>
-                          <TableCell>{isInss(l, today) ? <span className="text-amber-600 font-medium">INSS desde {fmtDate(addDays(l.starts_on, 15))}</span> : <span>Empresa até {fmtDate(addDays(l.starts_on, 14))}</span>}</TableCell>
+                          <TableCell>{l.reason === "maternidade" ? <span>Salário-maternidade</span> : isInss(l, today) ? <span className="text-amber-600 font-medium">INSS desde {fmtDate(addDays(l.starts_on, 15))}</span> : <span>Empresa até {fmtDate(addDays(l.starts_on, 14))}</span>}</TableCell>
                         </TableRow>
                       ))}</TableBody>
                     </Table>

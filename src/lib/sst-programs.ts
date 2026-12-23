@@ -29,7 +29,7 @@ export interface SstProgram {
   kind: ProgramKind;
   title: string;
   version: number;
-  status: "draft" | "issued" | "canceled";
+  status: "draft" | "review" | "issued" | "canceled";
   valid_from: string | null;
   valid_until: string | null;
   responsible_id: string | null;
@@ -39,6 +39,11 @@ export interface SstProgram {
   revision_note: string | null;
   issued_at: string | null;
   auth_code?: string | null;
+  reviewer_id?: string | null;
+  reviewed_at?: string | null;
+  review_note?: string | null;
+  external?: boolean;
+  attachment_url?: string | null;
 }
 
 export type ProgramKind = "pgr" | "pgrtr" | "pae" | "ausencia" | "preliminar" | "ltcat" | "ltip" | "aep" | "aet" | "ppr" | "pca";
@@ -142,6 +147,7 @@ export const PROGRAM_KINDS: Record<ProgramKind, { label: string; title: string; 
 
 export const PROGRAM_STATUS: Record<SstProgram["status"], { label: string; tone: string }> = {
   draft: { label: "Rascunho", tone: "bg-muted text-muted-foreground" },
+  review: { label: "Em revisão", tone: "bg-blue-500/15 text-blue-700 dark:text-blue-300" },
   issued: { label: "Emitido", tone: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
   canceled: { label: "Cancelado", tone: "bg-muted text-muted-foreground line-through" },
 };
