@@ -14,10 +14,13 @@ use App\Services\Pdv\ConsignmentService;
 use App\Services\Pdv\CounterService;
 use App\Services\Pdv\DeliveryService;
 use App\Services\Pdv\FiscalService;
+use App\Services\Pdv\ImportService;
 use App\Services\Pdv\LoyaltyService;
 use App\Services\Pdv\MenuService;
 use App\Services\Pdv\PdvService;
+use App\Services\Pdv\PickingService;
 use App\Services\Pdv\PriceTableService;
+use App\Services\Pdv\ProductionService;
 use App\Services\Pdv\ProductStructureService;
 use App\Services\Pdv\PurchaseOrderService;
 use App\Services\Pdv\QuoteService;
@@ -35,6 +38,10 @@ use InvalidArgumentException;
  * settings, settings_save (cashback), send_receipt, sales_report,
  * tabs, tab_get, tab_open, tab_update, tab_add_items, tab_item_status, tab_transfer, tab_close, tab_cancel, kitchen (mesas e comandas),
  * menu_settings, menu_settings_save, menu_requests, menu_accept, menu_reject (cardápio digital por QR Code),
+ * picking_list, picking_request, picking_start, picking_finish, picking_cancel,
+ * recipe_get, recipe_save, producible, production_orders, production_create, production_finish, production_cancel,
+ * pricing, pricing_save, reprice (produção e formação de preço; reprice aplica com apply: true),
+ * import_sheet (planilha de produtos, estoque ou clientes; prévia, e grava com apply: true; só admin),
  * deliveries, delivery_get, delivery_create, delivery_status, delivery_zones, delivery_zone_save, delivery_zone_delete,
  * delivery_settings, delivery_settings_save (delivery e retirada),
  * adjust_stock, transfer_stock, purchase_entry, stock_entries, inventory_count, restock_report,
@@ -56,7 +63,8 @@ class Pdv extends ServerFunction
         private readonly BatchService $batches, private readonly ProductStructureService $structure, private readonly ReservationService $reservations,
         private readonly LoyaltyService $loyalty, private readonly SalesReportService $reports, private readonly TabService $tabs, private readonly MenuService $menu, private readonly DeliveryService $delivery,
         private readonly CounterService $counter, private readonly QuoteService $quotes, private readonly PriceTableService $priceTables,
-        private readonly ConsignmentService $consignments) {}
+        private readonly ConsignmentService $consignments, private readonly PickingService $picking, private readonly ProductionService $production,
+        private readonly ImportService $imports) {}
 
     public function handle(Request $request, Viewer $viewer): array
     {
@@ -88,6 +96,22 @@ class Pdv extends ServerFunction
                 'menu_requests' => ['requests' => $this->menu->pending($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null)],
                 'menu_accept' => ['tab' => $this->menu->accept($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'menu_reject' => ['done' => $this->menu->reject($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? '')) ?? true],
+                'picking_list' => ['orders' => $this->picking->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null, ! empty($in['done']))],
+                'picking_request' => ['order' => $this->picking->request($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'picking_start' => ['order' => $this->picking->start($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'picking_finish' => ['order' => $this->picking->finish($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['counts'] ?? []), ! empty($in['partial']), ! empty($in['notify']))],
+                'picking_cancel' => ['order' => $this->picking->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'recipe_get' => ['recipe' => $this->production->recipe($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['product_id'] ?? ''))],
+                'recipe_save' => ['recipe' => $this->production->saveRecipe($this->admin($viewer, $in), (string) ($in['product_id'] ?? ''), (array) ($in['items'] ?? []))],
+                'producible' => ['products' => $this->production->producible($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'production_orders' => ['orders' => $this->production->orders($this->tenant($viewer, $in['tenant_id'] ?? null), $in['status'] ?? null)],
+                'production_create' => ['order' => $this->production->create($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
+                'production_finish' => ['order' => $this->production->finish($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'production_cancel' => ['order' => $this->production->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
+                'pricing' => ['pricing' => $this->production->pricing($this->tenant($viewer, $in['tenant_id'] ?? null))],
+                'pricing_save' => ['pricing' => $this->production->savePricing($this->admin($viewer, $in), (array) ($in['pricing'] ?? []))],
+                'reprice' => $this->production->reprice($this->admin($viewer, $in), $in, ! empty($in['apply'])),
+                'import_sheet' => $this->imports->run($viewer, $this->admin($viewer, $in), (string) ($in['kind'] ?? ''), (array) ($in['rows'] ?? []), ! empty($in['apply'])),
                 'deliveries' => ['deliveries' => $this->delivery->list($this->tenant($viewer, $in['tenant_id'] ?? null), $in['store_id'] ?? null, ! empty($in['done']))],
                 'delivery_get' => ['delivery' => $this->delivery->get($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'delivery_create' => ['delivery' => $this->delivery->create($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
@@ -141,7 +165,7 @@ class Pdv extends ServerFunction
                 'purchase_order_save' => ['order' => $this->purchases->save($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), $in)],
                 'purchase_order_send' => ['order' => $this->purchases->send($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
                 'purchase_order_cancel' => ['order' => $this->purchases->cancel($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''))],
-                'purchase_order_receive' => ['order' => $this->purchases->receive($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['items'] ?? []), ['nf_key' => $in['nf_key'] ?? null, 'nf_number' => $in['nf_number'] ?? null])],
+                'purchase_order_receive' => ['order' => $this->purchases->receive($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['id'] ?? ''), (array) ($in['items'] ?? []), ['nf_key' => $in['nf_key'] ?? null, 'nf_number' => $in['nf_number'] ?? null, 'conference' => $in['conference'] ?? null])],
                 'purchase_orders_from_restock' => ['orders' => $this->purchases->fromRestock($viewer, $this->tenant($viewer, $in['tenant_id'] ?? null), isset($in['product_ids']) ? (array) $in['product_ids'] : null)],
                 'product_batches' => ['batches' => $this->batches->list($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['product_id'] ?? ''), (bool) ($in['open'] ?? false))],
                 'kit_get' => ['kit' => $this->structure->kit($this->tenant($viewer, $in['tenant_id'] ?? null), (string) ($in['kit_id'] ?? ''))],

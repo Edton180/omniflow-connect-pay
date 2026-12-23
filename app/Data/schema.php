@@ -2181,6 +2181,8 @@ return [
             'created_by' => 'uuid',
             'cancelled_at' => 'datetime',
             'cancel_reason' => 'string',
+            'picking_status' => 'string',
+            'picked_at' => 'datetime',
         ],
         'uuid_pk' => true,
         'fks' => [
