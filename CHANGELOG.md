@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.121.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 6b: CIPA, brigada e ordem de serviço** (nova tela **CIPA e brigada**). Mandatos da CIPA por empresa com titulares e suplentes, inscrição de candidatos com número na cédula.
+- **Eleição online com voto secreto**: cada funcionário recebe no WhatsApp um link pessoal para votar uma vez pelo celular (nova página pública de votação). A tela mostra quem votou, nunca em quem.
+- **Apuração** automática (titulares, suplentes e desempate pelo tempo de empresa), **ata da apuração** em PDF e eleitos lançados como membros, com presidente, vice e secretário.
+- **Reuniões** com calendário anual de 12 ordinárias na **Agenda**, extraordinárias, pauta, ata e PDF para assinar; botão **Marcar SIPAT**, que cria o evento em Treinamentos.
+- **Brigada de incêndio** por empresa, com função, turno e a validade do curso NR-23.
+- **Ordem de serviço da NR-1** gerada com os riscos do cargo e os EPIs entregues, emitida e travada, com **ciência assinada na tela** e PDF com as assinaturas.
+- Tutorial "CIPA, brigada e ordem de serviço" com vídeo.
+
 ## [12.120.0] - 2026-12-23
 
 ### Adicionado

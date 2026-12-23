@@ -214,3 +214,20 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   ou o programa/laudo emitido pelo `auth_code`; página `/validar/:code`. O PDF dos laudos traz o endereço.
 - Tela `/sst/treinamentos`: Painel (pendências por funcionário), Turmas e eventos, Cursos, Financeiro.
 
+
+## Fase 6b (12.117.0): CIPA, brigada e ordem de serviço
+
+- Tabelas `sst_cipa_terms` (mandato: `planning` → `election` → `active` → `closed`, titulares e suplentes),
+  `sst_cipa_candidates` (número, votos e resultado na apuração), `sst_cipa_voters` (link pessoal de 40
+  caracteres, `voted_at`), `sst_cipa_ballots` (só mandato e candidato, sem data nem eleitor: voto secreto),
+  `sst_cipa_members`, `sst_cipa_meetings`, `sst_brigade_members`, `sst_work_orders` e `sst_work_order_signs`.
+  Regras em `SstCipa`.
+- Votos e eleitores não são lidos nem gravados pela API genérica (403). Votação só abre com candidatos e
+  prazo futuro; volta a planejamento só sem votos. Candidatos só em planejamento e da mesma empresa.
+- Abrir a votação cria um eleitor por funcionário ativo e manda o link `/cipa/votar/{link}` pelo WhatsApp.
+  `GET/POST /api/cipa/votar/{link}` (sem login, 30/min) mostra a cédula e grava o voto numa transação com
+  trava do eleitor.
+- Apuração ao passar para `active`: votos por candidato, titulares e depois suplentes, empate pela admissão
+  mais antiga; eleitos viram membros. Presidente só da empresa, vice só dos eleitos, funções únicas.
+- Reunião → compromisso em `appointments`. Ordem de serviço emitida e ciência assinada ficam travadas.
+- Telas `/sst/cipa` (CIPA, Brigada de incêndio, Ordens de serviço) e `/cipa/votar/:token` (pública).

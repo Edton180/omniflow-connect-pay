@@ -29,6 +29,7 @@ interface Data {
   changes: number;
   epcLate: number;
   training: { missing: number; expired: number };
+  cipa: { noMinutes: number; ending: number };
   docs: Pick<SstProgram, "id" | "company_id" | "kind" | "title" | "version" | "status" | "valid_until" | "previous_id">[];
 }
 
@@ -51,12 +52,15 @@ export default function SstDashboard() {
       db.from("sst_course_requirements").select("id, course_id, company_id, role_id").eq("tenant_id", effectiveTenantId),
       db.from("sst_trainings").select("id, course_id").eq("tenant_id", effectiveTenantId).eq("status", "done"),
       db.from("sst_training_participants").select("training_id, employee_id, cert_code, valid_until").eq("tenant_id", effectiveTenantId).not("cert_code", "is", null),
-    ]).then(([c, e, r, p, g, l, pp, ch, ep, rq, tr, tp]) => {
+      db.from("sst_cipa_meetings").select("id").eq("tenant_id", effectiveTenantId).eq("status", "planned").lt("scheduled_at", new Date().toISOString()),
+      db.from("sst_cipa_terms").select("id").eq("tenant_id", effectiveTenantId).eq("status", "active").lte("ends_on", new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10)),
+    ]).then(([c, e, r, p, g, l, pp, ch, ep, rq, tr, tp, cm, ct]) => {
       const st = compliance((e.data as any[]) || [], (rq.data as any[]) || [], (tr.data as any[]) || [], (tp.data as any[]) || []);
       setD({
       companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length, docs: (g.data as any[]) || [], leaves: (l.data as any[]) || [],
       ppe: (pp.data as any[]) || [], changes: ((ch.data as any[]) || []).length, epcLate: ((ep.data as any[]) || []).length,
       training: { missing: st.filter((x) => x.state === "missing").length, expired: st.filter((x) => x.state === "expired").length },
+      cipa: { noMinutes: ((cm.data as any[]) || []).length, ending: ((ct.data as any[]) || []).length },
     });
     });
   }, [effectiveTenantId]);
@@ -78,6 +82,8 @@ export default function SstDashboard() {
       { text: "EPC com manutenção vencida", count: d.epcLate, to: "/sst/epi" },
       { text: "treinamento(s) exigido(s) não feito(s)", count: d.training.missing, to: "/sst/treinamentos" },
       { text: "certificado(s) de treinamento vencido(s)", count: d.training.expired, to: "/sst/treinamentos" },
+      { text: "reunião(ões) da CIPA sem ata", count: d.cipa.noMinutes, to: "/sst/cipa" },
+      { text: "mandato(s) da CIPA terminando em 60 dias: hora da nova eleição", count: d.cipa.ending, to: "/sst/cipa" },
     ].filter((a) => a.count > 0);
     // Documento já substituído por uma versão emitida não conta como vencendo
     const replaced = new Set(d.docs.filter((x) => x.status === "issued" && x.previous_id).map((x) => x.previous_id));
