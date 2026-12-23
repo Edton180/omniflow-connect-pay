@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.109.0] - 2026-12-22
+## [12.114.0] - 2026-12-23
 
 ### Adicionado
 - **Follow-up do agente de IA**: quando o cliente para de responder, a IA retoma a conversa depois do tempo
@@ -15,8 +15,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Segurança
 - Chave das APIs e token do servidor MCP só aparecem para o administrador; só endereços públicos são aceitos.
-
-## [12.108.0] - 2026-12-22
 
 ## [12.113.0] - 2026-12-22
 
