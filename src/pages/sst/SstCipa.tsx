@@ -78,7 +78,7 @@ export default function SstCipaPage() {
     const [a, b, c, d, e, f, g, h, i, j, k, l, m] = await Promise.all([
       db.from("sst_cipa_terms").select("*").eq("tenant_id", t).order("created_at", { ascending: false }),
       db.from("sst_cipa_candidates").select("*").eq("tenant_id", t).order("number"),
-      db.from("sst_cipa_voters").select("id, term_id, employee_id, token, voted_at, message_id").eq("tenant_id", t),
+      db.from("sst_cipa_voters").select("id, term_id, employee_id, voted_at, message_id").eq("tenant_id", t),
       db.from("sst_cipa_ballots").select("term_id, candidate_id").eq("tenant_id", t),
       db.from("sst_cipa_members").select("*").eq("tenant_id", t),
       db.from("sst_cipa_meetings").select("*").eq("tenant_id", t).order("scheduled_at"),
@@ -151,7 +151,13 @@ export default function SstCipaPage() {
     if (await setStatus(term, "election", { election_ends_at: new Date(election.ends).toISOString() }, "Votação aberta. Os funcionários com WhatsApp receberam o link para votar.")) setElection(null);
   };
   const tally = (t: CipaTerm) => { if (window.confirm("Encerrar a votação e apurar os votos? Depois disso ninguém mais vota.")) setStatus(t, "active", {}, "Votos apurados. Os eleitos entraram como membros."); };
-  const copyLink = (v: CipaVoter) => { navigator.clipboard?.writeText(`${window.location.origin}/cipa/votar/${v.token}`); toast.success("Link copiado. Envie só para este funcionário."); };
+  // O link fica só com o funcionário: gerar um novo invalida o anterior
+  const copyLink = async (v: CipaVoter) => {
+    const { data, error } = await db.functions.invoke("sst-cipa", { body: { action: "link", voter_id: v.id } });
+    if (error) { toast.error(error.message); return; }
+    await navigator.clipboard?.writeText(`${window.location.origin}${new URL(data.url).pathname}`);
+    toast.success(v.message_id ? "Novo link copiado. O enviado pelo WhatsApp deixou de valer." : "Link copiado. Envie só para este funcionário.");
+  };
   const tallyPdf = async (t: CipaTerm) => {
     const w = printWin(); if (!w) return;
     const rows = cands.filter((c) => c.term_id === t.id).sort((a, z) => (z.votes ?? 0) - (a.votes ?? 0)).map((c) => ({ name: emp(c.employee_id)?.name ?? "", number: c.number, votes: c.votes ?? 0, result: c.result }));
@@ -400,7 +406,7 @@ export default function SstCipaPage() {
                   <div className="mt-3 grid sm:grid-cols-2 gap-1 max-h-56 overflow-y-auto">{termVoters.map((v) => (
                     <div key={v.id} className="flex items-center justify-between gap-2 border rounded px-2 py-1">
                       <span className="truncate text-foreground">{emp(v.employee_id)?.name}</span>
-                      {v.voted_at ? <Badge variant="secondary">Votou</Badge> : <Button size="sm" variant="ghost" className="h-7" onClick={() => copyLink(v)}><Copy className="h-3.5 w-3.5 mr-1" />{v.message_id ? "Link" : "Sem WhatsApp: copiar link"}</Button>}
+                      {v.voted_at ? <Badge variant="secondary">Votou</Badge> : <Button size="sm" variant="ghost" className="h-7" onClick={() => copyLink(v)}><Copy className="h-3.5 w-3.5 mr-1" />{v.message_id ? "Novo link" : "Sem WhatsApp: copiar link"}</Button>}
                     </div>
                   ))}</div>
                 </CardContent></Card>

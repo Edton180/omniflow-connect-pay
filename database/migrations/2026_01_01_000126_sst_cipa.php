@@ -50,7 +50,7 @@ return new class extends Migration
             $table->uuid('tenant_id')->index();
             $table->uuid('term_id')->index();
             $table->uuid('employee_id');
-            $table->string('token', 40)->unique();
+            $table->string('token', 64)->unique(); // sha256 do link
             $table->timestamp('voted_at')->nullable();
             $table->uuid('message_id')->nullable(); // convite no WhatsApp
             $table->timestamp('created_at')->nullable()->useCurrent();
