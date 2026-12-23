@@ -5,6 +5,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.131.0] - 2026-12-26
 
 ### Adicionado
+- **Modelos de mensagem** (aba Modelos em Disparo em massa): título, atalho, variáveis, mídia, onde cada
+  modelo pode ser usado (atendimento, campanhas, sequências, agendadas) e filas do atendimento. Botão
+  **Usar modelo** na campanha, nas sequências e nas agendadas; no atendimento aparecem só os modelos da fila
+  e o nome do cliente já é trocado. Nível por usuário: todos, só os seus ou só usar.
 - **Disparos em massa:** público por **planilha** (.xlsx ou .csv, até 50 mil linhas) com DE-PARA das colunas;
   as colunas viram variáveis da mensagem e do modelo aprovado (`{{numero_do_pedido}}`). Quem ainda não é
   contato é cadastrado e quem pediu para não receber divulgação fica de fora.

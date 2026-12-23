@@ -35,6 +35,8 @@ import { SequencesPanel } from "@/components/sequences/SequencesPanel";
 import { SheetAudience, type SheetRow } from "@/components/broadcast/SheetAudience";
 import { SendWindowFields, EMPTY_WINDOW, windowPayload, type SendWindow } from "@/components/broadcast/SendWindowFields";
 import { CampaignDetails } from "@/components/broadcast/CampaignDetails";
+import { TemplatePicker } from "@/components/templates/TemplatePicker";
+import { MessageTemplatesManager } from "@/components/templates/MessageTemplatesManager";
 import { CampaignPermissions } from "@/components/broadcast/CampaignPermissions";
 
 interface Contact {
@@ -122,7 +124,7 @@ export default function BroadcastMessages() {
   const [sheetRows, setSheetRows] = useState<SheetRow[] | null>(null);
   const [sheetVars, setSheetVars] = useState<string[]>([]);
   const [sendWindow, setSendWindow] = useState<SendWindow>(EMPTY_WINDOW);
-  const [access, setAccess] = useState<{ level: AccessLevel; approval: boolean; userId: string | null }>({ level: "none", approval: false, userId: null });
+  const [access, setAccess] = useState<{ level: AccessLevel; approval: boolean; userId: string | null; templates: "full" | "own" | "use" }>({ level: "none", approval: false, userId: null, templates: "use" });
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [details, setDetails] = useState<Campaign | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -199,7 +201,7 @@ export default function BroadcastMessages() {
 
       setTenantId(tid);
       const { data: acc } = await db.functions.invoke("broadcast", { body: { action: "access", tenant_id: tid } });
-      setAccess({ level: (acc?.level ?? "none") as AccessLevel, approval: !!acc?.approval, userId: acc?.user_id ?? null });
+      setAccess({ level: (acc?.level ?? "none") as AccessLevel, approval: !!acc?.approval, userId: acc?.user_id ?? null, templates: acc?.templates ?? "use" });
       await Promise.all([
         loadContacts(tid),
         loadChannels(tid),
@@ -604,6 +606,10 @@ export default function BroadcastMessages() {
               <ListOrdered className="h-4 w-4" />
               Sequências
             </TabsTrigger>
+            <TabsTrigger value="templates" className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              Modelos
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="send">
@@ -818,7 +824,13 @@ export default function BroadcastMessages() {
                     </div>
 
                     <div>
-                      <Label>Mensagem</Label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <Label>Mensagem</Label>
+                        <TemplatePicker tenantId={tenantId} use="campaign" onPick={(t) => {
+                          setMessage(t.message);
+                          if (t.media_url) { setMediaUrl(t.media_url); setMediaType(t.media_type || "document"); }
+                        }} />
+                      </div>
                       <Textarea
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
@@ -1172,6 +1184,10 @@ export default function BroadcastMessages() {
 
           <TabsContent value="sequences">
             <SequencesPanel tenantId={tenantId} channels={channels} contacts={contacts} tags={availableTags} />
+          </TabsContent>
+
+          <TabsContent value="templates">
+            <MessageTemplatesManager tenantId={tenantId} userId={access.userId ?? undefined} level={access.templates} />
           </TabsContent>
         </Tabs>
       </div>

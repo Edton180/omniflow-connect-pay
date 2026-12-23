@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Quem pode usar os disparos (gestão completa, criador de campanhas, sem acesso) e se as
- * campanhas de quem só cria precisam de aprovação antes do envio.
+ * campanhas de quem só cria precisam de aprovação antes do envio; e o nível de cada um nos modelos de mensagem.
  */
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,12 +15,18 @@ import { Loader2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useToast } from "@/hooks/use-toast";
 
-interface User { id: string; name: string; admin: boolean; level: "full" | "creator" | "none" }
+interface User { id: string; name: string; admin: boolean; level: "full" | "creator" | "none"; templates: "full" | "own" | "use" }
 
 export const ACCESS_LABEL: Record<string, string> = {
   full: "Gestão completa",
   creator: "Criador de campanhas",
   none: "Sem acesso",
+};
+
+export const TEMPLATE_ACCESS_LABEL: Record<string, string> = {
+  full: "Modelos: todos",
+  own: "Modelos: os seus",
+  use: "Modelos: só usar",
 };
 
 export function CampaignPermissions({ tenantId, open, onOpenChange, onSaved }: { tenantId: string | null; open: boolean; onOpenChange: (o: boolean) => void; onSaved?: () => void }) {
@@ -44,7 +50,7 @@ export function CampaignPermissions({ tenantId, open, onOpenChange, onSaved }: {
   const save = async () => {
     setSaving(true);
     const { error } = await db.functions.invoke("broadcast", {
-      body: { action: "permissions", tenant_id: tenantId, approval, users: users.filter((u) => !u.admin).map((u) => ({ id: u.id, level: u.level })) },
+      body: { action: "permissions", tenant_id: tenantId, approval, users: users.filter((u) => !u.admin).map((u) => ({ id: u.id, level: u.level, templates: u.templates })) },
     });
     setSaving(false);
     if (error) { toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" }); return; }
@@ -55,12 +61,13 @@ export function CampaignPermissions({ tenantId, open, onOpenChange, onSaved }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Permissões dos disparos</DialogTitle>
           <DialogDescription>
             Gestão completa cria, dispara, aprova, pausa, cancela, exporta e arquiva qualquer campanha. Criador de campanhas cria e
-            cuida só das próprias. Administradores sempre têm gestão completa.
+            cuida só das próprias. Nos modelos de mensagem, "os seus" cria e edita só os próprios e "só usar" usa os prontos.
+            Administradores sempre têm acesso completo.
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
@@ -80,12 +87,20 @@ export function CampaignPermissions({ tenantId, open, onOpenChange, onSaved }: {
                 {u.admin ? (
                   <Badge variant="secondary">Administrador · {ACCESS_LABEL.full}</Badge>
                 ) : (
-                  <Select value={u.level} onValueChange={(v) => setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, level: v as User["level"] } : x)))}>
-                    <SelectTrigger className="w-[200px] h-8"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(ACCESS_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex flex-wrap gap-1.5 justify-end">
+                    <Select value={u.level} onValueChange={(v) => setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, level: v as User["level"] } : x)))}>
+                      <SelectTrigger className="w-[190px] h-8" aria-label={`Disparos de ${u.name}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(ACCESS_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={u.templates} onValueChange={(v) => setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, templates: v as User["templates"] } : x)))}>
+                      <SelectTrigger className="w-[190px] h-8" aria-label={`Modelos de ${u.name}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(TEMPLATE_ACCESS_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 )}
               </div>
             ))}

@@ -564,6 +564,20 @@ aprovação** até um gestor **Aprovar** ou **Recusar** (com o motivo, que apare
 |---|---|
 | ![Aprovação no histórico](../screenshots/abas/disparo-em-massa--historico.png) | ![Permissões dos disparos](../screenshots/disparos/permissoes.png) |
 
+**Modelos** (aba de Disparo em massa): textos prontos com título, atalho, variáveis ({{nome}},
+{{primeiro_nome}} ou colunas da planilha) e mídia opcional. Em cada modelo você marca **onde pode ser usado**
+(Atendimento, Campanhas, Sequências, Agendadas; nenhum marcado vale em todo lugar) e, para o atendimento,
+**em quais filas** ele aparece. O botão **Usar modelo** aparece ao compor a campanha, nas etapas das
+sequências e ao agendar uma mensagem; no atendimento, o botão de modelos ao lado da mensagem mostra só os
+modelos da fila da conversa e já troca o nome do cliente. A mídia vai junto no atendimento e nas campanhas.
+Em **Permissões**, cada usuário pode ter **Modelos: todos** (cria e altera qualquer um), **Modelos: os seus**
+(cria e altera só os próprios) ou **Modelos: só usar**.
+
+| | |
+|---|---|
+| ![Modelos de mensagem](../screenshots/modelos/lista.png) | ![Editar modelo](../screenshots/modelos/editar.png) |
+| ![Usar modelo na campanha](../screenshots/modelos/usar-na-campanha.png) | ![Modelos no atendimento](../screenshots/modelos/no-atendimento.png) |
+
 **Sequências** (aba de Disparo em massa): mensagens em etapas para cada contato, como pós-venda, retorno
 de orçamento ou boas-vindas.
 

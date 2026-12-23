@@ -1418,7 +1418,13 @@ export default function TicketsImproved() {
                 {tenantId && (
                   <QuickReplies
                     tenantId={tenantId}
-                    onSelectReply={(message) => setMessageText(messageText + message)}
+                    queueId={selectedTicket?.queue_id}
+                    onSelectReply={(message, media) => {
+                      const name = selectedTicket?.contact?.name || "";
+                      const vars: Record<string, string> = { nome: name, primeiro_nome: name.split(" ")[0] || "", telefone: selectedTicket?.contact?.phone || "" };
+                      setMessageText(messageText + message.replace(/\{\{\s*(nome|primeiro_nome|telefone)\s*\}\}/g, (_, k: string) => vars[k]));
+                      if (media) { setMediaUrl(media.url); setMediaType(media.type); }
+                    }}
                   />
                 )}
                 <StickerPicker

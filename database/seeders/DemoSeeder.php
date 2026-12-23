@@ -9,6 +9,10 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Data\Schema;
+use App\Services\Sst\RiskMatrix;
+use App\Services\Sst\SstPcmso;
+use App\Services\Sst\SstPrograms;
+use App\Services\Sst\SstSchedule;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -128,8 +132,16 @@ class DemoSeeder extends Seeder
             }
         }
 
-        foreach ([['/preco', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)'], ['/pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.'], ['/obrigado', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.']] as [$s, $m]) {
-            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'message' => $m]);
+        $vendas = $queues[array_key_first($queues)];
+        foreach ([
+            ['preco', 'Tabela de preços', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)', ['service'], [$vendas], null],
+            ['pix', 'Pagamento no Pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.', ['service', 'scheduled'], [], null],
+            ['obrigado', 'Agradecimento', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.', [], [], null],
+            ['lancamento', 'Lançamento da coleção', 'Oi {{primeiro_nome}}! A coleção nova chegou: peças com 15% de desconto até domingo. Quer ver o catálogo?', ['campaign', 'sequence'], [], rtrim((string) config('app.url'), '/').'/logo.png'],
+            ['retorno', 'Retomar conversa', 'Oi {{primeiro_nome}}, tudo bem? Ficou alguma dúvida sobre o pedido? Estou por aqui.', ['sequence', 'scheduled'], [], null],
+        ] as [$s, $title, $m, $uses, $q, $media]) {
+            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'title' => $title, 'message' => $m, 'uses' => $uses ? json_encode($uses) : null, 'queue_ids' => $q ? json_encode($q) : null,
+                'media_url' => $media, 'media_type' => $media ? 'image' : null, 'created_by' => $agents[1]]);
         }
 
         $columns = [];
@@ -275,7 +287,7 @@ class DemoSeeder extends Seeder
         }
 
         // Inventário de riscos e plano de ação da metalúrgica, na matriz padrão do sistema (5 × 5)
-        $m = \App\Services\Sst\RiskMatrix::builtin();
+        $m = RiskMatrix::builtin();
         $risks = [
             ['Usinagem', 'fisico', 'Ruído contínuo', 'Tornos e fresas', 'Perda auditiva induzida por ruído', 'quantitativa', 'NHO 01 da Fundacentro', 'Dosímetro de ruído', 88.5, 85, 'dB(A)', true, 4, 4, 'Enclausuramento parcial do compressor', null, 'Protetor auricular tipo plug'],
             ['Usinagem', 'acidente', 'Partes móveis sem proteção', 'Torno mecânico', 'Esmagamento e amputação', 'qualitativa', null, null, null, null, null, false, 3, 5, null, null, null],
@@ -285,7 +297,7 @@ class DemoSeeder extends Seeder
         ];
         $riskIds = [];
         foreach ($risks as [$sector, $type, $hazard, $source, $damage, $assessment, $technique, $instrument, $measured, $limit, $unitName, $special, $p, $sev, $controls, $epc, $epi]) {
-            $e = \App\Services\Sst\RiskMatrix::evaluate($m, $p, $sev);
+            $e = RiskMatrix::evaluate($m, $p, $sev);
             $riskIds[$hazard] = $this->row('sst_risks', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'sector_id' => $sectorIds[0][$sector], 'ghe_id' => $sector === 'Administrativo' ? null : $gheIds[0], 'hazard_type' => $type, 'hazard' => $hazard, 'source' => $source, 'damage' => $damage, 'exposure' => 'habitual', 'assessment' => $assessment, 'technique' => $technique, 'instrument' => $instrument, 'measured_value' => $measured, 'limit_value' => $limit, 'unit' => $unitName, 'exposure_time' => '8 h/dia', 'special_activity' => $special, 'probability' => $p, 'severity' => $sev, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color'], 'controls' => $controls, 'epc' => $epc, 'epi' => $epi, 'assessed_at' => $this->now->copy()->subDays(20)->toDateString(), 'assessor_id' => $engineer, 'is_active' => true]);
         }
         // Conclusões de laudo: ruído acima do limite é insalubre (grau médio, anexo 1 da NR-15)
@@ -314,7 +326,7 @@ class DemoSeeder extends Seeder
                 ['Responsabilidades', 'A organização implementa as medidas de prevenção, informa os trabalhadores sobre os riscos e as medidas adotadas e acompanha a execução do plano de ação.'],
                 ['Metodologia', 'Os perigos foram identificados por setor, grupo de exposição e cargo. O nível de cada risco resulta da combinação da probabilidade com a severidade.'],
             ]), JSON_UNESCAPED_UNICODE)];
-        $pgr['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $pgr['snapshot'] = json_encode(SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $pgr);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
             'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
@@ -323,7 +335,7 @@ class DemoSeeder extends Seeder
         $ltip = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'ltip', 'title' => 'Laudo Técnico de Insalubridade e Periculosidade', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
             'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => '7KD4F9B2CE',
             'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT.']], JSON_UNESCAPED_UNICODE)];
-        $ltip['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $ltip['snapshot'] = json_encode(SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $ltip);
 
         // Vale Verde: PGR aguardando revisão (com tarefa para o revisor) e laudo externo de PCA anexado
@@ -358,7 +370,7 @@ class DemoSeeder extends Seeder
             }
             if ($issued) {
                 DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo),
-                    'snapshot' => json_encode(\App\Services\Sst\SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    'snapshot' => json_encode(SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             }
         };
         $aso($empIds[0][0], 'periodico', 190, true, [[$clinico, 12], [$audio, 6]]);
@@ -371,7 +383,7 @@ class DemoSeeder extends Seeder
             $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => 'periodico', 'duration_minutes' => 30, 'place' => 'Clínica, unidade Centro', 'status' => $status, 'remind' => true,
                 'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
             $row['id'] = $this->row('sst_exam_schedules', $row);
-            \App\Services\Sst\SstSchedule::sync($row);
+            SstSchedule::sync($row);
         }
 
         // Acidentes e afastamentos: CAT a emitir (vira tarefa), CAT emitida com afastamento longo
