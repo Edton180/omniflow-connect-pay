@@ -69,6 +69,7 @@ const newDraft = (): Draft => ({
   reply_length: "short",
   split_messages: false,
   silent: false,
+  follow_up: null,
 });
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {

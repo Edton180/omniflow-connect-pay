@@ -101,7 +101,7 @@ conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, se
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
 dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
 inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa), plano de ação ligado às Tarefas
-documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, laudos (LTCAT, insalubridade e periculosidade, AEP, AET, PPR e PCA) com revisão antes da emissão, código de autenticidade e laudos externos anexados, painel de documentos a vencer, máquinas da NR-12 com não conformidades, e medicina do trabalho com catálogo de exames, PCMSO por cargo e GHE, vencimentos, agenda de exames com lembrete no WhatsApp, ASO em PDF, afastamentos com aviso do INSS, acidentes com CAT e prazo nas Tarefas, PPP, simulador do FAP e relatório por CNAE e CID.
+documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, laudos (LTCAT, insalubridade e periculosidade, AEP, AET, PPR e PCA) com revisão antes da emissão, código de autenticidade e laudos externos anexados, painel de documentos a vencer, máquinas da NR-12 com não conformidades, e medicina do trabalho com catálogo de exames, PCMSO por cargo e GHE, vencimentos, agenda de exames com lembrete no WhatsApp, ASO em PDF, afastamentos com aviso do INSS, acidentes com CAT e prazo nas Tarefas, PPP, simulador do FAP e relatório por CNAE e CID, e EPI com CA atualizado pela base do Ministério do Trabalho, entrega com assinatura na tela e selfie, baixa no Estoque, troca periódica, ficha de EPI e manutenção de EPC.
 Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |

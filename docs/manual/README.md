@@ -811,7 +811,11 @@ passam a conversa para um atendente quando preciso.
   **Quebrar textos longos** manda um parágrafo por mensagem.
 - **Habilidades:** pôr e tirar etiquetas, transferir para uma fila, passar para outro agente, concluir o
   atendimento, criar e mover card no CRM, alterar e ler os dados do contato, inscrever em sequência. Em cada
-  uma dá para escrever **quando usar** e escolher as filas, etapas ou sequências liberadas.
+  uma dá para escrever **quando usar** e escolher as filas, etapas ou sequências liberadas. Também:
+  **iniciar fluxo do robô**, **chamar API** (consulta um sistema da empresa e responde com o resultado) e
+  **consultar servidor MCP**.
+- **Follow-up quando o cliente some:** a IA retoma a conversa depois do tempo escolhido, até o número de
+  tentativas, e depois manda a mensagem final (pode concluir o atendimento).
 - **Modo silencioso:** o agente só usa as habilidades (por exemplo, etiquetar o interesse do cliente) e não
   responde. O atendimento segue normal.
 - **Histórico da IA:** tudo o que os agentes fizeram (respostas, habilidades, passagens, ações bloqueadas
@@ -821,6 +825,7 @@ passam a conversa para um atendente quando preciso.
 |---|---|
 | ![Habilidades do agente](../screenshots/ia/habilidades.png) | ![Supervisor e equipe](../screenshots/ia/supervisor.png) |
 | ![Equipe de agentes](../screenshots/ia/equipe.png) | ![Histórico da IA](../screenshots/ia/historico.png) |
+| ![Follow-up](../screenshots/ia/follow-up.png) | ![Chamar API e servidor MCP](../screenshots/ia/api-mcp.png) |
 
 Guia completo em [agentes de IA](../ia/agentes-de-ia.md).
 

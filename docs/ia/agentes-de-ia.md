@@ -63,11 +63,39 @@ cliente pedir orçamento") e, quando faz sentido, a lista do que está liberado:
 | Alterar dados do contato | Grava nome, e-mail e campos personalizados que o cliente informar. |
 | Ler os dados do contato | O agente vê nome, telefone, e-mail, etiquetas, campos, aniversário e o negócio no CRM. |
 | Inscrever em sequência | Coloca o cliente numa das sequências marcadas (Disparo em massa › Sequências). |
+| Iniciar fluxo do robô | Começa um dos fluxos marcados (Fluxos do robô) na conversa e a IA para de responder. |
+| Chamar API | Consulta um sistema da empresa (pedido, estoque, agenda). A IA recebe a resposta e responde o cliente com ela. |
+| Consultar servidor MCP | Usa as ferramentas de um servidor MCP da empresa. A IA recebe o resultado e responde com ele. |
 
 O servidor confere cada ação: o que não estiver liberado é **bloqueado** e fica no histórico. No **Testar
 conversa**, as ações aparecem como "Usaria: ..." e não são executadas.
 
 ![Habilidades do agente](../screenshots/ia/habilidades.png)
+
+### Chamar API e servidor MCP
+
+- **Chamar API:** cadastre até 10 APIs, cada uma com um **nome**, o método (**GET** ou **POST**), o endereço
+  (https://...), um cabeçalho opcional com a chave (ex.: `Authorization`) e uma **descrição** do que ela faz e
+  dos dados que pede (ex.: "situação do pedido pelo número (numero)"). No GET, os dados vão no endereço
+  (`?numero=123`). No POST, vão em JSON: `{"params": {...}, "ticket_id": "...", "contact": {"id", "name", "phone"}}`.
+- **Servidor MCP:** informe o endereço do servidor (HTTP) e o token, se houver. O agente lê a lista de ferramentas
+  do servidor e escolhe a que precisa.
+- A IA faz a consulta, recebe a resposta e só então responde o cliente (uma consulta por mensagem do cliente).
+  Se a consulta falhar, a IA avisa que não conseguiu consultar agora.
+- Só endereços públicos são aceitos (nada de rede interna), e a chave da API e o token só aparecem para o
+  administrador.
+
+![Chamar API e servidor MCP](../screenshots/ia/api-mcp.png)
+
+### Follow-up quando o cliente some
+
+Ligue **Follow-up quando o cliente some** e escolha quanto **esperar** (5 a 1.440 minutos) e quantas
+**tentativas** (1 a 5). Quando o cliente para de responder, a IA manda uma mensagem curta retomando a
+conversa de onde parou. Depois da última tentativa vai a **mensagem final** e, se marcado, o atendimento é
+**concluído**. Se o cliente responder, um atendente assumir ou a conversa for para um atendente, o follow-up
+para.
+
+![Follow-up](../screenshots/ia/follow-up.png)
 
 ### Tom, tamanho e quebra de textos
 

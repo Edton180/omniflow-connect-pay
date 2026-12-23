@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.116.0] - 2026-12-23
+## [12.118.0] - 2026-12-23
 
 ### Adicionado
 - **Conferência por bipagem na entrada:** na Entrada de nota (XML) e no Receber do pedido de compra, bipe cada peça com o leitor ou a câmera (`3*código` soma 3). A coluna Bipado mostra o que bate, falta ou sobra, e código fora da lista é avisado. Dá para dar entrada só no que foi conferido. A conferência (esperado, bipado, quem conferiu e quando) fica guardada na entrada, e o texto com as diferenças é copiado para mandar ao fornecedor.
@@ -11,6 +11,31 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Formação de preço** (Produtos › Preços, só administrador): frete, impostos, taxa do cartão, comissão, despesas fixas e lucro desejado. O cadastro do produto mostra o preço sugerido pelo custo, com o botão "Usar este preço".
 - **Produção** (Produtos › Produção): ficha técnica de cada produto fabricado (insumos e quantidade por unidade) e ordem de produção. Ao concluir, os insumos saem do estoque, o produto pronto entra e o custo médio dele é atualizado com o custo dos insumos. As movimentações aparecem como "Produção" no histórico.
 - **Importar por planilha** (.xlsx ou .csv, até 5.000 linhas): produtos e saldo de estoque em Produtos › Planilha, e clientes (com CPF/CNPJ, endereço, nascimento, limite de crédito e etiquetas) em Contatos › Planilha de clientes. A prévia mostra o que fica novo, o que muda, o que já está igual e o que tem erro, e os erros saem numa planilha para corrigir. O saldo importado fica no histórico como "Importação (planilha)". Só administrador.
+
+## [12.117.0] - 2026-12-23
+
+### Adicionado
+- **Follow-up do agente de IA**: quando o cliente para de responder, a IA retoma a conversa depois do tempo
+  escolhido (até 5 tentativas) e depois manda a mensagem final, podendo concluir o atendimento.
+- **Habilidade "Chamar API"**: o agente consulta sistemas da empresa (GET ou POST, com cabeçalho de chave) e
+  responde o cliente com o resultado.
+- **Habilidade "Consultar servidor MCP"**: o agente usa as ferramentas de um servidor MCP da empresa.
+- **Habilidade "Iniciar fluxo do robô"**: o agente começa um fluxo na conversa.
+- Comando `ai:follow-ups` (a cada minuto).
+
+### Segurança
+- Chave das APIs e token do servidor MCP só aparecem para o administrador; só endereços públicos são aceitos.
+
+## [12.116.0] - 2026-12-23
+
+### Adicionado
+- **Segurança do Trabalho, fase 5: EPI e EPC** (nova tela **EPI e EPC**). Catálogo de EPI com o número e a validade do CA, grupo da NR-6, fabricante, troca periódica, uso em rodízio e ligação com o produto do Estoque. Cadastro em lote.
+- Validade e situação do CA atualizadas toda semana pela base pública do Ministério do Trabalho, ou pelo arquivo da base enviado na tela.
+- **Entrega de EPI** para um ou vários funcionários, com **assinatura na tela** (dedo ou caneta), **selfie**, data, hora e local. EPI com CA vencido não é entregue. Entrega assinada fica travada.
+- Baixa automática no Estoque, devolução (com volta ao estoque), troca que devolve a entrega anterior e aviso de troca vencendo.
+- **Ficha de controle de EPI** em PDF, com o CA de cada entrega, as assinaturas e a declaração da NR-6, e **etiquetas com QR Code** que abrem a entrega daquele EPI no celular.
+- **EPC** com manutenção periódica: a tarefa vai para Tarefas e, ao ser concluída, registra a manutenção e agenda a próxima.
+- Painel SST com CA vencido, troca atrasada e EPC com manutenção vencida. Tutorial "EPI e EPC" com vídeo.
 
 ## [12.115.0] - 2026-12-23
 
