@@ -7,8 +7,11 @@
 namespace App\Services\AI;
 
 use App\Data\Store;
+use App\Services\Events\EventBus;
+use App\Services\Flows\FlowRunner;
 use App\Services\Sequences\SequenceService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use Throwable;
 
@@ -19,7 +22,7 @@ use Throwable;
  */
 class AgentSkills
 {
-    public const TYPES = ['tag', 'transfer', 'agent', 'close', 'crm', 'contact', 'contact_read', 'sequence'];
+    public const TYPES = ['tag', 'transfer', 'agent', 'close', 'crm', 'contact', 'contact_read', 'sequence', 'api', 'flow', 'mcp'];
 
     public const LABELS = [
         'tag' => 'Pôr e tirar etiquetas',
@@ -30,7 +33,13 @@ class AgentSkills
         'contact' => 'Alterar dados do contato',
         'contact_read' => 'Ler os dados do contato',
         'sequence' => 'Inscrever em sequência',
+        'api' => 'Chamar API',
+        'flow' => 'Iniciar fluxo do robô',
+        'mcp' => 'Consultar servidor MCP',
     ];
+
+    /** Ações que trazem dados: a IA recebe o resultado e responde de novo. */
+    public const LOOKUPS = ['api', 'mcp'];
 
     /** Confere e limpa as habilidades antes de gravar o agente. */
     public static function clean(string $tenantId, mixed $skills): array
@@ -50,14 +59,45 @@ class AgentSkills
                 'crm' => ['column_ids' => array_values(array_filter(array_map('strval', (array) ($s['column_ids'] ?? [])),
                     fn ($id) => DB::table('crm_columns')->where('id', $id)->where('tenant_id', $tenantId)->exists()))],
                 'sequence' => ['sequence_ids' => $ids('sequences', $s['sequence_ids'] ?? [])],
+                'flow' => ['flow_ids' => $ids('flows', $s['flow_ids'] ?? [])],
+                'api' => ['apis' => self::cleanApis($s['apis'] ?? [])],
+                'mcp' => ['url' => self::url($s['url'] ?? ''), 'token' => mb_substr(trim((string) ($s['token'] ?? '')), 0, 500)],
                 default => [],
             };
-            foreach (['queue_ids' => 'fila', 'agent_ids' => 'agente', 'column_ids' => 'etapa', 'sequence_ids' => 'sequência'] as $k => $what) {
+            if ($type === 'mcp' && $row['url'] === '') {
+                throw new InvalidArgumentException('Informe o endereço (https://...) do servidor MCP.');
+            }
+            foreach (['queue_ids' => 'fila', 'agent_ids' => 'agente', 'column_ids' => 'etapa', 'sequence_ids' => 'sequência', 'flow_ids' => 'fluxo', 'apis' => 'API'] as $k => $what) {
                 if (array_key_exists($k, $row) && ! $row[$k]) {
                     throw new InvalidArgumentException('Escolha pelo menos uma '.$what.' para a habilidade "'.self::LABELS[$type].'".');
                 }
             }
             $out[$type] = $row;
+        }
+
+        return array_values($out);
+    }
+
+    private static function url(mixed $url): string
+    {
+        $url = trim((string) $url);
+
+        return preg_match('#^https?://[^\s]+$#i', $url) ? mb_substr($url, 0, 500) : '';
+    }
+
+    private static function cleanApis(mixed $apis): array
+    {
+        $out = [];
+        foreach (array_slice((array) $apis, 0, 10) as $a) {
+            $name = trim((string) preg_replace('/[^a-z0-9_]+/', '_', mb_strtolower((string) ($a['name'] ?? ''))), '_');
+            $url = self::url($a['url'] ?? '');
+            if ($name === '' || $url === '' || isset($out[$name])) {
+                continue;
+            }
+            $out[$name] = ['name' => mb_substr($name, 0, 40), 'description' => mb_substr(trim((string) ($a['description'] ?? '')), 0, 300),
+                'method' => strtoupper((string) ($a['method'] ?? 'GET')) === 'POST' ? 'POST' : 'GET', 'url' => $url,
+                'header_name' => mb_substr(trim((string) preg_replace('/[^A-Za-z0-9-]/', '', (string) ($a['header_name'] ?? ''))), 0, 60),
+                'header_value' => mb_substr(trim((string) ($a['header_value'] ?? '')), 0, 500)];
         }
 
         return array_values($out);
@@ -83,6 +123,10 @@ class AgentSkills
                 'crm' => '- {"type":"crm","column_id":"id","value":0,"title":"nome do negócio"}: cria o card do cliente no CRM ou move o card dele para a etapa. Etapas: '.$names('crm_columns', $s['column_ids']).'.'.$when,
                 'contact' => '- {"type":"contact","name":"nome","email":"e-mail","fields":{"campo":"valor"}}: grava dados que o cliente informou.'.$when,
                 'sequence' => '- {"type":"sequence","sequence_id":"id"}: inscreve o cliente numa sequência de mensagens. Sequências: '.$names('sequences', $s['sequence_ids']).'.'.$when,
+                'flow' => '- {"type":"flow","flow_id":"id"}: inicia um fluxo do robô na conversa e você para de responder. Fluxos: '.$names('flows', $s['flow_ids']).'.'.$when,
+                'api' => '- {"type":"api","name":"nome","params":{"campo":"valor"}}: consulta um sistema da empresa; você recebe a resposta e então responde ao cliente. APIs: '
+                    .collect($s['apis'])->map(fn ($a) => "\"{$a['name']}\" ({$a['description']})")->implode(', ').'.'.$when,
+                'mcp' => self::mcpPrompt($s, $when),
                 default => null,
             };
         }
@@ -110,15 +154,21 @@ class AgentSkills
      * Roda as ações pedidas pela IA. Retorna o que aconteceu com a conversa:
      * transfer (passou para fila), agent (id do novo agente), closed (concluído).
      *
-     * @return array{transfer: bool, agent: ?string, closed: bool, done: list<string>}
+     * transfer (passou para fila), agent (id do novo agente), closed (concluído), flow (fluxo iniciado) e
+     * data (resultados das consultas de API/MCP, para a IA responder com eles). $lookups = false ignora as consultas.
+     *
+     * @return array{transfer: bool, agent: ?string, closed: bool, flow: bool, done: list<string>, data: list<string>}
      */
-    public static function run(array $agent, array $ticket, array $contact, array $actions): array
+    public static function run(array $agent, array $ticket, array $contact, array $actions, bool $lookups = true): array
     {
         $skills = self::byType($agent);
-        $out = ['transfer' => false, 'agent' => null, 'closed' => false, 'done' => []];
+        $out = ['transfer' => false, 'agent' => null, 'closed' => false, 'flow' => false, 'done' => [], 'data' => []];
         foreach (array_slice($actions, 0, 10) as $a) {
             $type = (string) ($a['type'] ?? '');
             $s = $skills[$type] ?? null;
+            if (! $lookups && in_array($type, self::LOOKUPS, true)) {
+                continue;
+            }
             if (! $s || $type === 'contact_read') {
                 AgentLog::write($agent, $ticket, 'blocked', "Ação \"{$type}\" não liberada para o agente", $a);
 
@@ -133,6 +183,9 @@ class AgentSkills
                     'crm' => self::crm($s, $ticket, $contact, $a),
                     'contact' => self::contact($contact, $a),
                     'sequence' => self::sequence($s, $contact, (string) ($a['sequence_id'] ?? '')),
+                    'flow' => self::flow($s, $ticket, $contact, (string) ($a['flow_id'] ?? ''), $out),
+                    'api' => self::api($s, $ticket, $contact, (string) ($a['name'] ?? ''), is_array($a['params'] ?? null) ? $a['params'] : [], $out),
+                    'mcp' => self::mcp($s, (string) ($a['tool'] ?? ''), is_array($a['arguments'] ?? null) ? $a['arguments'] : [], $out),
                 };
                 if ($summary !== null) {
                     $out['done'][] = $summary;
@@ -140,6 +193,9 @@ class AgentSkills
                 }
             } catch (Throwable $e) {
                 AgentLog::write($agent, $ticket, 'error', 'Falhou: '.self::LABELS[$type], ['action' => $a, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+                if (in_array($type, self::LOOKUPS, true)) {
+                    $out['data'][] = self::LABELS[$type].' falhou: não foi possível consultar agora.';
+                }
             }
         }
 
@@ -264,5 +320,69 @@ class AgentSkills
         }
 
         return 'Inscreveu na sequência '.DB::table('sequences')->where('id', $id)->value('name');
+    }
+
+    private static function mcpPrompt(array $s, string $when): ?string
+    {
+        try {
+            $tools = McpClient::tools($s['url'], (string) ($s['token'] ?? ''));
+        } catch (Throwable) {
+            return null;
+        }
+        if (! $tools) {
+            return null;
+        }
+
+        return '- {"type":"mcp","tool":"nome","arguments":{}}: usa uma ferramenta do servidor MCP da empresa; você recebe o resultado e então responde ao cliente. Ferramentas: '
+            .collect($tools)->map(fn ($t) => "\"{$t['name']}\" ({$t['description']}; argumentos: ".mb_substr((string) json_encode($t['schema']['properties'] ?? (object) [], JSON_UNESCAPED_UNICODE), 0, 400).')')->implode('; ').'.'.$when;
+    }
+
+    private static function flow(array $s, array $ticket, array $contact, string $id, array &$out): ?string
+    {
+        if (! in_array($id, $s['flow_ids'], true)) {
+            throw new InvalidArgumentException('Fluxo fora da lista do agente.');
+        }
+        $channel = empty($ticket['channel_id']) ? null : Store::system()->find('channels', $ticket['channel_id']);
+        if (! $channel || empty($contact['id'])) {
+            return null;
+        }
+        DB::table('ticket_ai_sessions')->where('ticket_id', $ticket['id'])->update(['is_ai_active' => false, 'reason' => 'flow', 'follow_up_at' => null, 'updated_at' => now()->utc()]);
+        $out['flow'] = true;
+        app(FlowRunner::class)->start($id, $channel, $ticket, $contact);
+
+        return 'Iniciou o fluxo '.DB::table('flows')->where('id', $id)->value('name');
+    }
+
+    private static function api(array $s, array $ticket, array $contact, string $name, array $params, array &$out): string
+    {
+        $api = collect($s['apis'])->firstWhere('name', $name);
+        if (! $api) {
+            throw new InvalidArgumentException('API fora da lista do agente.');
+        }
+        if (! EventBus::allowedUrl($api['url'])) {
+            throw new InvalidArgumentException('Endereço da API não permitido.');
+        }
+        $params = array_map(fn ($v) => is_scalar($v) ? mb_substr((string) $v, 0, 300) : null, array_slice($params, 0, 20, true));
+        $http = Http::timeout(15)->withOptions(['allow_redirects' => false])->withHeaders(['User-Agent' => 'OmniFlow-AI/1.0']
+            + ($api['header_name'] !== '' ? [$api['header_name'] => $api['header_value']] : []));
+        $res = $api['method'] === 'POST'
+            ? $http->post($api['url'], ['params' => $params, 'ticket_id' => $ticket['id'], 'contact' => ['id' => $contact['id'] ?? null, 'name' => $contact['name'] ?? null, 'phone' => $contact['phone'] ?? null]])
+            : $http->get($api['url'], $params);
+        if (! $res->successful()) {
+            throw new InvalidArgumentException('A API respondeu '.$res->status().'.');
+        }
+        $out['data'][] = "Resposta da API {$name}: ".mb_substr($res->body(), 0, 3000);
+
+        return "Consultou a API {$name}";
+    }
+
+    private static function mcp(array $s, string $tool, array $arguments, array &$out): string
+    {
+        if ($tool === '' || ! collect(McpClient::tools($s['url'], (string) ($s['token'] ?? '')))->firstWhere('name', $tool)) {
+            throw new InvalidArgumentException('Ferramenta MCP desconhecida.');
+        }
+        $out['data'][] = "Resultado da ferramenta {$tool}: ".McpClient::call($s['url'], (string) ($s['token'] ?? ''), $tool, $arguments);
+
+        return "Usou a ferramenta MCP {$tool}";
     }
 }

@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.117.0] - 2026-12-23
+
+### Adicionado
+- **Follow-up do agente de IA**: quando o cliente para de responder, a IA retoma a conversa depois do tempo
+  escolhido (até 5 tentativas) e depois manda a mensagem final, podendo concluir o atendimento.
+- **Habilidade "Chamar API"**: o agente consulta sistemas da empresa (GET ou POST, com cabeçalho de chave) e
+  responde o cliente com o resultado.
+- **Habilidade "Consultar servidor MCP"**: o agente usa as ferramentas de um servidor MCP da empresa.
+- **Habilidade "Iniciar fluxo do robô"**: o agente começa um fluxo na conversa.
+- Comando `ai:follow-ups` (a cada minuto).
+
+### Segurança
+- Chave das APIs e token do servidor MCP só aparecem para o administrador; só endereços públicos são aceitos.
+
 ## [12.116.0] - 2026-12-23
 
 ### Adicionado
