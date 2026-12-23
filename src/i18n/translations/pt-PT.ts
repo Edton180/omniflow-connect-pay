@@ -245,6 +245,7 @@ export const ptPT = {
     sstExamSchedules: 'Agenda de exames',
     sstLeaves: 'Baixas e acidentes',
     sstPpe: 'EPI e EPC',
+    sstTrainings: 'Formações',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
     accountsReceivable: 'Financeiro',

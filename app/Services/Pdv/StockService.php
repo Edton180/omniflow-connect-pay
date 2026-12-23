@@ -96,9 +96,10 @@ class StockService
                 'total' => round($total, 2), 'items' => json_encode($lines, JSON_UNESCAPED_UNICODE),
                 'notes' => $d['notes'] ?? null, 'created_by' => $viewer->id ?: null, 'created_at' => now()->utc(),
                 'purchase_order_id' => $d['purchase_order_id'] ?? null,
+                'conference' => ($conf = $this->conference($d['conference'] ?? null, $viewer)) ? json_encode($conf, JSON_UNESCAPED_UNICODE) : null,
             ]);
 
-            return ['id' => $id, 'total' => round($total, 2), 'items' => $lines];
+            return ['id' => $id, 'total' => round($total, 2), 'items' => $lines, 'conference' => $conf];
         });
     }
 
@@ -106,7 +107,34 @@ class StockService
     public function entries(string $tenantId, int $limit = 50): array
     {
         return DB::table('stock_entries')->where('tenant_id', $tenantId)->orderByDesc('created_at')->limit(max(1, min(200, $limit)))->get()
-            ->map(fn ($r) => ['items' => json_decode((string) $r->items, true) ?: []] + (array) $r)->all();
+            ->map(fn ($r) => ['items' => json_decode((string) $r->items, true) ?: [], 'conference' => json_decode((string) ($r->conference ?? ''), true)] + (array) $r)->all();
+    }
+
+    /**
+     * Conferência por bipagem: linhas {product_id?, name, expected, counted}. Guarda só o que
+     * importa (até 500 linhas) e conta as divergências (faltou ou sobrou).
+     */
+    private function conference(mixed $raw, Viewer $viewer): ?array
+    {
+        if (! is_array($raw) || ! $raw) {
+            return null;
+        }
+        $lines = [];
+        foreach (array_slice(array_values($raw), 0, 500) as $l) {
+            if (! is_array($l)) {
+                continue;
+            }
+            $expected = round((float) ($l['expected'] ?? 0), 3);
+            $counted = round((float) ($l['counted'] ?? 0), 3);
+            $lines[] = ['product_id' => ! empty($l['product_id']) ? (string) $l['product_id'] : null, 'name' => mb_substr(trim((string) ($l['name'] ?? '')), 0, 200),
+                'code' => mb_substr(trim((string) ($l['code'] ?? '')), 0, 60) ?: null, 'expected' => $expected, 'counted' => $counted];
+        }
+        if (! $lines) {
+            return null;
+        }
+
+        return ['by' => $viewer->id ?: null, 'at' => now()->utc()->toIso8601String(),
+            'divergences' => count(array_filter($lines, fn ($l) => abs($l['expected'] - $l['counted']) > 0.0005)), 'lines' => $lines];
     }
 
     /**

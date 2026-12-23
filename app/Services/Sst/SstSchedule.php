@@ -140,7 +140,7 @@ class SstSchedule
     }
 
     /** Contato do funcionário (para a Agenda e o WhatsApp): o ligado a ele ou um pelo telefone. */
-    private static function contactFor(object $e): ?string
+    public static function contactFor(object $e): ?string
     {
         if ($e->contact_id && DB::table('contacts')->where('id', $e->contact_id)->exists()) {
             return $e->contact_id;
@@ -162,7 +162,7 @@ class SstSchedule
         return $id;
     }
 
-    private static function whatsappChannel(string $tenantId): ?object
+    public static function whatsappChannel(string $tenantId): ?object
     {
         foreach ([[WhatsappBobService::TYPE], ['evolution_go', 'zapi']] as $types) {
             $c = DB::table('channels')->where('tenant_id', $tenantId)->whereIn('type', $types)->where('status', 'active')

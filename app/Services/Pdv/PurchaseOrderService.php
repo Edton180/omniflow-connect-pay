@@ -158,6 +158,7 @@ class PurchaseOrderService
                 'store_id' => $po->store_id, 'supplier_name' => $po->supplier_name, 'supplier_document' => $po->supplier_document,
                 'nf_key' => $nf['nf_key'] ?? null, 'nf_number' => $nf['nf_number'] ?? null,
                 'notes' => 'Pedido de compra nº '.$po->number, 'purchase_order_id' => $po->id, 'items' => $entryItems,
+                'conference' => $nf['conference'] ?? null,
             ]);
             $complete = collect($items)->every(fn ($i) => (float) ($i['received'] ?? 0) + 0.0005 >= (float) $i['quantity']);
             DB::table('purchase_orders')->where('id', $po->id)->update([

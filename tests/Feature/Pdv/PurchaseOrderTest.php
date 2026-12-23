@@ -9,6 +9,7 @@ namespace Tests\Feature\Pdv;
 use App\Data\Schema;
 use App\Data\Viewer;
 use App\Services\Pdv\PurchaseOrderService;
+use App\Services\Pdv\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -57,8 +58,15 @@ class PurchaseOrderTest extends TestCase
         } catch (InvalidArgumentException) {
         }
 
-        $o = $this->po->receive($this->admin, $this->tenant, $o['id'], [['product_id' => $this->product, 'quantity' => 4]]);
+        // Conferência por bipagem: esperava 10, bipou 4; a diferença fica guardada na entrada
+        $o = $this->po->receive($this->admin, $this->tenant, $o['id'], [['product_id' => $this->product, 'quantity' => 4]],
+            ['conference' => [['product_id' => $this->product, 'name' => 'Camiseta', 'code' => '789', 'expected' => 10, 'counted' => 4]]]);
         $this->assertSame('partial', $o['status']);
+        $conf = $o['entry']['conference'];
+        $this->assertSame(1, $conf['divergences']);
+        $this->assertSame(4.0, $conf['lines'][0]['counted']);
+        $this->assertSame($this->admin->id, $conf['by']);
+        $this->assertSame(1, app(StockService::class)->entries($this->tenant)[0]['conference']['divergences']);
         $this->assertEquals(6, (float) DB::table('products')->where('id', $this->product)->value('stock_quantity'));
         // (2 x 10 + 4 x 12) / 6 = 11,3333
         $this->assertEqualsWithDelta(11.3333, (float) DB::table('products')->where('id', $this->product)->value('cost_price'), 0.001);
