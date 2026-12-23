@@ -343,6 +343,12 @@ dados fiscais (NCM, CFOP, CST), e o controle de estoque:
   com um clique.
 - **Devolução de compra**: devolva mercadoria ao fornecedor pela nota de compra, com espelho para a NF-e de
   devolução.
+- **Planilha** (administrador): importe produtos ou o saldo de estoque de um .xlsx ou .csv, com prévia linha
+  a linha e planilha com os erros. Clientes entram por **Contatos › Planilha de clientes**.
+- **Produção**: ficha técnica (os insumos de uma unidade) e ordem de produção, que baixa os insumos e dá
+  entrada no produto pronto com o custo calculado.
+- **Preços** (administrador): formação de preço da empresa (frete, impostos, taxa do cartão, comissão,
+  despesas e lucro), que mostra o preço sugerido no cadastro, e reajuste em lote com prévia.
 - **Ajustar** (em cada produto): entrada, saída ou acerto, com o histórico de movimentações. O saldo não se
   edita direto no cadastro, para o histórico explicar cada número.
 
@@ -377,7 +383,7 @@ cashback, a etiqueta, o Pix do caixa (QR Code com o valor da venda e QR fixo do 
 O botão de câmera na busca de produto lê o código de barras pelo celular. **Pré-venda** deixa o vendedor montar a
 venda sem caixa aberto e mandar ao caixa, e o desconto acima do limite do operador pode ser aprovado pelo gerente
 (botão **Descontos para aprovar**). Detalhes em
-[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md), [Caixa mais rápido](../pdv/caixa-rapido.md), [Orçamentos](../pdv/orcamentos.md), [Tabelas de preço](../pdv/tabelas-de-preco.md), [Situações do pedido e avisos automáticos](../pdv/situacoes-do-pedido.md), [Consignado](../pdv/consignado.md) e [Financeiro](../pdv/financeiro.md).
+[Promoções e fidelidade do PDV](../pdv/promocoes-e-fidelidade.md), [Caixa mais rápido](../pdv/caixa-rapido.md), [Orçamentos](../pdv/orcamentos.md), [Tabelas de preço](../pdv/tabelas-de-preco.md), [Situações do pedido e avisos automáticos](../pdv/situacoes-do-pedido.md), [Consignado](../pdv/consignado.md), [Separação de pedidos](../pdv/separacao.md), [Produção e formação de preço](../pdv/producao-e-precos.md) e [Financeiro](../pdv/financeiro.md).
 Para restaurante e bar, o botão **Mesas** abre **Mesas e comandas** e a tela da **Cozinha** (também no menu
 Vendas). Detalhes em [Mesas, comandas e cozinha](../pdv/mesas-e-comandas.md).
 Em **Mesas**, o botão **Cardápio QR** liga o cardápio digital e imprime o QR Code de cada mesa: o cliente

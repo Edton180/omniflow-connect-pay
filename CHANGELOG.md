@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.118.0] - 2026-12-23
+## [12.120.0] - 2026-12-23
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6a: Treinamentos** (nova tela **Treinamentos**). Cursos das NRs com carga horária, reciclagem e conteúdo programático, exigidos por empresa ou por cargo.
@@ -15,6 +15,29 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - Turma com certificado emitido não troca de curso, e turma já cobrada não aceita novas inscrições nem exclusões (a cobrança fica certa).
+
+## [12.119.0] - 2026-12-23
+
+### Adicionado
+- **Conferência por bipagem na entrada:** na Entrada de nota (XML) e no Receber do pedido de compra, bipe cada peça com o leitor ou a câmera (`3*código` soma 3). A coluna Bipado mostra o que bate, falta ou sobra, e código fora da lista é avisado. Dá para dar entrada só no que foi conferido. A conferência (esperado, bipado, quem conferiu e quando) fica guardada na entrada, e o texto com as diferenças é copiado para mandar ao fornecedor.
+- **Separação de pedidos** (PDV › Separação): a venda vai para a fila pelo botão **Separar**. Quem separa abre o pedido, imprime a lista se quiser e bipa cada item com o leitor ou a câmera. Concluir só libera com tudo bipado, ou "com N em falta", que fica registrado. O cliente pode ser avisado no WhatsApp quando o pedido está pronto. A aba Separados mostra quem separou e quando.
+- **Reajuste de preços em lote:** por categoria ou fornecedor, em percentual sobre o preço atual ou pela formação de preço, com arredondamento para ,90 ou ,99. Mostra a prévia antes de aplicar.
+- **Formação de preço** (Produtos › Preços, só administrador): frete, impostos, taxa do cartão, comissão, despesas fixas e lucro desejado. O cadastro do produto mostra o preço sugerido pelo custo, com o botão "Usar este preço".
+- **Produção** (Produtos › Produção): ficha técnica de cada produto fabricado (insumos e quantidade por unidade) e ordem de produção. Ao concluir, os insumos saem do estoque, o produto pronto entra e o custo médio dele é atualizado com o custo dos insumos. As movimentações aparecem como "Produção" no histórico.
+- **Importar por planilha** (.xlsx ou .csv, até 5.000 linhas): produtos e saldo de estoque em Produtos › Planilha, e clientes (com CPF/CNPJ, endereço, nascimento, limite de crédito e etiquetas) em Contatos › Planilha de clientes. A prévia mostra o que fica novo, o que muda, o que já está igual e o que tem erro, e os erros saem numa planilha para corrigir. O saldo importado fica no histórico como "Importação (planilha)". Só administrador.
+
+## [12.118.0] - 2026-12-23
+
+### Adicionado
+- **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
+- **Tutoriais de ferramentas e relatórios**, com texto e vídeo: disparo em massa, sequências, mensagens agendadas, tarefas, agenda, avaliações e ranking, relatórios de atendimento e exportar com ações em massa.
+- **Tutoriais de integrações**, com texto e vídeo: API e tokens, modelos, custos e Flows do WhatsApp oficial, N8N, Typebot, chat do site e Central de ajuda para os clientes. Também os tutoriais da Central de Suporte e da revenda (Meus clientes).
+- Banco de demonstração com faturas do plano e a forma de pagamento manual (Pix com comprovante) para os vídeos.
+
+### Corrigido
+- Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
+- Modelos do WhatsApp: a tela ganhou o espaçamento das demais.
+- Disparo em massa: "Selecionar todos" marca só os contatos que aparecem na lista (busca, canal e etiqueta) e clicar no texto também marca.
 
 ## [12.117.0] - 2026-12-23
 

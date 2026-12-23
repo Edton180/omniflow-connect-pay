@@ -6,7 +6,7 @@
  * transação: soma o estoque, recalcula o custo médio, guarda o fornecedor e
  * recusa a mesma nota duas vezes (pela chave de 44 números).
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Upload, FileText, Loader2, Check } from "lucide-react";
+import { Upload, FileText, Loader2, Check, ScanBarcode } from "lucide-react";
+import { ScanCheck, conferenceLines, divergenceText, scanClass, type ScanCounts, type ScanLine } from "./ScanCheck";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface NFImportDialogProps {
@@ -55,7 +56,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
   const [storeId, setStoreId] = useState("none");
   const [importing, setImporting] = useState(false);
 
-  const reset = () => { setItems([]); setHeader(null); setStoreId("none"); };
+  const reset = () => { setItems([]); setHeader(null); setStoreId("none"); setChecking(false); setCounts({}); setFrozen(null); };
 
   // Liga o item da nota a um produto já cadastrado: código de barras, depois código do fornecedor/SKU
   const match = (barcode: string, code: string) => {
@@ -113,15 +114,32 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
     reader.readAsText(file);
   };
 
+  // Conferência por bipagem: o esperado é a quantidade da nota
+  const [checking, setChecking] = useState(false);
+  const [counts, setCounts] = useState<ScanCounts>({});
+  const scanLines: ScanLine[] = useMemo(() => items.map((it, idx) => {
+    const p = products.find((x) => x.id === it.productId);
+    return { key: String(idx), name: it.name, expected: it.quantity, codes: [/^sem\s*gtin$/i.test(it.barcode) ? "" : it.barcode, it.code, p?.barcode, p?.gtin, p?.sku].filter(Boolean) as string[] };
+  }), [items, products]);
+  const useCounted = () => {
+    const conf = conferenceLines(scanLines, counts, (k) => items[Number(k)]?.productId);
+    setItems(items.map((it, idx) => ({ ...it, quantity: counts[String(idx)] || 0 })));
+    setFrozen(conf);
+  };
+  // Guarda o que a nota dizia antes de trocar pelas quantidades conferidas
+  const [frozen, setFrozen] = useState<ReturnType<typeof conferenceLines> | null>(null);
   const setItem = (idx: number, patch: Partial<NFItem>) => setItems(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
 
   const handleImport = async () => {
     setImporting(true);
+    const diff = checking && !frozen ? divergenceText(scanLines, counts, `NF ${header?.number || ""} ${header?.supplierName || ""}`.trim()) : "";
+    if (diff) navigator.clipboard?.writeText(diff).catch(() => {});
     const { data, error } = await db.functions.invoke("pdv", { body: {
       action: "purchase_entry", tenant_id: tenantId, store_id: storeId === "none" ? null : storeId,
       supplier_name: header?.supplierName, supplier_document: header?.supplierDoc,
       nf_key: header?.key || null, nf_number: header?.number, issued_at: header?.issuedAt || null,
-      items: items.map((i) => ({
+      ...(checking ? { conference: frozen || conferenceLines(scanLines, counts, (k) => items[Number(k)]?.productId) } : {}),
+      items: items.filter((i) => i.quantity > 0).map((i) => ({
         product_id: i.productId || null, name: i.name, barcode: i.barcode, sku: i.code, supplier_code: i.code,
         ncm: i.ncm, cest: i.cest, unit: i.unit, quantity: i.quantity, unit_cost: i.unitCost,
         sale_price: i.salePrice ? Number(i.salePrice.replace(",", ".")) : null,
@@ -130,7 +148,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
     } });
     setImporting(false);
     if (error) return toast({ title: "Entrada não feita", description: error.message, variant: "destructive" });
-    toast({ title: "Entrada concluída", description: `${items.length} itens, ${money(Number(data?.entry?.total || 0))}. O custo médio foi atualizado.` });
+    toast({ title: "Entrada concluída", description: `${diff ? "As diferenças foram copiadas para mandar ao fornecedor. " : ""}${items.filter((i) => i.quantity > 0).length} itens, ${money(Number(data?.entry?.total || 0))}. O custo médio foi atualizado.` });
     onSuccess();
     onOpenChange(false);
     reset();
@@ -170,11 +188,20 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
                 </div>
               )}
             </div>
+            {checking ? (
+              <div className="space-y-2">
+                <ScanCheck lines={scanLines} counts={counts} onChange={setCounts} />
+                {!frozen && <Button type="button" variant="secondary" size="sm" onClick={useCounted}>Dar entrada só no que foi conferido</Button>}
+                {frozen && <p className="text-xs text-muted-foreground">As quantidades abaixo são as conferidas. A diferença para a nota fica guardada na entrada.</p>}
+              </div>
+            ) : (
+              <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setChecking(true)}><ScanBarcode className="h-4 w-4 mr-1" />Conferir por bipagem</Button>
+            )}
             <ScrollArea className="max-h-[50vh]">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
-                    <th className="p-2">Item da nota</th><th className="p-2">Produto no sistema</th><th className="p-2 text-right">Qtd</th><th className="p-2 text-right">Custo</th><th className="p-2 w-28">Novo preço de venda</th>
+                    <th className="p-2">Item da nota</th><th className="p-2">Produto no sistema</th><th className="p-2 text-right">Qtd</th>{checking && !frozen && <th className="p-2 text-right">Bipado</th>}<th className="p-2 text-right">Custo</th><th className="p-2 w-28">Novo preço de venda</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -191,6 +218,7 @@ export function NFImportDialog({ open, onOpenChange, tenantId, onSuccess, produc
                         </Select>
                       </td>
                       <td className="p-2 text-right">{it.quantity} {it.unit}</td>
+                      {checking && !frozen && <td className={`p-2 text-right ${scanClass(counts[String(idx)], it.quantity)}`}>{counts[String(idx)] || 0}</td>}
                       <td className="p-2 text-right">{money(it.unitCost)}</td>
                       <td className="p-2"><Input className="h-8" inputMode="decimal" placeholder="manter" value={it.salePrice} onChange={(e) => setItem(idx, { salePrice: e.target.value })} /></td>
                     </tr>

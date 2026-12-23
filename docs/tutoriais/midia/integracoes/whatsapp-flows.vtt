@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.518
+WhatsApp Flows são formulários que o cliente preenche dentro do WhatsApp: agendamento, cadastro, pesquisa e orçamento.
+
+2
+00:00:08.518 --> 00:00:16.764
+Cada Flow pertence a um número oficial. Rascunho pode ser editado e enviado para teste; publicado vai para os clientes.
+
+3
+00:00:16.764 --> 00:00:21.175
+Clique em Novo Flow.
+
+4
+00:00:21.175 --> 00:00:31.624
+Dê o nome, o texto do botão na conversa e a mensagem que acompanha o botão. Escolha as categorias.
+
+5
+00:00:31.624 --> 00:00:40.309
+Monte as telas com os campos: resposta curta, parágrafo, lista, escolha única, várias escolhas, data e aceite.
+
+6
+00:00:40.309 --> 00:00:47.901
+Salvar na Meta cria o Flow e mostra os avisos de validação. Depois, publique.
+
+7
+00:00:47.901 --> 00:00:54.923
+Na lista: editar, atualizar com a Meta, publicar, duplicar, baixar as respostas em CSV e apagar.
+
+8
+00:00:54.923 --> 00:01:02.849
+O ícone de megafone cria um modelo com o botão do Flow, para usar em disparos e fora da janela de 24 horas.

@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
-import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal, ImageDown, Merge } from "lucide-react";
+import { Loader2, Search, Plus, User, Mail, Phone, Pencil, Trash2, MessageSquare, PlusCircle, Filter, Upload, Download, SlidersHorizontal, ImageDown, Merge, FileSpreadsheet } from "lucide-react";
+import { SheetImportDialog } from "@/components/products/SheetImportDialog";
 import { ContactDialog } from "./ContactDialog";
 import { ContactImportDialog } from "./ContactImportDialog";
 import { DuplicatesDialog } from "./DuplicatesDialog";
@@ -28,7 +29,9 @@ type ChannelFilterType = "all" | "telegram" | "whatsapp" | "email" | "webchat";
 
 export const ContactList = () => {
   const navigate = useNavigate();
-  const { user, roles, isSuperAdmin, effectiveTenantId } = useAuth();
+  const { user, roles, isSuperAdmin, effectiveTenantId, hasRole } = useAuth();
+  const canImportSheet = hasRole("tenant_admin") || isSuperAdmin;
+  const [sheetOpen, setSheetOpen] = useState(false);
   const { toast } = useToast();
   const [contacts, setContacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -410,6 +413,13 @@ export const ContactList = () => {
           Importar
         </Button>
 
+        {canImportSheet && (
+          <Button variant="outline" onClick={() => setSheetOpen(true)} title="Clientes com CPF/CNPJ, endereço, nascimento e limite, por planilha .xlsx ou .csv, com prévia">
+            <FileSpreadsheet className="mr-2 h-4 w-4" />
+            Planilha de clientes
+          </Button>
+        )}
+
         <Button variant="outline" onClick={() => setDupsOpen(true)} title="Acha e junta contatos com o mesmo telefone ou e-mail">
           <Merge className="mr-2 h-4 w-4" />
           Duplicados
@@ -561,6 +571,9 @@ export const ContactList = () => {
 
       <DuplicatesDialog open={dupsOpen} onOpenChange={setDupsOpen} onMerged={fetchContacts}
         tenantId={effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null} />
+
+      {canImportSheet && <SheetImportDialog kind="customers" open={sheetOpen} onOpenChange={setSheetOpen} onDone={fetchContacts}
+        tenantId={effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null} />}
 
       <ContactImportDialog
         open={importDialogOpen}

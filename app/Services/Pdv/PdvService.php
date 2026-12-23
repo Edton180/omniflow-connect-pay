@@ -651,6 +651,8 @@ class PdvService
             DB::table('accounts_receivable')->where('service_order_id', $order->id)->where('status', '!=', 'paid')->update(['status' => 'cancelled', 'updated_at' => $this->now()]);
             DB::table('service_orders')->where('id', $order->id)->update([
                 'status' => 'cancelled', 'cancelled_at' => $this->now(), 'cancel_reason' => $reason ?: null, 'updated_at' => $this->now(),
+                // Venda cancelada sai da fila de separação.
+                'picking_status' => DB::raw("CASE WHEN picking_status IN ('pending','picking') THEN NULL ELSE picking_status END"),
             ]);
         });
 

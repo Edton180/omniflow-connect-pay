@@ -195,7 +195,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   entrega daquele EPI), entregas em lote, assinatura, devolução, ficha de EPI em PDF e EPC. O Painel SST
   mostra CA vencido, troca atrasada e EPC com manutenção vencida.
 
-## Fase 6a (12.118.0): Treinamentos
+## Fase 6a (12.120.0): Treinamentos
 
 - Tabelas `sst_courses` (carga, reciclagem em meses, conteúdo), `sst_course_requirements` (curso × empresa ×
   cargo; sem cargo = todos), `sst_trainings` (turma de curso ou evento, empresa ou turma aberta, vagas, valor,

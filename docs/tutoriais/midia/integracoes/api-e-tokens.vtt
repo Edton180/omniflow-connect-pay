@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.329
+API e tokens liga o sistema ao seu site, ERP, N8N ou Make: enviar mensagens, cadastrar contatos e consultar tickets.
+
+2
+00:00:08.329 --> 00:00:13.806
+Dê um nome ao token, de acordo com quem vai usá-lo.
+
+3
+00:00:13.806 --> 00:00:18.437
+Clique em Criar token.
+
+4
+00:00:18.437 --> 00:00:25.631
+Copie o token agora: por segurança ele não aparece de novo. Guarde-o no sistema que vai usar a API.
+
+5
+00:00:25.631 --> 00:00:32.649
+Clique em Já copiei. O token fica na lista e pode ser revogado a qualquer momento.
+
+6
+00:00:32.649 --> 00:00:40.138
+Como usar: o endereço base, o cabeçalho Authorization: Bearer e todas as rotas, com o que cada uma faz.
+
+7
+00:00:40.138 --> 00:00:47.718
+Em Testar a API, cole um token para conferir os canais e enviar uma mensagem de teste sem programar nada.

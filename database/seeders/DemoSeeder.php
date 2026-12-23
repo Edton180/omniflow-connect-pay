@@ -23,7 +23,7 @@ use RuntimeException;
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  *
  * Acesso: admin@demo.omniflow (super admin), gerente@demo.omniflow (administradora da empresa)
- * e atendente@demo.omniflow, senha demo12345.
+ * atendente@demo.omniflow e parceiro@demo.omniflow (revenda), senha demo12345.
  */
 class DemoSeeder extends Seeder
 {
@@ -47,6 +47,14 @@ class DemoSeeder extends Seeder
             $agents[] = $this->user($email, $name, $tenant, 'agent');
         }
 
+        // Faturas da assinatura (tutorial de faturas): paga no mês passado e a do mês, a vencer; Pix manual da plataforma
+        $this->row('payment_gateways', ['tenant_id' => null, 'gateway_name' => 'manual', 'is_active' => true,
+            'config' => json_encode(['pix_key' => 'financeiro@omniflow.exemplo', 'pix_name' => 'OmniFlow', 'instructions' => 'Pague pelo Pix e envie o comprovante.'])]);
+        $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'paid', 'description' => 'Plano Profissional - novembro',
+            'due_date' => $this->now->copy()->subDays(25), 'paid_at' => $this->now->copy()->subDays(26)]);
+        $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'pending', 'description' => 'Plano Profissional - dezembro',
+            'due_date' => $this->now->copy()->addDays(5)]);
+
         $demoTenants = [];
         foreach ([['Loja do Centro', 'Ativa'], ['Pet Feliz', 'Ativa'], ['Clínica Sorriso', 'Teste']] as $i => [$name]) {
             $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => 'demo-'.$i, 'is_active' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
@@ -54,6 +62,9 @@ class DemoSeeder extends Seeder
         // Revenda: a Loja do Centro é parceira (taxa paga pela carteira) e a Pet Feliz é cliente dela
         DB::table('tenants')->where('id', $demoTenants[0])->update(['is_partner' => true, 'partner_max_clients' => 10, 'partner_fee_percent' => 10, 'partner_wallet_balance' => 180]);
         DB::table('tenants')->where('id', $demoTenants[1])->update(['parent_tenant_id' => $demoTenants[0]]);
+        // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
+        $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
+        $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
 
         $queues = [];
         foreach ([['Vendas', '#22c55e'], ['Suporte', '#3b82f6'], ['Financeiro', '#f59e0b']] as [$name, $color]) {
@@ -604,6 +615,16 @@ class DemoSeeder extends Seeder
                     'created_at' => $start->copy()->addMinutes(($k * 997) % ($days * 1440)),
                 ]);
             }
+        }
+        // Modelos aprovados, em análise e recusado para a tela de modelos do WhatsApp
+        foreach ([
+            ['pedido_enviado', 'UTILITY', 'APPROVED', 'Oi {{1}}! Seu pedido {{2}} saiu para entrega e chega até {{3}}.', null],
+            ['lembrete_prova', 'UTILITY', 'APPROVED', 'Oi {{1}}, lembrando da sua prova de roupas amanhã às {{2}} na Bella Moda.', null],
+            ['colecao_verao', 'MARKETING', 'APPROVED', 'Oi {{1}}! A coleção de verão chegou com 15% de desconto até domingo.', null],
+            ['liquidacao_natal', 'MARKETING', 'PENDING', 'Oi {{1}}! A liquidação de Natal começou: até 40% de desconto.', null],
+            ['codigo_acesso', 'AUTHENTICATION', 'REJECTED', 'Seu código é {{1}}.', 'Formato de autenticação fora do padrão da Meta.'],
+        ] as $k => [$name, $cat, $status, $body, $reason]) {
+            $this->row('waba_templates', ['tenant_id' => $tenant, 'channel_id' => $channel, 'template_id' => '10000000000000'.$k, 'template_name' => $name, 'language' => 'pt_BR', 'category' => $cat, 'status' => $status, 'components' => json_encode([['type' => 'BODY', 'text' => $body]]), 'rejected_reason' => $reason, 'last_synced_at' => $this->now]);
         }
         $this->row('waba_cost_settings', ['tenant_id' => $tenant, 'channel_id' => $channel, 'currency' => 'USD', 'monthly_budget' => 25, 'free_service_limit' => 1000, 'block_on_budget' => false]);
 

@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.138
+O chat do site coloca uma janela de conversa no seu site. As conversas chegam em Atendimentos como as do WhatsApp.
+
+2
+00:00:08.138 --> 00:00:17.460
+Escreva a mensagem de boas-vindas e a mensagem para quando não houver atendentes.
+
+3
+00:00:17.460 --> 00:00:25.490
+Escolha a cor do tema, mostre o nome do atendente e ligue o formulário pré-chat para pedir nome, e-mail e WhatsApp.
+
+4
+00:00:25.490 --> 00:00:30.064
+O preview ao lado mostra o chat como o cliente vai ver.
+
+5
+00:00:30.064 --> 00:00:34.687
+Clique em Salvar Configurações.
+
+6
+00:00:34.687 --> 00:00:42.497
+Copie o código de instalação e cole no HTML do seu site, antes de </body>. O chat aparece no canto da página.
+
+7
+00:00:42.497 --> 00:00:48.738
+Abrir Teste em Nova Janela mostra o chat real funcionando com as configurações atuais.

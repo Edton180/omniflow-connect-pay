@@ -23,7 +23,8 @@ Quando a mercadoria chega com nota fiscal, você não precisa lançar item por i
 
 ![Itens da nota](midia/vendas/entrada-de-nota-xml-2.jpg)
 
-5. Clique em **Dar entrada no estoque**.
+5. Para conferir a mercadoria peça por peça, clique em **Conferir por bipagem** e bipe cada item com o leitor ou a câmera (`3*código` soma 3). Verde é que bate, laranja é que falta e vermelho é que sobrou. **Dar entrada só no que foi conferido** troca as quantidades da nota pelas bipadas.
+6. Clique em **Dar entrada no estoque**. Se houve diferença, o texto para o fornecedor já fica copiado.
 
 ![Entrada feita](midia/vendas/entrada-de-nota-xml-3.jpg)
 
@@ -31,3 +32,4 @@ Quando a mercadoria chega com nota fiscal, você não precisa lançar item por i
 
 - O custo médio dos produtos é recalculado.
 - A mesma nota não entra duas vezes.
+- A conferência (esperado, bipado e quem conferiu) fica guardada na entrada.
