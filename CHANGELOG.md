@@ -2,15 +2,37 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.114.0] - 2026-12-22
+## [12.114.0] - 2026-12-23
 
 ### Corrigido
 - **PDV:** a venda que acabou de ser aberta mostrava "Concluída" no topo antes de ser salva. Agora mostra "Nova venda" (ou "Nova" na OS), e o campo de situação diz "Status ao salvar".
 
-## [12.113.0] - 2026-12-22
-
 ### Alterado
 - **Proposta comercial:** o slide de Gestão mostra a tela do Financeiro (caixa e bancos) e lista contas a pagar e a receber, contas fixas, categorias, aviso de vencimento no WhatsApp, fechamento do caixa na conta, taxa da maquininha, multa e juros e ficha financeira do cliente.
+
+## [12.113.0] - 2026-12-22
+
+### Adicionado
+- **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
+  quer e passa a conversa para o agente certo da equipe (ou faz uma pergunta quando não dá para saber).
+- **Habilidades do agente**: pôr e tirar etiquetas, transferir para uma fila, passar para outro agente,
+  concluir o atendimento, criar e mover card no CRM, alterar e ler os dados do contato e inscrever em
+  sequência. Cada uma com "quando usar" e a lista do que está liberado; o servidor bloqueia o resto.
+- **Tom** (simpático, formal, direto), **tamanho da resposta** (curta, média, completa) e **quebra de textos
+  longos** em várias mensagens.
+- **Modo silencioso**: o agente só usa as habilidades, sem responder.
+- **Histórico da IA**: cada resposta, passagem, habilidade usada, ação bloqueada e erro, com link para a conversa.
+- O **Testar conversa** mostra as ações que o agente usaria, sem executá-las.
+
+## [12.112.0] - 2026-12-22
+
+### Adicionado
+- **Segurança do Trabalho, etapa 4b:** nova tela **Afastamentos e acidentes**, com painel de afastados hoje, de quem já recebe pelo INSS (a partir do 16º dia), CATs a emitir e dias de afastamento no ano.
+- Lista de quem precisa de **exame de retorno** (afastamento de 30 dias ou mais), com atalho para a Agenda de exames.
+- **Acidentes com a CAT**: cadastro completo, PDF da CAT e tarefa "Emitir CAT" criada em Tarefas com o prazo legal (primeiro dia útil seguinte ou no mesmo dia em caso de óbito), concluída quando a CAT é marcada como emitida.
+- **Simulador do FAP** com RAT ajustado e economia ou custo extra por mês, e relatório de afastamentos por **CNAE e capítulo da CID**.
+- **PPP** em PDF na lista de funcionários, montado com o histórico de lotação, os riscos de cada período, os exames e as CATs.
+- Tutorial "Afastamentos, acidentes e CAT", com vídeo.
 
 ## [12.111.0] - 2026-12-22
 

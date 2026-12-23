@@ -798,6 +798,23 @@ passam a conversa para um atendente quando preciso.
   a conversa para o agente.
 - O aviso **Nenhuma chave de IA** aparece enquanto a empresa não cadastrar a chave de um provedor em
   **Chatbot › Provedores de IA**.
+- **Equipe de agentes:** no **Papel**, escolha **Supervisor** e marque os agentes da equipe. O supervisor
+  entende o que o cliente quer e passa para o agente certo, pela **Descrição** de cada um. Sem certeza, ele
+  faz uma pergunta ao cliente.
+- **Tom e tamanho da resposta:** simpático, formal ou direto; resposta curta, média ou completa.
+  **Quebrar textos longos** manda um parágrafo por mensagem.
+- **Habilidades:** pôr e tirar etiquetas, transferir para uma fila, passar para outro agente, concluir o
+  atendimento, criar e mover card no CRM, alterar e ler os dados do contato, inscrever em sequência. Em cada
+  uma dá para escrever **quando usar** e escolher as filas, etapas ou sequências liberadas.
+- **Modo silencioso:** o agente só usa as habilidades (por exemplo, etiquetar o interesse do cliente) e não
+  responde. O atendimento segue normal.
+- **Histórico da IA:** tudo o que os agentes fizeram (respostas, habilidades, passagens, ações bloqueadas
+  e erros), com link para a conversa.
+
+| | |
+|---|---|
+| ![Habilidades do agente](../screenshots/ia/habilidades.png) | ![Supervisor e equipe](../screenshots/ia/supervisor.png) |
+| ![Equipe de agentes](../screenshots/ia/equipe.png) | ![Histórico da IA](../screenshots/ia/historico.png) |
 
 Guia completo em [agentes de IA](../ia/agentes-de-ia.md).
 

@@ -106,6 +106,7 @@ return [
     'tenant_feature_overrides' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'tenants' => ['select' => ['my_tenants'], 'update' => ['my_admin_tenants'], 'insert' => [], 'delete' => []],
     'ticket_ai_sessions' => ['all' => ['tenant']],
+    'ai_agent_logs' => ['select' => ['tenant']],
     'ticket_metrics' => ['all' => ['tenant']],
     // Apagar a conversa inteira é só de administrador (message-action delete_conversation apaga também os arquivos)
     'tickets' => ['select' => ['ticket_visible'], 'insert' => ['tenant'], 'update' => ['tenant'], 'delete' => ['tenant_admin']],
@@ -152,5 +153,7 @@ return [
     'sst_exam_rules' => ['all' => ['tenant']],
     'sst_asos' => ['all' => ['tenant']],
     'sst_exam_schedules' => ['all' => ['tenant']],
+    'sst_accidents' => ['all' => ['tenant']],
+    'sst_leaves' => ['all' => ['tenant']],
     'sst_employee_exams' => ['all' => ['tenant']],
 ];

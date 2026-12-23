@@ -7,6 +7,7 @@
 namespace App\Functions;
 
 use App\Data\Viewer;
+use App\Services\AI\AgentSkills;
 use App\Services\AI\AiAgents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -66,8 +67,17 @@ class AiAgentsFunction extends ServerFunction
         if ($agent && $agent['tenant_id'] !== $tenant) {
             $this->fail('Agente não encontrado.', 404);
         }
+        if (array_key_exists('skills', $data)) {
+            $data['skills'] = AgentSkills::clean($tenant, $data['skills']);
+        }
+        if (array_key_exists('team_ids', $data)) {
+            $data['team_ids'] = array_values(array_filter(array_map('strval', (array) $data['team_ids']),
+                fn ($t) => DB::table('ai_agents')->where('id', $t)->where('tenant_id', $tenant)->exists()));
+        }
         $agent = array_merge(['name' => 'Assistente', 'instructions' => null, 'model' => null, 'use_knowledge' => true, 'temperature' => 0.4,
-            'handoff_keywords' => AiAgents::DEFAULT_KEYWORDS], $agent ?? [], array_intersect_key($data, array_flip(['name', 'instructions', 'model', 'use_knowledge', 'temperature', 'handoff_keywords'])));
+            'handoff_keywords' => AiAgents::DEFAULT_KEYWORDS, 'tenant_id' => $tenant, 'role' => 'agent', 'team_ids' => [], 'skills' => []], $agent ?? [],
+            array_intersect_key($data, array_flip(['name', 'instructions', 'model', 'use_knowledge', 'temperature', 'handoff_keywords', 'description',
+                'role', 'team_ids', 'skills', 'tone', 'reply_length', 'split_messages', 'silent'])));
         $history = [];
         foreach (array_slice((array) $request->input('messages', []), -20) as $m) {
             $text = trim((string) ($m['text'] ?? ''));
@@ -82,12 +92,22 @@ class AiAgentsFunction extends ServerFunction
         if (AiAgents::wantsHuman($last['text'], (string) $agent['handoff_keywords'])) {
             return ['success' => true, 'reply' => null, 'handoff' => true, 'reason' => 'Palavra de atendimento humano'];
         }
+        // Teste: mostra as ações que a IA pediria, sem rodar nenhuma
         try {
+            $routedTo = null;
+            if ($agent['role'] === 'supervisor') {
+                $routed = $this->agents->route($agent, $history);
+                if (! $routed['agent']) {
+                    return ['success' => true, 'reply' => $routed['reply'], 'handoff' => false, 'actions' => [], 'routed_to' => null];
+                }
+                $agent = $routed['agent'];
+                $routedTo = $agent['name'];
+            }
             $res = $this->agents->answer($agent, $tenant, ['name' => 'Cliente Teste'], $history);
         } catch (RuntimeException $e) {
             $this->fail($e->getMessage());
         }
 
-        return ['success' => true] + $res;
+        return ['success' => true, 'routed_to' => $routedTo, 'parts' => AiAgents::split($res['reply'], ! empty($agent['split_messages']))] + $res;
     }
 }

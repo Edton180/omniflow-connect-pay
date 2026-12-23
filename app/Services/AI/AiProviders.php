@@ -97,7 +97,7 @@ class AiProviders
             throw $e;
         } finally {
             try {
-                \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
+                DB::table('ai_usage_logs')->insert([
                     'tenant_id' => $meta['tenant_id'] ?? null,
                     'provider' => mb_substr($provider, 0, 40),
                     'model' => $model ? mb_substr($model, 0, 120) : null,
@@ -262,7 +262,7 @@ class AiProviders
         foreach ($attempts as $i => $a) {
             $meta = $chain[$i] ?? (collect($chain)->firstWhere('provider', $a['provider'] ?? null) ?? []);
             try {
-                \Illuminate\Support\Facades\DB::table('ai_usage_logs')->insert([
+                DB::table('ai_usage_logs')->insert([
                     'tenant_id' => $meta['tenant_id'] ?? null,
                     'provider' => mb_substr((string) ($a['provider'] ?? ''), 0, 40),
                     'model' => ! empty($a['model']) ? mb_substr((string) $a['model'], 0, 120) : null,

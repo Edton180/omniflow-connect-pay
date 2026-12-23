@@ -243,6 +243,7 @@ export const ptPT = {
     sstRiskMatrix: 'Matriz de risco',
     sstExams: 'Exames',
     sstExamSchedules: 'Agenda de exames',
+    sstLeaves: 'Baixas e acidentes',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
     accountsReceivable: 'Financeiro',

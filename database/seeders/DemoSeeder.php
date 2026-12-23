@@ -300,6 +300,29 @@ class DemoSeeder extends Seeder
             $row['id'] = $this->row('sst_exam_schedules', $row);
             \App\Services\Sst\SstSchedule::sync($row);
         }
+
+        // Acidentes e afastamentos: CAT a emitir (vira tarefa), CAT emitida com afastamento longo
+        // (pede exame de retorno), um afastado pelo INSS e outros dois afastamentos
+        $accident = function (array $emp, int $company, int $daysAgo, array $extra) use ($tenant, $companyIds, $tz) {
+            $row = $extra + ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'kind' => 'tipico', 'cat_type' => 'inicial', 'status' => 'pending',
+                'occurred_at' => Carbon::now($tz)->subDays($daysAgo)->setTime(10, 30)->utc()->format('Y-m-d H:i:s')];
+            $row['id'] = $this->row('sst_accidents', $row);
+            \App\Services\Sst\SstLeaves::syncAccident($row);
+
+            return $row['id'];
+        };
+        $accident($empIds[0][2], 0, 1, ['place' => 'Setor de usinagem, torno 3', 'body_part' => 'Mão esquerda', 'agent' => 'Cavaco metálico', 'injury' => 'Corte', 'cid' => 'S610', 'removal' => false, 'witness' => 'Adriano Costa', 'hospital' => 'Pronto-socorro municipal', 'description' => 'Ao retirar a peça do torno, o cavaco cortou a palma da mão.']);
+        $long = $accident($empIds[0][3], 0, 41, ['place' => 'Setor de solda', 'body_part' => 'Pé direito', 'agent' => 'Chapa de aço', 'injury' => 'Fratura', 'cid' => 'S925', 'removal' => true, 'hospital' => 'Hospital Geral', 'description' => 'Chapa escorregou da bancada e atingiu o pé.', 'status' => 'issued', 'cat_number' => '2026.004512-7', 'cat_issued_at' => $this->now->copy()->subDays(40)->toDateString()]);
+        $day = fn (int $ago) => $this->now->copy()->subDays($ago)->toDateString();
+        foreach ([
+            [$empIds[0][3], 0, 'acidente_trabalho', 'S925', 40, 5, $long],
+            [$empIds[1][0] ?? $empIds[0][4], 1, 'doenca', 'M545', 20, null, null],
+            [$empIds[2][0] ?? $empIds[0][5], 2, 'doenca', 'J11', 3, null, null],
+            [$empIds[0][1], 0, 'doenca', 'K297', 90, 84, null],
+        ] as [$emp, $company, $reason, $cid, $from, $to, $acc]) {
+            $this->row('sst_leaves', ['tenant_id' => $tenant, 'company_id' => $companyIds[$company], 'employee_id' => $emp['id'], 'accident_id' => $acc, 'reason' => $reason, 'cid' => $cid,
+                'starts_on' => $day($from), 'ends_on' => $to === null ? null : $day($to), 'days' => $to === null ? null : $from - $to + 1]);
+        }
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
