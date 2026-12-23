@@ -251,7 +251,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - Fila sem internet no `localStorage` do aparelho (a tela precisa estar aberta antes de perder o sinal).
 - Telas `/sst/inspecoes` e `/denuncia/:key` (pública).
 
-## Fase 7 (12.119.0): avaliação psicossocial (NR-1)
+## Fase 7 (12.123.0): avaliação psicossocial (NR-1)
 
 - Tabelas `sst_psy_surveys` (perguntas em JSON: id, fator, texto, invertida, peso; setores; mínimo por setor,
   pelo menos 3; `token` de 32 caracteres gerado ao abrir; resultado calculado em `results`), `sst_psy_responses`
