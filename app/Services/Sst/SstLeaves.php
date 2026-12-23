@@ -67,18 +67,32 @@ class SstLeaves
         return $v;
     }
 
-    /** Prazo legal da CAT: óbito no mesmo dia; senão o primeiro dia útil seguinte. */
-    public static function catDeadline(Carbon $at, bool $death): Carbon
+    /** Prazo legal da CAT: óbito no mesmo dia; senão o primeiro dia útil seguinte (sem fim de semana nem feriado da empresa). */
+    public static function catDeadline(Carbon $at, bool $death, ?string $tenantId = null): Carbon
     {
         if ($death) {
             return $at->copy()->endOfDay();
         }
+        $holidays = $tenantId ? DB::table('holidays')->where('tenant_id', $tenantId)->get(['date', 'every_year']) : collect();
+        $isHoliday = fn (Carbon $d) => $holidays->contains(fn ($h) => $h->every_year
+            ? substr((string) $h->date, 5, 5) === $d->format('m-d')
+            : substr((string) $h->date, 0, 10) === $d->toDateString());
         $d = $at->copy()->addDay();
-        while ($d->isWeekend()) {
+        while ($d->isWeekend() || $isHoliday($d)) {
             $d->addDay();
         }
 
         return $d->endOfDay();
+    }
+
+    private static function catTask(array $row): array
+    {
+        $at = Carbon::parse($row['occurred_at'], 'UTC');
+
+        return [
+            'description' => 'Acidente '.(self::KINDS[$row['kind'] ?? 'tipico'] ?? '').' em '.$at->copy()->setTimezone(self::tz())->format('d/m/Y H:i').'. Prazo legal: '.(! empty($row['death']) ? 'imediato (óbito).' : 'primeiro dia útil seguinte.'),
+            'due_at' => self::catDeadline($at->copy()->setTimezone(self::tz()), ! empty($row['death']), $row['tenant_id'] ?? null)->setTimezone('UTC')->format('Y-m-d H:i:s'),
+        ];
     }
 
     /** Depois de gravar o acidente: abre, atualiza ou conclui a tarefa "Emitir CAT". */
@@ -86,10 +100,11 @@ class SstLeaves
     {
         $issued = ($row['status'] ?? 'pending') === 'issued';
         if (! empty($row['task_id'])) {
+            // Data do acidente corrigida ou óbito marcado depois: o prazo da tarefa acompanha
             DB::table('tasks')->where('id', $row['task_id'])->where('tenant_id', $row['tenant_id'])
                 ->update($issued
                     ? ['status' => 'done', 'completed_at' => DB::raw('COALESCE(completed_at, CURRENT_TIMESTAMP)'), 'updated_at' => now()]
-                    : ['status' => 'pending', 'completed_at' => null, 'updated_at' => now()]);
+                    : self::catTask($row) + ['status' => 'pending', 'completed_at' => null, 'updated_at' => now()]);
 
             return;
         }
@@ -97,13 +112,10 @@ class SstLeaves
             return;
         }
         $name = DB::table('sst_employees')->where('id', $row['employee_id'])->value('name');
-        $at = Carbon::parse($row['occurred_at'], 'UTC');
         $id = (string) Str::uuid();
-        DB::table('tasks')->insert([
+        DB::table('tasks')->insert(self::catTask($row) + [
             'id' => $id, 'tenant_id' => $row['tenant_id'],
             'title' => mb_substr("Emitir CAT: {$name}", 0, 255),
-            'description' => 'Acidente '.(self::KINDS[$row['kind'] ?? 'tipico'] ?? '').' em '.$at->copy()->setTimezone(self::tz())->format('d/m/Y H:i').'. Prazo legal: '.(! empty($row['death']) ? 'imediato (óbito).' : 'primeiro dia útil seguinte.'),
-            'due_at' => self::catDeadline($at->copy()->setTimezone(self::tz()), ! empty($row['death']))->setTimezone('UTC')->format('Y-m-d H:i:s'),
             'status' => 'pending', 'priority' => 'high', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('sst_accidents')->where('id', $row['id'])->update(['task_id' => $id]);

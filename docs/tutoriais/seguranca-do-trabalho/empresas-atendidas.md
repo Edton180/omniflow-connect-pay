@@ -23,6 +23,8 @@ Mostra quantas empresas, funcionários ativos, afastados e profissionais você t
 
 ![Painel e pendências](midia/seguranca-do-trabalho/empresas-atendidas-2.jpg)
 
+O quadro **Programas e laudos a vencer ou em revisão** lista os documentos emitidos que já venceram ou vencem em até 60 dias e os que esperam o revisor. Um documento já renovado e emitido em nova versão sai da lista. Clique na linha para abrir a empresa.
+
 ## Cadastrar uma empresa
 
 1. Abra **Empresas atendidas**. Busque por nome, CNPJ, cidade ou grupo, use as abas **Ativas** e **Inativas** e, se houver grupos, o filtro **Todos os grupos**.

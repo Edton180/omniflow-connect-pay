@@ -7,7 +7,9 @@
 namespace App\Services\Sst;
 
 use App\Data\DataException;
+use App\Data\Viewer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Programas e documentos da empresa atendida (PGR, PGRTR, PAE, declaração de ausência de risco e
@@ -28,11 +30,14 @@ class SstPrograms
         if (array_key_exists('kind', $changes) && ! in_array($changes['kind'], self::KINDS, true)) {
             throw new DataException('Tipo de documento inválido.', 422, 'invalid_value');
         }
-        if (array_key_exists('status', $changes) && ! in_array($changes['status'], ['draft', 'issued', 'canceled'], true)) {
+        if (array_key_exists('status', $changes) && ! in_array($changes['status'], ['draft', 'review', 'issued', 'canceled'], true)) {
             throw new DataException('Situação do documento inválida.', 422, 'invalid_value');
         }
         // O que o servidor preenche não vem da tela
-        unset($changes['snapshot'], $changes['issued_at'], $changes['issued_by'], $changes['auth_code']);
+        unset($changes['snapshot'], $changes['issued_at'], $changes['issued_by'], $changes['auth_code'], $changes['review_task_id'], $changes['reviewed_at']);
+        if (! empty($changes['attachment_url']) && ! preg_match('#^(https://|/)\S{1,499}$#', (string) $changes['attachment_url'])) {
+            throw new DataException('Anexo inválido.', 422, 'invalid_value');
+        }
 
         if ($old === null) {
             $changes['status'] = 'draft';
@@ -65,6 +70,31 @@ class SstPrograms
         }
         unset($changes['version'], $changes['previous_id']);
 
+        // Em revisão: só o revisor decide (aprovar e emitir, ou devolver com observação)
+        if ($was === 'review') {
+            if (array_diff(array_keys($changes), ['status', 'review_note', 'updated_at']) || ! in_array($changes['status'] ?? null, ['draft', 'issued'], true)) {
+                throw new DataException('Documento em revisão. Devolva para rascunho para editar.', 409, 'locked');
+            }
+            // O revisor escolhido decide; se ele não tem acesso ao sistema, qualquer um da equipe pode
+            $reviewerUser = DB::table('sst_professionals')->where('id', $merged['reviewer_id'] ?? null)->value('user_id');
+            $viewer = Viewer::current();
+            if ($reviewerUser && $reviewerUser !== $viewer->id && ! $viewer->isAdminOf($merged['tenant_id'] ?? null)) {
+                throw new DataException('Só o revisor escolhido ou o administrador pode aprovar ou devolver este documento.', 403, 'not_reviewer');
+            }
+            $changes['reviewed_at'] = now()->toDateTimeString();
+        }
+        if (($changes['status'] ?? null) === 'review') {
+            if (empty($merged['reviewer_id'])) {
+                throw new DataException('Escolha o revisor.', 422, 'missing_reviewer');
+            }
+            if (empty($merged['responsible_id'])) {
+                throw new DataException('Escolha o profissional responsável antes de mandar para revisão.', 422, 'missing_responsible');
+            }
+        }
+        if (($changes['status'] ?? null) === 'issued' && ! empty($merged['external']) && empty($merged['attachment_url'])) {
+            throw new DataException('Anexe o PDF do laudo externo antes de emitir.', 422, 'missing_attachment');
+        }
+
         if (($changes['status'] ?? null) === 'issued') {
             if (empty($merged['responsible_id'])) {
                 throw new DataException('Escolha o profissional responsável antes de emitir.', 422, 'missing_responsible');
@@ -87,9 +117,42 @@ class SstPrograms
         return $changes;
     }
 
+    /** Mandado para revisão: tarefa para o revisor; revisão decidida: tarefa concluída. */
+    public static function afterUpdate(array $new, array $old): void
+    {
+        $was = $old['status'] ?? 'draft';
+        $now = $new['status'] ?? 'draft';
+        if ($was === $now) {
+            return;
+        }
+        if ($now === 'review') {
+            $reviewer = DB::table('sst_professionals')->where('id', $new['reviewer_id'])->first(['name', 'user_id']);
+            $company = DB::table('sst_companies')->where('id', $new['company_id'])->first(['name', 'trade_name']);
+            $id = (string) Str::uuid();
+            DB::table('tasks')->insert([
+                'id' => $id, 'tenant_id' => $new['tenant_id'],
+                'title' => mb_substr('Revisar '.($new['title'] ?: strtoupper((string) $new['kind'])).' v'.$new['version'].': '.($company->trade_name ?? $company->name ?? ''), 0, 255),
+                'description' => 'Revisor: '.($reviewer->name ?? '').'. Abra a empresa em Segurança do Trabalho › Empresas atendidas, aba Programas e laudos, para aprovar ou devolver.',
+                'due_at' => now()->addDays(2)->format('Y-m-d H:i:s'), 'status' => 'pending', 'priority' => 'medium',
+                // Revisor sem acesso ao sistema: a tarefa fica com quem mandou para revisão, para não sumir
+                'assigned_to' => $reviewer->user_id ?? Viewer::current()->id ?: null, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('sst_programs')->where('id', $new['id'])->update(['review_task_id' => $id]);
+
+            return;
+        }
+        if ($was === 'review' && ! empty($new['review_task_id'])) {
+            DB::table('tasks')->where('id', $new['review_task_id'])->where('status', '!=', 'done')
+                ->update(['status' => 'done', 'completed_at' => now(), 'updated_at' => now()]);
+        }
+    }
+
     /** Rascunho pode ser apagado; emitido fica como histórico (cancele). */
     public static function checkDelete(array $old): void
     {
+        if (($old['status'] ?? 'draft') === 'review') {
+            throw new DataException('Documento em revisão. Devolva para rascunho antes de excluir.', 409, 'locked');
+        }
         if (($old['status'] ?? 'draft') !== 'draft') {
             throw new DataException('Documento emitido não é excluído. Cancele se não vale mais.', 409, 'locked');
         }
@@ -136,6 +199,8 @@ class SstPrograms
             'risks' => $risks->map(fn ($r) => [
                 'matrix' => $matrixOf($r),
                 'hazard_type' => $r->hazard_type, 'hazard' => $r->hazard, 'esocial_code' => $r->esocial_code,
+                // Lotação do risco: o PPP usa para montar os períodos passados com o documento da época
+                'sector_id' => $r->sector_id, 'ghe_id' => $r->ghe_id, 'role_id' => $r->role_id,
                 'where' => implode(' · ', array_filter([$sectors[$r->sector_id] ?? null, isset($ghes[$r->ghe_id]) ? 'GHE '.$ghes[$r->ghe_id] : null, $roles[$r->role_id] ?? null])) ?: 'Empresa toda',
                 'source' => $r->source, 'damage' => $r->damage, 'exposure' => $r->exposure, 'assessment' => $r->assessment,
                 'technique' => $r->technique, 'measured_value' => $r->measured_value !== null ? (float) $r->measured_value : null,

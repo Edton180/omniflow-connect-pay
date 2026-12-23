@@ -58,7 +58,15 @@ export const leaveDays = (l: Pick<SstLeave, "starts_on" | "ends_on" | "days">, t
 /** Afastado hoje? */
 export const isActiveLeave = (l: SstLeave, today = todayIso()) => l.starts_on <= today && (!l.ends_on || l.ends_on >= today);
 /** Passou de 15 dias: a partir do 16º dia o salário é pago pelo INSS. */
-export const isInss = (l: SstLeave, today = todayIso()) => leaveDays(l, today) > 15;
+export const isInss = (l: SstLeave, today = todayIso()) =>
+  l.reason !== "maternidade" && leaveDays({ ...l, ends_on: l.ends_on && l.ends_on < today ? l.ends_on : null, days: l.ends_on && l.ends_on < today ? l.days : null }, today) > 15;
+/** Dias do afastamento dentro do ano (afastamento que atravessa a virada conta só a parte do ano). */
+export const leaveDaysInYear = (l: Pick<SstLeave, "starts_on" | "ends_on">, year: string, today = todayIso()) => {
+  const from = l.starts_on > `${year}-01-01` ? l.starts_on : `${year}-01-01`;
+  const lastDay = l.ends_on ?? today;
+  const to = lastDay < `${year}-12-31` ? lastDay : `${year}-12-31`;
+  return to < from ? 0 : Math.round((toDay(to) - toDay(from)) / dayMs) + 1;
+};
 
 /**
  * FAP estimado pelos percentis de gravidade, frequência e custo (0 a 100) que a Previdência divulga:
@@ -121,6 +129,10 @@ export async function printPpp(w: Window, employeeId: string, brand: Brand) {
     db.from("sst_roles").select("id, name, cbo").eq("company_id", emp.company_id),
     db.from("sst_ghes").select("id, code, name").eq("company_id", emp.company_id),
   ]);
+  // Documentos emitidos guardam os riscos da época: cada período usa o LTCAT (ou o PGR) vigente nele
+  const docs = (((await db.from("sst_programs").select("kind, valid_from, valid_until, issued_at, snapshot").eq("company_id", emp.company_id).eq("status", "issued").in("kind", ["ltcat", "pgr"])).data as any[]) || [])
+    .map((d) => ({ ...d, snapshot: typeof d.snapshot === "string" ? JSON.parse(d.snapshot) : d.snapshot }))
+    .filter((d) => Array.isArray(d.snapshot?.risks) && d.snapshot.risks.every((r: any) => "sector_id" in r));
   const company = c.data as any;
   const examIds = [...new Set(((exams.data as any[]) || []).map((x) => x.exam_id))];
   const examNames = examIds.length ? ((await db.from("sst_exams").select("id, name").in("id", examIds)).data as any[]) || [] : [];
@@ -129,7 +141,21 @@ export async function printPpp(w: Window, employeeId: string, brand: Brand) {
   const byId = (list: any, id: string | null) => ((list?.data as any[]) || []).find((x) => x.id === id);
   // Sem histórico (cadastros antigos): um período só, com a lotação atual
   const periods: any[] = ((hist.data as any[]) || []).length ? (hist.data as any[]) : [{ started_at: emp.admission_date, ended_at: null, sector_id: emp.sector_id, role_id: emp.role_id, ghe_id: emp.ghe_id }];
-  const risksOf = (p: any) => ((risks.data as any[]) || []).filter((r) => (!r.sector_id || r.sector_id === p.sector_id) && (!r.ghe_id || r.ghe_id === p.ghe_id) && (!r.role_id || r.role_id === p.role_id));
+  const today = todayIso();
+  const docFor = (p: any) => {
+    const end = p.ended_at || today; const start = p.started_at || "0000-00-00";
+    const day = (v: string | null) => (v ? String(v).slice(0, 10) : null);
+    const covering = docs.filter((d) => (day(d.valid_from) || day(d.issued_at) || "") <= end && (!d.valid_until || day(d.valid_until)! >= start));
+    // LTCAT antes do PGR; entre iguais, o mais recente
+    return covering.sort((a, b) => (a.kind === b.kind ? String(b.valid_from || b.issued_at).localeCompare(String(a.valid_from || a.issued_at)) : a.kind === "ltcat" ? -1 : 1))[0];
+  };
+  const fits = (p: any) => (r: any) => (!r.sector_id || r.sector_id === p.sector_id) && (!r.ghe_id || r.ghe_id === p.ghe_id) && (!r.role_id || r.role_id === p.role_id);
+  // Sem documento da época: riscos atuais já reconhecidos até o fim do período
+  const risksOf = (p: any) => {
+    const d = docFor(p);
+    if (d) return (d.snapshot.risks as any[]).filter(fits(p));
+    return ((risks.data as any[]) || []).filter((r) => fits(p)(r) && (!r.assessed_at || String(r.assessed_at).slice(0, 10) <= (p.ended_at || today)));
+  };
   const period = (p: any) => `${esc(fmtDate(p.started_at)) || "-"} a ${p.ended_at ? esc(fmtDate(p.ended_at)) : "atual"}`;
   const council = (p: any) => (p?.council_number ? `${esc(p.council || "")} ${esc(p.council_number)}${p.council_state ? "/" + esc(p.council_state) : ""}` : "");
   const measure = (r: any) => (r.measured_value != null ? `${String(r.measured_value).replace(".", ",")}${r.unit ? " " + r.unit : ""}` : r.assessment === "qualitativa" ? "Qualitativa" : "");
