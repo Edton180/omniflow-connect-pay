@@ -9,6 +9,7 @@ namespace App\Data;
 use App\Jobs\RegisterChannelWebhook;
 use App\Jobs\TranscribeAudio;
 use App\Services\AI\Transcriber;
+use App\Services\Broadcast\TemplateAccess;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
@@ -27,10 +28,10 @@ use App\Services\Sst\SstInspections;
 use App\Services\Sst\SstLeaves;
 use App\Services\Sst\SstPpe;
 use App\Services\Sst\SstPcmso;
-use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstRules;
 use App\Services\Sst\SstTrainings;
+use App\Services\Sst\SstSchedule;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -126,6 +127,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
         }
+        if ($table === 'quick_replies') {
+            $row = TemplateAccess::check($row, null, $viewer);
+        }
 
         switch ($table) {
             case 'invoices':
@@ -202,6 +206,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
         }
+        if ($table === 'quick_replies') {
+            $changes = TemplateAccess::check($changes, $old, $viewer);
+        }
 
         switch ($table) {
             case 'contacts':
@@ -223,7 +230,7 @@ class Hooks
             case 'profiles':
                 // O próprio atendente edita o perfil, mas o perfil de acesso só quem administra a empresa troca
                 if (! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
-                    unset($changes['access_profile_id'], $changes['campaign_access']);
+                    unset($changes['access_profile_id'], $changes['campaign_access'], $changes['template_access']);
                 }
                 break;
             case 'invoices':
@@ -274,6 +281,9 @@ class Hooks
 
     public static function beforeDelete(string $table, array $old, Viewer $viewer): void
     {
+        if ($table === 'quick_replies') {
+            TemplateAccess::checkDelete($old, $viewer);
+        }
         if (str_starts_with($table, 'sst_')) {
             SstRules::checkDelete($table, $old);
             if ($table === 'sst_programs') {

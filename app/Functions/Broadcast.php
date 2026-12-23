@@ -9,6 +9,7 @@ namespace App\Functions;
 use App\Data\Viewer;
 use App\Services\Broadcast\BroadcastService;
 use App\Services\Broadcast\CampaignAccess;
+use App\Services\Broadcast\TemplateAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  *                               send_until, ends_at, save_as (draft ou send)
  *   status | report | export    andamento, funil com a lista de envios, planilha de envios
  *   pause | resume | cancel | launch | approve | reject | archive | unarchive
- *   permissions                 (gestão completa) lista os usuários; com users[{id, level}] e approval, grava
+ *   permissions                 (gestão completa) lista os usuários; com users[{id, level, templates}] e approval, grava
  * O envio é feito pelo servidor (broadcasts:run ou motor em Go).
  */
 class Broadcast extends ServerFunction
@@ -39,7 +40,7 @@ class Broadcast extends ServerFunction
                     $this->fail('Empresa não encontrada.', 404);
                 }
 
-                return ['success' => true, 'level' => CampaignAccess::level($viewer, $tenant), 'approval' => CampaignAccess::approvalRequired($tenant), 'user_id' => $viewer->id];
+                return ['success' => true, 'level' => CampaignAccess::level($viewer, $tenant), 'approval' => CampaignAccess::approvalRequired($tenant), 'templates' => TemplateAccess::level($viewer, $tenant), 'user_id' => $viewer->id];
             }
             if ($action === 'permissions') {
                 return $this->permissions($request, $viewer);
@@ -77,19 +78,28 @@ class Broadcast extends ServerFunction
             DB::table('tenants')->where('id', $tenant)->update(['broadcast_approval' => (bool) $request->input('approval')]);
         }
         foreach ((array) $request->input('users', []) as $u) {
-            $level = (string) ($u['level'] ?? '');
             $id = (string) ($u['id'] ?? '');
-            if (! in_array($level, CampaignAccess::LEVELS, true) || in_array($id, $admins, true)) {
+            if (in_array($id, $admins, true)) {
                 continue; // administrador sempre tem gestão completa
             }
-            DB::table('profiles')->where('id', $id)->where('tenant_id', $tenant)->update(['campaign_access' => $level]);
+            $set = [];
+            if (in_array($level = (string) ($u['level'] ?? ''), CampaignAccess::LEVELS, true)) {
+                $set['campaign_access'] = $level;
+            }
+            if (in_array($templates = (string) ($u['templates'] ?? ''), TemplateAccess::LEVELS, true)) {
+                $set['template_access'] = $templates;
+            }
+            if ($set) {
+                DB::table('profiles')->where('id', $id)->where('tenant_id', $tenant)->update($set);
+            }
         }
-        $users = DB::table('profiles')->where('tenant_id', $tenant)->orderBy('full_name')->get(['id', 'full_name', 'campaign_access'])
+        $users = DB::table('profiles')->where('tenant_id', $tenant)->orderBy('full_name')->get(['id', 'full_name', 'campaign_access', 'template_access'])
             ->map(fn ($p) => [
                 'id' => (string) $p->id,
                 'name' => (string) ($p->full_name ?: 'Sem nome'),
                 'admin' => in_array((string) $p->id, $admins, true),
                 'level' => in_array((string) $p->id, $admins, true) ? 'full' : (in_array($p->campaign_access, CampaignAccess::LEVELS, true) ? $p->campaign_access : 'none'),
+                'templates' => in_array((string) $p->id, $admins, true) ? 'full' : (in_array($p->template_access, TemplateAccess::LEVELS, true) ? $p->template_access : 'full'),
             ])->all();
 
         return ['success' => true, 'approval' => CampaignAccess::approvalRequired($tenant), 'users' => $users];
