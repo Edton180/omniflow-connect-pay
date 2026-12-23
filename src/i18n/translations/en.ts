@@ -352,6 +352,7 @@ export const en = {
     sstExamSchedules: 'Exam schedule',
     sstLeaves: 'Leaves and accidents',
     sstPpe: 'PPE and collective protection',
+    sstTrainings: 'Training',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Finance',

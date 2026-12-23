@@ -28,6 +28,7 @@ use App\Services\Sst\SstPcmso;
 use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstRules;
+use App\Services\Sst\SstTrainings;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -60,7 +61,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs', 'sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -109,6 +110,9 @@ class Hooks
             }
             if (in_array($table, ['sst_ppe', 'sst_ppe_deliveries', 'sst_epcs'], true)) {
                 $row = SstPpe::beforeSave($table, $row, null);
+            }
+            if (in_array($table, ['sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants'], true)) {
+                $row = SstTrainings::beforeSave($table, $row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -176,6 +180,9 @@ class Hooks
             }
             if (in_array($table, ['sst_ppe', 'sst_ppe_deliveries', 'sst_epcs'], true)) {
                 $changes = SstPpe::beforeSave($table, $changes, $old);
+            }
+            if (in_array($table, ['sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants'], true)) {
+                $changes = SstTrainings::beforeSave($table, $changes, $old);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -260,6 +267,7 @@ class Hooks
             }
             SstPcmso::checkDelete($table, $old);
             SstPpe::checkDelete($table, $old);
+            SstTrainings::checkDelete($table, $old);
         }
     }
 
@@ -313,6 +321,12 @@ class Hooks
                     break;
                 case 'sst_epcs':
                     SstPpe::syncEpc($row, null);
+                    break;
+                case 'sst_trainings':
+                    SstTrainings::afterTrainingSave($row, null);
+                    break;
+                case 'sst_training_participants':
+                    SstTrainings::afterParticipantSave($row);
                     break;
             }
         });
@@ -376,6 +390,12 @@ class Hooks
                     break;
                 case 'sst_epcs':
                     SstPpe::syncEpc($new, $old);
+                    break;
+                case 'sst_trainings':
+                    SstTrainings::afterTrainingSave($new, $old);
+                    break;
+                case 'sst_training_participants':
+                    SstTrainings::afterParticipantSave($new);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
@@ -470,6 +490,12 @@ class Hooks
             }
             if ($table === 'tasks') {
                 SstPpe::taskRemoved($old);
+            }
+            if ($table === 'sst_trainings') {
+                SstTrainings::trainingRemoved($old);
+            }
+            if ($table === 'sst_training_participants') {
+                SstTrainings::participantRemoved($old);
             }
             if ($table === 'sst_exam_schedules') {
                 SstSchedule::removed($old);
