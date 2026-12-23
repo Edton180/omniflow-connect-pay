@@ -172,6 +172,8 @@ class KnowledgeFiles
         return ['kind' => 'table', 'columns' => $cols, 'rows' => $data];
     }
 
+    private const MAX_UNZIPPED = 40 * 1024 * 1024;
+
     /** Lê arquivos de dentro do .docx/.xlsx (zip); o que não existir vem false. */
     private static function unzip(string $bytes, array $names): array
     {
@@ -184,7 +186,15 @@ class KnowledgeFiles
             }
             $out = [];
             foreach ($names as $n) {
-                $out[$n] = $zip->getFromName($n);
+                // O tamanho descompactado é conferido e a leitura tem teto: um zip pequeno não estoura a memória
+                $stat = $zip->statName($n);
+                if ($stat !== false && $stat['size'] > self::MAX_UNZIPPED) {
+                    throw new InvalidArgumentException('Arquivo grande demais depois de descompactado.');
+                }
+                $out[$n] = $stat === false ? false : $zip->getFromName($n, self::MAX_UNZIPPED + 1);
+                if ($out[$n] !== false && strlen($out[$n]) > self::MAX_UNZIPPED) {
+                    throw new InvalidArgumentException('Arquivo grande demais depois de descompactado.');
+                }
             }
             $zip->close();
 

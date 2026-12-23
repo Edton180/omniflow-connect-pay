@@ -12,6 +12,7 @@ use App\Functions\AiAgentsFunction;
 use App\Functions\FunctionException;
 use App\Functions\KnowledgeImport;
 use App\Services\AI\AiAssistant;
+use App\Services\AI\KnowledgeFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Request as HttpRequest;
@@ -131,5 +132,14 @@ class KnowledgeFilesTest extends TestCase
         $user->tenantIds = [$this->tenant];
         $this->expectException(FunctionException::class);
         $this->fn(KnowledgeImport::class, 'knowledge-import', ['file_name' => 'a.txt', 'content_base64' => base64_encode('texto qualquer de teste aqui')], $user);
+    }
+
+    public function test_zip_que_estoura_ao_descompactar_e_recusado(): void
+    {
+        $bomb = $this->zip(['word/document.xml' => str_repeat('a', 41 * 1024 * 1024)]);
+        $this->assertLessThan(8 * 1024 * 1024, strlen($bomb));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('descompactado');
+        KnowledgeFiles::parse('Bomba.docx', $bomb);
     }
 }
