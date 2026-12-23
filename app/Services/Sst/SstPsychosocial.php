@@ -367,7 +367,7 @@ class SstPsychosocial
                 $risks++;
                 $due = now()->addDays($red ? 30 : 90)->toDateString();
                 $title = mb_substr(($red ? 'Agir em ' : 'Acompanhar ').mb_strtolower($dim).' ('.$g['name'].')', 0, 200);
-                $desc = "Avaliação psicossocial \"{$s->title}\": nota {$v} de 100. Ouvir a equipe do setor, definir medidas (organização do trabalho, metas, comunicação, apoio da liderança) e reavaliar.";
+                $desc = "Avaliação psicossocial \"{$s->title}\": nota {$v} de 100. Ouvir a equipe do setor, definir medidas (organização do trabalho, metas, comunicação, apoio da liderança). Aferição: nova avaliação do setor após as medidas, com nota abaixo de ".self::YELLOW.'.';
                 $task = Schema::newId();
                 DB::table('tasks')->insert([
                     'id' => $task, 'tenant_id' => $s->tenant_id, 'title' => mb_substr(($company->trade_name ?: $company->name).': '.$title, 0, 255),
@@ -376,7 +376,11 @@ class SstPsychosocial
                 ]);
                 DB::table('sst_actions')->insert([
                     'id' => Schema::newId(), 'tenant_id' => $s->tenant_id, 'company_id' => $s->company_id, 'risk_id' => $riskId, 'psy_survey_id' => $s->id,
-                    'title' => $title, 'description' => $desc, 'due_date' => $due, 'status' => 'pending', 'task_id' => $task, 'created_at' => now(), 'updated_at' => now(),
+                    'title' => $title, 'description' => $desc, 'due_date' => $due, 'status' => 'pending', 'task_id' => $task,
+                    // NR-1: medida com responsável, prazo e forma de aferir o resultado
+                    'control' => 'administrativa',
+                    'responsible' => $owner ? DB::table('profiles')->where('id', $owner)->value('full_name') : null,
+                    'created_at' => now(), 'updated_at' => now(),
                 ]);
                 $actions++;
             }
