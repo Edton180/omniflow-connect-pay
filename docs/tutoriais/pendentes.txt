@@ -1,7 +1,6 @@
 # Telas que ainda não têm tutorial. A lista diminui a cada etapa e deve terminar vazia.
 # A verificação falha se uma tela nova surgir sem tutorial e sem estar aqui.
 /admin/payment-proofs
-/evaluation-ranking
 /payments
 /webhooks
 /webhook-config
@@ -21,10 +20,8 @@
 /admin/saude
 /admin/whatsapp-bob
 /admin/dominios
-/broadcast
 /flows
 /flows/:id
-/scheduled-messages
 /api-tokens
 /whatsapp-templates
 /whatsapp-costs
@@ -32,15 +29,12 @@
 /n8n-integration
 /audit-logs
 /admin/themes
-/advanced-analytics
 /ai-agents
 /ai-setup
 /partner/clients
 /chatbot-settings
 /webchat-setup
-/tasks
 /help-center
-/calendar
 /admin/all-service-orders
 /admin/all-products
 /support

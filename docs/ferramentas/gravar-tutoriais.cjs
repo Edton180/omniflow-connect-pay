@@ -228,7 +228,7 @@ function reiniciarDemo() {
     const roteiros = fs.readdirSync(dir).filter((f) => f.endsWith('.cjs')).sort()
         .flatMap((f) => require(path.join(dir, f)))
         .filter((r) => r.video.startsWith(filtro));
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ args: ['--lang=pt-BR'] });
     const estados = {};
     for (const quem of new Set(roteiros.map((r) => r.login))) estados[quem] = await sessao(browser, quem);
     const falhas = [];

@@ -6,10 +6,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Adicionado
 - **Tutoriais da empresa** na Central de Suporte, com texto, imagens reais e vídeo legendado: dados e sua marca, regras de atendimento, usuários e perfis de acesso, avaliações, nota fiscal (SEFAZ direto e certificado A1), pagamentos do PDV, marca branca, privacidade (LGPD) e faturas com pagamento por comprovante.
+- **Tutoriais de ferramentas e relatórios**, com texto e vídeo: disparo em massa, sequências, mensagens agendadas, tarefas, agenda, avaliações e ranking, relatórios de atendimento e exportar com ações em massa.
 - Banco de demonstração com faturas do plano e a forma de pagamento manual (Pix com comprovante) para os vídeos.
 
 ### Corrigido
 - Histórico de transações: a aba "checkout sessions" agora se chama "Sessões de pagamento".
+- Disparo em massa: "Selecionar todos" marca só os contatos que aparecem na lista (busca, canal e etiqueta) e clicar no texto também marca.
 
 ## [12.113.0] - 2026-12-22
 
