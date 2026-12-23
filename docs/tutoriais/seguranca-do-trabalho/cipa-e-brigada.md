@@ -44,7 +44,7 @@ No mandato, clique em **Inscrever candidato** e escolha o funcionário. Repita p
 
 Cada funcionário ativo da empresa recebe no WhatsApp um **link pessoal**. Pelo celular, ele escolhe o candidato, ou vota em branco, e confirma. Cada link vale para um voto só.
 
-O voto é **secreto**: a tela mostra quem já votou, mas nunca em quem. Para quem não tem WhatsApp, clique em **Sem WhatsApp: copiar link** e entregue o link só a essa pessoa.
+O voto é **secreto**: a tela mostra quem já votou, mas nunca em quem. Para quem não tem WhatsApp, clique em **Sem WhatsApp: copiar link** e entregue o link só a essa pessoa. Se alguém perdeu o link, **Novo link** gera outro e o anterior deixa de valer (só administradores e gerentes).
 
 ![Acompanhamento da votação](midia/seguranca-do-trabalho/cipa-e-brigada-5.jpg)
 

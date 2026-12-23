@@ -97,6 +97,7 @@ class FunctionsController extends Controller
         'group-members-import' => Functions\GroupMembersImport::class,
         'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
         'contacts-merge' => Functions\ContactsMerge::class,
+        'sst-cipa' => Functions\SstCipaFunction::class,
     ];
 
     public function __invoke(Request $request, string $name): Response
