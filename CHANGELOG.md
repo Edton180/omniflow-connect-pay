@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.132.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do Financeiro e da parte fiscal (texto e vídeo) na Central de Suporte:** resumo do negócio, DRE e fluxo de caixa; conciliação bancária com extrato OFX; assistente do dono no WhatsApp e resumo do dia; notas avulsas e naturezas de operação; espaço do contador. Os tutoriais de configuração da nota fiscal e de devolução de compra ganharam as filiais com CNPJ próprio e o botão NF-e de devolução.
+- Banco de demonstração com vendas dos últimos 30 dias, custo dos produtos vendidos e categorias nos lançamentos, para o resumo, o DRE e o fluxo de caixa mostrarem números reais.
+
+### Corrigido
+- **Espaço do contador:** o nome do mês aparecia com "De" maiúsculo (ex.: "Novembro De 2026"). Agora aparece "Novembro de 2026".
+
 ## [12.131.0] - 2026-12-26
 
 ### Adicionado

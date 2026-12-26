@@ -169,18 +169,25 @@ class DemoSeeder extends Seeder
         }
 
         // Financeiro: gaveta e banco com movimento, contas a pagar (vencida, a vencer, paga) e uma conta fixa
+        // Categorias padrão do Financeiro, já usadas nos lançamentos (o DRE mostra receitas e despesas por categoria)
+        $cat = [];
+        foreach (\App\Services\Finance\FinanceService::DEFAULT_CATEGORIES as $kind => $names) {
+            foreach ($names as $name) {
+                $cat[$name] = $this->row('finance_categories', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'is_active' => true]);
+            }
+        }
         $gaveta = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Gaveta do caixa', 'kind' => 'cash', 'opening_balance' => 300, 'is_default' => false]);
         $banco = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Banco do Brasil', 'kind' => 'bank', 'opening_balance' => 8500, 'is_default' => true]);
-        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual']] as [$acc, $d, $dir, $val, $desc, $src]) {
-            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src]);
+        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual', 'Vendas'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual', 'Vendas'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual', 'Outras despesas']] as [$acc, $d, $dir, $val, $desc, $src, $c]) {
+            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src, 'category_id' => $cat[$c]]);
         }
-        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
+        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'category_id' => $cat['Internet e telefone'], 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
             'status' => 'paid', 'paid_at' => now()->subDays(8), 'paid_amount' => 149.90, 'payment_method' => 'pix', 'account_id' => $banco]);
-        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet]);
-        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null]] as [$desc, $sup, $val, $d, $doc]) {
-            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc]);
+        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet, 'category_id' => $cat['Internet e telefone']]);
+        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000', 'Água e energia'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521', 'Fornecedores'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null, 'Fornecedores']] as [$desc, $sup, $val, $d, $doc, $c]) {
+            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc, 'category_id' => $cat[$c]]);
         }
-        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
+        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'category_id' => $cat['Aluguel'], 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
 
         $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {
@@ -680,6 +687,25 @@ TXT]);
         $this->demoSale($tenant, $store, $register, $admin, $contacts[2], 1003, [[$products['Conjunto de linho'], 'Conjunto de linho', 1, 249.9]],
             [['method' => 'pix_manual', 'amount' => 249.9]], 249.9, null, $this->now->copy()->subHours(1));
 
+        // Vendas dos últimos 29 dias (caixas já fechados): gráfico do Resumo, DRE e relatórios com movimento.
+        // Números abaixo de 1001 para a próxima venda do caixa continuar sendo a 1004.
+        $mix = [['Camisa social slim', 129.9], ['Vestido midi azul', 189.9], ['Conjunto de linho', 249.9], ['Saia plissada', 119.9], ['Blusa de tricô', 99.9], ['Calça pantalona', 159.9]];
+        $methods = ['cash', 'pix_manual', 'credit_card', 'debit_card', 'pix_manual'];
+        $number = 900;
+        for ($day = 29; $day >= 1; $day--) {
+            for ($k = 0; $k < 1 + ($day * 7) % 3; $k++) {
+                $number++;
+                [$name, $price] = $mix[($day + $k * 2) % count($mix)];
+                if (! isset($products[$name])) {
+                    continue;
+                }
+                $qty = 1 + ($day + $k) % 3;
+                $total = round($qty * $price, 2);
+                $this->demoSale($tenant, $store, null, $admin, $contacts[($day + $k) % count($contacts)], $number, [[$products[$name], $name, $qty, $price]],
+                    [['method' => $methods[($day + $k) % count($methods)], 'amount' => $total]], $total, null, $this->now->copy()->subDays($day)->setTime(10 + $k * 3, 15));
+            }
+        }
+
         // Débito do dia, já conciliado com taxa e data de repasse (tela de conciliação)
         $this->row('tef_transactions', ['tenant_id' => $tenant, 'terminal_id' => $terminal, 'kind' => 'sale', 'status' => 'approved',
             'method' => 'debit', 'amount' => 119.9, 'installments' => 1, 'nsu' => '000123400', 'authorization_code' => 'Z9Y8X7',
@@ -720,7 +746,7 @@ TXT]);
      * @param  list<array{0:string,1:string,2:float,3:float}>  $items
      * @param  list<array<string, mixed>>  $payments
      */
-    private function demoSale(string $tenant, string $store, string $register, string $user, string $contact, int $number, array $items, array $payments, float $total, ?array $fiscal, $at): void
+    private function demoSale(string $tenant, string $store, ?string $register, string $user, string $contact, int $number, array $items, array $payments, float $total, ?array $fiscal, $at): void
     {
         $order = $this->row('service_orders', ['tenant_id' => $tenant, 'store_id' => $store, 'cash_register_id' => $register,
             'contact_id' => $contact, 'created_by' => $user, 'assigned_to' => $user, 'title' => 'Venda '.$number,
@@ -733,6 +759,11 @@ TXT]);
         foreach ($items as [$productId, $name, $qty, $price]) {
             $this->row('service_order_items', ['service_order_id' => $order, 'product_id' => $productId, 'description' => $name,
                 'quantity' => $qty, 'unit_price' => $price, 'total' => round($qty * $price, 2), 'discount' => 0, 'created_at' => $at]);
+            // Saída do estoque com o custo, como o caixa grava: o DRE tira daqui o custo dos produtos vendidos
+            $product = DB::table('products')->where('id', $productId)->first(['cost_price', 'stock_quantity']);
+            $this->row('stock_movements', ['tenant_id' => $tenant, 'product_id' => $productId, 'store_id' => $store, 'service_order_id' => $order,
+                'type' => 'sale', 'quantity' => -$qty, 'balance_after' => $product->stock_quantity ?? 0, 'reason' => 'Venda Nº '.$number,
+                'created_by' => $user, 'created_at' => $at, 'unit_cost' => $product->cost_price ?? null]);
         }
     }
 

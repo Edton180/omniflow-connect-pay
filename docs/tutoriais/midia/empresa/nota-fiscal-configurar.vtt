@@ -1,37 +1,49 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:04.765
+00:00:00.000 --> 00:00:04.726
 A nota fiscal é configurada na aba Fiscal.
 
 2
-00:00:04.765 --> 00:00:12.700
+00:00:04.726 --> 00:00:12.605
 Ligue Ativar emissão fiscal e confira os dados da empresa: CNPJ, inscrição estadual, razão social e endereço.
 
 3
-00:00:12.700 --> 00:00:20.365
+00:00:12.605 --> 00:00:20.210
 NFC-e: o Token CSC e o ID CSC vêm da SEFAZ do seu estado. Comece em Homologação para testar sem valor fiscal.
 
 4
-00:00:20.366 --> 00:00:30.442
+00:00:20.210 --> 00:00:30.161
 Escolha o provedor da nota. SEFAZ direto emite sem provedor, com o certificado A1 da própria empresa.
 
 5
-00:00:30.442 --> 00:00:37.825
+00:00:30.161 --> 00:00:37.489
 Com SEFAZ direto aparecem a série e o próximo número da NF-e e a alíquota de ICMS (só regime normal).
 
 6
-00:00:37.825 --> 00:00:46.487
+00:00:37.489 --> 00:00:46.020
 NFS-e pelo emissor nacional: inscrição municipal, código de tributação nacional, série e número da DPS e alíquota do ISS.
 
 7
-00:00:46.487 --> 00:00:53.910
+00:00:46.020 --> 00:00:53.341
 Reforma tributária: regime, código IBGE do município e a classificação tributária padrão para CBS e IBS.
 
 8
-00:00:53.910 --> 00:01:01.030
+00:00:53.341 --> 00:01:00.315
 Clique em Salvar. A nota passa a sair no fechamento da venda do PDV.
 
 9
-00:01:01.030 --> 00:01:10.667
+00:01:00.315 --> 00:01:09.825
 Com SEFAZ direto salvo, aparece o quadro Certificado digital A1: envie o arquivo .pfx e a senha. Testar conexão confere tudo com a SEFAZ.
+
+10
+00:01:09.825 --> 00:01:18.359
+Filiais com CNPJ próprio: com mais de uma loja, cada uma pode emitir com o CNPJ, a inscrição estadual e a numeração dela.
+
+11
+00:01:18.359 --> 00:01:26.933
+Clique em CNPJ próprio na loja. Provedor, ambiente, regime e certificado vêm da matriz.
+
+12
+00:01:26.933 --> 00:01:38.902
+Preencha CNPJ, inscrição estadual, endereço, séries e próximos números e o CSC da NFC-e. Ligue Emitir com o CNPJ desta filial e salve.

@@ -39,4 +39,19 @@ Clique em **Salvar**. Com SEFAZ direto salvo, aparece o quadro **Certificado dig
 
 ![Certificado digital A1](midia/empresa/nota-fiscal-configurar-4.jpg)
 
+## Filiais com CNPJ próprio
+
+Quando a empresa tem mais de uma loja (cadastradas em **Produtos › Lojas**), aparece o quadro **Filiais com CNPJ próprio**. A loja com CNPJ próprio emite com os dados e a numeração dela; as outras usam os dados da matriz.
+
+![Filiais com CNPJ próprio](midia/empresa/nota-fiscal-configurar-5.jpg)
+
+1. Clique em **CNPJ próprio** na loja.
+2. Preencha CNPJ, razão social, nome fantasia, inscrição estadual e municipal, código IBGE da cidade e o endereço da filial.
+3. Informe as séries e os próximos números de NFC-e, NF-e e NFS-e da filial e o CSC da NFC-e.
+4. Ligue **Emitir com o CNPJ desta filial** e clique em **Salvar**.
+
+![CNPJ próprio](midia/empresa/nota-fiscal-configurar-6.jpg)
+
+Provedor, ambiente, regime e certificado digital vêm da matriz. No SEFAZ direto, o certificado da matriz vale para a filial de mesma raiz de CNPJ. Com Focus NFe ou Webmania, a filial pode ter token próprio (vazio usa o da matriz).
+
 > **Dica:** em **Reforma tributária (CBS e IBS)** informe o regime, o código IBGE do município e a classificação tributária padrão. Confirme os códigos com o seu contador.

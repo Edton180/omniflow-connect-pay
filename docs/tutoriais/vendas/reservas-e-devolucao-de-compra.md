@@ -27,8 +27,17 @@ No PDV, as reservas do cliente entram na venda com um clique. Depois da data, a 
 A aba **Devolução de compra** devolve mercadoria ao fornecedor.
 
 1. Clique em **Nova devolução**.
-2. Escolha a nota de compra (os itens dela aparecem) ou adicione os produtos à mão.
+2. Escolha a nota de compra (os itens dela aparecem e o sistema não deixa devolver mais do que entrou). Sem nota, informe o fornecedor e adicione os produtos.
 3. Escreva o motivo.
-4. Clique em **Registrar devolução**. O estoque é baixado e o sistema gera o espelho para a NF-e de devolução.
 
 ![Devolução de compra](midia/vendas/reservas-e-devolucao-de-compra-3.jpg)
+
+4. Clique em **Registrar devolução**. O estoque é baixado e abre o espelho da devolução para imprimir (libere as janelas pop-up do navegador). O botão **Espelho** na lista abre de novo.
+
+## NF-e de devolução
+
+Na lista de devoluções, clique em **NF-e de devolução**. O sistema monta o rascunho da nota em **Relatórios fiscais › Notas avulsas**, com a natureza Devolução de compra, o fornecedor, os itens e a chave da nota de compra.
+
+![NF-e de devolução](midia/vendas/reservas-e-devolucao-de-compra-4.jpg)
+
+Complete o endereço do fornecedor, confira e clique em **Salvar rascunho**. Depois clique em **Emitir**. Como a devolução já baixou o estoque, a nota não baixa de novo.

@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.084
+Na aba Contador, Pacote do mês baixa um ZIP com os XMLs das notas autorizadas e canceladas, a lista das notas, as inutilizações e o resumo do mês.
+
+2
+00:00:10.084 --> 00:00:13.581
+Escolha o mês e clique em Baixar pacote.
+
+3
+00:00:13.581 --> 00:00:26.593
+Ou crie um link para o contador baixar sozinho: informe o nome do escritório, o e-mail e por quantos dias o link vale.
+
+4
+00:00:26.593 --> 00:00:33.817
+Clique em Criar link. Copie na hora: o link completo só aparece esta vez.
+
+5
+00:00:33.817 --> 00:00:41.739
+A lista mostra até quando o link vale, quantos downloads teve e o último acesso. Desativar corta o acesso na hora.
+
+6
+00:00:41.739 --> 00:00:52.304
+O contador abre o link, sem login, e baixa os pacotes dos últimos 12 meses. Ele não vê mais nada do sistema.

@@ -1,29 +1,37 @@
 WEBVTT
 
 1
-00:00:00.001 --> 00:00:07.897
+00:00:00.000 --> 00:00:07.867
 Ajustes: todo dia, às 8h, o sistema avisa no WhatsApp dos administradores as contas vencidas e as que vencem.
 
 2
-00:00:07.897 --> 00:00:15.169
+00:00:07.867 --> 00:00:15.051
 Escolha com quantos dias de antecedência avisar. O quadro mostra como a mensagem fica hoje.
 
 3
-00:00:15.169 --> 00:00:26.249
+00:00:15.051 --> 00:00:26.074
 Multa e juros no atraso: multa em % (uma vez) e juros ao mês, contados por dia de atraso.
 
 4
-00:00:26.249 --> 00:00:35.306
-Em A receber, a parcela vencida mostra o valor com multa e juros, sem mudar o valor gravado.
+00:00:26.074 --> 00:00:36.923
+Assistente do dono: do telefone do seu perfil, mande #resumo, #hoje, #mes, #saldo, #contas, #top ou #estoque ao WhatsApp da empresa e receba os números na hora.
 
 5
-00:00:35.306 --> 00:00:41.506
-Clique no nome do cliente para abrir a ficha financeira.
+00:00:36.923 --> 00:00:46.543
+Ligue Mandar o resumo do dia e escolha o horário: o resumo das vendas, do saldo e das contas chega todo dia.
 
 6
-00:00:41.506 --> 00:00:51.004
-A ficha junta o que o cliente deve, as vencidas com multa e juros, o limite do crediário, o crédito na loja e as últimas compras.
+00:00:46.543 --> 00:00:55.520
+Em A receber, a parcela vencida mostra o valor com multa e juros, sem mudar o valor gravado.
 
 7
-00:00:51.004 --> 00:00:58.382
+00:00:55.520 --> 00:01:01.642
+Clique no nome do cliente para abrir a ficha financeira.
+
+8
+00:01:01.642 --> 00:01:11.083
+A ficha junta o que o cliente deve, as vencidas com multa e juros, o limite do crediário, o crédito na loja e as últimas compras.
+
+9
+00:01:11.083 --> 00:01:18.342
 A ficha também abre no cadastro do contato (Ficha financeira) e no PDV (Ver ficha financeira).

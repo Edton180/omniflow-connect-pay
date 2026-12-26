@@ -157,10 +157,23 @@ module.exports = [
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Reservar")'), 1500) },
             { legenda: 'Devolução de compra devolve mercadoria ao fornecedor.',
                 acao: (h) => aba(h, 'Devolução de compra') },
-            { legenda: 'Escolha a nota de compra (os itens dela aparecem) ou adicione os produtos à mão, e escreva o motivo.', foto: true,
-                acao: async (h) => { await h.clicar('main button:has-text("Nova devolução")', 1000); await h.digitar(dialogo(h).locator('textarea[placeholder^="Ex.: 3 latas"]'), 'Peças com defeito de costura'); } },
-            { legenda: 'Registrar devolução baixa o estoque e gera o espelho para a NF-e de devolução. Feche sem registrar.',
-                acao: (h) => h.tecla('Escape') },
+            { legenda: 'Escolha a nota de compra (os itens dela aparecem) ou, sem nota, informe o fornecedor e adicione os produtos. Escreva o motivo.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main button:has-text("Nova devolução")', 1000);
+                    await h.digitar(dialogo(h).locator(':text("Fornecedor") >> xpath=following::input[1]'), 'Tecelagem Silva');
+                    await opcao(h, dialogo(h).locator('[role=combobox]:has-text("Adicionar produto")'), 'Camisa social slim');
+                    await h.digitar(dialogo(h).locator('textarea[placeholder^="Ex.: 3 latas"]'), 'Peças com defeito de costura');
+                } },
+            { legenda: 'Registrar devolução baixa o estoque e abre o espelho da devolução para imprimir.',
+                acao: async (h) => {
+                    h.page.context().once('page', (p) => setTimeout(() => p.close().catch(() => {}), 1500));
+                    await h.clicar(dialogo(h).locator('button:has-text("Registrar devolução")'), 2500);
+                    await h.page.bringToFront();
+                } },
+            { legenda: 'NF-e de devolução monta o rascunho da nota com o fornecedor, os itens e a chave da compra, em Relatórios fiscais › Notas avulsas.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("NF-e de devolução") >> nth=0', 2500); await h.mostrar(dialogo(h).locator(':text("Natureza da operação")')); } },
+            { legenda: 'Complete o endereço do fornecedor, confira e salve. Depois é só clicar em Emitir.',
+                acao: (h) => h.esperar(1500) },
         ],
     },
 ];
