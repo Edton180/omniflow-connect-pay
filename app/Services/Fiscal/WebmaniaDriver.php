@@ -307,12 +307,21 @@ final class WebmaniaDriver extends FiscalDriver
             'ID' => mb_substr((string) $sale->order->id, 0, 15),
             'ambiente' => $this->ambiente($sale->config),
             'modelo' => $model === 'nfe' ? 'nfe' : 'nfce',
-            'operacao' => 1, // saída
-            'natureza_operacao' => $model === 'nfe' ? 'VENDA DE MERCADORIA' : 'VENDA AO CONSUMIDOR',
-            'finalidade' => 1,
+            'operacao' => (int) $sale->tipo(), // 1 saída, 0 entrada
+            'natureza_operacao' => $sale->natureza($model),
+            'finalidade' => (int) $sale->finalidade(),
             'produtos' => $produtos,
             'pedido' => $pedido,
         ];
+        if ($refs = $sale->referencias()) {
+            $body['nfe_referenciada'] = $refs[0];
+        }
+        if ($info = $sale->informacoes()) {
+            $body['informacoes_complementares'] = $info;
+        }
+        if (! $sale->consumidorFinal()) {
+            $body['pedido']['consumidor_final'] = 0;
+        }
         $cliente = $this->cliente($sale, $model);
         if ($cliente) {
             $body['cliente'] = $cliente;

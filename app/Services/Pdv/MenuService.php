@@ -16,7 +16,7 @@ use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Cardápio digital por QR Code (referência: Sischef). O cliente lê o QR da mesa, vê os produtos
+ * Cardápio digital por QR Code. O cliente lê o QR da mesa, vê os produtos
  * marcados "Mostrar no cardápio" e manda o pedido; o pedido fica esperando o garçom, que confirma
  * (entra na mesa e vai para a cozinha) ou recusa. Sem login: o link leva um código secreto da empresa.
  */

@@ -63,7 +63,9 @@ class UpdateAgent
             throw new InvalidArgumentException('Atualização desconhecida.');
         }
         $status = $this->read('status.json');
-        if (in_array($status['state'] ?? '', ['pending', 'running'], true) && time() - strtotime((string) ($status['updated_at'] ?? 'now')) < 3600) {
+        // Pedido parado porque o agente está fora do ar não trava o botão: o pedido novo o substitui
+        $busy = ($status['state'] ?? '') === 'running' || (($status['state'] ?? '') === 'pending' && $this->online());
+        if ($busy && time() - strtotime((string) ($status['updated_at'] ?? 'now')) < 3600) {
             throw new InvalidArgumentException('Já existe uma atualização em andamento.');
         }
         $req = [
@@ -87,6 +89,14 @@ class UpdateAgent
         $this->ping();
         $req = $this->read('pedido.json');
         $status = $this->read('status.json');
+        // O agente só chama isto com a trava dele: "em andamento" aqui é de uma execução que morreu no meio
+        // (servidor reiniciado, falta de memória). Sem isto o painel ficava 1 hora recusando um novo pedido.
+        if (($status['state'] ?? '') === 'running') {
+            $this->report('error', 'A atualização anterior foi interrompida no meio (servidor reiniciado ou sem memória). '
+                .'Nenhum dado foi apagado. Clique em Atualizar de novo; se repetir, rode no servidor: sudo bash instalar.sh --diagnostico');
+
+            return null;
+        }
         if (! $req || ($status['request_id'] ?? null) !== $req['id'] || ($status['state'] ?? '') !== 'pending') {
             return null;
         }
@@ -106,11 +116,22 @@ class UpdateAgent
             'message' => mb_substr($message, 0, 2000), 'updated_at' => now()->toIso8601String()]);
     }
 
+    /** Comando para rodar no servidor, com a pasta do sistema lá (no Docker, base_path() é a do contêiner). */
+    public static function serverCommand(string $script): string
+    {
+        $root = (string) config('omniflow.host_root');
+        if ($root === '' && (config('app.install_mode') === 'docker' || is_file('/.dockerenv'))) {
+            return 'cd PASTA-DO-OMNIFLOW && sudo bash '.$script.'  (PASTA-DO-OMNIFLOW = onde você rodou o instalar.sh, ex.: /opt/omniflow)';
+        }
+
+        return 'sudo bash '.rtrim($root !== '' ? $root : base_path(), '/').'/'.$script;
+    }
+
     public function status(): array
     {
         return [
             'agent_online' => $this->online(),
-            'agent_install' => 'sudo bash '.base_path('scripts/atualizador.sh').' --instalar-cron',
+            'agent_install' => self::serverCommand('scripts/atualizador.sh --instalar-cron'),
             'job' => $this->read('status.json'),
         ];
     }

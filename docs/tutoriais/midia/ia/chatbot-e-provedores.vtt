@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.870
+Chatbot reúne a IA da empresa: provedores, intenções, sugestões para o atendente e base de conhecimento. Comece pelos provedores.
+
+2
+00:00:09.870 --> 00:00:19.753
+Cole a chave (API Key) de um provedor: OpenAI, Gemini, Grok, Claude, DeepSeek, Mistral, Cohere ou Groq. Ligue Ativar, clique em Testar e Salvar.
+
+3
+00:00:19.753 --> 00:00:27.626
+Se o provedor principal falhar, o sistema tenta os outros com chave ativa. Todas as funções de IA usam essas chaves.
+
+4
+00:00:27.626 --> 00:00:39.586
+Em Configurações, ligue o chatbot, escolha a confiança mínima, os canais, o provedor e as mensagens de boas-vindas, quando não entender e de transferência.
+
+5
+00:00:39.586 --> 00:00:51.249
+Intenções dizem o que fazer com cada assunto: responder com um texto ou transferir. Importar Templates traz intenções prontas.
+
+6
+00:00:51.249 --> 00:01:04.069
+Marque as que servem e clique em Importar. Depois edite os exemplos de frase e a resposta de cada uma.
+
+7
+00:01:04.069 --> 00:01:12.564
+Assistente de Mensagens dá sugestões de resposta ao atendente, melhora o texto, resume a conversa e traduz.
+
+8
+00:01:12.564 --> 00:01:24.025
+Base de Conhecimento: o que a IA usa para responder. Adicione perguntas e respostas, documentos e instruções, ou envie arquivos.
+
+9
+00:01:24.025 --> 00:01:41.420
+Exemplo: pergunta frequente com a resposta, categoria e etiquetas. A categoria permite separar o que cada agente usa.
+
+10
+00:01:41.420 --> 00:01:50.858
+Clique em Adicionar. Quanto mais completa a base, melhores as respostas dos agentes e do chatbot.

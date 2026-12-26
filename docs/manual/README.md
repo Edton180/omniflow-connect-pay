@@ -839,6 +839,28 @@ Guia completo em [agentes de IA](../ia/agentes-de-ia.md).
 
 ---
 
+### Fluxos do robô
+
+![Fluxos do robô](../screenshots/fluxos/variacoes.png)
+
+**Para que serve:** desenhar a conversa do robô em blocos (mensagem, pergunta, menu, condição, fila, IA,
+CRM, sequência, webhook...).
+
+- **Gatilhos:** todo atendimento novo, palavra (inteira ou no meio da frase), atendimento vindo de anúncio
+  do Facebook ou do Instagram (todos ou só os anúncios escolhidos) e atendimento fora do horário, que
+  substitui o aviso padrão da conexão.
+- **Variações da mensagem:** cada envio sorteia um texto entre a mensagem e as variações; o botão
+  **Gerar 5 com IA** escreve as variações.
+- **Copiar e colar blocos** entre fluxos (Ctrl+C e Ctrl+V), duplicar, exportar e importar.
+- **Testar:** conversa com o fluxo como se fosse o cliente, sem enviar nem gravar nada.
+- **Menu com opções de outro sistema** (lista em JSON) e bloco **Modelo do WhatsApp**, com
+  **Novo modelo** para criar e mandar para aprovação sem sair do fluxo.
+- Guia completo: [docs/fluxos/fluxos-do-robo.md](../fluxos/fluxos-do-robo.md).
+
+**Quem vê:** administrador da empresa e super admin.
+
+---
+
 ### Assistente de configuração
 
 **Para que serve:** configurar o sistema conversando. Escreva o que quer, por exemplo "monte o atendimento

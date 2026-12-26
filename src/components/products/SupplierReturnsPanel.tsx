@@ -18,7 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { Loader2, Printer, Trash2, Undo2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { FileOutput, Loader2, Printer, Trash2, Undo2 } from "lucide-react";
 
 const money = (v: number) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const call = async (body: Record<string, unknown>) => {
@@ -49,6 +50,16 @@ natureza "Devolução de compra"${r.nf_key ? `, nota referenciada: ${esc(r.nf_ke
 export function SupplierReturnsPanel({ tenantId, products }: { tenantId: string | null; products: any[] }) {
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [issuing, setIssuing] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // Rascunho da NF-e de devolução com fornecedor, itens e chave da compra; abre em Relatórios Fiscais › Notas avulsas.
+  const toNote = async (r: any) => {
+    setIssuing(r.id);
+    try {
+      const { note } = await call({ action: "fiscal_note_from_return", tenant_id: tenantId, return_id: r.id });
+      navigate(`/fiscal-reports?tab=notas&note=${note.id}`);
+    } catch (e: any) { toast.error(e.message); } finally { setIssuing(null); }
+  };
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["supplier_returns", tenantId],
     queryFn: async () => (await call({ action: "supplier_returns", tenant_id: tenantId })).returns || [],
@@ -73,7 +84,12 @@ export function SupplierReturnsPanel({ tenantId, products }: { tenantId: string 
                   <td className="p-2">{r.nf_number || "—"}</td>
                   <td className="p-2 max-w-[220px] truncate" title={r.reason}>{r.reason}</td>
                   <td className="p-2 text-right">{money(r.total)}</td>
-                  <td className="p-2 text-right"><Button size="sm" variant="ghost" onClick={() => printReturn(r)}><Printer className="h-4 w-4 mr-1" /> Espelho</Button></td>
+                  <td className="p-2 text-right whitespace-nowrap">
+                    <Button size="sm" variant="ghost" onClick={() => printReturn(r)}><Printer className="h-4 w-4 mr-1" /> Espelho</Button>
+                    <Button size="sm" variant="ghost" onClick={() => toNote(r)} disabled={issuing === r.id}>
+                      {issuing === r.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <FileOutput className="h-4 w-4 mr-1" />} NF-e de devolução
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>

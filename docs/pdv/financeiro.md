@@ -2,16 +2,31 @@
 
 O menu **Financeiro** (só para o administrador da empresa) junta o que entra e o que sai do dinheiro da empresa. Ele fica no lugar do antigo item "Contas a Receber". As abas são estas:
 
+- **Resumo** (abre primeiro): o painel do dono, com as vendas de hoje e do mês, o que vence hoje, o saldo e o estoque baixo.
 - **A pagar:** boletos, notas de fornecedor, impostos e outras despesas.
 - **A receber:** as parcelas do crediário e do carnê, como antes. Veja o tutorial "Contas a receber".
 - **Caixa e bancos:** a gaveta do caixa e as contas do banco, com saldo, extrato e transferências.
+- **Conciliação:** o extrato do banco (arquivo OFX) conferido com os lançamentos do sistema.
+- **DRE e fluxo de caixa:** o resultado do mês e a previsão do saldo.
 - **Contas fixas:** as contas que se repetem todo mês, como aluguel, internet e salário.
 - **Categorias:** os grupos de receita (o que entra) e de despesa (o que sai).
-- **Ajustes:** o aviso diário das contas que vencem e a multa e os juros das parcelas atrasadas.
+- **Ajustes:** o aviso diário das contas que vencem, o assistente do dono no WhatsApp e a multa e os juros das parcelas atrasadas.
 
 O endereço antigo `/accounts-receivable` continua funcionando e abre a aba A receber.
 
 ![Financeiro, aba A pagar](../screenshots/barra-lateral/financeiro.png)
+
+## Resumo (painel do dono)
+
+A primeira aba mostra o negócio numa tela só, e se atualiza sozinha a cada 2 minutos:
+
+- **Vendas hoje** (quantidade, total e ticket médio) e **vendas no mês**, com a comparação com o mês
+  passado até o mesmo dia (ex.: dia 1 a 22 contra dia 1 a 22);
+- **saldo nas contas** do Caixa e bancos;
+- **a receber** e **a pagar hoje**, com o que já está vencido;
+- **orçamentos em aberto** e **pedidos para separar**;
+- gráfico das vendas dos últimos 30 dias, **formas de pagamento** do mês, os 5 **mais vendidos** e os
+  produtos com **estoque baixo** (abaixo do mínimo do cadastro).
 
 ## Contas a pagar
 
@@ -69,6 +84,44 @@ Depois clique em **Salvar taxas**.
 No fechamento do caixa, o sistema calcula a taxa de cada pagamento no cartão e lança a soma como uma saída à parte na conta do banco ("Taxa da maquininha"). A linha de uma bandeira vale mais que a de "Todas". A bandeira só é conhecida nas vendas passadas na maquininha integrada; nas outras, vale a linha de "Todas". Pagamento sem linha que sirva não tem taxa. Reabrir o caixa tira também a taxa.
 
 ![Taxas da maquininha](../screenshots/abas/financeiro--taxas-da-maquininha.png)
+
+## Conciliação bancária
+
+Serve para conferir se o que está no sistema bate com o que o banco mostra.
+
+1. No internet banking, exporte o extrato da conta no formato **OFX** (todo banco tem; às vezes aparece
+   como "Money" ou "Quicken").
+2. Em **Financeiro › Conciliação**, escolha a conta e clique em **Importar extrato (OFX)**.
+3. Cada linha do banco aparece como **pendente**, com o que dá para fazer:
+   - **lançamento sugerido** (mesmo valor, até 5 dias de diferença): um clique liga os dois;
+   - **Pagar: conta a pagar** em aberto com o mesmo valor: dá baixa na conta com a data do banco;
+   - **Lançar**: cria o lançamento a partir da linha (tarifa, rendimento, Pix recebido), com categoria;
+   - **Ignorar**: para o que não interessa.
+4. Linha do banco com o mesmo valor e a mesma data de um só lançamento já é conciliada sozinha.
+
+Importar o mesmo período de novo não repete as linhas. **Desfazer** volta a linha para pendente; se o
+lançamento foi criado na conciliação, ele é apagado (e a conta a pagar volta a ficar em aberto).
+
+Embaixo aparecem os **lançamentos do sistema que não estão no extrato** no mesmo período: pode ser um
+lançamento errado, em outra conta, ou que o banco ainda não compensou.
+
+Importou o arquivo errado? **Apagar as linhas pendentes** tira só as que ainda não foram conciliadas.
+
+## DRE e fluxo de caixa
+
+**DRE** (demonstrativo de resultado), mês a mês e com a coluna Total, por competência:
+
+- **Receita bruta** das vendas concluídas no mês, menos **descontos** e **devoluções** = **receita líquida**;
+- menos o **custo dos produtos vendidos** (o custo da entrada; sem ele, o custo do cadastro) = **lucro bruto**;
+- menos a **taxa da maquininha** (lançada no fechamento do caixa);
+- mais **outras receitas** (lançamentos de entrada à mão ou da conciliação e contas a receber avulsas);
+- menos as **despesas** por categoria (contas a pagar pelo vencimento e saídas lançadas à mão);
+- = **resultado do período** e a margem sobre a receita líquida. O botão **Excel** baixa a tabela.
+
+**Fluxo de caixa**: o saldo de hoje das contas, mais o que está a receber, menos as contas a pagar e as
+contas fixas que ainda não viraram conta, dia a dia, nos próximos 30, 60, 90 ou 180 dias. O gráfico mostra
+o saldo previsto e um aviso diz o dia em que ele ficaria negativo. Clique num dia para ver o que entra e o
+que sai. Ao lado, o realizado dos últimos meses (o que entrou e saiu das contas, sem as transferências).
 
 ## Contas fixas
 
@@ -134,3 +187,26 @@ São no máximo 10 contas na lista, com o total no fim e o link do Financeiro. O
 ![Ajustes](../screenshots/abas/financeiro--ajustes.png)
 
 Para o servidor, a rotina é o comando `php artisan finance:daily`, que o agendador roda de hora em hora entre 8h e 21h. Ele também lança as contas fixas do mês.
+
+## Assistente do dono no WhatsApp
+
+Do telefone do seu perfil (o mesmo do aviso de vencimento), mande para o WhatsApp da empresa uma
+mensagem que comece com **#**:
+
+| Mensagem | Resposta |
+|---|---|
+| `#resumo` | vendas de hoje e do mês, saldo e contas do dia |
+| `#hoje` | vendas de hoje, com ticket médio |
+| `#mes` | vendas do mês por forma de pagamento, comparadas com o mês passado |
+| `#saldo` | saldo de cada conta do Caixa e bancos |
+| `#contas` | a pagar e a receber hoje, e o que está vencido |
+| `#top` | os 5 produtos mais vendidos do mês |
+| `#estoque` | produtos abaixo do estoque mínimo |
+| `#ajuda` | a lista acima |
+
+A resposta sai pelo mesmo número e a mensagem **não abre atendimento**. Só responde aos administradores
+da empresa (pelo telefone do perfil); de qualquer outro número, a mensagem segue o caminho normal.
+
+Na aba **Ajustes** dá para desligar o assistente e ligar o **resumo do dia**, que chega todo dia no
+horário escolhido (das 8h às 20h).
+

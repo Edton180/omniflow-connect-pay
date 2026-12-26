@@ -540,11 +540,14 @@ final class SefazDriver extends FiscalDriver
             $serie = max(0, (int) ($cfg->{$serieCol} ?? 1));
             $next = max(1, (int) ($cfg->{$numCol} ?? 1));
             // Pula número que já foi usado neste ambiente (ex.: contador voltado à mão)
+            // Cada CNPJ (matriz ou filial) tem a sua sequência; números antigos, sem config_id, são da matriz.
             $used = (int) DB::table('fiscal_numbers')->where('tenant_id', $order->tenant_id)->where('modelo', $model)
-                ->where('ambiente', $c->ambiente)->where('serie', $serie)->max('numero');
+                ->where('ambiente', $c->ambiente)->where('serie', $serie)
+                ->where(fn ($q) => empty($c->store_id) ? $q->where('config_id', $c->id)->orWhereNull('config_id') : $q->where('config_id', $c->id))
+                ->max('numero');
             $next = max($next, $used + 1);
             $row = [
-                'id' => Schema::newId(), 'tenant_id' => $order->tenant_id, 'order_id' => $order->id, 'modelo' => $model,
+                'id' => Schema::newId(), 'tenant_id' => $order->tenant_id, 'order_id' => $order->id, 'modelo' => $model, 'config_id' => $c->id,
                 'ambiente' => (string) $c->ambiente, 'serie' => $serie, 'numero' => $next,
                 'cnf' => str_pad((string) random_int(1, 99999998), 8, '0', STR_PAD_LEFT), 'tp_emis' => '1',
                 'created_at' => now()->utc(), 'updated_at' => now()->utc(),

@@ -11,6 +11,7 @@ use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
+use App\Services\Finance\OwnerAssistant;
 use App\Services\Flows\FlowRunner;
 use App\Services\Privacy\PrivacyService;
 use App\Services\Tickets\TicketDistributor;
@@ -56,6 +57,11 @@ class InboundMessageService
             return ['ticket' => null, 'message' => null, 'duplicate' => true];
         }
 
+        // Comando do dono (#resumo, #saldo…) vindo do telefone de um administrador: responde e não abre atendimento
+        if (! $in->fromMe && str_contains($in->text, '#') && app(OwnerAssistant::class)->handle($in)) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => false];
+        }
+
         // Resposta a uma pesquisa de satisfação: registra a nota sem reabrir o ticket
         if (! $in->fromMe && $in->text !== '' && ($known = $this->findContact($in)) && $this->evaluations->capture($known, $in->text, $this->channels)) {
             return ['ticket' => null, 'message' => null, 'duplicate' => false];
@@ -84,6 +90,9 @@ class InboundMessageService
                 if (empty($ticket['channel_id'])) {
                     $patch['channel_id'] = $channel['id'];
                 }
+                if (! empty($in->payload['referral']) && empty($ticket['ad_referral'])) {
+                    $patch['ad_referral'] = $in->payload['referral'];
+                }
                 $ticket = $db->update('tickets', $ticket['id'], $patch);
             } else {
                 $isNew = true;
@@ -96,7 +105,7 @@ class InboundMessageService
                     'status' => 'open',
                     'priority' => 'medium',
                     'last_message' => self::preview($in),
-                ]);
+                ] + (! empty($in->payload['referral']) ? ['ad_referral' => $in->payload['referral']] : []));
             }
 
             return [$ticket, $contact, $isNew];
@@ -151,7 +160,10 @@ class InboundMessageService
                 return;
             }
             if (! BusinessHours::isOpen($channel) || BusinessHours::isHoliday($channel['tenant_id'] ?? null)) {
-                $reply(BusinessHours::offlineMessage($channel));
+                // Fluxo com gatilho "fora do horário" (ou já em andamento) substitui o aviso padrão
+                if (! empty($contact['bot_disabled']) || ! $this->flows->handle($channel, $ticket, $contact, $in->text, $isNew, $reply, ['off_hours' => true])) {
+                    $reply(BusinessHours::offlineMessage($channel));
+                }
 
                 return;
             }

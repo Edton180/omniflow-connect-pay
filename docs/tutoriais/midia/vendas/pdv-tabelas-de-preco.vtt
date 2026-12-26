@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.588
+Tabela de preço dá um preço diferente para um grupo de clientes, como revenda ou atacado. Abra Configurações do caixa.
+
+2
+00:00:09.588 --> 00:00:15.215
+Em Tabelas de preço, clique em Abrir tabelas de preço.
+
+3
+00:00:15.215 --> 00:00:19.499
+Clique em Nova tabela.
+
+4
+00:00:19.499 --> 00:00:28.728
+Dê um nome e o ajuste no preço para todos os produtos: -10 deixa tudo 10% mais barato.
+
+5
+00:00:28.728 --> 00:00:39.946
+Preço próprio por produto: busque o produto e digite o preço dele nesta tabela.
+
+6
+00:00:39.946 --> 00:00:50.017
+Em Clientes desta tabela, adicione quem paga esse preço. Cada cliente fica numa tabela só.
+
+7
+00:00:50.017 --> 00:00:57.017
+Clique em Salvar tabela. Desligar Tabela ligada para de usar sem apagar.
+
+8
+00:00:57.017 --> 00:01:10.293
+No caixa, escolha o cliente da tabela.
+
+9
+00:01:10.293 --> 00:01:26.985
+A etiqueta Tabela: Revenda aparece e os produtos entram com o preço da tabela. Promoção mais barata ainda vale.
+
+10
+00:01:26.985 --> 00:01:35.509
+Comissão por produto: em Produtos › editar › Financeiro, a comissão do produto vale no lugar da comissão do vendedor.

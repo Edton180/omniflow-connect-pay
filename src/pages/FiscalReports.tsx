@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FiscalNotesPanel, FiscalOperationsPanel } from "@/components/fiscal/FiscalNotesPanel";
+import { AccountantPanel } from "@/components/fiscal/AccountantPanel";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +30,8 @@ export default function FiscalReports() {
   const [endDate, setEndDate] = useState(format(endOfMonth(new Date()), "yyyy-MM-dd"));
   const [storeFilter, setStoreFilter] = useState("all");
   const [sellerFilter, setSellerFilter] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "relatorios";
 
   const { data: stores = [] } = useQuery({
     queryKey: ["stores_report", tenantId],
@@ -129,14 +135,30 @@ export default function FiscalReports() {
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <FileText className="h-6 w-6 text-primary" /> {t("navigation.fiscalReports") || "Relatórios Fiscais"}
             </h1>
-            <p className="text-sm text-muted-foreground">Vendas, impostos e faturamento</p>
+            <p className="text-sm text-muted-foreground">Vendas, impostos, faturamento e notas avulsas</p>
           </div>
-          <Button variant="outline" onClick={exportCSV} disabled={filteredOrders.length === 0}>
-            <Download className="h-4 w-4 mr-2" /> Exportar CSV
-          </Button>
+          {tab === "relatorios" && (
+            <Button variant="outline" onClick={exportCSV} disabled={filteredOrders.length === 0}>
+              <Download className="h-4 w-4 mr-2" /> Exportar CSV
+            </Button>
+          )}
         </div>
 
         {isSuperAdmin && <TenantSelector tenants={tenants} value={selectedTenantId} onChange={setSelectedTenantId} />}
+
+        <Tabs value={tab} onValueChange={(v) => setParams(v === "relatorios" ? {} : { tab: v })}>
+          <TabsList>
+            <TabsTrigger value="relatorios">Relatórios</TabsTrigger>
+            <TabsTrigger value="notas">Notas avulsas</TabsTrigger>
+            <TabsTrigger value="naturezas">Naturezas de operação</TabsTrigger>
+            <TabsTrigger value="contador">Contador</TabsTrigger>
+          </TabsList>
+          <TabsContent value="notas" className="mt-4">
+            <FiscalNotesPanel tenantId={tenantId} openId={params.get("note")} onOpened={() => setParams({ tab: "notas" })} />
+          </TabsContent>
+          <TabsContent value="naturezas" className="mt-4"><FiscalOperationsPanel tenantId={tenantId} /></TabsContent>
+          <TabsContent value="contador" className="mt-4"><AccountantPanel tenantId={tenantId} /></TabsContent>
+          <TabsContent value="relatorios" className="mt-4 space-y-6">
 
         <div className="flex flex-col sm:flex-row gap-3 items-end flex-wrap">
           <div className="space-y-1">
@@ -305,6 +327,8 @@ export default function FiscalReports() {
             </CardContent>
           </Card>
         )}
+          </TabsContent>
+        </Tabs>
       </div>
     </AppLayout>
   );

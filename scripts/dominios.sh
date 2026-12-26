@@ -32,6 +32,7 @@ instalar_cron() {
   local min=$(( RANDOM % 60 ))
   {
     echo "# OmniFlow: pedidos do painel (Domínios e SSL) e renovação do certificado HTTPS"
+    echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     echo "* * * * * root /bin/bash ${ROOT}/scripts/dominios.sh >> /var/log/omniflow-dominios.log 2>&1"
     echo "${min} 3,15 * * * root /bin/bash ${ROOT}/scripts/dominios.sh --renovar >> /var/log/omniflow-dominios.log 2>&1"
   } > "${CRON_FILE}.tmp"
@@ -56,7 +57,7 @@ MODE="$(install_mode)"
 [[ "$MODE" == "docker" || "$MODE" == "vps" ]] || exit 0
 
 # Servidores instalados antes da renovação pelo agente: acrescenta a linha dela ao cron
-if [[ -f "$CRON_FILE" ]] && ! grep -q -- '--renovar' "$CRON_FILE"; then
+if [[ -f "$CRON_FILE" ]] && { ! grep -q -- '--renovar' "$CRON_FILE" || ! grep -q '^PATH=' "$CRON_FILE"; }; then
   instalar_cron
   info "$(date '+%F %T') Renovação automática do HTTPS acrescentada ao cron"
 fi

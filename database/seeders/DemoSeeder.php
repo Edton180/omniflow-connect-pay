@@ -94,6 +94,8 @@ class DemoSeeder extends Seeder
         foreach ($people as $i => $name) {
             $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55119'.str_pad((string) (87650000 + $i * 137), 8, '0', STR_PAD_LEFT), 'email' => $this->slug($name).'@exemplo.com.br', 'tags' => json_encode($tags[$i % 6]), 'metadata' => json_encode([])]);
         }
+        // Cadastro repetido (mesmo telefone sem o nono dígito): tela Contatos › Duplicados
+        $this->row('contacts', ['tenant_id' => $tenant, 'name' => 'Diego M.', 'phone' => '551187650411', 'email' => null, 'tags' => json_encode(['instagram']), 'metadata' => json_encode([])]);
 
         // Chamadas: um número na API WhatsApp BOB com chamadas ligadas e um histórico para a tela Chamadas
         $bob = $this->row('channels', ['tenant_id' => $tenant, 'name' => 'WhatsApp Loja', 'type' => 'whatsapp_bob', 'status' => 'active', 'config' => json_encode(['demo' => true, 'calls_enabled' => true]), 'queue_id' => $queues['Suporte']]);
@@ -188,6 +190,10 @@ class DemoSeeder extends Seeder
         // Café da loja: produtos de cozinha para Mesas e comandas, Cozinha, Delivery e cardápio digital
         foreach ([['Café expresso', 7.5], ['Pão de queijo', 6.0], ['Suco de laranja', 9.9]] as $i => [$name, $price]) {
             $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'Cafeteria', 'unit_price' => $price, 'cost_price' => round($price * 0.35, 2), 'stock_quantity' => 200, 'stock_min' => 10, 'sku' => 'CF-'.(101 + $i), 'is_active' => true, 'product_type' => 'product', 'kitchen' => true, 'show_in_menu' => true, 'ncm' => '21011110', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);
+        }
+        // Insumos da cozinha: ficha técnica e ordem de produção do pão de queijo
+        foreach ([['Polvilho azedo (kg)', 14.0, 25], ['Queijo minas (kg)', 42.0, 8], ['Ovos (un)', 0.9, 120]] as $i => [$name, $cost, $stock]) {
+            $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'Insumos', 'unit_price' => $cost, 'cost_price' => $cost, 'stock_quantity' => $stock, 'stock_min' => 2, 'sku' => 'IN-'.(201 + $i), 'is_active' => true, 'product_type' => 'product']);
         }
 
         foreach ([[0, 2, 'Prova do vestido de festa'], [1, 26, 'Reunião com fornecedor'], [2, 50, 'Entrega de pedido atacado']] as [$k, $hours, $title]) {

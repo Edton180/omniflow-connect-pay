@@ -2,7 +2,7 @@
 
 O cliente aponta a câmera do celular para o QR Code da mesa, vê o cardápio e faz o pedido sem
 baixar aplicativo e sem login. O pedido aparece na tela **Mesas e comandas** e só entra na conta
-(e na cozinha) depois que o garçom **confirma**. Referência: Sischef.
+(e na cozinha) depois que o garçom **confirma**.
 
 ## Como ligar
 

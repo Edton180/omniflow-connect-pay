@@ -9,7 +9,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * PDV, rodada 5 (restaurante, referência Sischef): mesas e comandas (pdv_tabs) com os itens lançados
+ * PDV, rodada 5 (restaurante): mesas e comandas (pdv_tabs) com os itens lançados
  * (pdv_tab_items) e o andamento na cozinha. Ao fechar, a mesa vira uma venda normal do PDV.
  * - products.kitchen: o item vai para a tela da cozinha;
  * - pdv_settings.service_fee_percent: taxa de serviço (garçom) sugerida ao fechar a conta.

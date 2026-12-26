@@ -60,7 +60,8 @@ por inatividade e lixeira de 30 dias; prazo com alerta de atraso, campos persona
 Automações por etapa (mensagem, sequência, tarefa, etiqueta) com follow-up automático. Carteira de clientes
 única ou por equipe, com prazo e carteirização automática, e junção de contatos duplicados.
 
-Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedidos de compra e etiquetas.
+Catálogo com estoque por loja, lotes e validade, entrada por XML da nota com conferência por bipagem, pedidos de compra,
+etiquetas, separação de pedidos, ordem de produção com ficha técnica e formação de preço, e importação por planilha.
 
 ## PDV e nota fiscal
 
@@ -73,7 +74,9 @@ cobrado); ordens de serviço com aviso automático ao cliente nas situações es
 
 **Nota direto na SEFAZ, sem intermediário:** o sistema monta, assina com o certificado A1 da própria empresa e
 envia a NFC-e e a NF-e aos web services oficiais e gratuitos da SEFAZ do estado, e a NFS-e ao emissor nacional do governo, com DANFE e DANFCE gerados
-pelo sistema, cancelamento, carta de correção, inutilização e contingência offline da NFC-e.
+pelo sistema, cancelamento, carta de correção, inutilização e contingência offline da NFC-e. Também emite notas avulsas
+(devolução ao fornecedor, remessa, retorno, transferência e perda), cada loja pode emitir com o próprio CNPJ, e o contador
+baixa o pacote do mês (XML e planilhas) por um link só de leitura.
 
 | Certificado A1 e SEFAZ direto | DANFCE gerado pelo sistema |
 |---|---|
@@ -91,7 +94,8 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 
 **Financeiro completo:** contas a pagar e a receber, contas fixas mensais, categorias de receita e despesa, aviso de
 vencimento no WhatsApp do dono, caixa e bancos com extrato e transferências, fechamento do caixa do PDV lançado na conta,
-taxa da maquininha por bandeira e parcelas, multa e juros no atraso e ficha financeira do cliente. Análises por canal,
+taxa da maquininha por bandeira e parcelas, multa e juros no atraso, ficha financeira do cliente, conciliação do extrato
+do banco (OFX), DRE gerencial, fluxo de caixa projetado, resumo do negócio e assistente do dono no WhatsApp (#resumo, #saldo). Análises por canal,
 fila e atendente, CSAT e relatórios em PDF, CSV e Excel.
 
 ## Segurança do Trabalho (módulo opcional)
