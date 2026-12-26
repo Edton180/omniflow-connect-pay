@@ -6,8 +6,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Data\DataException;
 use App\Data\Viewer;
 use App\Http\Controllers\Controller;
+use App\Services\Sst\SstPlan;
 use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,6 +68,15 @@ class StorageController extends Controller
         $this->authorizeOwnedPath($viewer, $path);
 
         $file = $request->file('file');
+        // Documentos de Segurança do Trabalho: o plano da clínica limita o espaço (pasta = id da empresa)
+        $sstTenant = $bucket === 'sst-docs' && preg_match('/^[0-9a-f-]{36}$/i', explode('/', $path)[0]) ? explode('/', $path)[0] : null;
+        if ($sstTenant) {
+            try {
+                SstPlan::assertRoom($sstTenant, (int) $file->getSize() - ($exists ? (int) $disk->size($relative) : 0));
+            } catch (DataException $e) {
+                return DataController::error($e->getMessage(), 413, 'storage_full');
+            }
+        }
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $clientExt = strtolower((string) $file->getClientOriginalExtension());
 
@@ -110,6 +121,9 @@ class StorageController extends Controller
         }
 
         $disk->putFileAs(dirname($relative), $file, basename($relative));
+        if ($sstTenant) {
+            SstPlan::forget($sstTenant);
+        }
 
         return response()->json(['data' => [
             'path' => $path,
@@ -163,6 +177,9 @@ class StorageController extends Controller
             $this->authorizePath($viewer, $bucket, $path);
             $this->authorizeOwnedPath($viewer, $path);
             if (MediaStorage::disk()->delete($bucket.'/'.$path)) {
+                if ($bucket === 'sst-docs') {
+                    SstPlan::forget(explode('/', $path)[0]);
+                }
                 $removed[] = ['name' => basename($path), 'path' => $path];
             }
         }

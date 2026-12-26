@@ -55,10 +55,16 @@ function DreView() {
   const now = new Date();
   const [from, setFrom] = useState(format(new Date(now.getFullYear(), now.getMonth() - 2, 1), "yyyy-MM"));
   const [to, setTo] = useState(format(now, "yyyy-MM"));
+  const [center, setCenter] = useState("all");
+  const { data: centers = [] } = useQuery({
+    queryKey: ["finance-cost-centers", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => ((await call({ action: "cost_centers" })) as { cost_centers: { id: string; name: string; is_active: boolean }[] }).cost_centers,
+  });
   const { data, isLoading, error } = useQuery({
-    queryKey: ["finance-dre", tenantId, from, to],
+    queryKey: ["finance-dre", tenantId, from, to, center],
     enabled: !!tenantId && !!from && !!to,
-    queryFn: async () => (await call({ action: "dre", from: `${from}-01`, to: `${to}-01` })) as Dre,
+    queryFn: async () => (await call({ action: "dre", from: `${from}-01`, to: `${to}-01`, cost_center_id: center === "all" ? "" : center })) as Dre,
   });
   const cols = data ? [...data.months, data.total] : [];
   const expenseCats = data ? Object.keys(data.total.expenses_by_category) : [];
@@ -91,9 +97,11 @@ function DreView() {
           <CardTitle className="text-base mr-auto">DRE gerencial</CardTitle>
           <div className="space-y-1"><Label className="text-xs">De</Label><Input type="month" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" /></div>
           <div className="space-y-1"><Label className="text-xs">Até</Label><Input type="month" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" /></div>
+          {centers.length > 0 && <div className="space-y-1"><Label className="text-xs">Centro de custo</Label><Select value={center} onValueChange={setCenter}><SelectTrigger className="h-9 w-48" aria-label="Centro de custo da DRE"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Todos</SelectItem>{centers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>}
           <Button variant="outline" size="sm" disabled={!data} onClick={exportXlsx}><Download className="h-4 w-4 mr-1" />Excel</Button>
         </div>
-        <p className="text-xs text-muted-foreground">Por competência: vendas concluídas no mês, custo pelo cadastro do produto (ou pela entrada), contas a pagar pelo vencimento e os lançamentos à mão ou da conciliação. Transferências entre contas não entram.</p>
+        <p className="text-xs text-muted-foreground">Por competência: vendas concluídas no mês, custo pelo cadastro do produto (ou pela entrada), contas a pagar pelo vencimento e os lançamentos à mão ou da conciliação. Transferências entre contas não entram.{center !== "all" && " Com um centro de custo escolhido, entram só as contas e os lançamentos dele (as vendas do PDV não têm centro de custo)."}</p>
       </CardHeader>
       <CardContent>
         {isLoading ? <Loader2 className="h-5 w-5 animate-spin mx-auto my-6" /> : error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : data && (

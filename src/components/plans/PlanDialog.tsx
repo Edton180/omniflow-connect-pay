@@ -42,6 +42,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
     max_users: "",
     max_tickets: "",
     num_connections: "",
+    sst_storage_mb: "",
     user_limit: "",
     ticket_limit: "",
   });
@@ -57,6 +58,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_users: (plan.max_users ?? plan.features?.user_limit)?.toString() || "",
         max_tickets: (plan.max_tickets ?? plan.features?.ticket_limit)?.toString() || "",
         num_connections: plan.features?.num_connections?.toString() || "",
+        sst_storage_mb: plan.features?.sst_storage_mb?.toString() || "",
         user_limit: plan.features?.user_limit?.toString() || "",
         ticket_limit: plan.features?.ticket_limit?.toString() || "",
       });
@@ -70,6 +72,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_users: "",
         max_tickets: "",
         num_connections: "",
+        sst_storage_mb: "",
         user_limit: "",
         ticket_limit: "",
       });
@@ -98,6 +101,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_tickets: formData.max_tickets ? parseInt(formData.max_tickets) : null,
         features: {
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
+          // Espaço para documentos de Segurança do Trabalho (laudos, fotos, atestados); vazio = sem limite
+          sst_storage_mb: formData.sst_storage_mb ? parseInt(formData.sst_storage_mb) : null,
           // Grava todas as chaves: o que a tela mostra marcado é exatamente o que vale
           modules: Object.keys(modules).length > 0 ? Object.fromEntries(ALL_MODULES.map((m) => [m.key, modules[m.key] ?? !isOptionalModule(m.key)])) : null,
         },
@@ -234,6 +239,16 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
                     value={formData.num_connections}
                     onChange={(e) => setFormData({ ...formData, num_connections: e.target.value })}
                     placeholder="Ex: 5"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Espaço para documentos de Segurança do Trabalho (MB)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={formData.sst_storage_mb}
+                    onChange={(e) => setFormData({ ...formData, sst_storage_mb: e.target.value })}
+                    placeholder={t('common.unlimited')}
                   />
                 </div>
               </div>

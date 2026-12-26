@@ -104,13 +104,68 @@ class FinanceService
         return true;
     }
 
+    // ---------- Centros de custo ----------
+
+    public function costCenters(string $tenantId): array
+    {
+        return DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->orderByDesc('is_active')->orderBy('name')->get()->map(fn ($r) => (array) $r)->all();
+    }
+
+    public function saveCostCenter(string $tenantId, array $in): array
+    {
+        $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 80);
+        if ($name === '') {
+            throw new InvalidArgumentException('Dê um nome para o centro de custo (ex.: Segurança do Trabalho, Loja, Filial Centro).');
+        }
+        $row = ['name' => $name, 'code' => mb_substr(trim((string) ($in['code'] ?? '')), 0, 20) ?: null, 'is_active' => (bool) ($in['is_active'] ?? true), 'updated_at' => $this->now()];
+        $id = (string) ($in['id'] ?? '');
+        if ($id !== '') {
+            if (! DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->where('id', $id)->exists()) {
+                throw new InvalidArgumentException('Centro de custo não encontrado.');
+            }
+            DB::table('finance_cost_centers')->where('id', $id)->update($row);
+        } else {
+            $id = Schema::newId();
+            DB::table('finance_cost_centers')->insert($row + ['id' => $id, 'tenant_id' => $tenantId, 'created_at' => $row['updated_at']]);
+        }
+
+        return (array) DB::table('finance_cost_centers')->where('id', $id)->first();
+    }
+
+    /** Centro de custo em uso só é desativado, para os relatórios antigos continuarem certos. */
+    public function deleteCostCenter(string $tenantId, string $id): string
+    {
+        $q = fn ($table) => DB::table($table)->where('tenant_id', $tenantId)->where('cost_center_id', $id)->exists();
+        if ($q('accounts_payable') || $q('accounts_receivable') || $q('finance_recurring') || $q('finance_transactions') || $q('sst_contracts')) {
+            DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->where('id', $id)->update(['is_active' => false, 'updated_at' => $this->now()]);
+
+            return 'disabled';
+        }
+        DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->where('id', $id)->delete();
+
+        return 'deleted';
+    }
+
+    /** Põe (ou tira) o centro de custo numa conta a receber. */
+    public function setReceivableCostCenter(string $tenantId, string $id, mixed $costCenterId): bool
+    {
+        $cc = $this->costCenter($tenantId, $costCenterId);
+        if (! DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('id', $id)->update(['cost_center_id' => $cc])
+            && ! DB::table('accounts_receivable')->where('tenant_id', $tenantId)->where('id', $id)->exists()) {
+            throw new InvalidArgumentException('Conta a receber não encontrada.');
+        }
+
+        return true;
+    }
+
     // ---------- Contas a pagar ----------
 
     public function payables(string $tenantId, array $f): array
     {
         $today = $this->today();
         $q = DB::table('accounts_payable as p')->leftJoin('finance_categories as c', 'c.id', '=', 'p.category_id')
-            ->where('p.tenant_id', $tenantId)->select('p.*', 'c.name as category_name', 'c.color as category_color');
+            ->leftJoin('finance_cost_centers as cc', 'cc.id', '=', 'p.cost_center_id')
+            ->where('p.tenant_id', $tenantId)->select('p.*', 'c.name as category_name', 'c.color as category_color', 'cc.name as cost_center_name');
         match ((string) ($f['status'] ?? 'open')) {
             'open' => $q->where('p.status', 'pending'),
             'late' => $q->where('p.status', 'pending')->where('p.due_date', '<', $today),
@@ -125,6 +180,9 @@ class FinanceService
         }
         if (! empty($f['category_id'])) {
             $q->where('p.category_id', (string) $f['category_id']);
+        }
+        if (! empty($f['cost_center_id'])) {
+            $q->where('p.cost_center_id', (string) $f['cost_center_id']);
         }
         $search = trim((string) ($f['search'] ?? ''));
         if ($search !== '') {
@@ -168,6 +226,7 @@ class FinanceService
         }
         $base = ['description' => $description, 'supplier_name' => mb_substr(trim((string) ($in['supplier_name'] ?? '')), 0, 150) ?: null,
             'category_id' => $this->category($tenantId, $in['category_id'] ?? null, 'expense'),
+            'cost_center_id' => $this->costCenter($tenantId, $in['cost_center_id'] ?? null),
             'document' => mb_substr(trim((string) ($in['document'] ?? '')), 0, 120) ?: null,
             'notes' => mb_substr(trim((string) ($in['notes'] ?? '')), 0, 2000) ?: null, 'updated_at' => $this->now()];
 
@@ -216,7 +275,7 @@ class FinanceService
             // Com a conta escolhida, a saída entra no extrato dela (caixa e bancos).
             if ($account !== '') {
                 $this->ledger->post($tenantId, $account, 'out', $paid, $row->description.($row->supplier_name ? " · {$row->supplier_name}" : ''), $date,
-                    ['source' => 'payable', 'source_id' => $id, 'category_id' => $row->category_id]);
+                    ['source' => 'payable', 'source_id' => $id, 'category_id' => $row->category_id, 'cost_center_id' => $row->cost_center_id]);
             }
         });
 
@@ -248,7 +307,8 @@ class FinanceService
     public function recurring(string $tenantId): array
     {
         return DB::table('finance_recurring as r')->leftJoin('finance_categories as c', 'c.id', '=', 'r.category_id')
-            ->where('r.tenant_id', $tenantId)->select('r.*', 'c.name as category_name')
+            ->leftJoin('finance_cost_centers as cc', 'cc.id', '=', 'r.cost_center_id')
+            ->where('r.tenant_id', $tenantId)->select('r.*', 'c.name as category_name', 'cc.name as cost_center_name')
             ->orderByDesc('r.is_active')->orderBy('r.day_of_month')->get()->map(fn ($r) => (array) $r)->all();
     }
 
@@ -267,7 +327,8 @@ class FinanceService
             throw new InvalidArgumentException('O dia do vencimento vai de 1 a 31.');
         }
         $row = ['description' => $description, 'supplier_name' => mb_substr(trim((string) ($in['supplier_name'] ?? '')), 0, 150) ?: null,
-            'category_id' => $this->category($tenantId, $in['category_id'] ?? null, 'expense'), 'amount' => $amount, 'day_of_month' => $day,
+            'category_id' => $this->category($tenantId, $in['category_id'] ?? null, 'expense'), 'cost_center_id' => $this->costCenter($tenantId, $in['cost_center_id'] ?? null),
+            'amount' => $amount, 'day_of_month' => $day,
             'is_active' => (bool) ($in['is_active'] ?? true), 'notes' => mb_substr(trim((string) ($in['notes'] ?? '')), 0, 2000) ?: null, 'updated_at' => $this->now()];
         $id = (string) ($in['id'] ?? '');
         if ($id !== '') {
@@ -309,7 +370,7 @@ class FinanceService
             }
             $now = $this->now();
             $made += DB::table('accounts_payable')->insertOrIgnore(['id' => Schema::newId(), 'tenant_id' => $tenantId, 'description' => $r->description,
-                'supplier_name' => $r->supplier_name, 'category_id' => $r->category_id, 'amount' => $r->amount, 'due_date' => $due->toDateString(),
+                'supplier_name' => $r->supplier_name, 'category_id' => $r->category_id, 'cost_center_id' => $r->cost_center_id, 'amount' => $r->amount, 'due_date' => $due->toDateString(),
                 'status' => 'pending', 'recurring_id' => $r->id, 'notes' => $r->notes, 'created_at' => $now, 'updated_at' => $now]);
             DB::table('finance_recurring')->where('id', $r->id)->update(['last_month' => $month]);
         }
@@ -466,6 +527,18 @@ class FinanceService
         }
 
         return $row;
+    }
+
+    public function costCenter(string $tenantId, mixed $id): ?string
+    {
+        if (empty($id)) {
+            return null;
+        }
+        if (! DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->where('id', (string) $id)->exists()) {
+            throw new InvalidArgumentException('Centro de custo não encontrado.');
+        }
+
+        return (string) $id;
     }
 
     private function category(string $tenantId, mixed $id, string $kind): ?string

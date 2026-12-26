@@ -579,10 +579,11 @@ module.exports = [
                 } },
             { legenda: 'Em Documentos, envie contratos, laudos externos e outros arquivos, com versões. Escolha se a empresa e o funcionário veem no portal.', foto: true,
                 acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Documentos' }), 1200) },
-            { legenda: 'Em Contas ligadas, gere o convite para a empresa cliente que também usa o sistema ver o portal dentro da conta dela.', foto: true,
+            // Sem clicar em Gerar convite: um convite novo cancela o do banco de demonstração, usado no tutorial Clínica de SST
+            { legenda: 'Em Contas ligadas, clique em Gerar convite e mande o código para a empresa cliente que também usa o sistema ver o portal dentro da conta dela.', foto: true,
                 acao: async (h) => {
                     await h.clicar(h.page.getByRole('tab', { name: 'Contas ligadas' }), 800);
-                    await h.clicar(h.page.getByRole('button', { name: 'Gerar convite' }), 1500);
+                    await h.mostrar(h.page.getByRole('button', { name: 'Gerar convite' }));
                 } },
             { legenda: 'O funcionário entra no portal pelo celular com o código, sem senha: ASO, certificados, laudos e ficha de EPI.', foto: true,
                 acao: (h) => h.ir('/portal?codigo=' + h.codigo) },
@@ -590,6 +591,78 @@ module.exports = [
                 acao: async (h) => {
                     await h.clicar(h.page.getByRole('tab', { name: 'EPI' }), 800);
                     await h.clicar(h.page.getByRole('button', { name: 'Assinar' }).first(), 1200);
+                } },
+        ],
+    },
+    {
+        video: 'seguranca-do-trabalho/indicadores',
+        login: 'admin',
+        inicio: '/sst/indicadores',
+        passos: [
+            { legenda: 'Em Indicadores e IA você acompanha os números de cada empresa atendida, ou de todas juntas, no período escolhido.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/indicadores"]') },
+            { legenda: 'Exames em dia, exames vencendo, absenteísmo, acidentes, ASO, certificados, EPI e plano de ação, com os gráficos mês a mês.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('combobox', { name: 'Empresa' }), 600);
+                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Metalúrgica' }).first(), 2000);
+                } },
+            { legenda: 'Em Saúde da população: idade e sexo, resultado dos ASO, exames alterados e afastamentos por grupo de doença da CID, sem nomes.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Saúde da população' }), 1500) },
+            { legenda: 'O assistente de IA sugere os exames do cargo, escreve o rascunho do PCMSO, aponta riscos numa foto, lê atestados e resume a situação. Tudo é sugestão para conferir.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Assistente de IA' }), 800);
+                    await h.clicar(h.page.getByRole('combobox', { name: 'Cargo' }), 600);
+                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Torneiro' }).first(), 800);
+                } },
+            { legenda: 'No Histórico da IA fica cada uso, com quem pediu. Aqui, os riscos que a IA viu na foto da usinagem, já na matriz de risco da empresa.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Histórico da IA' }), 1200);
+                    await h.clicar(h.page.locator('main tr').filter({ hasText: 'Foto do setor' }).first(), 1500);
+                } },
+        ],
+    },
+    {
+        video: 'seguranca-do-trabalho/faturamento',
+        login: 'admin',
+        inicio: '/sst/faturamento',
+        passos: [
+            { legenda: 'Em Faturamento SST você cobra as empresas atendidas: o pré-faturamento do mês soma a mensalidade, as vidas ativas e os exames, laudos e treinamentos feitos.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/faturamento"]') },
+            { legenda: 'Em Ajustar você muda valores, tira linhas ou põe um serviço avulso. Depois, Lançar cria a conta a receber com a categoria e o centro de custo do contrato.', foto: true,
+                acao: async (h) => {
+                    await h.mostrar(h.page.getByRole('button', { name: 'Lançar e avisar no WhatsApp' }), 1200);
+                    await h.clicar(h.page.getByRole('button', { name: 'Ajustar' }), 1500);
+                } },
+            { legenda: 'Em Contratos ficam a mensalidade, o valor por vida com mínimo, o dia da fatura, o centro de custo e a tabela de preços de exames, laudos e treinamentos.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.clicar(h.page.getByRole('tab', { name: 'Contratos' }), 900);
+                    await h.clicar(h.page.getByRole('button', { name: 'Editar' }).first(), 1800);
+                } },
+            { legenda: 'Em Propostas você monta o orçamento e manda o link pelo WhatsApp. A lista mostra quando foi aberta, aceita ou recusada, com o motivo.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.clicar(h.page.getByRole('tab', { name: 'Propostas' }), 1500);
+                } },
+            { legenda: 'O cliente abre o link, vê os valores e aceita dizendo o nome. Aceita, a proposta vira contrato e a empresa é cadastrada, com uma tarefa para você.', foto: true,
+                acao: (h) => h.ir('/proposta-sst/PropostaDemo0000000000000000000000000001') },
+        ],
+    },
+    {
+        video: 'seguranca-do-trabalho/integracao',
+        login: 'admin',
+        inicio: '/sst/integracao',
+        passos: [
+            { legenda: 'Em Integração SST os funcionários das empresas atendidas chegam da folha de pagamento por arquivo ou pela API, sem digitar.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/integracao"]') },
+            { legenda: 'Escolha a empresa e solte a planilha ou o XML de admissão do eSocial na pasta. CPF já cadastrado é atualizado e o resto é criado.', foto: true,
+                acao: (h) => h.mostrar(h.page.getByRole('button', { name: 'Escolher arquivos para importar' }), 1500) },
+            { legenda: 'Cada arquivo fica no histórico, pela tela ou pela API. Clique para ver as linhas com erro, corrigir e mandar de novo.', foto: true,
+                acao: (h) => h.clicar(h.page.locator('main tr').filter({ hasText: 'admissoes-folha.csv' }).first(), 1800) },
+            { legenda: 'O ERP ou a folha usam a API com o token de Integrações › API: mandam funcionários e buscam ASO, exames e afastamentos.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.mostrar(h.page.getByText('API para ERP e folha', { exact: true }), 1500);
                 } },
         ],
     },
