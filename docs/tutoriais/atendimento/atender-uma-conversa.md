@@ -57,6 +57,14 @@ O número em cada aba mostra quantas conversas há nela.
 
 No WhatsApp oficial, depois de 24 horas sem mensagem do cliente só é possível mandar modelos aprovados. A faixa acima da caixa avisa até quando a janela está aberta. **Template** envia um modelo aprovado e **Flow** envia um formulário do WhatsApp.
 
+## Enviar e encerrar
+
+O botão de **olho riscado**, ao lado de Enviar, manda a mensagem e encerra a conversa na mesma hora, sem mensagem de despedida e sem pesquisa de satisfação. A conversa só volta para a fila se o cliente responder. Serve para um último recado, como "Pedido enviado, qualquer dúvida é só chamar".
+
+## Nota em conversa encerrada
+
+Mesmo depois de resolvida, a conversa aceita **nota interna** pelo cadeado (a caixa de mensagem avisa: "Atendimento encerrado: use o cadeado para deixar uma nota interna"). Assim você registra o que aconteceu depois (um retorno por telefone, uma troca combinada) sem reabrir o atendimento.
+
 ## Dicas
 
 - Na lista, as conversas com bolinha roxa têm mensagens não lidas.
