@@ -2,7 +2,7 @@
 
 Tela **Vendas › Delivery e retirada** (`/pdv/delivery`). O pedido é uma venda normal do PDV
 (estoque, caixa, nota e cashback iguais ao balcão); a tela mostra o andamento em colunas:
-**Recebidos**, **Em preparo** e **Pronto / saiu para entrega**. Referência: Sischef.
+**Recebidos**, **Em preparo** e **Pronto / saiu para entrega**.
 
 ## Configurar (uma vez)
 

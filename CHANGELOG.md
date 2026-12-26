@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.127.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do PDV (texto e vídeo) na Central de Suporte:** orçamentos, consignado, avisos automáticos por situação do pedido, tabelas de preço e comissão, produção e formação de preço, separação de pedidos, caixa sem internet e cardápio digital por QR Code. Vídeo da cozinha regravado.
+- **Contatos:** o tutorial e o vídeo mostram como juntar cadastros duplicados.
+- Banco de demonstração com insumos da cozinha (ficha técnica do pão de queijo) e um contato repetido para a tela Duplicados.
+
+### Corrigido
+- **Caixa sem internet:** quando o computador perdia a conexão, o botão Fechar venda ficava girando e a venda não era guardada. Agora ela vai para a fila do computador na hora e é enviada quando a internet volta.
+- **Tabela de preço do cliente no caixa:** o produto escolhido pelo item em foco (Enter, Enter) entrava pelo preço normal. Agora vale o menor entre a tabela e a promoção, como na busca.
+- Documentação e comentários do PDV sem citar sistemas de terceiros.
+
 ## [12.126.0] - 2026-12-26
 
 ### Adicionado

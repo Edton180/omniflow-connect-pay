@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.795
+A ordem de serviço passa por Aberta, Em andamento, Aguardando peças, Pronta e Entregue. O cliente pode ser avisado sozinho a cada mudança.
+
+2
+00:00:10.795 --> 00:00:16.331
+Em Configurações do caixa, desça até Avisos de cada situação do pedido.
+
+3
+00:00:16.331 --> 00:00:22.925
+Ligue a chave das situações que devem avisar o cliente no WhatsApp, como Pronta.
+
+4
+00:00:22.925 --> 00:00:36.026
+Escreva a mensagem. Use {nome}, {numero}, {equipamento}, {valor} e {situacao}. Vazia, vale a mensagem padrão.
+
+5
+00:00:36.026 --> 00:00:41.047
+Ligue também Entregue, se quiser agradecer na entrega.
+
+6
+00:00:41.047 --> 00:00:50.377
+Clique em Salvar. Quando alguém mudar a situação da OS, o cliente recebe a mensagem pela conversa mais recente.
+
+7
+00:00:50.377 --> 00:00:56.621
+A mudança de situação também gera o evento order.status_changed para webhooks e n8n.

@@ -1,6 +1,6 @@
 ---
 titulo: Contatos
-resumo: Cadastrar, buscar, etiquetar, criar campos personalizados, importar, sincronizar e exportar contatos.
+resumo: Cadastrar, buscar, etiquetar, criar campos personalizados, importar, sincronizar, exportar e juntar contatos duplicados.
 categoria: Atendimento
 ordem: 80
 telas: /contacts
@@ -54,3 +54,15 @@ Menu **Atendimento › Contatos**. Cada cartão mostra telefone, e-mail, etiquet
 - **Exportar:** baixa a lista em planilha.
 
 ![Importar contatos](midia/atendimento/contatos-5.jpg)
+
+## Juntar contatos duplicados
+
+O mesmo cliente às vezes entra duas vezes (ex.: um cadastro com o nono dígito e outro sem, ou um pelo Instagram e outro pelo WhatsApp).
+
+1. Clique em **Duplicados**. A tela lista os grupos com o mesmo telefone (com ou sem o nono dígito) ou o mesmo e-mail.
+2. Em cada grupo, marque o cadastro que **fica**.
+3. Clique em **Juntar**.
+
+Conversas, negócios, tarefas, agendamentos, vendas e etiquetas do outro cadastro passam para o que fica, e o repetido é apagado. Não dá para desfazer: confira antes de juntar.
+
+![Contatos duplicados](midia/atendimento/contatos-6.jpg)

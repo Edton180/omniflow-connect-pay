@@ -548,13 +548,16 @@ export default function ServiceOrders() {
   });
   useEffect(() => { setItems((prev) => prev.map(priced)); }, [priceTable?.id, selectedContactId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Item com a promoção do produto aplicada (oferta, atacarejo, leve X pague Y)
+  // Cliente com tabela de preço: vale o menor entre a tabela e a promoção
+  const rulePrice = (product: any, qty: number) => {
+    const r = applyPriceRules(product, qty);
+    const tp = tablePrice(priceTable, product);
+    return tp != null && tp < r.unit_price ? { unit_price: tp, discount: 0 } : r;
+  };
   const priced = (item: ServiceOrderItem): ServiceOrderItem => {
     const product = item.auto && item.product_id ? products.find((p: any) => p.id === item.product_id) : null;
     if (!product) return item;
-    const r = applyPriceRules(product, Number(item.quantity) || 0);
-    // Cliente com tabela de preço: vale o menor entre a tabela e a promoção
-    const tp = tablePrice(priceTable, product);
-    if (tp != null && tp < r.unit_price) return { ...item, unit_price: tp, discount: 0 };
+    const r = rulePrice(product, Number(item.quantity) || 0);
     return { ...item, unit_price: r.unit_price, discount: r.discount };
   };
   const addItem = (product?: any, qty = 1, separate = false) => {
@@ -612,7 +615,7 @@ export default function ServiceOrders() {
 
   // ========== PDV: item em foco, favoritos, cliente e finalização ==========
   const selectProduct = (product: any) => {
-    const r = applyPriceRules(product, 1);
+    const r = rulePrice(product, 1);
     setFocusProduct(product); setFocusQty(1); setFocusPrice(r.unit_price); setFocusDiscount(r.discount); setFocusManual(false);
     setProductSearch("");
     setTimeout(() => document.getElementById("product-search")?.focus(), 0);
@@ -620,7 +623,7 @@ export default function ServiceOrders() {
   const [focusManual, setFocusManual] = useState(false);
   const changeFocusQty = (q: number) => {
     setFocusQty(q);
-    if (focusProduct && !focusManual) { const r = applyPriceRules(focusProduct, q); setFocusPrice(r.unit_price); setFocusDiscount(r.discount); }
+    if (focusProduct && !focusManual) { const r = rulePrice(focusProduct, q); setFocusPrice(r.unit_price); setFocusDiscount(r.discount); }
   };
   const addFocused = () => {
     if (!focusProduct || focusQty <= 0) return;
@@ -875,6 +878,8 @@ export default function ServiceOrders() {
 
   // ========== SAVE MUTATION ==========
   const saveMutation = useMutation({
+    // Sem internet a venda é guardada neste computador: não pode esperar a conexão voltar
+    networkMode: "always",
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
       
