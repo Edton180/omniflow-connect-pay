@@ -8,11 +8,14 @@ namespace App\Services\Calls;
 
 use App\Data\Store;
 use App\Data\Viewer;
+use App\Jobs\FetchCallRecording;
+use App\Services\AI\Transcriber;
 use App\Services\Channels\ChannelException;
 use App\Services\Channels\ContactMatcher;
 use App\Services\Channels\Drivers\WabaDriver;
 use App\Services\EvolutionGo\EvolutionGoException;
 use App\Services\WhatsappBob\WhatsappBobService;
+use App\Support\MediaStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -156,6 +159,10 @@ class CallService
             'transfer_to' => null,
         ]);
         $this->timeline($channel, $call);
+        // A BOB gravou o áudio (gravação ligada no canal): baixa e transcreve fora do webhook
+        if (! empty($data['recorded']) && ! self::isMeta($channel)) {
+            FetchCallRecording::dispatch($call['id']);
+        }
     }
 
     // ------------------------------------------------------------- atendimento
@@ -492,6 +499,64 @@ class CallService
         $channel = $this->bob->mergeConfig($channel, ['calls_enabled' => $enabled]);
 
         return ['channel' => $channel, 'bob' => (array) ($res['data'] ?? $res)];
+    }
+
+    /** Gravação (na BOB) e transcrição (com a chave de IA da empresa) das ligações do canal. */
+    public function setRecording(array $channel, ?bool $record, ?bool $transcribe): array
+    {
+        $patch = [];
+        if ($record !== null) {
+            $this->bob->clientFor($channel)->request($this->bob->token($channel), 'post', '/call/settings', ['record' => $record]);
+            $patch['calls_record'] = $record;
+        }
+        if ($transcribe !== null) {
+            $patch['calls_transcribe'] = $transcribe;
+        }
+
+        return $patch ? $this->bob->mergeConfig($channel, $patch) : $channel;
+    }
+
+    /**
+     * Traz a gravação da BOB para o armazenamento do sistema, apaga a cópia da BOB e, com a
+     * transcrição ligada, transcreve cada lado (contato e atendente).
+     */
+    public function fetchBobRecording(string $callId): void
+    {
+        $call = Store::system()->find('calls', $callId);
+        if (! $call) {
+            return;
+        }
+        $channel = $this->channel($call);
+        $client = $this->bob->clientFor($channel);
+        $token = $this->bob->token($channel);
+        $path = '/call/recording/'.rawurlencode((string) $call['external_call_id']);
+        $audio = null;
+        if (empty($call['recording_url'])) {
+            $audio = $client->download($token, $path);
+            if ($audio === null) {
+                return; // a BOB não tem (ou já apagou) a gravação
+            }
+            [, $url] = MediaStorage::put('ticket-media', (string) $channel['tenant_id'], $audio, 'audio/wav', 'ligacao-'.$call['external_call_id'].'.wav');
+            $call = $this->update($call, ['recording_url' => $url]);
+            try {
+                $client->request($token, 'delete', $path);
+            } catch (EvolutionGoException $e) {
+                Log::info('Gravação não apagada na BOB', ['call' => $callId, 'error' => $e->getMessage()]);
+            }
+        }
+        if (empty($channel['config']['calls_transcribe']) || ! empty($call['transcript']) || ! Transcriber::available((string) $channel['tenant_id'])) {
+            return;
+        }
+        if ($audio === null) {
+            $local = MediaStorage::localPath($call['recording_url']);
+            $audio = $local ? MediaStorage::disk()->get($local) : null;
+        }
+        if ($audio) {
+            $lines = app(Transcriber::class)->transcribeCall((string) $channel['tenant_id'], $audio);
+            if ($lines) {
+                $this->update($call, ['transcript' => $lines]);
+            }
+        }
     }
 
     public function settings(array $channel): array

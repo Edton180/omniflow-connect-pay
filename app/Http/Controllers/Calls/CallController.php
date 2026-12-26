@@ -10,6 +10,7 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Http\Controllers\Channels\EvolutionGoController;
 use App\Http\Controllers\Controller;
+use App\Services\AI\Transcriber;
 use App\Services\Calls\CallService;
 use App\Services\Channels\ChannelException;
 use App\Services\EvolutionGo\EvolutionGoException;
@@ -202,12 +203,16 @@ class CallController extends Controller
     {
         return $this->run(function (Viewer $v) use ($channel) {
             $ch = $this->channel($v, $channel, false, true);
-            $out = ['enabled' => (bool) ($ch['config']['calls_enabled'] ?? false), 'agents' => CallService::agents($ch), 'members' => $this->calls->members($ch)];
+            $out = ['enabled' => (bool) ($ch['config']['calls_enabled'] ?? false), 'agents' => CallService::agents($ch), 'members' => $this->calls->members($ch),
+                'record' => (bool) ($ch['config']['calls_record'] ?? false), 'transcribe' => (bool) ($ch['config']['calls_transcribe'] ?? false),
+                'can_transcribe' => Transcriber::available((string) $ch['tenant_id'])];
             try {
                 $out += $this->calls->settings($ch);
             } catch (EvolutionGoException $e) {
                 // A BOB fora do ar não impede o administrador de ver e escolher os atendentes
                 $out['bob_error'] = $e->friendly();
+            } catch (ChannelException $e) {
+                $out['bob_error'] = $e->getMessage();
             }
 
             return $out;
@@ -220,8 +225,10 @@ class CallController extends Controller
             'enabled' => 'sometimes|boolean',
             'agents' => 'sometimes|array|max:500', // lista vazia = todos recebem
             'agents.*' => 'uuid',
+            'record' => 'sometimes|boolean',
+            'transcribe' => 'sometimes|boolean',
         ]);
-        abort_unless(array_key_exists('enabled', $data) || array_key_exists('agents', $data), 422, 'Informe enabled ou agents.');
+        abort_unless($data !== [], 422, 'Informe enabled, agents, record ou transcribe.');
 
         return $this->run(function (Viewer $v) use ($channel, $data) {
             $ch = $this->channel($v, $channel, false, true);
@@ -233,8 +240,13 @@ class CallController extends Controller
                 $res = $this->calls->setEnabled($ch, (bool) $data['enabled']);
                 $ch = $res['channel'];
             }
+            if (array_key_exists('record', $data) || array_key_exists('transcribe', $data)) {
+                $ch = $this->calls->setRecording($ch, $data['record'] ?? null, $data['transcribe'] ?? null);
+            }
             $res['channel'] = EvolutionGoController::present($ch);
             $res['agents'] = CallService::agents($ch);
+            $res['record'] = (bool) ($ch['config']['calls_record'] ?? false);
+            $res['transcribe'] = (bool) ($ch['config']['calls_transcribe'] ?? false);
 
             return $res;
         });
