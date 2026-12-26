@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:12.017
+O botão Permissões define quem pode disparar: Gestão completa, Criador de campanhas ou Sem acesso. Administradores sempre têm gestão completa.
+
+2
+00:00:12.017 --> 00:00:23.652
+Com Aprovar antes de enviar ligado, as campanhas de quem é criador esperam um gestor aprovar. Cada pessoa também tem o acesso aos modelos.
+
+3
+00:00:23.652 --> 00:00:34.003
+No Histórico, a campanha Aguardando aprovação mostra Aprovar e Recusar. Ao recusar, escreva o motivo: quem criou vê.
+
+4
+00:00:34.003 --> 00:00:39.906
+Clique em Aprovar: a campanha entra na fila de envio.
+
+5
+00:00:39.906 --> 00:00:49.283
+Detalhes mostra o funil: enviadas, entregues, lidas e respondidas, e cada envio com a situação.
+
+6
+00:00:49.283 --> 00:01:00.300
+Busque pelo nome ou telefone e filtre pela situação. A falha mostra o motivo. Exportar baixa a lista em planilha.
+
+7
+00:01:00.300 --> 00:01:07.113
+Entregue e lida vêm do recibo do canal. Respondida conta quem escreveu até 3 dias depois do envio.
+
+8
+00:01:07.113 --> 00:01:12.705
+Arquivar tira a campanha da lista. As arquivadas ficam no botão Arquivadas.

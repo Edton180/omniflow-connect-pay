@@ -2,7 +2,7 @@
 titulo: Assistente de configuração
 resumo: Peça em português o que quer configurar. A IA monta um plano com filas, CRM, respostas rápidas, base de conhecimento, agentes e mais, e você confere antes de aplicar.
 categoria: Inteligência artificial
-ordem: 2
+ordem: 3
 telas: /ai-setup
 perfil: admin
 video: ia/assistente-de-configuracao

@@ -284,7 +284,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - S-2240 volta às pendências quando muda a impressão digital da exposição (setor, cargo, unidade, responsável e
   riscos com código da tabela 24, medição e EPC/EPI).
 
-## Fase 9 (12.136.0): portais
+## Fase 9 (12.138.0): portais
 
 - Tabelas `sst_portal_access` (código do funcionário ou link da empresa; só o SHA-256 fica no banco, código novo
   revoga o antigo), `sst_documents` (GED com `group_id` e `version`, `share_company`, `share_employee`, validade),
@@ -301,7 +301,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `client_*` da empresa cliente ligada (gestor da própria conta).
 - Telas `/sst/portais`, `/clinica-sst`, `/portal` e `/portal/empresa/:key`.
 
-## Fase 10a (12.137.0): indicadores e assistente de IA
+## Fase 10a (12.139.0): indicadores e assistente de IA
 
 - Tabela `sst_ai_runs` (tipo exams, pcmso, photo, atestado ou summary, título, parâmetros, resposta já conferida,
   provedor, modelo, autor). As imagens não ficam guardadas.
@@ -317,7 +317,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   (imagem ou `request_id` do pedido do portal), summary e history. Equipe da empresa.
 - Tela `/sst/indicadores`.
 
-## Fase 10b (12.137.0): faturamento, propostas e centros de custo
+## Fase 10b (12.139.0): faturamento, propostas e centros de custo
 
 - Tabelas `finance_cost_centers`, `sst_contracts`, `sst_contract_prices`, `sst_billings` (uma por contrato e
   mês, rascunho ou lançada) e `sst_quotes`; coluna `cost_center_id` em `accounts_payable`,
@@ -336,7 +336,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `cost_center_id` (sem vendas do PDV nem custo dos produtos, que não têm centro de custo).
 - Telas `/sst/faturamento` e `/proposta-sst/:link`.
 
-## Fase 10c (12.137.0): integração com ERP e folha, pasta de importação e espaço por plano
+## Fase 10c (12.139.0): integração com ERP e folha, pasta de importação e espaço por plano
 
 - Tabela `sst_imports` (empresa, origem upload ou api, arquivo, formato, situação, contagens, erros por linha,
   cópia do arquivo em `sst-docs/{empresa}/importacao`, autor ou token).

@@ -421,6 +421,25 @@ class EvolutionGoClient
         return $this->call($token, $method, $path, $payload);
     }
 
+    /** Baixa um arquivo da API (ex.: gravação de chamada); null quando não existe. */
+    public function download(string $token, string $path, int $maxBytes = 64 * 1024 * 1024): ?string
+    {
+        try {
+            $res = $this->http($token)->timeout(120)->withHeaders(['Accept' => '*/*'])->get($path);
+        } catch (ConnectionException $e) {
+            throw new EvolutionGoException($e->getMessage(), 0, profile: $this->profile);
+        }
+        if ($res->status() === 404) {
+            return null;
+        }
+        if ($res->failed()) {
+            $this->decode($res);
+        }
+        $body = $res->body();
+
+        return $body !== '' && strlen($body) <= $maxBytes ? $body : null;
+    }
+
     // ------------------------------------------------------------- base
 
     private static function sendOptions(array $o, bool $flat = false): array

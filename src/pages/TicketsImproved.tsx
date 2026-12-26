@@ -1218,7 +1218,7 @@ export default function TicketsImproved() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   {getStatusBadge(selectedTicket.status)}
-                  <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} tenantId={selectedTicket.tenant_id} />
+                  <CallButtons channelId={selectedTicket.channel_id} phone={selectedTicket.contact?.phone} tenantId={selectedTicket.tenant_id} contactId={selectedTicket.contact_id} ticketId={selectedTicket.id} />
                   {selectedTicket.status !== "closed" ? (
                     <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => { setCloseReason(""); setResolveOpen(true); }} title="Encerrar o atendimento">
                       <CheckCircle2 className="h-4 w-4 mr-1" />

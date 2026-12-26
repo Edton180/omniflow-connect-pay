@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.137.0] - 2026-12-26
+## [12.139.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 10a: indicadores e assistente de IA** (nova tela **Indicadores e IA**). Por
@@ -39,7 +39,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Corrigido
 - Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.
 
-## [12.136.0] - 2026-12-26
+## [12.138.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 9: portais da empresa e do funcionário** (nova tela **Portais**). O funcionário
@@ -52,6 +52,29 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Clínica de SST** (Integrações): a empresa cliente que também usa o sistema liga a própria conta à da clínica
   com um código de convite e vê o mesmo portal sem outro login; qualquer lado pode desligar.
 - ASO emitido ganha código de autenticidade e QR code no PDF, conferido na página pública de validação.
+
+## [12.137.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais das telas novas de disparos, modelos, fluxos e agentes de IA (texto e vídeo) na Central de Suporte:** disparo por planilha com dias, horários, prazo final e rascunho; permissões, aprovação e funil das campanhas; modelos de mensagem (onde usar, filas, Usar modelo na campanha e no atendimento); testar o fluxo, opções do menu vindas de outro sistema e bloco Modelo do WhatsApp; equipe de agentes com supervisor, follow-up, Chamar API, servidor MCP e arquivos e tabelas na base de conhecimento.
+- Vídeo do Disparo em massa regravado com a tela nova (Contatos ou Planilha, Rascunho e Usar modelo).
+
+## [12.136.0] - 2026-12-26
+
+### Adicionado
+- **Gravação das ligações da API WhatsApp BOB:** por canal (Canais › API WhatsApp BOB › Conectar › Chamadas
+  de voz e vídeo › **Gravar as ligações**). O áudio de cada ligação atendida vai para o **Histórico** de
+  Chamadas; o vídeo nunca é gravado. Precisa da API WhatsApp BOB 2.11.0 ou mais nova.
+- **Transcrição das ligações gravadas** com a chave de IA da empresa (OpenAI ou Groq): cada lado da ligação
+  é transcrito à parte, e a conversa aparece separada entre cliente e atendente.
+- **Ligações pelo WhatsApp oficial** (API da Meta): o cliente liga para o número oficial e a equipe atende
+  no navegador; a equipe também liga para o cliente. Só voz; a ligação fica com quem atendeu.
+- **Permissão do cliente:** no atendimento, botão de ligar › **Pedir permissão para ligar** manda o
+  “Podemos te ligar?” do WhatsApp; a resposta aparece na conversa e o botão de ligar confere a permissão.
+- **Gravação e transcrição da Meta:** com a gravação ligada no canal, a Meta avisa o cliente e manda o
+  áudio e a conversa transcrita (atendente e cliente), que abrem no **Histórico** de Chamadas.
+- Configuração por canal (Canais › Configurar › Conta e API): ligar as ligações, gravar, transcrever,
+  esconder o botão de ligar do cliente, aceitar só no horário de atendimento e quem recebe.
 
 ## [12.135.0] - 2026-12-26
 

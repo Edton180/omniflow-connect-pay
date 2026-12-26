@@ -47,6 +47,17 @@ class CallsTest extends EvolutionGoTestCase
         // Rotas de chamadas da BOB (antes da API simulada da instância)
         Http::fake(function ($request) {
             $path = parse_url($request->url(), PHP_URL_PATH);
+            if (parse_url($request->url(), PHP_URL_HOST) === 'api.groq.com') {
+                // Transcrição de cada lado da ligação gravada (contato, depois atendente)
+                $this->transcribed[] = $request;
+
+                return Http::response(array_shift($this->groq) ?? ['text' => '']);
+            }
+            if (str_starts_with($path, '/call/recording/') && $request->method() === 'GET') {
+                $this->bobCalls[] = ['GET '.$path, []];
+
+                return $this->recording === null ? Http::response(['error' => 'a chamada não tem gravação'], 404) : Http::response($this->recording, 200, ['Content-Type' => 'audio/wav']);
+            }
             if (! str_starts_with($path, '/call/') && ! preg_match('#^/instance/[^/]+/webhook$#', $path)) {
                 return null;
             }
@@ -83,6 +94,76 @@ class CallsTest extends EvolutionGoTestCase
     }
 
     private array $bornWith = [];
+
+    private ?string $recording = null;
+
+    private array $groq = [];
+
+    private array $transcribed = [];
+
+    /** WAV estéreo de 16 kHz: $left e $right dizem em quais segundos cada lado fala. */
+    private static function stereo(int $seconds, array $left, array $right): string
+    {
+        $pcm = '';
+        for ($i = 0; $i < $seconds * 16000; $i++) {
+            $sec = intdiv($i, 16000);
+            $pcm .= pack('vv', in_array($sec, $left, true) ? 8000 : 0, in_array($sec, $right, true) ? 8000 : 0);
+        }
+
+        return 'RIFF'.pack('V', 36 + strlen($pcm)).'WAVEfmt '.pack('VvvVVvv', 16, 1, 2, 16000, 64000, 4, 16).'data'.pack('V', strlen($pcm)).$pcm;
+    }
+
+    public function test_ligacao_gravada_pela_bob_vem_para_o_sistema_e_e_transcrita_por_lado(): void
+    {
+        $this->enable();
+        DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenantId, 'provider' => 'groq', 'api_key_encrypted' => 'gsk-empresa', 'is_active' => true]);
+        $url = '/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls';
+        $this->as($this->ana)->putJson($url, ['record' => true])->assertForbidden();
+        $this->as($this->admin)->putJson($url, ['record' => true, 'transcribe' => true])->assertOk()->assertJson(['record' => true, 'transcribe' => true]);
+        $this->assertContains(['/call/settings', ['record' => true]], $this->bobCalls);
+        $this->as($this->admin)->getJson($url)->assertJson(['record' => true, 'transcribe' => true, 'can_transcribe' => true]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+
+        $call = $this->ringing('GRAVADA');
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+        // Contato fala no 1º segundo; atendente responde no 3º
+        $this->recording = self::stereo(4, [0], [2]);
+        $this->groq = [
+            ['text' => 'Oi, quero saber do pedido', 'segments' => [['start' => 0.1, 'text' => ' Oi, quero saber do pedido']]],
+            ['text' => 'Claro, já vejo', 'segments' => [['start' => 2.0, 'text' => 'Claro, já vejo']]],
+        ];
+        $this->event('CallEnded', ['callId' => 'GRAVADA', 'status' => 'ended', 'durationSec' => 4, 'fromMe' => false, 'recorded' => true, 'recordingUrl' => '/call/recording/GRAVADA']);
+
+        $call = Store::system()->find('calls', $call['id']);
+        $this->assertStringEndsWith('.wav', (string) $call['recording_url']);
+        $this->assertEquals([
+            ['speaker' => 'contact', 'text' => 'Oi, quero saber do pedido', 'start' => 0.1],
+            ['speaker' => 'agent', 'text' => 'Claro, já vejo', 'start' => 2],
+        ], $call['transcript']);
+        $this->assertCount(2, $this->transcribed);
+        $this->assertSame('Bearer gsk-empresa', $this->transcribed[0]->header('Authorization')[0]);
+        // Cópia da BOB apagada depois de guardada aqui
+        $this->assertContains('/call/recording/GRAVADA', array_column($this->bobCalls, 0));
+    }
+
+    public function test_sem_transcricao_ligada_so_guarda_a_gravacao(): void
+    {
+        $this->enable();
+        $this->as($this->admin)->putJson('/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls', ['record' => true])->assertOk()->assertJson(['record' => true, 'transcribe' => false]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+        $call = $this->ringing('SOGRAVA');
+        $this->recording = self::stereo(1, [0], []);
+        $this->event('CallEnded', ['callId' => 'SOGRAVA', 'status' => 'ended', 'recorded' => true]);
+        $call = Store::system()->find('calls', $call['id']);
+        $this->assertNotEmpty($call['recording_url']);
+        $this->assertEmpty($call['transcript']);
+        $this->assertSame([], $this->transcribed);
+
+        // Sem "recorded" no evento nada é baixado
+        $call = $this->ringing('SEMGRAVACAO');
+        $this->event('CallEnded', ['callId' => 'SEMGRAVACAO', 'status' => 'ended']);
+        $this->assertNotContains('GET /call/recording/SEMGRAVACAO', array_column($this->bobCalls, 0));
+    }
 
     public function test_canal_novo_no_servidor_do_omniflow_ja_nasce_com_chamadas_ligadas(): void
     {
