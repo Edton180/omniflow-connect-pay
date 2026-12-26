@@ -1109,6 +1109,13 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
   período (dependem do módulo Analytics do plano).
 - **Agentes:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente
   (era "Relatórios de agentes").
+- **Desempenho:** tempo até a primeira resposta do atendente e duração dos atendimentos pela **mediana**
+  (metade foi mais rápida que o número; um atendimento esquecido aberto não distorce, como acontece com a média),
+  **capacidade** (novos x encerrados por dia: o saldo positivo mostra que a fila está crescendo), CSAT e
+  **qualidade por equipe e por atendente** (atendimentos, encerrados, medianas e CSAT).
+- **WhatsApp oficial:** mensagens contadas pela Meta, quantas foram cobradas e o custo estimado
+  (pelos preços de Canais › Custos do WhatsApp), por **categoria**, **número**, **equipe** e **autor**
+  (o atendente que mandou, ou "Automático" para disparos, chatbot e IA).
 - **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
 - **Ações em massa (só administrador):** na aba Exportar, filtre por situação, fila, conexão e
   período. **Contar atendimentos** mostra quantos são, **Exportar mensagens (.zip)** baixa um arquivo de
@@ -1122,6 +1129,12 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 |---|---|
 | ![Canais](../screenshots/abas/analises-e-relatorios--canais.png) | ![Horários](../screenshots/abas/analises-e-relatorios--horarios.png) |
 | ![Agentes](../screenshots/abas/analises-e-relatorios--agentes.png) | ![Exportar](../screenshots/abas/analises-e-relatorios--exportar.png) |
+| ![Desempenho](../screenshots/relatorios/desempenho.png) | ![Qualidade por equipe e atendente](../screenshots/relatorios/desempenho-qualidade.png) |
+| ![Consumo do WhatsApp oficial](../screenshots/relatorios/consumo-oficial.png) | ![Contatos únicos por mês (super admin)](../screenshots/relatorios/contatos-unicos.png) |
+
+O CSAT do alto da tela usa o mesmo cálculo do **Relatório de CSAT** (% de clientes satisfeitos).
+No painel do **super admin**, a aba **Relatórios** mostra os **contatos únicos por mês** de cada empresa
+(contatos diferentes atendidos no mês, nos últimos 6 meses).
 
 ### Relatórios financeiros e fiscais
 

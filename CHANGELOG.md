@@ -15,8 +15,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   agradecimento); vale a mais específica, senão a configuração geral.
 - **Relatório de CSAT** (Avaliações › Relatório de CSAT): % de satisfeitos, média de 0 a 5, taxa de resposta,
   CSAT dos últimos 12 meses, tabelas por equipe, atendente e canal, e últimos comentários.
+- **Relatórios › Desempenho:** primeira resposta e duração pela mediana, capacidade (novos x encerrados por dia),
+  CSAT e qualidade por equipe e por atendente.
+- **Relatórios › WhatsApp oficial:** mensagens contadas pela Meta, cobradas e custo estimado por categoria,
+  número, equipe e autor (atendente ou automático).
+- **Contatos únicos por mês** de cada empresa no painel do super admin (aba Relatórios).
+- Índices de atendimentos por empresa e data para os relatórios.
 
 ### Corrigido
+- O CSAT do alto de Relatórios usa o mesmo cálculo do Relatório de CSAT (antes era a média das notas × 20).
 - Ranking, painel de avaliações e média do Dashboard tratam notas de escalas diferentes (3, 5 e 0 a 10)
   na mesma faixa de 0 a 5, sem misturar uma nota 3 de 3 com uma nota 3 de 5.
 
