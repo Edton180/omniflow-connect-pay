@@ -3895,6 +3895,7 @@ return [
             'id' => 'uuid',
             'tenant_id' => 'uuid',
             'kind' => 'string',
+            'modality' => 'string',
             'course_id' => 'uuid',
             'company_id' => 'uuid',
             'title' => 'string',

@@ -2,6 +2,30 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.144.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 11: treinamentos pelas normas em vigor.** Cada turma agora tem **modalidade**
+  (presencial, semipresencial ou a distância), que sai no certificado. Pela Portaria MTE nº 1.259/2026, a NR-35 só
+  aceita treinamento presencial desde 16/07/2026: o sistema recusa turma de NR-35 que não seja presencial a partir
+  dessa data, e o painel mostra quem tem certificado de NR-35 feito a distância ou semipresencial, com prazo até
+  16/07/2027 para refazer, e o botão para inscrever numa turma presencial. Para o novo texto da NR-10 (Portaria
+  MTE nº 737/2026, em vigor a partir de 01/06/2027), turma de NR-10 só a distância deixa de ser aceita nessa data.
+- Botão **Cursos das NRs** em Treinamentos: cadastra os cursos que faltam com carga horária e reciclagem das
+  normas, incluindo os da nova NR-10 (básico 40 h, SEP 40 h, SEC 16 h, áreas classificadas 16 h, reciclagem 16 h
+  a cada 2 anos).
+- Varredura final das telas do módulo (todas as abas, sem erros) e tutorial de Treinamentos atualizado, com vídeo.
+
+### Corrigido
+- Segurança do Trabalho: **eSocial (SST)**, **Portais**, **Faturamento SST**, **Integração SST** e **Avaliação psicossocial**
+  saem do menu e da busca de quem não é administrador, gerente ou supervisor, e as rotas passam a exigir esses
+  perfis. Antes o atendente via os itens, mas o servidor recusava e a tela ficava vazia.
+
+### Técnico
+- Migração `000140`: `sst_trainings.modality` (padrão `presencial`). Regra no `beforeSave` de
+  `App\Services\Sst\SstTrainings::modalityRule` e espelhada em `src/lib/sst-trainings.ts` (`modalityProblem`,
+  `nr35ToRegularize`). Teste `tests/Feature/Sst/SstNormsTest`.
+
 ## [12.143.0] - 2026-12-26
 
 ### Alterado

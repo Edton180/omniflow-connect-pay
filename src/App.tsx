@@ -289,13 +289,13 @@ const App = () => (
             <Route path="/sst/treinamentos" element={<AuthGuard requireAuth><SstTrainings /></AuthGuard>} />
             <Route path="/sst/cipa" element={<AuthGuard requireAuth><SstCipa /></AuthGuard>} />
             <Route path="/sst/inspecoes" element={<AuthGuard requireAuth><SstInspections /></AuthGuard>} />
-            <Route path="/sst/psicossocial" element={<AuthGuard requireAuth><SstPsychosocial /></AuthGuard>} />
-            <Route path="/sst/esocial" element={<AuthGuard requireAuth><SstEsocial /></AuthGuard>} />
-            <Route path="/sst/portais" element={<AuthGuard requireAuth><SstPortals /></AuthGuard>} />
+            <Route path="/sst/psicossocial" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstPsychosocial /></AuthGuard>} />
+            <Route path="/sst/esocial" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstEsocial /></AuthGuard>} />
+            <Route path="/sst/portais" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstPortals /></AuthGuard>} />
             <Route path="/sst/indicadores" element={<AuthGuard requireAuth><SstIndicators /></AuthGuard>} />
-            <Route path="/sst/faturamento" element={<AuthGuard requireAuth><SstBilling /></AuthGuard>} />
-            <Route path="/sst/integracao" element={<AuthGuard requireAuth><SstIntegration /></AuthGuard>} />
-            <Route path="/clinica-sst" element={<AuthGuard requireAuth><SstLinkedClinic /></AuthGuard>} />
+            <Route path="/sst/faturamento" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstBilling /></AuthGuard>} />
+            <Route path="/sst/integracao" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstIntegration /></AuthGuard>} />
+            <Route path="/clinica-sst" element={<AuthGuard requireAuth requiredRoles={['tenant_admin', 'manager', 'supervisor']}><SstLinkedClinic /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />

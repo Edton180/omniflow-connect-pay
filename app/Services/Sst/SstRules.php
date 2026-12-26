@@ -105,6 +105,7 @@ class SstRules
         ],
         'sst_trainings' => [
             'kind' => ['training', 'event'],
+            'modality' => ['presencial', 'semipresencial', 'ead'],
             'status' => ['planned', 'done', 'canceled'],
         ],
         'sst_training_participants' => [
