@@ -1,6 +1,6 @@
 # Mesas, comandas e cozinha
 
-PDV, rodada 5 (versão 12.40.0), para restaurante, bar e lanchonete. Referência: Sischef. Tudo soma ao PDV
+PDV, rodada 5 (versão 12.40.0), para restaurante, bar e lanchonete. Tudo soma ao PDV
 de balcão: a mesa fechada vira uma venda normal (estoque, cashback, nota, caixa e relatório iguais).
 
 ## Preparar
@@ -42,4 +42,4 @@ e `pdv_settings.service_fee_percent`. Regras em `app/Services/Pdv/TabService.php
 `tabs`, `tab_get`, `tab_open`, `tab_update`, `tab_add_items`, `tab_item_status`, `tab_transfer`,
 `tab_close`, `tab_cancel` e `kitchen`. Testes em `tests/Feature/Pdv/TabsTest.php`.
 
-Ainda não tem: cardápio digital por QR Code, delivery com entregadores e integração com iFood.
+Ainda não tem: integração com iFood. Cardápio digital e delivery estão em [cardapio-digital.md](cardapio-digital.md) e [delivery.md](delivery.md).
