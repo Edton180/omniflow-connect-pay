@@ -27,7 +27,7 @@ grep -q 'scripts/atualizador.sh' /etc/cron.d/omniflow-atualizador
 
 # 1. Pedido, como o botão do painel
 artisan omniflow:atualizacao --pedir=sistema
-estado | grep -q '"state":"pending"'
+grep -q '"state":"pending"' <<<"$(estado)"
 
 # 2. O agente, com o mesmo ambiente do cron
 cd /
