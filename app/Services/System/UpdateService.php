@@ -1214,7 +1214,16 @@ class UpdateService
     {
         $f = $this->dir().'/progress.json';
 
-        return is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+        $p = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+        // "Atualizando" sem a trava do processo há mais de 5 minutos: o processo morreu (ex.: versão antiga,
+        // servidor reiniciado). Sem isto o botão Atualizar ficava desligado para sempre.
+        if (is_array($p) && ($p['state'] ?? '') === 'running' && ! self::updating()
+            && time() - (int) strtotime((string) ($p['at'] ?? 'now')) > 300) {
+            $p['state'] = 'error';
+            $p['message'] = 'A atualização anterior parou no meio e não terminou. Nenhum dado foi apagado: clique em Atualizar de novo.';
+        }
+
+        return $p;
     }
 
     private function record(string $from, ?string $to, string $status, ?string $error, ?string $backup, ?string $snapshot): void
