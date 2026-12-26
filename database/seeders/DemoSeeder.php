@@ -345,7 +345,7 @@ class DemoSeeder extends Seeder
                     'next_due' => $this->now->copy()->subDays($daysAgo)->addMonthsNoOverflow($months)->toDateString()]);
             }
             if ($issued) {
-                DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo),
+                DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo), 'auth_code' => \App\Services\Sst\SstPcmso::authCode(),
                     'snapshot' => json_encode(\App\Services\Sst\SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             }
         };
@@ -596,6 +596,48 @@ TXT]);
         }
         $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
         $this->sstEsocialDemo($tenant, $m);
+        $this->sstPortalDemo($tenant, $m);
+    }
+
+    /** Fase 9: pedidos e conversas dos portais, um documento no GED e uma entrega de EPI esperando a assinatura remota. */
+    private function sstPortalDemo(string $tenant, string $company): void
+    {
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $first = $emps[0];
+        $usinagem = DB::table('sst_sectors')->where('company_id', $company)->where('name', 'Usinagem')->value('id');
+        $torneiro = DB::table('sst_roles')->where('company_id', $company)->where('name', 'Torneiro mecânico')->value('id');
+        $at = fn (int $hours) => $this->now->copy()->subHours($hours);
+        $req = function (string $kind, array $payload, string $author, int $hours, ?string $employee = null) use ($tenant, $company, $at) {
+            DB::table('sst_portal_requests')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $employee, 'kind' => $kind,
+                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE), 'author' => $author, 'status' => 'pending', 'created_at' => $at($hours), 'updated_at' => $at($hours)]);
+        };
+        $req('employee', ['name' => 'Otávio Ramos', 'cpf' => $this->cpf('390533447'), 'admission_date' => $this->now->copy()->addDays(5)->toDateString(), 'sector_id' => $usinagem, 'role_id' => $torneiro, 'phone' => '5511976551234'], 'RH Metalúrgica Horizonte', 20);
+        $req('exam', ['name' => 'Otávio Ramos', 'cpf' => $this->cpf('390533447'), 'role_id' => $torneiro, 'kind' => 'admissional', 'preferred_date' => $this->now->copy()->addDays(2)->toDateString(), 'notes' => 'Começa na próxima segunda.'], 'RH Metalúrgica Horizonte', 19);
+        $req('atestado', ['starts_on' => $this->now->copy()->subDays(1)->toDateString(), 'days' => 2, 'cid' => 'J11', 'notes' => null], $emps[1]->name, 3, $emps[1]->id);
+        $msg = function (?string $employee, bool $fromPortal, string $author, string $body, int $hours) use ($tenant, $company, $at) {
+            DB::table('sst_portal_messages')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $employee, 'from_portal' => $fromPortal,
+                'author' => $author, 'body' => $body, 'read_at' => $fromPortal && $hours > 10 ? $at($hours - 1) : null, 'created_at' => $at($hours)->format('Y-m-d H:i:s.u')]);
+        };
+        $msg(null, true, 'RH Metalúrgica Horizonte', 'Bom dia! O PGR novo já foi emitido? A fiscalização pediu a versão deste ano.', 30);
+        $msg(null, false, 'Dra. Helena Prado', 'Bom dia! Já está no portal, em Documentos › Programas e laudos.', 28);
+        $msg(null, true, 'RH Metalúrgica Horizonte', 'Perfeito, obrigado. Mandei o pedido do admissional do Otávio.', 2);
+        // Documento do GED: contrato de prestação de serviços (PDF de exemplo)
+        $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 66>>stream\nBT /F1 18 Tf 60 760 Td (Contrato de prestacao de servicos de SST) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
+        [$path] = \App\Support\MediaStorage::put('sst-docs', $tenant.'/ged', $pdf, 'application/pdf');
+        $group = Schema::newId();
+        foreach ([1, 2] as $v) {
+            $this->row('sst_documents', ['tenant_id' => $tenant, 'company_id' => $company, 'group_id' => $group, 'version' => $v, 'title' => 'Contrato de prestação de serviços', 'category' => 'contrato',
+                'file_url' => '/files/sst-docs/'.$path, 'file_name' => 'contrato.pdf', 'size' => strlen($pdf), 'share_company' => true, 'share_employee' => false,
+                'valid_until' => $this->now->copy()->addMonths(10)->toDateString(), 'notes' => $v === 2 ? 'Reajuste anual' : null, 'created_at' => $this->now->copy()->subMonths($v === 1 ? 12 : 1)]);
+        }
+        // Convite de ligação entre contas com código conhecido, para o tutorial da empresa cliente (só no banco de demonstração)
+        $this->row('sst_account_links', ['tenant_id' => $tenant, 'company_id' => $company, 'invite_hash' => hash('sha256', 'CLINICADEMO1'), 'status' => 'pending', 'invite_expires_at' => $this->now->copy()->addDays(7)]);
+        // Entrega de EPI do primeiro funcionário esperando a assinatura pelo portal
+        $p = DB::table('sst_ppe')->where('tenant_id', $tenant)->where('name', 'Óculos de proteção incolor')->first();
+        if ($p) {
+            $this->row('sst_ppe_deliveries', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $first->id, 'ppe_id' => $p->id, 'quantity' => 1, 'reason' => 'troca',
+                'delivered_at' => $this->now->copy()->subHours(5), 'ca_number' => $p->ca_number, 'ca_expires_on' => $p->ca_expires_on, 'stock_moved' => false]);
+        }
     }
 
     /** Fase 8: eventos de SST do eSocial da metalúrgica (um S-2240 aceito com recibo e outro pronto para enviar). */

@@ -372,6 +372,8 @@ export const ptBR = {
     sstInspections: 'Inspeções e denúncias',
     sstPsychosocial: 'Avaliação psicossocial',
     sstEsocial: 'eSocial (SST)',
+    sstPortals: 'Portais (SST)',
+    sstLinkedClinic: 'Clínica de SST',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
     accountsReceivable: 'Financeiro',

@@ -153,6 +153,7 @@ return [
     'sst_psy_surveys' => ['all' => ['tenant_manager']],
     'sst_psy_invites' => ['select' => ['tenant_manager']],
     'sst_esocial_events' => ['select' => ['tenant_manager']],
+    'sst_documents' => ['all' => ['tenant']], // GED; acessos, pedidos, conversas e ligações só pela function sst-portal
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
     'sst_machines' => ['all' => ['tenant']],

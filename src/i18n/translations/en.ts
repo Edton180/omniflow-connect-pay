@@ -357,6 +357,8 @@ export const en = {
     sstInspections: 'Inspections and reports',
     sstPsychosocial: 'Psychosocial assessment',
     sstEsocial: 'eSocial (SST)',
+    sstPortals: 'Portals (OHS)',
+    sstLinkedClinic: 'OHS clinic',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Finance',

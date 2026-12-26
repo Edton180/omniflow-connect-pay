@@ -284,3 +284,20 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - S-2240 volta às pendências quando muda a impressão digital da exposição (setor, cargo, unidade, responsável e
   riscos com código da tabela 24, medição e EPC/EPI).
 
+## Fase 9 (12.135.0): portais
+
+- Tabelas `sst_portal_access` (código do funcionário ou link da empresa; só o SHA-256 fica no banco, código novo
+  revoga o antigo), `sst_documents` (GED com `group_id` e `version`, `share_company`, `share_employee`, validade),
+  `sst_portal_messages`, `sst_account_links` (convite de 12 caracteres por 7 dias, só o SHA-256) e
+  `sst_portal_requests` (sector, role, employee, exam, atestado; pending, approved ou refused com motivo).
+  `sst_ppe_deliveries.signed_via` (painel ou portal) e `sst_asos.auth_code`.
+- `App\Services\Sst\SstPortal` resolve o acesso, monta as visões do funcionário e da empresa, valida os pedidos
+  (CPF, setor e cargo da própria empresa, CID) e, na aprovação, cria setor, cargo, funcionário, agendamento de
+  exame ou afastamento com o atestado no GED.
+- Público: `GET /api/portal`, `aso/{id}`, `programa/{id}`, `arquivo/{tipo}/{id}`; `POST epi/{id}/assinar`, `pedidos`,
+  `mensagens`. A chave vai no cabeçalho `X-Portal-Key`. Limites nomeados `sst-portal` (120 por minuto por IP) e
+  `sst-portal-write` (20 por minuto por chave e IP). Arquivos só dentro de `sst-docs/{empresa do sistema}/`.
+- `POST /api/functions/sst-portal`: acessos, pedidos, conversas, convites e ligações (gestor da clínica) e as ações
+  `client_*` da empresa cliente ligada (gestor da própria conta).
+- Telas `/sst/portais`, `/clinica-sst`, `/portal` e `/portal/empresa/:key`.
+

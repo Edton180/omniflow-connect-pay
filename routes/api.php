@@ -113,6 +113,17 @@ Route::prefix('esocial-contador/{key}')->middleware('throttle:30,1')->where(['ke
         Route::get('/xml/{id}', 'xml')->where('id', '[0-9a-f-]{36}');
     });
 
+// ------------------------------------------------------------------ portais de SST (empresa cliente e funcionário)
+Route::prefix('portal')->middleware('throttle:sst-portal')->controller(\App\Http\Controllers\Public\SstPortalController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::get('aso/{id}', 'aso')->where('id', '[0-9a-f-]{36}');
+    Route::get('programa/{id}', 'program')->where('id', '[0-9a-f-]{36}');
+    Route::get('arquivo/{kind}/{id}', 'file')->where(['kind' => 'documento|laudo', 'id' => '[0-9a-f-]{36}']);
+    Route::post('epi/{id}/assinar', 'sign')->where('id', '[0-9a-f-]{36}')->middleware('throttle:sst-portal-write');
+    Route::post('pedidos', 'request')->middleware('throttle:sst-portal-write');
+    Route::post('mensagens', 'message')->middleware('throttle:sst-portal-write');
+});
+
 // ------------------------------------------------------------------ eleição da CIPA (link pessoal do eleitor)
 Route::prefix('cipa/votar/{token}')->middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40}'])
     ->controller(\App\Http\Controllers\Public\CipaVoteController::class)->group(function () {
