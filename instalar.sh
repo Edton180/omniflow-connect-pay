@@ -1368,6 +1368,11 @@ if [[ "$LOCAL" != "1" ]]; then
 fi
 if command -v crontab >/dev/null 2>&1 && [[ "$(id -u)" == "0" || "$LOCAL" == "1" ]]; then
   etapa "Agente de atualização (botões Atualizar do painel)"
+  # Rodando à mão (não pelo agente): um agente antigo preso no meio de uma atualização segura a trava e
+  # nenhum pedido do painel é aplicado. Encerra o que estiver preso; o cron o roda de novo em 1 minuto.
+  if [[ "${OMNIFLOW_PELO_AGENTE:-0}" != "1" ]] && command -v pkill >/dev/null 2>&1; then
+    pkill -f "${ROOT}/scripts/atualizador.sh" 2>/dev/null && info "Agente de atualização preso encerrado (volta sozinho em 1 minuto)" || true
+  fi
   bash "${ROOT}/scripts/atualizador.sh" --instalar-cron
 fi
 

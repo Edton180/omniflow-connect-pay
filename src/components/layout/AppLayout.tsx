@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { AppSidebar } from "./AppSidebar";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppTopBar } from "./AppTopBar";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -66,7 +67,10 @@ function AppShell({ children }: AppLayoutProps) {
                 <p className="max-w-md text-sm text-muted-foreground">Ela não faz parte do plano da empresa ou do seu perfil de acesso. Fale com o administrador da empresa.</p>
                 <Button variant="outline" onClick={() => navigate("/dashboard")}>Voltar ao painel</Button>
               </div>
-            ) : children}
+            ) : (
+              // Erro numa tela não derruba o menu: o restante do sistema continua navegável
+              <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+            )}
           </motion.div>
         </AnimatePresence>
       </main>
