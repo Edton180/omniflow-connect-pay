@@ -351,3 +351,14 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `GET afastamentos` (`desde`, até 2 anos), paginados com `pagina` e `por_pagina` (até 500).
 - `POST /api/functions/sst-integration` (só administradores e gerentes): overview e import.
 - Tela `/sst/integracao`; campo do espaço em Planos.
+
+## Fase 11 (12.140.0): treinamentos pelas normas em vigor
+
+- `sst_trainings.modality`: `presencial` (padrão), `semipresencial` ou `ead` (migração `000140`).
+- NR-35 (Portaria MTE nº 1.259/2026): a partir de 16/07/2026, turma de NR-35 só presencial (422 no servidor e
+  aviso na tela). Certificados de NR-35 válidos de turmas não presenciais aparecem no painel para regularização até
+  16/07/2027, menos para quem já tem certificado presencial.
+- NR-10 (Portaria MTE nº 737/2026, vigência 01/06/2027): turma de NR-10 só a distância é recusada a partir de
+  01/06/2027 (a parte prática é presencial). Cursos-padrão com as cargas do novo texto.
+- A regra vale na gravação e na alteração da modalidade, do curso ou da data de início.
+

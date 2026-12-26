@@ -297,8 +297,12 @@ module.exports = [
                 acao: (h) => h.mostrar('aside a[href="/sst/treinamentos"]') },
             { legenda: 'Na lista de pendências, o botão Inscrever leva o funcionário para a próxima turma daquele curso.',
                 acao: (h) => h.mostrar(h.page.locator('main button:has-text("Inscrever")').first()) },
+            { legenda: 'Desde 16/07/2026 a NR-35 só vale presencial. Quem fez o curso a distância aparece aqui, com prazo até 16/07/2027 para refazer numa turma presencial.',
+                acao: (h) => h.mostrar(h.page.getByText('Inscrever em turma presencial').first()) },
             { legenda: 'Em Cursos ficam os treinamentos das NRs, com a carga horária, a reciclagem e as empresas ou cargos que exigem cada um.', foto: true,
                 acao: (h) => h.clicar('main [role="tab"]:has-text("Cursos")', 1000) },
+            { legenda: 'O botão Cursos das NRs cadastra de uma vez os cursos que faltam, já com a carga horária e a reciclagem das normas, inclusive os da nova NR-10.',
+                acao: (h) => h.mostrar('main button:has-text("Cursos das NRs")') },
             { legenda: 'Clique em Novo curso. Informe o nome, a norma, a carga horária, a reciclagem e o conteúdo, que vai no certificado. Em Exigido para, escolha a empresa e o cargo.', foto: true,
                 acao: async (h) => {
                     await h.clicar('main button:has-text("Novo curso")');
@@ -309,7 +313,7 @@ module.exports = [
                     await opcao(h, dialogo(h).locator('button[role=combobox]').nth(0), 'Metalúrgica Horizonte');
                     await opcao(h, dialogo(h).locator('button[role=combobox]').nth(1), 'Soldador');
                 } },
-            { legenda: 'Salve. Para marcar a turma, clique em Nova turma ou evento, escolha o curso, a empresa, a data, o local, o instrutor, as vagas e o valor por participante.', foto: true,
+            { legenda: 'Salve. Para marcar a turma, clique em Nova turma ou evento, escolha o curso, a empresa, a modalidade, a data, o local, o instrutor, as vagas e o valor por participante. NR-35 só aceita turma presencial.', foto: true,
                 acao: async (h) => {
                     await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500);
                     await h.clicar('main button:has-text("Nova turma ou evento")');
