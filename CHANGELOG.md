@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.141.0] - 2026-12-26
+
+### Alterado
+- **Tutoriais do atendimento regravados** com as funções novas: **Encaminhar** mensagem para outra conversa,
+  **Enviar e encerrar** (olho riscado), nota interna em conversa encerrada, velocidade do áudio (1x, 1,5x, 2x) e
+  **Transcrever**. Contatos, filas, canais (com QR Code real), configurar canal, chat interno e os demais vídeos do
+  atendimento foram gravados de novo na tela atual.
+
 ## [12.140.0] - 2026-12-26
 
 ### Corrigido
