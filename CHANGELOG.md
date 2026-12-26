@@ -9,6 +9,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   forma (ex.: R$ 50 no Pix e o resto no dinheiro). Sem valor, a forma fica com o que falta. Ao mudar o valor de uma
   forma, a última se ajusta sozinha para fechar o total. A tela mostra o que já foi pago, o que falta e o troco, e
   não deixa fechar a venda com valor faltando. Antes, a primeira forma ocupava o total e não havia como dividir.
+  Vale também para a **Ordem de Serviço**: Pix + dinheiro, com o troco calculado no campo "Recebido" e impresso no
+  comprovante.
 - **PDV: item avulso procura no estoque.** Ao digitar no item avulso aparecem os produtos do estoque (nome, código,
   estoque e preço); escolher um troca o item pelo produto, com preço, promoção e baixa de estoque. Sem escolher, o
   texto fica como item avulso. Linha avulsa deixada em branco não entra mais na venda.
