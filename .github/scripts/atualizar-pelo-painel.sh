@@ -46,6 +46,9 @@ if ! grep -q '"agent_online":true' <<<"$final" || ! grep -q '"state":"done"' <<<
   exit 1
 fi
 
+# O comando que o painel mostra para ligar o agente usa a pasta de verdade no servidor
+grep -q "\"agent_install\":\"sudo bash ${ROOT}/scripts/atualizador.sh --instalar-cron\"" <<<"$final"
+
 # 4. Um segundo pedido logo depois também é aceito (nada ficou preso "em andamento")
 artisan omniflow:atualizacao --pedir=sistema >/dev/null
 artisan omniflow:atualizacao --status=done --mensagem="teste" >/dev/null
