@@ -122,9 +122,40 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await expect(page.getByText("Venda 1002").first()).toBeVisible();
   });
 
+  test("venda com item avulso que vira produto do estoque e paga em duas formas", async ({ page }) => {
+    await open(page, "/service-orders");
+    await page.getByRole("button", { name: /Nova venda/i }).first().click();
+    await page.getByRole("button", { name: /Item avulso/ }).click();
+    // Digitar no item avulso lista os produtos do estoque
+    await page.keyboard.type("Vestido midi");
+    await page.getByRole("option", { name: /Vestido midi azul/ }).first().click();
+    await page.getByLabel("Quantidade do item 1").fill("2");
+    // Item avulso de verdade: texto livre com preço digitado (vírgula aceita)
+    await page.getByRole("button", { name: /Item avulso/ }).click();
+    await page.keyboard.type("Ajuste de barra");
+    await page.getByLabel("Preço do item 2").fill("15,50");
+    await page.keyboard.press("F2");
+    const pagamento = page.locator("[role=dialog]").last();
+    await pagamento.getByLabel("Valor da próxima forma de pagamento").fill("50");
+    await pagamento.getByRole("button", { name: /PIX \(Manual\)/ }).click();
+    await pagamento.getByRole("button", { name: /Dinheiro/ }).click();
+    await pagamento.getByRole("button", { name: /Fechar venda/ }).click();
+    await expect(page.getByText(/Venda Nº \d+ registrada/)).toBeVisible();
+    const ultima = await api(page, "/data", { table: "service_orders", op: "select", select: "*", order: [{ column: "order_number", ascending: false }], limit: 1 });
+    const venda = (ultima.json?.data ?? ultima.json)[0];
+    const formas = typeof venda.payment_details === "string" ? JSON.parse(venda.payment_details) : venda.payment_details;
+    expect(formas.map((f: any) => f.method)).toEqual(["pix_manual", "cash"]);
+    expect(formas[0].amount).toBe(50);
+    expect(Math.round((formas[0].amount + formas[1].amount) * 100) / 100).toBe(Number(venda.total_value));
+    const itens = await select(page, "service_order_items", [{ column: "service_order_id", op: "eq", value: venda.id }]);
+    expect(itens.find((i) => i.description === "Vestido midi azul")?.product_id).toBeTruthy();
+    expect(itens.find((i) => i.description === "Ajuste de barra")?.product_id ?? null).toBeNull();
+  });
+
   test("maquininhas do PDV listam a maquininha da loja", async ({ page }) => {
     await open(page, "/service-orders");
-    await page.getByRole("button", { name: "Maquininhas" }).click();
+    await page.locator("button[aria-haspopup=menu]", { hasText: "Configurar" }).click();
+    await page.getByRole("menuitem", { name: /Maquininhas/ }).click();
     const dialog = page.locator("[role=dialog]").first();
     await expect(dialog.getByText("Maquininha do caixa 1")).toBeVisible();
     // A simulada avisa, na própria tela, que não movimenta dinheiro
@@ -133,7 +164,8 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
 
   test("conciliação mostra o que passou na maquininha", async ({ page }) => {
     await open(page, "/service-orders");
-    await page.getByRole("button", { name: "Conciliação" }).click();
+    await page.locator("button[aria-haspopup=menu]", { hasText: "Relatórios" }).click();
+    await page.getByRole("menuitem", { name: /Conciliação/ }).click();
     const dialog = page.locator("[role=dialog]").first();
     await expect(dialog.getByText("Vendas aprovadas")).toBeVisible();
     await expect(dialog.getByText("Líquido a receber")).toBeVisible();

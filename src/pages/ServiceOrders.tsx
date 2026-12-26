@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
-import { PackageSearch, Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera, Send, ShieldCheck, FileText, PackageOpen } from "lucide-react";
+import { ChevronDown, PackageSearch, Plus, Search, ClipboardList, Loader2, Trash2, DollarSign, Calendar, User, Printer, Receipt, CreditCard, Wrench, ScanBarcode, Settings, Box, Star, AlertCircle, ShoppingCart, CheckSquare, Store, ArrowUpDown, ArrowDown, ArrowUp, Lock, Unlock, PieChart, X, History, Download, UserPlus, Edit, MoreVertical, RotateCcw, Scale, Keyboard, Gift, PauseCircle, BarChart3, Tag, UtensilsCrossed, QrCode, Camera, Send, ShieldCheck, FileText, PackageOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
@@ -26,6 +26,9 @@ import { PDVPermissionsDialog } from "@/components/serviceOrders/PDVPermissionsD
 import { FiscalPanel } from "@/components/serviceOrders/FiscalPanel";
 import { SaleCompletedDialog } from "@/components/serviceOrders/SaleCompletedDialog";
 import { DiscountInput } from "@/components/serviceOrders/DiscountInput";
+import { NumberField } from "@/components/serviceOrders/NumberField";
+import { ItemProductPicker } from "@/components/serviceOrders/ItemProductPicker";
+import { brl } from "@/lib/rtc";
 import { PdvShortcutsDialog, shortcutAction, shortcutKeys, type ShortcutMap } from "@/components/serviceOrders/PdvShortcutsDialog";
 import { CameraScanner, cameraScanSupported } from "@/components/common/CameraScanner";
 import { PixQrDialog, pixReady, type PixSettings } from "@/components/serviceOrders/PixQrDialog";
@@ -115,6 +118,9 @@ export default function ServiceOrders() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [saleTab, setSaleTab] = useState("product");
+  // Pagamento é uma aba da tela da venda (Produto, Cliente, Pagamento, Detalhes)
+  const paymentOpen = dialogOpen && saleTab === "payment";
+  const setPaymentOpen = (v: boolean) => setSaleTab(v ? "payment" : "product");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [pixAmount, setPixAmount] = useState<number | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -144,7 +150,6 @@ export default function ServiceOrders() {
   const [focusDiscount, setFocusDiscount] = useState(0);
   const [favoritesView, setFavoritesViewState] = useState<"blocks" | "list">(() => (pref.get("favorites_view", "blocks") === "list" ? "list" : "blocks"));
   const setFavoritesView = (v: "blocks" | "list") => { setFavoritesViewState(v); pref.set("favorites_view", v); };
-  const [paymentOpen, setPaymentOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
   const [countedByMethod, setCountedByMethod] = useState<Record<string, number>>({});
@@ -468,13 +473,16 @@ export default function ServiceOrders() {
       if (!dialogOpen || paymentOpen) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key.length === 1) {
-        setBarcodeInput(prev => prev + e.key);
+        const code = barcodeInput + e.key;
+        setBarcodeInput(code);
         clearTimeout(barcodeTimeout.current);
+        // Leitor sem Enter no fim: o código completo (com o último dígito) vai depois de 100 ms parado
         barcodeTimeout.current = setTimeout(() => {
-          if (barcodeInput.length > 3) handleBarcodeScan(barcodeInput);
+          if (code.length > 3) handleBarcodeScan(code);
           setBarcodeInput("");
         }, 100);
       } else if (e.key === "Enter" && barcodeInput.length > 0) {
+        clearTimeout(barcodeTimeout.current); // senão o mesmo código entra duas vezes
         handleBarcodeScan(barcodeInput);
         setBarcodeInput("");
       }
@@ -568,37 +576,70 @@ export default function ServiceOrders() {
         return [...prev, priced({ description: product.name, quantity: qty, unit_price: Number(product.unit_price) || 0, product_id: product.id, auto: true })];
       });
     } else {
+      setNewRow(items.length);
       setItems([...items, { description: "", quantity: 1, unit_price: 0 }]);
     }
   };
+  // Linha do item avulso recém-criada: o cursor vai direto para a descrição
+  const [newRow, setNewRow] = useState<number | null>(null);
 
   const updateItem = (index: number, field: keyof ServiceOrderItem, value: any) => {
-    if (field === "unit_price" && userPermissions && !userPermissions.can_change_price) return;
-    const newItems = [...items];
-    (newItems[index] as any)[field] = value;
-    // Mexeu no preço ou desconto: a promoção deixa de recalcular este item
-    if (field === "unit_price" || field === "discount") newItems[index].auto = false;
-    if (field === "quantity") newItems[index] = priced(newItems[index]);
-    setItems(newItems);
+    // Item avulso tem preço livre; produto do estoque só com permissão de alterar preço
+    if (field === "unit_price" && items[index]?.product_id && userPermissions && !userPermissions.can_change_price) return;
+    setItems((prev) => prev.map((it, i) => {
+      if (i !== index) return it;
+      const next: ServiceOrderItem = { ...it, [field]: value };
+      // Mexeu no preço ou desconto: a promoção deixa de recalcular este item
+      if (field === "unit_price" || field === "discount") next.auto = false;
+      return field === "quantity" ? priced(next) : next;
+    }));
+  };
+  // Item avulso: escolheu um produto do estoque na lista → vira o produto, com preço e promoção dele
+  const pickItemProduct = (index: number, product: any) => {
+    setItems((prev) => prev.map((it, i) => i !== index ? it
+      : priced({ description: product.name, quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1, unit_price: Number(product.unit_price) || 0, product_id: product.id, auto: true })));
+    setNewRow(null);
   };
 
   const removeItem = (index: number) => setItems(items.filter((_, i) => i !== index));
 
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  // Várias formas na mesma venda: ao mudar o valor de uma, a última outra forma (fora as da
+  // maquininha, que já foram cobradas) fica com o que falta para fechar o total.
+  const rebalance = (list: PaymentSplit[], changed: number): PaymentSplit[] => {
+    if (!list.length) return list;
+    let j = -1;
+    for (let k = list.length - 1; k >= 0; k--) if (k !== changed && !list[k].tef_transaction_id) { j = k; break; }
+    if (j < 0) return list;
+    const others = list.reduce((s, p, k) => (k === j ? s : s + Number(p.amount || 0)), 0);
+    return list.map((p, k) => (k === j ? { ...p, amount: r2(Math.max(0, total - others)) } : p));
+  };
+  // Valor digitado antes de escolher a forma ("R$ 50 no Pix, o resto no cartão")
+  const [payValue, setPayValue] = useState(0);
   const addPayment = (method: string) => {
-    const remaining = Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0));
-    if (remaining <= 0) return;
+    const open = r2(Math.max(0, total - payments.reduce((s, p) => s + p.amount, 0)));
+    // Sem valor digitado: a forma nova fica com o que falta (ou entra zerada para dividir)
+    const amount = r2(payValue > 0 ? payValue : open);
+    setPayValue(0);
     // Cartão com maquininha ativa: a cobrança passa nela antes de entrar na venda.
     if (CARD_TEF[method] && tefReady) {
-      setTefAsk({ method, tefMethod: CARD_TEF[method], amount: Math.round(remaining * 100) / 100, installments: 1 });
+      if (amount <= 0) { toast({ title: "Digite o valor que vai no cartão", description: "O total já está coberto: informe quanto passar na maquininha." }); return; }
+      setTefAsk({ method, tefMethod: CARD_TEF[method], amount, installments: 1 });
       return;
     }
     const installments = (method === "credit_card" || method === "credit_installments" || ON_ACCOUNT.includes(method)) ? 1 : undefined;
     const first_due = ON_ACCOUNT.includes(method) ? new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0] : undefined;
-    setPayments([...payments, { method, amount: remaining, installments, first_due }]);
+    const next = [...payments, { method, amount, installments, first_due }];
+    // Dinheiro pode passar do total (troco); as outras formas dividem com a anterior
+    setPayments(amount > open + 0.009 && method !== "cash" ? rebalance(next, next.length - 1) : next);
+    if (amount <= 0) setTimeout(() => (document.getElementById(`pay-amount-${next.length - 1}`) as HTMLInputElement | null)?.focus(), 50);
   };
 
   const updatePayment = (index: number, field: string, value: any) => {
-    setPayments(prev => prev.map((p, i) => i === index ? { ...p, [field]: value } : p));
+    setPayments(prev => {
+      const next = prev.map((p, i) => i === index ? { ...p, [field]: value } : p);
+      return field === "amount" ? rebalance(next, index) : next;
+    });
   };
 
   const removePayment = (index: number) => setPayments(payments.filter((_, i) => i !== index));
@@ -610,8 +651,10 @@ export default function ServiceOrders() {
   const paymentStatus = totalPaid >= total ? "paid" : totalPaid > 0 ? "partially_paid" : "pending";
 
   // Cash change calculation
-  const cashPayment = payments.find(p => p.method === "cash");
-  const cashChange = cashPayment && cashReceived > 0 ? cashReceived - cashPayment.amount : 0;
+  // Troco só no primeiro pagamento em dinheiro (o "Recebido" aparece nele)
+  const cashIndex = payments.findIndex(p => p.method === "cash");
+  const overPaid = r2(totalPaid - total);
+  const closingSale = ["completed", "delivered"].includes(formData.status);
 
   // ========== PDV: item em foco, favoritos, cliente e finalização ==========
   const selectProduct = (product: any) => {
@@ -776,7 +819,7 @@ export default function ServiceOrders() {
     const ids = new Set(presales.map((p) => p.id));
     if (seenPresales.current) {
       const fresh = presales.filter((p) => !seenPresales.current!.has(p.id));
-      if (fresh.length) toast({ title: "Pré-venda chegou", description: `${fresh[0].seller_name || "Vendedor"}: ${fresh[0].title} · R$ ${Number(fresh[0].total).toFixed(2)}. Receba em Vendas em espera (${sk.held}).` });
+      if (fresh.length) toast({ title: "Pré-venda chegou", description: `${fresh[0].seller_name || "Vendedor"}: ${fresh[0].title} · ${brl(Number(fresh[0].total))}. Receba em Vendas em espera (${sk.held}).` });
     }
     seenPresales.current = ids;
   }, [presales]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -806,6 +849,17 @@ export default function ServiceOrders() {
   const fiscalActive = [true, 1, "1", "true"].includes(fiscalConfig?.is_active);
   const openPayment = () => {
     if (!formData.title) return;
+    // Linha de item avulso deixada em branco não entra na venda
+    const blank = (i: ServiceOrderItem) => !i.product_id && !i.description.trim() && !Number(i.unit_price);
+    const kept = items.filter((i) => !blank(i));
+    if (kept.length !== items.length) setItems(kept); // valem zero: o total não muda
+    const unnamed = kept.findIndex((i) => !i.product_id && !i.description.trim());
+    if (unnamed >= 0) {
+      toast({ title: "Item sem descrição", description: `Digite o produto ou a descrição do item ${unnamed + 1}.`, variant: "destructive" });
+      setNewRow(unnamed);
+      return;
+    }
+    if (kept.length === 0 && !editingOrder) return;
     if (presaleMode) { sendPresale(); return; }
     // Forma padrão: entra sozinha cobrindo o total quando ainda não há pagamento
     if (!editingOrder && payments.length === 0 && total > 0 && ["completed", "delivered"].includes(formData.status)) {
@@ -816,6 +870,9 @@ export default function ServiceOrders() {
       const rest = Math.round((total - credit) * 100) / 100;
       if (rest > 0 && defaultPayment) auto.push({ method: defaultPayment, amount: rest, installments: defaultPayment === "credit_card" ? 1 : undefined });
       if (auto.length) setPayments(auto);
+    } else if (payments.length && Math.abs(totalPaid - total) > 0.009) {
+      // Itens mudaram depois do pagamento (ou venda reaberta para editar): a última forma acompanha o total novo
+      setPayments(rebalance(payments, -1));
     }
     setPaymentOpen(true);
   };
@@ -840,8 +897,11 @@ export default function ServiceOrders() {
   };
   const f2Ref = useRef<() => void>(() => {});
   f2Ref.current = () => {
-    if (paymentOpen) saveMutation.mutate();
-    else if (dialogOpen) openPayment();
+    if (paymentOpen) {
+      if (saveMutation.isPending) return;
+      if (closingSale && items.length > 0 && remaining > 0.009) { toast({ title: `Faltam ${brl(remaining)}`, description: "Escolha a forma de pagamento do que falta.", variant: "destructive" }); return; }
+      saveMutation.mutate();
+    } else if (dialogOpen) openPayment();
   };
 
   // Teclas de atalho do caixa (lista em PdvShortcutsDialog). As teclas F funcionam mesmo com o cursor num campo.
@@ -896,7 +956,7 @@ export default function ServiceOrders() {
         defect_reported: formData.defect_reported, checklist: formData.checklist,
         contact_id: selectedContactId, discount,
         items: items.map((i) => ({ product_id: i.product_id, description: i.description, quantity: i.quantity, unit_price: i.unit_price, discount: i.discount || 0 })),
-        payments: payments.map((p) => p.method === "cash" && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
+        payments: payments.map((p, k) => k === cashIndex && cashReceived > p.amount ? { ...p, amount: cashReceived } : p),
         store_id: selectedStoreId || null, cash_register_id: currentCashRegister?.id || null,
         assigned_to: assignedTo || null, notify_customer: notifyCustomer,
         reservation_ids: reservationIds.filter((id) => contactReservations.some((r: any) => r.id === id)),
@@ -924,7 +984,7 @@ export default function ServiceOrders() {
         setDialogOpen(false);
         return;
       }
-      toast({ title: t("common.success"), description: ["completed", "delivered"].includes(sale?.status) ? `Venda Nº ${sale?.order_number ?? ""} registrada.` : `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
+      toast({ title: t("common.success"), description: ["completed", "delivered"].includes(sale?.status) ? `Venda Nº ${sale?.order_number ?? ""} ${editingOrder ? "atualizada" : "registrada"}.` : `${t("serviceOrders.savedSuccess")} Nº ${sale?.order_number ?? ""}` });
       // Venda nova: abre a tela de impressão dos comprovantes (fiscal e não fiscal).
       if (!editingOrder && sale?.id) {
         const c: any = contacts.find((x: any) => x.id === sale.contact_id);
@@ -1005,73 +1065,73 @@ export default function ServiceOrders() {
       {janela}
       <div className="h-[calc(100vh-4rem)] flex flex-col">
         {tenantId && <div className="px-3 pt-2 empty:hidden"><OfflineSalesBar tenantId={tenantId} registerId={currentCashRegister?.id || null} /></div>}
-        {/* Header Bar */}
-        <div className="flex items-center justify-between p-3 border-b bg-card gap-2 flex-wrap">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-bold flex items-center gap-2">
-              <Store className="h-5 w-5 text-primary" /> PDV
-            </h1>
-            {stores.length > 1 && (
-              <Select value={selectedStoreId} onValueChange={setSelectedStoreId}>
-                <SelectTrigger className="w-[180px] h-8"><SelectValue placeholder="Selecionar loja" /></SelectTrigger>
-                <SelectContent>
-                  {stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}
-            {stores.length === 0 && tenantId && (
-              <Button size="sm" variant="outline" onClick={async () => {
-                const { error } = await db.from("stores").insert({ tenant_id: tenantId, name: "Loja Principal" });
-                if (!error) { queryClient.invalidateQueries({ queryKey: ["stores"] }); toast({ title: "Loja criada!" }); }
-              }}>
-                <Plus className="h-3 w-3 mr-1" /> Criar Loja
-              </Button>
-            )}
+        {/* Cabeçalho do PDV: ações de venda à esquerda, caixa à direita; o resto agrupado em menus */}
+        <div className="space-y-2 border-b bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <h1 className="text-lg font-bold flex items-center gap-2">
+                <Store className="h-5 w-5 text-primary" /> PDV
+              </h1>
+              {stores.length > 1 && (
+                <Select value={selectedStoreId} onValueChange={setSelectedStoreId}>
+                  <SelectTrigger className="w-[180px] h-8"><SelectValue placeholder="Selecionar loja" /></SelectTrigger>
+                  <SelectContent>
+                    {stores.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+              {stores.length === 0 && tenantId && (
+                <Button size="sm" variant="outline" onClick={async () => {
+                  const { error } = await db.from("stores").insert({ tenant_id: tenantId, name: "Loja Principal" });
+                  if (!error) { queryClient.invalidateQueries({ queryKey: ["stores"] }); toast({ title: "Loja criada!" }); }
+                }}>
+                  <Plus className="h-3 w-3 mr-1" /> Criar Loja
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {currentCashRegister ? (
+                <>
+                  <Badge className="bg-green-600 text-white gap-1"><Unlock className="h-3 w-3" /> Caixa aberto · {format(new Date(currentCashRegister.opened_at), "HH:mm")}</Badge>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="outline" aria-label="Ações do caixa"><Lock className="h-4 w-4 mr-1" /> Caixa <ChevronDown className="h-3 w-3 ml-1" /></Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64">
+                      <DropdownMenuLabel>Caixa</DropdownMenuLabel>
+                      <DropdownMenuItem onClick={() => setShowCashDashboard(!showCashDashboard)}><PieChart className="h-4 w-4 mr-2" /> {showCashDashboard ? "Esconder resumo" : "Resumo do caixa"}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => { setMovementType("withdrawal"); setMovementDialog(true); }}><ArrowDown className="h-4 w-4 mr-2" /> Sangria (retirada)</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => { setMovementType("supplement"); setMovementDialog(true); }}><ArrowUp className="h-4 w-4 mr-2" /> Suprimento (reforço)</DropdownMenuItem>
+                      <DropdownMenuItem onClick={reprintLast}><Printer className="h-4 w-4 mr-2" /> Reimprimir última venda</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => { setReturnOrderId(null); setReturnOpen(true); }}><RotateCcw className="h-4 w-4 mr-2" /> Devolução e troca</DropdownMenuItem>
+                      <DropdownMenuItem onClick={async () => { const r = await pdv<{ summary: any }>({ action: "summary", register_id: currentCashRegister.id }); printCashReport(r.summary, { company: tenant?.name, store: currentStore?.name }); }}><Printer className="h-4 w-4 mr-2" /> Imprimir parcial do caixa</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => setStoresTodayOpen(true)}><Store className="h-4 w-4 mr-2" /> Caixas das lojas hoje</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setClosedRegistersDialog(true)}><History className="h-4 w-4 mr-2" /> Histórico de caixas</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setCloseCashDialog(true)}><Lock className="h-4 w-4 mr-2" /> Fechar caixa</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" onClick={() => selectedStoreId ? setOpenCashDialog(true) : toast({ title: "Selecione uma loja primeiro", variant: "destructive" })}>
+                    <Unlock className="h-3 w-3 mr-1" /> Abrir caixa
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setClosedRegistersDialog(true)}>
+                    <History className="h-3 w-3 mr-1" /> Histórico
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setStoresTodayOpen(true)}>
+                    <Store className="h-3 w-3 mr-1" /> Caixas das lojas
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
-          
-          {/* Cash register status */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {currentCashRegister ? (
-              <>
-                <Badge className="bg-green-600 text-white gap-1"><Unlock className="h-3 w-3" /> Caixa Aberto</Badge>
-                <span className="text-xs text-muted-foreground">
-                  desde {format(new Date(currentCashRegister.opened_at), "HH:mm")}
-                </span>
-                <Button size="sm" variant="outline" onClick={() => setShowCashDashboard(!showCashDashboard)}>
-                  <PieChart className="h-3 w-3 mr-1" /> Resumo
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline" aria-label="Ações do caixa"><MoreVertical className="h-4 w-4 mr-1" /> Ações</Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60">
-                    <DropdownMenuLabel>Ações do caixa</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => { setMovementType("withdrawal"); setMovementDialog(true); }}><ArrowDown className="h-4 w-4 mr-2" /> Sangria</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => { setMovementType("supplement"); setMovementDialog(true); }}><ArrowUp className="h-4 w-4 mr-2" /> Suprimento</DropdownMenuItem>
-                    <DropdownMenuItem onClick={reprintLast}><Printer className="h-4 w-4 mr-2" /> Reimprimir última venda</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => { setReturnOrderId(null); setReturnOpen(true); }}><RotateCcw className="h-4 w-4 mr-2" /> Devolução e troca</DropdownMenuItem>
-                    <DropdownMenuItem onClick={async () => { const r = await pdv<{ summary: any }>({ action: "summary", register_id: currentCashRegister.id }); printCashReport(r.summary, { company: tenant?.name, store: currentStore?.name }); }}><PieChart className="h-4 w-4 mr-2" /> Imprimir parcial do caixa</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setClosedRegistersDialog(true)}><History className="h-4 w-4 mr-2" /> Histórico de caixas</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setCloseCashDialog(true)}><Lock className="h-4 w-4 mr-2" /> Fechar caixa</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
-            ) : (
-              <>
-                <Button size="sm" onClick={() => selectedStoreId ? setOpenCashDialog(true) : toast({ title: "Selecione uma loja primeiro", variant: "destructive" })}>
-                  <Unlock className="h-3 w-3 mr-1" /> Abrir Caixa
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setClosedRegistersDialog(true)}>
-                  <History className="h-3 w-3 mr-1" /> Histórico
-                </Button>
-              </>
-            )}
-          </div>
-          
+
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => handleNewOrder("sale")} disabled={!currentCashRegister} className="gap-1">
-              <Plus className="h-4 w-4" /> Nova Venda
+              <Plus className="h-4 w-4" /> Nova venda
             </Button>
             <Button size="sm" variant="secondary" onClick={() => handleNewOrder("os")} disabled={!currentCashRegister} className="gap-1">
               <ClipboardList className="h-4 w-4" /> Nova OS
@@ -1079,51 +1139,58 @@ export default function ServiceOrders() {
             <Button size="sm" variant="outline" onClick={() => handleNewOrder("sale", true)} className="gap-1" title="Monte a venda e mande ao caixa (não precisa de caixa aberto)">
               <Send className="h-4 w-4" /> Pré-venda
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setQuotesOpen(true)} className="gap-1" title="Orçamentos: mandar ao cliente, imprimir e transformar em venda">
-              <FileText className="h-4 w-4" /> Orçamentos
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setConsignmentsOpen(true)} className="gap-1" title="Consignados: produtos com revendedoras e clientes, acerto no caixa">
-              <PackageOpen className="h-4 w-4" /> Consignados
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setPickingOpen(true)} className="gap-1" title="Separação de pedidos: bipe os itens e avise o cliente">
-              <PackageSearch className="h-4 w-4" /> Separação
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="gap-1"><ShoppingCart className="h-4 w-4" /> Pedidos <ChevronDown className="h-3 w-3" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuItem onClick={() => setQuotesOpen(true)}><FileText className="h-4 w-4 mr-2" /> Orçamentos</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setConsignmentsOpen(true)}><PackageOpen className="h-4 w-4 mr-2" /> Consignados</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setPickingOpen(true)}><PackageSearch className="h-4 w-4 mr-2" /> Separação de pedidos</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link to="/pdv/mesas"><UtensilsCrossed className="h-4 w-4 mr-2" /> Mesas e comandas</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/pdv/delivery"><Send className="h-4 w-4 mr-2" /> Delivery e retirada</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/pdv/cozinha"><UtensilsCrossed className="h-4 w-4 mr-2" /> Cozinha</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="gap-1"><BarChart3 className="h-4 w-4" /> Relatórios <ChevronDown className="h-3 w-3" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuItem onClick={() => setReportOpen(true)}><BarChart3 className="h-4 w-4 mr-2" /> Vendas, comissão e curva ABC</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setReconciliationOpen(true)}><Scale className="h-4 w-4 mr-2" /> Conciliação da maquininha</DropdownMenuItem>
+                {currentCashRegister && <DropdownMenuItem onClick={() => setShowCashDashboard(true)}><PieChart className="h-4 w-4 mr-2" /> Resumo do caixa</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="gap-1"><Settings className="h-4 w-4" /> Configurar <ChevronDown className="h-3 w-3" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuItem onClick={() => setExtrasOpen(true)}><Settings className="h-4 w-4 mr-2" /> Configurações do caixa (Pix, atalhos, balança, cashback)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTerminalsOpen(true)}><CreditCard className="h-4 w-4 mr-2" /> Maquininhas de cartão</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setPermissionsOpen(true)}><ShieldCheck className="h-4 w-4 mr-2" /> Permissões dos operadores</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setShortcutsOpen(true)}><Keyboard className="h-4 w-4 mr-2" /> Teclas de atalho</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {pendingApprovals.length > 0 && (
               <Button size="sm" variant="destructive" onClick={() => setApprovalsOpen(true)} className="gap-1">
                 <ShieldCheck className="h-4 w-4" /> Descontos para aprovar ({pendingApprovals.length})
               </Button>
             )}
-            <Select value={listView} onValueChange={(v) => setListView(v as "register" | "open_os")}>
-              <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="register">Vendas deste caixa</SelectItem>
-                <SelectItem value="open_os">OS em aberto</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button size="sm" variant="outline" onClick={() => setStoresTodayOpen(true)} className="gap-1">
-              <Store className="h-4 w-4" /> Caixas das lojas
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setTerminalsOpen(true)} className="gap-1" title="Maquininhas do PDV">
-              <CreditCard className="h-4 w-4" /> Maquininhas
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setReconciliationOpen(true)} className="gap-1" title="Conciliação da maquininha">
-              <Scale className="h-4 w-4" /> Conciliação
-            </Button>
-            <Button size="sm" variant="outline" asChild className="gap-1" title="Mesas e comandas do restaurante">
-              <Link to="/pdv/mesas"><UtensilsCrossed className="h-4 w-4" /> Mesas</Link>
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setReportOpen(true)} className="gap-1" title="Vendas por período, comissão e curva ABC">
-              <BarChart3 className="h-4 w-4" /> Relatório
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setExtrasOpen(true)} className="gap-1" title="Cashback, taxa de serviço, Pix do caixa, teclas de atalho e balança">
-              <Settings className="h-4 w-4" /> Configurações do caixa
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setPermissionsOpen(true)} className="gap-1">
-              <Settings className="h-4 w-4" />
-            </Button>
-            <div className="relative">
-              <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Buscar..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-48 h-8 pl-8" />
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Select value={listView} onValueChange={(v) => setListView(v as "register" | "open_os")}>
+                <SelectTrigger className="h-8 w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="register">Vendas deste caixa</SelectItem>
+                  <SelectItem value="open_os">OS em aberto</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="relative">
+                <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Buscar venda..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-48 h-8 pl-8" />
+              </div>
             </div>
           </div>
         </div>
@@ -1136,14 +1203,14 @@ export default function ServiceOrders() {
               <Button size="sm" variant="ghost" onClick={() => setShowCashDashboard(false)}><X className="h-4 w-4" /></Button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {Number(currentCashRegister.opening_balance).toFixed(2)}</div><div className="text-xs text-muted-foreground">Saldo Inicial</div></CardContent></Card>
-              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</div><div className="text-xs text-muted-foreground">Vendas ({orders.length})</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">{brl(Number(currentCashRegister.opening_balance))}</div><div className="text-xs text-muted-foreground">Saldo Inicial</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-green-600 dark:text-green-400">{brl(salesToday)}</div><div className="text-xs text-muted-foreground">Vendas ({orders.length})</div></CardContent></Card>
               <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold text-blue-600 dark:text-blue-400">{paidToday}</div><div className="text-xs text-muted-foreground">Vendas Pagas</div></CardContent></Card>
-              <Card><CardContent className="p-3 text-center"><div className={`text-lg font-bold ${movementsNet >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {movementsNet.toFixed(2)}</div><div className="text-xs text-muted-foreground">Movimentações</div></CardContent></Card>
-              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">R$ {expectedCash.toFixed(2)}</div><div className="text-xs text-muted-foreground">Dinheiro esperado na gaveta</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className={`text-lg font-bold ${movementsNet >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{brl(movementsNet)}</div><div className="text-xs text-muted-foreground">Movimentações</div></CardContent></Card>
+              <Card><CardContent className="p-3 text-center"><div className="text-lg font-bold">{brl(expectedCash)}</div><div className="text-xs text-muted-foreground">Dinheiro esperado na gaveta</div></CardContent></Card>
               <Card><CardContent className="p-3"><div className="text-xs space-y-1">
                 {Object.entries(paymentBreakdown).map(([k, v]) => (
-                  <div key={k} className="flex justify-between"><span className="capitalize">{paymentMethods.find(m => m.value === k)?.label || k}</span><span className="font-medium">R$ {Number(v).toFixed(2)}</span></div>
+                  <div key={k} className="flex justify-between"><span className="capitalize">{paymentMethods.find(m => m.value === k)?.label || k}</span><span className="font-medium">{brl(Number(v))}</span></div>
                 ))}
               </div></CardContent></Card>
             </div>
@@ -1159,7 +1226,7 @@ export default function ServiceOrders() {
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="name" fontSize={10} />
                         <YAxis fontSize={10} />
-                        <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                        <Tooltip formatter={(v: number) => `${brl(v)}`} />
                         <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -1175,7 +1242,7 @@ export default function ServiceOrders() {
                             <span className="font-medium text-sm">{s.name}</span>
                             <span className="text-xs text-muted-foreground ml-2">({s.count} vendas)</span>
                           </div>
-                          <span className="font-bold text-sm text-primary">R$ {s.value.toFixed(2)}</span>
+                          <span className="font-bold text-sm text-primary">{brl(s.value)}</span>
                         </div>
                       ))}
                     </div>
@@ -1190,7 +1257,7 @@ export default function ServiceOrders() {
                 {cashMovements.slice(0, 5).map((m: any) => (
                   <div key={m.id} className="flex justify-between items-center text-xs p-1 rounded bg-card">
                     <span><Badge variant="outline" className={m.type === "withdrawal" ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>{m.type === "withdrawal" ? "Sangria" : "Suprimento"}</Badge> {m.reason} <span className="text-muted-foreground">— {(m as any).profiles?.full_name}</span></span>
-                    <span className="font-medium">R$ {Number(m.amount).toFixed(2)}</span>
+                    <span className="font-medium">{brl(Number(m.amount))}</span>
                   </div>
                 ))}
               </div>
@@ -1296,7 +1363,7 @@ export default function ServiceOrders() {
                         <Badge variant="outline" className={`text-xs ${order.payment_status === "paid" ? "text-green-600 dark:text-green-400 border-green-500" : order.payment_status === "partially_paid" ? "text-orange-600 dark:text-orange-400 border-orange-500" : "text-muted-foreground"}`}>
                           {order.payment_status === "paid" ? "Pago" : order.payment_status === "partially_paid" ? "Parcial" : "Pendente"}
                         </Badge>
-                        <span className="font-bold text-sm">R$ {Number(order.total_value).toFixed(2)}</span>
+                        <span className="font-bold text-sm">{brl(Number(order.total_value))}</span>
                       </div>
                     </div>
                   </CardContent>
@@ -1340,13 +1407,14 @@ export default function ServiceOrders() {
             </div>
           </div>
 
-          <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
+          <div className="flex flex-1 min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
             {/* ===== Esquerda: produto, cliente e detalhes ===== */}
-            <div className="flex w-full flex-col border-b lg:w-[44%] lg:border-b-0 lg:border-r bg-muted/20 min-h-0">
-              <Tabs value={saleTab} onValueChange={setSaleTab} className="flex flex-1 flex-col min-h-0">
-                <TabsList className="m-3 mb-0 grid grid-cols-3">
+            <div className="flex w-full shrink-0 flex-col border-b lg:w-[44%] lg:shrink lg:border-b-0 lg:border-r bg-muted/20 lg:min-h-0">
+              <Tabs value={saleTab} onValueChange={(v) => (v === "payment" ? openPayment() : setSaleTab(v))} className="flex flex-1 flex-col min-h-0">
+                <TabsList className={`m-3 mb-0 grid ${presaleMode ? "grid-cols-3" : "grid-cols-4"}`}>
                   <TabsTrigger value="product"><Box className="h-4 w-4 mr-1" /> Produto</TabsTrigger>
                   <TabsTrigger value="customer"><User className="h-4 w-4 mr-1" /> Cliente</TabsTrigger>
+                  {!presaleMode && <TabsTrigger value="payment"><DollarSign className="h-4 w-4 mr-1" /> Pagamento</TabsTrigger>}
                   <TabsTrigger value="details"><ClipboardList className="h-4 w-4 mr-1" /> Detalhes</TabsTrigger>
                 </TabsList>
 
@@ -1388,7 +1456,7 @@ export default function ServiceOrders() {
                               <p className="text-xs text-muted-foreground">{product.sku || product.barcode || "sem código"}{stockLabel(product)}</p>
                               {promoLabel(product) && <p className="text-xs font-medium text-orange-600">{promoLabel(product)}</p>}
                             </div>
-                            <span className="text-sm font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
+                            <span className="text-sm font-semibold">{brl(Number(product.unit_price))}</span>
                           </button>
                         ))}
                         {filteredProducts.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
@@ -1420,7 +1488,7 @@ export default function ServiceOrders() {
                             <div><Label className="text-[11px]">Desconto</Label><DiscountInput value={focusDiscount} base={focusQty * focusPrice} onChange={(v) => { setFocusDiscount(v); setFocusManual(true); }} disabled={!userPermissions?.can_give_discount} /></div>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-sm">Subtotal <b>R$ {Math.max(0, focusQty * focusPrice - focusDiscount).toFixed(2)}</b></span>
+                            <span className="text-sm">Subtotal <b>{brl(Math.max(0, focusQty * focusPrice - focusDiscount))}</b></span>
                             <Button size="sm" onClick={addFocused}><Plus className="h-4 w-4 mr-1" /> Adicionar (Enter)</Button>
                           </div>
                         </div>
@@ -1434,7 +1502,7 @@ export default function ServiceOrders() {
                   </div>
 
                   {/* Favoritos */}
-                  <div className="flex flex-1 flex-col rounded-lg border bg-card min-h-0">
+                  <div className={`max-h-64 flex-col rounded-lg border bg-card min-h-0 lg:flex lg:max-h-none lg:flex-1 ${favoriteProducts.length ? "flex" : "hidden"}`}>
                     <div className="flex items-center justify-between rounded-t-lg bg-primary/90 px-3 py-1.5 text-primary-foreground">
                       <span className="text-sm font-semibold flex items-center gap-1"><Star className="h-4 w-4" /> Favoritos</span>
                       <div className="flex gap-1">
@@ -1453,7 +1521,7 @@ export default function ServiceOrders() {
                                 {product.image_url ? <img src={product.image_url} alt="" className="h-14 w-full object-cover" /> : <Box className="h-5 w-5 text-muted-foreground" />}
                               </div>
                               <p className="truncate text-xs font-medium">{product.name}</p>
-                              <p className="text-xs font-semibold text-primary">R$ {Number(product.unit_price).toFixed(2)}</p>
+                              <p className="text-xs font-semibold text-primary">{brl(Number(product.unit_price))}</p>
                             </button>
                           ))}
                         </div>
@@ -1461,7 +1529,7 @@ export default function ServiceOrders() {
                         <div className="divide-y">
                           {favoriteProducts.map((product: any) => (
                             <button key={product.id} type="button" onClick={() => addItem(product)} className="flex w-full items-center justify-between px-2 py-1.5 text-left text-sm hover:bg-accent">
-                              <span className="truncate">{product.name}</span><span className="font-semibold">R$ {Number(product.unit_price).toFixed(2)}</span>
+                              <span className="truncate">{product.name}</span><span className="font-semibold">{brl(Number(product.unit_price))}</span>
                             </button>
                           ))}
                         </div>
@@ -1490,17 +1558,17 @@ export default function ServiceOrders() {
                       {selectedContact.phone && <p className="text-muted-foreground">Telefone: {selectedContact.phone}</p>}
                       {selectedContactDoc && <p className="text-muted-foreground">CPF/CNPJ: {selectedContactDoc}</p>}
                       <p className={creditBalance > 0 ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}>
-                        Crédito na loja (devolução e cashback): R$ {creditBalance.toFixed(2)}
+                        Crédito na loja (devolução e cashback): {brl(creditBalance)}
                       </p>
                       {customerStatus?.credit_limit != null && (
                         <p className="text-muted-foreground">
-                          Limite do crediário: R$ {customerStatus.credit_limit.toFixed(2)} · em aberto R$ {customerStatus.open.toFixed(2)} ·{" "}
-                          <span className={customerStatus.available && customerStatus.available > 0 ? "font-medium text-foreground" : "font-medium text-destructive"}>disponível R$ {(customerStatus.available ?? 0).toFixed(2)}</span>
+                          Limite do crediário: {brl(customerStatus.credit_limit)} · em aberto {brl(customerStatus.open)} ·{" "}
+                          <span className={customerStatus.available && customerStatus.available > 0 ? "font-medium text-foreground" : "font-medium text-destructive"}>disponível {brl((customerStatus.available ?? 0))}</span>
                         </p>
                       )}
                       {customerStatus && customerStatus.overdue_count > 0 && (
                         <p className="flex items-center gap-1 font-medium text-destructive">
-                          <AlertCircle className="h-4 w-4" /> {customerStatus.overdue_count} parcela(s) vencida(s): R$ {customerStatus.overdue.toFixed(2)}
+                          <AlertCircle className="h-4 w-4" /> {customerStatus.overdue_count} parcela(s) vencida(s): {brl(customerStatus.overdue)}
                         </p>
                       )}
                       <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setSheetContactId(selectedContact.id)}>Ver ficha financeira</Button>
@@ -1570,81 +1638,253 @@ export default function ServiceOrders() {
                     </div>
                   </div>
                 </TabsContent>
+                {/* Pagamento na própria tela da venda: os itens continuam à vista ao lado */}
+                <TabsContent value="payment" className="flex-1 space-y-3 overflow-auto p-3 m-0">
+                  <div className="flex items-end justify-between rounded-lg border bg-card p-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">{editingOrder ? "Atualizar venda" : "Total a pagar"}</p>
+                      <p className="text-2xl font-bold text-primary">{brl(total)}</p>
+                    </div>
+                    <div className="text-right text-xs text-muted-foreground">
+                      <p>Subtotal {brl(subtotal)}{discount > 0 ? ` − desconto ${brl(discount)}` : ""}</p>
+                      <p>Cliente: {selectedContact?.name || "não identificado"}</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <div className={`space-y-2 pt-3 border-t ${items.length > 0 && payments.length === 0 && total > 0 ? "ring-2 ring-destructive/50 rounded-lg p-2 animate-pulse" : ""}`}>
+                      <Label className="text-xs font-semibold flex items-center gap-1">
+                        Formas de Pagamento
+                        {items.length > 0 && payments.length === 0 && total > 0 && (
+                          <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
+                        )}
+                      </Label>
+                      {payments.map((p, idx) => {
+                        const methodInfo = paymentMethods.find(m => m.value === p.method);
+                        const iconMap: Record<string, string> = {
+                          pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                          cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                          credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
+                        };
+                        return (
+                        <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
+                          <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-2">
+                              <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
+                              <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
+                            </div>
+                            <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <NumberField id={`pay-amount-${idx}`} className="h-7 text-sm" value={p.amount} decimals={2} onValueChange={(v) => updatePayment(idx, "amount", v)} disabled={!!p.tef_transaction_id} aria-label={`Valor em ${methodInfo?.label || p.method}`} />
+                            {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && (
+                              <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
+                                <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  {Array.from({ length: ON_ACCOUNT.includes(p.method) ? 24 : 12 }, (_, i) => i + 1).map(n => (
+                                    <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          </div>
+                          {p.method === "pix_manual" && pixReady(pdvConfig) && p.amount > 0 && (
+                            <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => setPixAmount(Math.round(p.amount * 100) / 100)}>
+                              <QrCode className="mr-1 h-3 w-3" /> Mostrar QR Code do Pix
+                            </Button>
+                          )}
+                          {idx === cashIndex && (
+                            <div className="space-y-1 pt-1">
+                              <div className="flex items-center gap-2">
+                                <Label className="text-xs whitespace-nowrap">Recebido:</Label>
+                                <NumberField className="h-7 text-sm" value={cashReceived} decimals={2} onValueChange={setCashReceived} aria-label="Dinheiro recebido" />
+                              </div>
+                              {cashReceived > 0 && (
+                                <div className={`text-xs font-bold ${cashReceived >= p.amount ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                                  {cashReceived >= p.amount ? `Troco: ${brl(cashReceived - p.amount)}` : `Faltam ${brl(p.amount - cashReceived)} em dinheiro`}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {ON_ACCOUNT.includes(p.method) && (
+                            <div className="flex items-center gap-2">
+                              <Label className="text-xs whitespace-nowrap">1º vencimento:</Label>
+                              <Input type="date" className="h-7 text-sm" value={p.first_due || ""} onChange={(e) => updatePayment(idx, "first_due", e.target.value)} />
+                            </div>
+                          )}
+                          {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && p.installments && p.installments > 1 && (
+                            <div className="text-xs text-muted-foreground">
+                              {p.installments}x de {brl((p.amount / p.installments))}
+                            </div>
+                          )}
+                          {p.tef_transaction_id && (
+                            <div className="text-[11px] text-green-700 dark:text-green-400">
+                              Maquininha: NSU {p.tef_nsu}{p.tef_brand ? ` · ${p.tef_brand}` : ""}{p.tef_last4 ? ` ••••${p.tef_last4}` : ""}
+                              {p.tef_simulated && <span className="text-amber-600"> · simulado</span>}
+                            </div>
+                          )}
+                        </div>
+                        );
+                      })}
+                      {overLimit && (
+                        <p className="flex items-start gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
+                          <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> A prazo passa do limite do cliente: disponível {brl((customerStatus?.available ?? 0))}. Ajuste o valor ou use outra forma.
+                        </p>
+                      )}
+                      {payments.length > 0 && (
+                        <div className="space-y-0.5 rounded-lg bg-muted/50 p-2 text-xs">
+                          <div className="flex justify-between"><span>Pago</span><b>{brl(totalPaid)}</b></div>
+                          {remaining > 0.009 && <div className="flex justify-between text-destructive"><span>Falta</span><b>{brl(remaining)}</b></div>}
+                          {overPaid > 0.009 && (payments[cashIndex] ? <div className="flex justify-between text-green-700 dark:text-green-400"><span>Troco (dinheiro)</span><b>{brl(overPaid)}</b></div>
+                            : <div className="flex justify-between text-destructive"><span>Passou do total</span><b>{brl(overPaid)}</b></div>)}
+                        </div>
+                      )}
+                      {/* Formas sempre à mostra: dá para dividir a venda em quantas formas quiser */}
+                      <div className={`space-y-2 rounded-lg border-2 border-dashed p-3 ${remaining > 0 ? "border-primary/30 bg-primary/5" : "border-border"}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-primary">{payments.length ? "Adicionar outra forma" : "Escolha a forma"}</span>
+                          <div className="flex items-center gap-1">
+                            <Label htmlFor="pay-value" className="text-[11px] text-muted-foreground whitespace-nowrap">Valor</Label>
+                            <NumberField id="pay-value" className="h-7 w-28 text-sm" value={payValue} decimals={2} onValueChange={setPayValue} placeholder={remaining > 0 ? remaining.toFixed(2).replace(".", ",") : "0,00"} aria-label="Valor da próxima forma de pagamento" />
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">Digite o valor e clique na forma. Sem valor, a forma fica com o que falta{payments.length ? "; ao mudar um valor acima, a última forma se ajusta sozinha" : ""}.</p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {paymentMethods.filter(m => m.value !== "store_credit" || creditBalance > 0).map(m => {
+                            const iconMap: Record<string, string> = {
+                              pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
+                              cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
+                              credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
+                            };
+                            const isSelected = payments.some(p => p.method === m.value);
+                            return (
+                              <button
+                                key={m.value}
+                                type="button"
+                                className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
+                                onClick={() => addPayment(m.value)}
+                              >
+                                <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
+                                <span className="font-medium truncate">{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {items.length > 0 && payments.length === 0 && total > 0 && (
+                        <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-xs text-destructive font-medium text-center">
+                          <AlertCircle className="h-3 w-3 inline mr-1" />
+                          Selecione pelo menos uma forma de pagamento
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                    <div className="space-y-2 border-t pt-3">
+                      <p className="text-xs font-semibold">Ao fechar a venda</p>
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        <label className="flex items-center gap-2"><Checkbox checked={afterPrint} onCheckedChange={(v) => setAfterPrint(!!v)} /> Imprimir comprovante</label>
+                        {fiscalActive && <label className="flex items-center gap-2"><Checkbox checked={afterNfce} onCheckedChange={(v) => setAfterNfce(!!v)} /> Gerar NFC-e</label>}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>Forma de pagamento padrão:</span>
+                        <Select value={defaultPayment || "none"} onValueChange={(v) => setDefaultPayment(v === "none" ? "" : v)}>
+                          <SelectTrigger className="h-7 w-44"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Nenhuma</SelectItem>
+                            {paymentMethods.filter((m) => !ON_ACCOUNT.includes(m.value) && m.value !== "store_credit").map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Confira e clique em <b>{editingOrder ? "Salvar" : "Fechar venda"}</b> (ou {sk.finish}), embaixo do total.</p>
+                    <Button variant="outline" className="w-full" onClick={() => setPaymentOpen(false)}>Voltar aos produtos</Button>
+                </TabsContent>
               </Tabs>
             </div>
 
-            {/* ===== Direita: itens da venda e total ===== */}
-            <div className="flex flex-1 flex-col min-h-0">
+            {/* ===== Direita: itens da venda e total (no celular o total fica preso embaixo) ===== */}
+            <div className="flex flex-col lg:flex-1 lg:min-h-0">
               <div className="flex items-center justify-between border-b bg-card px-3 py-2">
                 <h3 className="font-semibold text-sm flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> Itens da venda ({items.length})</h3>
                 <Button size="sm" variant="ghost" onClick={() => addItem()}><Plus className="h-4 w-4 mr-1" /> Item avulso</Button>
               </div>
-              <ScrollArea className="flex-1">
+              <ScrollArea className="min-h-[8rem] lg:flex-1">
                 {items.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-muted-foreground">
                     <ShoppingCart className="h-10 w-10" />
                     <p className="text-sm">Nenhum item na venda. Pesquise um produto à esquerda ou use o leitor de código de barras.</p>
                   </div>
                 ) : (
-                  <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-muted/60 text-xs text-muted-foreground">
-                      <tr>
-                        <th className="px-2 py-1.5 text-left w-8">#</th>
-                        <th className="px-2 py-1.5 text-left">Produto</th>
-                        <th className="px-2 py-1.5 text-right w-20">Qtd</th>
-                        <th className="px-2 py-1.5 text-right w-24">Unitário</th>
-                        <th className="px-2 py-1.5 text-right w-28">Desconto</th>
-                        <th className="px-2 py-1.5 text-right w-24">Subtotal</th>
-                        <th className="w-10" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item, idx) => (
-                        <tr key={idx} className="border-b align-middle hover:bg-muted/30">
-                          <td className="px-2 py-1 text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</td>
-                          <td className="px-2 py-1"><Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} className="h-8 border-transparent bg-transparent px-1 hover:border-input" /></td>
-                          <td className="px-2 py-1"><Input type="number" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} min="0.001" className="h-8 text-right" /></td>
-                          <td className="px-2 py-1"><Input type="number" value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} min="0" step="0.01" className="h-8 text-right" disabled={!!item.product_id && !userPermissions?.can_change_price} /></td>
-                          <td className="px-2 py-1"><DiscountInput value={item.discount || 0} base={item.quantity * item.unit_price} onChange={(v) => updateItem(idx, "discount", v)} disabled={!userPermissions?.can_give_discount} /></td>
-                          <td className="px-2 py-1 text-right font-semibold">R$ {itemTotal(item).toFixed(2)}</td>
-                          <td className="px-1 py-1"><Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => removeItem(idx)} aria-label="Remover item"><Trash2 className="h-4 w-4" /></Button></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div className="text-sm">
+                    {/* Cabeçalho só na tela larga; no celular cada campo tem o nome em cima */}
+                    <div className="sticky top-0 z-10 hidden md:grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7.5rem_6.5rem_2.25rem] gap-2 bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
+                      <span>#</span><span>Produto</span><span className="text-right">Qtd</span><span className="text-right">Unitário</span><span className="text-right">Desconto</span><span className="text-right">Subtotal</span><span />
+                    </div>
+                    {items.map((item, idx) => (
+                      <div key={idx} className="grid grid-cols-[2rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 gap-y-1 border-b px-2 py-1.5 hover:bg-muted/30 md:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7.5rem_6.5rem_2.25rem]">
+                        <span className="text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</span>
+                        <div className="min-w-0">
+                          <ItemProductPicker
+                            value={item.description}
+                            onChange={(v) => updateItem(idx, "description", v)}
+                            linked={!!item.product_id}
+                            products={products}
+                            stockLabel={stockLabel}
+                            onPick={(p) => pickItemProduct(idx, p)}
+                            autoFocus={newRow === idx}
+                            id={`item-desc-${idx}`}
+                          />
+                          {!item.product_id && <p className="px-1 text-[10px] text-muted-foreground">Item avulso: digite para procurar no estoque</p>}
+                        </div>
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive md:order-last" onClick={() => removeItem(idx)} aria-label="Remover item"><Trash2 className="h-4 w-4" /></Button>
+                        <div className="col-span-3 grid grid-cols-4 gap-2 md:contents">
+                          <label className="space-y-0.5"><span className="text-[10px] text-muted-foreground md:hidden">Qtd</span>
+                            <NumberField value={item.quantity} onValueChange={(v) => updateItem(idx, "quantity", v)} className="h-8 text-right" aria-label={`Quantidade do item ${idx + 1}`} /></label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-muted-foreground md:hidden">Unitário</span>
+                            <NumberField value={item.unit_price} decimals={2} onValueChange={(v) => updateItem(idx, "unit_price", v)} className="h-8 text-right" disabled={!!item.product_id && !userPermissions?.can_change_price} aria-label={`Preço do item ${idx + 1}`} /></label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-muted-foreground md:hidden">Desconto</span>
+                            <DiscountInput value={item.discount || 0} base={item.quantity * item.unit_price} onChange={(v) => updateItem(idx, "discount", v)} disabled={!userPermissions?.can_give_discount} /></label>
+                          <div className="space-y-0.5 text-right"><span className="block text-[10px] text-muted-foreground md:hidden">Subtotal</span>
+                            <span className="font-semibold leading-8">{brl(itemTotal(item))}</span></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </ScrollArea>
 
-              <div className="border-t bg-card p-3 space-y-2">
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 items-center">
-                  <span className="text-muted-foreground">Itens: <b className="text-foreground">{items.reduce((s, i) => s + Number(i.quantity || 0), 0)}</b></span>
-                  <span className="text-muted-foreground">Subtotal: <b className="text-foreground">R$ {subtotal.toFixed(2)}</b></span>
-                  <div className="col-span-2 flex items-center gap-2 sm:justify-end">
-                    <span className="text-muted-foreground">Desconto na venda</span>
+              <div className="sticky bottom-0 z-20 border-t bg-card p-3 space-y-2 lg:static">
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
+                  <span className="hidden text-muted-foreground sm:inline">Itens: <b className="text-foreground">{items.reduce((s, i) => s + Number(i.quantity || 0), 0)}</b></span>
+                  <span className="text-muted-foreground">Subtotal: <b className="text-foreground">{brl(subtotal)}</b></span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground"><span className="hidden sm:inline">Desconto na venda</span><span className="sm:hidden">Desconto</span></span>
                     <div id="sale-discount"><DiscountInput className="w-32" value={discount} base={subtotal} onChange={setDiscount} disabled={!userPermissions?.can_give_discount} /></div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-3">
-                  <div>
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 sm:flex-wrap sm:px-4 sm:py-3">
+                  <div className="shrink-0">
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Total</p>
-                    <p className="text-3xl font-bold text-primary">R$ {total.toFixed(2)}</p>
+                    <p className="text-2xl font-bold text-primary sm:text-3xl">{brl(total)}</p>
+                    {discount > 0 && <p className="text-xs text-muted-foreground">Subtotal {brl(subtotal)} − desconto {brl(discount)}</p>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
                     {!editingOrder && (
-                      <Button variant="outline" className="h-12" disabled={items.length === 0} onClick={() => setSaveQuoteOpen(true)} title="Guardar como orçamento para o cliente aprovar">
-                        <FileText className="h-4 w-4 mr-1" /> Orçamento
+                      <Button variant="outline" className="h-12 w-10 px-0 sm:w-auto sm:px-4" disabled={items.length === 0} onClick={() => setSaveQuoteOpen(true)} title="Guardar como orçamento para o cliente aprovar" aria-label="Orçamento">
+                        <FileText className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Orçamento</span>
                       </Button>
                     )}
                     {!editingOrder && !consignmentRef.current && !quoteRef.current && (
-                      <Button variant="outline" className="h-12" disabled={!items.some((i) => i.product_id)} onClick={() => setSaveConsignmentOpen(true)} title="Mandar os produtos em consignado com o cliente">
-                        <PackageOpen className="h-4 w-4 mr-1" /> Consignado
+                      <Button variant="outline" className="h-12 w-10 px-0 sm:w-auto sm:px-4" disabled={!items.some((i) => i.product_id)} onClick={() => setSaveConsignmentOpen(true)} title="Mandar os produtos em consignado com o cliente" aria-label="Consignado">
+                        <PackageOpen className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Consignado</span>
                       </Button>
                     )}
-                    <Button variant="outline" className="h-12" disabled={items.length === 0} onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }}>
-                      <Printer className="h-4 w-4 mr-1" /> Imprimir
+                    <Button variant="outline" className="h-12 w-10 px-0 sm:w-auto sm:px-4" disabled={items.length === 0} onClick={() => { setReceiptType("cupom"); setReceiptOpen(true); }} title="Imprimir" aria-label="Imprimir">
+                      <Printer className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Imprimir</span>
                     </Button>
-                    <Button className="h-12 px-8 text-base" onClick={openPayment} disabled={!formData.title || (items.length === 0 && !editingOrder)}>
-                      {presaleMode ? <><Send className="h-4 w-4 mr-1" /> Enviar ao caixa</> : editingOrder ? "Atualizar" : "Finalizar"} ({sk.finish})
+                    <Button className="h-12 px-4 text-base sm:px-8" onClick={() => f2Ref.current()} disabled={!formData.title || (items.length === 0 && !editingOrder) || saveMutation.isPending}
+                      title={paymentOpen && closingSale && remaining > 0.009 ? `Faltam ${brl(remaining)} para fechar a venda` : undefined}>
+                      {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {presaleMode ? <><Send className="h-4 w-4 mr-1" /> Enviar ao caixa</> : paymentOpen ? (editingOrder ? "Salvar" : "Fechar venda") : editingOrder ? "Atualizar" : "Finalizar"}<span className="hidden sm:inline">&nbsp;({sk.finish})</span>
                     </Button>
                   </div>
                 </div>
@@ -1692,172 +1932,6 @@ export default function ServiceOrders() {
                 )}
               </div>
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* ========== FINALIZAR: PAGAMENTO E DOCUMENTOS ========== */}
-      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
-        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5" /> {editingOrder ? "Atualizar venda" : "Finalizar venda"}</DialogTitle>
-            <DialogDescription>Confira o resumo, escolha as formas de pagamento e o que emitir.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
-            <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
-              <p className="font-semibold">Resumo</p>
-              <div className="max-h-40 space-y-1 overflow-auto text-xs">
-                {items.map((i, k) => (
-                  <div key={k} className="flex justify-between gap-2"><span className="truncate">{i.quantity} × {i.description}</span><span>R$ {itemTotal(i).toFixed(2)}</span></div>
-                ))}
-              </div>
-              <div className="border-t pt-2 space-y-1">
-                <div className="flex justify-between"><span>Subtotal</span><span>R$ {subtotal.toFixed(2)}</span></div>
-                {discount > 0 && <div className="flex justify-between"><span>Desconto</span><span>- R$ {discount.toFixed(2)}</span></div>}
-                <div className="flex justify-between text-lg font-bold"><span>Total</span><span className="text-primary">R$ {total.toFixed(2)}</span></div>
-                <div className="flex justify-between text-xs text-muted-foreground"><span>Cliente</span><span>{selectedContact?.name || "Não identificado"}</span></div>
-              </div>
-            </div>
-            <div className="space-y-3">
-              <div className={`space-y-2 pt-3 border-t ${items.length > 0 && payments.length === 0 && total > 0 ? "ring-2 ring-destructive/50 rounded-lg p-2 animate-pulse" : ""}`}>
-                <Label className="text-xs font-semibold flex items-center gap-1">
-                  Formas de Pagamento
-                  {items.length > 0 && payments.length === 0 && total > 0 && (
-                    <span className="text-destructive text-xs font-normal ml-1">⚠ Obrigatório</span>
-                  )}
-                </Label>
-                {payments.map((p, idx) => {
-                  const methodInfo = paymentMethods.find(m => m.value === p.method);
-                  const iconMap: Record<string, string> = {
-                    pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
-                    cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
-                    credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
-                  };
-                  return (
-                  <div key={idx} className="p-2.5 bg-card border-2 border-primary/20 rounded-lg space-y-1.5 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base leading-none">{iconMap[p.method] || "💳"}</span>
-                        <span className="text-xs font-semibold">{methodInfo?.label || p.method}</span>
-                      </div>
-                      <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:bg-destructive/10" onClick={() => removePayment(idx)}><Trash2 className="h-3 w-3" /></Button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input type="number" className="h-7 text-sm" value={p.amount} onChange={(e) => updatePayment(idx, "amount", Number(e.target.value))} min="0" step="0.01" />
-                      {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && (
-                        <Select value={String(p.installments || 1)} onValueChange={(v) => updatePayment(idx, "installments", Number(v))}>
-                          <SelectTrigger className="w-20 h-7"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {Array.from({ length: ON_ACCOUNT.includes(p.method) ? 24 : 12 }, (_, i) => i + 1).map(n => (
-                              <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </div>
-                    {p.method === "pix_manual" && pixReady(pdvConfig) && p.amount > 0 && (
-                      <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => setPixAmount(Math.round(p.amount * 100) / 100)}>
-                        <QrCode className="mr-1 h-3 w-3" /> Mostrar QR Code do Pix
-                      </Button>
-                    )}
-                    {p.method === "cash" && (
-                      <div className="space-y-1 pt-1">
-                        <div className="flex items-center gap-2">
-                          <Label className="text-xs whitespace-nowrap">Recebido:</Label>
-                          <Input type="number" className="h-7 text-sm" value={cashReceived} onChange={(e) => setCashReceived(Number(e.target.value))} min="0" step="0.01" />
-                        </div>
-                        {cashReceived > 0 && (
-                          <div className={`text-xs font-bold ${cashReceived >= p.amount ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                            Troco: R$ {Math.max(0, cashReceived - p.amount).toFixed(2)}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {ON_ACCOUNT.includes(p.method) && (
-                      <div className="flex items-center gap-2">
-                        <Label className="text-xs whitespace-nowrap">1º vencimento:</Label>
-                        <Input type="date" className="h-7 text-sm" value={p.first_due || ""} onChange={(e) => updatePayment(idx, "first_due", e.target.value)} />
-                      </div>
-                    )}
-                    {(p.method === "credit_card" || p.method === "credit_installments" || ON_ACCOUNT.includes(p.method)) && p.installments && p.installments > 1 && (
-                      <div className="text-xs text-muted-foreground">
-                        {p.installments}x de R$ {(p.amount / p.installments).toFixed(2)}
-                      </div>
-                    )}
-                    {p.tef_transaction_id && (
-                      <div className="text-[11px] text-green-700 dark:text-green-400">
-                        Maquininha: NSU {p.tef_nsu}{p.tef_brand ? ` · ${p.tef_brand}` : ""}{p.tef_last4 ? ` ••••${p.tef_last4}` : ""}
-                        {p.tef_simulated && <span className="text-amber-600"> · simulado</span>}
-                      </div>
-                    )}
-                  </div>
-                  );
-                })}
-                {overLimit && (
-                  <p className="flex items-start gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
-                    <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> A prazo passa do limite do cliente: disponível R$ {(customerStatus?.available ?? 0).toFixed(2)}. Ajuste o valor ou use outra forma.
-                  </p>
-                )}
-                {remaining > 0 && (
-                  <div className="space-y-2 p-3 border-2 border-dashed border-primary/30 rounded-lg bg-primary/5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-primary">Restante</span>
-                      <span className="text-sm font-bold text-primary">R$ {remaining.toFixed(2)}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {paymentMethods.filter(m => m.value !== "store_credit" || creditBalance > 0).map(m => {
-                        const iconMap: Record<string, string> = {
-                          pix_gateway: "⚡", pix_manual: "📱", credit_card: "💳", debit_card: "💳",
-                          cash: "💵", carne: "📋", boleto: "📄", transfer: "🏦",
-                          credit_installments: "🔄", internal_credit: "🏷️", store_credit: "🎟️",
-                        };
-                        const isSelected = payments.some(p => p.method === m.value);
-                        return (
-                          <button
-                            key={m.value}
-                            className={`flex items-center gap-2 p-2 rounded-lg border-2 text-left transition-all text-xs hover:shadow-md hover:scale-[1.02] ${isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary/50"}`}
-                            onClick={() => addPayment(m.value)}
-                          >
-                            <span className="text-lg leading-none">{iconMap[m.value] || m.icon}</span>
-                            <span className="font-medium truncate">{m.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {items.length > 0 && payments.length === 0 && total > 0 && (
-                  <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-xs text-destructive font-medium text-center">
-                    <AlertCircle className="h-3 w-3 inline mr-1" />
-                    Selecione pelo menos uma forma de pagamento
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="space-y-2 border-t pt-3">
-            <p className="text-xs font-semibold">Ao fechar a venda</p>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2"><Checkbox checked={afterPrint} onCheckedChange={(v) => setAfterPrint(!!v)} /> Imprimir comprovante</label>
-              {fiscalActive && <label className="flex items-center gap-2"><Checkbox checked={afterNfce} onCheckedChange={(v) => setAfterNfce(!!v)} /> Gerar NFC-e</label>}
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Forma de pagamento padrão:</span>
-              <Select value={defaultPayment || "none"} onValueChange={(v) => setDefaultPayment(v === "none" ? "" : v)}>
-                <SelectTrigger className="h-7 w-44"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma</SelectItem>
-                  {paymentMethods.filter((m) => !ON_ACCOUNT.includes(m.value) && m.value !== "store_credit").map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={() => setPaymentOpen(false)}>Voltar (Esc)</Button>
-            <Button className="h-11 text-base" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-              {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {editingOrder ? "Salvar alterações" : "Fechar venda"} ({sk.finish})
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -1930,14 +2004,14 @@ export default function ServiceOrders() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                   <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Aberto por</span><span className="font-medium">{selectedClosedRegister.opened_by_profile?.full_name || "—"}</span><span className="block text-xs text-muted-foreground">{selectedClosedRegister.opened_at ? format(new Date(selectedClosedRegister.opened_at), "dd/MM/yyyy HH:mm") : "—"}</span></div>
                   <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">{isOpen ? "Status" : "Fechado por"}</span><span className="font-medium">{isOpen ? "Em operação" : selectedClosedRegister.closed_by_profile?.full_name || "—"}</span>{!isOpen && <span className="block text-xs text-muted-foreground">{selectedClosedRegister.closed_at ? format(new Date(selectedClosedRegister.closed_at), "dd/MM/yyyy HH:mm") : "—"}</span>}</div>
-                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Inicial</span><span className="font-bold">R$ {Number(selectedClosedRegister.opening_balance).toFixed(2)}</span></div>
-                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">{isOpen ? "Vendas" : "Saldo Real"}</span><span className="font-bold">{isOpen ? `R$ ${regTotal.toFixed(2)}` : `R$ ${Number(selectedClosedRegister.closing_balance || 0).toFixed(2)}`}</span></div>
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Inicial</span><span className="font-bold">{brl(Number(selectedClosedRegister.opening_balance))}</span></div>
+                  <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">{isOpen ? "Vendas" : "Saldo Real"}</span><span className="font-bold">{isOpen ? `${brl(regTotal)}` : `${brl(Number(selectedClosedRegister.closing_balance || 0))}`}</span></div>
                 </div>
 
                 {!isOpen && (
                   <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Esperado</span><span className="font-bold">R$ {Number(selectedClosedRegister.expected_balance || 0).toFixed(2)}</span></div>
-                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Diferença</span><span className={`font-bold ${Number(selectedClosedRegister.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>R$ {Number(selectedClosedRegister.difference || 0).toFixed(2)}</span></div>
+                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Saldo Esperado</span><span className="font-bold">{brl(Number(selectedClosedRegister.expected_balance || 0))}</span></div>
+                    <div className="p-3 border rounded bg-card"><span className="text-muted-foreground block text-xs">Diferença</span><span className={`font-bold ${Number(selectedClosedRegister.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{brl(Number(selectedClosedRegister.difference || 0))}</span></div>
                   </div>
                 )}
 
@@ -1953,7 +2027,7 @@ export default function ServiceOrders() {
                               <CartesianGrid strokeDasharray="3 3" />
                               <XAxis dataKey="name" fontSize={10} />
                               <YAxis fontSize={10} />
-                              <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                              <Tooltip formatter={(v: number) => `${brl(v)}`} />
                               <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                             </BarChart>
                           </ResponsiveContainer>
@@ -1969,7 +2043,7 @@ export default function ServiceOrders() {
                               <CartesianGrid strokeDasharray="3 3" />
                               <XAxis dataKey="name" fontSize={10} />
                               <YAxis fontSize={10} />
-                              <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+                              <Tooltip formatter={(v: number) => `${brl(v)}`} />
                               <Bar dataKey="value" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
                             </BarChart>
                           </ResponsiveContainer>
@@ -1981,7 +2055,7 @@ export default function ServiceOrders() {
 
                 {/* Sales summary */}
                 <div className="border-t pt-3">
-                  <h4 className="font-semibold text-sm mb-2">Vendas deste Caixa ({regSales.length} vendas — R$ {regTotal.toFixed(2)} — {regPaid} pagas)</h4>
+                  <h4 className="font-semibold text-sm mb-2">Vendas deste Caixa ({regSales.length} vendas — {brl(regTotal)} — {regPaid} pagas)</h4>
                   {regSales.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">Nenhuma venda registrada neste caixa.</p>
                   ) : (
@@ -1997,7 +2071,7 @@ export default function ServiceOrders() {
                             <Badge variant="outline" className={`text-xs ${o.payment_status === "paid" ? "text-green-600 border-green-500" : "text-muted-foreground"}`}>
                               {o.payment_status === "paid" ? "Pago" : "Pendente"}
                             </Badge>
-                            <span className="font-bold">R$ {Number(o.total_value).toFixed(2)}</span>
+                            <span className="font-bold">{brl(Number(o.total_value))}</span>
                           </div>
                         </div>
                       ))}
@@ -2034,10 +2108,10 @@ export default function ServiceOrders() {
                         </div>
                         <div className="flex items-center gap-3">
                           <div className="text-right">
-                            <div className="font-bold text-sm">R$ {Number(reg.closing_balance || reg.opening_balance || 0).toFixed(2)}</div>
+                            <div className="font-bold text-sm">{brl(Number(reg.closing_balance || reg.opening_balance || 0))}</div>
                             {reg.status === "closed" && (
                               <div className={`text-xs ${Number(reg.difference || 0) === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                                Dif: R$ {Number(reg.difference || 0).toFixed(2)}
+                                Dif: {brl(Number(reg.difference || 0))}
                               </div>
                             )}
                           </div>
@@ -2096,38 +2170,38 @@ export default function ServiceOrders() {
           {currentCashRegister && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-muted-foreground">Saldo Inicial:</span> <span className="font-bold">R$ {Number(currentCashRegister.opening_balance).toFixed(2)}</span></div>
-                <div><span className="text-muted-foreground">Vendas:</span> <span className="font-bold text-green-600 dark:text-green-400">R$ {salesToday.toFixed(2)}</span></div>
-                <div><span className="text-muted-foreground">Movimentações:</span> <span className="font-bold">R$ {movementsNet.toFixed(2)}</span></div>
-                <div><span className="text-muted-foreground">Esperado:</span> <span className="font-bold">R$ {expectedCash.toFixed(2)}</span></div>
+                <div><span className="text-muted-foreground">Saldo Inicial:</span> <span className="font-bold">{brl(Number(currentCashRegister.opening_balance))}</span></div>
+                <div><span className="text-muted-foreground">Vendas:</span> <span className="font-bold text-green-600 dark:text-green-400">{brl(salesToday)}</span></div>
+                <div><span className="text-muted-foreground">Movimentações:</span> <span className="font-bold">{brl(movementsNet)}</span></div>
+                <div><span className="text-muted-foreground">Esperado:</span> <span className="font-bold">{brl(expectedCash)}</span></div>
               </div>
               <div className="border-t pt-3 space-y-2">
                 <h4 className="font-medium text-sm">Vendas por Forma de Pagamento</h4>
                 {Object.entries(paymentBreakdown).map(([k, v]) => (
-                  <div key={k} className="flex justify-between text-sm"><span>{paymentMethods.find(m => m.value === k)?.label || k}</span><span>R$ {Number(v).toFixed(2)}</span></div>
+                  <div key={k} className="flex justify-between text-sm"><span>{paymentMethods.find(m => m.value === k)?.label || k}</span><span>{brl(Number(v))}</span></div>
                 ))}
               </div>
               {sellerChartData.length > 0 && (
                 <div className="border-t pt-3 space-y-2">
                   <h4 className="font-medium text-sm">Vendas por Vendedor</h4>
                   {sellerChartData.map((s, i) => (
-                    <div key={i} className="flex justify-between text-sm"><span>{s.name} ({s.count})</span><span className="font-bold">R$ {s.value.toFixed(2)}</span></div>
+                    <div key={i} className="flex justify-between text-sm"><span>{s.name} ({s.count})</span><span className="font-bold">{brl(s.value)}</span></div>
                   ))}
                 </div>
               )}
               {cashSummary?.tef && (
                 <div className="space-y-1 border-t pt-3">
                   <h4 className="font-medium text-sm">Cartão conferido pela maquininha</h4>
-                  <div className="flex justify-between text-sm"><span>Aprovado na maquininha ({cashSummary.tef.count})</span><span>R$ {Number(cashSummary.tef.sales).toFixed(2)}</span></div>
-                  <div className="flex justify-between text-sm"><span>Lançado em cartão na venda</span><span>R$ {Number(cashSummary.tef.pdv_card_total).toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span>Aprovado na maquininha ({cashSummary.tef.count})</span><span>{brl(Number(cashSummary.tef.sales))}</span></div>
+                  <div className="flex justify-between text-sm"><span>Lançado em cartão na venda</span><span>{brl(Number(cashSummary.tef.pdv_card_total))}</span></div>
                   {Number(cashSummary.tef.refunds) > 0 && (
-                    <div className="flex justify-between text-sm"><span>Estornos na maquininha</span><span>- R$ {Number(cashSummary.tef.refunds).toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span>Estornos na maquininha</span><span>- {brl(Number(cashSummary.tef.refunds))}</span></div>
                   )}
                   {Math.abs(Number(cashSummary.tef.difference)) < 0.005 ? (
                     <p className="text-xs text-green-600 dark:text-green-400">O cartão do caixa bate com a maquininha.</p>
                   ) : (
                     <p className="text-xs text-red-600 dark:text-red-400">
-                      Diferença de R$ {Number(cashSummary.tef.difference).toFixed(2)}
+                      Diferença de {brl(Number(cashSummary.tef.difference))}
                       {Number(cashSummary.tef.difference) > 0
                         ? " lançado em cartão além do que passou na maquininha."
                         : " passou na maquininha e não entrou em nenhuma venda. Veja a conciliação."}
@@ -2148,7 +2222,7 @@ export default function ServiceOrders() {
                       return (
                         <tr key={m} className="border-t">
                           <td className="py-1">{m === "cash" ? "Dinheiro na gaveta" : paymentMethods.find(x => x.value === m)?.label || m}</td>
-                          <td className="text-right whitespace-nowrap">R$ {exp.toFixed(2)}</td>
+                          <td className="text-right whitespace-nowrap">{brl(exp)}</td>
                           <td className="py-1"><Input type="number" min="0" step="0.01" className="h-8 text-right" value={got ?? ""} placeholder={exp.toFixed(2)} onChange={(e) => setCountedByMethod({ ...countedByMethod, [m]: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} /></td>
                           <td className={`text-right text-xs font-semibold ${diff === null ? "" : Math.abs(diff) < 0.005 ? "text-green-600" : "text-red-600"}`}>{diff === null ? "—" : diff.toFixed(2)}</td>
                         </tr>
