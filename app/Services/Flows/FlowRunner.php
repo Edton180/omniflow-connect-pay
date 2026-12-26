@@ -47,11 +47,17 @@ class FlowRunner
 
     /**
      * @param  callable(string): void  $reply  envia um texto ao contato
+     * @param  array{off_hours?: bool}  $context  off_hours: mensagem chegou fora do horário de atendimento
      * @return bool|null null quando nenhum fluxo cuida desta conversa (segue o menu antigo/IA)
      */
-    public function handle(array $channel, array $ticket, array $contact, string $text, bool $isNew, callable $reply): ?bool
+    public function handle(array $channel, array $ticket, array $contact, string $text, bool $isNew, callable $reply, array $context = []): ?bool
     {
+        $offHours = ! empty($context['off_hours']);
         $session = DB::table('flow_sessions')->where('ticket_id', $ticket['id'])->where('status', 'waiting')->orderByDesc('created_at')->first();
+        // Fora do horário só continua o fluxo que começou fora do horário; os outros esperam o aviso padrão
+        if ($session && $offHours && empty($this->vars((array) $session)['_off_hours'])) {
+            return null;
+        }
         if ($session) {
             // Um atendente assumiu: o robô sai da conversa
             if (! empty($ticket['assigned_to'])) {
@@ -71,7 +77,7 @@ class FlowRunner
         if (! empty($ticket['assigned_to'])) {
             return null;
         }
-        $flow = $this->pick($channel, $contact, $text, $isNew);
+        $flow = $this->pick($channel, $ticket, $contact, $text, $isNew, $offHours);
         if (! $flow) {
             return null;
         }
@@ -82,7 +88,7 @@ class FlowRunner
         $id = Schema::newId();
         DB::table('flow_sessions')->insert([
             'id' => $id, 'tenant_id' => $ticket['tenant_id'], 'flow_id' => $flow['id'], 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
-            'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode([]), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
+            'current_node' => $start['id'], 'status' => 'running', 'variables' => json_encode($offHours ? ['_off_hours' => true] : []), 'steps' => 0, 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('flows')->where('id', $flow['id'])->increment('execution_count');
         $session = (array) DB::table('flow_sessions')->where('id', $id)->first();
@@ -118,14 +124,24 @@ class FlowRunner
         return $this->walk($flow, $session, $this->next($flow, $start['id']), $channel, $ticket, $contact, fn (string $t) => $channels->reply($ticket, $t));
     }
 
-    /** Fluxo ativo que vale para esta conversa: palavra-chave primeiro, depois "todo atendimento novo". */
-    private function pick(array $channel, array $contact, string $text, bool $isNew): ?array
+    /** Gatilhos do fluxo (Fluxos do robô › Quando o fluxo começa). */
+    public const TRIGGERS = ['new_ticket', 'keyword', 'ad', 'off_hours'];
+
+    /**
+     * Fluxo ativo que vale para esta conversa. Na ordem: palavra-chave, anúncio (atendimento novo
+     * que veio de clique para WhatsApp) e "todo atendimento novo". Fora do horário só valem os
+     * fluxos "fora do horário", e só no atendimento novo.
+     */
+    private function pick(array $channel, array $ticket, array $contact, string $text, bool $isNew, bool $offHours = false): ?array
     {
         $rows = DB::table('flows')->where('tenant_id', $channel['tenant_id'])->where('is_active', true)
             ->orderByDesc('priority')->orderBy('created_at')->get();
         $word = MenuRouter::normalize($text);
         $phone = preg_replace('/\D/', '', (string) ($contact['phone'] ?? ''));
+        $ad = is_array($ticket['ad_referral'] ?? null) ? $ticket['ad_referral'] : (json_decode((string) ($ticket['ad_referral'] ?? ''), true) ?: []);
         $candidates = [];
+        $fromAd = [];
+        $fromAdExact = [];
         foreach ($rows as $row) {
             $flow = $this->decode((array) $row);
             $channels = $flow['channel_ids'];
@@ -138,17 +154,47 @@ class FlowRunner
             if ($test !== '' && ! str_ends_with($phone, $test) && ! str_ends_with($test, $phone ?: '#')) {
                 continue;
             }
-            if (($flow['trigger_type'] ?? 'new_ticket') === 'keyword') {
-                $keys = array_filter(array_map(fn ($k) => MenuRouter::normalize($k), explode(',', (string) ($flow['trigger_value'] ?? ''))));
-                if ($word !== '' && in_array($word, $keys, true)) {
+            $trigger = ($flow['trigger_type'] ?? null) ?: 'new_ticket';
+            if ($offHours !== ($trigger === 'off_hours')) {
+                continue;
+            }
+            if ($trigger === 'keyword') {
+                if (self::keywordMatches($word, (string) ($flow['trigger_value'] ?? ''), ($flow['trigger_options']['match'] ?? 'exact') === 'contains')) {
                     return $flow;
+                }
+            } elseif ($trigger === 'ad') {
+                $ids = array_filter(array_map('trim', explode(',', (string) ($flow['trigger_value'] ?? ''))));
+                // fluxo do anúncio escolhido vale antes do fluxo de "qualquer anúncio"
+                if ($isNew && $ad && $ids && in_array((string) ($ad['source_id'] ?? ''), $ids, true)) {
+                    $fromAdExact[] = $flow;
+                } elseif ($isNew && $ad && ! $ids) {
+                    $fromAd[] = $flow;
                 }
             } elseif ($isNew) {
                 $candidates[] = $flow;
             }
         }
 
-        return $candidates[0] ?? null;
+        return $fromAdExact[0] ?? $fromAd[0] ?? $candidates[0] ?? null;
+    }
+
+    /** Palavra-chave: a mensagem inteira igual a uma das palavras, ou (contains) a palavra em qualquer parte. */
+    public static function keywordMatches(string $normalizedText, string $keywords, bool $contains = false): bool
+    {
+        if ($normalizedText === '') {
+            return false;
+        }
+        foreach (explode(',', $keywords) as $k) {
+            $k = MenuRouter::normalize($k);
+            if ($k === '') {
+                continue;
+            }
+            if ($k === $normalizedText || ($contains && preg_match('/(^|[^\p{L}\p{N}])'.preg_quote($k, '/').'($|[^\p{L}\p{N}])/u', $normalizedText))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function resume(array $flow, array $session, array $channel, array $ticket, array $contact, string $text, callable $reply): bool
@@ -256,7 +302,7 @@ class FlowRunner
             try {
                 switch ($node['type']) {
                     case 'message':
-                        if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                        if (($t = self::variation($data)) !== '') {
                             $reply($say($t));
                         }
                         break;
@@ -784,7 +830,7 @@ class FlowRunner
 
     private function decode(array $row): array
     {
-        foreach (['nodes', 'edges', 'channel_ids'] as $k) {
+        foreach (['nodes', 'edges', 'channel_ids', 'trigger_options'] as $k) {
             $row[$k] = is_string($row[$k] ?? null) ? (json_decode($row[$k], true) ?: []) : ($row[$k] ?? []);
         }
 
@@ -816,6 +862,14 @@ class FlowRunner
     private function finish(array $session, string $status): void
     {
         DB::table('flow_sessions')->where('id', $session['id'])->update(['status' => $status, 'updated_at' => now()]);
+    }
+
+    /** Texto do bloco Mensagem: um sorteado entre o principal e as variações (menos cara de robô). */
+    public static function variation(array $data): string
+    {
+        $texts = array_values(array_filter(array_map(fn ($t) => trim((string) $t), [$data['text'] ?? '', ...(array) ($data['variations'] ?? [])]), fn ($t) => $t !== ''));
+
+        return $texts ? $texts[array_rand($texts)] : '';
     }
 
     public static function slug(string $v): string

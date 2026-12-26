@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FiscalDisableCard } from "@/components/settings/FiscalDisableCard";
 import { SefazCertificateCard } from "@/components/settings/SefazCertificateCard";
+import { FiscalBranchesCard } from "@/components/settings/FiscalBranchesCard";
 import { RtcCodePicker } from "@/components/fiscal/RtcCodePicker";
 import { REGIMES, useRtcStatus } from "@/lib/rtc";
 
@@ -27,7 +28,7 @@ export function FiscalConfigTab() {
     queryKey: ["fiscal_config", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
+      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).is("store_id", null).maybeSingle();
       return data;
     },
     enabled: !!tenantId,
@@ -355,6 +356,8 @@ export function FiscalConfigTab() {
       {(config as any)?.nfe_provider === "sefaz_direto" && (
         <SefazCertificateCard tenantId={tenantId} holder={(config as any).certificado_titular} validUntil={(config as any).certificado_validade} />
       )}
+
+      {config?.id && <FiscalBranchesCard tenantId={tenantId} provider={(config as any).nfe_provider || ""} />}
 
       {config?.is_active && ["focus_nfe", "webmania", "sefaz_direto"].includes((config as any).nfe_provider) && <FiscalDisableCard tenantId={tenantId} />}
     </div>

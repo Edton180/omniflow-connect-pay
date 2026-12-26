@@ -232,7 +232,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - Reunião → compromisso em `appointments`. Ordem de serviço emitida e ciência assinada ficam travadas.
 - Telas `/sst/cipa` (CIPA, Brigada de incêndio, Ordens de serviço) e `/cipa/votar/:token` (pública).
 
-## Fase 6c (12.128.0): inspeções, investigação de acidentes e canal de denúncias
+## Fase 6c (12.129.0): inspeções, investigação de acidentes e canal de denúncias
 
 - Tabelas `sst_checklists` (itens em JSON: id, seção, texto) e `sst_inspections` (respostas em JSON com
   `ok`/`nok`/`na`, anotação, fotos e "gerar ação"; contagens e % calculadas no servidor; `client_uid` único

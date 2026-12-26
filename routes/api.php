@@ -84,6 +84,13 @@ Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginControll
 Route::get('validar/{code}', [\App\Http\Controllers\Public\DocumentCheckController::class, 'show'])
     ->middleware('throttle:20,1')->where('code', '[A-Za-z0-9]{10}');
 
+// ------------------------------------------------------------------ espaço do contador (link só de leitura)
+Route::prefix('contador/{token}')->middleware('throttle:20,1')->where(['token' => '[A-Za-z0-9]{48}'])
+    ->controller(\App\Http\Controllers\Public\AccountantController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::get('pacote/{month}', 'download')->where('month', '\d{4}-\d{2}');
+    });
+
 // ------------------------------------------------------------------ canal de denúncias anônimo (Lei 14.457/2022)
 Route::post('denuncia/acompanhar', [\App\Http\Controllers\Public\ReportChannelController::class, 'follow'])->middleware('throttle:10,1');
 Route::prefix('denuncia/{key}')->where(['key' => '[A-Za-z0-9]{32}'])
@@ -167,6 +174,8 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
     Route::get('realtime/token', \App\Http\Controllers\Api\RealtimeTokenController::class);
     Route::get('backups/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->where('name', '[A-Za-z0-9._-]+');
     Route::post('backups/upload', [\App\Http\Controllers\Admin\BackupController::class, 'upload']);
+    Route::get('contador/pacote/{tenant}/{month}', [\App\Http\Controllers\Public\AccountantController::class, 'adminDownload'])
+        ->where(['tenant' => '[0-9a-fA-F-]{36}', 'month' => '\d{4}-\d{2}']);
     Route::post('storage/{bucket}/upload', [StorageController::class, 'upload']);
     Route::post('storage/{bucket}/remove', [StorageController::class, 'remove']);
     Route::post('storage/{bucket}/list', [StorageController::class, 'list']);

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.128.0] - 2026-12-26
+## [12.129.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6c: inspeções e denúncias** (nova tela **Inspeções e denúncias**). Checklists com seções e modelos prontos.
@@ -12,6 +12,39 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Canal de denúncias anônimo** (Lei 14.457/2022) por empresa, com link e cartaz com QR Code (nova página pública). Quem denuncia recebe protocolo e senha para acompanhar a resposta. Nada que identifique a pessoa é guardado. Só administradores e gerentes veem as denúncias, com histórico de quem abriu, mudou a situação, respondeu ou anotou. Denúncias não são apagadas.
 - **Quadro de acidentes da NR-4** por setor e período, com taxas de frequência e de gravidade por milhão de horas trabalhadas e impressão.
 - Painel SST avisa denúncias aguardando apuração e acidentes sem investigação. Tutorial "Inspeções, investigação de acidentes e canal de denúncias" com vídeo.
+
+## [12.128.0] - 2026-12-26
+
+### Adicionado
+- **Notas avulsas** (Relatórios fiscais › Notas avulsas): NF-e sem venda para devolução ao fornecedor, remessa para conserto ou demonstração, retorno, bonificação, transferência entre lojas, perda e ajuste. A nota mexe no estoque uma vez ao ser autorizada e devolve ao ser cancelada; rascunho pode ser editado ou apagado. Na devolução ao fornecedor, o botão "NF-e de devolução" já monta a nota com os itens e a chave da nota de compra.
+- **Naturezas de operação** (Relatórios fiscais › Naturezas): oito naturezas prontas com CFOP de dentro e de fora do estado, finalidade e se a nota tira, devolve ou não mexe no estoque. Dá para criar e editar as suas.
+- **Espaço do contador** (Relatórios fiscais › Contador): pacote do mês em ZIP com os XML das notas autorizadas e canceladas por modelo, planilhas das notas, das inutilizações e do resumo do mês. O administrador gera um link só de leitura para o contador baixar sem senha, com validade, e pode revogar quando quiser.
+- **Filial com CNPJ próprio** (Configurações › Nota fiscal › Filiais): cada loja pode emitir com o próprio CNPJ, inscrição estadual, série e numeração, usando o certificado e o token da matriz ou os seus. A inutilização escolhe o CNPJ.
+
+## [12.127.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do PDV (texto e vídeo) na Central de Suporte:** orçamentos, consignado, avisos automáticos por situação do pedido, tabelas de preço e comissão, produção e formação de preço, separação de pedidos, caixa sem internet e cardápio digital por QR Code. Vídeo da cozinha regravado.
+- **Contatos:** o tutorial e o vídeo mostram como juntar cadastros duplicados.
+- Banco de demonstração com insumos da cozinha (ficha técnica do pão de queijo) e um contato repetido para a tela Duplicados.
+
+### Corrigido
+- **Caixa sem internet:** quando o computador perdia a conexão, o botão Fechar venda ficava girando e a venda não era guardada. Agora ela vai para a fila do computador na hora e é enviada quando a internet volta.
+- **Tabela de preço do cliente no caixa:** o produto escolhido pelo item em foco (Enter, Enter) entrava pelo preço normal. Agora vale o menor entre a tabela e a promoção, como na busca.
+- Documentação e comentários do PDV sem citar sistemas de terceiros.
+
+## [12.126.0] - 2026-12-26
+
+### Adicionado
+- **Fluxos do robô, novos gatilhos:** atendimento novo vindo de anúncio do Facebook ou do Instagram
+  (qualquer anúncio ou só os números escolhidos) e atendimento novo fora do horário, que responde no lugar
+  do aviso padrão da conexão. A palavra-chave pode valer também no meio da frase.
+- **Origem de anúncio no atendimento:** número, título e link do anúncio de clique para WhatsApp ficam
+  gravados no atendimento, pela API oficial e pela conexão por QR Code.
+- **Variações da mensagem:** o bloco Mensagem sorteia o texto entre a mensagem e as variações; o botão
+  **Gerar 5 com IA** escreve cinco variações mantendo as variáveis.
+- **Copiar e colar blocos** entre fluxos (botões e Ctrl+C / Ctrl+V), com as setas entre os blocos copiados.
+- Guia novo em `docs/fluxos/fluxos-do-robo.md` e seção no manual.
 
 ## [12.125.0] - 2026-12-26
 

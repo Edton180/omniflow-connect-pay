@@ -20,9 +20,15 @@ import { format } from "date-fns";
 
 export function FiscalDisableCard({ tenantId }: { tenantId: string | null }) {
   const queryClient = useQueryClient();
-  const [f, setF] = useState({ model: "nfce", serie: "1", from: "", to: "", reason: "" });
+  const [f, setF] = useState({ model: "nfce", serie: "1", from: "", to: "", reason: "", store: "matriz" });
   const [busy, setBusy] = useState(false);
 
+  // Filiais com CNPJ próprio inutilizam a numeração delas.
+  const { data: branches = [] } = useQuery({
+    queryKey: ["fiscal_branches", tenantId],
+    queryFn: async () => ((await db.functions.invoke("pdv", { body: { action: "fiscal_branches", tenant_id: tenantId } })).data?.branches || []).filter((b: any) => b.branch?.is_active),
+    enabled: !!tenantId,
+  });
   const { data: rows = [] } = useQuery({
     queryKey: ["fiscal_disablements", tenantId],
     queryFn: async () => {
@@ -40,7 +46,7 @@ export function FiscalDisableCard({ tenantId }: { tenantId: string | null }) {
     if (f.reason.trim().length < 15) return toast.error("A justificativa precisa ter pelo menos 15 caracteres.");
     if (!confirm(`Inutilizar ${from === to ? `o número ${from}` : `os números ${from} a ${to}`} da série ${f.serie} (${f.model === "nfe" ? "NF-e" : "NFC-e"})? Isso não pode ser desfeito.`)) return;
     setBusy(true);
-    const { data, error } = await db.functions.invoke("pdv", { body: { action: "fiscal_disable", tenant_id: tenantId, model: f.model, serie: f.serie, from, to, reason: f.reason } });
+    const { data, error } = await db.functions.invoke("pdv", { body: { action: "fiscal_disable", tenant_id: tenantId, model: f.model, serie: f.serie, from, to, reason: f.reason, store_id: f.store === "matriz" ? null : f.store } });
     setBusy(false);
     if (error) return toast.error(error.message);
     queryClient.invalidateQueries({ queryKey: ["fiscal_disablements"] });
@@ -60,6 +66,18 @@ export function FiscalDisableCard({ tenantId }: { tenantId: string | null }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {branches.length > 0 && (
+          <div className="space-y-1 max-w-sm">
+            <Label>CNPJ</Label>
+            <Select value={f.store} onValueChange={(v) => setF({ ...f, store: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="matriz">Matriz</SelectItem>
+                {branches.map((b: any) => <SelectItem key={b.store_id} value={b.store_id}>{b.store_name} · {b.branch.cnpj}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="space-y-1">
             <Label>Modelo</Label>

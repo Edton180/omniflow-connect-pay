@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.085
+Para quem fabrica o que vende: em Produtos, a aba Produção guarda a ficha técnica e as ordens de produção.
+
+2
+00:00:09.085 --> 00:00:17.348
+Ficha técnica: escolha o produto fabricado.
+
+3
+00:00:17.348 --> 00:00:39.660
+Adicione os insumos com a quantidade usada em UMA unidade. A tela mostra o custo de uma unidade.
+
+4
+00:00:39.660 --> 00:00:44.206
+Clique em Salvar ficha técnica.
+
+5
+00:00:44.206 --> 00:00:55.953
+Nova ordem de produção: escolha o produto e a quantidade a produzir.
+
+6
+00:00:55.953 --> 00:01:03.370
+Clique em Criar ordem. Ela fica Planejada e pode ser cancelada sem mexer no estoque.
+
+7
+00:01:03.370 --> 00:01:13.286
+Quando terminar, clique em Concluir: os insumos saem do estoque, o produto pronto entra e o custo médio é recalculado.
+
+8
+00:01:13.286 --> 00:01:22.873
+Na aba Preços fica a formação de preço: frete sobre o custo; impostos, cartão, comissão, despesas e lucro sobre o preço.
+
+9
+00:01:22.873 --> 00:01:42.908
+Informe os percentuais da empresa e clique em Salvar formação de preço. O cadastro do produto mostra o Preço sugerido.
+
+10
+00:01:42.908 --> 00:01:56.972
+Reajuste em lote: escolha como reajustar, o percentual, o arredondamento e a categoria.
+
+11
+00:01:56.972 --> 00:02:07.022
+Ver prévia mostra o preço atual e o novo; em vermelho, o que ficaria abaixo do custo. Aplicar grava só o preço de venda.

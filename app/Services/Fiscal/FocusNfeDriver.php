@@ -231,10 +231,10 @@ final class FocusNfeDriver extends FiscalDriver
         $body = [
             'cnpj_emitente' => FiscalCodes::digits((string) $sale->config->cnpj),
             'data_emissao' => now()->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i:sP'),
-            'natureza_operacao' => $model === 'nfe' ? 'VENDA DE MERCADORIA' : 'VENDA AO CONSUMIDOR',
-            'tipo_documento' => '1', // saída
-            'finalidade_emissao' => '1', // normal
-            'consumidor_final' => '1',
+            'natureza_operacao' => $sale->natureza($model),
+            'tipo_documento' => $sale->tipo(), // 1 saída, 0 entrada
+            'finalidade_emissao' => $sale->finalidade(), // 1 normal, 4 devolução
+            'consumidor_final' => $sale->consumidorFinal() ? '1' : '0',
             'presenca_comprador' => '1', // operação presencial
             'modalidade_frete' => '9',
             'local_destino' => '1',
@@ -242,6 +242,12 @@ final class FocusNfeDriver extends FiscalDriver
             'items' => $items,
             'formas_pagamento' => $pays,
         ];
+        if ($refs = $sale->referencias()) {
+            $body['notas_referenciadas'] = array_map(fn ($k) => ['chave_nfe' => $k], $refs);
+        }
+        if ($info = $sale->informacoes()) {
+            $body['informacoes_adicionais_contribuinte'] = $info;
+        }
         // Grupo da reforma tributária (CBS/IBS), só quando a calculadora da Receita calculou.
         if ($tot = $sale->ibsCbs['totals'] ?? null) {
             $body += [

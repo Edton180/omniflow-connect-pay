@@ -1019,6 +1019,7 @@ return [
             'evaluated_at' => 'datetime',
             'close_reason' => 'string',
             'paused_at' => 'datetime',
+            'ad_referral' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -2285,6 +2286,7 @@ return [
         'columns' => [
             'id' => 'uuid',
             'tenant_id' => 'uuid',
+            'store_id' => 'uuid',
             'cnpj' => 'string',
             'inscricao_estadual' => 'string',
             'razao_social' => 'string',
@@ -2824,6 +2826,7 @@ return [
             'is_active' => 'bool',
             'trigger_type' => 'string',
             'trigger_value' => 'string',
+            'trigger_options' => 'json',
             'channel_ids' => 'json',
             'nodes' => 'json',
             'edges' => 'json',
