@@ -240,6 +240,9 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
         Route::get('ice-servers', 'iceServers');
         Route::post('start', 'start');
         Route::post('test', 'test');
+        Route::get('permission', 'permission');
+        Route::post('permission', 'requestPermission');
+        Route::get('{call}/offer', 'offer');
         Route::post('{call}/answer', 'answer');
         Route::post('{call}/reject', 'reject');
         Route::post('{call}/hangup', 'hangup');
@@ -250,6 +253,8 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
     });
     Route::get('channels/{channel}/whatsapp-bob/calls', [\App\Http\Controllers\Calls\CallController::class, 'channelSettings']);
     Route::put('channels/{channel}/whatsapp-bob/calls', [\App\Http\Controllers\Calls\CallController::class, 'channelSettingsSave']);
+    Route::get('channels/{channel}/whatsapp-official/calls', [\App\Http\Controllers\Calls\CallController::class, 'officialSettings']);
+    Route::put('channels/{channel}/whatsapp-official/calls', [\App\Http\Controllers\Calls\CallController::class, 'officialSettingsSave']);
 
     Route::prefix('channels/{channel}/whatsapp-bob')->controller(\App\Http\Controllers\Channels\WhatsappBobController::class)->group(function () {
         Route::put('/', 'configure');
