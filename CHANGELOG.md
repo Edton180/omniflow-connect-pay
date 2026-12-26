@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.140.0] - 2026-12-26
+## [12.141.0] - 2026-12-26
 
 ### Alterado
 - **Menu lateral reorganizado por assunto, para todos os perfis.** Grupos da empresa: Atendimento (conversas,
@@ -16,6 +16,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   que apareciam em dois grupos (IA, integrações, privacidade, relatórios) agora aparecem uma vez só.
 - Nenhuma tela saiu do menu e cada perfil continua vendo as mesmas telas de antes. Tutoriais, manual,
   capturas e os vídeos "Conhecendo o sistema" e "Faturas e pagamento" atualizados com os nomes novos.
+
+## [12.140.0] - 2026-12-26
+
+### Corrigido
+- **Central de Suporte: vídeos dos tutoriais.** Vídeos, legendas e imagens passam a vir de `/manual/midia?f=...`,
+  um endereço sem `.mp4`/`.jpg` no caminho. Hospedagens com Nginx, LiteSpeed ou cache na frente, que servem esses
+  arquivos direto do disco, davam erro ao assistir. O endereço antigo continua funcionando.
+- **Instalação por Docker:** a imagem passa a levar o manual, as capturas e os tutoriais (antes a pasta `docs`
+  ficava fora e a Central de Suporte ficava sem tutoriais e sem vídeos).
+- **Central de Suporte › Vídeos e links:** **Assistir** toca o vídeo dentro do sistema (YouTube, Google Drive ou
+  arquivo .mp4), com miniatura; outros links abrem em outra aba. Os links padrão antigos para seções do manual
+  saem da lista: os tutoriais do sistema, com vídeo, cobrem esses temas.
+- **Central de ajuda (Configurações):** sem empresa escolhida (super admin), a tela explica o que fazer em vez de
+  deixar a chave e o botão **Novo artigo** sem resposta; erro ao carregar a central aparece na tela.
 
 ## [12.139.0] - 2026-12-26
 

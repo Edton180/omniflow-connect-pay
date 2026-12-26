@@ -39,13 +39,13 @@ export default function HelpCenterAdmin() {
   const [removing, setRemoving] = useState<Article | null>(null);
 
   const load = useCallback(async () => {
-    if (!effectiveTenantId) return;
+    if (!effectiveTenantId) { setLoading(false); return; }
     setLoading(true);
-    const [{ data: t }, { data: a, error }] = await Promise.all([
+    const [{ data: t, error: tenantError }, { data: a, error }] = await Promise.all([
       db.from("tenants").select("slug, help_center_enabled, help_center_title").eq("id", effectiveTenantId).maybeSingle(),
       db.from("help_articles").select("*").eq("tenant_id", effectiveTenantId).order("category").order("position").order("title"),
     ]);
-    if (error) toast.error(error.message);
+    if (tenantError || error) toast.error(`Não foi possível carregar a central de ajuda: ${(tenantError || error)!.message}`);
     setTenant(t as any);
     setTitle((t as any)?.help_center_title || "");
     setArticles((a as Article[]) || []);
@@ -102,8 +102,12 @@ export default function HelpCenterAdmin() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><BookOpen className="h-6 w-6" />Central de ajuda</h1>
             <p className="text-muted-foreground text-sm">Perguntas frequentes e tutoriais para os clientes e para a equipe.</p>
           </div>
-          <Button onClick={() => openForm()}><Plus className="h-4 w-4 mr-2" />Novo artigo</Button>
+          <Button disabled={!effectiveTenantId} onClick={() => openForm()}><Plus className="h-4 w-4 mr-2" />Novo artigo</Button>
         </div>
+
+        {!effectiveTenantId && (
+          <Card><CardContent className="p-6 text-sm text-muted-foreground">Escolha uma empresa no topo da tela (Minha empresa) para montar a central de ajuda dela.</CardContent></Card>
+        )}
 
         <Card>
           <CardHeader><CardTitle className="text-base">Página pública</CardTitle><CardDescription>Quando ativa, qualquer pessoa com o link vê os artigos publicados.</CardDescription></CardHeader>
