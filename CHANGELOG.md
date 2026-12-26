@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.140.0] - 2026-12-26
+## [12.141.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 11: treinamentos pelas normas em vigor.** Cada turma agora tem **modalidade**
@@ -20,6 +20,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Migração `000140`: `sst_trainings.modality` (padrão `presencial`). Regra no `beforeSave` de
   `App\Services\Sst\SstTrainings::modalityRule` e espelhada em `src/lib/sst-trainings.ts` (`modalityProblem`,
   `nr35ToRegularize`). Teste `tests/Feature/Sst/SstNormsTest`.
+
+## [12.140.0] - 2026-12-26
+
+### Corrigido
+- **Central de Suporte: vídeos dos tutoriais.** Vídeos, legendas e imagens passam a vir de `/manual/midia?f=...`,
+  um endereço sem `.mp4`/`.jpg` no caminho. Hospedagens com Nginx, LiteSpeed ou cache na frente, que servem esses
+  arquivos direto do disco, davam erro ao assistir. O endereço antigo continua funcionando.
+- **Instalação por Docker:** a imagem passa a levar o manual, as capturas e os tutoriais (antes a pasta `docs`
+  ficava fora e a Central de Suporte ficava sem tutoriais e sem vídeos).
+- **Central de Suporte › Vídeos e links:** **Assistir** toca o vídeo dentro do sistema (YouTube, Google Drive ou
+  arquivo .mp4), com miniatura; outros links abrem em outra aba. Os links padrão antigos para seções do manual
+  saem da lista: os tutoriais do sistema, com vídeo, cobrem esses temas.
+- **Central de ajuda (Configurações):** sem empresa escolhida (super admin), a tela explica o que fazer em vez de
+  deixar a chave e o botão **Novo artigo** sem resposta; erro ao carregar a central aparece na tela.
 
 ## [12.139.0] - 2026-12-26
 
