@@ -129,10 +129,23 @@ class UpdateAgent
 
     public function status(): array
     {
-        return [
-            'agent_online' => $this->online(),
-            'agent_install' => self::serverCommand('scripts/atualizador.sh --instalar-cron'),
-            'job' => $this->read('status.json'),
-        ];
+        $online = $this->online();
+        $install = self::serverCommand('scripts/atualizador.sh --instalar-cron');
+        $job = $this->read('status.json');
+        // O painel desliga os botões enquanto há pedido "em andamento". Pedido que ninguém vai aplicar
+        // (agente fora do ar) ou execução que morreu no meio não podem deixar os botões cinza para sempre.
+        $age = $job ? time() - (int) strtotime((string) ($job['updated_at'] ?? 'now')) : 0;
+        if (($job['state'] ?? '') === 'pending' && ! $online && $age > 120) {
+            $job['state'] = 'error';
+            $job['message'] = 'O pedido não foi aplicado: o agente de atualização do servidor não está respondendo. '
+                .'Rode uma vez no servidor: '.$install.' (ou atualize direto: sudo bash instalar.sh --atualizar, na pasta do OmniFlow) e clique em Atualizar de novo.';
+        } elseif (($job['state'] ?? '') === 'running' && $age > ($job['target'] === 'sistema' ? 7500 : 3900)) {
+            // além do tempo máximo que o agente dá a cada atualização (scripts/atualizador.sh, limite)
+            $job['state'] = 'error';
+            $job['message'] = 'A atualização anterior parou no meio e não terminou. Nenhum dado foi apagado. Clique em Atualizar de novo; '
+                .'se repetir, veja no servidor o registro /var/log/omniflow-atualizacao-*.log e rode: sudo bash instalar.sh --diagnostico';
+        }
+
+        return ['agent_online' => $online, 'agent_install' => $install, 'job' => $job];
     }
 }

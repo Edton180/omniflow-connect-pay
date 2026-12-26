@@ -63,6 +63,9 @@ json() { printf '%s' "$REQ" | grep -o "\"$1\":\"[^\"]*\"" | head -n 1 | cut -d'"
 TARGET="$(json target)"
 SOURCE="$(json source)"
 LOG="${LOGDIR}/omniflow-atualizacao-$(date +%Y%m%d-%H%M%S).log"
+# Tempo máximo de cada atualização: uma etapa presa (rede, compilação, computador que dormiu) não pode
+# segurar a trava do agente para sempre, senão nenhum pedido novo do painel é aplicado.
+limite() { local seg="$1"; shift; if command -v timeout >/dev/null 2>&1; then timeout --kill-after=60 "$seg" "$@"; else "$@"; fi; }
 report() { run_artisan omniflow:atualizacao --status="$1" --mensagem="$2" >/dev/null 2>&1 || true; }
 info "$(date '+%F %T') Atualizando: ${TARGET} (${SOURCE:-omniflow}) · log em ${LOG}"
 
@@ -70,7 +73,7 @@ case "$TARGET" in
   evolution)
     args=(update)
     [[ "$SOURCE" == "oficial" ]] && args+=(--source oficial)
-    if bash "${ROOT}/scripts/evolution-go.sh" "${args[@]}" >"$LOG" 2>&1; then
+    if limite 3600 bash "${ROOT}/scripts/evolution-go.sh" "${args[@]}" >"$LOG" 2>&1; then
       run_artisan evolution-go:reconnect >/dev/null 2>&1 || true
       report "done" "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION) ($([[ "$SOURCE" == "oficial" ]] && echo 'último código oficial' || echo 'pelo seu projeto')). Os números continuam conectados."
     else
@@ -83,7 +86,7 @@ case "$TARGET" in
     fi
     ;;
   whatsapp_bob)
-    if bash "${ROOT}/scripts/whatsapp-bob.sh" atualizar >"$LOG" 2>&1; then
+    if limite 3600 bash "${ROOT}/scripts/whatsapp-bob.sh" atualizar >"$LOG" 2>&1; then
       report "done" "API WhatsApp BOB: $(grep -E 'atualizada|nada-novo' "$LOG" | tail -n 1 | sed 's/^[^A-Za-z]*//')"
     else
       report error "A atualização da API WhatsApp BOB falhou e a versão anterior continua no ar. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | tr '\n' ' ')"
@@ -92,7 +95,7 @@ case "$TARGET" in
     ;;
   sistema)
     # O instalar.sh reinicia o site: o resultado é gravado ao final, com a versão nova
-    resultado=0; bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1 || resultado=$?
+    resultado=0; OMNIFLOW_PELO_AGENTE=1 limite 7200 bash "${ROOT}/instalar.sh" --atualizar >"$LOG" 2>&1 || resultado=$?
     garantir_no_ar >>"$LOG" 2>&1
     if [[ "$resultado" == "0" ]]; then
       report "done" "Sistema atualizado para o código $(cut -c1-7 "${ROOT}/COMMIT" 2>/dev/null || echo 'mais novo') (versão $(grep -o "'version' => '[0-9.]*'" "${ROOT}/config/app.php" | grep -o '[0-9][0-9.]*' || echo '?')). Conversas, dados e conexões mantidos."
