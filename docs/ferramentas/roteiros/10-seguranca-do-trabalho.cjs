@@ -342,6 +342,60 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/cipa-e-brigada',
+        login: 'admin',
+        inicio: '/sst/cipa',
+        passos: [
+            { legenda: 'CIPA e brigada reúne os mandatos da CIPA de cada empresa, a brigada de incêndio e as ordens de serviço da NR-1.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/cipa"]') },
+            { legenda: 'Para começar a eleição de uma empresa, clique em Novo mandato. Informe a empresa, o nome, o período e quantos titulares e suplentes serão eleitos.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main button:has-text("Novo mandato")');
+                    await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte');
+                    await h.digitar(campo(h, 'Nome'), 'CIPA 2027/2028');
+                    const y = new Date().getFullYear() + 1;
+                    await campo(h, 'Início do mandato').fill(`${y}-02-01`); await campo(h, 'Fim do mandato').fill(`${y + 1}-01-31`);
+                } },
+            { legenda: 'Salve. Em Inscrever candidato, escolha cada funcionário que se candidatou. O número na cédula segue a ordem de inscrição.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500);
+                    for (const nome of ['Fernanda Lopes', 'Daniela Barros']) {
+                        await h.clicar(dialogo(h).locator('button:has-text("Inscrever candidato")'));
+                        await h.clicar(campo(h, 'Funcionário'));
+                        const op = h.page.locator('[role=option]').filter({ hasText: nome }).first();
+                        await h.clicar((await op.count()) ? op : h.page.locator('[role=option]').first());
+                        await h.clicar(dialogo(h).locator('button:has-text("Inscrever")').last(), 1200);
+                    }
+                } },
+            { legenda: 'Clique em Abrir votação e escolha até quando ela vai. Cada funcionário recebe no WhatsApp um link pessoal para votar uma vez, pelo celular.', foto: true,
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Abrir votação")')) },
+            { legenda: 'O voto é secreto: a tela mostra só quem já votou, nunca em quem. Para quem não tem WhatsApp, copie o link e entregue só a essa pessoa.', foto: true,
+                acao: async (h) => { await h.clicar(dialogo(h).locator('button:has-text("Abrir votação")'), 2000); await h.mostrar(dialogo(h).getByText('votaram', { exact: false }).first()); } },
+            { legenda: 'No fim, Encerrar e apurar conta os votos. Os mais votados entram como titulares e suplentes, e a Ata da apuração sai pronta para imprimir.',
+                acao: (h) => h.mostrar(dialogo(h).locator('button:has-text("Encerrar e apurar")')) },
+            { legenda: 'No mandato em curso ficam os membros, com presidente, vice e secretário, e as reuniões. Gerar calendário anual cria as 12 reuniões ordinárias na Agenda.', foto: true,
+                acao: async (h) => {
+                    await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(600);
+                    await h.clicar(h.page.locator('main tr').filter({ hasText: 'Em mandato' }).first(), 1500);
+                    await h.mostrar(dialogo(h).getByText('Reuniões', { exact: true }));
+                } },
+            { legenda: 'Em cada reunião, Registrar guarda a pauta e a ata. Marcar SIPAT cria o evento em Treinamentos, com inscrição e lembrete.',
+                acao: (h) => h.mostrar(dialogo(h).locator('button:has-text("Marcar SIPAT")')) },
+            { legenda: 'Na aba Brigada de incêndio ficam os brigadistas de cada empresa. A validade vem do certificado do curso NR-23 feito em Treinamentos.', foto: true,
+                acao: async (h) => { await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(600); await h.clicar('main [role="tab"]:has-text("Brigada de incêndio")', 1000); } },
+            { legenda: 'Em Ordens de serviço, clique em Nova ordem de serviço, escolha a empresa e o cargo e clique em Gerar texto: entram os riscos do cargo e os EPIs entregues.', foto: true,
+                acao: async (h) => {
+                    await h.clicar('main [role="tab"]:has-text("Ordens de serviço")', 1000);
+                    await h.clicar('main button:has-text("Nova ordem de serviço")');
+                    await opcao(h, campo(h, 'Empresa'), 'Metalúrgica Horizonte');
+                    await opcao(h, campo(h, 'Cargo'), 'Soldador');
+                    await h.clicar(dialogo(h).locator('button:has-text("Gerar texto")'), 1500);
+                } },
+            { legenda: 'Revise e clique em Emitir. Cada funcionário do cargo assina a ciência na tela, e Imprimir com as ciências gera o documento com as assinaturas.', foto: true,
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Emitir")'), 2000) },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/matriz-de-risco',
         login: 'admin',
         inicio: '/sst/matriz',

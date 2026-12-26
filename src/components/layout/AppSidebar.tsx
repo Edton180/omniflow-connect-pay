@@ -66,6 +66,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance, section: "sst" },
   { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat, section: "sst" },
   { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap, section: "sst" },
+  { titleKey: "navigation.sstCipa", href: "/sst/cipa", icon: ShieldCheck, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
