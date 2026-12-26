@@ -1,49 +1,57 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:10.948
+00:00:00.000 --> 00:00:11.175
 Envie uma mensagem na conversa aberta. Depois de enviada, ela ganha um menu próprio.
 
 2
-00:00:10.948 --> 00:00:17.590
+00:00:11.175 --> 00:00:17.773
 Passe o mouse sobre a mensagem: aparece o botão de três pontinhos. Clique nele.
 
 3
-00:00:17.590 --> 00:00:24.433
+00:00:17.773 --> 00:00:24.611
 O menu traz Responder, Copiar, as reações e, nas suas mensagens, Editar e Apagar para todos.
 
 4
-00:00:24.433 --> 00:00:31.806
+00:00:24.611 --> 00:00:32.003
 Editar corrige o texto já enviado. O WhatsApp permite editar até 15 minutos depois do envio.
 
 5
-00:00:31.806 --> 00:00:45.017
+00:00:32.003 --> 00:00:45.079
 Ajuste o texto e clique em Salvar. O cliente vê a mensagem corrigida, marcada como editada.
 
 6
-00:00:45.017 --> 00:00:53.976
+00:00:45.079 --> 00:00:53.975
 Para responder citando uma mensagem do cliente, abra o menu dela e clique em Responder.
 
 7
-00:00:53.976 --> 00:00:59.640
+00:00:53.975 --> 00:00:59.495
 A faixa "Respondendo" mostra a mensagem citada. O X cancela a citação.
 
 8
-00:00:59.640 --> 00:01:10.048
+00:00:59.495 --> 00:01:09.650
 Escreva e envie: a resposta chega ao cliente com a citação em cima.
 
 9
-00:01:10.048 --> 00:01:21.004
+00:01:09.650 --> 00:01:20.403
 Para reagir, abra o menu e escolha um emoji. A reação aparece embaixo do balão, como no celular.
 
 10
-00:01:21.004 --> 00:01:27.121
+00:01:20.403 --> 00:01:26.442
 A reação enviada fica no balão. Escolher o mesmo emoji de novo tira a reação.
 
 11
-00:01:27.121 --> 00:01:37.763
-Apagar para todos some com a mensagem também no celular do cliente (até cerca de 2 dias). Apagar para mim tira só do sistema.
+00:01:26.442 --> 00:01:39.191
+Encaminhar manda a mensagem para outra conversa em andamento. Busque o contato e clique nele.
 
 12
-00:01:37.763 --> 00:01:44.806
+00:01:39.191 --> 00:01:45.613
+Ela sai pelo canal daquela conversa, marcada como encaminhada.
+
+13
+00:01:45.613 --> 00:01:56.087
+Apagar para todos some com a mensagem também no celular do cliente (até cerca de 2 dias). Apagar para mim tira só do sistema.
+
+14
+00:01:56.087 --> 00:02:03.087
 Os dois pedem confirmação antes de apagar. Copiar leva o texto para colar onde quiser.
