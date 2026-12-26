@@ -13,6 +13,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useCalls } from "./CallsProvider";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { db } from "@/lib/db";
+import { CallMenusDialog, loadCallMenus, type CallMenu } from "./CallMenusDialog";
 
 export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelId: string; enabled: boolean; onChanged?: () => void }) {
   const { t } = useLanguage();
@@ -26,14 +30,23 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
   const [rec, setRec] = useState({ record: false, transcribe: false, can_transcribe: false });
   const [savingRec, setSavingRec] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menus, setMenus] = useState<CallMenu[]>([]);
+  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [menusOpen, setMenusOpen] = useState(false);
 
   const loadAgents = useCallback(async () => {
     try {
-      const res = await api<{ agents?: string[]; members?: { id: string; full_name: string | null }[]; record?: boolean; transcribe?: boolean; can_transcribe?: boolean }>(`/channels/${channelId}/whatsapp-bob/calls`);
+      const res = await api<{ agents?: string[]; members?: { id: string; full_name: string | null }[]; record?: boolean; transcribe?: boolean; can_transcribe?: boolean; menu_id?: string | null }>(`/channels/${channelId}/whatsapp-bob/calls`);
       setMembers(res.members || []);
       setAgents(res.agents || []);
       setRec({ record: !!res.record, transcribe: !!res.transcribe, can_transcribe: !!res.can_transcribe });
+      setMenuId(res.menu_id ?? null);
       setLoaded(true);
+      const { data } = await db.from("channels").select("tenant_id").eq("id", channelId).single();
+      const tid = (data as { tenant_id?: string } | null)?.tenant_id ?? null;
+      setTenantId(tid);
+      if (tid) setMenus(await loadCallMenus(tid));
     } catch {
       /* quem não é administrador não vê a lista */
     }
@@ -69,6 +82,17 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setSavingRec(false);
+    }
+  };
+
+  const saveMenu = async (value: string) => {
+    const next = value === "none" ? null : value;
+    try {
+      const res = await api<{ menu_id?: string | null }>(`/channels/${channelId}/whatsapp-bob/calls`, { method: "PUT", body: { menu_id: next } });
+      setMenuId(res.menu_id ?? null);
+      toast.success(t("settings.saved"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -120,6 +144,21 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
               <p className="text-xs text-muted-foreground">{rec.can_transcribe ? t("calls.bobTranscribeDesc") : t("calls.bobTranscribeNeedsKey")}</p>
             </div>
             <Switch id={`calls-tr-${channelId}`} checked={rec.transcribe} disabled={savingRec || !rec.record || (!rec.can_transcribe && !rec.transcribe)} onCheckedChange={(v) => saveRec({ transcribe: v })} />
+          </div>
+          <div className="space-y-1" data-testid="channel-calls-menu">
+            <p className="text-sm font-medium">{t("calls.menuTitle")}</p>
+            <p className="text-xs text-muted-foreground">{t("calls.menuDesc")}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={menuId ?? "none"} onValueChange={saveMenu}>
+                <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("calls.menuNone")}</SelectItem>
+                  {menus.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {tenantId && <Button type="button" size="sm" variant="outline" onClick={() => setMenusOpen(true)}>{t("calls.menusManage")}</Button>}
+            </div>
+            {tenantId && <CallMenusDialog tenantId={tenantId} open={menusOpen} onOpenChange={setMenusOpen} onChanged={setMenus} />}
           </div>
         </div>
       )}

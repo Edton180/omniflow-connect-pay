@@ -11,6 +11,7 @@ use App\Data\Viewer;
 use App\Http\Controllers\Channels\EvolutionGoController;
 use App\Http\Controllers\Controller;
 use App\Services\AI\Transcriber;
+use App\Services\Calls\CallMenus;
 use App\Services\Calls\CallService;
 use App\Services\Channels\ChannelException;
 use App\Services\EvolutionGo\EvolutionGoException;
@@ -205,7 +206,7 @@ class CallController extends Controller
             $ch = $this->channel($v, $channel, false, true);
             $out = ['enabled' => (bool) ($ch['config']['calls_enabled'] ?? false), 'agents' => CallService::agents($ch), 'members' => $this->calls->members($ch),
                 'record' => (bool) ($ch['config']['calls_record'] ?? false), 'transcribe' => (bool) ($ch['config']['calls_transcribe'] ?? false),
-                'can_transcribe' => Transcriber::available((string) $ch['tenant_id'])];
+                'can_transcribe' => Transcriber::available((string) $ch['tenant_id']), 'menu_id' => $ch['config']['call_menu_id'] ?? null];
             try {
                 $out += $this->calls->settings($ch);
             } catch (EvolutionGoException $e) {
@@ -227,6 +228,7 @@ class CallController extends Controller
             'agents.*' => 'uuid',
             'record' => 'sometimes|boolean',
             'transcribe' => 'sometimes|boolean',
+            'menu_id' => 'sometimes|nullable|uuid',
         ]);
         abort_unless($data !== [], 422, 'Informe enabled, agents, record ou transcribe.');
 
@@ -240,6 +242,10 @@ class CallController extends Controller
                 $res = $this->calls->setEnabled($ch, (bool) $data['enabled']);
                 $ch = $res['channel'];
             }
+            if (array_key_exists('menu_id', $data)) {
+                abort_if($data['menu_id'] && ! Store::system()->exists('call_menus', ['id' => $data['menu_id'], 'tenant_id' => $ch['tenant_id']]), 422, 'Menu de voz não encontrado.');
+                $ch = app(WhatsappBobService::class)->mergeConfig($ch, ['call_menu_id' => $data['menu_id']]);
+            }
             if (array_key_exists('record', $data) || array_key_exists('transcribe', $data)) {
                 $ch = $this->calls->setRecording($ch, $data['record'] ?? null, $data['transcribe'] ?? null);
             }
@@ -247,8 +253,25 @@ class CallController extends Controller
             $res['agents'] = CallService::agents($ch);
             $res['record'] = (bool) ($ch['config']['calls_record'] ?? false);
             $res['transcribe'] = (bool) ($ch['config']['calls_transcribe'] ?? false);
+            $res['menu_id'] = $ch['config']['call_menu_id'] ?? null;
 
             return $res;
+        });
+    }
+
+    /** POST /api/calls/menus/speech {text, voice}: áudio do menu de voz criado com IA (administrador). */
+    public function menuSpeech(Request $request): JsonResponse
+    {
+        $data = $request->validate(['text' => 'required|string|max:500', 'voice' => 'sometimes|string|max:20', 'tenant_id' => 'sometimes|uuid']);
+
+        return $this->run(function (Viewer $v) use ($data) {
+            $tenantId = $data['tenant_id'] ?? ($v->tenantIds[0] ?? null);
+            abort_unless($tenantId && $v->isAdminOf($tenantId), 403, 'Só o administrador cria os áudios do menu de voz.');
+            try {
+                return ['url' => app(CallMenus::class)->speech($tenantId, $data['text'], $data['voice'] ?? 'coral')];
+            } catch (\RuntimeException $e) {
+                abort(422, $e->getMessage());
+            }
         });
     }
 

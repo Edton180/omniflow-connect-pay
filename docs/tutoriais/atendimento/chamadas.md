@@ -41,5 +41,6 @@ Cada linha mostra o cliente, o telefone, a data, quem atendeu e a duração. O �
 
 ## Importante
 
+- Com um **Menu de voz** no canal, a ligação é atendida com a saudação enquanto ninguém atende; você continua podendo atender normalmente e a saudação para.
 - O áudio só fica salvo se o administrador ligar **Gravar as ligações** no canal; com **Transcrever as ligações gravadas**, a conversa aparece separada entre cliente e atendente no **Histórico**. O vídeo nunca é gravado.
 - Se aparecer "Nenhum canal com chamadas ligadas", ligue em **Canais › Conexão** do número da API WhatsApp BOB, opção **Chamadas de voz e vídeo**.

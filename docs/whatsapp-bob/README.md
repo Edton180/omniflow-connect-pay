@@ -117,6 +117,12 @@ no canal (BOB 2.11.0 ou mais nova): a BOB grava um WAV estéreo (cliente à esqu
 copia para o armazenamento de mídia, apaga a cópia da BOB e, com **Transcrever as ligações gravadas**, transcreve cada
 lado com a chave de IA da empresa. O vídeo nunca é gravado.
 
+**Menu de voz** (BOB 2.12.0 ou mais nova): com um menu escolhido no canal, o OmniFlow manda a saudação pelo
+`POST /call/play` assim que a ligação toca; a BOB atende e toca o áudio, e a ligação continua livre para o primeiro
+atendente. Passado o tempo de espera (precisa da fila com worker; sem fila a BOB desliga depois de 10 min), fora do
+horário do canal ou sem atendente on-line, o OmniFlow toca o indisponível com `"hangup": true` (ou recusa, sem áudio)
+e, quando a ligação termina sem atendente, manda a mensagem do menu na conversa.
+
 ### Rede
 
 O navegador fala com a BOB por UDP. No `infra/whatsapp-bob/.env`:

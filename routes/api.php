@@ -225,6 +225,7 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
         Route::get('ice-servers', 'iceServers');
         Route::post('start', 'start');
         Route::post('test', 'test');
+        Route::post('menus/speech', 'menuSpeech');
         Route::get('permission', 'permission');
         Route::post('permission', 'requestPermission');
         Route::get('{call}/offer', 'offer');

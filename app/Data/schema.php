@@ -1085,6 +1085,7 @@ return [
             'remote_sdp' => 'string',
             'recording_url' => 'string',
             'transcript' => 'json',
+            'menu_state' => 'string',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ],
@@ -3432,6 +3433,26 @@ return [
         'uuid_pk' => true,
         'fks' => [
             ['name' => 'crm_pipelines_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
+        ],
+    ],
+    'call_menus' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'greeting_text' => 'string',
+            'greeting_audio_url' => 'string',
+            'unavailable_text' => 'string',
+            'unavailable_audio_url' => 'string',
+            'wait_seconds' => 'int',
+            'chat_message' => 'string',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'call_menus_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
         ],
     ],
     'crm_loss_reasons' => [

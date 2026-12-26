@@ -65,6 +65,9 @@ class CallService
                 return;
             }
             $call = $this->create($channel, $data);
+            if ($event === 'CallRinging') {
+                app(CallMenus::class)->onRinging($channel, $call);
+            }
         }
 
         switch ($event) {
@@ -244,6 +247,7 @@ class CallService
             if (empty($call['ticket_id'])) {
                 $db->update('calls', $call['id'], ['ticket_id' => $ticket['id']]);
             }
+            CallMenus::afterMissed($call, $ticket);
         } catch (\Throwable $e) {
             Log::warning('Chamada não registrada na conversa', ['call' => $call['id'], 'error' => $e->getMessage()]);
         }

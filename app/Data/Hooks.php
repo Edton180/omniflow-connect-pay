@@ -101,6 +101,11 @@ class Hooks
             }
         }
 
+        if ($table === 'call_menus' && ! empty($row['tenant_id'])
+            && DB::table('call_menus')->where('tenant_id', $row['tenant_id'])->count() >= \App\Services\Calls\CallMenus::MAX) {
+            throw new DataException('Limite de '.\App\Services\Calls\CallMenus::MAX.' menus de voz atingido.', 422);
+        }
+
         if (str_starts_with($table, 'sst_')) {
             $row = SstRules::apply($table, $row, $row);
             if ($table === 'sst_programs') {
