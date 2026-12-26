@@ -265,7 +265,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `to_pgr` (risco psicossocial, ação com responsável, prazo de 30 ou 90 dias e aferição, e tarefa; sem duplicar).
 - Telas `/sst/psicossocial` e `/psicossocial/:token` (pública).
 
-## Fase 8 (12.134.0): eSocial (SST)
+## Fase 8 (12.135.0): eSocial (SST)
 
 - Tabelas `sst_esocial_config` (por empresa cliente do sistema: ambiente 1 produção ou 2 produção restrita,
   certificado A1 e senha criptografados, titular, documento e validade) e `sst_esocial_events` (evento, origem,

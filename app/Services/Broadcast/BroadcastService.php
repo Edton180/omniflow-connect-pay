@@ -12,10 +12,13 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\Channels\ChannelAdmin;
 use App\Services\Channels\ChannelManager;
+use App\Services\Channels\ContactMatcher;
 use App\Services\Channels\Drivers\EmailDriver;
 use App\Services\Channels\Drivers\WabaDriver;
 use App\Services\Channels\MetaCosts;
 use App\Services\GoEngineBridge;
+use App\Services\Sequences\SequenceService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -71,16 +74,36 @@ class BroadcastService
                 : 'Escreva a mensagem ou anexe um arquivo.');
         }
 
-        $valid = $this->tenantContacts($tenant, (array) ($data['contact_ids'] ?? []), self::MAX_RECIPIENTS);
+        $level = CampaignAccess::level($viewer, $tenant);
+        if ($level === 'none') {
+            throw new InvalidArgumentException('Você não tem acesso aos disparos em massa. Peça a um administrador.');
+        }
+
+        // Público: contatos escolhidos na tela ou linhas de uma planilha (com variáveis por pessoa)
+        $variables = [];
+        if (! empty($data['rows'])) {
+            [$valid, $variables] = $this->sheetAudience($tenant, (array) $data['rows']);
+        } else {
+            $valid = $this->tenantContacts($tenant, (array) ($data['contact_ids'] ?? []), self::MAX_RECIPIENTS);
+        }
 
         $when = ! empty($data['scheduled_at']) ? Carbon::parse((string) $data['scheduled_at']) : null;
         $scheduled = $when !== null && $when->isFuture();
         $interval = (int) ($data['interval_seconds'] ?? 5);
         $interval = max(1, min(300, $interval));
+        $window = self::windowFields($data, $when);
         $now = now();
 
+        // Rascunho fica guardado; quem só cria campanhas espera um gestor aprovar (se a empresa exigir)
+        $status = match (true) {
+            ($data['save_as'] ?? 'send') === 'draft' => 'draft',
+            $level === 'creator' && CampaignAccess::approvalRequired($tenant) => 'pending_approval',
+            $scheduled => 'scheduled',
+            default => 'running',
+        };
+
         $id = (string) Str::uuid();
-        DB::transaction(function () use ($id, $tenant, $channel, $data, $message, $media, $template, $valid, $scheduled, $when, $interval, $viewer, $now) {
+        DB::transaction(function () use ($id, $tenant, $channel, $data, $message, $media, $template, $valid, $variables, $status, $when, $interval, $window, $viewer, $now) {
             DB::table('broadcast_campaigns')->insert([
                 'id' => $id,
                 'tenant_id' => $tenant,
@@ -91,28 +114,30 @@ class BroadcastService
                 'media_type' => $media ? ($data['media_type'] ?? 'document') : null,
                 'template_name' => $template['name'] ?? null,
                 'template_params' => $template ? json_encode($template) : null,
-                'status' => $scheduled ? 'scheduled' : 'running',
+                'status' => $status,
                 'interval_seconds' => $interval,
-                'scheduled_at' => $scheduled ? $when : null,
-                'started_at' => $scheduled ? null : $now,
+                'scheduled_at' => $when !== null && $when->isFuture() ? $when : null,
+                'started_at' => $status === 'running' ? $now : null,
                 'total_contacts' => count($valid),
                 'sent_count' => 0,
                 'failed_count' => 0,
+                'source' => $variables !== [] ? 'sheet' : 'contacts',
                 'created_by' => $viewer->id,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ] + $window);
             foreach (array_chunk($valid, 500) as $chunk) {
                 DB::table('broadcast_recipients')->insert(array_map(fn ($contact) => [
                     'id' => (string) Str::uuid(),
                     'campaign_id' => $id,
                     'contact_id' => $contact,
                     'status' => 'pending',
+                    'variables' => isset($variables[$contact]) ? json_encode($variables[$contact], JSON_UNESCAPED_UNICODE) : null,
                     'created_at' => $now,
                 ], $chunk));
             }
         });
-        if (! $scheduled) {
+        if ($status === 'running') {
             GoEngineBridge::campaignControl($id, $tenant, 'start');
         }
 
@@ -145,6 +170,108 @@ class BroadcastService
         }
 
         return $valid;
+    }
+
+    /**
+     * Público vindo de planilha: acha cada telefone entre os contatos da empresa (mesmo salvo de
+     * outro jeito), cadastra quem ainda não existe e guarda as demais colunas como variáveis.
+     *
+     * @param  list<array{phone?: string, name?: string, vars?: array<string, mixed>}>  $rows
+     * @return array{0: list<string>, 1: array<string, array<string, string>>}
+     */
+    private function sheetAudience(string $tenant, array $rows): array
+    {
+        if (count($rows) > self::MAX_RECIPIENTS) {
+            throw new InvalidArgumentException('Limite de '.self::MAX_RECIPIENTS.' linhas por planilha.');
+        }
+        $index = [];
+        foreach (DB::table('contacts')->where('tenant_id', $tenant)->whereNotNull('phone')->orderBy('created_at')->select(['id', 'phone'])->cursor() as $c) {
+            foreach (ContactMatcher::variants($c->phone) as $v) {
+                $index[$v] ??= (string) $c->id;
+            }
+        }
+        $ids = [];
+        $vars = [];
+        $new = [];
+        $now = now();
+        foreach ($rows as $row) {
+            $digits = ltrim(ContactMatcher::digits((string) ($row['phone'] ?? '')), '0');
+            if (strlen($digits) < 8 || strlen($digits) > 15) {
+                continue;
+            }
+            $id = null;
+            foreach (ContactMatcher::variants($digits) as $v) {
+                if (isset($index[$v])) {
+                    $id = $index[$v];
+                    break;
+                }
+            }
+            if ($id === null) {
+                $phone = in_array(strlen($digits), [10, 11], true) ? '55'.$digits : $digits;
+                $id = (string) Str::uuid();
+                $name = mb_substr(trim((string) ($row['name'] ?? '')), 0, 255);
+                $new[] = ['id' => $id, 'tenant_id' => $tenant, 'name' => $name !== '' ? $name : $phone, 'phone' => $phone, 'tags' => '[]', 'created_at' => $now, 'updated_at' => $now];
+                foreach (ContactMatcher::variants($phone) as $v) {
+                    $index[$v] ??= $id;
+                }
+            }
+            $ids[] = $id;
+            $clean = [];
+            foreach (array_slice((array) ($row['vars'] ?? []), 0, 30, true) as $key => $value) {
+                $key = self::varName((string) $key);
+                if ($key !== '' && is_scalar($value)) {
+                    $clean[$key] = mb_substr(trim((string) $value), 0, 500);
+                }
+            }
+            $vars[$id] = $clean + ($vars[$id] ?? []);
+        }
+        foreach (array_chunk($new, 500) as $chunk) {
+            DB::table('contacts')->insert($chunk);
+        }
+        $valid = $this->tenantContacts($tenant, $ids, self::MAX_RECIPIENTS);
+
+        return [$valid, array_intersect_key(array_filter($vars), array_flip($valid))];
+    }
+
+    /** Nome de coluna da planilha como variável: "Número do pedido" vira numero_do_pedido. */
+    public static function varName(string $name): string
+    {
+        $name = mb_strtolower(trim($name));
+        $name = strtr($name, ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c']);
+
+        return mb_substr(trim((string) preg_replace('/[^a-z0-9]+/', '_', $name), '_'), 0, 40);
+    }
+
+    /**
+     * Dias da semana, faixa de horário e prazo final do envio.
+     *
+     * @return array{send_days: ?string, send_from: ?string, send_until: ?string, ends_at: ?Carbon}
+     */
+    private static function windowFields(array $data, ?Carbon $start): array
+    {
+        $days = array_values(array_unique(array_filter(array_map('intval', (array) ($data['send_days'] ?? [])), fn ($d) => $d >= 0 && $d <= 6)));
+        sort($days);
+        $time = fn ($v) => is_string($v) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : null;
+        $from = $time($data['send_from'] ?? null);
+        $until = $time($data['send_until'] ?? null);
+        if ($from !== null || $until !== null) {
+            $from ??= '00:00';
+            $until ??= '23:59';
+            if ($from >= $until) {
+                throw new InvalidArgumentException('O horário final do envio precisa ser depois do inicial.');
+            }
+        }
+        $ends = ! empty($data['ends_at']) ? Carbon::parse((string) $data['ends_at']) : null;
+        if ($ends !== null && ($ends->isPast() || ($start !== null && $ends->lessThanOrEqualTo($start)))) {
+            throw new InvalidArgumentException('O prazo final precisa ser depois do início do envio.');
+        }
+
+        return [
+            'send_days' => $days !== [] && count($days) < 7 ? json_encode($days) : null,
+            'send_from' => $from,
+            'send_until' => $until,
+            'ends_at' => $ends,
+        ];
     }
 
     /**
@@ -272,14 +399,29 @@ class BroadcastService
         return $row;
     }
 
-    /** Pausar, continuar ou cancelar. */
-    public function setStatus(string $id, string $action): array
+    /** Estados em que a campanha não envia mais nada. */
+    public const FINISHED = ['completed', 'cancelled', 'failed', 'rejected'];
+
+    /**
+     * Pausar, continuar, cancelar, disparar o rascunho, aprovar, recusar e arquivar.
+     * Sem $viewer (uso interno), não confere permissão.
+     */
+    public function setStatus(string $id, string $action, ?Viewer $viewer = null, ?string $note = null): array
     {
         $c = $this->campaign($id);
+        if ($viewer !== null) {
+            $full = CampaignAccess::level($viewer, $c['tenant_id']) === 'full';
+            $allowed = in_array($action, ['approve', 'reject'], true) ? $full : CampaignAccess::canManage($viewer, $c);
+            if (! $allowed) {
+                throw new InvalidArgumentException(in_array($action, ['approve', 'reject'], true)
+                    ? 'Só quem tem gestão completa de campanhas aprova ou recusa.'
+                    : 'Você só pode mexer nas campanhas que criou.');
+            }
+        }
         $now = now();
         switch ($action) {
             case 'pause':
-                if (! in_array($c['status'], ['running', 'scheduled'], true)) {
+                if (! in_array($c['status'], ['running', 'scheduled', 'waiting_window'], true)) {
                     throw new InvalidArgumentException('Só dá para pausar uma campanha em envio ou agendada.');
                 }
                 DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'paused', 'updated_at' => $now]);
@@ -288,28 +430,113 @@ class BroadcastService
                 if ($c['status'] !== 'paused') {
                     throw new InvalidArgumentException('A campanha não está pausada.');
                 }
-                $future = $c['scheduled_at'] && Carbon::parse($c['scheduled_at'])->isFuture() && ! $c['started_at'];
+                $this->activate($c);
+                break;
+            case 'launch':
+                if ($c['status'] !== 'draft') {
+                    throw new InvalidArgumentException('Só um rascunho pode ser disparado.');
+                }
+                if ($viewer !== null && CampaignAccess::level($viewer, $c['tenant_id']) === 'creator' && CampaignAccess::approvalRequired($c['tenant_id'])) {
+                    DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'pending_approval', 'updated_at' => $now]);
+                } else {
+                    $this->activate($c);
+                }
+                break;
+            case 'approve':
+                if ($c['status'] !== 'pending_approval') {
+                    throw new InvalidArgumentException('A campanha não está esperando aprovação.');
+                }
+                DB::table('broadcast_campaigns')->where('id', $id)->update(['approved_by' => $viewer?->id, 'approved_at' => $now, 'review_note' => $note ? mb_substr($note, 0, 500) : null]);
+                $this->activate($c);
+                break;
+            case 'reject':
+                if ($c['status'] !== 'pending_approval') {
+                    throw new InvalidArgumentException('A campanha não está esperando aprovação.');
+                }
+                DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->update(['status' => 'cancelled']);
                 DB::table('broadcast_campaigns')->where('id', $id)->update([
-                    'status' => $future ? 'scheduled' : 'running',
-                    'started_at' => $c['started_at'] ?? ($future ? null : $now),
-                    'updated_at' => $now,
+                    'status' => 'rejected', 'approved_by' => $viewer?->id, 'approved_at' => $now,
+                    'review_note' => $note ? mb_substr($note, 0, 500) : null, 'completed_at' => $now, 'updated_at' => $now,
                 ]);
                 break;
             case 'cancel':
-                if (in_array($c['status'], ['completed', 'cancelled'], true)) {
+                if (in_array($c['status'], self::FINISHED, true)) {
                     throw new InvalidArgumentException('A campanha já terminou.');
                 }
                 DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->update(['status' => 'cancelled']);
                 DB::table('broadcast_campaigns')->where('id', $id)->update(['status' => 'cancelled', 'completed_at' => $now, 'updated_at' => $now]);
                 break;
+            case 'archive':
+            case 'unarchive':
+                if (! in_array($c['status'], [...self::FINISHED, 'draft'], true)) {
+                    throw new InvalidArgumentException('Só dá para arquivar campanhas concluídas, canceladas, recusadas ou rascunhos.');
+                }
+                DB::table('broadcast_campaigns')->where('id', $id)->update(['archived_at' => $action === 'archive' ? $now : null, 'updated_at' => $now]);
+
+                return $this->campaign($id);
             default:
                 throw new InvalidArgumentException('Ação inválida.');
         }
         // Com o motor em Go ligado, a pausa e o cancelamento valem na hora (sem esperar o próximo minuto)
-        GoEngineBridge::campaignControl($id, $c['tenant_id'] ?? null, $action);
+        if (in_array($action, ['pause', 'cancel'], true)) {
+            GoEngineBridge::campaignControl($id, $c['tenant_id'] ?? null, $action);
+        }
         $this->progress($c['tenant_id'] ?? null, $id);
 
         return $this->campaign($id);
+    }
+
+    /** Coloca a campanha para enviar agora ou no horário marcado. */
+    private function activate(array $c): void
+    {
+        $now = now();
+        $future = $c['scheduled_at'] && Carbon::parse($c['scheduled_at'])->isFuture() && ! $c['started_at'];
+        DB::table('broadcast_campaigns')->where('id', $c['id'])->update([
+            'status' => $future ? 'scheduled' : 'running',
+            'started_at' => $c['started_at'] ?? ($future ? null : $now),
+            'updated_at' => $now,
+        ]);
+        if (! $future) {
+            GoEngineBridge::campaignControl($c['id'], $c['tenant_id'] ?? null, 'start');
+        }
+    }
+
+    /**
+     * Acorda o que pode enviar: agendadas cujo horário chegou e campanhas esperando o dia ou o
+     * horário de envio. As que passaram do prazo final terminam.
+     */
+    private function wake(): void
+    {
+        $now = now();
+        DB::table('broadcast_campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', $now)
+            ->update(['status' => 'running', 'started_at' => $now, 'updated_at' => $now]);
+        foreach (DB::table('broadcast_campaigns')->where('status', 'waiting_window')->get() as $c) {
+            $c = (array) $c;
+            if (! empty($c['ends_at']) && Carbon::parse($c['ends_at'])->isPast()) {
+                $this->expire($c['id']);
+            } elseif ($this->insideWindow($c)) {
+                DB::table('broadcast_campaigns')->where('id', $c['id'])->update(['status' => 'running', 'updated_at' => $now]);
+            }
+        }
+    }
+
+    /** Está num dia e horário em que a campanha pode enviar? */
+    public function insideWindow(array $c): bool
+    {
+        if (empty($c['send_days']) && empty($c['send_from']) && empty($c['send_until'])) {
+            return true;
+        }
+        $now = CarbonImmutable::now();
+        $next = app(SequenceService::class)->window(['days' => $c['send_days'] ?? null, 'window_start' => $c['send_from'] ?: '00:00', 'window_end' => $c['send_until'] ?: '23:59'], $now);
+
+        return $next->lessThanOrEqualTo($now->addSeconds(1));
+    }
+
+    /** Prazo final: quem não recebeu até agora não recebe mais. */
+    private function expire(string $id): void
+    {
+        $left = DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->update(['status' => 'expired', 'error_message' => 'Prazo final da campanha atingido.']);
+        $this->finish($id, 'completed', $left > 0 ? "Prazo final atingido: {$left} contato(s) ficaram sem receber." : null);
     }
 
     /**
@@ -318,11 +545,7 @@ class BroadcastService
     public function run(int $seconds = 50, ?callable $log = null): int
     {
         $deadline = microtime(true) + $seconds;
-        $now = now();
-
-        // Agendadas cujo horário chegou
-        DB::table('broadcast_campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', $now)
-            ->update(['status' => 'running', 'started_at' => $now, 'updated_at' => $now]);
+        $this->wake();
 
         $sent = 0;
         $campaigns = DB::table('broadcast_campaigns')->where('status', 'running')->orderBy('started_at')->pluck('id');
@@ -379,6 +602,19 @@ class BroadcastService
             return ['state' => 'done', 'wait' => 0, 'error' => 'canal indisponível'];
         }
         $interval = max(1, (int) ($campaign['interval_seconds'] ?? 5));
+        if (! empty($campaign['ends_at']) && Carbon::parse($campaign['ends_at'])->isPast()) {
+            $this->expire($id);
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'done', 'wait' => 0];
+        }
+        // Fora dos dias ou do horário de envio: espera (o agendador acorda a campanha na hora certa)
+        if (! $this->insideWindow($campaign)) {
+            DB::table('broadcast_campaigns')->where('id', $id)->where('status', 'running')->update(['status' => 'waiting_window', 'updated_at' => now()]);
+            $this->progress($campaign['tenant_id'] ?? null, $id);
+
+            return ['state' => 'stopped', 'wait' => 0];
+        }
 
         $recipient = DB::table('broadcast_recipients')->where('campaign_id', $id)->where('status', 'pending')->orderBy('created_at')->orderBy('id')->first();
         if (! $recipient) {
@@ -403,7 +639,7 @@ class BroadcastService
             }
             [$external, $mode] = ($campaign['kind'] ?? 'message') === 'group_add'
                 ? $this->addToGroup($driver, $channel, $contact, $campaign)
-                : $this->send($driver, $channel, $contact, $campaign);
+                : $this->send($driver, $channel, $contact, $campaign, $recipient->variables ? (array) json_decode((string) $recipient->variables, true) : []);
             DB::table('broadcast_recipients')->where('id', $recipient->id)->update([
                 'status' => 'sent', 'send_mode' => $mode, 'sent_at' => now(), 'waba_message_id' => $external, 'error_message' => null,
             ]);
@@ -453,9 +689,7 @@ class BroadcastService
     /** Campanhas que o motor em Go deve tocar agora (as agendadas que venceram passam a enviar). */
     public function active(): array
     {
-        $now = now();
-        DB::table('broadcast_campaigns')->where('status', 'scheduled')->where('scheduled_at', '<=', $now)
-            ->update(['status' => 'running', 'started_at' => $now, 'updated_at' => $now]);
+        $this->wake();
 
         return DB::table('broadcast_campaigns')->where('status', 'running')->orderBy('started_at')->get(['id', 'tenant_id'])
             ->map(fn ($c) => ['id' => (string) $c->id, 'tenant_id' => (string) $c->tenant_id])->all();
@@ -474,16 +708,16 @@ class BroadcastService
     }
 
     /** @return array{0: ?string, 1: string} id da mensagem no canal e como foi (text, media, template) */
-    private function send(object $driver, array $channel, array $contact, array $campaign): array
+    private function send(object $driver, array $channel, array $contact, array $campaign, array $vars = []): array
     {
-        $text = self::personalize((string) ($campaign['message'] ?? ''), $contact);
+        $text = self::personalize((string) ($campaign['message'] ?? ''), $contact, $vars);
         $media = $campaign['media_url'] ?? null;
 
         if ($driver instanceof EmailDriver) {
             return [$driver->sendEmail($channel, $contact, $text, (string) $campaign['name'], $media ? [[$media, null]] : []), 'text'];
         }
         if ($driver instanceof WabaDriver) {
-            return $this->sendWaba($driver, $channel, $contact, $campaign, $text, $media);
+            return $this->sendWaba($driver, $channel, $contact, $campaign, $text, $media, $vars);
         }
         if ($media) {
             return [$driver->sendMedia($channel, $contact, $media, ChannelManager::mediaKind($campaign['media_type'] ?? null), $text !== '' ? $text : null, null), 'media'];
@@ -584,7 +818,7 @@ class BroadcastService
      * grátis até a franquia do mês); os demais recebem o modelo aprovado. Sem modelo, quem está
      * fora da janela é pulado (a Meta recusaria a mensagem).
      */
-    private function sendWaba(WabaDriver $driver, array $channel, array $contact, array $campaign, string $text, ?string $media): array
+    private function sendWaba(WabaDriver $driver, array $channel, array $contact, array $campaign, string $text, ?string $media, array $vars = []): array
     {
         $template = $campaign['template_params'] ? (array) json_decode((string) $campaign['template_params'], true) : null;
         $hasFree = $text !== '' || ($media && ! ($template['header_format'] ?? null));
@@ -610,7 +844,7 @@ class BroadcastService
         }
         if (! empty($template['body'])) {
             $components[] = ['type' => 'body', 'parameters' => array_map(
-                fn ($v) => ['type' => 'text', 'text' => self::personalize((string) $v, $contact) ?: '-'],
+                fn ($v) => ['type' => 'text', 'text' => self::personalize((string) $v, $contact, $vars) ?: '-'],
                 (array) $template['body']
             )];
         }
@@ -623,17 +857,125 @@ class BroadcastService
         return [$driver->sendTemplate($channel, $to, (string) $template['name'], (string) ($template['language'] ?? 'pt_BR'), $components), 'template'];
     }
 
-    /** {{nome}}, {{primeiro_nome}}, {{telefone}} e {{email}}. */
-    public static function personalize(string $text, array $contact): string
+    /**
+     * {{nome}}, {{primeiro_nome}}, {{telefone}} e {{email}}, mais as colunas da planilha da
+     * campanha ({{numero_do_pedido}}), que têm prioridade.
+     */
+    public static function personalize(string $text, array $contact, array $vars = []): string
     {
         $name = trim((string) ($contact['name'] ?? ''));
+        $pairs = [];
+        foreach ($vars as $key => $value) {
+            $pairs['{{'.$key.'}}'] = (string) $value;
+        }
 
-        return strtr($text, [
+        return strtr($text, $pairs + [
             '{{nome}}' => $name,
             '{{primeiro_nome}}' => $name === '' ? '' : explode(' ', $name)[0],
             '{{telefone}}' => (string) ($contact['phone'] ?? ''),
             '{{email}}' => (string) ($contact['email'] ?? ''),
         ]);
+    }
+
+    /**
+     * Recibos do canal (entregue, lida) das mensagens de campanha: alimentam o funil.
+     *
+     * @param  array<string, string>  $statuses  id da mensagem no canal => sent, delivered, read ou failed
+     */
+    public static function receipts(array $statuses): void
+    {
+        $ids = array_keys(array_filter($statuses, fn ($s) => in_array($s, ['delivered', 'read'], true)));
+        if ($ids === []) {
+            return;
+        }
+        $now = now();
+        foreach (DB::table('broadcast_recipients')->whereIn('waba_message_id', array_map('strval', $ids))->get(['id', 'campaign_id', 'waba_message_id', 'delivered_at', 'read_at']) as $r) {
+            $read = $statuses[$r->waba_message_id] === 'read';
+            $patch = [];
+            $inc = [];
+            if (! $r->delivered_at) {
+                $patch['delivered_at'] = $now;
+                $inc[] = 'delivered_count';
+            }
+            if ($read && ! $r->read_at) {
+                $patch['read_at'] = $now;
+                $inc[] = 'read_count';
+            }
+            if ($patch === [] || DB::table('broadcast_recipients')->where('id', $r->id)->whereNull(array_key_exists('read_at', $patch) ? 'read_at' : 'delivered_at')->update($patch) === 0) {
+                continue;
+            }
+            foreach ($inc as $column) {
+                DB::table('broadcast_campaigns')->where('id', $r->campaign_id)->increment($column);
+            }
+        }
+    }
+
+    /** O contato respondeu: conta como resposta das campanhas que ele recebeu nos últimos 3 dias. */
+    public static function replied(string $contactId): void
+    {
+        DB::table('broadcast_recipients')->where('contact_id', $contactId)->where('status', 'sent')
+            ->whereNull('replied_at')->where('sent_at', '>=', now()->subDays(3))
+            ->update(['replied_at' => now()]);
+    }
+
+    /**
+     * Funil e lista de envios da campanha.
+     *
+     * @param  array{status?: string, search?: string, page?: int}  $filters
+     */
+    public function report(string $id, array $filters = []): array
+    {
+        $base = DB::table('broadcast_recipients')->where('campaign_id', $id);
+        $by = (clone $base)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
+        $funnel = [
+            'total' => array_sum($by),
+            'sent' => (int) ($by['sent'] ?? 0),
+            'delivered' => (clone $base)->whereNotNull('delivered_at')->count(),
+            'read' => (clone $base)->whereNotNull('read_at')->count(),
+            'replied' => (clone $base)->whereNotNull('replied_at')->count(),
+            'failed' => (int) ($by['failed'] ?? 0),
+            'skipped' => (int) ($by['skipped'] ?? 0),
+            'pending' => (int) ($by['pending'] ?? 0) + (int) ($by['sending'] ?? 0),
+            'cancelled' => (int) ($by['cancelled'] ?? 0) + (int) ($by['expired'] ?? 0),
+        ];
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $rows = $this->recipientsQuery($id, $filters)->forPage($page, 50)->get()->map(fn ($r) => (array) $r)->all();
+
+        return ['campaign' => $this->campaign($id), 'funnel' => $funnel, 'recipients' => $rows, 'page' => $page,
+            'total_rows' => $this->recipientsQuery($id, $filters)->count()];
+    }
+
+    /** Todos os envios da campanha para a planilha exportada. */
+    public function exportRows(string $id): array
+    {
+        return $this->recipientsQuery($id, [])->limit(self::MAX_RECIPIENTS)->get()->map(fn ($r) => (array) $r)->all();
+    }
+
+    private function recipientsQuery(string $id, array $filters)
+    {
+        $q = DB::table('broadcast_recipients as r')->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')
+            ->where('r.campaign_id', $id)
+            ->select(['r.id', 'r.contact_id', 'c.name', 'c.phone', 'c.email', 'r.status', 'r.send_mode', 'r.sent_at', 'r.delivered_at', 'r.read_at', 'r.replied_at', 'r.error_message'])
+            ->orderBy('r.created_at')->orderBy('r.id');
+        $status = (string) ($filters['status'] ?? '');
+        match ($status) {
+            'delivered', 'read', 'replied' => $q->whereNotNull('r.'.$status.'_at'),
+            'pending' => $q->whereIn('r.status', ['pending', 'sending']),
+            'sent', 'failed', 'skipped', 'cancelled', 'expired' => $q->where('r.status', $status),
+            default => null,
+        };
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $digits = (string) preg_replace('/\D+/', '', $search);
+            $q->where(function ($w) use ($search, $digits) {
+                $w->where('c.name', 'like', '%'.$search.'%');
+                if ($digits !== '') {
+                    $w->orWhere('c.phone', 'like', '%'.$digits.'%');
+                }
+            });
+        }
+
+        return $q;
     }
 
     private function finish(string $id, string $status, ?string $error = null): void

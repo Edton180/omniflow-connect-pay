@@ -7,6 +7,7 @@
 namespace App\Services\EvolutionGo;
 
 use App\Data\Store;
+use App\Services\Broadcast\BroadcastService;
 use App\Services\Channels\AdReferral;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
@@ -321,6 +322,7 @@ class WebhookProcessor
                 $db->update('messages', $m['id'], ['status' => $status]);
             }
         }
+        BroadcastService::receipts(array_fill_keys(array_map('strval', $ids), $status));
     }
 
     private function connected(array $channel, array $data): void

@@ -9,6 +9,10 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Data\Schema;
+use App\Services\Sst\RiskMatrix;
+use App\Services\Sst\SstPcmso;
+use App\Services\Sst\SstPrograms;
+use App\Services\Sst\SstSchedule;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -128,8 +132,16 @@ class DemoSeeder extends Seeder
             }
         }
 
-        foreach ([['/preco', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)'], ['/pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.'], ['/obrigado', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.']] as [$s, $m]) {
-            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'message' => $m]);
+        $vendas = $queues[array_key_first($queues)];
+        foreach ([
+            ['preco', 'Tabela de preços', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)', ['service'], [$vendas], null],
+            ['pix', 'Pagamento no Pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.', ['service', 'scheduled'], [], null],
+            ['obrigado', 'Agradecimento', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.', [], [], null],
+            ['lancamento', 'Lançamento da coleção', 'Oi {{primeiro_nome}}! A coleção nova chegou: peças com 15% de desconto até domingo. Quer ver o catálogo?', ['campaign', 'sequence'], [], rtrim((string) config('app.url'), '/').'/logo.png'],
+            ['retorno', 'Retomar conversa', 'Oi {{primeiro_nome}}, tudo bem? Ficou alguma dúvida sobre o pedido? Estou por aqui.', ['sequence', 'scheduled'], [], null],
+        ] as [$s, $title, $m, $uses, $q, $media]) {
+            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'title' => $title, 'message' => $m, 'uses' => $uses ? json_encode($uses) : null, 'queue_ids' => $q ? json_encode($q) : null,
+                'media_url' => $media, 'media_type' => $media ? 'image' : null, 'created_by' => $agents[1]]);
         }
 
         $columns = [];
@@ -169,18 +181,25 @@ class DemoSeeder extends Seeder
         }
 
         // Financeiro: gaveta e banco com movimento, contas a pagar (vencida, a vencer, paga) e uma conta fixa
+        // Categorias padrão do Financeiro, já usadas nos lançamentos (o DRE mostra receitas e despesas por categoria)
+        $cat = [];
+        foreach (\App\Services\Finance\FinanceService::DEFAULT_CATEGORIES as $kind => $names) {
+            foreach ($names as $name) {
+                $cat[$name] = $this->row('finance_categories', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'is_active' => true]);
+            }
+        }
         $gaveta = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Gaveta do caixa', 'kind' => 'cash', 'opening_balance' => 300, 'is_default' => false]);
         $banco = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Banco do Brasil', 'kind' => 'bank', 'opening_balance' => 8500, 'is_default' => true]);
-        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual']] as [$acc, $d, $dir, $val, $desc, $src]) {
-            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src]);
+        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual', 'Vendas'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual', 'Vendas'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual', 'Outras despesas']] as [$acc, $d, $dir, $val, $desc, $src, $c]) {
+            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src, 'category_id' => $cat[$c]]);
         }
-        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
+        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'category_id' => $cat['Internet e telefone'], 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
             'status' => 'paid', 'paid_at' => now()->subDays(8), 'paid_amount' => 149.90, 'payment_method' => 'pix', 'account_id' => $banco]);
-        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet]);
-        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null]] as [$desc, $sup, $val, $d, $doc]) {
-            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc]);
+        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet, 'category_id' => $cat['Internet e telefone']]);
+        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000', 'Água e energia'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521', 'Fornecedores'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null, 'Fornecedores']] as [$desc, $sup, $val, $d, $doc, $c]) {
+            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc, 'category_id' => $cat[$c]]);
         }
-        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
+        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'category_id' => $cat['Aluguel'], 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
 
         $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {
@@ -203,7 +222,19 @@ class DemoSeeder extends Seeder
 
         $campaign = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Coleção de verão', 'message' => 'Oi {{primeiro_nome}}! A coleção de verão chegou com 15% de desconto até domingo.', 'status' => 'completed', 'interval_seconds' => 5, 'total_contacts' => 12, 'sent_count' => 11, 'failed_count' => 1, 'started_at' => $this->now->copy()->subDay(), 'completed_at' => $this->now->copy()->subDay()->addMinutes(2), 'created_by' => $admin]);
         foreach ($contacts as $i => $c) {
-            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $this->now->copy()->subDay()]);
+            $sent = $this->now->copy()->subDay();
+            // Funil: quase todas entregues, a maioria lida e algumas respondidas
+            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $sent,
+                'delivered_at' => $i !== 5 && $i < 10 ? $sent->copy()->addMinute() : null, 'read_at' => $i !== 5 && $i < 8 ? $sent->copy()->addMinutes(9) : null,
+                'replied_at' => in_array($i, [0, 2, 4, 7], true) ? $sent->copy()->addMinutes(25) : null] + ($i === 5 ? ['error_message' => 'O número não tem WhatsApp.'] : []));
+        }
+        DB::table('broadcast_campaigns')->where('id', $campaign)->update(['delivered_count' => 10, 'read_count' => 7]);
+        // Aprovação: a atendente cria, a gerente aprova
+        DB::table('tenants')->where('id', $tenant)->update(['broadcast_approval' => true]);
+        DB::table('profiles')->where('id', $agents[2])->update(['campaign_access' => 'creator']);
+        $pending = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Clientes VIP - prova exclusiva', 'message' => 'Oi {{primeiro_nome}}! Sábado tem prova exclusiva da coleção nova para clientes VIP. Posso reservar um horário?', 'status' => 'pending_approval', 'interval_seconds' => 10, 'total_contacts' => 4, 'send_days' => json_encode([1, 2, 3, 4, 5]), 'send_from' => '09:00', 'send_until' => '18:00', 'created_by' => $agents[2]]);
+        foreach (array_slice($contacts, 0, 4) as $c) {
+            $this->row('broadcast_recipients', ['campaign_id' => $pending, 'contact_id' => $c, 'status' => 'pending']);
         }
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
 
@@ -263,7 +294,7 @@ class DemoSeeder extends Seeder
         }
 
         // Inventário de riscos e plano de ação da metalúrgica, na matriz padrão do sistema (5 × 5)
-        $m = \App\Services\Sst\RiskMatrix::builtin();
+        $m = RiskMatrix::builtin();
         $risks = [
             ['Usinagem', 'fisico', 'Ruído contínuo', 'Tornos e fresas', 'Perda auditiva induzida por ruído', 'quantitativa', 'NHO 01 da Fundacentro', 'Dosímetro de ruído', 88.5, 85, 'dB(A)', true, 4, 4, 'Enclausuramento parcial do compressor', null, 'Protetor auricular tipo plug'],
             ['Usinagem', 'acidente', 'Partes móveis sem proteção', 'Torno mecânico', 'Esmagamento e amputação', 'qualitativa', null, null, null, null, null, false, 3, 5, null, null, null],
@@ -273,7 +304,7 @@ class DemoSeeder extends Seeder
         ];
         $riskIds = [];
         foreach ($risks as [$sector, $type, $hazard, $source, $damage, $assessment, $technique, $instrument, $measured, $limit, $unitName, $special, $p, $sev, $controls, $epc, $epi]) {
-            $e = \App\Services\Sst\RiskMatrix::evaluate($m, $p, $sev);
+            $e = RiskMatrix::evaluate($m, $p, $sev);
             $riskIds[$hazard] = $this->row('sst_risks', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'sector_id' => $sectorIds[0][$sector], 'ghe_id' => $sector === 'Administrativo' ? null : $gheIds[0], 'hazard_type' => $type, 'hazard' => $hazard, 'source' => $source, 'damage' => $damage, 'exposure' => 'habitual', 'assessment' => $assessment, 'technique' => $technique, 'instrument' => $instrument, 'measured_value' => $measured, 'limit_value' => $limit, 'unit' => $unitName, 'exposure_time' => '8 h/dia', 'special_activity' => $special, 'probability' => $p, 'severity' => $sev, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color'], 'controls' => $controls, 'epc' => $epc, 'epi' => $epi, 'assessed_at' => $this->now->copy()->subDays(20)->toDateString(), 'assessor_id' => $engineer, 'is_active' => true]);
         }
         // Conclusões de laudo: ruído acima do limite é insalubre (grau médio, anexo 1 da NR-15)
@@ -302,7 +333,7 @@ class DemoSeeder extends Seeder
                 ['Responsabilidades', 'A organização implementa as medidas de prevenção, informa os trabalhadores sobre os riscos e as medidas adotadas e acompanha a execução do plano de ação.'],
                 ['Metodologia', 'Os perigos foram identificados por setor, grupo de exposição e cargo. O nível de cada risco resulta da combinação da probabilidade com a severidade.'],
             ]), JSON_UNESCAPED_UNICODE)];
-        $pgr['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $pgr['snapshot'] = json_encode(SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $pgr);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
             'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
@@ -311,7 +342,7 @@ class DemoSeeder extends Seeder
         $ltip = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'ltip', 'title' => 'Laudo Técnico de Insalubridade e Periculosidade', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
             'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => '7KD4F9B2CE',
             'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT.']], JSON_UNESCAPED_UNICODE)];
-        $ltip['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $ltip['snapshot'] = json_encode(SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $ltip);
 
         // Vale Verde: PGR aguardando revisão (com tarefa para o revisor) e laudo externo de PCA anexado
@@ -346,7 +377,7 @@ class DemoSeeder extends Seeder
             }
             if ($issued) {
                 DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo),
-                    'snapshot' => json_encode(\App\Services\Sst\SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    'snapshot' => json_encode(SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             }
         };
         $aso($empIds[0][0], 'periodico', 190, true, [[$clinico, 12], [$audio, 6]]);
@@ -359,7 +390,7 @@ class DemoSeeder extends Seeder
             $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => 'periodico', 'duration_minutes' => 30, 'place' => 'Clínica, unidade Centro', 'status' => $status, 'remind' => true,
                 'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
             $row['id'] = $this->row('sst_exam_schedules', $row);
-            \App\Services\Sst\SstSchedule::sync($row);
+            SstSchedule::sync($row);
         }
 
         // Acidentes e afastamentos: CAT a emitir (vira tarefa), CAT emitida com afastamento longo
@@ -771,6 +802,25 @@ TXT]);
         $this->demoSale($tenant, $store, $register, $admin, $contacts[2], 1003, [[$products['Conjunto de linho'], 'Conjunto de linho', 1, 249.9]],
             [['method' => 'pix_manual', 'amount' => 249.9]], 249.9, null, $this->now->copy()->subHours(1));
 
+        // Vendas dos últimos 29 dias (caixas já fechados): gráfico do Resumo, DRE e relatórios com movimento.
+        // Números abaixo de 1001 para a próxima venda do caixa continuar sendo a 1004.
+        $mix = [['Camisa social slim', 129.9], ['Vestido midi azul', 189.9], ['Conjunto de linho', 249.9], ['Saia plissada', 119.9], ['Blusa de tricô', 99.9], ['Calça pantalona', 159.9]];
+        $methods = ['cash', 'pix_manual', 'credit_card', 'debit_card', 'pix_manual'];
+        $number = 900;
+        for ($day = 29; $day >= 1; $day--) {
+            for ($k = 0; $k < 1 + ($day * 7) % 3; $k++) {
+                $number++;
+                [$name, $price] = $mix[($day + $k * 2) % count($mix)];
+                if (! isset($products[$name])) {
+                    continue;
+                }
+                $qty = 1 + ($day + $k) % 3;
+                $total = round($qty * $price, 2);
+                $this->demoSale($tenant, $store, null, $admin, $contacts[($day + $k) % count($contacts)], $number, [[$products[$name], $name, $qty, $price]],
+                    [['method' => $methods[($day + $k) % count($methods)], 'amount' => $total]], $total, null, $this->now->copy()->subDays($day)->setTime(10 + $k * 3, 15));
+            }
+        }
+
         // Débito do dia, já conciliado com taxa e data de repasse (tela de conciliação)
         $this->row('tef_transactions', ['tenant_id' => $tenant, 'terminal_id' => $terminal, 'kind' => 'sale', 'status' => 'approved',
             'method' => 'debit', 'amount' => 119.9, 'installments' => 1, 'nsu' => '000123400', 'authorization_code' => 'Z9Y8X7',
@@ -811,7 +861,7 @@ TXT]);
      * @param  list<array{0:string,1:string,2:float,3:float}>  $items
      * @param  list<array<string, mixed>>  $payments
      */
-    private function demoSale(string $tenant, string $store, string $register, string $user, string $contact, int $number, array $items, array $payments, float $total, ?array $fiscal, $at): void
+    private function demoSale(string $tenant, string $store, ?string $register, string $user, string $contact, int $number, array $items, array $payments, float $total, ?array $fiscal, $at): void
     {
         $order = $this->row('service_orders', ['tenant_id' => $tenant, 'store_id' => $store, 'cash_register_id' => $register,
             'contact_id' => $contact, 'created_by' => $user, 'assigned_to' => $user, 'title' => 'Venda '.$number,
@@ -824,6 +874,11 @@ TXT]);
         foreach ($items as [$productId, $name, $qty, $price]) {
             $this->row('service_order_items', ['service_order_id' => $order, 'product_id' => $productId, 'description' => $name,
                 'quantity' => $qty, 'unit_price' => $price, 'total' => round($qty * $price, 2), 'discount' => 0, 'created_at' => $at]);
+            // Saída do estoque com o custo, como o caixa grava: o DRE tira daqui o custo dos produtos vendidos
+            $product = DB::table('products')->where('id', $productId)->first(['cost_price', 'stock_quantity']);
+            $this->row('stock_movements', ['tenant_id' => $tenant, 'product_id' => $productId, 'store_id' => $store, 'service_order_id' => $order,
+                'type' => 'sale', 'quantity' => -$qty, 'balance_after' => $product->stock_quantity ?? 0, 'reason' => 'Venda Nº '.$number,
+                'created_by' => $user, 'created_at' => $at, 'unit_cost' => $product->cost_price ?? null]);
         }
     }
 

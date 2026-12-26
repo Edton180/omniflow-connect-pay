@@ -9,6 +9,7 @@ namespace App\Data;
 use App\Jobs\RegisterChannelWebhook;
 use App\Jobs\TranscribeAudio;
 use App\Services\AI\Transcriber;
+use App\Services\Broadcast\TemplateAccess;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
@@ -130,6 +131,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
         }
+        if ($table === 'quick_replies') {
+            $row = TemplateAccess::check($row, null, $viewer);
+        }
 
         switch ($table) {
             case 'invoices':
@@ -209,6 +213,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
         }
+        if ($table === 'quick_replies') {
+            $changes = TemplateAccess::check($changes, $old, $viewer);
+        }
 
         switch ($table) {
             case 'contacts':
@@ -229,8 +236,8 @@ class Hooks
                 break;
             case 'profiles':
                 // O próprio atendente edita o perfil, mas o perfil de acesso só quem administra a empresa troca
-                if (array_key_exists('access_profile_id', $changes) && ! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
-                    unset($changes['access_profile_id']);
+                if (! $viewer->isAdminOf($old['tenant_id'] ?? null)) {
+                    unset($changes['access_profile_id'], $changes['campaign_access'], $changes['template_access']);
                 }
                 break;
             case 'invoices':
@@ -281,6 +288,9 @@ class Hooks
 
     public static function beforeDelete(string $table, array $old, Viewer $viewer): void
     {
+        if ($table === 'quick_replies') {
+            TemplateAccess::checkDelete($old, $viewer);
+        }
         if (str_starts_with($table, 'sst_')) {
             SstRules::checkDelete($table, $old);
             if ($table === 'sst_programs') {
