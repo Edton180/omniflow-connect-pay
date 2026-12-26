@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.110
+00:00:00.000 --> 00:00:08.992
 A tela da Cozinha mostra os pedidos das mesas, comandas e delivery. Ela se atualiza sozinha: deixe aberta num monitor da cozinha.
 
 2
-00:00:09.110 --> 00:00:18.161
+00:00:08.992 --> 00:00:18.031
 Só entram produtos marcados "Vai para a cozinha" no cadastro. Cada cartão mostra a mesa, os itens, a observação e o tempo de espera.
 
 3
-00:00:18.161 --> 00:00:22.893
+00:00:18.031 --> 00:00:22.757
 Começar passa o pedido para Preparando.
 
 4
-00:00:22.893 --> 00:00:29.067
+00:00:22.757 --> 00:00:28.907
 Pronto avisa o garçom: o pedido vai para Pronto para servir.
 
 5
-00:00:29.067 --> 00:00:35.980
-Quando o garçom leva à mesa, marque como servido e o cartão sai da tela.
+00:00:28.907 --> 00:00:35.696
+Quando o garçom leva à mesa, clique em Entregue e o cartão sai da tela.
 
 6
-00:00:35.980 --> 00:00:39.747
+00:00:35.696 --> 00:00:39.413
 O botão Mesas volta para o quadro das mesas.
