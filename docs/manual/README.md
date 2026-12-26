@@ -140,9 +140,20 @@ ligações de voz pelo **WhatsApp oficial** (API da Meta).
   IA), a conversa aparece separada entre cliente e atendente. Avise o cliente que a ligação é gravada. O
   vídeo nunca é gravado.
 
+- **Menu de voz (API WhatsApp BOB):** no mesmo lugar, escolha um **Menu de voz** (ou **Gerenciar menus**, até
+  10). A ligação recebida é atendida com a **saudação** enquanto a equipe não atende; passado o **tempo de
+  espera**, fora do horário do canal ou sem ninguém on-line, toca o aviso de **indisponível**, desliga e manda a
+  **mensagem na conversa** (coloque ali as opções, porque o WhatsApp não tem teclas nas ligações). O áudio é
+  criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo. O primeiro atendente que atender
+  entra na hora e a saudação para.
+
 | Gravar e transcrever (BOB) | Gravação e transcrição no histórico |
 |---|---|
 | ![Gravação BOB](../screenshots/chamadas/bob-gravacao.png) | ![Histórico BOB](../screenshots/chamadas/bob-gravacao-historico.png) |
+
+| Menu de voz |
+|---|
+| ![Menu de voz](../screenshots/chamadas/menu-de-voz.png) |
 
 **Ligações pelo WhatsApp oficial**
 

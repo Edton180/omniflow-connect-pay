@@ -58,3 +58,14 @@ test.describe("sistema (Super Admin)", () => {
     await ctx.close();
   });
 });
+
+test.describe("empresa guardada no navegador (Super Admin)", () => {
+  as("superAdmin");
+
+  test("empresa apagada ou de outro banco não quebra Configurações da empresa", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("omniflow_sa_tenant", "00000000-0000-4000-8000-000000000000"));
+    await open(page, "/tenant/settings");
+    await expect(page.getByRole("heading", { name: "Configurações da Empresa" })).toBeVisible();
+    await expect(page.getByText("Algo deu errado")).toHaveCount(0);
+  });
+});
