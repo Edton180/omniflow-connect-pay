@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.001 --> 00:00:06.144
+Saúde do sistema: processador, memória, disco, filas de envio, banco e arquivos.
+
+2
+00:00:06.144 --> 00:00:14.449
+Afinação para o hardware ajusta o servidor à máquina. Retenção dos dados define quanto tempo guardar registros antigos.
+
+3
+00:00:14.449 --> 00:00:25.450
+Backup: completo, só o banco ou só os arquivos. Os backups guardados podem ser baixados; o quadro Pelo terminal mostra como restaurar.
+
+4
+00:00:25.450 --> 00:00:36.286
+Atualização do sistema: procura a versão nova no GitHub e atualiza com um clique, sem derrubar o servidor.
+
+5
+00:00:36.286 --> 00:00:44.807
+Domínios e SSL: aponte o DNS, informe os domínios e o sistema emite o certificado HTTPS.

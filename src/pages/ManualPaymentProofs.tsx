@@ -223,7 +223,7 @@ export default function ManualPaymentProofs() {
 
       {/* Dialog de Preview do Comprovante */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Análise de Comprovante</DialogTitle>
           </DialogHeader>
@@ -278,7 +278,7 @@ export default function ManualPaymentProofs() {
                     <img
                       src={selectedInvoice.proof_file_url}
                       alt="Comprovante"
-                      className="w-full h-auto"
+                      className="mx-auto max-h-[60vh] w-auto object-contain"
                     />
                   )}
                 </div>

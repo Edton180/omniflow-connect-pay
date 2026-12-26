@@ -11,12 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, BookOpen, HelpCircle, FileText, Lightbulb, Search, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, BookOpen, HelpCircle, FileText, Lightbulb, Search, Loader2, FileUp, Sheet } from "lucide-react";
+import { KnowledgeUpload } from "@/components/chatbot/KnowledgeUpload";
 
 interface KnowledgeItem {
   id: string;
-  type: 'faq' | 'document' | 'example' | 'instruction';
+  type: 'faq' | 'document' | 'example' | 'instruction' | 'file' | 'table';
   title: string | null;
+  metadata?: { file_name?: string; chars?: number; rows?: number; columns?: string[] } | null;
   question: string | null;
   answer: string | null;
   content: string | null;
@@ -80,7 +82,7 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
     if (item) {
       setEditingItem(item);
       setForm({
-        type: item.type,
+        type: item.type as 'faq' | 'document' | 'example' | 'instruction',
         title: item.title || '',
         question: item.question || '',
         answer: item.answer || '',
@@ -201,6 +203,8 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
       case 'document': return <FileText className="h-4 w-4" />;
       case 'example': return <Lightbulb className="h-4 w-4" />;
       case 'instruction': return <BookOpen className="h-4 w-4" />;
+      case 'file': return <FileUp className="h-4 w-4" />;
+      case 'table': return <Sheet className="h-4 w-4" />;
       default: return <FileText className="h-4 w-4" />;
     }
   };
@@ -211,6 +215,8 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
       case 'document': return 'Documento';
       case 'example': return 'Exemplo';
       case 'instruction': return 'Instrução';
+      case 'file': return 'Arquivo';
+      case 'table': return 'Tabela';
       default: return type;
     }
   };
@@ -238,7 +244,7 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
             <Card className="bg-muted/50">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-2">
@@ -298,6 +304,21 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
                 </p>
               </CardContent>
             </Card>
+
+            <Card className="bg-muted/50">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Sheet className="h-5 w-5 text-teal-500" />
+                  <span className="font-medium">Arquivos e tabelas</span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  PDF, Word, Excel e CSV que a IA consulta
+                </p>
+                <p className="text-2xl font-bold mt-2">
+                  {items.filter(i => i.type === 'file' || i.type === 'table').length}
+                </p>
+              </CardContent>
+            </Card>
           </div>
         </CardContent>
       </Card>
@@ -325,13 +346,18 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
                 <SelectItem value="document">Documentos</SelectItem>
                 <SelectItem value="example">Exemplos</SelectItem>
                 <SelectItem value="instruction">Instruções</SelectItem>
+                <SelectItem value="file">Arquivos</SelectItem>
+                <SelectItem value="table">Tabelas</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={() => openDialog()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Adicionar
-          </Button>
+          <div className="flex gap-2">
+            <KnowledgeUpload tenantId={tenantId} onDone={loadData} />
+            <Button onClick={() => openDialog()}>
+              <Plus className="h-4 w-4 mr-2" />
+              Adicionar
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {filteredItems.length === 0 ? (
@@ -365,6 +391,12 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
                         <p className="font-medium">
                           {item.type === 'faq' ? item.question : item.title}
                         </p>
+                        {(item.type === 'file' || item.type === 'table') && (
+                          <p className="text-sm text-muted-foreground truncate max-w-md">
+                            {item.metadata?.file_name}
+                            {item.type === 'table' ? ` · ${item.metadata?.rows ?? 0} linhas · ${(item.metadata?.columns ?? []).join(', ')}` : ` · ${(item.metadata?.chars ?? 0).toLocaleString('pt-BR')} caracteres`}
+                          </p>
+                        )}
                         {item.type === 'faq' && item.answer && (
                           <p className="text-sm text-muted-foreground truncate max-w-md">
                             {item.answer.substring(0, 100)}...
@@ -387,9 +419,11 @@ export function KnowledgeBaseTab({ tenantId }: KnowledgeBaseTabProps) {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openDialog(item)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        {item.type !== 'file' && item.type !== 'table' && (
+                          <Button variant="ghost" size="icon" onClick={() => openDialog(item)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" onClick={() => deleteItem(item.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>

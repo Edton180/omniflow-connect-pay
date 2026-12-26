@@ -59,6 +59,7 @@ class AiAgents
         $a['split_messages'] = (bool) ($a['split_messages'] ?? false);
         $a['silent'] = (bool) ($a['silent'] ?? false);
         $a['follow_up'] = json_decode((string) ($a['follow_up'] ?? ''), true) ?: null;
+        $a['knowledge_categories'] = json_decode((string) ($a['knowledge_categories'] ?? '[]'), true) ?: [];
         $a['role'] ??= 'agent';
         $a['tone'] ??= 'friendly';
         $a['reply_length'] ??= 'short';
@@ -98,6 +99,7 @@ class AiAgents
             'reply_length' => in_array($data['reply_length'] ?? '', array_keys(self::LENGTHS), true) ? $data['reply_length'] : 'short',
             'split_messages' => (bool) ($data['split_messages'] ?? false),
             'silent' => (bool) ($data['silent'] ?? false),
+            'knowledge_categories' => json_encode(array_values(array_unique(array_filter(array_map(fn ($c) => mb_substr(trim((string) $c), 0, 100), (array) ($data['knowledge_categories'] ?? [])))))),
             'follow_up' => ($f = self::followUp(['follow_up' => $data['follow_up'] ?? null])) ? json_encode($f, JSON_UNESCAPED_UNICODE) : null,
             'name' => mb_substr($name, 0, 120),
             'instructions' => trim((string) ($data['instructions'] ?? '')) ?: null,
@@ -380,7 +382,8 @@ class AiAgents
     public function answer(array $agent, string $tenantId, array $contact, array $history, ?string $channelType = null, array $ticket = [], string $extra = ''): array
     {
         $settings = $this->assistant->settings($tenantId);
-        $kb = ! empty($agent['use_knowledge']) ? $this->assistant->knowledge($tenantId, 40) : '';
+        $query = collect($history)->where('role', 'cliente')->take(-3)->pluck('text')->implode(' ');
+        $kb = ! empty($agent['use_knowledge']) ? $this->assistant->knowledge($tenantId, 40, $query, $agent['knowledge_categories'] ?? []) : '';
         $first = trim(explode(' ', trim((string) ($contact['name'] ?? '')))[0] ?? '');
         $tone = self::TONES[$agent['tone'] ?? 'friendly'] ?? self::TONES['friendly'];
         $length = self::LENGTHS[$agent['reply_length'] ?? 'short'] ?? self::LENGTHS['short'];

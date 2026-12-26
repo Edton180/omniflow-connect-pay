@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.001 --> 00:00:06.977
+API WhatsApp BOB: o servidor de WhatsApp da plataforma, com situação, canais e chave de acesso.
+
+2
+00:00:06.977 --> 00:00:13.847
+Criar canal padrão liga o WhatsApp do super admin. Atualizar agora instala a versão nova da API.
+
+3
+00:00:13.847 --> 00:00:22.092
+Evolution Go: o outro servidor de WhatsApp, com provisionamento, canais e atualização.
+
+4
+00:00:22.092 --> 00:00:26.958
+As duas telas trazem os comandos de manutenção pelo terminal.

@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.716
+Configurações do sistema valem para a plataforma inteira.
+
+2
+00:00:04.716 --> 00:00:13.368
+Geral: domínio e marca, gateways de pagamento, landing page, modo manutenção, dias de teste, fatura de renovação e tolerância.
+
+3
+00:00:13.368 --> 00:00:22.961
+Autenticação: permitir cadastros, verificação de e-mail, duas etapas obrigatórias para administradores e tempo de sessão.
+
+4
+00:00:22.961 --> 00:00:28.679
+Idioma: o idioma padrão do sistema e a detecção automática.
+
+5
+00:00:28.679 --> 00:00:36.651
+E-mail (SMTP): o servidor que envia os e-mails do sistema. Enviar teste confere a configuração.
+
+6
+00:00:36.652 --> 00:00:43.128
+Boas-vindas: a mensagem de WhatsApp e o e-mail que a empresa nova recebe.
