@@ -26,7 +26,7 @@ Quando há pedido esperando, aparece no alto do PDV o botão vermelho **Desconto
 
 Quando um vendedor manda uma pré-venda, o caixa recebe o aviso **Pré-venda chegou**.
 
-1. Abra uma **Nova Venda** e aperte **F7** (ou clique em **F7 em espera**).
+1. Abra uma **Nova venda** e aperte **F7** (ou clique em **F7 em espera**).
 2. Em **Pré-vendas dos vendedores** aparecem o vendedor, a hora e o valor. Clique em **Receber**.
 
 ![Pré-vendas dos vendedores](midia/vendas/pdv-receber-pre-venda-e-aprovar-desconto-3.jpg)
@@ -39,6 +39,6 @@ Quando um vendedor manda uma pré-venda, o caixa recebe o aviso **Pré-venda che
 
 ## Definir o limite de desconto
 
-Clique na engrenagem ao lado de **Configurações do caixa** para abrir as **Permissões do PDV**. Na coluna **Desconto máx. (%)**, informe o limite de cada operador que pode dar desconto. Vazio é sem limite. Gerente e administrador não têm limite.
+Abra **Configurar › Permissões dos operadores**. Na coluna **Desconto máx. (%)**, informe o limite de cada operador que pode dar desconto. Vazio é sem limite. Gerente e administrador não têm limite.
 
 ![Permissões do PDV](midia/vendas/pdv-receber-pre-venda-e-aprovar-desconto-5.jpg)

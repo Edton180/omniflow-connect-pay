@@ -335,7 +335,7 @@ export const en = {
     helpCenter: "Help center",
     theme: 'Theme',
     shortcuts: 'Shortcuts',
-    serviceOrders: 'Service Orders',
+    serviceOrders: 'POS and Service Orders',
     salesFunnel: 'Sales Funnel',
     calendar: 'Calendar',
     products: 'Products',

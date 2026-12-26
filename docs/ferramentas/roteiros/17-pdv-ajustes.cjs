@@ -7,7 +7,7 @@
 const dialogo = (h) => h.page.locator('[role=dialog]').last();
 const venda = (h) => h.page.locator('[role=dialog]').first();
 const opcao = async (h, campo, valor) => { await h.clicar(campo); await h.clicar(h.page.locator('[role=option]').filter({ hasText: valor }).first()); };
-const configuracoes = (h) => h.clicar('main button:has-text("Configurações do caixa")', 1500);
+const configuracoes = async (h) => { await h.clicar('main button[aria-haspopup=menu]:has-text("Configurar")'); await h.clicar('[role=menuitem]:has-text("Configurações do caixa")', 1500); };
 
 module.exports = [
     {
@@ -17,7 +17,7 @@ module.exports = [
         passos: [
             { legenda: 'A ordem de serviço passa por Aberta, Em andamento, Aguardando peças, Pronta e Entregue. O cliente pode ser avisado sozinho a cada mudança.',
                 acao: (h) => configuracoes(h) },
-            { legenda: 'Em Configurações do caixa, desça até Avisos de cada situação do pedido.', foto: true,
+            { legenda: 'Em Configurar › Configurações do caixa, desça até Avisos de cada situação do pedido.', foto: true,
                 acao: (h) => h.mostrar(dialogo(h).locator(':text("Avisos de cada situação do pedido")')) },
             { legenda: 'Ligue a chave das situações que devem avisar o cliente no WhatsApp, como Pronta.',
                 acao: (h) => h.clicar(dialogo(h).locator('[aria-label="Avisar sozinho: Pronta"]'), 900) },
@@ -36,7 +36,7 @@ module.exports = [
         login: 'admin',
         inicio: '/service-orders',
         passos: [
-            { legenda: 'Tabela de preço dá um preço diferente para um grupo de clientes, como revenda ou atacado. Abra Configurações do caixa.',
+            { legenda: 'Tabela de preço dá um preço diferente para um grupo de clientes, como revenda ou atacado. Abra Configurar › Configurações do caixa.',
                 acao: (h) => configuracoes(h) },
             { legenda: 'Em Tabelas de preço, clique em Abrir tabelas de preço.',
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Abrir tabelas de preço")'), 1500) },
@@ -60,7 +60,7 @@ module.exports = [
             { legenda: 'No caixa, escolha o cliente da tabela.',
                 acao: async (h) => {
                     for (let i = 0; i < 3 && await h.page.locator('[role=dialog]').count(); i++) await h.clicar(dialogo(h).locator('button:has(svg.lucide-x)').last(), 800);
-                    await h.clicar('main button:has-text("Nova Venda")', 1200);
+                    await h.clicar('main button:has-text("Nova venda")', 1200);
                     await h.clicar(venda(h).locator('[role=tab]:has-text("Cliente")'));
                     await opcao(h, venda(h).locator('[role=combobox]').first(), 'Camila Rocha');
                 } },

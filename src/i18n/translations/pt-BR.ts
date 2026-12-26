@@ -350,7 +350,7 @@ export const ptBR = {
     helpCenter: "Central de ajuda",
     theme: 'Tema',
     shortcuts: 'Atalhos',
-    serviceOrders: 'Ordens de Serviço',
+    serviceOrders: 'PDV (caixa) e OS',
     salesFunnel: 'Funil de Vendas',
     calendar: 'Agenda',
     products: 'Produtos',

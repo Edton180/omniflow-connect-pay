@@ -4,7 +4,7 @@
 
 O caixa mostra o QR Code do Pix com o valor da venda. O cliente lê com o app do banco e só confirma. O dinheiro cai direto na conta da chave, sem taxa do sistema e sem depender de internet no caixa (o código é montado no próprio navegador).
 
-**Ligar (administrador):** PDV › Configurações do caixa › **Pix do caixa**. Informe a chave Pix, o nome do recebedor (até 25 letras) e a cidade (até 15). Sem chave, o QR não aparece.
+**Ligar (administrador):** PDV › Configurar › Configurações do caixa › **Pix do caixa**. Informe a chave Pix, o nome do recebedor (até 25 letras) e a cidade (até 15). Sem chave, o QR não aparece.
 
 **No dia a dia:**
 
@@ -32,7 +32,7 @@ Funciona no Chrome e no Edge (Android e computador com câmera). O Safari do iPh
 
 As ações do caixa usam F1 a F12. O padrão é o de sempre (F1 ajuda, F2 finalizar, F3 cliente, F4 desconto, F5 produto, F6 espera ou sangria, F7 vendas em espera ou suprimento, F8 pagamento, F9 tirar o último item, F10 detalhes).
 
-Para trocar: Configurações do caixa › **Teclas de atalho**. Ao escolher uma tecla que já era de outra ação, as duas trocam de lugar. **Voltar ao padrão** desfaz tudo. Vale para todos os caixas da empresa, e a ajuda (tecla de ajuda) mostra as teclas atuais.
+Para trocar: Configurar › Configurações do caixa › **Teclas de atalho**. Ao escolher uma tecla que já era de outra ação, as duas trocam de lugar. **Voltar ao padrão** desfaz tudo. Vale para todos os caixas da empresa, e a ajuda (tecla de ajuda) mostra as teclas atuais.
 
 Alt+P (buscar produto), Alt+N (nova venda) e Esc continuam fixos.
 

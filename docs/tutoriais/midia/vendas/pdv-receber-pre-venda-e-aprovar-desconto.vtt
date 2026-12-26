@@ -1,49 +1,49 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.101
+00:00:00.000 --> 00:00:07.018
 Pedido de desconto esperando? Aparece o botão vermelho Descontos para aprovar, com quantos são.
 
 2
-00:00:07.101 --> 00:00:13.267
+00:00:07.018 --> 00:00:13.176
 Clique nele para ver quem pediu, o valor, a porcentagem e o motivo.
 
 3
-00:00:13.267 --> 00:00:18.327
+00:00:13.176 --> 00:00:18.136
 Aprovar libera o desconto uma vez, por 30 minutos. O X recusa.
 
 4
-00:00:18.327 --> 00:00:25.936
+00:00:18.136 --> 00:00:25.615
 Clique em Aprovar: a venda da vendedora fecha sozinha.
 
 5
-00:00:25.936 --> 00:00:33.673
-Agora a pré-venda. Abra uma Nova Venda: as pré-vendas ficam junto das vendas em espera (F7).
+00:00:25.615 --> 00:00:33.290
+Agora a pré-venda. Abra uma Nova venda: as pré-vendas ficam junto das vendas em espera (F7).
 
 6
-00:00:33.673 --> 00:00:38.054
+00:00:33.290 --> 00:00:37.615
 Abra as vendas em espera.
 
 7
-00:00:38.054 --> 00:00:44.535
+00:00:37.615 --> 00:00:44.024
 Em Pré-vendas dos vendedores aparece quem mandou, a hora e o valor. Clique em Receber.
 
 8
-00:00:44.535 --> 00:00:51.058
+00:00:44.024 --> 00:00:50.495
 Receber traz os itens, o cliente e o desconto que o vendedor lançou.
 
 9
-00:00:51.058 --> 00:00:55.799
+00:00:50.495 --> 00:00:55.186
 Confira e finalize como uma venda comum.
 
 10
-00:00:55.799 --> 00:01:08.571
+00:00:55.186 --> 00:01:07.830
 Escolha a forma de pagamento e feche a venda. A pré-venda sai da lista.
 
 11
-00:01:08.571 --> 00:01:19.713
-O limite de desconto de cada operador fica na engrenagem, em Permissões do PDV, coluna % máximo de desconto. Vazio é sem limite.
+00:01:07.830 --> 00:01:21.175
+O limite de desconto de cada operador fica em Configurar › Permissões dos operadores, coluna % máximo de desconto. Vazio é sem limite.
 
 12
-00:01:19.713 --> 00:01:23.204
+00:01:21.175 --> 00:01:24.685
 Feche. Gerente e administrador não têm limite.

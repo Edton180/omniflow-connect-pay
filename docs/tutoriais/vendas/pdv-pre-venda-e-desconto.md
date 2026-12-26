@@ -12,7 +12,7 @@ A **pré-venda** serve para a loja em que o vendedor atende no salão e o caixa 
 
 ## Montar e enviar a pré-venda
 
-1. Em **Vendas › Ordens de Serviço**, clique em **Pré-venda**, no alto da tela.
+1. Em **Vendas e CRM › PDV (caixa) e OS**, clique em **Pré-venda**, no alto da tela.
 
 ![Botão Pré-venda](midia/vendas/pdv-pre-venda-e-desconto-1.jpg)
 

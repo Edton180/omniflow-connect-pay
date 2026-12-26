@@ -1,53 +1,53 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:10.955
-O orçamento é uma venda guardada para o cliente aprovar. Não mexe no estoque nem no caixa. Comece com Nova Venda (ou Pré-venda, sem caixa aberto).
+00:00:00.000 --> 00:00:11.014
+O orçamento é uma venda guardada para o cliente aprovar. Não mexe no estoque nem no caixa. Comece com Nova venda (ou Pré-venda, sem caixa aberto).
 
 2
-00:00:10.955 --> 00:00:27.487
+00:00:11.014 --> 00:00:27.978
 Lance os produtos e escolha o cliente, como numa venda.
 
 3
-00:00:27.487 --> 00:00:31.831
+00:00:27.978 --> 00:00:32.320
 No rodapé, clique em Orçamento.
 
 4
-00:00:31.831 --> 00:00:43.229
+00:00:32.320 --> 00:00:43.898
 Diga por quantos dias vale e escreva observações para o cliente, como prazo de entrega.
 
 5
-00:00:43.229 --> 00:00:50.777
+00:00:43.898 --> 00:00:51.458
 Clique em Salvar orçamento. Ele ganha um número e vai para a lista de Orçamentos.
 
 6
-00:00:50.777 --> 00:01:01.003
-Orçamentos, no topo do PDV, lista tudo. Filtre por Abertos, Enviados, Aprovados, Vencidos, Faturados em parte ou Viraram venda.
+00:00:51.458 --> 00:01:04.082
+Pedidos › Orçamentos, no topo do PDV, lista tudo. Filtre por Abertos, Enviados, Aprovados, Vencidos, Faturados em parte ou Viraram venda.
 
 7
-00:01:01.003 --> 00:01:08.898
+00:01:04.082 --> 00:01:12.024
 WhatsApp manda os itens, o total e a validade ao cliente. Imprimir / PDF abre o orçamento para imprimir ou salvar.
 
 8
-00:01:08.898 --> 00:01:14.636
+00:01:12.024 --> 00:01:17.803
 Quando o cliente responder, marque Aprovado ou Recusado.
 
 9
-00:01:14.636 --> 00:01:24.282
+00:01:17.803 --> 00:01:27.486
 Abrir na venda leva o orçamento para o caixa. Mudar itens e salvar de novo como orçamento cria a versão seguinte.
 
 10
-00:01:24.282 --> 00:01:31.262
+00:01:27.486 --> 00:01:34.537
 Faturar em partes: tire o que o cliente vai levar depois e finalize só o resto.
 
 11
-00:01:31.262 --> 00:01:43.811
+00:01:34.537 --> 00:01:47.366
 Finalize e receba como numa venda.
 
 12
-00:01:43.811 --> 00:01:54.314
+00:01:47.366 --> 00:01:59.701
 O orçamento fica Faturado em parte, só com o que falta. Abra de novo quando entregar o resto.
 
 13
-00:01:54.314 --> 00:02:01.316
+00:01:59.701 --> 00:02:06.709
 Quando tudo for vendido, ele vira Virou venda. Fazer e mandar orçamentos pede a permissão Criar vendas.

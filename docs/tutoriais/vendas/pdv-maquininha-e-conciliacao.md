@@ -13,7 +13,7 @@ Liga a maquininha de cartão ao PDV. Com uma maquininha ativa, o cartão só ent
 
 ## Maquininhas
 
-No PDV, clique em **Maquininhas**. Cada maquininha cadastrada mostra a loja, se está ativa e quando respondeu pela última vez.
+No PDV, abra **Configurar › Maquininhas de cartão**. Cada maquininha cadastrada mostra a loja, se está ativa e quando respondeu pela última vez.
 
 ![Maquininhas do PDV](midia/vendas/pdv-maquininha-e-conciliacao-1.jpg)
 
@@ -27,7 +27,7 @@ A **maquininha simulada** não precisa de aparelho: serve para demonstrar, trein
 
 ## Conciliação
 
-Clique em **Conciliação**. Escolha o dia e veja as vendas aprovadas, os estornos, as taxas, o líquido a receber e quantas transações já foram liquidadas. **Buscar liquidação na adquirente** atualiza com o que a marca informa.
+Abra **Relatórios › Conciliação da maquininha**. Escolha o dia e veja as vendas aprovadas, os estornos, as taxas, o líquido a receber e quantas transações já foram liquidadas. **Buscar liquidação na adquirente** atualiza com o que a marca informa.
 
 ![Conciliação](midia/vendas/pdv-maquininha-e-conciliacao-3.jpg)
 

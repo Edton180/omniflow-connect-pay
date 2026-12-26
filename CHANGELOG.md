@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.143.0] - 2026-12-26
+
+### Corrigido
+- **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
+  forma (ex.: R$ 50 no Pix e o resto no dinheiro). Sem valor, a forma fica com o que falta. Ao mudar o valor de uma
+  forma, a última se ajusta sozinha para fechar o total. A tela mostra o que já foi pago, o que falta e o troco, e
+  não deixa fechar a venda com valor faltando. Antes, a primeira forma ocupava o total e não havia como dividir.
+- **PDV: item avulso procura no estoque.** Ao digitar no item avulso aparecem os produtos do estoque (nome, código,
+  estoque e preço); escolher um troca o item pelo produto, com preço, promoção e baixa de estoque. Sem escolher, o
+  texto fica como item avulso. Linha avulsa deixada em branco não entra mais na venda.
+- **PDV no celular e no tablet:** a lista de itens mostra quantidade, preço, desconto e subtotal de cada item (antes
+  ficava espremida e sem dar para editar), a tela da venda rola inteira e o total com o botão de finalizar fica
+  preso embaixo. Valores aceitam vírgula (10,50) e aparecem no formato R$ 10,50.
+- **PDV: editar venda.** Ao mudar os itens de uma venda já feita, o pagamento acompanha o total novo; a mensagem
+  diz "atualizada". O leitor de código de barras sem Enter não perde mais o último dígito nem lança o produto duas
+  vezes.
+
+### Alterado
+- **PDV reorganizado:** o pagamento virou a aba **Pagamento** da própria tela da venda (Produto, Cliente,
+  Pagamento, Detalhes), com os itens à vista ao lado; F2 abre o pagamento e F2 de novo fecha a venda. O cabeçalho
+  ficou em grupos: **Nova venda**, **Nova OS**, **Pré-venda**, **Pedidos** (orçamentos, consignados, separação,
+  mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
+  permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
+  histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
+
 ## [12.142.0] - 2026-12-26
 
 ### Adicionado
