@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.139.0] - 2026-12-26
+
+### Adicionado
+- **Apagar o histórico de chamadas** (tela **Chamadas**): administradores apagam uma chamada (lixeira na linha),
+  várias (seleção + **Apagar selecionadas**) ou todas (**Apagar todas**, ou só as do filtro escolhido), com
+  confirmação. A gravação e a transcrição saem junto, e o registro também é apagado na API WhatsApp BOB (2.13.0).
+  Chamadas tocando ou em andamento ficam. Rota `DELETE /api/calls/history`. Tutorial de Chamadas atualizado.
+
 ## [12.138.0] - 2026-12-26
 
 ### Adicionado

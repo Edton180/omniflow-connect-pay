@@ -227,6 +227,7 @@ Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::cla
         Route::post('test', 'test');
         Route::get('permission', 'permission');
         Route::post('permission', 'requestPermission');
+        Route::delete('history', 'deleteHistory');
         Route::get('{call}/offer', 'offer');
         Route::post('{call}/answer', 'answer');
         Route::post('{call}/reject', 'reject');
