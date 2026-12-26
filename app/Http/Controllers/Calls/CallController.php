@@ -49,6 +49,24 @@ class CallController extends Controller
         return response()->json(['channels' => $out]);
     }
 
+    /**
+     * Apaga chamadas do histórico (e as gravações). Só administradores.
+     * DELETE /api/calls/history {ids: [...]} (uma ou várias) ou {all: true, status?} (todas).
+     */
+    public function deleteHistory(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['array', 'max:1000', 'required_without:all'], 'ids.*' => ['string'],
+            'all' => ['boolean'], 'status' => ['nullable', 'string', 'in:missed,failed,ended,rejected'],
+        ]);
+        $viewer = Viewer::current();
+        abort_if($viewer->isGuest(), 401);
+        abort_unless($viewer->isSuperAdmin || $viewer->adminTenantIds, 403, 'Apenas administradores apagam o histórico de chamadas.');
+        $all = (bool) ($data['all'] ?? false);
+
+        return response()->json(['deleted' => $this->calls->deleteHistory($viewer, $all ? [] : (array) ($data['ids'] ?? []), $all, $data['status'] ?? null)]);
+    }
+
     /** GET /api/calls/ice-servers?channel_id= */
     public function iceServers(Request $request): JsonResponse
     {

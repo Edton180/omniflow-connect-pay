@@ -450,4 +450,46 @@ class CallsTest extends EvolutionGoTestCase
         $this->assertTrue(Store::system()->find('channels', $this->channel['id'])['config']['calls_enabled']);
         $this->as($this->ana)->getJson('/api/calls/channels')->assertJsonPath('channels.0.calls_enabled', true);
     }
+
+    public function test_administrador_apaga_uma_varias_ou_todas_as_chamadas_do_historico(): void
+    {
+        $this->enable();
+        foreach (['H1', 'H2', 'H3', 'H4'] as $id) {
+            $this->ringing($id);
+            $this->event('CallEnded', ['callId' => $id, 'status' => $id === 'H4' ? 'missed' : 'ended']);
+        }
+        $this->ringing('VIVA');
+        // No teste o app é o mesmo entre as requisições: sem isto os webhooks acima (processados
+        // depois da resposta) rodariam de novo a cada requisição e recriariam as chamadas apagadas
+        (fn () => $this->terminatingCallbacks = [])->call($this->app);
+        $id = fn (string $ext) => Store::system()->first('calls', ['external_call_id' => $ext])['id'];
+        // Gravação guardada aqui sai do disco junto
+        [$path, $url] = \App\Support\MediaStorage::put('ticket-media', $this->tenantId, 'RIFF', 'audio/wav', 'ligacao-H1.wav');
+        DB::table('calls')->where('id', $id('H1'))->update(['recording_url' => $url]);
+        $this->assertTrue(\App\Support\MediaStorage::disk()->exists('ticket-media/'.$path));
+        $outra = $this->tenant();
+        $estranho = $this->user('z@outra.dev', 'tenant_admin', 'Estranho', $outra);
+
+        // Atendente não apaga; administrador de outra empresa não alcança
+        $this->as($this->ana)->deleteJson('/api/calls/history', ['ids' => [$id('H1')]])->assertForbidden();
+        $this->as($estranho)->deleteJson('/api/calls/history', ['ids' => [$id('H1')]])->assertOk()->assertJson(['deleted' => 0]);
+        $this->as($estranho)->deleteJson('/api/calls/history', ['all' => true])->assertOk()->assertJson(['deleted' => 0]);
+        $this->as($this->admin)->deleteJson('/api/calls/history', [])->assertStatus(422);
+
+        // Uma (com a gravação) e, na BOB, o registro também
+        $this->bobCalls = [];
+        $this->as($this->admin)->deleteJson('/api/calls/history', ['ids' => [$id('H1'), 'nao-e-uuid']])->assertOk()->assertJson(['deleted' => 1]);
+        $this->assertNull(Store::system()->first('calls', ['external_call_id' => 'H1']));
+        $this->assertFalse(\App\Support\MediaStorage::disk()->exists('ticket-media/'.$path));
+        $this->assertContains(['/call/history', ['callIds' => ['H1']]], $this->bobCalls);
+
+        // Várias; a em andamento não sai
+        $this->as($this->admin)->deleteJson('/api/calls/history', ['ids' => [$id('H2'), $id('VIVA')]])->assertOk()->assertJson(['deleted' => 1]);
+        // Todas do filtro (perdidas) e depois todas
+        $this->as($this->admin)->deleteJson('/api/calls/history', ['all' => true, 'status' => 'missed'])->assertOk()->assertJson(['deleted' => 1]);
+        $this->assertNotNull(Store::system()->first('calls', ['external_call_id' => 'H3']));
+        $this->as($this->admin)->deleteJson('/api/calls/history', ['all' => true])->assertOk()->assertJson(['deleted' => 1]);
+        $this->assertSame(['VIVA'], DB::table('calls')->pluck('external_call_id')->all());
+        $this->assertTrue(DB::table('audit_logs')->where('action', 'calls.history_deleted')->where('tenant_id', $this->tenantId)->exists());
+    }
 }
