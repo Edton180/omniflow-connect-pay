@@ -23,6 +23,7 @@ use App\Services\Payments\GatewayConfig;
 use App\Services\Payments\PaymentManager;
 use App\Services\Sequences\SequenceService;
 use App\Services\Sst\SstCipa;
+use App\Services\Sst\SstInspections;
 use App\Services\Sst\SstLeaves;
 use App\Services\Sst\SstPpe;
 use App\Services\Sst\SstPcmso;
@@ -62,7 +63,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs', 'sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants', 'sst_cipa_terms', 'sst_cipa_candidates', 'sst_cipa_members', 'sst_cipa_meetings', 'sst_brigade_members', 'sst_work_orders', 'sst_work_order_signs',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs', 'sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants', 'sst_cipa_terms', 'sst_cipa_candidates', 'sst_cipa_members', 'sst_cipa_meetings', 'sst_brigade_members', 'sst_work_orders', 'sst_work_order_signs', 'sst_checklists', 'sst_inspections', 'sst_reports', 'sst_report_events',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -117,6 +118,9 @@ class Hooks
             }
             if (in_array($table, SstCipa::TABLES, true)) {
                 $row = SstCipa::beforeSave($table, $row, null);
+            }
+            if (in_array($table, SstInspections::TABLES, true)) {
+                $row = SstInspections::beforeSave($table, $row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -190,6 +194,9 @@ class Hooks
             }
             if (in_array($table, SstCipa::TABLES, true)) {
                 $changes = SstCipa::beforeSave($table, $changes, $old);
+            }
+            if (in_array($table, SstInspections::TABLES, true)) {
+                $changes = SstInspections::beforeSave($table, $changes, $old);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -276,6 +283,7 @@ class Hooks
             SstPpe::checkDelete($table, $old);
             SstTrainings::checkDelete($table, $old);
             SstCipa::checkDelete($table, $old);
+            SstInspections::checkDelete($table, $old);
         }
     }
 
@@ -341,6 +349,9 @@ class Hooks
                     break;
                 case 'sst_cipa_meetings':
                     SstCipa::syncMeeting($row);
+                    break;
+                case 'sst_inspections':
+                    SstInspections::afterInspectionSave($row, null);
                     break;
             }
         });
@@ -416,6 +427,12 @@ class Hooks
                     break;
                 case 'sst_cipa_meetings':
                     SstCipa::syncMeeting($new);
+                    break;
+                case 'sst_inspections':
+                    SstInspections::afterInspectionSave($new, $old);
+                    break;
+                case 'sst_reports':
+                    SstInspections::afterReportUpdate($new, $old);
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);

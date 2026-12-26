@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.394
+O assistente de configuração monta o sistema a partir de um pedido em português. A IA prepara um plano e você confere antes de aplicar.
+
+2
+00:00:09.394 --> 00:00:17.607
+Ele usa a chave de IA da própria empresa, cadastrada em Chatbot › Provedores de IA. Sem chave, a tela avisa, como aqui.
+
+3
+00:00:17.607 --> 00:00:27.460
+Ele cria filas, etapas e negócios do CRM, respostas rápidas, base de conhecimento, intenções, agentes de IA, campos, contatos, produtos e tarefas.
+
+4
+00:00:27.460 --> 00:00:40.200
+Escreva o seu pedido ou clique num dos exemplos. Depois, clique em enviar.
+
+5
+00:00:40.200 --> 00:00:47.696
+A resposta traz o plano: cada ação com uma caixa de marcar. Desmarque o que não quiser e clique em Aplicar.
+
+6
+00:00:47.696 --> 00:00:56.220
+Nada é apagado: o assistente só cria e ajusta. O que já existe é pulado, e cada aplicação fica nos Logs de auditoria.
+
+7
+00:00:56.220 --> 00:01:02.870
+Também responde dúvidas e encontra contatos e negócios. Atalho: Ctrl+K e digite "assistente".

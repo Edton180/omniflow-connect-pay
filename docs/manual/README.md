@@ -852,6 +852,9 @@ CRM, sequência, webhook...).
 - **Variações da mensagem:** cada envio sorteia um texto entre a mensagem e as variações; o botão
   **Gerar 5 com IA** escreve as variações.
 - **Copiar e colar blocos** entre fluxos (Ctrl+C e Ctrl+V), duplicar, exportar e importar.
+- **Testar:** conversa com o fluxo como se fosse o cliente, sem enviar nem gravar nada.
+- **Menu com opções de outro sistema** (lista em JSON) e bloco **Modelo do WhatsApp**, com
+  **Novo modelo** para criar e mandar para aprovação sem sair do fluxo.
 - Guia completo: [docs/fluxos/fluxos-do-robo.md](../fluxos/fluxos-do-robo.md).
 
 **Quem vê:** administrador da empresa e super admin.

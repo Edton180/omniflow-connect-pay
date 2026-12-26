@@ -52,6 +52,53 @@ um texto sorteado entre a mensagem e as variações, para a conversa não parece
 
 ![Copiar e colar blocos](../screenshots/fluxos/copiar-colar.png)
 
+## Testar antes de publicar
+
+O botão **Testar** abre uma conversa ao lado do quadro: escreva como se fosse o cliente e veja as
+respostas do robô. Usa o desenho atual, mesmo sem salvar.
+
+- Nada é enviado ao cliente nem gravado: o teste roda num atendimento de mentira, apagado no fim.
+- Ações (transferir para fila ou atendente, etiquetar, CRM, tarefa, anotação, agendar, sequência,
+  encerrar) aparecem descritas com ⚙️, sem acontecer de verdade.
+- O bloco **Esperar** segue direto, e o **Webhook** não é chamado (segue pela saída "Deu certo").
+- Menus com **opções de outro sistema** buscam a lista de verdade, para conferir o endereço.
+- Embaixo aparecem a situação (esperando resposta ou terminou) e as variáveis guardadas.
+- **Recomeçar** limpa a conversa.
+
+![Testar o fluxo](../screenshots/fluxos/testar.png)
+
+## Menu com opções de outro sistema
+
+No bloco **Menu de opções**, marque **Opções de outro sistema** para montar as opções na hora, a partir
+de uma lista em JSON (horários livres, produtos em estoque, unidades da cidade...).
+
+1. **Endereço** (GET): aceita variáveis, como `https://api.suaempresa.com/horarios?cidade={cidade}`.
+2. **Onde está a lista** no JSON, como `data.items` (vazio quando a resposta já é a lista).
+3. **Campo do texto** (o que o cliente vê) e **campo do valor** (o código no seu sistema).
+
+O menu mostra até 30 itens. A escolha fica na variável do bloco, e o valor em `variável_valor`
+(ex.: `{horario}` e `{horario_valor}`), para usar num webhook ou numa mensagem. O bloco tem três saídas:
+**Escolheu uma opção**, **Sem opções** (o sistema não respondeu ou a lista veio vazia) e
+**Não entendeu (3x)**. Só endereços públicos; 8 s de limite.
+
+![Opções de outro sistema](../screenshots/fluxos/opcoes-de-outro-sistema.png)
+
+## Modelo do WhatsApp
+
+O bloco **Modelo do WhatsApp** envia um modelo aprovado pela Meta, que sai mesmo depois de 24 h sem
+resposta do cliente (bom para fluxos que começam por agendamento ou sequência).
+
+- Escolha a **conexão oficial**, o **modelo aprovado** e preencha as variáveis do corpo com variáveis do
+  contato ou do fluxo (ex.: `{first_name}`, `{horario}`).
+- **Novo modelo** cria o modelo ali mesmo (nome, categoria, texto com `{{1}}`, exemplos e rodapé) e manda
+  para aprovação. Ele aparece na lista quando a Meta aprovar.
+- **Texto para outras conexões:** enviado quando a conversa não é pela conexão oficial escolhida.
+- Cada envio de modelo é cobrado pela Meta (veja Custos do WhatsApp oficial).
+
+| | |
+|---|---|
+| ![Modelo do WhatsApp](../screenshots/fluxos/modelo-do-whatsapp.png) | ![Novo modelo](../screenshots/fluxos/novo-modelo.png) |
+
 ## Outras ações
 
 - **Duplicar** (na lista de fluxos) cria uma cópia com os mesmos blocos e o mesmo gatilho, desligada.
