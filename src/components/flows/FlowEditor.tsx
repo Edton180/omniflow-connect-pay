@@ -764,7 +764,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                     <SelectTrigger><SelectValue placeholder="Escolha o formulário" /></SelectTrigger>
                     <SelectContent>{forms.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}</SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">Formulários de Ferramentas › WhatsApp Flows. Só funciona na conexão oficial em que o formulário foi criado.</p>
+                  <p className="text-[11px] text-muted-foreground">Formulários de Campanhas › WhatsApp Flows. Só funciona na conexão oficial em que o formulário foi criado.</p>
                 </>
               )}
 
