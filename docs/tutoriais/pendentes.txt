@@ -1,7 +1,2 @@
 # Telas que ainda não têm tutorial. A lista diminui a cada etapa e deve terminar vazia.
 # A verificação falha se uma tela nova surgir sem tutorial e sem estar aqui.
-/flows
-/flows/:id
-/ai-agents
-/ai-setup
-/chatbot-settings
