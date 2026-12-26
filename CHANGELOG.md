@@ -2,6 +2,19 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.126.0] - 2026-12-26
+
+### Adicionado
+- **Fluxos do robô, novos gatilhos:** atendimento novo vindo de anúncio do Facebook ou do Instagram
+  (qualquer anúncio ou só os números escolhidos) e atendimento novo fora do horário, que responde no lugar
+  do aviso padrão da conexão. A palavra-chave pode valer também no meio da frase.
+- **Origem de anúncio no atendimento:** número, título e link do anúncio de clique para WhatsApp ficam
+  gravados no atendimento, pela API oficial e pela conexão por QR Code.
+- **Variações da mensagem:** o bloco Mensagem sorteia o texto entre a mensagem e as variações; o botão
+  **Gerar 5 com IA** escreve cinco variações mantendo as variáveis.
+- **Copiar e colar blocos** entre fluxos (botões e Ctrl+C / Ctrl+V), com as setas entre os blocos copiados.
+- Guia novo em `docs/fluxos/fluxos-do-robo.md` e seção no manual.
+
 ## [12.125.0] - 2026-12-26
 
 ### Adicionado

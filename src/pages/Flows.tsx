@@ -14,6 +14,7 @@ import { useTenantAccess } from "@/hooks/useTenantAccess";
 import { db } from "@/lib/db";
 import { FlowEditor, type FlowRow } from "@/components/flows/FlowEditor";
 import { autoLayout, type FlowNode } from "@/components/flows/flowBlocks";
+import { triggerLabel } from "@/components/flows/flowTriggers";
 import type { Edge } from "@xyflow/react";
 
 const START: FlowNode[] = [{ id: "start", type: "start", position: { x: 0, y: 0 }, data: {} }];
@@ -54,7 +55,7 @@ export default function Flows() {
   };
 
   const duplicate = async (f: FlowRow) => {
-    await create({ name: `${f.name} (cópia)`, trigger_type: f.trigger_type, trigger_value: f.trigger_value, channel_ids: f.channel_ids, nodes: f.nodes, edges: f.edges });
+    await create({ name: `${f.name} (cópia)`, trigger_type: f.trigger_type, trigger_value: f.trigger_value, trigger_options: f.trigger_options, channel_ids: f.channel_ids, nodes: f.nodes, edges: f.edges });
   };
 
   const remove = async (f: FlowRow) => {
@@ -108,7 +109,7 @@ export default function Flows() {
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{f.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {f.trigger_type === "keyword" ? `Palavras: ${f.trigger_value}` : "Todo atendimento novo"}
+                        {triggerLabel(f.trigger_type, f.trigger_value)}
                         {f.channel_ids?.length ? ` · ${f.channel_ids.length} conexão(ões)` : " · todas as conexões"}
                       </p>
                     </div>
