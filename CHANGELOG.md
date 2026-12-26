@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.143.0] - 2026-12-26
+## [12.144.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 11: treinamentos pelas normas em vigor.** Cada turma agora tem **modalidade**
@@ -16,10 +16,30 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   a cada 2 anos).
 - Varredura final das telas do módulo (todas as abas, sem erros) e tutorial de Treinamentos atualizado, com vídeo.
 
+### Corrigido
+- Segurança do Trabalho: **eSocial (SST)**, **Portais**, **Faturamento SST**, **Integração SST** e **Avaliação psicossocial**
+  saem do menu e da busca de quem não é administrador, gerente ou supervisor, e as rotas passam a exigir esses
+  perfis. Antes o atendente via os itens, mas o servidor recusava e a tela ficava vazia.
+
 ### Técnico
 - Migração `000140`: `sst_trainings.modality` (padrão `presencial`). Regra no `beforeSave` de
   `App\Services\Sst\SstTrainings::modalityRule` e espelhada em `src/lib/sst-trainings.ts` (`modalityProblem`,
   `nr35ToRegularize`). Teste `tests/Feature/Sst/SstNormsTest`.
+
+## [12.143.0] - 2026-12-26
+
+### Alterado
+- **Menu lateral reorganizado por assunto, para todos os perfis.** Grupos da empresa: Atendimento (conversas,
+  ligações, contatos, chat interno, mensagens agendadas, tarefas, agenda, filas e canais), Campanhas (disparo em
+  massa, modelos e WhatsApp Flows), Automação e IA (fluxos do robô, chatbot, agentes de IA e assistente de
+  configuração), Vendas e CRM, Restaurante e delivery, Segurança do Trabalho, Relatórios (análises, avaliações,
+  custos do WhatsApp, relatórios fiscais e transações), Administração, Integrações e Ajuda. O grupo vago
+  "Ferramentas" deixou de existir.
+- Super admin: os grupos da plataforma vêm logo abaixo do Painel (Empresas e revenda, Visão de todas as
+  empresas, Cobrança da plataforma, Aparência e site, Servidor) e, depois, os mesmos grupos da empresa. Telas
+  que apareciam em dois grupos (IA, integrações, privacidade, relatórios) agora aparecem uma vez só.
+- Nenhuma tela saiu do menu e cada perfil continua vendo as mesmas telas de antes. Tutoriais, manual,
+  capturas e os vídeos "Conhecendo o sistema" e "Faturas e pagamento" atualizados com os nomes novos.
 
 ## [12.142.0] - 2026-12-26
 

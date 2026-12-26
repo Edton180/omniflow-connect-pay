@@ -8,7 +8,7 @@ perfil: todos
 video: primeiros-passos/central-de-suporte
 ---
 
-A **Central de Suporte** reúne os tutoriais do sistema e o chat com o suporte. Ela fica no menu, em Ferramentas › Central de Suporte.
+A **Central de Suporte** reúne os tutoriais do sistema e o chat com o suporte. Ela fica no menu, em Ajuda › Central de Suporte.
 
 ![Central de Suporte](midia/primeiros-passos/central-de-suporte-1.jpg)
 

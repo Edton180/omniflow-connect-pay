@@ -64,7 +64,7 @@ export function FlowSender({ ticket, onSent, windowOpen }: { ticket: { id: strin
             <DialogDescription>O cliente recebe um botão que abre o formulário dentro do WhatsApp. A resposta chega nesta conversa.</DialogDescription>
           </DialogHeader>
           {list === null ? <Loader2 className="h-5 w-5 animate-spin" /> : list.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum Flow neste número. Crie em Ferramentas › WhatsApp Flows.</p>
+            <p className="text-sm text-muted-foreground">Nenhum Flow neste número. Crie em Campanhas › WhatsApp Flows.</p>
           ) : (
             <div className="space-y-3">
               <Select value={pick} onValueChange={(v) => { setPick(v); setMessage(list.find((f) => f.id === v)?.body ?? ""); }}>
