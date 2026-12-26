@@ -66,6 +66,9 @@ Schedule::command('sst:esocial-check')->everyTenMinutes()->withoutOverlapping(30
 
 Schedule::command('contacts:birthdays')->hourly()->between('9:00', '20:59')->timezone((string) config('app.business_timezone', 'America/Sao_Paulo'))->withoutOverlapping(60);
 
+// Anúncios: investimento do Meta Ads e do Google Ads (relatório de anúncios)
+Schedule::command('ads:sync')->everyThreeHours()->withoutOverlapping(60);
+
 // Pagamentos: confere cobranças pendentes nos gateways (reforço aos webhooks)
 Schedule::command('payments:check-pending')->everyFiveMinutes()->withoutOverlapping(10);
 

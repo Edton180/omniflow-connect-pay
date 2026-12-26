@@ -29,6 +29,11 @@ return [
         'graph_version' => env('META_GRAPH_VERSION'),
     ],
 
+    // Google Ads API (relatório de anúncios). Versão trocável quando o Google lançar outra.
+    'google_ads' => [
+        'version' => env('GOOGLE_ADS_API_VERSION', 'v26'),
+    ],
+
     // Calculadora de Tributos da Receita Federal (CBS/IBS), serviço interno opcional
     // (perfil "fiscal" do docker-compose). Vazio = sem estimativa de CBS/IBS.
     'rtc' => [
