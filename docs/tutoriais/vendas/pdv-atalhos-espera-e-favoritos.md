@@ -13,7 +13,7 @@ Com os atalhos, o operador vende sem tirar a mão do teclado. Os favoritos coloc
 
 ## Teclas de atalho
 
-Dentro da venda, aperte **F1** para ver a lista. As teclas abaixo são o padrão: o administrador troca a tecla de cada ação em **Configurações do caixa › Teclas de atalho** (vale para todos os caixas da empresa) e a ajuda mostra sempre as teclas atuais. **Alt + P** (buscar produto), **Alt + N** (nova venda) e **Esc** não mudam.
+Dentro da venda, aperte **F1** para ver a lista. As teclas abaixo são o padrão: o administrador troca a tecla de cada ação em **Configurar › Configurações do caixa › Teclas de atalho** (vale para todos os caixas da empresa) e a ajuda mostra sempre as teclas atuais. **Alt + P** (buscar produto), **Alt + N** (nova venda) e **Esc** não mudam.
 
 ![Teclas de atalho](midia/vendas/pdv-atalhos-espera-e-favoritos-1.jpg)
 

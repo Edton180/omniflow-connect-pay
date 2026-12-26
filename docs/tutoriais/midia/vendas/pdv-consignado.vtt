@@ -1,45 +1,45 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.239
+00:00:00.000 --> 00:00:09.293
 Consignado é a mercadoria que sai com a revendedora sem ser venda. No acerto, ela devolve o resto e paga o que vendeu.
 
 2
-00:00:09.239 --> 00:00:27.425
+00:00:09.293 --> 00:00:27.899
 Escolha o cliente (obrigatório) e lance os produtos do cadastro com as quantidades.
 
 3
-00:00:27.425 --> 00:00:31.706
+00:00:27.899 --> 00:00:32.187
 No rodapé, clique em Consignado.
 
 4
-00:00:31.706 --> 00:00:41.433
+00:00:32.187 --> 00:00:42.018
 Escolha a data do acerto (padrão: 15 dias) e escreva a comissão ou a condição de troca.
 
 5
-00:00:41.433 --> 00:00:49.501
+00:00:42.018 --> 00:00:50.133
 Clique em Mandar em consignado. Os produtos saem do estoque na hora e nada entra no caixa.
 
 6
-00:00:49.501 --> 00:00:57.785
-Consignados, no topo do PDV, lista o que está com cada cliente, os atrasados e os já acertados.
+00:00:50.133 --> 00:01:00.860
+Pedidos › Consignados, no topo do PDV, lista o que está com cada cliente, os atrasados e os já acertados.
 
 7
-00:00:57.785 --> 00:01:04.302
+00:01:00.860 --> 00:01:07.437
 Imprimir romaneio gera a lista dos produtos com preço, data do acerto e linha para assinar.
 
 8
-00:01:04.302 --> 00:01:09.956
+00:01:07.437 --> 00:01:13.117
 No dia do acerto, clique em Acertar no caixa.
 
 9
-00:01:09.956 --> 00:01:17.605
+00:01:13.117 --> 00:01:20.830
 Tire ou diminua o que voltou. Só o que ficou na venda é cobrado; o resto volta ao estoque.
 
 10
-00:01:17.605 --> 00:01:32.898
+00:01:20.830 --> 00:01:36.329
 Finalize com a forma de pagamento. O consignado fica Acertado, com o valor vendido.
 
 11
-00:01:32.898 --> 00:01:42.281
+00:01:36.329 --> 00:01:47.625
 Se nada foi vendido, Tudo voltou encerra sem venda e devolve tudo ao estoque.
