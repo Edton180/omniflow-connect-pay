@@ -139,10 +139,11 @@ class UpdateAgent
             $job['state'] = 'error';
             $job['message'] = 'O pedido não foi aplicado: o agente de atualização do servidor não está respondendo. '
                 .'Rode uma vez no servidor: '.$install.' (ou atualize direto: sudo bash instalar.sh --atualizar, na pasta do OmniFlow) e clique em Atualizar de novo.';
-        } elseif (($job['state'] ?? '') === 'running' && $age > 3600) {
+        } elseif (($job['state'] ?? '') === 'running' && $age > ($job['target'] === 'sistema' ? 7500 : 3900)) {
+            // além do tempo máximo que o agente dá a cada atualização (scripts/atualizador.sh, limite)
             $job['state'] = 'error';
             $job['message'] = 'A atualização anterior parou no meio e não terminou. Nenhum dado foi apagado. Clique em Atualizar de novo; '
-                .'se repetir, rode no servidor: sudo bash instalar.sh --diagnostico';
+                .'se repetir, veja no servidor o registro /var/log/omniflow-atualizacao-*.log e rode: sudo bash instalar.sh --diagnostico';
         }
 
         return ['agent_online' => $online, 'agent_install' => $install, 'job' => $job];

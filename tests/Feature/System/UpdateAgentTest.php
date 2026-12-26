@@ -122,7 +122,7 @@ class UpdateAgentTest extends TestCase
 
         // execução "em andamento" há mais de 1 hora também
         $job['state'] = 'running';
-        $job['updated_at'] = now()->subHours(2)->toIso8601String();
+        $job['updated_at'] = now()->subHours(3)->toIso8601String();
         file_put_contents($file, json_encode($job));
         $this->assertSame('error', $agent->status()['job']['state']);
     }

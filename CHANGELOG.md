@@ -10,6 +10,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   "em andamento" para sempre, e o painel desligava todos os botões de atualizar. Agora o pedido parado há
   mais de 2 minutos sem agente, a execução parada há mais de 1 hora e o progresso sem processo há mais de
   5 minutos aparecem como erro, com o motivo e o comando para resolver, e o botão volta a funcionar.
+- **Atualização da API WhatsApp BOB presa em "Atualizando..."** travava todos os botões (sistema, Evolution
+  Go e BOB). O agente agora dá um tempo máximo a cada atualização (1 hora para a BOB e a Evolution Go, 2 horas
+  para o sistema) e encerra a etapa presa (rede, compilação, computador que dormiu). Rodar
+  `sudo bash instalar.sh --atualizar` à mão também encerra um agente antigo preso, que segurava a trava e
+  impedia qualquer pedido novo do painel.
 
 ## [12.136.0] - 2026-12-26
 
