@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.527
+Webhooks de saída avisam outro sistema a cada evento.
+
+2
+00:00:04.527 --> 00:00:14.330
+Novo webhook: nome, endereço, token de assinatura e os eventos (ticket, mensagem, contato, venda no PDV, fatura paga e outros).
+
+3
+00:00:14.330 --> 00:00:18.696
+Clique em Salvar. Cada envio é assinado com o token.
+
+4
+00:00:18.696 --> 00:00:28.843
+Webhooks recebidos: os avisos que chegaram dos canais e gateways, com situação e filtros.
+
+5
+00:00:28.843 --> 00:00:35.803
+Auditoria: quem fez o quê e quando, com filtros e exportar CSV.

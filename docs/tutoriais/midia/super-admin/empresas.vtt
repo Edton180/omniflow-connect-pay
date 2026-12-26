@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.944
+Empresas lista todas as empresas da plataforma, com situação, vencimento, usuários e canais.
+
+2
+00:00:06.944 --> 00:00:14.338
+Busque pelo nome ou pelo endereço (slug) e filtre pela situação. Exportar baixa a lista.
+
+3
+00:00:14.338 --> 00:00:20.996
+No menu de cada empresa: editar, usuários e funcionalidades liberadas e excluir.
+
+4
+00:00:20.996 --> 00:00:28.357
+Clique em Nova empresa para cadastrar uma empresa com o usuário responsável.
+
+5
+00:00:28.357 --> 00:00:38.621
+Nome, WhatsApp, vencimento, situação da assinatura (teste ou ativa) e o e-mail e a senha do responsável.

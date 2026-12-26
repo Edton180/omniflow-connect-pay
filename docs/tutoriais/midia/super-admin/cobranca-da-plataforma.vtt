@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.364
+Pagamentos: os gateways que recebem das empresas (Asaas, Mercado Pago, Stripe, Pix manual e outros).
+
+2
+00:00:07.364 --> 00:00:12.971
+Planos: os planos e assinaturas que as empresas contratam.
+
+3
+00:00:12.971 --> 00:00:20.482
+Cobranças: o modelo da mensagem de cobrança no WhatsApp e o botão Cobrar de cada empresa.
+
+4
+00:00:20.482 --> 00:00:28.205
+Faturas: todas as faturas, com Nova Fatura, Gerar Checkout e Marcar como Paga.
+
+5
+00:00:28.205 --> 00:00:38.708
+Comprovantes: os Pix enviados pelas empresas. Veja o comprovante e aprove ou recuse.
+
+6
+00:00:38.708 --> 00:00:44.989
+Aprovar marca a fatura como paga e renova a assinatura.
+
+7
+00:00:44.989 --> 00:00:56.145
+Receita e faturamento: receita total, do mês, faturas pendentes e vencidas, por mês e por gateway.
