@@ -2,7 +2,7 @@ import {
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
   Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
-  Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt,
+  Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt, Plug,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -167,6 +167,7 @@ const companyGroups: NavGroupDef[] = [
     label: "Segurança do Trabalho",
     items: [
       { titleKey: "navigation.sstDashboard", href: "/sst", icon: ShieldCheck },
+      { titleKey: "navigation.sstIndicators", href: "/sst/indicadores", icon: BarChart3 },
       { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2 },
       { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat },
       { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope },
@@ -181,6 +182,8 @@ const companyGroups: NavGroupDef[] = [
       { titleKey: "navigation.sstPsychosocial", href: "/sst/psicossocial", icon: Brain },
       { titleKey: "navigation.sstEsocial", href: "/sst/esocial", icon: FileCheck2 },
       { titleKey: "navigation.sstPortals", href: "/sst/portais", icon: DoorOpen },
+      { titleKey: "navigation.sstBilling", href: "/sst/faturamento", icon: Receipt },
+      { titleKey: "navigation.sstIntegration", href: "/sst/integracao", icon: Plug },
     ],
   },
   {

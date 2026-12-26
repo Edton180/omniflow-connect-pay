@@ -628,6 +628,87 @@ TXT]);
         $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
         $this->sstEsocialDemo($tenant, $m);
         $this->sstPortalDemo($tenant, $m);
+        $this->sstAiDemo($tenant, $m);
+        $this->sstBillingDemo($tenant, $m);
+        $this->sstIntegrationDemo($tenant, $m);
+    }
+
+    /** Fase 10c: token da folha de pagamento e a pasta de importação com um arquivo da tela e um da API. */
+    private function sstIntegrationDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $token = $this->row('api_tokens', ['tenant_id' => $tenant, 'name' => 'Folha de pagamento', 'token_hash' => hash('sha256', Str::random(48)), 'last_four' => 'f0lh', 'created_by' => $author,
+            'last_used_at' => $this->now->copy()->subHours(2)]);
+        $day = $this->now->copy()->subDays(4)->format('d/m/Y');
+        $csv = "Nome;CPF;Admissão;Setor;Cargo;CBO\nRenata Alves;{$this->cpf('284153970')};{$day};Usinagem;Torneiro mecânico;721410\n"
+            ."Sérgio Dias;{$this->cpf('617245830')};{$day};Solda;Soldador;724315\nTiago;123.456.789-00;01/02/2026;Solda;Soldador;\n";
+        [, $rows] = \App\Services\Sst\SstEmployeeImport::parse($csv, 'admissoes-folha.csv');
+        \App\Services\Sst\SstEmployeeImport::run($tenant, $company, $rows, ['source' => 'upload', 'file_name' => 'admissoes-folha.csv', 'format' => 'csv', 'contents' => $csv, 'user_id' => $author]);
+        $first = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->first(['name', 'cpf']);
+        \App\Services\Sst\SstEmployeeImport::run($tenant, $company, [['name' => $first->name, 'cpf' => $first->cpf, 'registration' => '1042']],
+            ['source' => 'api', 'file_name' => 'API (1 funcionário)', 'format' => 'json', 'token_id' => $token]);
+        DB::table('sst_imports')->where('tenant_id', $tenant)->where('source', 'upload')->update(['created_at' => $this->now->copy()->subDays(1)]);
+    }
+
+    /** Fase 10b: centro de custo, contrato da metalúrgica com tabela de preços, rascunho da fatura do mês e propostas. */
+    private function sstBillingDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $cc = $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Segurança do Trabalho', 'is_active' => true]);
+        $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Loja', 'is_active' => true]);
+        $income = DB::table('finance_categories')->where('tenant_id', $tenant)->where('kind', 'income')->where('name', '!=', 'Vendas')->orderBy('name')->value('id');
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $prices = array_values(array_filter([
+            $exam('Audiometria') ? ['kind' => 'exam', 'exam_id' => $exam('Audiometria'), 'price' => 45] : null,
+            $exam('Acuidade') ? ['kind' => 'exam', 'exam_id' => $exam('Acuidade'), 'price' => 25] : null,
+            ['kind' => 'program', 'program_kind' => 'pgr', 'description' => 'PGR', 'price' => 900],
+            ['kind' => 'program', 'program_kind' => 'ltcat', 'description' => 'LTCAT', 'price' => 1200],
+            ['kind' => 'other', 'description' => 'Visita técnica extra', 'price' => 180],
+        ]));
+        foreach (DB::table('sst_courses')->where('tenant_id', $tenant)->whereIn('nr', ['NR-35', 'NR-10'])->get(['id']) as $c) {
+            $prices[] = ['kind' => 'training', 'course_id' => $c->id, 'price' => 95];
+        }
+        $prices = \App\Services\Sst\SstBilling::prices($tenant, $prices);
+        $contract = $this->row('sst_contracts', ['tenant_id' => $tenant, 'company_id' => $company, 'title' => 'Contrato anual de SST', 'status' => 'active', 'monthly_fee' => 350, 'price_per_life' => 12,
+            'min_lives' => 10, 'starts_on' => $this->now->copy()->subMonths(8)->startOfMonth()->toDateString(), 'billing_day' => 5, 'due_days' => 10, 'category_id' => $income, 'cost_center_id' => $cc, 'created_by' => $author]);
+        foreach ($prices as $p) {
+            $this->row('sst_contract_prices', $p + ['tenant_id' => $tenant, 'contract_id' => $contract]);
+        }
+        \App\Services\Sst\SstBilling::generate($tenant, $this->now->format('Y-m'), [$contract]);
+        $q = fn (array $v) => $this->row('sst_quotes', $v + ['tenant_id' => $tenant, 'items' => json_encode(array_slice($prices, 0, 3), JSON_UNESCAPED_UNICODE), 'created_by' => $author]);
+        // Link fixo da demonstração: /proposta-sst/PropostaDemo0000000000000000000000000001
+        $q(['number' => $this->now->year.'-0001', 'prospect_name' => 'Padaria Pão Dourado', 'prospect_document' => $this->cnpj('114447770001'), 'contact_name' => 'Marcos', 'phone' => '5511977001122',
+            'lives' => 18, 'monthly_fee' => 250, 'price_per_life' => 11, 'monthly_total' => 448, 'valid_until' => $this->now->copy()->addDays(12)->toDateString(), 'status' => 'sent',
+            'public_hash' => hash('sha256', 'PropostaDemo0000000000000000000000000001'), 'viewed_at' => $this->now->copy()->subHours(5), 'notes' => 'Inclui PGR e PCMSO no primeiro mês, exames no laboratório parceiro.']);
+        $q(['number' => $this->now->year.'-0002', 'prospect_name' => 'Transportes Rota Sul', 'contact_name' => 'Fernanda', 'phone' => '5511966003344', 'lives' => 42, 'monthly_fee' => 400, 'price_per_life' => 10,
+            'monthly_total' => 820, 'valid_until' => $this->now->copy()->addDays(15)->toDateString(), 'status' => 'draft']);
+        $q(['number' => $this->now->year.'-0003', 'prospect_name' => 'Gráfica Ponto Final', 'contact_name' => 'Rui', 'lives' => 9, 'monthly_fee' => 200, 'price_per_life' => 14, 'monthly_total' => 326,
+            'valid_until' => $this->now->copy()->subDays(3)->toDateString(), 'status' => 'rejected', 'decided_at' => $this->now->copy()->subDays(6), 'decided_name' => 'Rui Antunes', 'reject_reason' => 'Fechamos com o SESMT do grupo.']);
+    }
+
+    /** Fase 10a: histórico do assistente de IA (o banco de demonstração não tem chave de IA). */
+    private function sstAiDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $run = function (string $kind, string $title, array $output, int $hours) use ($tenant, $company, $author) {
+            DB::table('sst_ai_runs')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'company_id' => $company, 'kind' => $kind, 'title' => $title, 'input' => '{}',
+                'output' => json_encode($output, JSON_UNESCAPED_UNICODE), 'provider' => 'openai', 'model' => 'gpt-6-luna', 'created_by' => $author, 'created_at' => $this->now->copy()->subHours($hours)]);
+        };
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $run('exams', 'Exames para Torneiro mecânico', ['notes' => 'Conferir a dosimetria de ruído antes de fechar a periodicidade.', 'exams' => [
+            ['exam_id' => $exam('Exame clínico'), 'name' => 'Exame clínico (anamnese e exame físico)', 'periodic_months' => 12, 'on_admission' => true, 'on_return' => true, 'on_change' => true, 'on_dismissal' => true, 'reason' => 'NR-7: exame clínico em todos os exames ocupacionais', 'exists' => true],
+            ['exam_id' => $exam('Audiometria'), 'name' => 'Audiometria tonal', 'periodic_months' => 12, 'on_admission' => true, 'on_return' => false, 'on_change' => true, 'on_dismissal' => true, 'reason' => 'Ruído de 88 dB(A), acima do nível de ação (NR-7, anexo II)', 'exists' => true],
+            ['exam_id' => null, 'name' => 'Acuidade visual', 'periodic_months' => 24, 'on_admission' => true, 'on_return' => false, 'on_change' => false, 'on_dismissal' => false, 'reason' => 'Operação de máquina com projeção de partículas', 'exists' => false],
+        ]], 30);
+        $run('photo', 'Foto do setor Usinagem · Metalúrgica Horizonte', ['observations' => 'A foto não mostra o nível de ruído nem a iluminação: medir no local.',
+            'probability_labels' => ['Rara', 'Improvável', 'Possível', 'Provável', 'Quase certa'], 'severity_labels' => ['Leve', 'Menor', 'Moderada', 'Grave', 'Catastrófica'], 'risks' => [
+            ['hazard_type' => 'acidente', 'hazard' => 'Partes móveis do torno sem proteção', 'source' => 'Placa e castanhas expostas', 'damage' => 'Esmagamento e amputação de dedos', 'probability' => 3, 'severity' => 4, 'controls' => 'Proteção móvel intertravada (NR-12)', 'epi' => 'Óculos de proteção'],
+            ['hazard_type' => 'acidente', 'hazard' => 'Cavaco metálico no piso', 'source' => 'Acúmulo ao redor da máquina', 'damage' => 'Cortes e quedas', 'probability' => 4, 'severity' => 2, 'controls' => 'Limpeza por turno e bandeja coletora', 'epi' => 'Calçado de segurança'],
+            ['hazard_type' => 'ergonomico', 'hazard' => 'Postura em pé prolongada', 'source' => 'Bancada sem apoio para os pés', 'damage' => 'Dores lombares e nas pernas', 'probability' => 3, 'severity' => 2, 'controls' => 'Pausas e apoio para os pés (NR-17)', 'epi' => ''],
+        ]], 20);
+        $run('summary', 'Resumo Metalúrgica Horizonte', ['headline' => 'Exames quase todos em dia, mas o absenteísmo por lesões pede atenção.',
+            'text' => "A empresa mantém a maior parte dos exames periódicos em dia e emitiu os ASO do período sem inaptidões.\n\nOs afastamentos se concentram em lesões (capítulo XIX da CID), ligadas a dois acidentes típicos na usinagem e na solda. Há ações do plano de ação atrasadas e certificados vencendo nos próximos 30 dias.",
+            'actions' => ['Concluir as ações atrasadas do plano de ação da usinagem', 'Agendar os exames que vencem em 30 dias', 'Reciclar os treinamentos que vencem no mês', 'Rever as proteções das máquinas (NR-12)']], 4);
     }
 
     /** Fase 9: pedidos e conversas dos portais, um documento no GED e uma entrega de EPI esperando a assinatura remota. */
