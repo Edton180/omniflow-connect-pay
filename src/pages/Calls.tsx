@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Chamadas: discador do softphone, chamadas em andamento e histórico de voz e vídeo do
- * WhatsApp (canais da API WhatsApp BOB). Só o registro fica salvo; áudio e vídeo não são gravados.
+ * WhatsApp (API WhatsApp BOB e WhatsApp oficial). O áudio só é gravado com a gravação ligada no canal.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
