@@ -22,7 +22,8 @@ export interface Tutorial {
   texto: string;
 }
 
-export const MIDIA = "/manual/tutoriais/";
+/** Endereço sem extensão no caminho: servidores que servem .mp4/.jpg direto do disco não interceptam. */
+export const MIDIA = "/manual/midia?f=";
 
 /** Ordem das categorias na Central de Suporte. */
 export const CATEGORIAS = [
