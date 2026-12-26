@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.141.0] - 2026-12-26
+## [12.142.0] - 2026-12-26
 
 ### Corrigido
 - **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
@@ -26,6 +26,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
   permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
   histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
+
+## [12.141.0] - 2026-12-26
+
+### Corrigido
+- **Botão "Atualizar agora" desligado (cinza) mesmo com atualizações novas**: um pedido antigo que o agente
+  do servidor nunca aplicou (agente fora do ar) ou uma atualização que parou no meio ficavam marcados como
+  "em andamento" para sempre, e o painel desligava todos os botões de atualizar. Agora o pedido parado há
+  mais de 2 minutos sem agente, a execução parada há mais de 1 hora e o progresso sem processo há mais de
+  5 minutos aparecem como erro, com o motivo e o comando para resolver, e o botão volta a funcionar.
+- **Atualização da API WhatsApp BOB presa em "Atualizando..."** travava todos os botões (sistema, Evolution
+  Go e BOB). O agente agora dá um tempo máximo a cada atualização (1 hora para a BOB e a Evolution Go, 2 horas
+  para o sistema) e encerra a etapa presa (rede, compilação, computador que dormiu). Rodar
+  `sudo bash instalar.sh --atualizar` à mão também encerra um agente antigo preso, que segurava a trava e
+  impedia qualquer pedido novo do painel.
+- **Todos os Canais (super admin)** não quebra mais a tela inteira com "Cannot read properties of null":
+  canal ou empresa sem dados completos é mostrado com "—". O erro de uma tela também não derruba mais o
+  menu lateral (o resto do sistema continua navegável), e a mensagem de erro passa a mostrar o componente e a
+  tela onde quebrou, para o suporte achar a causa pela foto.
 
 ## [12.140.0] - 2026-12-26
 

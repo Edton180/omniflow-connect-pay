@@ -10,6 +10,7 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+  where?: string;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -24,6 +25,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("[ErrorBoundary]", error, errorInfo);
+    // Onde quebrou (componente e tela): aparece na mensagem para o suporte achar o erro pela foto da tela
+    const comp = errorInfo.componentStack?.match(/at (\w+)/)?.[1];
+    this.setState({ where: [comp, window.location.pathname].filter(Boolean).join(" · ") });
   }
 
   render() {
@@ -42,10 +46,11 @@ export class ErrorBoundary extends React.Component<Props, State> {
           {this.state.error && (
             <p className="text-xs text-muted-foreground mb-4 font-mono bg-muted p-2 rounded max-w-lg truncate">
               {this.state.error.message}
+              {this.state.where && <span className="block opacity-70">{this.state.where}</span>}
             </p>
           )}
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => this.setState({ hasError: false, error: null })}>
+            <Button variant="outline" onClick={() => this.setState({ hasError: false, error: null, where: undefined })}>
               <RefreshCw className="h-4 w-4 mr-2" />
               Tentar novamente
             </Button>
