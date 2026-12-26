@@ -76,6 +76,9 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
         Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
     });
 
+// ------------------------------------------------------------------ página pública de status
+Route::get('status', \App\Http\Controllers\Public\StatusController::class)->middleware('throttle:60,1');
+
 // ------------------------------------------------------------------ login com a marca da empresa
 Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginController::class, 'show'])
     ->middleware('throttle:webhooks')->where('tenant', '[a-z0-9-]{1,100}');

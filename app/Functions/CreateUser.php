@@ -65,12 +65,29 @@ class CreateUser extends ServerFunction
             }
         }
 
-        $result = Accounts::register($data['email'], $data['password'], $data['full_name'], $tenantId);
+        // E-mail que já tem conta: a pessoa passa a fazer parte desta empresa também (troca pelo topo,
+        // com a senha que já usa). Não vale para o administrador do sistema.
+        $existing = User::where('email', mb_strtolower(trim($data['email'])))->first();
+        $linked = false;
+        if ($existing && $tenantId && $data['role'] !== 'super_admin') {
+            if (DB::table('user_roles')->where('user_id', $existing->id)->where('role', 'super_admin')->exists()) {
+                $this->fail('Este e-mail é do administrador do sistema.', 422);
+            }
+            if (DB::table('user_roles')->where('user_id', $existing->id)->where('tenant_id', $tenantId)->exists()
+                || DB::table('profiles')->where('id', $existing->id)->where('tenant_id', $tenantId)->exists()) {
+                $this->fail('Esta pessoa já faz parte da empresa.', 422);
+            }
+            $result = ['user' => $existing, 'is_super_admin' => false];
+            $linked = true;
+            Audit::log('user.linked_to_company', ['email' => $existing->email, 'role' => $data['role']], 'auth', $existing->id, $tenantId);
+        } else {
+            $result = Accounts::register($data['email'], $data['password'], $data['full_name'], $tenantId);
+        }
         $userId = $result['user']->id;
         $now = now();
 
-        DB::transaction(function () use ($data, $tenantId, $userId, $now, $result) {
-            if (! empty($data['phone'])) {
+        DB::transaction(function () use ($data, $tenantId, $userId, $now, $result, $linked) {
+            if (! empty($data['phone']) && ! $linked) {
                 DB::table('profiles')->where('id', $userId)->update(['phone' => $data['phone']]);
             }
             if (! $result['is_super_admin']) {
@@ -94,7 +111,8 @@ class CreateUser extends ServerFunction
             }
         });
 
-        return ['success' => true, 'message' => 'Usuário criado com sucesso', 'user_id' => $userId];
+        return ['success' => true, 'linked' => $linked, 'user_id' => $userId,
+            'message' => $linked ? 'A pessoa já tinha conta e agora faz parte desta empresa também.' : 'Usuário criado com sucesso'];
     }
 
     /**
