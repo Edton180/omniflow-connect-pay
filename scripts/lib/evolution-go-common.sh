@@ -5,6 +5,14 @@
 # =============================================================================
 
 # Caminhos -------------------------------------------------------------------
+# O cron roda os agentes (atualização, domínios) só com PATH=/usr/bin:/bin: sem /usr/sbin (runuser, nginx,
+# swapon) nem /usr/local/bin (composer, go). Sem isso o agente não achava o runuser, não lia o pedido do
+# painel e a atualização nunca começava. Vale para todo script que carrega este arquivo.
+for _d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /snap/bin; do
+  [[ ":${PATH:-}:" == *":${_d}:"* ]] || PATH="${PATH:+${PATH}:}${_d}"
+done
+unset _d
+export PATH
 EVO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OMNIFLOW_ROOT="$(cd "${EVO_SCRIPT_DIR}/.." && pwd)"
 EVO_DIR="${OMNIFLOW_ROOT}/infra/evolution-go"

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.124.0] - 2026-12-26
+## [12.125.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6b: CIPA, brigada e ordem de serviço** (nova tela **CIPA e brigada**). Mandatos da CIPA por empresa com titulares e suplentes, inscrição de candidatos com número na cédula.
@@ -12,6 +12,26 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Brigada de incêndio** por empresa, com função, turno e a validade do curso NR-23.
 - **Ordem de serviço da NR-1** gerada com os riscos do cargo e os EPIs entregues, emitida e travada, com **ciência assinada na tela** e PDF com as assinaturas.
 - Tutorial "CIPA, brigada e ordem de serviço" com vídeo.
+
+## [12.124.0] - 2026-12-26
+
+### Corrigido
+- **Atualização pelo painel parada**: o botão Atualizar gravava o pedido, mas o agente do servidor não o
+  aplicava. O cron roda o agente só com `PATH=/usr/bin:/bin`, sem `/usr/sbin` (onde fica o `runuser`) nem
+  `/usr/local/bin` (composer). Na instalação direta no servidor o agente não conseguia nem ler o pedido, e
+  sem mostrar erro. Os scripts agora completam o PATH sozinhos, os arquivos do cron já levam o PATH e o
+  agente grava no registro (`/var/log/omniflow-atualizador.log`) quando não consegue falar com o sistema.
+- Atualização interrompida no meio (servidor reiniciado, falta de memória) não deixa mais o botão travado
+  por 1 hora em "Já existe uma atualização em andamento": a próxima volta do agente encerra o pedido com o
+  motivo. Com o agente fora do ar, um clique novo substitui o pedido parado.
+- No Docker o painel mostrava o comando para ligar o agente com a pasta de dentro do contêiner
+  (`/var/www/html`), que não existe no servidor. Agora mostra a pasta de verdade.
+
+### Adicionado
+- `php artisan omniflow:atualizacao --pedir=sistema` e `--estado`: pedem e acompanham a atualização como o
+  botão do painel (suporte e testes).
+- O CI testa a atualização pelo painel de ponta a ponta, com o agente rodando como o cron, no Docker e na
+  instalação direta no servidor.
 
 ## [12.123.0] - 2026-12-23
 
