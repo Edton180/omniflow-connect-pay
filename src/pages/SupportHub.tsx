@@ -42,6 +42,7 @@ export default function SupportHub() {
   const [editingTutorial, setEditingTutorial] = useState<any>(null);
   const [formData, setFormData] = useState({ title: "", description: "", url: "", category: "geral" });
   const [webchatVisible, setWebchatVisible] = useState(true);
+  const [playing, setPlaying] = useState<any>(null);
 
   // Load support configuration
   const { data: supportConfig } = useQuery({
@@ -67,7 +68,9 @@ export default function SupportHub() {
       try {
         const { data, error } = await db.from("help_resources" as any).select("*").order("created_at", { ascending: false });
         if (error) throw error;
-        return data || [];
+        // Links padrão antigos (seções do manual e o endereço da documentação que saiu do ar): os
+        // tutoriais do sistema, com vídeo, cobrem esses temas. Aqui ficam os vídeos e links cadastrados.
+        return ((data as any[]) || []).filter((r) => !/^(\/manual#|https:\/\/docs\.omniflow\.app\/)/.test(String(r.url || "")));
       } catch {
         // Fallback to localStorage
         try { return JSON.parse(localStorage.getItem("omniflow_tutorials") || "[]"); } catch { return []; }
@@ -129,8 +132,18 @@ export default function SupportHub() {
   });
 
   const getYoutubeId = (url: string) => {
-    const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     return match?.[1] || null;
+  };
+
+  // Abre o link sem sair do sistema: vídeo do YouTube, do Google Drive ou arquivo de vídeo tocam aqui;
+  // endereço do próprio sistema abre a tela; o resto abre em outra aba.
+  const watch = (t: any) => {
+    const url: string = t.url || "";
+    if (getYoutubeId(url) || getDriveId(url) || isVideoFile(url)) { setPlaying(t); return; }
+    if (url.startsWith("/manual")) { window.location.assign(url); return; } // página do servidor, fora da interface
+    if (url.startsWith("/") && !url.startsWith("//")) { navigate(url); return; }
+    window.open(url, "_blank", "noopener");
   };
 
   const filtered = tutorials.filter((t: any) => {
@@ -251,20 +264,28 @@ export default function SupportHub() {
         ) : filtered.length === 0 ? (
           <Card><CardContent className="p-12 text-center text-muted-foreground">
             <BookOpen className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
-            <p className="font-medium">Nenhum tutorial encontrado.</p>
-            <p className="text-sm mt-1">Tente outra busca ou categoria.</p>
+            <p className="font-medium">{tutorials.length ? "Nenhum vídeo ou link encontrado." : "Nenhum vídeo ou link cadastrado."}</p>
+            <p className="text-sm mt-1">{tutorials.length ? "Tente outra busca ou categoria." : "Os tutoriais com vídeo de cada tela estão na aba Tutoriais do sistema."}</p>
             {isSuperAdmin && <Button className="mt-4" onClick={() => setAddDialog(true)}><Plus className="h-4 w-4 mr-2" /> Adicionar Tutorial</Button>}
           </CardContent></Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((t: any) => {
               const ytId = getYoutubeId(t.url || "");
+              const driveId = getDriveId(t.url || "");
               const cat = CATEGORIES.find(c => c.value === t.category);
               return (
                 <Card key={t.id} className="overflow-hidden hover:shadow-lg transition-all group border-border/50 hover:border-primary/30">
-                  {ytId ? (
-                    <div className="aspect-video bg-muted relative cursor-pointer overflow-hidden" onClick={() => window.open(t.url, "_blank")}>
-                      <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt={t.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  {ytId || driveId || isVideoFile(t.url || "") ? (
+                    <div className="aspect-video bg-muted relative cursor-pointer overflow-hidden" onClick={() => watch(t)}>
+                      {ytId ? (
+                        <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt={t.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      ) : driveId ? (
+                        // Miniatura do Drive: só aparece com o arquivo compartilhado por link; senão fica o ícone
+                        <img src={`https://drive.google.com/thumbnail?id=${driveId}&sz=w640`} alt={t.title} referrerPolicy="no-referrer" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                      ) : (
+                        <video src={`${t.url}#t=1`} preload="metadata" muted playsInline className="w-full h-full object-cover" />
+                      )}
                       <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                         <div className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center">
                           <Play className="h-7 w-7 text-primary ml-1" />
@@ -284,8 +305,8 @@ export default function SupportHub() {
                     {t.description && <CardDescription className="text-xs line-clamp-2">{t.description}</CardDescription>}
                   </CardHeader>
                   <CardContent className="p-4 pt-0 flex justify-between items-center">
-                    <Button variant="outline" size="sm" onClick={() => window.open(t.url, "_blank")} className="gap-1">
-                      <ExternalLink className="h-3 w-3" /> Assistir
+                    <Button variant="outline" size="sm" onClick={() => watch(t)} className="gap-1">
+                      {ytId || driveId || isVideoFile(t.url || "") ? <Play className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />} {ytId || driveId || isVideoFile(t.url || "") ? "Assistir" : "Abrir"}
                     </Button>
                     {isSuperAdmin && (
                       <div className="flex gap-1">
@@ -318,7 +339,7 @@ export default function SupportHub() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2"><Label>Título *</Label><Input value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Como configurar canais" /></div>
-            <div className="space-y-2"><Label>URL *</Label><Input value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://youtube.com/watch?v=..." /></div>
+            <div className="space-y-2"><Label>URL *</Label><Input value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://youtube.com/watch?v=..." /><p className="text-xs text-muted-foreground">YouTube, Google Drive (compartilhado com "Qualquer pessoa com o link") ou arquivo .mp4 tocam aqui mesmo. Outros links abrem em outra aba.</p></div>
             <div className="space-y-2"><Label>Descrição</Label><Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} /></div>
             <div className="space-y-2">
               <Label>Categoria</Label>
@@ -342,12 +363,60 @@ export default function SupportHub() {
         </DialogContent>
       </Dialog>
 
+      {/* Player dos vídeos e links */}
+      <Dialog open={!!playing} onOpenChange={(o) => { if (!o) setPlaying(null); }}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{playing?.title}</DialogTitle>
+            {playing?.description && <DialogDescription>{playing.description}</DialogDescription>}
+          </DialogHeader>
+          {playing && (() => {
+            const url: string = playing.url || "";
+            const yt = getYoutubeId(url);
+            const drive = getDriveId(url);
+            return (
+              <div className="space-y-3">
+                <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+                  {yt || drive ? (
+                    <iframe
+                      src={yt ? `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0` : `https://drive.google.com/file/d/${drive}/preview`}
+                      title={playing.title}
+                      className="h-full w-full"
+                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video src={url} controls autoPlay playsInline className="h-full w-full" />
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{drive ? "Vídeo do Google Drive: precisa estar compartilhado como \"Qualquer pessoa com o link\"." : ""}</span>
+                  <Button asChild variant="ghost" size="sm" className="gap-1">
+                    <a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3 w-3" /> Abrir em outra aba</a>
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
       {/* Webchat Script Injector for Support */}
       {(supportConfig?.support_chat_mode === "webchat" || supportConfig?.support_chat_mode === "both") && supportConfig?.custom_webchat_script && (
         <SupportWebchatInjector script={supportConfig.custom_webchat_script} visible={webchatVisible} />
       )}
     </AppLayout>
   );
+}
+
+/** Id do arquivo num link do Google Drive (/file/d/ID, open?id=ID, uc?id=ID). */
+function getDriveId(url: string) {
+  if (!/drive\.google\.com/.test(url)) return null;
+  return url.match(/\/file\/d\/([\w-]{10,})/)?.[1] || url.match(/[?&]id=([\w-]{10,})/)?.[1] || null;
+}
+
+function isVideoFile(url: string) {
+  return /\.(mp4|webm|ogg|mov)(\?|#|$)/i.test(url) || url.startsWith("/manual/midia?f=");
 }
 
 function SupportWebchatInjector({ script, visible }: { script: string; visible: boolean }) {
