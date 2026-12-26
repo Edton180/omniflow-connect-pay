@@ -24,6 +24,7 @@ Route::get('/files/{bucket}/{path}', [FilesController::class, 'show'])
 // Manual do sistema (docs/manual) com as capturas de tela
 Route::get('/manual', [ManualController::class, 'show'])->name('manual');
 Route::get('/manual/imagens/{path}', [ManualController::class, 'image'])->where('path', '[a-z0-9/-]+\.png');
+Route::get('/manual/midia', [ManualController::class, 'tutorialMediaQuery']);
 Route::get('/manual/tutoriais/{path}', [ManualController::class, 'tutorialMedia'])->where('path', '[a-z0-9/-]+\.(png|jpg|mp4|vtt)');
 
 // Retorno do portal de licenças da Evolution Foundation

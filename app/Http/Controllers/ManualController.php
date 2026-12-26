@@ -6,6 +6,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -41,6 +42,18 @@ class ManualController extends Controller
     }
 
     /** Imagens, vídeos e legendas dos tutoriais da Central de Suporte (docs/tutoriais/midia). */
+    /**
+     * Mesma mídia por /manual/midia?f=<caminho>. O endereço não termina em .mp4/.jpg, então nenhum
+     * servidor na frente (Nginx, LiteSpeed, cache da hospedagem) tenta servir o arquivo do disco e dá 404.
+     */
+    public function tutorialMediaQuery(Request $request): BinaryFileResponse
+    {
+        $path = (string) $request->query('f', '');
+        abort_unless(preg_match('#^[a-z0-9/-]+\.(png|jpg|mp4|vtt)$#', $path) === 1, 404);
+
+        return $this->tutorialMedia($path);
+    }
+
     public function tutorialMedia(string $path): BinaryFileResponse
     {
         $root = realpath(base_path('docs/tutoriais/midia'));
