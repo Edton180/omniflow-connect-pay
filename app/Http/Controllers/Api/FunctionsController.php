@@ -60,6 +60,7 @@ class FunctionsController extends Controller
         'service-report' => Functions\ServiceReport::class,
         'ad-accounts' => Functions\AdAccountsFunction::class,
         'ads-report' => Functions\AdsReport::class,
+        'custom-actions' => Functions\CustomActionsFunction::class,
         'unique-contacts' => Functions\UniqueContacts::class,
         'audit-logs' => Functions\AuditLogs::class,
         'privacy' => Functions\PrivacyFunction::class,

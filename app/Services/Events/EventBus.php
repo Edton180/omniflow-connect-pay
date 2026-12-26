@@ -32,6 +32,13 @@ class EventBus
         'sale.completed' => null,
         'sale.returned' => null,
         'order.status_changed' => null,
+        'note.created' => null,
+        'contact.tags_changed' => null,
+        'lead.created' => null,
+        'lead.stage_changed' => null,
+        'lead.won' => null,
+        'lead.lost' => null,
+        'template.created' => null,
     ];
 
     /** Agenda o envio só quando a empresa tem algum destino ativo. */
@@ -72,7 +79,7 @@ class EventBus
         $hooks = DB::table('webhook_configs')->where('tenant_id', $tenantId)->where('is_active', true)->whereNotNull('events')->get();
         foreach ($hooks as $hook) {
             $events = json_decode((string) $hook->events, true) ?: [];
-            if (! in_array($event, $events, true) && ! in_array('*', $events, true)) {
+            if ((! in_array($event, $events, true) && ! in_array('*', $events, true)) || ! self::passes($hook->filters ?? null, $data)) {
                 continue;
             }
             $r = $this->post($hook->webhook_url, $body, (string) $hook->webhook_token);
@@ -85,6 +92,23 @@ class EventBus
         }
 
         return $sent;
+    }
+
+    /**
+     * Filtros do webhook: {channel_ids: [...], queue_ids: [...]}. Evento sem canal ou fila (ex.: venda, card)
+     * passa; com canal ou fila, só passa quando está na lista.
+     */
+    public static function passes(?string $filters, array $data): bool
+    {
+        $f = json_decode((string) $filters, true) ?: [];
+        foreach (['channel_ids' => 'channel_id', 'queue_ids' => 'queue_id'] as $list => $key) {
+            $allowed = array_filter((array) ($f[$list] ?? []));
+            if ($allowed && ! empty($data[$key]) && ! in_array($data[$key], $allowed, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return array{ok: bool, status: ?int, error: ?string} */

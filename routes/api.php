@@ -168,6 +168,8 @@ Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\Authent
         Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
         Route::get('sequencias', 'sequences');
         Route::post('sequencias/{id}/inscrever', 'enrollSequence')->whereUuid('id');
+        Route::post('login-link', 'loginLink')->middleware('throttle:30,1');
+        Route::post('empresas', 'createClient')->middleware('throttle:10,1');
     });
 Route::prefix('v1/sst')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
     ->controller(\App\Http\Controllers\ApiV1\SstApiController::class)->group(function () {

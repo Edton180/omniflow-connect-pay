@@ -753,6 +753,7 @@ return [
             'last_status' => 'int',
             'last_error' => 'string',
             'last_sent_at' => 'datetime',
+            'filters' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -3467,6 +3468,25 @@ return [
         'fks' => [
             ['name' => 'call_menus_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
         ],
+    ],
+    'custom_actions' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'url' => 'string',
+            'placement' => 'string',
+            'open_mode' => 'string',
+            'icon' => 'string',
+            'roles' => 'json',
+            'is_active' => 'bool',
+            'position' => 'int',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
     ],
     'csat_surveys' => [
         'pk' => 'id',

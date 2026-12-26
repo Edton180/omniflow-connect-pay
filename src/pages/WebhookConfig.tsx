@@ -34,14 +34,23 @@ export const WEBHOOK_EVENTS: [string, string][] = [
   ["order.status_changed", "Situação do pedido/OS mudou"],
   ["sale.returned", "Devolução ou troca no PDV"],
   ["invoice.paid", "Fatura paga"],
+  ["note.created", "Nota interna no atendimento"],
+  ["contact.tags_changed", "Etiquetas do contato mudaram"],
+  ["lead.created", "Card criado no CRM"],
+  ["lead.stage_changed", "Card mudou de etapa"],
+  ["lead.won", "Card ganho"],
+  ["lead.lost", "Card perdido"],
+  ["template.created", "Modelo de mensagem criado"],
 ];
+
+type Filters = { channel_ids?: string[]; queue_ids?: string[] };
 
 type Hook = {
   id: string; name: string | null; webhook_url: string; webhook_token: string | null; is_active: boolean;
-  events: string[] | null; last_status: number | null; last_error: string | null; last_sent_at: string | null;
+  events: string[] | null; filters: Filters | null; last_status: number | null; last_error: string | null; last_sent_at: string | null;
 };
 
-const empty = { id: "", name: "", webhook_url: "", webhook_token: "", is_active: true, events: ["ticket.created", "message.received"] as string[] };
+const empty = { id: "", name: "", webhook_url: "", webhook_token: "", is_active: true, events: ["ticket.created", "message.received"] as string[], filters: {} as Filters };
 
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -50,6 +59,14 @@ export default function WebhookConfig() {
   const [hooks, setHooks] = useState<Hook[] | null>(null);
   const [form, setForm] = useState<typeof empty | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [options, setOptions] = useState<{ channels: { id: string; name: string }[]; queues: { id: string; name: string }[] }>({ channels: [], queues: [] });
+  useEffect(() => {
+    if (!effectiveTenantId) return;
+    Promise.all([
+      db.from("channels").select("id, name").eq("tenant_id", effectiveTenantId).order("name"),
+      db.from("queues").select("id, name").eq("tenant_id", effectiveTenantId).order("name"),
+    ]).then(([c, q]) => setOptions({ channels: (c.data as any[]) || [], queues: (q.data as any[]) || [] }));
+  }, [effectiveTenantId]);
 
   const load = useCallback(async () => {
     if (!effectiveTenantId) return;
@@ -65,7 +82,8 @@ export default function WebhookConfig() {
     if (!/^https?:\/\//.test(form.webhook_url)) return toast.error("Informe um endereço que comece com http:// ou https://");
     if (!form.events.length) return toast.error("Escolha pelo menos um evento.");
     setBusy("save");
-    const row = { name: form.name || null, webhook_url: form.webhook_url, webhook_token: form.webhook_token || null, is_active: form.is_active, events: form.events };
+    const row = { name: form.name || null, webhook_url: form.webhook_url, webhook_token: form.webhook_token || null, is_active: form.is_active, events: form.events,
+      filters: form.filters.channel_ids?.length || form.filters.queue_ids?.length ? form.filters : null };
     const { error } = form.id
       ? await db.from("webhook_configs").update(row).eq("id", form.id)
       : await db.from("webhook_configs").insert({ ...row, tenant_id: effectiveTenantId });
@@ -140,7 +158,7 @@ export default function WebhookConfig() {
                     <Button size="sm" variant="outline" onClick={() => test(h)} disabled={busy === h.id}>
                       {busy === h.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}Testar
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setForm({ id: h.id, name: h.name || "", webhook_url: h.webhook_url, webhook_token: h.webhook_token || "", is_active: h.is_active, events: h.events || [] })}>
+                    <Button size="sm" variant="outline" onClick={() => setForm({ id: h.id, name: h.name || "", webhook_url: h.webhook_url, webhook_token: h.webhook_token || "", is_active: h.is_active, events: h.events || [], filters: h.filters || {} })}>
                       <Pencil className="h-4 w-4 mr-1" />Editar
                     </Button>
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(h)}><Trash2 className="h-4 w-4" /></Button>
@@ -186,6 +204,25 @@ export default function WebhookConfig() {
                   ))}
                 </div>
               </div>
+              {(["channel_ids", "queue_ids"] as const).map((key) => {
+                const list = key === "channel_ids" ? options.channels : options.queues;
+                if (!list.length) return null;
+                const picked = form.filters[key] || [];
+                return (
+                  <div key={key}>
+                    <Label>{key === "channel_ids" ? "Só destes canais (opcional)" : "Só destas filas (opcional)"}</Label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {list.map((o) => (
+                        <label key={o.id} className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
+                          <Checkbox checked={picked.includes(o.id)} onCheckedChange={(v) => setForm({ ...form, filters: { ...form.filters, [key]: v ? [...picked, o.id] : picked.filter((x) => x !== o.id) } })} />
+                          {o.name}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="text-xs text-muted-foreground">Sem canal ou fila marcados, chegam todos. Eventos sem canal (vendas, cards) chegam sempre.</p>
               <label className="flex items-center gap-2 text-sm"><Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} />Ativo</label>
             </div>
           )}
