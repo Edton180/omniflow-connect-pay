@@ -47,7 +47,7 @@ export default function PublicAccountant() {
         <ul className="divide-y rounded-lg border bg-background">
           {data.months.map((m) => (
             <li key={m.month} className="flex items-center justify-between p-3">
-              <div><div className="font-medium capitalize">{label(m.month)}</div><div className="text-xs text-muted-foreground">{m.notes} {m.notes === 1 ? "nota" : "notas"}</div></div>
+              <div><div className="font-medium first-letter:uppercase">{label(m.month)}</div><div className="text-xs text-muted-foreground">{m.notes} {m.notes === 1 ? "nota" : "notas"}</div></div>
               <Button size="sm" variant="outline" asChild><a href={`${api}/pacote/${m.month}`}><Download className="h-4 w-4 mr-1" /> Baixar pacote</a></Button>
             </li>
           ))}

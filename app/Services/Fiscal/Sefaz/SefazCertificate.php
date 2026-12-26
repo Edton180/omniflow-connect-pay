@@ -110,7 +110,7 @@ class SefazCertificate
      * Muitos A1 ainda vêm com criptografia antiga (RC2), que o OpenSSL 3 só abre no
      * modo "legacy". Quando for o caso, converte uma vez para o formato atual, com a mesma senha.
      */
-    private function modern(string $pfx, string $password): string
+    public function modern(string $pfx, string $password): string
     {
         $certs = [];
         if (@openssl_pkcs12_read($pfx, $certs, $password)) {

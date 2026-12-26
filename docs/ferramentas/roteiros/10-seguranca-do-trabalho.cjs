@@ -510,4 +510,42 @@ module.exports = [
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500) },
         ],
     },
+    {
+        video: 'seguranca-do-trabalho/esocial',
+        login: 'admin',
+        inicio: '/sst/esocial',
+        passos: [
+            { legenda: 'Em eSocial, a CAT, o ASO, o exame toxicológico e as condições ambientais saem do que já está no sistema, conferidos com o leiaute oficial.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/esocial"]') },
+            { legenda: 'Envie o certificado A1, da empresa ou do escritório com procuração. Comece no ambiente de testes e passe para a produção quando estiver tudo certo.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('button', { name: 'Certificado', exact: true }), 1200) },
+            { legenda: 'Pendências mostra os ASO emitidos, as CATs e os funcionários sem o S-2240 ou com riscos, setor ou EPI alterados. Gerar todos monta os eventos de uma vez.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape');
+                    const todos = h.page.locator('main button:has-text("Gerar todos")').last();
+                    await h.mostrar(todos);
+                    await h.clicar(todos, 2500);
+                } },
+            { legenda: 'Na CAT, data, hora, CID e descrição vêm do acidente. Informe os códigos das tabelas do eSocial, o local e o atendimento médico.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.locator('main button:has-text("Preencher")').first(), 1200);
+                    await h.mostrar(dialogo(h).getByText('Parte do corpo atingida').first());
+                } },
+            { legenda: 'Na Fila, envie os eventos prontos. Os que têm Falta informação mostram o que corrigir. Aceito traz o recibo, com Retificar e Excluir.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape');
+                    await h.clicar(h.page.getByRole('tab', { name: 'Fila e recibos' }), 1200);
+                } },
+            { legenda: 'Na aba Contador, crie o link de leitura da empresa ou baixe o ZIP com os XML do período.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Contador' }), 800);
+                    await h.clicar(h.page.locator('main tr:has-text("Metalúrgica")').locator('button:has-text("Criar link")'), 1500);
+                } },
+            { legenda: 'O contador abre o link sem senha, vê a situação e o recibo de cada evento e baixa os XML.', foto: true,
+                acao: async (h) => {
+                    const link = await h.page.locator('main tr:has-text("Metalúrgica") span.font-mono').textContent();
+                    await h.ir(new URL(link).pathname);
+                } },
+        ],
+    },
 ];

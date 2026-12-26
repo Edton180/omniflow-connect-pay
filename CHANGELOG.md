@@ -2,6 +2,32 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.135.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 8: eSocial (SST)** (nova tela **eSocial (SST)**). Gera do que já está no sistema
+  a **CAT (S-2210)**, o **monitoramento da saúde (S-2220)** a partir do ASO com os exames e o médico, o **exame
+  toxicológico (S-2221)** e as **condições ambientais (S-2240)** com os riscos do inventário, a medição, o EPI com
+  o CA das entregas e o responsável pelos registros. XML no leiaute S-1.3, conferido com os esquemas oficiais.
+- **Envio direto** com o certificado digital A1 (guardado criptografado): assinatura, lotes de até 50 eventos,
+  ambiente de testes ou produção, consulta automática do recibo a cada 10 minutos, mensagens do eSocial em
+  português, **retificação** e **exclusão (S-3000)**.
+- **Pendências**: ASO e CATs emitidos sem evento e funcionários sem o S-2240 ou com setor, cargo, riscos ou EPI
+  alterados desde o último envio.
+- **Contador**: link de leitura por empresa (sem senha, desativável) com a situação, o recibo e o XML de cada
+  evento, e ZIP com os XML do período.
+- **Assinatura digital ICP-Brasil** de arquivos (PDF de laudos, PGR, PCMSO) com o mesmo certificado (.p7s).
+- Tutorial "eSocial (SST)" com vídeo.
+
+## [12.134.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do Financeiro e da parte fiscal (texto e vídeo) na Central de Suporte:** resumo do negócio, DRE e fluxo de caixa; conciliação bancária com extrato OFX; assistente do dono no WhatsApp e resumo do dia; notas avulsas e naturezas de operação; espaço do contador. Os tutoriais de configuração da nota fiscal e de devolução de compra ganharam as filiais com CNPJ próprio e o botão NF-e de devolução.
+- Banco de demonstração com vendas dos últimos 30 dias, custo dos produtos vendidos e categorias nos lançamentos, para o resumo, o DRE e o fluxo de caixa mostrarem números reais.
+
+### Corrigido
+- **Espaço do contador:** o nome do mês aparecia com "De" maiúsculo (ex.: "Novembro De 2026"). Agora aparece "Novembro de 2026".
+
 ## [12.133.0] - 2026-12-26
 
 ### Adicionado
