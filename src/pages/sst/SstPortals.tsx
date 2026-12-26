@@ -26,7 +26,7 @@ import { ASO_KINDS, type AsoKind } from "@/lib/sst-pcmso";
 import { LEAVE_REASONS } from "@/lib/sst-leaves";
 import { DOC_CATEGORIES, REQUEST_KINDS, REQUEST_STATUS, fmtWhenShort, type PortalMessage, type RequestKind } from "@/lib/sst-portal";
 import { toast } from "sonner";
-import { Check, Copy, DoorOpen, ExternalLink, FileUp, History, KeyRound, Link2, Loader2, MessageSquare, Send, Trash2, X } from "lucide-react";
+import { Check, Copy, DoorOpen, ExternalLink, FileUp, History, KeyRound, Link2, Loader2, MessageSquare, Send, Sparkles, Trash2, X } from "lucide-react";
 
 type Company = { id: string; name: string; trade_name: string | null };
 type Employee = { id: string; name: string; company_id: string; status: string };
@@ -124,7 +124,7 @@ function RequestsTab({ tenant, setDenied, cname, onCount }: Props & { onCount: (
   useEffect(() => { load(); }, [load]);
 
   const start = (r: Req, approve: boolean) => {
-    setForm(approve && r.kind === "exam" ? { scheduled_at: r.payload.preferred_date ? `${r.payload.preferred_date}T08:00` : "" } : approve && r.kind === "atestado" ? { reason: "doenca" } : {});
+    setForm(approve && r.kind === "exam" ? { scheduled_at: r.payload.preferred_date ? `${r.payload.preferred_date}T08:00` : "" } : approve && r.kind === "atestado" ? { leave_reason: "doenca" } : {});
     setOpen({ r, approve });
   };
   const decide = async () => {
@@ -136,6 +136,17 @@ function RequestsTab({ tenant, setDenied, cname, onCount }: Props & { onCount: (
       toast.success(open.approve ? "Pedido aprovado." : "Pedido recusado.");
       setOpen(null); await load();
     } catch (e) { toast.error(msg(e)); } finally { setBusy(false); }
+  };
+  const [reading, setReading] = useState(false);
+  const readAtestado = async (r: Req) => {
+    setReading(true);
+    try {
+      const { data, error } = await db.functions.invoke("sst-ai", { body: { action: "atestado", tenant_id: tenant, request_id: r.id } });
+      if (error) throw error;
+      const a = (data as { result: { cid: string | null; days: number | null; starts_on: string | null; notes: string } }).result;
+      setForm((f) => ({ ...f, ...(a.starts_on ? { starts_on: a.starts_on } : {}), ...(a.days ? { days: String(a.days) } : {}), ...(a.cid ? { cid: a.cid } : {}) }));
+      toast.success(a.notes ? `Atestado lido. ${a.notes}` : "Atestado lido: confira os campos.");
+    } catch (e) { toast.error(msg(e)); } finally { setReading(false); }
   };
   const seeFile = async (r: Req) => {
     try { const f = await call<{ url: string }>({ action: "request_file", tenant_id: tenant, id: r.id }); window.open(f.url, "_blank", "noopener"); } catch (e) { toast.error(msg(e)); }
@@ -185,14 +196,15 @@ function RequestsTab({ tenant, setDenied, cname, onCount }: Props & { onCount: (
               {!open.r.payload.employee_id && <p className="text-xs text-muted-foreground">O funcionário ainda não está cadastrado: ele entra no cadastro da empresa junto com o agendamento.</p>}
             </>}
             {open?.approve && open.r.kind === "atestado" && <>
+              {open.r.file_url && <Button type="button" variant="outline" size="sm" onClick={() => readAtestado(open.r)} disabled={reading}>{reading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}Ler o atestado com IA</Button>}
               <div className="space-y-1"><Label>Motivo do afastamento</Label>
                 <Select value={form.leave_reason || "doenca"} onValueChange={(v) => setForm((f) => ({ ...f, leave_reason: v }))}><SelectTrigger aria-label="Motivo do afastamento"><SelectValue /></SelectTrigger>
                   <SelectContent>{Object.entries(LEAVE_REASONS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1"><Label htmlFor="dc-start">Início</Label><Input id="dc-start" type="date" defaultValue={open.r.payload.starts_on} onChange={(e) => setForm((f) => ({ ...f, starts_on: e.target.value }))} /></div>
-                <div className="space-y-1"><Label htmlFor="dc-days">Dias</Label><Input id="dc-days" type="number" min={1} defaultValue={open.r.payload.days} onChange={(e) => setForm((f) => ({ ...f, days: e.target.value }))} /></div>
+                <div className="space-y-1"><Label htmlFor="dc-start">Início</Label><Input id="dc-start" type="date" value={form.starts_on ?? open.r.payload.starts_on ?? ""} onChange={(e) => setForm((f) => ({ ...f, starts_on: e.target.value }))} /></div>
+                <div className="space-y-1"><Label htmlFor="dc-days">Dias</Label><Input id="dc-days" type="number" min={1} value={form.days ?? open.r.payload.days ?? ""} onChange={(e) => setForm((f) => ({ ...f, days: e.target.value }))} /></div>
               </div>
-              <div className="space-y-1"><Label htmlFor="dc-cid">CID</Label><Input id="dc-cid" defaultValue={open.r.payload.cid ?? ""} onChange={(e) => setForm((f) => ({ ...f, cid: e.target.value }))} /></div>
+              <div className="space-y-1"><Label htmlFor="dc-cid">CID</Label><Input id="dc-cid" value={form.cid ?? open.r.payload.cid ?? ""} onChange={(e) => setForm((f) => ({ ...f, cid: e.target.value }))} /></div>
             </>}
             {!open?.approve && <div className="space-y-1"><Label htmlFor="dc-reason">Motivo (aparece no portal)</Label><Textarea id="dc-reason" rows={3} value={form.reason ?? ""} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} /></div>}
           </div>

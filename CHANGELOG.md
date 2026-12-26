@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.139.0] - 2026-12-26
+## [12.140.0] - 2026-12-26
 
 ### Adicionado
 - **Menu de voz nas ligações da API WhatsApp BOB:** até 10 menus por empresa (Canais › API WhatsApp BOB ›
@@ -11,6 +11,40 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   toca o aviso de indisponível, desliga e manda a mensagem do menu na conversa. O primeiro atendente que
   atender entra na hora. Áudio criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo.
   Precisa da API WhatsApp BOB 2.12.0 ou mais nova.
+
+- **Segurança do Trabalho, fase 10a: indicadores e assistente de IA** (nova tela **Indicadores e IA**). Por
+  empresa atendida ou de todas, no período escolhido: exames em dia e vencendo, absenteísmo, acidentes, ASO por
+  resultado, certificados válidos e vencidos, EPI sem assinatura e trocas vencidas, plano de ação, com gráficos mês
+  a mês. **Saúde da população**: idade e sexo, resultado dos ASO, exames alterados e afastamentos por capítulo da
+  CID-10 e por setor, só com números.
+- **Assistente de IA**, com a chave de IA da própria empresa: sugere os exames do cargo pelos riscos do inventário
+  (NR-7) e inclui os escolhidos no PCMSO, escreve o rascunho do PCMSO, aponta os riscos numa foto do ambiente já
+  na matriz de risco da empresa e põe os escolhidos no inventário, lê atestados (foto ou PDF) e lança o
+  afastamento, e resume a situação para a diretoria. Nomes e CPF não vão para a IA. Histórico de cada uso.
+- Nos **Portais**, o botão **Ler o atestado com IA** preenche início, dias e CID do atestado mandado pelo
+  funcionário.
+- **Segurança do Trabalho, fase 10b: faturamento** (nova tela **Faturamento SST**). Contratos por empresa
+  atendida com mensalidade, valor por vida com mínimo de vidas, dia da fatura, prazo de vencimento, categoria,
+  centro de custo e tabela de preços de exames, treinamentos, programas e laudos. **Pré-faturamento** do mês com
+  prévia, rascunho ajustável (linhas avulsas ficam ao refazer) e lançamento em Contas a receber, com aviso
+  opcional pelo WhatsApp; treinamentos lançados não são cobrados de novo.
+- **Propostas comerciais** de SST mandadas por link no WhatsApp: o cliente vê os valores no celular, sem senha,
+  e aceita ou recusa dizendo o nome. Aceita, a empresa é cadastrada, o contrato é criado com os preços da
+  proposta e uma tarefa avisa quem a fez. A lista mostra quando foi aberta, aceita, recusada (com o motivo) ou
+  vencida.
+- **Centros de custo no Financeiro**: cadastro em Categorias, campo nas contas a pagar, contas a receber,
+  lançamentos de caixa e contas fixas, e filtro por centro de custo no DRE.
+- **Segurança do Trabalho, fase 10c: integração** (nova tela **Integração SST**). **Pasta de importação** de
+  funcionários: planilha .xlsx ou .csv, XML de admissão do eSocial (S-2200 e S-2300) ou lista pela API; CPF já
+  cadastrado é atualizado, unidade, setor, cargo e GHE são criados pelo nome, desligamento informado desliga, e
+  cada arquivo fica no histórico com os erros por linha e a cópia do arquivo.
+- **API para ERP e folha** (`/api/v1/sst/...`, com o token de Integrações › API): empresas, funcionários (consulta
+  e envio), ASO emitidos, exames e afastamentos. Só responde quando o plano inclui o módulo.
+- **Espaço de documentos por plano**: novo campo no plano (MB) para os arquivos de Segurança do Trabalho; o envio
+  que passaria do limite é recusado com aviso e a tela de integração mostra o uso.
+
+### Corrigido
+- Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.
 
 ## [12.138.0] - 2026-12-26
 
@@ -330,7 +364,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.133.0] - 2026-12-22
+## [12.140.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
