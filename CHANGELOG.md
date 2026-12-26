@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.144.0] - 2026-12-26
+
+### Adicionado
+- **CRM: colunas e abas editáveis pelo próprio quadro.** Cada etapa ganhou o menu ⋮ com Renomear (ou clique
+  duplo no nome), Cor, Automações e Excluir etapa, e o fim do quadro tem **Nova etapa**. As abas Em aberto,
+  Ganhos, Perdidos e Todos podem ser renomeadas, escondidas e reordenadas, e dá para criar abas novas (ex.:
+  Pedidos) que mostram só as etapas escolhidas. Cada painel guarda as próprias abas.
+
+### Corrigido
+- Excluir uma etapa do CRM apagava os cards dela. Agora a tela pergunta para qual etapa os cards vão (inclusive
+  os da lixeira), e a exclusão direta de uma etapa com cards é recusada.
+
 ## [12.143.0] - 2026-12-26
 
 ### Alterado

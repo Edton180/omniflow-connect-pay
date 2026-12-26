@@ -135,6 +135,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $row = CrmRules::apply($table, $row, $row, true);
         }
+        if ($table === 'crm_pipelines' && array_key_exists('status_tabs', $row)) {
+            $row['status_tabs'] = CrmRules::statusTabs($row['status_tabs'], (string) ($row['tenant_id'] ?? ''));
+        }
         if ($table === 'quick_replies') {
             $row = TemplateAccess::check($row, null, $viewer);
         }
@@ -220,6 +223,9 @@ class Hooks
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
             $changes = CrmRules::apply($table, $changes, array_merge($old, $changes), false, $old);
         }
+        if ($table === 'crm_pipelines' && array_key_exists('status_tabs', $changes)) {
+            $changes['status_tabs'] = CrmRules::statusTabs($changes['status_tabs'], (string) ($old['tenant_id'] ?? ''));
+        }
         if ($table === 'quick_replies') {
             $changes = TemplateAccess::check($changes, $old, $viewer);
         }
@@ -295,6 +301,9 @@ class Hooks
 
     public static function beforeDelete(string $table, array $old, Viewer $viewer): void
     {
+        if ($table === 'crm_columns') {
+            CrmRules::checkColumnDelete($old);
+        }
         if ($table === 'quick_replies') {
             TemplateAccess::checkDelete($old, $viewer);
         }
