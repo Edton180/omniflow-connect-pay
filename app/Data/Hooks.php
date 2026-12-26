@@ -13,6 +13,7 @@ use App\Services\Broadcast\TemplateAccess;
 use App\Services\Channels\AttendanceMessages;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
+use App\Services\Marketing\Origins;
 use App\Services\Channels\SendDelay;
 use App\Services\Crm\ContactWallets;
 use App\Services\Crm\CrmAutomations;
@@ -362,6 +363,7 @@ class Hooks
                     break;
                 case 'crm_leads':
                     CrmAutomations::onStageEnter($row, null);
+                    Origins::forLead($row);
                     break;
                 case 'sst_employees':
                     SstRules::recordHistory($row, null);
@@ -786,6 +788,7 @@ class Hooks
         ];
         DB::table('crm_leads')->insert($lead);
         CrmAutomations::onStageEnter($lead, null);
+        Origins::forLead($lead);
     }
 
     private static function afterMessage(array $msg): void

@@ -152,6 +152,7 @@ class WebchatController extends Controller
                 mediaUrl: $mediaUrl,
                 mediaType: $mediaUrl ? ChannelManager::mediaKind($data['mediaType'] ?? null) : null,
                 identityKey: 'webchat_session_id',
+                payload: ($utm = self::utm($data['origin'] ?? null)) ? ['utm' => $utm] : [],
             ));
 
             // As respostas automáticas chegam na próxima consulta (GET), com ID único
@@ -159,6 +160,17 @@ class WebchatController extends Controller
         }
 
         return self::cors(['success' => true, 'status' => $type ?: 'ok']);
+    }
+
+    /** Parâmetros de campanha da página onde o visitante abriu o chat (origem do atendimento). */
+    private static function utm(mixed $origin): array
+    {
+        if (! is_array($origin)) {
+            return [];
+        }
+        $keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid', 'page_url'];
+
+        return array_filter(array_map(fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 500) : null, array_intersect_key($origin, array_flip($keys))));
     }
 
     public function options(): JsonResponse

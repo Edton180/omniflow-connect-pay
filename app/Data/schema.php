@@ -936,6 +936,7 @@ return [
     'contacts' => [
         'pk' => 'id',
         'columns' => [
+            'origin' => 'json',
             'id' => 'uuid',
             'tenant_id' => 'uuid',
             'name' => 'string',
@@ -1024,6 +1025,7 @@ return [
             'close_reason' => 'string',
             'paused_at' => 'datetime',
             'ad_referral' => 'json',
+            'origin' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -1842,6 +1844,7 @@ return [
     'crm_leads' => [
         'pk' => 'id',
         'columns' => [
+            'origin' => 'json',
             'id' => 'uuid',
             'tenant_id' => 'uuid',
             'column_id' => 'uuid',

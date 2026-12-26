@@ -17,6 +17,7 @@ use App\Services\Flows\FlowRunner;
 use App\Services\Privacy\PrivacyService;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Database\QueryException;
+use App\Services\Marketing\Origins;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -94,6 +95,9 @@ class InboundMessageService
                 if (! empty($in->payload['referral']) && empty($ticket['ad_referral'])) {
                     $patch['ad_referral'] = $in->payload['referral'];
                 }
+                if (empty($ticket['origin']) && ($origin = Origins::fromPayload($in->payload))) {
+                    $patch['origin'] = $origin;
+                }
                 $ticket = $db->update('tickets', $ticket['id'], $patch);
             } else {
                 $isNew = true;
@@ -106,11 +110,13 @@ class InboundMessageService
                     'status' => 'open',
                     'priority' => 'medium',
                     'last_message' => self::preview($in),
-                ] + (! empty($in->payload['referral']) ? ['ad_referral' => $in->payload['referral']] : []));
+                ] + (! empty($in->payload['referral']) ? ['ad_referral' => $in->payload['referral']] : [])
+                  + (($origin = Origins::forNewTicket($channel['tenant_id'], $contact['id'], $in->payload)) ? ['origin' => $origin] : []));
             }
 
             return [$ticket, $contact, $isNew];
         });
+        Origins::rememberOnContact($contact['id'] ?? null, is_array($ticket['origin'] ?? null) ? $ticket['origin'] : null);
 
         $message = $db->insert('messages', [
             'ticket_id' => $ticket['id'],
