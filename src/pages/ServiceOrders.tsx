@@ -878,6 +878,8 @@ export default function ServiceOrders() {
 
   // ========== SAVE MUTATION ==========
   const saveMutation = useMutation({
+    // Sem internet a venda é guardada neste computador: não pode esperar a conexão voltar
+    networkMode: "always",
     mutationFn: async () => {
       if (!tenantId) throw new Error("Missing tenant");
       
