@@ -1,45 +1,45 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.983
+00:00:00.001 --> 00:00:07.948
 O Disparo em Massa manda a mesma mensagem para muitos contatos, um de cada vez, com intervalo entre os envios.
 
 2
-00:00:07.983 --> 00:00:17.249
+00:00:07.948 --> 00:00:17.111
 Filtre os contatos por canal ou por etiqueta. Aqui vamos escolher só quem tem a etiqueta "cliente".
 
 3
-00:00:17.249 --> 00:00:24.879
+00:00:17.111 --> 00:00:24.701
 Clique em Selecionar todos (ou marque um a um). O total escolhido aparece logo abaixo do título.
 
 4
-00:00:24.879 --> 00:00:31.748
+00:00:24.701 --> 00:00:31.554
 Dê um nome à campanha. Ele serve para achar o disparo no histórico.
 
 5
-00:00:31.748 --> 00:00:37.285
+00:00:31.554 --> 00:00:36.992
 Escolha o canal que vai enviar.
 
 6
-00:00:37.285 --> 00:00:48.878
+00:00:36.992 --> 00:00:48.559
 Escreva a mensagem. {{primeiro_nome}} vira o primeiro nome de cada contato.
 
 7
-00:00:48.878 --> 00:00:57.001
+00:00:48.559 --> 00:00:56.664
 Dá para anexar uma imagem ou um arquivo. Em Agendar, escolha o dia e a hora para o disparo começar sozinho.
 
 8
-00:00:57.001 --> 00:01:05.390
+00:00:56.664 --> 00:01:05.027
 O intervalo entre mensagens protege o número. 5 segundos é o recomendado; intervalos maiores reduzem o risco de bloqueio.
 
 9
-00:01:05.390 --> 00:01:12.518
+00:01:05.027 --> 00:01:12.085
 Clique no botão de envio. Com data marcada, a campanha fica agendada.
 
 10
-00:01:12.518 --> 00:01:19.957
+00:01:12.085 --> 00:01:19.522
 No Histórico ficam as campanhas com a situação, quantos receberam e quantos falharam.
 
 11
-00:01:19.957 --> 00:01:27.087
+00:01:19.522 --> 00:01:26.583
 Uma campanha em andamento pode ser pausada e retomada. Cancelar para os envios que ainda não saíram.

@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.137.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais das telas novas de disparos, modelos, fluxos e agentes de IA (texto e vídeo) na Central de Suporte:** disparo por planilha com dias, horários, prazo final e rascunho; permissões, aprovação e funil das campanhas; modelos de mensagem (onde usar, filas, Usar modelo na campanha e no atendimento); testar o fluxo, opções do menu vindas de outro sistema e bloco Modelo do WhatsApp; equipe de agentes com supervisor, follow-up, Chamar API, servidor MCP e arquivos e tabelas na base de conhecimento.
+- Vídeo do Disparo em massa regravado com a tela nova (Contatos ou Planilha, Rascunho e Usar modelo).
+
 ## [12.136.0] - 2026-12-26
 
 ### Adicionado
