@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.719
+Se a internet ou o servidor cair no meio do expediente, o caixa continua vendendo. Deixe a tela do PDV aberta.
+
+2
+00:00:07.719 --> 00:00:16.377
+Quando a conexão cai, a faixa vermelha avisa: o caixa continua vendendo em dinheiro, cartão na maquininha e Pix conferido.
+
+3
+00:00:16.377 --> 00:00:28.859
+Abra uma Nova Venda e lance os produtos como sempre. Os produtos já carregados ficam na memória da tela.
+
+4
+00:00:28.859 --> 00:00:36.844
+Finalize com F2 e receba em Dinheiro.
+
+5
+00:00:36.844 --> 00:00:45.358
+Crediário, boleto, Pix pelo gateway e maquininha integrada precisam do servidor e ficam bloqueados até a internet voltar.
+
+6
+00:00:45.358 --> 00:00:54.131
+Clique em Fechar venda. Aparece "Sem internet: venda guardada". Ela fica neste computador.
+
+7
+00:00:54.131 --> 00:01:04.825
+A faixa mostra quantas vendas estão guardadas e o total. Ver abre a lista. Não feche nem recarregue a aba enquanto estiver sem internet.
+
+8
+00:01:04.825 --> 00:01:15.523
+A internet voltou: as vendas guardadas são enviadas sozinhas (ou no botão Enviar agora) e a faixa some.
+
+9
+00:01:15.523 --> 00:01:25.772
+A venda entra no caixa aberto com a observação "Venda feita sem internet". Mesmo se o envio se repetir, ela entra uma vez só.
+
+10
+00:01:25.772 --> 00:01:32.676
+A nota fiscal não sai sem internet: emita depois, pela venda, quando ela já tiver entrado.

@@ -29,7 +29,10 @@ fi
 
 if [[ "${1:-}" == "--instalar-cron" ]]; then
   if [[ "$(id -u)" == "0" ]]; then
-    echo "* * * * * root /bin/bash ${ROOT}/scripts/atualizador.sh >> /var/log/omniflow-atualizador.log 2>&1" > /etc/cron.d/omniflow-atualizador
+    {
+      echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      echo "* * * * * root /bin/bash ${ROOT}/scripts/atualizador.sh >> /var/log/omniflow-atualizador.log 2>&1"
+    } > /etc/cron.d/omniflow-atualizador
     chmod 644 /etc/cron.d/omniflow-atualizador
     ok "Agente de atualização agendado (/etc/cron.d/omniflow-atualizador)"
   else
@@ -48,7 +51,12 @@ if [[ "$(id -u)" == "0" ]]; then
   bash "${ROOT}/scripts/otimizar-hardware.sh" --pendente >>"${LOGDIR}/omniflow-hardware.log" 2>&1 || true
 fi
 
-REQ="$(run_artisan omniflow:atualizacao --pendente 2>/dev/null | grep '^{' | tail -n 1 || true)"
+# Sem conseguir falar com o sistema o painel mostra o agente fora do ar: o motivo fica no registro do cron
+if ! SAIDA="$(run_artisan omniflow:atualizacao --pendente 2>&1)"; then
+  warn "$(date '+%F %T') Não consegui ler o pedido do painel (php artisan omniflow:atualizacao): $(printf '%s' "$SAIDA" | tail -n 3 | tr '\n' ' ')"
+  exit 1
+fi
+REQ="$(printf '%s\n' "$SAIDA" | grep '^{' | tail -n 1 || true)"
 [[ -n "$REQ" ]] || exit 0
 
 json() { printf '%s' "$REQ" | grep -o "\"$1\":\"[^\"]*\"" | head -n 1 | cut -d'"' -f4; }

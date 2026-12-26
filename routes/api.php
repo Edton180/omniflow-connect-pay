@@ -91,6 +91,13 @@ Route::prefix('contador/{token}')->middleware('throttle:20,1')->where(['token' =
         Route::get('pacote/{month}', 'download')->where('month', '\d{4}-\d{2}');
     });
 
+// ------------------------------------------------------------------ eleição da CIPA (link pessoal do eleitor)
+Route::prefix('cipa/votar/{token}')->middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40}'])
+    ->controller(\App\Http\Controllers\Public\CipaVoteController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::post('/', 'vote');
+    });
+
 // ------------------------------------------------------------------ cardápio digital (QR Code da mesa)
 Route::prefix('cardapio/{token}')->middleware('throttle:webhooks')->where(['token' => '[A-Za-z0-9]{32}'])
     ->controller(\App\Http\Controllers\Public\MenuController::class)->group(function () {

@@ -7,6 +7,7 @@
 namespace App\Services\EvolutionGo;
 
 use App\Data\Store;
+use App\Services\Channels\AdReferral;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
 use App\Support\MediaStorage;
@@ -163,6 +164,7 @@ class WebhookProcessor
                 'whatsapp_lid' => $lid,
             ]) + ['evolution_go_instance' => $channel['config']['instance_name'] ?? null],
             identityKey: $phone !== '' ? null : 'whatsapp_lid',
+            payload: ($ad = AdReferral::fromWhatsmeow($msg)) ? ['referral' => $ad] : [],
         ));
     }
 

@@ -9,7 +9,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * PDV, rodada 6: delivery e retirada no balcão (referência: Sischef).
+ * PDV, rodada 6: delivery e retirada no balcão.
  * - pdv_delivery_zones: bairros/regiões com a taxa de entrega e o tempo previsto;
  * - pdv_deliveries: o andamento de cada pedido (a venda em si fica em service_orders);
  * - pdv_settings.delivery_channel_id / delivery_notify: por qual canal (qualquer API de WhatsApp

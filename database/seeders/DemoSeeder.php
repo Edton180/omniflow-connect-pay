@@ -14,6 +14,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -93,6 +94,8 @@ class DemoSeeder extends Seeder
         foreach ($people as $i => $name) {
             $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55119'.str_pad((string) (87650000 + $i * 137), 8, '0', STR_PAD_LEFT), 'email' => $this->slug($name).'@exemplo.com.br', 'tags' => json_encode($tags[$i % 6]), 'metadata' => json_encode([])]);
         }
+        // Cadastro repetido (mesmo telefone sem o nono dígito): tela Contatos › Duplicados
+        $this->row('contacts', ['tenant_id' => $tenant, 'name' => 'Diego M.', 'phone' => '551187650411', 'email' => null, 'tags' => json_encode(['instagram']), 'metadata' => json_encode([])]);
 
         // Chamadas: um número na API WhatsApp BOB com chamadas ligadas e um histórico para a tela Chamadas
         $bob = $this->row('channels', ['tenant_id' => $tenant, 'name' => 'WhatsApp Loja', 'type' => 'whatsapp_bob', 'status' => 'active', 'config' => json_encode(['demo' => true, 'calls_enabled' => true]), 'queue_id' => $queues['Suporte']]);
@@ -187,6 +190,10 @@ class DemoSeeder extends Seeder
         // Café da loja: produtos de cozinha para Mesas e comandas, Cozinha, Delivery e cardápio digital
         foreach ([['Café expresso', 7.5], ['Pão de queijo', 6.0], ['Suco de laranja', 9.9]] as $i => [$name, $price]) {
             $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'Cafeteria', 'unit_price' => $price, 'cost_price' => round($price * 0.35, 2), 'stock_quantity' => 200, 'stock_min' => 10, 'sku' => 'CF-'.(101 + $i), 'is_active' => true, 'product_type' => 'product', 'kitchen' => true, 'show_in_menu' => true, 'ncm' => '21011110', 'cfop' => '5102', 'cst' => '102', 'origin' => '0']);
+        }
+        // Insumos da cozinha: ficha técnica e ordem de produção do pão de queijo
+        foreach ([['Polvilho azedo (kg)', 14.0, 25], ['Queijo minas (kg)', 42.0, 8], ['Ovos (un)', 0.9, 120]] as $i => [$name, $cost, $stock]) {
+            $products[$name] = $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => 'Insumos', 'unit_price' => $cost, 'cost_price' => $cost, 'stock_quantity' => $stock, 'stock_min' => 2, 'sku' => 'IN-'.(201 + $i), 'is_active' => true, 'product_type' => 'product']);
         }
 
         foreach ([[0, 2, 'Prova do vestido de festa'], [1, 26, 'Reunião com fornecedor'], [2, 50, 'Entrega de pedido atacado']] as [$k, $hours, $title]) {
@@ -479,6 +486,81 @@ class DemoSeeder extends Seeder
             [[$empIds[1][0], $v, 'enrolled'], [$empIds[1][1], $v, 'enrolled'], [$empIds[0][2], $m, 'enrolled']]);
         $class(['kind' => 'event', 'course_id' => null, 'title' => 'SIPAT 2027: saúde mental e ergonomia', 'company_id' => $m, 'in' => 20, 'hour' => 14, 'hours' => 2, 'place' => 'Auditório', 'instructor_name' => 'Dra. Helena Prado'],
             [[$empIds[0][0], $m, 'enrolled'], [$empIds[0][3], $m, 'enrolled']]);
+
+        // Brigadista com curso NR-23 em dia
+        $class(['course_id' => $courses['NR-23'], 'company_id' => $m, 'in' => -120, 'status' => 'done', 'place' => 'Pátio', 'instructor_name' => 'Sgt. Paulo Reis', 'price' => 150, 'cost' => 400],
+            [[$empIds[0][1], $m, 'present'], [$empIds[0][4], $m, 'present']]);
+
+        // CIPA: mandato em curso na metalúrgica (eleição apurada, membros e reuniões com ata) e eleição
+        // aberta na construtora com parte dos votos; brigada e ordem de serviço com ciência
+        $term = ['tenant_id' => $tenant, 'company_id' => $m, 'title' => 'CIPA '.$this->now->copy()->subMonths(4)->year.'/'.($this->now->copy()->subMonths(4)->year + 1),
+            'starts_on' => $this->now->copy()->subMonths(4)->startOfMonth()->toDateString(), 'ends_on' => $this->now->copy()->subMonths(4)->startOfMonth()->addYear()->subDay()->toDateString(),
+            'seats' => 1, 'alternates' => 1, 'status' => 'active', 'election_starts_at' => $this->now->copy()->subMonths(5), 'election_ends_at' => $this->now->copy()->subMonths(5)->addDays(7), 'tallied_at' => $this->now->copy()->subMonths(5)->addDays(7)];
+        $term['id'] = $this->row('sst_cipa_terms', $term);
+        foreach ([[2, 1, 3, 'elected'], [3, 2, 2, 'alternate'], [5, 3, 0, null]] as [$k, $num, $votes, $result]) {
+            $this->row('sst_cipa_candidates', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'company_id' => $m, 'employee_id' => $empIds[0][$k]['id'], 'number' => $num, 'votes' => $votes, 'result' => $result]);
+        }
+        foreach ([0, 1, 2, 3, 5] as $i => $k) {
+            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'employee_id' => $empIds[0][$k]['id'], 'token' => hash('sha256', Str::random(40)), 'voted_at' => $this->now->copy()->subMonths(5)->addDays(2)]);
+        }
+        foreach ([[0, 'employer', 'presidente'], [1, 'employer', 'secretario'], [2, 'employees', 'vice'], [3, 'employees', 'suplente']] as [$k, $side, $role]) {
+            $this->row('sst_cipa_members', ['tenant_id' => $tenant, 'term_id' => $term['id'], 'company_id' => $m, 'employee_id' => $empIds[0][$k]['id'], 'side' => $side, 'role' => $role]);
+        }
+        for ($i = 0; $i < 12; $i++) {
+            $at = Carbon::parse($term['starts_on'], $tz)->addMonthsNoOverflow($i)->setDay(10)->setTime(9, 0)->utc();
+            $done = $at->lt($this->now);
+            $meet = ['tenant_id' => $tenant, 'term_id' => $term['id'], 'company_id' => $m, 'kind' => 'ordinaria', 'scheduled_at' => $at, 'place' => 'Sala de reuniões',
+                'agenda' => $i === 0 ? 'Posse, calendário anual e plano de trabalho' : 'Acompanhamento do plano de trabalho e das medidas de prevenção',
+                'minutes' => $done ? ($i === 1 ? "Analisado o acidente com cavaco no torno 3.\nDecidido instalar proteção fixa no torno (responsável: manutenção, 30 dias).\nReforçar o uso de luvas na retirada de peças." : "Lido o relatório de inspeção do mês.\nSem novas ocorrências. Plano de trabalho em dia.") : null,
+                'status' => $done ? 'done' : 'planned'];
+            $meet['id'] = $this->row('sst_cipa_meetings', $meet);
+            \App\Services\Sst\SstCipa::syncMeeting($meet);
+        }
+        $vote = ['tenant_id' => $tenant, 'company_id' => $v, 'title' => 'CIPA '.$this->now->copy()->addMonth()->year.'/'.($this->now->copy()->addMonth()->year + 1), 'starts_on' => $this->now->copy()->addMonth()->startOfMonth()->toDateString(),
+            'ends_on' => $this->now->copy()->addMonth()->startOfMonth()->addYear()->subDay()->toDateString(), 'seats' => 1, 'alternates' => 1, 'status' => 'election',
+            'election_starts_at' => $this->now->copy()->subDay(), 'election_ends_at' => $this->now->copy()->addDays(5)->setTime(18, 0)];
+        $vote['id'] = $this->row('sst_cipa_terms', $vote);
+        $cand = [];
+        foreach ($empIds[1] as $k => $e) {
+            if ($k < 2) {
+                $cand[] = $this->row('sst_cipa_candidates', ['tenant_id' => $tenant, 'term_id' => $vote['id'], 'company_id' => $v, 'employee_id' => $e['id'], 'number' => $k + 1]);
+            }
+            $this->row('sst_cipa_voters', ['tenant_id' => $tenant, 'term_id' => $vote['id'], 'employee_id' => $e['id'], 'token' => hash('sha256', Str::random(40)), 'voted_at' => $k === 0 ? $this->now->copy()->subHours(3) : null]);
+        }
+        DB::table('sst_cipa_ballots')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'term_id' => $vote['id'], 'candidate_id' => $cand[1] ?? null]); // voto secreto: sem data
+        foreach ([[1, 'lider', 'Manhã'], [4, 'brigadista', 'Manhã'], [2, 'socorrista', 'Tarde']] as [$k, $role, $shift]) {
+            $this->row('sst_brigade_members', ['tenant_id' => $tenant, 'company_id' => $m, 'employee_id' => $empIds[0][$k]['id'], 'role' => $role, 'shift' => $shift, 'active' => true]);
+        }
+        $order = $this->row('sst_work_orders', ['tenant_id' => $tenant, 'company_id' => $m, 'role_id' => $roleIds[0]['Usinagem'], 'title' => 'Ordem de serviço · Torneiro mecânico', 'status' => 'issued', 'issued_at' => $this->now->copy()->subDays(30),
+            'content' => <<<'TXT'
+Empresa: Metalúrgica Horizonte
+Cargo: Torneiro mecânico
+
+1. Riscos da atividade
+- Ruído contínuo (fonte: Tornos e fresas). Possíveis danos: Perda auditiva induzida por ruído
+- Partes móveis sem proteção (fonte: Torno mecânico). Possíveis danos: Esmagamento e amputação
+
+2. Medidas de prevenção
+- Seguir os procedimentos de trabalho, a sinalização e as orientações do SESMT e da CIPA.
+- Manter a área de trabalho limpa e organizada e não remover proteções de máquinas.
+- Comunicar ao superior qualquer condição de risco, quase acidente ou defeito em equipamento.
+
+3. Equipamentos de proteção individual obrigatórios
+- Luva de vaqueta (CA 12345)
+- Protetor auricular tipo plug (CA 5745)
+- Botina de segurança com bico (CA 42155)
+
+4. Em caso de acidente
+- Interromper a atividade, avisar o superior imediato e procurar atendimento.
+- Todo acidente, mesmo sem afastamento, deve ser comunicado para a emissão da CAT.
+
+5. Proibições
+- Executar atividade para a qual não foi treinado ou autorizado.
+- Trabalhar sem os EPIs indicados ou sob efeito de álcool ou drogas.
+
+O descumprimento desta ordem de serviço constitui ato faltoso (art. 158 da CLT).
+TXT]);
+        $this->row('sst_work_order_signs', ['tenant_id' => $tenant, 'order_id' => $order, 'company_id' => $m, 'employee_id' => $empIds[0][0]['id'], 'signature_url' => "/files/sst-docs/{$tenant}/epi/{$sigFile}", 'signed_at' => $this->now->copy()->subDays(29)]);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
