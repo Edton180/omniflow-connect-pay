@@ -46,7 +46,7 @@ class ExtrasTest extends TestCase
         return $id;
     }
 
-    private function call(string $class, array $input, Viewer $viewer): array
+    private function fn(string $class, array $input, Viewer $viewer): array
     {
         return app($class)->handle(Request::create('/', 'POST', $input), $viewer);
     }
@@ -74,17 +74,17 @@ class ExtrasTest extends TestCase
         DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $ana, 'tenant_id' => $this->b, 'role' => 'supervisor', 'created_at' => now()]);
         $outra = $this->tenant('Outra');
 
-        $list = $this->call(CompaniesFunction::class, ['action' => 'list'], new Viewer($ana));
+        $list = $this->fn(CompaniesFunction::class, ['action' => 'list'], new Viewer($ana));
         $this->assertCount(2, $list['companies']);
         $this->assertSame($this->a, $list['current']);
 
-        $r = $this->call(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $this->b], new Viewer($ana));
+        $r = $this->fn(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $this->b], new Viewer($ana));
         $this->assertSame($this->b, $r['current']);
         $this->assertSame($this->b, DB::table('profiles')->where('id', $ana)->value('tenant_id'));
         $this->assertSame('supervisor', collect($r['companies'])->firstWhere('current', true)['role']);
         $this->assertTrue(DB::table('audit_logs')->where('action', 'auth.company_switched')->exists());
 
-        $this->assertStringContainsString('não faz parte', $this->fails(fn () => $this->call(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $outra], new Viewer($ana))));
+        $this->assertStringContainsString('não faz parte', $this->fails(fn () => $this->fn(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $outra], new Viewer($ana))));
     }
 
     public function test_administrador_adiciona_pessoa_que_ja_tem_conta(): void
@@ -93,7 +93,7 @@ class ExtrasTest extends TestCase
         $chefe = $this->user('chefe@filial.test', $this->b, 'tenant_admin');
         $input = ['email' => 'ANA@x.test', 'password' => 'qualquer123', 'full_name' => 'Ana', 'tenant_id' => $this->b, 'role' => 'agent'];
 
-        $r = $this->call(CreateUser::class, $input, new Viewer($chefe));
+        $r = $this->fn(CreateUser::class, $input, new Viewer($chefe));
         $this->assertTrue($r['linked']);
         $this->assertSame($ana, $r['user_id']);
         $this->assertTrue(DB::table('user_roles')->where('user_id', $ana)->where('tenant_id', $this->b)->where('role', 'agent')->exists());
@@ -104,24 +104,24 @@ class ExtrasTest extends TestCase
         $rows = $this->actingAs(\App\Models\User::find($chefe))->postJson('/api/rpc/get_users_with_emails', [])->json();
         $this->assertContains($ana, array_column($rows['data'] ?? $rows, 'id'));
 
-        $this->assertStringContainsString('já faz parte', $this->fails(fn () => $this->call(CreateUser::class, $input, new Viewer($chefe))));
+        $this->assertStringContainsString('já faz parte', $this->fails(fn () => $this->fn(CreateUser::class, $input, new Viewer($chefe))));
     }
 
     public function test_sugestoes_de_melhoria(): void
     {
         $ana = $this->user('ana@x.test', $this->a);
-        $this->call(SuggestionsFunction::class, ['action' => 'create', 'category' => 'melhoria', 'message' => 'Filtro por etiqueta no relatório', 'page' => '/advanced-analytics'], new Viewer($ana));
-        $this->assertStringContainsString('Escreva', $this->fails(fn () => $this->call(SuggestionsFunction::class, ['action' => 'create', 'message' => 'oi'], new Viewer($ana))));
-        $this->assertStringContainsString('administrador', $this->fails(fn () => $this->call(SuggestionsFunction::class, ['action' => 'list'], new Viewer($ana))));
+        $this->fn(SuggestionsFunction::class, ['action' => 'create', 'category' => 'melhoria', 'message' => 'Filtro por etiqueta no relatório', 'page' => '/advanced-analytics'], new Viewer($ana));
+        $this->assertStringContainsString('Escreva', $this->fails(fn () => $this->fn(SuggestionsFunction::class, ['action' => 'create', 'message' => 'oi'], new Viewer($ana))));
+        $this->assertStringContainsString('administrador', $this->fails(fn () => $this->fn(SuggestionsFunction::class, ['action' => 'list'], new Viewer($ana))));
 
         $root = Viewer::service();
-        $list = $this->call(SuggestionsFunction::class, ['action' => 'list'], $root);
+        $list = $this->fn(SuggestionsFunction::class, ['action' => 'list'], $root);
         $s = $list['suggestions'][0];
         $this->assertSame('Matriz', $s->tenant_name);
         $this->assertSame('/advanced-analytics', $s->page);
-        $this->call(SuggestionsFunction::class, ['action' => 'update', 'id' => $s->id, 'status' => 'planejada', 'reply' => 'Entra no próximo mês'], $root);
+        $this->fn(SuggestionsFunction::class, ['action' => 'update', 'id' => $s->id, 'status' => 'planejada', 'reply' => 'Entra no próximo mês'], $root);
 
-        $mine = $this->call(SuggestionsFunction::class, ['action' => 'mine'], new Viewer($ana));
+        $mine = $this->fn(SuggestionsFunction::class, ['action' => 'mine'], new Viewer($ana));
         $this->assertSame('planejada', $mine['suggestions'][0]->status);
         $this->assertSame('Entra no próximo mês', $mine['suggestions'][0]->reply);
     }
@@ -133,7 +133,7 @@ class ExtrasTest extends TestCase
         $this->assertCount(6, $page['modules']);
 
         $root = Viewer::service();
-        $r = $this->call(StatusIncidents::class, ['action' => 'save', 'module' => 'whatsapp', 'severity' => 'major', 'title' => 'Conexões caindo'], $root);
+        $r = $this->fn(StatusIncidents::class, ['action' => 'save', 'module' => 'whatsapp', 'severity' => 'major', 'title' => 'Conexões caindo'], $root);
         $id = $r['incidents'][0]->id;
         $page = $this->getJson('/api/status')->json();
         $this->assertSame('major', $page['status']);
@@ -141,14 +141,14 @@ class ExtrasTest extends TestCase
         $this->assertSame('ok', collect($page['modules'])->firstWhere('key', 'painel')['status']);
         $this->assertSame('Conexões caindo', $page['incidents'][0]['title']);
 
-        $this->call(StatusIncidents::class, ['action' => 'resolve', 'id' => $id], $root);
+        $this->fn(StatusIncidents::class, ['action' => 'resolve', 'id' => $id], $root);
         $page = $this->getJson('/api/status')->json();
         $this->assertSame('ok', $page['status']);
         $this->assertSame([], $page['incidents']);
         $this->assertSame('Conexões caindo', $page['history'][0]['title']);
 
         $ana = $this->user('ana@x.test', $this->a, 'tenant_admin');
-        $this->fails(fn () => $this->call(StatusIncidents::class, ['action' => 'list'], new Viewer($ana)));
+        $this->fails(fn () => $this->fn(StatusIncidents::class, ['action' => 'list'], new Viewer($ana)));
     }
 
     public function test_gerador_de_link_e_status_entram_no_google(): void
