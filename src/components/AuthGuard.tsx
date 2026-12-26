@@ -50,7 +50,7 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
   // Check if user has required roles
   const hasRequiredRole = useMemo(() => {
     if (requiredRoles.length === 0) return true;
-    // Super admin abre tudo, como no menu (ex.: Minha empresa › Configurações da empresa)
+    // Super admin abre tudo, como no menu (ex.: Administração › Configurações da empresa)
     if (userIsSuperAdmin) return true;
     if (roles.length === 0) return false;
     return requiredRoles.some(role => roles.some(r => r.role === role));

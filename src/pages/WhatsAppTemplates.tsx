@@ -734,7 +734,7 @@ export default function WhatsAppTemplates() {
                                       {publishedFlows.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
                                     </SelectContent>
                                   </Select>
-                                  <p className="text-xs text-muted-foreground mt-1">Só Flows publicados. Crie e publique em Ferramentas › WhatsApp Flows.</p>
+                                  <p className="text-xs text-muted-foreground mt-1">Só Flows publicados. Crie e publique em Campanhas › WhatsApp Flows.</p>
                                 </div>
                               )}
 

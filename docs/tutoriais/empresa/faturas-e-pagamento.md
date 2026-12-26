@@ -33,7 +33,7 @@ Na página **Pagamento Manual**, confira a descrição e o valor, clique na áre
 
 ## Histórico de transações
 
-Em **Administração › Transações** ficam os pagamentos, as faturas e as sessões de pagamento, com busca. Use para conferir quando e como cada fatura foi paga.
+Em **Relatórios › Transações** ficam os pagamentos, as faturas e as sessões de pagamento, com busca. Use para conferir quando e como cada fatura foi paga.
 
 ![Transações](midia/empresa/faturas-e-pagamento-5.jpg)
 
