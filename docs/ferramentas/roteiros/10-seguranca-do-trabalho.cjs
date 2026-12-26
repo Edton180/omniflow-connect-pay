@@ -648,4 +648,22 @@ module.exports = [
                 acao: (h) => h.ir('/proposta-sst/PropostaDemo0000000000000000000000000001') },
         ],
     },
+    {
+        video: 'seguranca-do-trabalho/integracao',
+        login: 'admin',
+        inicio: '/sst/integracao',
+        passos: [
+            { legenda: 'Em Integração SST os funcionários das empresas atendidas chegam da folha de pagamento por arquivo ou pela API, sem digitar.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/integracao"]') },
+            { legenda: 'Escolha a empresa e solte a planilha ou o XML de admissão do eSocial na pasta. CPF já cadastrado é atualizado e o resto é criado.', foto: true,
+                acao: (h) => h.mostrar(h.page.getByRole('button', { name: 'Escolher arquivos para importar' }), 1500) },
+            { legenda: 'Cada arquivo fica no histórico, pela tela ou pela API. Clique para ver as linhas com erro, corrigir e mandar de novo.', foto: true,
+                acao: (h) => h.clicar(h.page.locator('main tr').filter({ hasText: 'admissoes-folha.csv' }).first(), 1800) },
+            { legenda: 'O ERP ou a folha usam a API com o token de Integrações › API: mandam funcionários e buscam ASO, exames e afastamentos.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.mostrar(h.page.getByText('API para ERP e folha', { exact: true }), 1500);
+                } },
+        ],
+    },
 ];

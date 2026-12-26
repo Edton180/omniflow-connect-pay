@@ -49,6 +49,7 @@ class FunctionsController extends Controller
         'sst-portal' => Functions\SstPortalFunction::class,
         'sst-ai' => Functions\SstAiFunction::class,
         'sst-billing' => Functions\SstBillingFunction::class,
+        'sst-integration' => Functions\SstIntegrationFunction::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,

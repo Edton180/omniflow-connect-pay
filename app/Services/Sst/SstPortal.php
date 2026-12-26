@@ -724,7 +724,9 @@ class SstPortal
     /** Grava no bucket privado da clínica e devolve a URL interna (/files/sst-docs/...). */
     private static function store(string $tenantId, string $folder, array $f): string
     {
+        SstPlan::assertRoom($tenantId, strlen($f['contents']));
         [$path] = MediaStorage::put('sst-docs', $tenantId.'/'.$folder, $f['contents'], $f['mime'], $f['name'] ?? null);
+        SstPlan::added($tenantId, strlen($f['contents']));
 
         return '/files/sst-docs/'.$path;
     }

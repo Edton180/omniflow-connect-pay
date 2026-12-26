@@ -253,6 +253,7 @@ export const ptPT = {
     sstPortals: 'Portais (SST)',
     sstIndicators: 'Indicadores e IA (SST)',
     sstBilling: 'Faturação SST',
+    sstIntegration: 'Integração SST',
     sstLinkedClinic: 'Clínica de SST',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',

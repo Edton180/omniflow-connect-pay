@@ -360,6 +360,7 @@ export const en = {
     sstPortals: 'Portals (OHS)',
     sstIndicators: 'Indicators and AI (OHS)',
     sstBilling: 'OHS billing',
+    sstIntegration: 'OHS integration',
     sstLinkedClinic: 'OHS clinic',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',

@@ -375,6 +375,7 @@ export const ptBR = {
     sstPortals: 'Portais (SST)',
     sstIndicators: 'Indicadores e IA (SST)',
     sstBilling: 'Faturamento SST',
+    sstIntegration: 'Integração SST',
     sstLinkedClinic: 'Clínica de SST',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',

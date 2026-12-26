@@ -96,6 +96,7 @@ const SstEsocial = lazy(() => import("./pages/sst/SstEsocial"));
 const SstPortals = lazy(() => import("./pages/sst/SstPortals"));
 const SstIndicators = lazy(() => import("./pages/sst/SstIndicators"));
 const SstBilling = lazy(() => import("./pages/sst/SstBilling"));
+const SstIntegration = lazy(() => import("./pages/sst/SstIntegration"));
 const PublicSstQuote = lazy(() => import("./pages/PublicSstQuote"));
 const SstLinkedClinic = lazy(() => import("./pages/SstLinkedClinic"));
 const PublicSstPortal = lazy(() => import("./pages/PublicSstPortal"));
@@ -293,6 +294,7 @@ const App = () => (
             <Route path="/sst/portais" element={<AuthGuard requireAuth><SstPortals /></AuthGuard>} />
             <Route path="/sst/indicadores" element={<AuthGuard requireAuth><SstIndicators /></AuthGuard>} />
             <Route path="/sst/faturamento" element={<AuthGuard requireAuth><SstBilling /></AuthGuard>} />
+            <Route path="/sst/integracao" element={<AuthGuard requireAuth><SstIntegration /></AuthGuard>} />
             <Route path="/clinica-sst" element={<AuthGuard requireAuth><SstLinkedClinic /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />

@@ -630,6 +630,24 @@ TXT]);
         $this->sstPortalDemo($tenant, $m);
         $this->sstAiDemo($tenant, $m);
         $this->sstBillingDemo($tenant, $m);
+        $this->sstIntegrationDemo($tenant, $m);
+    }
+
+    /** Fase 10c: token da folha de pagamento e a pasta de importação com um arquivo da tela e um da API. */
+    private function sstIntegrationDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $token = $this->row('api_tokens', ['tenant_id' => $tenant, 'name' => 'Folha de pagamento', 'token_hash' => hash('sha256', Str::random(48)), 'last_four' => 'f0lh', 'created_by' => $author,
+            'last_used_at' => $this->now->copy()->subHours(2)]);
+        $day = $this->now->copy()->subDays(4)->format('d/m/Y');
+        $csv = "Nome;CPF;Admissão;Setor;Cargo;CBO\nRenata Alves;{$this->cpf('284153970')};{$day};Usinagem;Torneiro mecânico;721410\n"
+            ."Sérgio Dias;{$this->cpf('617245830')};{$day};Solda;Soldador;724315\nTiago;123.456.789-00;01/02/2026;Solda;Soldador;\n";
+        [, $rows] = \App\Services\Sst\SstEmployeeImport::parse($csv, 'admissoes-folha.csv');
+        \App\Services\Sst\SstEmployeeImport::run($tenant, $company, $rows, ['source' => 'upload', 'file_name' => 'admissoes-folha.csv', 'format' => 'csv', 'contents' => $csv, 'user_id' => $author]);
+        $first = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->first(['name', 'cpf']);
+        \App\Services\Sst\SstEmployeeImport::run($tenant, $company, [['name' => $first->name, 'cpf' => $first->cpf, 'registration' => '1042']],
+            ['source' => 'api', 'file_name' => 'API (1 funcionário)', 'format' => 'json', 'token_id' => $token]);
+        DB::table('sst_imports')->where('tenant_id', $tenant)->where('source', 'upload')->update(['created_at' => $this->now->copy()->subDays(1)]);
     }
 
     /** Fase 10b: centro de custo, contrato da metalúrgica com tabela de preços, rascunho da fatura do mês e propostas. */

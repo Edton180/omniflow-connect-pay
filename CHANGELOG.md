@@ -27,6 +27,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   vencida.
 - **Centros de custo no Financeiro**: cadastro em Categorias, campo nas contas a pagar, contas a receber,
   lançamentos de caixa e contas fixas, e filtro por centro de custo no DRE.
+- **Segurança do Trabalho, fase 10c: integração** (nova tela **Integração SST**). **Pasta de importação** de
+  funcionários: planilha .xlsx ou .csv, XML de admissão do eSocial (S-2200 e S-2300) ou lista pela API; CPF já
+  cadastrado é atualizado, unidade, setor, cargo e GHE são criados pelo nome, desligamento informado desliga, e
+  cada arquivo fica no histórico com os erros por linha e a cópia do arquivo.
+- **API para ERP e folha** (`/api/v1/sst/...`, com o token de Integrações › API): empresas, funcionários (consulta
+  e envio), ASO emitidos, exames e afastamentos. Só responde quando o plano inclui o módulo.
+- **Espaço de documentos por plano**: novo campo no plano (MB) para os arquivos de Segurança do Trabalho; o envio
+  que passaria do limite é recusado com aviso e a tela de integração mostra o uso.
 
 ### Corrigido
 - Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.

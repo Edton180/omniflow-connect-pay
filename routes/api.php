@@ -169,6 +169,15 @@ Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\Authent
         Route::get('sequencias', 'sequences');
         Route::post('sequencias/{id}/inscrever', 'enrollSequence')->whereUuid('id');
     });
+Route::prefix('v1/sst')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
+    ->controller(\App\Http\Controllers\ApiV1\SstApiController::class)->group(function () {
+        Route::get('empresas', 'companies');
+        Route::get('funcionarios', 'employees');
+        Route::post('funcionarios', 'import');
+        Route::get('asos', 'asos');
+        Route::get('exames', 'exams');
+        Route::get('afastamentos', 'leaves');
+    });
 
 Route::middleware('web')->group(function () {
     Route::get('auth/session', [AuthController::class, 'session']);

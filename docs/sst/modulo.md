@@ -335,3 +335,19 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - `finance`: ações cost_centers, cost_center_save, cost_center_delete e receivable_cost_center; `dre` aceita
   `cost_center_id` (sem vendas do PDV nem custo dos produtos, que não têm centro de custo).
 - Telas `/sst/faturamento` e `/proposta-sst/:link`.
+
+## Fase 10c (12.137.0): integração com ERP e folha, pasta de importação e espaço por plano
+
+- Tabela `sst_imports` (empresa, origem upload ou api, arquivo, formato, situação, contagens, erros por linha,
+  cópia do arquivo em `sst-docs/{empresa}/importacao`, autor ou token).
+- `App\Services\Sst\SstEmployeeImport`: lê CSV (Windows-1252 ou UTF-8, `;` ou `,`), XLSX (primeira aba, sem
+  biblioteca externa), XML S-2200/S-2300 e JSON; até 10 MB e 5.000 linhas. Grava pelo `Store`, então valem as
+  regras do cadastro e o histórico de lotação.
+- `App\Services\Sst\SstPlan`: módulo ligado (plano ou liberação da empresa, a mesma regra da tela) e espaço de
+  documentos (`plans.features.sst_storage_mb`; vazio = sem limite). O uso é somado da pasta `sst-docs/{empresa}` e
+  guardado por 10 minutos; o envio pelo `StorageController` e os arquivos dos portais conferem o limite (413).
+- `App\Http\Controllers\ApiV1\SstApiController` em `/api/v1/sst`: `GET empresas`, `GET funcionarios`,
+  `POST funcionarios` (lista em `funcionarios` ou arquivo em `arquivo`), `GET asos`, `GET exames` e
+  `GET afastamentos` (`desde`, até 2 anos), paginados com `pagina` e `por_pagina` (até 500).
+- `POST /api/functions/sst-integration` (só administradores e gerentes): overview e import.
+- Tela `/sst/integracao`; campo do espaço em Planos.
