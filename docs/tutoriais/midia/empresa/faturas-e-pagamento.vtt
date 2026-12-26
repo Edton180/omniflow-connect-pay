@@ -1,49 +1,49 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.030
+00:00:00.000 --> 00:00:07.092
 As faturas da assinatura do sistema ficam em Administração › Faturas.
 
 2
-00:00:07.030 --> 00:00:15.999
+00:00:07.092 --> 00:00:16.104
 Cada cartão é uma fatura: descrição, valor, vencimento, data do pagamento e situação. Faltando 3 dias, aparece o aviso Vence em.
 
 3
-00:00:15.999 --> 00:00:21.318
+00:00:16.104 --> 00:00:21.459
 Para pagar, clique em Pagar na fatura em aberto.
 
 4
-00:00:21.318 --> 00:00:29.076
+00:00:21.459 --> 00:00:29.347
 Escolha a forma: Pix, boleto e cartão são confirmados sozinhos. O Pix com comprovante é aprovado pela equipe.
 
 5
-00:00:29.076 --> 00:00:36.677
+00:00:29.347 --> 00:00:37.025
 Neste exemplo, Pix com comprovante. Clique em Continuar.
 
 6
-00:00:36.677 --> 00:00:42.383
+00:00:37.025 --> 00:00:42.848
 Copie a chave Pix, pague pelo app do banco e clique em Enviar comprovante.
 
 7
-00:00:42.383 --> 00:00:47.686
+00:00:42.848 --> 00:00:48.221
 Clique em Enviar comprovante.
 
 8
-00:00:47.686 --> 00:00:54.881
+00:00:48.221 --> 00:00:55.534
 Confira a fatura e os dados do pagamento, escolha o arquivo do comprovante (imagem ou PDF) e envie.
 
 9
-00:00:54.881 --> 00:01:03.071
+00:00:55.534 --> 00:01:03.713
 Enquanto a equipe confere, a fatura mostra Comprovante enviado e em análise. Você recebe um aviso quando for aprovado.
 
 10
-00:01:03.071 --> 00:01:10.714
-O histórico de tudo o que foi cobrado e pago fica em Administração › Transações.
+00:01:03.713 --> 00:01:10.726
+O histórico de tudo o que foi cobrado e pago fica em Relatórios › Transações.
 
 11
-00:01:10.714 --> 00:01:18.921
+00:01:10.726 --> 00:01:19.011
 Abas Pagamentos, Faturas e sessões de pagamento, com busca. Cada linha mostra valor, forma de pagamento e situação.
 
 12
-00:01:18.921 --> 00:01:23.592
+00:01:19.011 --> 00:01:23.711
 Veja as faturas.
