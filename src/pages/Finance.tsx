@@ -25,14 +25,14 @@ import { BusinessPanelTab } from "@/components/finance/BusinessPanelTab";
 
 type Category = { id: string; name: string; kind: "income" | "expense"; color?: string | null; is_active: boolean };
 type Payable = {
-  id: string; description: string; supplier_name?: string | null; category_id?: string | null; category_name?: string | null;
+  id: string; description: string; supplier_name?: string | null; category_id?: string | null; category_name?: string | null; cost_center_id?: string | null; cost_center_name?: string | null;
   amount: number; due_date: string; status: "pending" | "paid" | "cancelled"; paid_at?: string | null; paid_amount?: number | null;
   payment_method?: string | null; document?: string | null; notes?: string | null; installment_number: number; total_installments: number;
   recurring_id?: string | null; late: boolean;
 };
 type Account = { id: string; name: string; kind: "cash" | "bank" | "other"; opening_balance: number; balance: number; is_default: boolean; is_active: boolean };
 type Txn = { id: string; date: string; direction: "in" | "out"; amount: number; description: string; category_name?: string | null; source: string; balance: number };
-type Recurring = { id: string; description: string; supplier_name?: string | null; category_id?: string | null; category_name?: string | null; amount: number; day_of_month: number; is_active: boolean; notes?: string | null };
+type Recurring = { id: string; description: string; supplier_name?: string | null; category_id?: string | null; category_name?: string | null; cost_center_id?: string | null; cost_center_name?: string | null; amount: number; day_of_month: number; is_active: boolean; notes?: string | null };
 
 const METHODS: Record<string, string> = { pix: "Pix", cash: "Dinheiro", boleto: "Boleto", transfer: "Transferência", debit: "Cartão de débito", credit: "Cartão de crédito", other: "Outro" };
 const brl = (v: number) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -64,6 +64,36 @@ function useCategories() {
     },
     enabled: !!tenantId,
   });
+}
+
+type CostCenter = { id: string; name: string; code: string | null; is_active: boolean };
+function useCostCenters() {
+  const { tenantId } = useTenantAccess();
+  return useQuery({
+    queryKey: ["finance-cost-centers", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "cost_centers" } });
+      if (error) throw error;
+      return (data?.cost_centers || []) as CostCenter[];
+    },
+    enabled: !!tenantId,
+  });
+}
+
+/** Centro de custo do lançamento; some quando a empresa não usa centros de custo. */
+function CostCenterSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { data: list = [] } = useCostCenters();
+  if (!list.length) return null;
+  return (
+    <div><Label>Centro de custo</Label>
+      <Select value={value || "none"} onValueChange={(v) => onChange(v === "none" ? "" : v)}>
+        <SelectTrigger aria-label="Centro de custo"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">Sem centro de custo</SelectItem>
+          {list.filter((c) => c.is_active || c.id === value).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+        </SelectContent>
+      </Select></div>
+  );
 }
 
 function useAccounts() {
@@ -261,6 +291,7 @@ function PayablesTab() {
                     {r.total_installments > 1 && <Badge variant="outline" className="text-xs">Parcela {r.installment_number}/{r.total_installments}</Badge>}
                     {r.recurring_id && <Badge variant="outline" className="text-xs gap-1"><Repeat className="h-3 w-3" /> Conta fixa</Badge>}
                     {r.category_name && <Badge variant="secondary" className="text-xs">{r.category_name}</Badge>}
+                    {r.cost_center_name && <Badge variant="outline" className="text-xs">{r.cost_center_name}</Badge>}
                     {r.document && <span className="text-xs">Doc. {r.document}</span>}
                     {r.status === "paid" && r.paid_at && <span className="text-xs">Paga em {dmy(r.paid_at)}{r.payment_method ? ` (${METHODS[r.payment_method] || r.payment_method})` : ""}</span>}
                   </div>
@@ -304,6 +335,7 @@ function PayablesTab() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Categoria</Label><CategorySelect kind="expense" value={edit.category_id || ""} onChange={(v) => setEdit({ ...edit, category_id: v })} /></div>
+                <CostCenterSelect value={edit.cost_center_id || ""} onChange={(v) => setEdit({ ...edit, cost_center_id: v })} />
                 {!edit.id && <div><Label htmlFor="fp-inst">Parcelas (uma por mês)</Label><Input id="fp-inst" type="number" min="1" max="60" value={edit.installments ?? 1} onChange={(e) => setEdit({ ...edit, installments: Number(e.target.value) })} /></div>}
               </div>
               <div><Label htmlFor="fp-doc">Documento (nº da nota, linha do boleto ou Pix)</Label><Input id="fp-doc" value={edit.document || ""} onChange={(e) => setEdit({ ...edit, document: e.target.value })} /></div>
@@ -370,7 +402,7 @@ function BanksTab() {
   const [from, setFrom] = useState(() => format(new Date(), "yyyy-MM-01"));
   const [to, setTo] = useState(today());
   const [editAcc, setEditAcc] = useState<Partial<Account> | null>(null);
-  const [txn, setTxn] = useState<{ direction: "in" | "out"; account_id: string; amount: string; description: string; date: string; category_id: string } | null>(null);
+  const [txn, setTxn] = useState<{ direction: "in" | "out"; account_id: string; amount: string; description: string; date: string; category_id: string; cost_center_id?: string } | null>(null);
   const [move, setMove] = useState<{ from_account_id: string; to_account_id: string; amount: string; date: string; description: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const active = accounts.filter((a) => a.is_active);
@@ -570,6 +602,7 @@ function BanksTab() {
                 <div><Label htmlFor="ft-date">Data</Label><Input id="ft-date" type="date" value={txn.date} onChange={(e) => setTxn({ ...txn, date: e.target.value })} /></div>
               </div>
               <div><Label>Categoria</Label><CategorySelect kind={txn.direction === "in" ? "income" : "expense"} value={txn.category_id} onChange={(v) => setTxn({ ...txn, category_id: v })} /></div>
+              <CostCenterSelect value={txn.cost_center_id || ""} onChange={(v) => setTxn({ ...txn, cost_center_id: v })} />
             </div>
           )}
           <DialogFooter><Button disabled={busy} onClick={() => run({ action: "transaction_save", ...txn }, "Lançamento feito", () => setTxn(null))}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Lançar</Button></DialogFooter>
@@ -734,6 +767,7 @@ function RecurringTab() {
                   <div className="text-sm text-muted-foreground flex gap-2 flex-wrap mt-1">
                     <span>Todo dia {r.day_of_month}</span>
                     {r.category_name && <Badge variant="secondary" className="text-xs">{r.category_name}</Badge>}
+                    {r.cost_center_name && <Badge variant="outline" className="text-xs">{r.cost_center_name}</Badge>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -762,6 +796,7 @@ function RecurringTab() {
                 <div><Label htmlFor="fr-day">Dia do vencimento</Label><Input id="fr-day" type="number" min="1" max="31" value={edit.day_of_month ?? ""} onChange={(e) => setEdit({ ...edit, day_of_month: Number(e.target.value) })} /></div>
               </div>
               <div><Label>Categoria</Label><CategorySelect kind="expense" value={edit.category_id || ""} onChange={(v) => setEdit({ ...edit, category_id: v })} /></div>
+              <CostCenterSelect value={edit.cost_center_id || ""} onChange={(v) => setEdit({ ...edit, cost_center_id: v })} />
             </div>
           )}
           <DialogFooter><Button onClick={save} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar</Button></DialogFooter>
@@ -798,6 +833,7 @@ function CategoriesTab() {
   };
   if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   return (
+    <div className="space-y-4">
     <div className="grid md:grid-cols-2 gap-4">
       {(["income", "expense"] as const).map((kind) => (
         <Card key={kind}>
@@ -819,6 +855,47 @@ function CategoriesTab() {
         </Card>
       ))}
     </div>
+    <CostCentersCard />
+    </div>
+  );
+}
+
+function CostCentersCard() {
+  const call = useFinance();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const { data: list = [] } = useCostCenters();
+  const [name, setName] = useState("");
+  const reload = () => qc.invalidateQueries({ queryKey: ["finance-cost-centers"] });
+  const add = async () => {
+    if (name.trim() && await call({ action: "cost_center_save", name })) { setName(""); reload(); }
+  };
+  const remove = async (c: CostCenter) => {
+    const r = await call({ action: "cost_center_delete", id: c.id });
+    if (r) {
+      toast({ title: r.result === "disabled" ? "Centro de custo desativado" : "Centro de custo apagado", description: r.result === "disabled" ? "Ele já tem lançamentos, então só some das opções." : undefined });
+      reload();
+    }
+  };
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Tags className="h-4 w-4" /> Centros de custo</CardTitle>
+        <p className="text-sm text-muted-foreground">Separe as contas por área, unidade ou serviço (ex.: Segurança do Trabalho, Loja, Filial). A DRE pode ser vista por centro de custo.</p></CardHeader>
+      <CardContent className="space-y-2">
+        {list.map((c) => (
+          <div key={c.id} className={`flex items-center justify-between rounded border px-3 py-2 ${c.is_active ? "" : "opacity-60"}`}>
+            <span>{c.name}{!c.is_active && " (desativado)"}</span>
+            {c.is_active
+              ? <Button size="icon" variant="ghost" aria-label={`Apagar centro de custo ${c.name}`} onClick={() => remove(c)}><Trash2 className="h-4 w-4" /></Button>
+              : <Button size="sm" variant="outline" onClick={async () => { if (await call({ action: "cost_center_save", ...c, is_active: true })) reload(); }}>Reativar</Button>}
+          </div>
+        ))}
+        <div className="flex gap-2 pt-2">
+          <Input placeholder="Novo centro de custo" aria-label="Novo centro de custo" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <Button onClick={add} className="gap-1"><Plus className="h-4 w-4" /> Pôr</Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
