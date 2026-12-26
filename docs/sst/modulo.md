@@ -215,7 +215,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - Tela `/sst/treinamentos`: Painel (pendências por funcionário), Turmas e eventos, Cursos, Financeiro.
 
 
-## Fase 6b (12.123.0): CIPA, brigada e ordem de serviço
+## Fase 6b (12.124.0): CIPA, brigada e ordem de serviço
 
 - Tabelas `sst_cipa_terms` (mandato: `planning` → `election` → `active` → `closed`, titulares e suplentes),
   `sst_cipa_candidates` (número, votos e resultado na apuração), `sst_cipa_voters` (link pessoal de 40

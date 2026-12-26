@@ -11,6 +11,7 @@ use App\Data\Store;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
+use App\Services\Finance\OwnerAssistant;
 use App\Services\Flows\FlowRunner;
 use App\Services\Privacy\PrivacyService;
 use App\Services\Tickets\TicketDistributor;
@@ -54,6 +55,11 @@ class InboundMessageService
         // Mensagem que o próprio OmniFlow enviou (eco do envio pela API)
         if ($in->fromMe && $db->exists('messages', ['external_message_id' => $in->externalId])) {
             return ['ticket' => null, 'message' => null, 'duplicate' => true];
+        }
+
+        // Comando do dono (#resumo, #saldo…) vindo do telefone de um administrador: responde e não abre atendimento
+        if (! $in->fromMe && str_contains($in->text, '#') && app(OwnerAssistant::class)->handle($in)) {
+            return ['ticket' => null, 'message' => null, 'duplicate' => false];
         }
 
         // Resposta a uma pesquisa de satisfação: registra a nota sem reabrir o ticket

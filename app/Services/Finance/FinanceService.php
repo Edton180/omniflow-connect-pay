@@ -325,7 +325,9 @@ class FinanceService
 
         return ['alert_whatsapp' => $s ? (bool) $s->alert_whatsapp : true, 'alert_days' => $s ? (int) $s->alert_days : 1,
             'pdv_cash_account_id' => $s->pdv_cash_account_id ?? null, 'pdv_bank_account_id' => $s->pdv_bank_account_id ?? null,
-            'late_fee_percent' => (float) ($s->late_fee_percent ?? 0), 'late_interest_percent' => (float) ($s->late_interest_percent ?? 0)];
+            'late_fee_percent' => (float) ($s->late_fee_percent ?? 0), 'late_interest_percent' => (float) ($s->late_interest_percent ?? 0),
+            'assistant_whatsapp' => $s ? (bool) ($s->assistant_whatsapp ?? true) : true, 'daily_summary' => (bool) ($s->daily_summary ?? false),
+            'daily_summary_hour' => (int) ($s->daily_summary_hour ?? 19)];
     }
 
     /** Grava só as chaves enviadas (o aviso e as contas do fechamento do PDV ficam em abas diferentes). */
@@ -335,6 +337,14 @@ class FinanceService
         $row = ['updated_at' => $now];
         if (array_key_exists('alert_whatsapp', $in)) {
             $row['alert_whatsapp'] = (bool) $in['alert_whatsapp'];
+        }
+        foreach (['assistant_whatsapp', 'daily_summary'] as $k) {
+            if (array_key_exists($k, $in)) {
+                $row[$k] = (bool) $in[$k];
+            }
+        }
+        if (array_key_exists('daily_summary_hour', $in)) {
+            $row['daily_summary_hour'] = max(8, min(20, (int) $in['daily_summary_hour']));
         }
         if (array_key_exists('alert_days', $in)) {
             $row['alert_days'] = max(0, min(15, (int) $in['alert_days']));
