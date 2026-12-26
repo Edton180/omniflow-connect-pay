@@ -34,8 +34,10 @@ Em canais oficiais da Meta, fora da janela de 24 horas, use um **Modelo aprovado
 
 ## Acompanhar no histórico
 
-A aba **Histórico** lista as campanhas com a situação (agendada, enviando, pausada, concluída ou cancelada), quantos receberam e quantos falharam. Uma campanha em andamento pode ser **pausada** e retomada. **Cancelar** para os envios que ainda não saíram.
+A aba **Histórico** lista as campanhas com a situação (rascunho, aguardando aprovação, agendada, enviando, pausada, concluída ou cancelada), quantos receberam e quantos falharam. Uma campanha em andamento pode ser **pausada** e retomada. **Cancelar** para os envios que ainda não saíram.
 
 ![Histórico de campanhas](midia/ferramentas/disparo-em-massa-3.jpg)
+
+Para usar uma planilha como público, limitar dias e horários ou guardar rascunho, veja [Disparo por planilha, horários e rascunho](#ferramentas/disparo-planilha-e-horarios). Para aprovação e funil, veja [Permissões, aprovação e funil das campanhas](#ferramentas/disparo-aprovacao-e-funil). Para textos prontos, veja [Modelos de mensagem](#ferramentas/modelos-de-mensagem).
 
 Para mandar várias mensagens espaçadas para o mesmo cliente, use as [Sequências](#ferramentas/sequencias).

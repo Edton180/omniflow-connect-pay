@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.647
+Modelos são textos prontos com variáveis e mídia, para usar no atendimento, nas campanhas, nas sequências e nas agendadas.
+
+2
+00:00:09.647 --> 00:00:28.188
+Clique em Novo modelo. Dê o título, o atalho e o texto. {{nome}} e {{primeiro_nome}} viram os dados do cliente.
+
+3
+00:00:28.188 --> 00:00:39.415
+Marque onde pode ser usado. Para o atendimento, escolha as filas em que ele aparece. Nada marcado vale em todo lugar.
+
+4
+00:00:39.415 --> 00:00:47.852
+Salve. A busca acha pelo título, pelo atalho ou pelo texto, e o filtro mostra os modelos de cada uso.
+
+5
+00:00:47.852 --> 00:00:58.865
+Ao compor a campanha, Usar modelo traz o texto (e a mídia) de um modelo marcado para campanhas.
+
+6
+00:00:58.865 --> 00:01:04.800
+Escolha o modelo e ajuste o texto se precisar.
+
+7
+00:01:04.800 --> 00:01:21.340
+No atendimento, o botão de modelos ao lado da mensagem mostra só os modelos da fila da conversa e já troca o nome do cliente.
+
+8
+00:01:21.340 --> 00:01:26.223
+Em Permissões, cada pessoa tem Modelos: todos, os seus ou só usar.

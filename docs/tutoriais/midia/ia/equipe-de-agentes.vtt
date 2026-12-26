@@ -1,0 +1,53 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.399
+Monte uma equipe: um supervisor lê a conversa e passa para o agente certo. Cada agente pode ganhar habilidades próprias.
+
+2
+00:00:09.399 --> 00:00:26.846
+Crie o supervisor: dê o nome e, em Papel, escolha Supervisor (escolhe o agente).
+
+3
+00:00:26.846 --> 00:00:37.690
+Em Equipe do supervisor, marque os agentes. Ele usa a descrição de cada um para escolher; se não der para saber, faz uma pergunta.
+
+4
+00:00:37.690 --> 00:00:46.708
+Salve o supervisor. Na conversa, ele responde primeiro e passa para o agente da equipe.
+
+5
+00:00:46.708 --> 00:00:54.642
+Agora os recursos de cada agente da equipe. Abra a Assistente de vendas em Editar e testar.
+
+6
+00:00:54.642 --> 00:01:12.679
+Follow-up quando o cliente some: a IA retoma a conversa depois do tempo escolhido, quantas vezes quiser, e pode concluir o atendimento com a mensagem final.
+
+7
+00:01:12.679 --> 00:01:31.923
+Chamar API consulta um sistema da empresa: dê o nome, o método, o endereço, a chave e diga o que ela faz e quais dados pede.
+
+8
+00:01:31.923 --> 00:01:39.640
+GET manda os dados no endereço; POST manda em JSON com a conversa e o contato. + API acrescenta outra (até 10).
+
+9
+00:01:39.640 --> 00:01:50.688
+Consultar servidor MCP usa as ferramentas de um servidor MCP da empresa, com endereço e token.
+
+10
+00:01:50.688 --> 00:01:58.183
+Salve o agente. O Histórico da IA mostra as habilidades usadas em cada conversa.
+
+11
+00:01:58.183 --> 00:02:12.155
+Base de conhecimento com arquivos: em Chatbot › Base de Conhecimento, Enviar arquivo aceita PDF, Word, Excel, CSV e TXT.
+
+12
+00:02:12.155 --> 00:02:22.365
+Excel e CSV viram tabelas: a primeira linha são os títulos e a IA consulta as linhas certas. A categoria separa o que cada agente usa.
+
+13
+00:02:22.365 --> 00:02:31.467
+Clique em Enviar. O arquivo aparece na lista e pode ser desligado ou apagado.
