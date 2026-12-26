@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.206
+Um agente de IA conversa com o cliente pelos canais, lê o histórico, usa a base de conhecimento e chama um atendente quando precisa.
+
+2
+00:00:09.206 --> 00:00:13.560
+Clique em Novo agente.
+
+3
+00:00:13.560 --> 00:00:32.069
+Dê um nome (é como o agente se apresenta) e escreva as instruções: o que a empresa faz, o que resolver e como falar.
+
+4
+00:00:32.069 --> 00:00:47.592
+Papel: Atendente responde; Supervisor lê a conversa e passa para o agente certo da equipe. Escolha também o tom e o tamanho da resposta.
+
+5
+00:00:47.592 --> 00:00:57.239
+A descrição diz o que este agente resolve. O supervisor usa esse texto para escolher quem atende.
+
+6
+00:00:57.239 --> 00:01:05.342
+Quebrar textos longos manda a resposta em partes, como uma pessoa. Modo silencioso só sugere a resposta ao atendente.
+
+7
+00:01:05.342 --> 00:01:19.045
+Habilidades: marque o que o agente pode fazer além de responder. Ex.: pôr etiquetas e criar o card no CRM, escolhendo as etapas liberadas.
+
+8
+00:01:19.045 --> 00:01:27.779
+Cada habilidade aceita um Quando usar. Chamar API e servidor MCP consultam sistemas da empresa, como a situação de um pedido.
+
+9
+00:01:27.779 --> 00:01:35.384
+Follow-up manda uma mensagem quando o cliente some no meio da conversa, e pode concluir o atendimento depois.
+
+10
+00:01:35.384 --> 00:01:49.497
+Escolha os canais onde ele responde (nenhum marcado = todos), a fila para onde a conversa vai ao passar para um atendente e o máximo de respostas.
+
+11
+00:01:49.497 --> 00:01:57.247
+O cliente que escrever uma das palavras de atendente vai direto para uma pessoa, com a mensagem de passagem.
+
+12
+00:01:57.247 --> 00:02:06.919
+Usar a base de conhecimento faz o agente responder com os textos e arquivos da empresa. Criatividade baixa deixa as respostas mais previsíveis.
+
+13
+00:02:06.919 --> 00:02:16.286
+Ao lado, Testar conversa: escreva como se fosse o cliente. Nada é enviado de verdade. O agente usa o provedor de IA cadastrado no Chatbot.
+
+14
+00:02:16.286 --> 00:02:23.947
+Clique em Salvar agente. A chave na lista liga e desliga o agente.
+
+15
+00:02:23.948 --> 00:02:34.603
+Histórico da IA mostra o que os agentes responderam, as habilidades usadas e as passagens para atendente.
