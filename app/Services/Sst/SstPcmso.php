@@ -54,7 +54,7 @@ class SstPcmso
             throw new DataException('Periodicidade entre 1 e 120 meses.', 422, 'invalid_value');
         }
         if ($table === 'sst_asos') {
-            unset($changes['snapshot'], $changes['issued_at']);
+            unset($changes['snapshot'], $changes['issued_at'], $changes['auth_code']);
             if ($old === null) {
                 $changes['status'] = 'draft';
             } elseif (($old['status'] ?? null) === 'issued') {
@@ -65,10 +65,22 @@ class SstPcmso
                 }
                 $changes['snapshot'] = json_encode(self::snapshot($merged), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $changes['issued_at'] = now()->toDateTimeString();
+                $changes['auth_code'] = self::authCode(); // conferência pública pelo QR Code do ASO
             }
         }
 
         return $changes;
+    }
+
+    /** Código de conferência único entre ASO, certificados e programas (/validar/{código}). */
+    public static function authCode(): string
+    {
+        do {
+            $code = substr(str_replace(['0', 'O', '1', 'I'], '', strtoupper(bin2hex(random_bytes(8)))), 0, 10);
+        } while (strlen($code) < 10 || DB::table('sst_asos')->where('auth_code', $code)->exists()
+            || DB::table('sst_programs')->where('auth_code', $code)->exists() || DB::table('sst_training_participants')->where('cert_code', $code)->exists());
+
+        return $code;
     }
 
     public static function checkDelete(string $table, array $old): void

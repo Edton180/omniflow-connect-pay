@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:10.880
+Vamos montar um fluxo curto para agendar visita e testar antes de ligar.
+
+2
+00:00:10.880 --> 00:00:22.467
+Uma Mensagem de boas-vindas ligada ao Início.
+
+3
+00:00:22.467 --> 00:00:36.843
+Um Menu de opções com os dias.
+
+4
+00:00:36.843 --> 00:00:50.905
+Testar abre uma conversa com o fluxo como se você fosse o cliente. Usa o desenho atual, mesmo sem salvar, e nada é enviado.
+
+5
+00:00:50.905 --> 00:01:02.812
+Responda como o cliente. Ações como transferir e etiquetar só aparecem descritas. Recomeçar volta ao início.
+
+6
+00:01:02.812 --> 00:01:07.517
+Feche o teste. Agora as opções do menu vindas de outro sistema.
+
+7
+00:01:07.517 --> 00:01:22.079
+No Menu, marque Opções de outro sistema e informe o endereço (GET). Variáveis como {cidade} entram no endereço.
+
+8
+00:01:22.079 --> 00:01:32.897
+Diga onde está a lista no JSON e quais campos são o texto e o valor de cada opção. A escolhida fica guardada na variável.
+
+9
+00:01:32.897 --> 00:01:38.600
+Se o outro sistema não responder, o fluxo segue pela saída Sem opções.
+
+10
+00:01:38.600 --> 00:01:50.045
+Modelo do WhatsApp manda um modelo aprovado pela Meta. Serve para falar com quem não escreveu nas últimas 24 horas.
+
+11
+00:01:50.045 --> 00:02:06.657
+Escolha a conexão oficial e o modelo aprovado (Novo modelo cria um ali mesmo) e preencha as variáveis. Nas outras conexões vai o texto alternativo.

@@ -548,4 +548,49 @@ module.exports = [
                 } },
         ],
     },
+    {
+        video: 'seguranca-do-trabalho/portais',
+        login: 'admin',
+        inicio: '/sst/portais',
+        passos: [
+            { legenda: 'Em Portais ficam os pedidos e as conversas do portal da empresa cliente e do portal do funcionário, os acessos sem senha, os documentos e as contas ligadas.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/portais"]') },
+            { legenda: 'Em Pedidos chegam os cadastros e os exames pedidos pela empresa e os atestados mandados pelo funcionário. Abra o arquivo, aprove ou recuse com o motivo.', foto: true,
+                acao: (h) => h.mostrar(h.page.locator('main table')) },
+            { legenda: 'Para aprovar um exame, escolha a data, a hora e o local. Quem ainda não estava cadastrado entra no cadastro junto com o agendamento.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.locator('main tr:has-text("Agendar exame")').locator('button:has-text("Aprovar")'), 1200);
+                    await h.mostrar(dialogo(h).locator('input[type=datetime-local]'));
+                } },
+            { legenda: 'Clique em Aprovar. A resposta aparece na conversa do portal da empresa.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Aprovar")'), 1500) },
+            { legenda: 'Em Conversas, responda a empresa ou o funcionário. Marque o aviso pelo WhatsApp para a pessoa saber que há mensagem nova.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: /Conversas/ }), 800);
+                    await h.clicar(h.page.locator('main button:has-text("Metalúrgica")').first(), 1200);
+                } },
+            { legenda: 'Em Acessos, escolha a empresa. Link da empresa cria o acesso do RH; Código do funcionário cria o código de 10 letras e números. Os dois vão pelo WhatsApp.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Acessos' }), 800);
+                    await opcao(h, h.page.getByRole('combobox', { name: 'Empresa' }), 'Metalúrgica Horizonte');
+                    await opcao(h, h.page.getByRole('combobox', { name: 'Funcionário' }), 'Adriano Costa');
+                    await h.clicar(h.page.getByRole('button', { name: 'Código do funcionário' }), 1500);
+                    h.codigo = (await h.page.locator('main b.font-mono').first().textContent()).trim();
+                } },
+            { legenda: 'Em Documentos, envie contratos, laudos externos e outros arquivos, com versões. Escolha se a empresa e o funcionário veem no portal.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Documentos' }), 1200) },
+            { legenda: 'Em Contas ligadas, gere o convite para a empresa cliente que também usa o sistema ver o portal dentro da conta dela.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Contas ligadas' }), 800);
+                    await h.clicar(h.page.getByRole('button', { name: 'Gerar convite' }), 1500);
+                } },
+            { legenda: 'O funcionário entra no portal pelo celular com o código, sem senha: ASO, certificados, laudos e ficha de EPI.', foto: true,
+                acao: (h) => h.ir('/portal?codigo=' + h.codigo) },
+            { legenda: 'Na aba EPI, ele assina a entrega na tela, com foto opcional. A data, a hora e o local ficam registrados.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'EPI' }), 800);
+                    await h.clicar(h.page.getByRole('button', { name: 'Assinar' }).first(), 1200);
+                } },
+        ],
+    },
 ];

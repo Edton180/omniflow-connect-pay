@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.137.0] - 2026-12-26
+## [12.139.0] - 2026-12-26
 
 ### Corrigido
 - **Botão "Atualizar agora" desligado (cinza) mesmo com atualizações novas**: um pedido antigo que o agente
@@ -15,6 +15,25 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   para o sistema) e encerra a etapa presa (rede, compilação, computador que dormiu). Rodar
   `sudo bash instalar.sh --atualizar` à mão também encerra um agente antigo preso, que segurava a trava e
   impedia qualquer pedido novo do painel.
+## [12.138.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 9: portais da empresa e do funcionário** (nova tela **Portais**). O funcionário
+  entra em `/portal` com um código de 10 letras, sem senha, mandado pelo WhatsApp, e vê ASO, certificados, fichas
+  de EPI, programas e laudos (inclusive os de insalubridade e periculosidade), assina a entrega de EPI no celular,
+  responde questionários, manda atestado com foto e conversa com a clínica. A empresa cliente recebe um link
+  próprio com resumo, documentos, exames vencendo, funcionários, eventos do eSocial, pedidos e conversa, e pede o
+  cadastro de setor, cargo e funcionário ou o agendamento de exame (até de quem não foi cadastrado), que a clínica
+  aprova ou recusa com motivo. Documentos da clínica (GED) com versões e escolha do que cada portal vê.
+- **Clínica de SST** (Integrações): a empresa cliente que também usa o sistema liga a própria conta à da clínica
+  com um código de convite e vê o mesmo portal sem outro login; qualquer lado pode desligar.
+- ASO emitido ganha código de autenticidade e QR code no PDF, conferido na página pública de validação.
+
+## [12.137.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais das telas novas de disparos, modelos, fluxos e agentes de IA (texto e vídeo) na Central de Suporte:** disparo por planilha com dias, horários, prazo final e rascunho; permissões, aprovação e funil das campanhas; modelos de mensagem (onde usar, filas, Usar modelo na campanha e no atendimento); testar o fluxo, opções do menu vindas de outro sistema e bloco Modelo do WhatsApp; equipe de agentes com supervisor, follow-up, Chamar API, servidor MCP e arquivos e tabelas na base de conhecimento.
+- Vídeo do Disparo em massa regravado com a tela nova (Contatos ou Planilha, Rascunho e Usar modelo).
 
 ## [12.136.0] - 2026-12-26
 

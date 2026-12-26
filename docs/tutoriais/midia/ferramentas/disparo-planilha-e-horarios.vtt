@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.561
+Em Disparo em massa, o público pode vir dos Contatos ou de uma Planilha (.xlsx ou .csv, até 50 mil linhas).
+
+2
+00:00:08.561 --> 00:00:16.567
+Baixar planilha modelo traz as colunas prontas. Escolha o arquivo da sua planilha.
+
+3
+00:00:16.567 --> 00:00:25.118
+Diga o que é cada coluna: Telefone e Nome. As outras viram variáveis da mensagem, como {{numero_do_pedido}} e {{valor}}.
+
+4
+00:00:25.118 --> 00:00:31.666
+Quem ainda não é contato é cadastrado. Quem pediu para não receber divulgação fica de fora.
+
+5
+00:00:31.666 --> 00:00:48.966
+Dê o nome, escolha o canal e escreva a mensagem com as variáveis da planilha.
+
+6
+00:00:48.966 --> 00:01:02.757
+Dias e horários de envio: marque os dias e a faixa de horário. Fora da faixa a campanha espera e continua sozinha.
+
+7
+00:01:02.757 --> 00:01:08.222
+Prazo final encerra a campanha: quem não recebeu até lá fica sem receber.
+
+8
+00:01:08.222 --> 00:01:16.066
+Rascunho guarda a campanha sem enviar. Ela fica no Histórico com o botão Disparar.
+
+9
+00:01:16.066 --> 00:01:25.622
+No Histórico, Disparar manda o rascunho quando você quiser. O envio continua mesmo com a página fechada.

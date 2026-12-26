@@ -4,6 +4,7 @@
  * Segurança do Trabalho: PCMSO, exames e ASO. Os códigos são os mesmos do servidor
  * (app/Services/Sst/SstRules.php e SstPcmso.php).
  */
+import QRCode from "qrcode";
 import { fmtDate, formatDoc, type DocType } from "@/lib/sst";
 import { HAZARD_TYPES } from "@/lib/sst-risk";
 
@@ -16,7 +17,7 @@ export interface SstEmployeeExam { id: string; employee_id: string; exam_id: str
 export type AsoKind = "admissional" | "periodico" | "retorno" | "mudanca" | "demissional" | "monitoracao";
 export interface SstAso {
   id: string; company_id: string; employee_id: string; kind: AsoKind; exam_date: string; doctor_id: string | null;
-  result: "apto" | "inapto" | "apto_restricao" | null; restrictions: string | null; status: "draft" | "issued"; issued_at: string | null;
+  result: "apto" | "inapto" | "apto_restricao" | null; restrictions: string | null; status: "draft" | "issued"; issued_at: string | null; auth_code?: string | null;
   snapshot: { company: { name: string; doc_type: string; document: string } | null; employee: Record<string, string | null> | null; risks: { hazard_type: string; hazard: string; esocial_code: string | null }[]; exams: { name: string; performed_at: string; result: string | null }[]; doctor: { name: string; council: string | null; council_number: string | null; council_state: string | null } | null } | null;
 }
 
@@ -60,8 +61,10 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "
 const fmtCpf = (v: string | null | undefined) => (v ?? "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
 
 /** ASO emitido em PDF (pela impressão do navegador), sempre a partir do retrato congelado na emissão. */
-export function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: string | null }) {
+export async function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: string | null }, origin = window.location.origin) {
   const s = a.snapshot!;
+  const check = a.auth_code ? `${origin}/validar/${a.auth_code}` : null;
+  const qr = check ? await QRCode.toDataURL(check, { margin: 1, width: 160 }) : null;
   const e = s.employee || {};
   const d = s.doctor;
   const box = (on: boolean, label: string) => `<span class="box">${on ? "X" : "&nbsp;"}</span> ${esc(label)}`;
@@ -73,6 +76,7 @@ export function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: 
     .box{display:inline-block;width:12px;height:12px;border:1px solid #111;text-align:center;line-height:12px;font-size:10px;font-weight:bold;margin:0 4px 0 10px}
     .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
     .sign{display:flex;gap:40px;margin-top:56px}.sign div{flex:1;border-top:1px solid #111;text-align:center;padding-top:4px}
+    .check{display:flex;align-items:center;gap:12px;margin-top:24px;font-size:11px}.check img{width:90px;height:90px}
   </style></head><body>
     <header>${brand.logo_url ? `<img src="${esc(brand.logo_url)}" alt="">` : ""}<div><h1>Atestado de Saúde Ocupacional (ASO)</h1><div>${esc(brand.name)}</div></div></header>
     <h3>Empresa</h3>
@@ -99,6 +103,7 @@ export function printAso(w: Window, a: SstAso, brand: { name: string; logo_url: 
       <div>${esc(d?.name)}<br><small>Médico examinador${d?.council_number ? ` · ${esc(d.council || "CRM")} ${esc(d.council_number)}${d.council_state ? "/" + esc(d.council_state) : ""}` : ""}</small></div>
       <div>${esc(e.name)}<br><small>Funcionário: recebi a 2ª via deste ASO</small></div>
     </div>
+    ${qr ? `<div class="check"><img src="${qr}" alt=""><div>Confira a autenticidade em<br><b>${esc(check)}</b><br>Código ${esc(a.auth_code)}</div></div>` : ""}
     <script>window.onload=()=>setTimeout(()=>window.print(),300)</script>
   </body></html>`);
   w.document.close();

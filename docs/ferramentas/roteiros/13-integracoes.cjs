@@ -232,4 +232,27 @@ module.exports = [
                 acao: (h) => aba(h, 'Carteira') },
         ],
     },
+    {
+        video: 'integracoes/clinica-sst',
+        login: 'parceiro',
+        inicio: '/clinica-sst?convite=CLIN-ICAD-EMO1',
+        passos: [
+            { legenda: 'Sua empresa é atendida por uma clínica de segurança do trabalho que usa o sistema? Em Clínica de SST você liga as duas contas.', foto: true,
+                acao: (h) => h.mostrar(h.page.locator('main input[aria-label="Código do convite"]')) },
+            { legenda: 'Cole o código do convite que a clínica mandou e clique em Ligar conta. Só administradores e gerentes ligam.',
+                acao: (h) => h.clicar(h.page.getByRole('button', { name: 'Ligar conta' }), 2500) },
+            { legenda: 'Pronto: exames vencidos, agenda, plano de ação e treinamentos aparecem aqui, sem outro login.', foto: true,
+                acao: (h) => h.mostrar(h.page.locator('main [role=tablist]')) },
+            { legenda: 'Em Documentos ficam os ASO, os programas e laudos emitidos e os arquivos que a clínica liberou.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Documentos' }), 1200) },
+            { legenda: 'Em Pedidos, peça o cadastro de setor, cargo ou funcionário e o agendamento de exame, até de quem ainda não foi cadastrado.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Pedidos' }), 800);
+                    await h.clicar(h.page.getByRole('combobox', { name: 'Tipo de pedido' }), 600);
+                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Agendar exame' }).first(), 800);
+                } },
+            { legenda: 'Em Conversa, fale com a clínica. Para desligar as contas, use Desligar no alto da tela.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Conversa' }), 1200) },
+        ],
+    },
 ];
