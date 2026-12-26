@@ -25,11 +25,12 @@ use App\Services\Sequences\SequenceService;
 use App\Services\Sst\SstCipa;
 use App\Services\Sst\SstInspections;
 use App\Services\Sst\SstLeaves;
-use App\Services\Sst\SstPpe;
 use App\Services\Sst\SstPcmso;
-use App\Services\Sst\SstSchedule;
+use App\Services\Sst\SstPpe;
 use App\Services\Sst\SstPrograms;
+use App\Services\Sst\SstPsychosocial;
 use App\Services\Sst\SstRules;
+use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstTrainings;
 use App\Services\Tickets\TicketDistributor;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +64,7 @@ class Hooks
         // privacidade
         'privacy_settings', 'privacy_requests',
         // segurança do trabalho
-        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs', 'sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants', 'sst_cipa_terms', 'sst_cipa_candidates', 'sst_cipa_members', 'sst_cipa_meetings', 'sst_brigade_members', 'sst_work_orders', 'sst_work_order_signs', 'sst_checklists', 'sst_inspections', 'sst_reports', 'sst_report_events',
+        'sst_companies', 'sst_employees', 'sst_professionals', 'sst_risk_matrices', 'sst_risks', 'sst_actions', 'sst_programs', 'sst_machines', 'sst_machine_findings', 'sst_exams', 'sst_exam_rules', 'sst_asos', 'sst_employee_exams', 'sst_exam_schedules', 'sst_accidents', 'sst_leaves', 'sst_ppe', 'sst_ppe_deliveries', 'sst_epcs', 'sst_courses', 'sst_course_requirements', 'sst_trainings', 'sst_training_participants', 'sst_cipa_terms', 'sst_cipa_candidates', 'sst_cipa_members', 'sst_cipa_meetings', 'sst_brigade_members', 'sst_work_orders', 'sst_work_order_signs', 'sst_checklists', 'sst_inspections', 'sst_reports', 'sst_report_events', 'sst_psy_surveys',
     ];
 
     /** Colunas que mudam sozinhas e não entram no histórico de alterações. */
@@ -121,6 +122,9 @@ class Hooks
             }
             if (in_array($table, SstInspections::TABLES, true)) {
                 $row = SstInspections::beforeSave($table, $row, null);
+            }
+            if ($table === 'sst_psy_surveys') {
+                $row = SstPsychosocial::beforeSave($table, $row, null);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -197,6 +201,9 @@ class Hooks
             }
             if (in_array($table, SstInspections::TABLES, true)) {
                 $changes = SstInspections::beforeSave($table, $changes, $old);
+            }
+            if ($table === 'sst_psy_surveys') {
+                $changes = SstPsychosocial::beforeSave($table, $changes, $old);
             }
         }
         if (in_array($table, ['crm_leads', 'crm_columns', 'crm_fields'], true)) {
@@ -284,6 +291,9 @@ class Hooks
             SstTrainings::checkDelete($table, $old);
             SstCipa::checkDelete($table, $old);
             SstInspections::checkDelete($table, $old);
+            if ($table === 'sst_psy_surveys') {
+                SstPsychosocial::checkDelete($old);
+            }
         }
     }
 
@@ -433,6 +443,15 @@ class Hooks
                     break;
                 case 'sst_reports':
                     SstInspections::afterReportUpdate($new, $old);
+                    break;
+                case 'sst_psy_surveys':
+                    // Mudou a situação, a anterior, o mínimo ou os setores: o resultado é refeito
+                    foreach (['status', 'previous_id', 'min_group', 'sector_ids'] as $col) {
+                        if (($new[$col] ?? null) !== ($old[$col] ?? null)) {
+                            SstPsychosocial::refresh($new['id']);
+                            break;
+                        }
+                    }
                     break;
                 case 'tickets':
                     $attendance = app(AttendanceMessages::class);
