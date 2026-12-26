@@ -9,6 +9,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import EvaluationDashboard from './EvaluationDashboard';
+import CsatReportPanel from '@/components/evaluations/CsatReportPanel';
+import { toFive } from '@/lib/csat';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 interface AgentStats {
@@ -26,12 +28,12 @@ interface AgentStats {
 
 /**
  * Avaliações: ranking dos atendentes e, na aba "Painel", o antigo Dashboard de Avaliações
- * (notas por dia e avaliações recentes). ?aba=painel abre direto o painel.
+ * (notas por dia e avaliações recentes). ?aba=painel abre direto o painel; ?aba=csat, o relatório de CSAT.
  */
 export default function EvaluationRanking() {
   const { roles } = useAuth();
   const [params, setParams] = useSearchParams();
-  const aba = params.get('aba') === 'painel' ? 'painel' : 'ranking';
+  const aba = params.get('aba') === 'painel' ? 'painel' : params.get('aba') === 'csat' ? 'csat' : 'ranking';
   const [loading, setLoading] = useState(true);
   const [rankings, setRankings] = useState<AgentStats[]>([]);
   const [unassignedCount, setUnassignedCount] = useState(0);
@@ -52,6 +54,7 @@ export default function EvaluationRanking() {
         .from('evaluations')
         .select(`
           score,
+          scale,
           agent_id,
           ticket_id,
           created_at
@@ -119,7 +122,7 @@ export default function EvaluationRanking() {
         const stats = statsMap.get(userId)!;
         stats.total_evaluations++;
         
-        const score = evaluation.score;
+        const score = toFive(evaluation.score, evaluation.scale);
         if (score === 1) stats.score_1++;
         else if (score === 2) stats.score_2++;
         else if (score === 3) stats.score_3++;
@@ -194,11 +197,16 @@ export default function EvaluationRanking() {
           <p className="text-muted-foreground">Desempenho dos atendentes baseado em avaliações dos clientes</p>
         </div>
 
-        <Tabs value={aba} onValueChange={(v) => setParams(v === 'painel' ? { aba: 'painel' } : {}, { replace: true })} className="space-y-6">
+        <Tabs value={aba} onValueChange={(v) => setParams(v === 'ranking' ? {} : { aba: v }, { replace: true })} className="space-y-6">
         <TabsList>
           <TabsTrigger value="ranking">Ranking de agentes</TabsTrigger>
+          <TabsTrigger value="csat">Relatório de CSAT</TabsTrigger>
           <TabsTrigger value="painel">Painel</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="csat">
+          <CsatReportPanel />
+        </TabsContent>
 
         <TabsContent value="painel">
           <EvaluationDashboard embedded />
