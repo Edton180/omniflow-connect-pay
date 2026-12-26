@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.130.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais dos fluxos do robô e da IA (texto e vídeo) na Central de Suporte:** montar um fluxo de boas-vindas com menu e transferência; blocos e ações do editor (variações, pergunta com validação, condição, copiar e colar, organizar, número de teste, gatilho por palavra, exportar e importar); agentes de IA com habilidades; assistente de configuração; chatbot com provedores de IA, intenções e base de conhecimento. Com isso, todas as telas do menu têm tutorial.
+
+### Corrigido
+- **Fluxos do robô:** o quadro de um fluxo com poucos blocos abria ampliado demais. Agora abre no tamanho normal.
+
 ## [12.129.0] - 2026-12-26
 
 ### Adicionado
