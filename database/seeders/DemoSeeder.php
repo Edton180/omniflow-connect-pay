@@ -66,6 +66,11 @@ class DemoSeeder extends Seeder
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
+        // Comprovante de Pix aguardando conferência (Super admin › Comprovantes) e uma fatura vencida
+        $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Essencial - dezembro',
+            'due_date' => $this->now->copy()->subDay(), 'proof_file_url' => '/images/demo-comprovante-pix.png', 'proof_submitted_at' => $this->now->copy()->subHours(5)]);
+        $this->row('invoices', ['tenant_id' => $demoTenants[2], 'amount' => 99, 'currency' => 'BRL', 'status' => 'overdue', 'description' => 'Plano Básico - dezembro',
+            'due_date' => $this->now->copy()->subDays(3)]);
 
         $queues = [];
         foreach ([['Vendas', '#22c55e'], ['Suporte', '#3b82f6'], ['Financeiro', '#f59e0b']] as [$name, $color]) {
@@ -138,7 +143,20 @@ class DemoSeeder extends Seeder
             if ($i > 7) {
                 break;
             }
-            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão']);
+            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 4], 'contact_id' => $c, 'name' => $people[$i], 'phone' => null, 'email' => $this->slug($people[$i]).'@exemplo.com.br', 'position' => $i, 'value' => 450 + $i * 210, 'notes' => 'Interesse na coleção de verão',
+                // dois com prazo (um atrasado) para o quadro mostrar "N atrasados"
+                'due_date' => [4 => $this->now->copy()->subDays(2)->toDateString(), 2 => $this->now->copy()->addDays(4)->toDateString()][$i] ?? null]);
+        }
+        // Negócios fechados no mês: ganhos e perdidos com motivo, para o relatório de vendas
+        $reasons = [];
+        foreach (['Preço', 'Sem resposta', 'Comprou em outro lugar'] as $p => $name) {
+            $reasons[] = $this->row('crm_loss_reasons', ['tenant_id' => $tenant, 'name' => $name, 'position' => $p]);
+        }
+        foreach ([[8, 'won', null, 2380, 6], [9, 'won', null, 1640, 3], [10, 'lost', 0, 990, 4], [11, 'lost', 1, 720, 1]] as $k => [$who, $status, $reason, $value, $daysAgo]) {
+            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$status === 'won' ? 3 : 2], 'contact_id' => $contacts[$who] ?? null, 'name' => $people[$who], 'phone' => null,
+                'email' => $this->slug($people[$who]).'@exemplo.com.br', 'position' => 8 + $k, 'value' => $value, 'notes' => 'Pedido de atacado',
+                'status' => $status, 'closed_at' => $this->now->copy()->subDays($daysAgo), 'lost_reason_id' => $reason === null ? null : $reasons[$reason],
+                'created_at' => $this->now->copy()->subDays($daysAgo + 9)]);
         }
 
         // Crediário (Contas a Receber): parcelas paga, vencida e a vencer
@@ -147,6 +165,20 @@ class DemoSeeder extends Seeder
                 'amount' => $who === 1 ? 186.30 : 124.95, 'due_date' => now()->addDays($days)->toDateString(), 'status' => $status,
                 'paid_at' => $status === 'paid' ? now()->addDays($days) : null, 'payment_method' => $status === 'paid' ? 'pix' : null, 'notes' => 'Crediário da loja']);
         }
+
+        // Financeiro: gaveta e banco com movimento, contas a pagar (vencida, a vencer, paga) e uma conta fixa
+        $gaveta = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Gaveta do caixa', 'kind' => 'cash', 'opening_balance' => 300, 'is_default' => false]);
+        $banco = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Banco do Brasil', 'kind' => 'bank', 'opening_balance' => 8500, 'is_default' => true]);
+        foreach ([[$gaveta, -6, 'in', 1240.50, 'Vendas em dinheiro', 'manual'], [$banco, -6, 'in', 3870.20, 'Vendas no Pix e cartão', 'manual'], [$banco, -4, 'out', 189.90, 'Tarifa do pacote de serviços', 'manual']] as [$acc, $d, $dir, $val, $desc, $src]) {
+            $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $acc, 'date' => now()->addDays($d)->toDateString(), 'direction' => $dir, 'amount' => $val, 'description' => $desc, 'source' => $src]);
+        }
+        $internet = $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Internet da loja', 'supplier_name' => 'Fibra Net', 'amount' => 149.90, 'due_date' => now()->subDays(8)->toDateString(),
+            'status' => 'paid', 'paid_at' => now()->subDays(8), 'paid_amount' => 149.90, 'payment_method' => 'pix', 'account_id' => $banco]);
+        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $banco, 'date' => now()->subDays(8)->toDateString(), 'direction' => 'out', 'amount' => 149.90, 'description' => 'Internet da loja', 'source' => 'payable', 'source_id' => $internet]);
+        foreach ([['Energia elétrica', 'Companhia de Energia', 412.37, -3, '83620000004 12370048 00000000 00000000'], ['Tecidos da coleção de verão', 'Tecelagem Silva', 1850.00, 0, 'NF 4521'], ['Embalagens e etiquetas', 'Gráfica Rápida', 368.00, 5, null]] as [$desc, $sup, $val, $d, $doc]) {
+            $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => $desc, 'supplier_name' => $sup, 'amount' => $val, 'due_date' => now()->addDays($d)->toDateString(), 'status' => 'pending', 'document' => $doc]);
+        }
+        $this->row('finance_recurring', ['tenant_id' => $tenant, 'description' => 'Aluguel da loja', 'supplier_name' => 'Imobiliária Centro', 'amount' => 3200, 'day_of_month' => 10, 'is_active' => true]);
 
         $products = [];
         foreach ([['Vestido midi azul', 'Vestidos', 189.9, 34], ['Conjunto de linho', 'Conjuntos', 249.9, 12], ['Camisa social slim', 'Camisas', 129.9, 58], ['Calça pantalona', 'Calças', 159.9, 4], ['Blusa de tricô', 'Blusas', 99.9, 21], ['Saia plissada', 'Saias', 119.9, 17]] as $i => [$name, $cat, $price, $stock]) {

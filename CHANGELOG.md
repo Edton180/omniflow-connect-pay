@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.122.0] - 2026-12-23
+## [12.123.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6b: CIPA, brigada e ordem de serviço** (nova tela **CIPA e brigada**). Mandatos da CIPA por empresa com titulares e suplentes, inscrição de candidatos com número na cédula.
@@ -12,6 +12,27 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Brigada de incêndio** por empresa, com função, turno e a validade do curso NR-23.
 - **Ordem de serviço da NR-1** gerada com os riscos do cargo e os EPIs entregues, emitida e travada, com **ciência assinada na tela** e PDF com as assinaturas.
 - Tutorial "CIPA, brigada e ordem de serviço" com vídeo.
+
+## [12.122.0] - 2026-12-23
+
+### Adicionado
+- **Tutoriais do super admin** na Central de Suporte, com texto, imagens reais e vídeo legendado: empresas,
+  usuários, revenda, configurações do sistema, cobrança da plataforma, visão de todas as empresas, servidor
+  (saúde, backup, atualização e domínios), servidores de WhatsApp, site e temas, webhooks e auditoria.
+- **Tutoriais do CRM refeitos**: painéis, ganhar e perder com motivo, atrasados, lista, calendário e lixeira;
+  tutorial novo de automações das etapas, follow-up automático, campos personalizados e relatório de vendas.
+- **Tutoriais do Financeiro**: contas a pagar, contas fixas e categorias; caixa e bancos com transferências,
+  fechamento do caixa do PDV e taxas da maquininha; aviso de vencimento, multa e juros e ficha do cliente.
+  O vídeo de contas a receber foi regravado na tela nova.
+- Banco de demonstração com negócios ganhos e perdidos, contas e despesas do Financeiro, usuários de revenda
+  e faturas com comprovante e vencida.
+
+### Corrigido
+- Faturas e pagamentos do super admin mostravam "Empresa não encontrada": a relação com a empresa pegava a
+  coluna de quem cobra em vez da empresa cobrada.
+- A busca do CRM sumia ao filtrar quando apareciam o total de resultados e os atrasados.
+- As taxas da maquininha sumiam da tela depois de salvar, até recarregar a página.
+- As janelas de novo usuário e de comprovante de pagamento passavam da altura da tela.
 
 ## [12.121.0] - 2026-12-23
 
