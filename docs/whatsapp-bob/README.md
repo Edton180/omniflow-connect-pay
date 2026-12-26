@@ -111,8 +111,11 @@ Nos prints, os eventos de chamada entraram pelo webhook real do canal e a BOB 2.
 ambiente não alcança o WhatsApp, o vídeo é a câmera de teste do navegador e o lado do contato foi um segundo
 navegador local.
 
-O áudio e o vídeo passam pela BOB em tempo real e **não são gravados**. O OmniFlow guarda só o registro (número,
-voz ou vídeo, quem atendeu, horários e duração) na tabela `calls`, separado por empresa.
+O áudio e o vídeo passam pela BOB em tempo real. O OmniFlow guarda o registro (número, voz ou vídeo, quem atendeu,
+horários e duração) na tabela `calls`, separado por empresa. O áudio só é gravado com **Gravar as ligações** ligado
+no canal (BOB 2.11.0 ou mais nova): a BOB grava um WAV estéreo (cliente à esquerda, atendente à direita), o OmniFlow
+copia para o armazenamento de mídia, apaga a cópia da BOB e, com **Transcrever as ligações gravadas**, transcreve cada
+lado com a chave de IA da empresa. O vídeo nunca é gravado.
 
 ### Rede
 

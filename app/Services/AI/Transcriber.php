@@ -62,11 +62,76 @@ class Transcriber
         if ($disk->size($path) > self::MAX_BYTES) {
             throw new RuntimeException('Áudio grande demais para transcrever (limite de 25 MB).');
         }
+        $text = trim((string) ($this->send($provider, $key, $disk->get($path), basename($path))['text'] ?? ''));
+        $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);
+        Store::system()->update('messages', $message['id'], ['payload' => $payload + ['transcription' => [
+            'text' => $text, 'provider' => $provider, 'at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
+        ]]]);
+
+        return $text;
+    }
+
+    /**
+     * Transcreve a gravação de uma ligação. WAV estéreo de 16 bits (contato à esquerda, atendente à
+     * direita): cada lado é transcrito à parte e os trechos voltam em ordem, com quem falou.
+     * Áudio mono ou em outro formato vira um trecho só, sem separar quem falou.
+     *
+     * @return list<array{speaker: string|null, text: string, start: float}>
+     */
+    public function transcribeCall(string $tenantId, string $audio, string $filename = 'ligacao.wav'): array
+    {
+        [$provider, $key] = self::key($tenantId) ?? throw new RuntimeException('Cadastre uma chave da OpenAI ou da Groq em Configurações › IA para transcrever.');
+        $wav = self::parseWav($audio);
+        if (! $wav || $wav['channels'] !== 2 || $wav['bits'] !== 16) {
+            if (strlen($audio) > self::MAX_BYTES) {
+                throw new RuntimeException('Áudio grande demais para transcrever (limite de 25 MB).');
+            }
+            $text = trim((string) ($this->send($provider, $key, $audio, $filename)['text'] ?? ''));
+
+            return $text === '' ? [] : [['speaker' => null, 'text' => $text, 'start' => 0.0]];
+        }
+        $lines = [];
+        foreach (['contact' => 0, 'agent' => 1] as $speaker => $channel) {
+            $pcm = self::channel($wav['data'], $channel);
+            // Pedaços de até 10 min (mono 16 kHz ≈ 19 MB), abaixo do limite das APIs
+            $chunk = $wav['rate'] * 2 * 600;
+            for ($offset = 0; $offset < strlen($pcm); $offset += $chunk) {
+                $part = substr($pcm, $offset, $chunk);
+                if (self::silent($part)) {
+                    continue;
+                }
+                $base = $offset / ($wav['rate'] * 2);
+                $res = $this->send($provider, $key, self::wavMono($part, $wav['rate']), $speaker.'.wav', true);
+                $segments = (array) ($res['segments'] ?? []);
+                if (! $segments) {
+                    $segments = [['start' => 0, 'text' => (string) ($res['text'] ?? '')]];
+                }
+                foreach ($segments as $seg) {
+                    $text = trim((string) ($seg['text'] ?? ''));
+                    if ($text !== '') {
+                        $lines[] = ['speaker' => $speaker, 'text' => $text, 'start' => round($base + (float) ($seg['start'] ?? 0), 2)];
+                    }
+                }
+            }
+        }
+        usort($lines, fn ($a, $b) => $a['start'] <=> $b['start']);
+
+        return $lines;
+    }
+
+    /** Envia o áudio ao provedor; com $segments pede os trechos com o tempo de cada um. */
+    private function send(string $provider, string $key, string $contents, string $filename, bool $segments = false): array
+    {
         [$url, $model] = self::PROVIDERS[$provider];
+        $form = ['model' => $model];
+        if ($segments && $provider === 'groq') {
+            // Whisper devolve os trechos com o tempo; o modelo da OpenAI só devolve o texto
+            $form += ['response_format' => 'verbose_json', 'timestamp_granularities[]' => 'segment'];
+        }
         try {
             $res = Http::timeout(self::TIMEOUT)->withToken($key)
-                ->attach('file', $disk->get($path), basename($path))
-                ->post($url, ['model' => $model]);
+                ->attach('file', $contents, $filename)
+                ->post($url, $form);
         } catch (ConnectionException) {
             throw new RuntimeException('A IA demorou para responder. Tente de novo.', self::TEMPORARY);
         }
@@ -75,13 +140,62 @@ class Transcriber
             $code = ($res->status() === 429 || $res->serverError()) ? self::TEMPORARY : 0;
             throw new RuntimeException('A IA não conseguiu transcrever: '.mb_substr((string) ($res->json('error.message') ?? $res->status()), 0, 200), $code);
         }
-        $text = trim((string) $res->json('text'));
-        $payload = is_array($message['payload'] ?? null) ? $message['payload'] : (json_decode((string) ($message['payload'] ?? ''), true) ?: []);
-        Store::system()->update('messages', $message['id'], ['payload' => $payload + ['transcription' => [
-            'text' => $text, 'provider' => $provider, 'at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
-        ]]]);
 
-        return $text;
+        return (array) $res->json();
+    }
+
+    /** Lê o cabeçalho de um WAV PCM: canais, taxa, bits e os dados. */
+    public static function parseWav(string $bin): ?array
+    {
+        if (strlen($bin) < 44 || substr($bin, 0, 4) !== 'RIFF' || substr($bin, 8, 4) !== 'WAVE') {
+            return null;
+        }
+        $fmt = null;
+        for ($pos = 12; $pos + 8 <= strlen($bin);) {
+            $id = substr($bin, $pos, 4);
+            $size = unpack('V', substr($bin, $pos + 4, 4))[1];
+            if ($id === 'fmt ') {
+                $fmt = unpack('vformat/vchannels/Vrate/Vbyterate/valign/vbits', substr($bin, $pos + 8, 16));
+            } elseif ($id === 'data' && $fmt && $fmt['format'] === 1) {
+                return ['channels' => $fmt['channels'], 'rate' => $fmt['rate'], 'bits' => $fmt['bits'], 'data' => substr($bin, $pos + 8, $size)];
+            }
+            $pos += 8 + $size + ($size % 2);
+        }
+
+        return null;
+    }
+
+    /** Um canal de um PCM estéreo de 16 bits. */
+    private static function channel(string $data, int $channel): string
+    {
+        $out = '';
+        foreach (str_split($data, 64000) as $block) {
+            $samples = array_values(unpack('v*', $block));
+            $out .= pack('v*', ...array_column(array_chunk($samples, 2), $channel));
+        }
+
+        return $out;
+    }
+
+    /** Sem fala: nenhuma amostra passa de ~1,5% do volume máximo. */
+    private static function silent(string $pcm): bool
+    {
+        foreach (str_split($pcm, 32000) as $block) {
+            foreach (unpack('s*', $block) as $v) {
+                if (abs($v) > 500) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public static function wavMono(string $pcm, int $rate): string
+    {
+        $len = strlen($pcm);
+
+        return 'RIFF'.pack('V', 36 + $len).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, $rate, $rate * 2, 2, 16).'data'.pack('V', $len).$pcm;
     }
 
     /** @return array{0: string, 1: string}|null */

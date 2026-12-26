@@ -488,7 +488,7 @@ export default function TicketDetail() {
                   userId={user.id}
                 />
               )}
-              <CallButtons channelId={ticket.channel_id} phone={ticket.contact?.phone} tenantId={ticket.tenant_id} />
+              <CallButtons channelId={ticket.channel_id} phone={ticket.contact?.phone} tenantId={ticket.tenant_id} contactId={ticket.contact_id} ticketId={ticket.id} />
               <ChannelActions
                 channel={ticket.channel}
                 ticketId={ticket.id}
