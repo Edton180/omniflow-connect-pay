@@ -4,7 +4,7 @@
 
 Uma tabela de preço dá um preço diferente para um grupo de clientes, como revenda, atacado ou funcionários. Quando o cliente da tabela é escolhido na venda, os preços entram sozinhos no caixa.
 
-**Criar (administrador):** PDV › Configurações do caixa › **Abrir tabelas de preço** › **Nova tabela**.
+**Criar (administrador):** PDV › Configurar › Configurações do caixa › **Abrir tabelas de preço** › **Nova tabela**.
 
 1. Dê um nome (ex.: Revenda).
 2. **Ajuste no preço (%):** vale para todos os produtos. Ex.: -10 deixa tudo 10% mais barato; 5 deixa 5% mais caro. Use 0 para mudar só alguns produtos.

@@ -4,7 +4,7 @@ A ordem de serviço (ou o pedido) passa por cinco situações: **Aberta**, **Em 
 
 ## Avisar o cliente sozinho
 
-Em **PDV › Configurações do caixa › Avisos de cada situação do pedido** (só o administrador muda):
+Em **PDV › Configurar › Configurações do caixa › Avisos de cada situação do pedido** (só o administrador muda):
 
 1. Ligue a chave das situações que devem avisar o cliente pelo WhatsApp. Exemplo: **Pronta** e **Entregue**.
 2. Se quiser, escreva a mensagem de cada uma. Vazia, vale a mensagem padrão ("Olá, Maria! Sua ordem de serviço nº 12 está pronta.").

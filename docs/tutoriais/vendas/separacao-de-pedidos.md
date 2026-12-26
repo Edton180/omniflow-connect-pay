@@ -22,7 +22,7 @@ O botão passa a mostrar **Na fila de separação**. Depois de separado, mostra 
 
 ## Separar o pedido
 
-1. No topo do PDV, clique em **Separação**. A aba **Para separar** lista os pedidos na ordem em que chegaram.
+1. No topo do PDV, abra **Pedidos › Separação de pedidos**. A aba **Para separar** lista os pedidos na ordem em que chegaram.
 2. Abra o pedido. **Imprimir lista** gera uma lista com caixinhas para quem prefere o papel.
 3. Bipe cada peça com o leitor ou com a câmera (ícone ao lado do campo). Para somar várias de uma vez, digite **3*código**.
 

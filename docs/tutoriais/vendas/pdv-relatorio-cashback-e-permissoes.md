@@ -9,13 +9,13 @@ video: vendas/pdv-relatorio-cashback-e-permissoes
 ---
 ## Relatório de vendas
 
-No PDV, clique em **Relatório**. Escolha as datas e clique em **Gerar**. Aparecem as vendas, o faturamento, as devoluções, o líquido, o tíquete médio, a comissão de cada vendedor e a curva ABC dos produtos (A: até 80% do faturamento). **Planilha (CSV)** baixa os dados.
+No PDV, abra **Relatórios › Vendas, comissão e curva ABC**. Escolha as datas e clique em **Gerar**. Aparecem as vendas, o faturamento, as devoluções, o líquido, o tíquete médio, a comissão de cada vendedor e a curva ABC dos produtos (A: até 80% do faturamento). **Planilha (CSV)** baixa os dados.
 
 ![Relatório de vendas](midia/vendas/pdv-relatorio-cashback-e-permissoes-1.jpg)
 
 ## Configurações do caixa
 
-Clique em **Configurações do caixa**. Só o administrador muda; os outros veem.
+Abra **Configurar › Configurações do caixa**. Só o administrador muda; os outros veem.
 
 - **Cashback (% da compra)** e **Compra mínima:** parte de cada compra volta ao cliente como crédito na loja. Só vale para venda com cliente escolhido. **Avisar o cliente pelo WhatsApp** manda quanto ele ganhou e o saldo.
 - **Taxa de serviço das mesas:** sugerida ao fechar a conta em Mesas e comandas. 0 = sem taxa.
@@ -37,7 +37,7 @@ Clique em **Salvar**.
 
 ## Permissões do PDV
 
-A **engrenagem** ao lado de Configurações do caixa abre as permissões de cada operador: criar e cancelar venda, dar desconto, ver e exportar relatórios, alterar pagamento e preço, cartão sem maquininha, editar venda fechada, ver histórico do caixa, desconto máximo (%) e comissão (%). Clique em **Salvar Permissões**.
+**Configurar › Permissões dos operadores** abre as permissões de cada operador: criar e cancelar venda, dar desconto, ver e exportar relatórios, alterar pagamento e preço, cartão sem maquininha, editar venda fechada, ver histórico do caixa, desconto máximo (%) e comissão (%). Clique em **Salvar Permissões**.
 
 ![Permissões do PDV](midia/vendas/pdv-relatorio-cashback-e-permissoes-5.jpg)
 

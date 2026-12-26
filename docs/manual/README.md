@@ -437,8 +437,13 @@ ficam guardadas e são enviadas quando a conexão volta. Detalhes em [Caixa sem 
 | F5 ou Alt+P | Buscar produto | F10 | Detalhes da venda |
 | Alt+N | Nova venda | Esc | Fechar a janela |
 
-**Finalizar (F2)** abre o resumo com as formas de pagamento. Em **Ao fechar a venda** marque **Imprimir
-comprovante** e **Gerar NFC-e**; a **forma de pagamento padrão** entra sozinha. **Fechar venda (F2)** grava.
+**Finalizar (F2)** abre a aba **Pagamento** na própria tela da venda, com os itens ao lado. Para dividir em
+várias formas, digite o **Valor** e clique na forma; sem valor, a forma fica com o que falta, e ao mudar um valor
+a última forma se ajusta sozinha. Em **Ao fechar a venda** marque **Imprimir comprovante** e **Gerar NFC-e**; a
+**forma de pagamento padrão** entra sozinha. **Fechar venda (F2)**, embaixo do total, grava.
+
+**Item avulso** abre uma linha nova que procura no estoque enquanto você digita: escolha o produto ou deixe o
+texto e o preço para vender algo sem cadastro.
 
 **Ao fechar a venda (F2)** o sistema grava a venda e mostra o total e o troco. Dali você imprime o
 **comprovante não fiscal** (bobina de 80 mm), o **recibo com assinatura** ou, com a emissão fiscal ativa em
@@ -448,19 +453,21 @@ captura abaixo.
 
 ![Comprovante não fiscal](../screenshots/barra-lateral/pdv-comprovante.png)
 
-**Devolução e troca** (menu **Ações** ou botão **Devolução** dentro da venda): busque a venda pelo número,
+**Devolução e troca** (menu **Caixa** ou botão **Devolução** dentro da venda): busque a venda pelo número,
 escolha os itens e as quantidades e como devolver o valor: **crédito na loja** (para a troca; use a forma
 **Crédito de devolução** na venda nova) ou **dinheiro do caixa**. O estoque volta sozinho. Se a venda tinha
 NFC-e, emita a nota de devolução no seu emissor.
 
-**Ações do caixa:** sangria, suprimento, reimprimir a última venda, devolução e troca, imprimir parcial,
-histórico e fechar caixa. No **fechamento**, informe o valor conferido de cada forma (gaveta, cartões, Pix);
+**Menu Caixa:** resumo, sangria, suprimento, reimprimir a última venda, devolução e troca, imprimir parcial,
+caixas das lojas, histórico e fechar caixa. Os outros botões ficam agrupados em **Pedidos** (orçamentos,
+consignados, separação, mesas, delivery e cozinha), **Relatórios** (vendas, conciliação da maquininha) e
+**Configurar** (configurações do caixa, maquininhas, permissões e atalhos). No **fechamento**, informe o valor conferido de cada forma (gaveta, cartões, Pix);
 o sistema mostra a diferença e imprime o relatório. No **Histórico**, imprima o relatório de qualquer caixa e,
 como administrador, **reabra** um caixa para corrigir lançamentos.
 
-| Ações do caixa | Devolução e troca |
+| Menu Caixa | Devolução e troca |
 |---|---|
-| ![Ações do caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png) | ![Devolução e troca](../screenshots/barra-lateral/pdv-devolucao-troca.png) |
+| ![Menu Caixa](../screenshots/barra-lateral/pdv-acoes-do-caixa.png) | ![Devolução e troca](../screenshots/barra-lateral/pdv-devolucao-troca.png) |
 
 | Resumo do caixa | Caixas das lojas |
 |---|---|

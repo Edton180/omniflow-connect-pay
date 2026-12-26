@@ -13,7 +13,7 @@ A ordem de serviço (OS) registra um conserto, ajuste ou serviço com prazo. Ela
 
 ## Onde fica
 
-Menu **Vendas e CRM › Ordens de Serviço**, botão **Nova OS**.
+Menu **Vendas e CRM › PDV (caixa) e OS**, botão **Nova OS**.
 
 ![Nova OS](midia/vendas/pdv-ordem-de-servico-1.jpg)
 
@@ -35,7 +35,7 @@ Menu **Vendas e CRM › Ordens de Serviço**, botão **Nova OS**.
 
 ![Serviço lançado na OS](midia/vendas/pdv-ordem-de-servico-3.jpg)
 
-6. Clique em **Finalizar (F2)**. Sem forma de pagamento, a OS é salva **Aberta** para cobrar na entrega. Com pagamento, ela fecha como uma venda.
+6. Clique em **Finalizar (F2)** (abre a aba **Pagamento**) e depois em **Fechar venda (F2)**. Sem forma de pagamento, a OS é salva **Aberta** para cobrar na entrega. Com pagamento, ela fecha como uma venda.
 
 ## Encontrar as OS abertas
 

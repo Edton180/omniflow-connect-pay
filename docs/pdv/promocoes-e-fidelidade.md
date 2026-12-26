@@ -49,7 +49,7 @@ pagamento, um aviso vermelho mostra quando o valor a prazo passa do disponível.
 
 ## Limite de desconto e comissão do operador
 
-Em **PDV › engrenagem (Permissões do PDV)**, duas colunas novas:
+Em **PDV › Configurar › Permissões dos operadores**, duas colunas novas:
 
 - **Desconto máx. (%)**: quanto o operador pode dar de desconto, em % da venda (itens + venda). Vazio = sem
   limite. Acima disso, só o gerente/administrador. A promoção do produto não conta.
