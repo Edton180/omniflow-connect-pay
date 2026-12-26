@@ -11,12 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { Copy, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
 
-export type Pipeline = { id: string; name: string; kind: "sales" | "management"; position: number; auto_lose_days: number | null; deleted_at: string | null };
+export type Pipeline = { id: string; name: string; kind: "sales" | "management"; position: number; auto_lose_days: number | null; deleted_at: string | null; status_tabs?: unknown };
 export type LossReason = { id: string; name: string };
 
 const DEFAULT_COLUMNS: Record<Pipeline["kind"], { name: string; color: string }[]> = {
@@ -220,19 +219,6 @@ export function TrashDialog({ open, onOpenChange, tenantId, onChanged }: { open:
 }
 
 /** Filtro de situação dos cards. */
-export function StatusTabs({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <Tabs value={value} onValueChange={onChange}>
-      <TabsList>
-        <TabsTrigger value="open">Em aberto</TabsTrigger>
-        <TabsTrigger value="won">Ganhos</TabsTrigger>
-        <TabsTrigger value="lost">Perdidos</TabsTrigger>
-        <TabsTrigger value="all">Todos</TabsTrigger>
-      </TabsList>
-    </Tabs>
-  );
-}
-
 /** Comemoração rápida ao ganhar (respeita quem prefere menos movimento). */
 export function celebrate() {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
