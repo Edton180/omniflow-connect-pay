@@ -515,6 +515,9 @@ class DemoSeeder extends Seeder
         $v = $companyIds[1];
         $class(['course_id' => $courses['NR-35'], 'company_id' => null, 'in' => 6, 'place' => 'Centro de treinamento, sala 2', 'instructor_name' => 'Eng. Roberto Lins', 'seats' => 12, 'price' => 180, 'cost' => 650],
             [[$empIds[1][0], $v, 'enrolled'], [$empIds[1][1], $v, 'enrolled'], [$empIds[0][2], $m, 'enrolled']]);
+        // NR-35 feita a distância antes de 16/07/2026: aparece no quadro de regularização (prazo 16/07/2027)
+        $class(['course_id' => $courses['NR-35'], 'company_id' => $v, 'modality' => 'ead', 'in' => -230, 'status' => 'done', 'place' => 'Plataforma on-line', 'instructor_name' => 'Eng. Roberto Lins'],
+            [[$empIds[1][2], $v, 'present']]);
         $class(['kind' => 'event', 'course_id' => null, 'title' => 'SIPAT 2027: saúde mental e ergonomia', 'company_id' => $m, 'in' => 20, 'hour' => 14, 'hours' => 2, 'place' => 'Auditório', 'instructor_name' => 'Dra. Helena Prado'],
             [[$empIds[0][0], $m, 'enrolled'], [$empIds[0][3], $m, 'enrolled']]);
 

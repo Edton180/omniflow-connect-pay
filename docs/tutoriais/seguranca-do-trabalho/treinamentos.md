@@ -28,9 +28,13 @@ Os quadros do topo mostram quantos funcionários estão **sem o treinamento exig
 
 A lista **Treinamentos pendentes por funcionário** mostra cada pendência, com filtro por empresa. O botão **Inscrever** leva o funcionário para a próxima turma daquele curso. Sem turma prevista, abre o cadastro de uma nova.
 
+O quadro **NR-35: certificado(s) de turma não presencial** aparece quando há certificado de NR-35 feito a distância ou semipresencial. Desde 16/07/2026, todo treinamento de NR-35 é presencial, e quem fez o curso a distância tem até 16/07/2027 para refazê-lo presencialmente. Clique em **Inscrever em turma presencial** para levar o funcionário à próxima turma presencial.
+
 ## Cursos
 
 Na aba **Cursos** ficam os treinamentos, como NR-35 Trabalho em altura ou NR-10 Segurança em eletricidade.
+
+O botão **Cursos das NRs** cadastra de uma vez os cursos mais pedidos que ainda faltam, com a carga horária e a reciclagem das normas em vigor. A NR-10 já vem com os cursos do novo texto, que vale a partir de 01/06/2027: básico (40 h), SEP (40 h), SEC (16 h), áreas classificadas (16 h) e reciclagem a cada 2 anos (16 h).
 
 ![Cursos](midia/seguranca-do-trabalho/treinamentos-2.jpg)
 
@@ -48,8 +52,9 @@ Na aba **Cursos** ficam os treinamentos, como NR-35 Trabalho em altura ou NR-10 
 2. Em **Tipo**, escolha **Turma de curso** ou **Evento** (palestra, SIPAT, simulado de abandono).
 3. Escolha o curso, ou dê o nome do evento.
 4. Em **Empresa**, escolha a empresa ou **Turma aberta**, para juntar funcionários de várias empresas.
-5. Informe o início, o local, o instrutor, as **vagas** e, se for cobrar, o **valor por participante** e o **custo da turma**. Sem o fim, ele é calculado pela carga horária.
-6. Deixe marcado **Lembrete no WhatsApp na véspera** e clique em **Salvar**.
+5. Em **Modalidade**, escolha **Presencial**, **Semipresencial** ou **A distância**. O sistema não deixa salvar turma de NR-35 que não seja presencial a partir de 16/07/2026, nem turma de NR-10 só a distância a partir de 01/06/2027.
+6. Informe o início, o local, o instrutor, as **vagas** e, se for cobrar, o **valor por participante** e o **custo da turma**. Sem o fim, ele é calculado pela carga horária.
+7. Deixe marcado **Lembrete no WhatsApp na véspera** e clique em **Salvar**.
 
 A turma entra na **Agenda**.
 
@@ -73,7 +78,7 @@ No dia do treinamento:
 
 ## Certificados
 
-Clique em **Concluir turma**. Cada participante presente e aprovado recebe o certificado, com um código e a validade (fim da turma mais a reciclagem do curso).
+Clique em **Concluir turma**. Cada participante presente e aprovado recebe o certificado, com um código, a modalidade e a validade (fim da turma mais a reciclagem do curso).
 
 ![Turma concluída](midia/seguranca-do-trabalho/treinamentos-6.jpg)
 
