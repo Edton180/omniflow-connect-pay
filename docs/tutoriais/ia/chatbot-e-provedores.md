@@ -2,7 +2,7 @@
 titulo: Chatbot, provedores de IA e base de conhecimento
 resumo: Cadastre a chave de IA da empresa, configure o chatbot e as intenções, ligue as sugestões para o atendente e monte a base de conhecimento.
 categoria: Inteligência artificial
-ordem: 3
+ordem: 4
 telas: /chatbot-settings
 perfil: admin
 video: ia/chatbot-e-provedores

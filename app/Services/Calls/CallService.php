@@ -8,17 +8,27 @@ namespace App\Services\Calls;
 
 use App\Data\Store;
 use App\Data\Viewer;
+use App\Jobs\FetchCallRecording;
+use App\Services\AI\Transcriber;
 use App\Services\Channels\ChannelException;
+use App\Services\Channels\ContactMatcher;
+use App\Services\Channels\Drivers\WabaDriver;
 use App\Services\EvolutionGo\EvolutionGoException;
 use App\Services\WhatsappBob\WhatsappBobService;
+use App\Support\MediaStorage;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
- * Chamadas de voz e vídeo do WhatsApp pelo navegador (canal API WhatsApp BOB).
+ * Chamadas de voz e vídeo do WhatsApp pelo navegador: canal API WhatsApp BOB (voz e vídeo) e
+ * WhatsApp oficial pela Calling API da Meta (voz, com gravação e transcrição da Meta).
  *
- * A BOB faz a ponte entre o WhatsApp e o navegador (WebRTC); o OmniFlow guarda as chamadas da
+ * Na BOB, ela faz a ponte entre o WhatsApp e o navegador (WebRTC). Na API oficial, o navegador
+ * fala direto com a Meta: a oferta de mídia chega pelo webhook e a resposta do navegador volta à
+ * Meta pelo OmniFlow (e o contrário quando o atendente liga). O OmniFlow guarda as chamadas da
  * empresa (tabela calls, com tenant_id), decide qual atendente fica com cada uma e registra a
  * chamada no atendimento do contato. A tela recebe as mudanças pelo tempo real da tabela calls.
  *
@@ -30,6 +40,12 @@ class CallService
     public const LIVE = ['ringing', 'connected'];
 
     private const FINAL = ['ended', 'missed', 'rejected', 'failed'];
+
+    /** Tipos de canal do WhatsApp oficial (Cloud API da Meta). */
+    public const META_TYPES = ['waba', 'whatsapp'];
+
+    /** Aviso que a Meta toca no início das ligações gravadas. */
+    private const RECORDING_PURPOSE = 'Qualidade e registro do atendimento';
 
     public function __construct(private readonly WhatsappBobService $bob) {}
 
@@ -104,7 +120,7 @@ class CallService
         ];
         try {
             return Store::system()->insert('calls', $row);
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             // Dois eventos da mesma chamada ao mesmo tempo: fica a linha que chegou primeiro
             $existing = $this->find($channel, $row['external_call_id']);
             if ($existing) {
@@ -143,6 +159,10 @@ class CallService
             'transfer_to' => null,
         ]);
         $this->timeline($channel, $call);
+        // A BOB gravou o áudio (gravação ligada no canal): baixa e transcreve fora do webhook
+        if (! empty($data['recorded']) && ! self::isMeta($channel)) {
+            FetchCallRecording::dispatch($call['id']);
+        }
     }
 
     // ------------------------------------------------------------- atendimento
@@ -154,7 +174,7 @@ class CallService
             return [null, null];
         }
         $db = Store::system();
-        $contact = \App\Services\Channels\ContactMatcher::findByPhone($channel['tenant_id'], $phone);
+        $contact = ContactMatcher::findByPhone($channel['tenant_id'], $phone);
         if (! $contact) {
             $contact = $db->insert('contacts', [
                 'tenant_id' => $channel['tenant_id'],
@@ -264,7 +284,7 @@ class CallService
     /** Chamada da empresa do atendente (404 se não for). */
     public function authorized(Viewer $viewer, string $id): array
     {
-        $call = \Illuminate\Support\Str::isUuid($id) ? Store::system()->find('calls', $id) : null;
+        $call = Str::isUuid($id) ? Store::system()->find('calls', $id) : null;
         abort_if(! $call || ! $viewer->canAccessTenant($call['tenant_id']), 404, 'Chamada não encontrada.');
 
         return $call;
@@ -273,7 +293,7 @@ class CallService
     private function channel(array $call): array
     {
         $channel = Store::system()->find('channels', $call['channel_id']);
-        if (! $channel || $channel['type'] !== WhatsappBobService::TYPE) {
+        if (! $channel || ($channel['type'] !== WhatsappBobService::TYPE && ! self::isMeta($channel))) {
             throw new ChannelException('O canal desta chamada não existe mais.');
         }
 
@@ -306,7 +326,13 @@ class CallService
             abort(409, 'Outro atendente já atendeu esta chamada.');
         }
         try {
-            $res = $this->bob($this->channel($call), '/call/answer', ['callId' => $call['external_call_id'], 'sdp' => $sdp, 'agent' => self::agent($viewer)]);
+            $channel = $this->channel($call);
+            $res = self::isMeta($channel)
+                ? $this->meta()->callAction($channel, ['call_id' => $call['external_call_id'], 'action' => 'accept', 'session' => ['sdp_type' => 'answer', 'sdp' => $sdp]] + self::extras($channel))
+                : $this->bob($channel, '/call/answer', ['callId' => $call['external_call_id'], 'sdp' => $sdp, 'agent' => self::agent($viewer)]);
+            if (self::isMeta($channel)) {
+                $res = []; // o navegador já tem a oferta da Meta: não há resposta para devolver
+            }
         } catch (\Throwable $e) {
             DB::table('calls')->where('id', $call['id'])->where('user_id', $viewer->id)->where('status', 'ringing')->update(['user_id' => null]);
             throw $e;
@@ -322,6 +348,9 @@ class CallService
         $phone = WhatsappBobService::digits($phone);
         if ($phone === '') {
             throw new ChannelException('Informe o número.');
+        }
+        if (self::isMeta($channel)) {
+            return $this->startMeta($viewer, $channel, $phone, $sdp);
         }
         $res = $this->bob($channel, '/call/start', ['number' => $phone, 'video' => $video, 'sdp' => $sdp, 'agent' => self::agent($viewer)]);
         $data = (array) ($res['call'] ?? []);
@@ -348,6 +377,7 @@ class CallService
     {
         $this->mustOwn($viewer, $call);
         abort_unless($call['status'] === 'connected', 409, 'Só dá para transferir uma chamada em andamento.');
+        abort_if(($call['provider'] ?? null) === 'meta', 422, 'Na API oficial a ligação fica com quem atendeu: a Meta não deixa passar o áudio para outro navegador.');
         $member = DB::table('profiles')->where('id', $toUserId)->where('tenant_id', $call['tenant_id'])->exists()
             || DB::table('user_roles')->where('user_id', $toUserId)->where('tenant_id', $call['tenant_id'])->exists();
         abort_unless($member && $toUserId !== $call['user_id'], 422, 'Escolha outro atendente da empresa.');
@@ -361,6 +391,7 @@ class CallService
         $pulling = $viewer->isAdminOf($call['tenant_id']) && $call['transfer_to'] === null;
         abort_unless($call['transfer_to'] === $viewer->id || $pulling, 403, 'Esta chamada não foi transferida para você.');
         abort_unless($call['status'] === 'connected', 409, 'A chamada não está mais em andamento.');
+        abort_if(($call['provider'] ?? null) === 'meta', 422, 'Na API oficial a ligação fica com quem atendeu.');
         $res = $this->bob($this->channel($call), '/call/transfer', ['callId' => $call['external_call_id'], 'sdp' => $sdp, 'agent' => self::agent($viewer)]);
         $call = $this->update($call, ['user_id' => $viewer->id, 'transfer_to' => null, 'muted' => false, 'camera' => false]);
 
@@ -370,7 +401,14 @@ class CallService
     public function reject(Viewer $viewer, array $call): array
     {
         abort_unless($call['status'] === 'ringing' && $call['direction'] === 'inbound', 409, 'A chamada não está mais tocando.');
-        $this->bob($this->channel($call), '/call/reject', ['callId' => $call['external_call_id']]);
+        $channel = $this->channel($call);
+        if (self::isMeta($channel)) {
+            $this->meta()->callAction($channel, ['call_id' => $call['external_call_id'], 'action' => 'reject']);
+            $this->finish($channel, $call, ['status' => 'rejected', 'reason' => 'rejected']);
+
+            return Store::system()->find('calls', $call['id']) ?? $call;
+        }
+        $this->bob($channel, '/call/reject', ['callId' => $call['external_call_id']]);
 
         return $call;
     }
@@ -383,8 +421,20 @@ class CallService
         if ($call['user_id'] !== null && $call['user_id'] !== $viewer->id && ! $viewer->isAdminOf($call['tenant_id'])) {
             abort(403, 'A chamada está com outro atendente.');
         }
+        $channel = $this->channel($call);
+        if (self::isMeta($channel)) {
+            try {
+                $this->meta()->callAction($channel, ['call_id' => $call['external_call_id'], 'action' => 'terminate']);
+            } catch (ChannelException $e) {
+                Log::info('Ligação já encerrada na Meta', ['call' => $call['id'], 'error' => $e->getMessage()]);
+            }
+            // O webhook de fim traz a duração certa; fecha aqui para o navegador soltar o microfone
+            $this->finish($channel, $call, ['status' => 'ended', 'reason' => 'hangup']);
+
+            return Store::system()->find('calls', $call['id']) ?? $call;
+        }
         try {
-            $this->bob($this->channel($call), '/call/hangup', ['callId' => $call['external_call_id']]);
+            $this->bob($channel, '/call/hangup', ['callId' => $call['external_call_id']]);
         } catch (EvolutionGoException $e) {
             if ($e->status !== 404) {
                 throw $e;
@@ -399,7 +449,9 @@ class CallService
     public function mute(Viewer $viewer, array $call, bool $muted): array
     {
         $this->mustOwn($viewer, $call);
-        $this->bob($this->channel($call), '/call/mute', ['callId' => $call['external_call_id'], 'muted' => $muted]);
+        if (($call['provider'] ?? null) !== 'meta') { // na API oficial o navegador corta o próprio microfone
+            $this->bob($this->channel($call), '/call/mute', ['callId' => $call['external_call_id'], 'muted' => $muted]);
+        }
 
         return $this->update($call, ['muted' => $muted]);
     }
@@ -407,6 +459,7 @@ class CallService
     public function camera(Viewer $viewer, array $call, bool $on): array
     {
         $this->mustOwn($viewer, $call);
+        abort_if(($call['provider'] ?? null) === 'meta', 422, 'A API oficial do WhatsApp faz só ligações de voz.');
         $this->bob($this->channel($call), '/call/camera', ['callId' => $call['external_call_id'], 'on' => $on]);
 
         return $this->update($call, ['camera' => $on] + ($on ? ['is_video' => true] : []));
@@ -421,6 +474,10 @@ class CallService
     /** STUN e TURN (com senha temporária) para o navegador, pela BOB do canal. */
     public function iceServers(Viewer $viewer, array $channel): array
     {
+        if (self::isMeta($channel)) {
+            // A Meta é ICE-lite com endereço público: basta o STUN para o navegador achar o próprio endereço
+            return [['urls' => ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']]];
+        }
         $res = $this->bob->clientFor($channel)->request($this->bob->token($channel), 'get', '/call/ice-servers', ['agent' => (string) $viewer->id]);
 
         return (array) (($res['data'] ?? $res)['iceServers'] ?? []);
@@ -442,6 +499,64 @@ class CallService
         $channel = $this->bob->mergeConfig($channel, ['calls_enabled' => $enabled]);
 
         return ['channel' => $channel, 'bob' => (array) ($res['data'] ?? $res)];
+    }
+
+    /** Gravação (na BOB) e transcrição (com a chave de IA da empresa) das ligações do canal. */
+    public function setRecording(array $channel, ?bool $record, ?bool $transcribe): array
+    {
+        $patch = [];
+        if ($record !== null) {
+            $this->bob->clientFor($channel)->request($this->bob->token($channel), 'post', '/call/settings', ['record' => $record]);
+            $patch['calls_record'] = $record;
+        }
+        if ($transcribe !== null) {
+            $patch['calls_transcribe'] = $transcribe;
+        }
+
+        return $patch ? $this->bob->mergeConfig($channel, $patch) : $channel;
+    }
+
+    /**
+     * Traz a gravação da BOB para o armazenamento do sistema, apaga a cópia da BOB e, com a
+     * transcrição ligada, transcreve cada lado (contato e atendente).
+     */
+    public function fetchBobRecording(string $callId): void
+    {
+        $call = Store::system()->find('calls', $callId);
+        if (! $call) {
+            return;
+        }
+        $channel = $this->channel($call);
+        $client = $this->bob->clientFor($channel);
+        $token = $this->bob->token($channel);
+        $path = '/call/recording/'.rawurlencode((string) $call['external_call_id']);
+        $audio = null;
+        if (empty($call['recording_url'])) {
+            $audio = $client->download($token, $path);
+            if ($audio === null) {
+                return; // a BOB não tem (ou já apagou) a gravação
+            }
+            [, $url] = MediaStorage::put('ticket-media', (string) $channel['tenant_id'], $audio, 'audio/wav', 'ligacao-'.$call['external_call_id'].'.wav');
+            $call = $this->update($call, ['recording_url' => $url]);
+            try {
+                $client->request($token, 'delete', $path);
+            } catch (EvolutionGoException $e) {
+                Log::info('Gravação não apagada na BOB', ['call' => $callId, 'error' => $e->getMessage()]);
+            }
+        }
+        if (empty($channel['config']['calls_transcribe']) || ! empty($call['transcript']) || ! Transcriber::available((string) $channel['tenant_id'])) {
+            return;
+        }
+        if ($audio === null) {
+            $local = MediaStorage::localPath($call['recording_url']);
+            $audio = $local ? MediaStorage::disk()->get($local) : null;
+        }
+        if ($audio) {
+            $lines = app(Transcriber::class)->transcribeCall((string) $channel['tenant_id'], $audio);
+            if ($lines) {
+                $this->update($call, ['transcript' => $lines]);
+            }
+        }
     }
 
     public function settings(array $channel): array
@@ -493,6 +608,212 @@ class CallService
         }
 
         return $this->bob->mergeConfig($channel, ['calls_agents' => $agents]);
+    }
+
+    // ------------------------------------------------------------- WhatsApp oficial (Calling API)
+
+    public static function isMeta(array $channel): bool
+    {
+        return in_array($channel['type'] ?? '', self::META_TYPES, true);
+    }
+
+    private function meta(): WabaDriver
+    {
+        return app(WabaDriver::class);
+    }
+
+    /** Gravação e transcrição pedidas à Meta, conforme o canal. */
+    private static function extras(array $channel): array
+    {
+        $cfg = (array) ($channel['config'] ?? []);
+        $on = ['status' => 'ENABLED', 'purpose' => self::RECORDING_PURPOSE, 'announcement_language' => 'pt_BR'];
+        $out = [];
+        if (! empty($cfg['calls_record'])) {
+            $out['recording'] = $on;
+            if (! empty($cfg['calls_transcribe'])) {
+                $out['transcription'] = $on; // a transcrição sai da gravação
+            }
+        }
+
+        return $out;
+    }
+
+    /** O atendente liga: a oferta do navegador vai para a Meta; a resposta chega pelo webhook. */
+    private function startMeta(Viewer $viewer, array $channel, string $phone, string $sdp): array
+    {
+        $contact = ContactMatcher::findByPhone($channel['tenant_id'], $phone) ?? ['phone' => $phone];
+        $res = $this->meta()->callAction($channel, $this->meta()->callTarget($contact) + ['action' => 'connect', 'session' => ['sdp_type' => 'offer', 'sdp' => $sdp]] + self::extras($channel));
+        $id = (string) ($res['calls'][0]['id'] ?? '');
+        if ($id === '') {
+            throw new ChannelException('A Meta não devolveu o código da ligação.');
+        }
+        $call = $this->find($channel, $id) ?? $this->create($channel, ['callId' => $id, 'number' => $phone, 'fromMe' => true], $viewer->id);
+        $call = $this->update($call, ['provider' => 'meta'] + (empty($call['user_id']) ? ['user_id' => $viewer->id] : []));
+
+        return ['call' => $call, 'sdp' => (string) ($call['remote_sdp'] ?? '')];
+    }
+
+    /** Webhook "calls" da API oficial: conexão, fim, status, gravação e transcrição. */
+    public function onMetaEvent(array $channel, array $value): void
+    {
+        foreach ((array) ($value['calls'] ?? []) as $c) {
+            $id = (string) ($c['id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $call = $this->find($channel, $id);
+            $event = (string) ($c['event'] ?? '');
+            try {
+                switch ($event) {
+                    case 'connect':
+                        $sdp = (string) ($c['session']['sdp'] ?? '');
+                        if (! $call) {
+                            $inbound = ($c['direction'] ?? '') !== 'BUSINESS_INITIATED';
+                            $call = $this->create($channel, ['callId' => $id, 'number' => (string) ($inbound ? ($c['from'] ?? '') : ($c['to'] ?? '')), 'fromMe' => ! $inbound, 'startedAt' => $c['timestamp'] ?? null]);
+                        }
+                        $this->update($call, ['provider' => 'meta', 'remote_sdp' => $sdp ?: ($call['remote_sdp'] ?? null)]);
+                        break;
+                    case 'terminate':
+                        if ($call) {
+                            $answered = ! empty($c['start_time']) ? self::time($c['start_time']) : ($call['answered_at'] ?? null);
+                            $status = ($c['status'] ?? '') === 'FAILED' ? 'failed' : ($answered ? 'ended' : ($call['direction'] === 'inbound' ? 'missed' : 'ended'));
+                            $this->finish($channel, $call, ['status' => $status, 'reason' => ($c['errors'][0]['title'] ?? null) ?: strtolower((string) ($c['status'] ?? '')),
+                                'answeredAt' => $c['start_time'] ?? null, 'endedAt' => $c['end_time'] ?? null, 'durationSec' => $c['duration'] ?? 0]);
+                        }
+                        break;
+                    case 'call_recording_available':
+                        if ($call && ! empty($c['call_recording']['audio']['id'])) {
+                            $url = $this->meta()->fetchMedia($channel, (string) $c['call_recording']['audio']['id'], 'ligacao-'.$id.'.ogg');
+                            if ($url) {
+                                $this->update($call, ['recording_url' => $url]);
+                            }
+                        }
+                        break;
+                    case 'call_transcription_available':
+                        if ($call && ! empty($c['call_transcript']['document']['id'])) {
+                            $json = json_decode((string) $this->meta()->mediaContent($channel, (string) $c['call_transcript']['document']['id']), true);
+                            $lines = is_array($json) ? self::transcriptLines($json) : [];
+                            if ($lines) {
+                                $this->update($call, ['transcript' => $lines]);
+                            }
+                        }
+                        break;
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Evento de ligação da Meta não processado', ['call' => $id, 'event' => $event, 'error' => $e->getMessage()]);
+            }
+        }
+        foreach ((array) ($value['statuses'] ?? []) as $st) {
+            if (($st['type'] ?? '') !== 'call' || ! ($call = $this->find($channel, (string) ($st['id'] ?? '')))) {
+                continue;
+            }
+            $status = (string) ($st['status'] ?? '');
+            if ($status === 'ACCEPTED' && $call['status'] === 'ringing') {
+                $this->update($call, ['status' => 'connected', 'answered_at' => self::time($st['timestamp'] ?? null) ?? self::now()]);
+            } elseif ($status === 'REJECTED') {
+                $this->finish($channel, $call, ['status' => 'rejected', 'reason' => 'rejected']);
+            }
+        }
+    }
+
+    /**
+     * Trechos da transcrição da Meta: [{speaker, text, start}]. O formato tem os trechos em
+     * "transcript" (lista, ou objeto com "segments"); cada um com quem falou e o texto.
+     */
+    public static function transcriptLines(array $doc): array
+    {
+        $t = $doc['transcript'] ?? $doc['segments'] ?? [];
+        $segments = isset($t['segments']) && is_array($t['segments']) ? $t['segments'] : (is_array($t) ? $t : []);
+        $out = [];
+        foreach ($segments as $seg) {
+            if (! is_array($seg)) {
+                continue;
+            }
+            $text = trim((string) ($seg['text'] ?? $seg['content'] ?? $seg['transcript'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $who = strtolower((string) ($seg['speaker'] ?? $seg['participant'] ?? $seg['role'] ?? ''));
+            $out[] = [
+                'speaker' => str_contains($who, 'business') || str_contains($who, 'agent') ? 'agent' : (str_contains($who, 'user') || str_contains($who, 'consumer') || str_contains($who, 'customer') ? 'contact' : ($who ?: null)),
+                'text' => mb_substr($text, 0, 4000),
+                'start' => is_numeric($seg['start'] ?? $seg['start_time'] ?? null) ? (float) ($seg['start'] ?? $seg['start_time']) : null,
+            ];
+        }
+
+        return array_slice($out, 0, 2000);
+    }
+
+    /** Pede ao contato permissão para receber ligação ("Podemos te ligar?"). */
+    public function requestPermission(Viewer $viewer, array $channel, array $contact, ?string $ticketId): array
+    {
+        $text = 'Podemos te ligar pelo WhatsApp para continuar o seu atendimento?';
+        $externalId = $this->meta()->sendCallPermissionRequest($channel, $contact, $text);
+        if ($ticketId) {
+            Store::system()->insert('messages', [
+                'ticket_id' => $ticketId, 'contact_id' => $contact['id'], 'sender_id' => $viewer->id, 'content' => '📞 Pedido de permissão para ligar enviado',
+                'is_from_contact' => false, 'status' => 'sent', 'external_message_id' => $externalId, 'external_channel' => $channel['type'],
+            ]);
+        }
+
+        return ['sent' => true];
+    }
+
+    /** Situação da permissão do contato: pode ligar? pode pedir de novo? */
+    public function permission(array $channel, array $contact): array
+    {
+        $res = $this->meta()->callPermission($channel, $contact);
+        $actions = [];
+        foreach ((array) ($res['actions'] ?? []) as $a) {
+            $actions[(string) ($a['action_name'] ?? '')] = (bool) ($a['can_perform_action'] ?? false);
+        }
+        $perm = (array) ($res['permission'] ?? []);
+
+        return [
+            'status' => (string) ($perm['status'] ?? 'no_permission'),
+            'expires_at' => $perm['expiration_time'] ?? null,
+            'can_call' => $actions['start_call'] ?? (($perm['status'] ?? '') === 'granted'),
+            'can_request' => $actions['send_call_permission_request'] ?? true,
+        ];
+    }
+
+    /** Configuração das ligações no canal oficial: liga na Meta e guarda as opções no canal. */
+    public function saveMetaSettings(array $channel, array $data): array
+    {
+        $channel = Store::system()->find('channels', $channel['id']) ?? $channel; // outra aba pode ter salvo antes
+        $cfg = (array) ($channel['config'] ?? []);
+        $next = array_replace($cfg, array_intersect_key($data, array_flip(['calls_enabled', 'calls_record', 'calls_transcribe', 'calls_hide_icon', 'calls_hours'])));
+        $calling = [
+            'status' => ! empty($next['calls_enabled']) ? 'ENABLED' : 'DISABLED',
+            'call_icon_visibility' => ! empty($next['calls_hide_icon']) ? 'DISABLE_ALL' : 'DEFAULT',
+            'callback_permission_status' => 'ENABLED',
+        ];
+        if (! empty($next['calls_enabled'])) {
+            $calling['call_hours'] = self::metaHours($channel, ! empty($next['calls_hours']));
+        }
+        $this->meta()->saveCallSettings($channel, $calling);
+        $row = Store::system()->update('channels', $channel['id'], ['config' => $next]) ?? array_replace($channel, ['config' => $next]);
+
+        return $row;
+    }
+
+    /** Horário de atendimento do canal no formato da Meta (fora dele a ligação não completa). */
+    public static function metaHours(array $channel, bool $on): array
+    {
+        $bh = $channel['business_hours'] ?? ($channel['chatbot_config']['business_hours'] ?? null);
+        if (! $on || ! is_array($bh) || empty($bh['enabled'])) {
+            return ['status' => 'DISABLED'];
+        }
+        $week = [];
+        foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
+            $d = $bh[$day] ?? null;
+            if (is_array($d) && ! empty($d['enabled'])) {
+                $week[] = ['day_of_week' => strtoupper($day), 'open_time' => str_replace(':', '', substr((string) ($d['start'] ?? '00:00'), 0, 5)),
+                    'close_time' => str_replace(':', '', substr((string) ($d['end'] ?? '23:59'), 0, 5))];
+            }
+        }
+
+        return $week ? ['status' => 'ENABLED', 'timezone_id' => (string) ($bh['timezone'] ?? config('app.business_timezone', 'America/Sao_Paulo')), 'weekly_operating_hours' => $week] : ['status' => 'DISABLED'];
     }
 
     // ------------------------------------------------------------- apoio

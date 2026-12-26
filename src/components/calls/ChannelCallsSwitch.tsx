@@ -3,6 +3,7 @@
  *
  * Liga ou desliga as chamadas de voz e vídeo de um canal da API WhatsApp BOB (administrador).
  * Ligar reconecta a instância na BOB com a mesma sessão; não precisa ler o QR Code de novo.
+ * Também liga a gravação do áudio (guardada na ligação) e a transcrição com a chave de IA da empresa.
  */
 import { useCallback, useEffect, useState } from "react";
 import { PhoneCall } from "lucide-react";
@@ -22,12 +23,17 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
   // Lista vazia = todos os atendentes recebem
   const [agents, setAgents] = useState<string[]>([]);
   const [savingAgents, setSavingAgents] = useState(false);
+  const [rec, setRec] = useState({ record: false, transcribe: false, can_transcribe: false });
+  const [savingRec, setSavingRec] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const loadAgents = useCallback(async () => {
     try {
-      const res = await api<{ agents?: string[]; members?: { id: string; full_name: string | null }[] }>(`/channels/${channelId}/whatsapp-bob/calls`);
+      const res = await api<{ agents?: string[]; members?: { id: string; full_name: string | null }[]; record?: boolean; transcribe?: boolean; can_transcribe?: boolean }>(`/channels/${channelId}/whatsapp-bob/calls`);
       setMembers(res.members || []);
       setAgents(res.agents || []);
+      setRec({ record: !!res.record, transcribe: !!res.transcribe, can_transcribe: !!res.can_transcribe });
+      setLoaded(true);
     } catch {
       /* quem não é administrador não vê a lista */
     }
@@ -50,6 +56,19 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setSavingAgents(false);
+    }
+  };
+
+  const saveRec = async (patch: { record?: boolean; transcribe?: boolean }) => {
+    setSavingRec(true);
+    try {
+      const res = await api<{ record?: boolean; transcribe?: boolean }>(`/channels/${channelId}/whatsapp-bob/calls`, { method: "PUT", body: patch });
+      setRec((r) => ({ ...r, record: !!res.record, transcribe: !!res.transcribe }));
+      toast.success(t("settings.saved"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingRec(false);
     }
   };
 
@@ -86,6 +105,24 @@ export function ChannelCallsSwitch({ channelId, enabled, onChanged }: { channelI
         </div>
         <Switch id={`calls-${channelId}`} checked={on} disabled={busy} onCheckedChange={change} />
       </div>
+      {on && loaded && (
+        <div className="mt-3 space-y-3 border-t pt-3" data-testid="channel-calls-recording">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <label htmlFor={`calls-rec-${channelId}`} className="text-sm font-medium">{t("calls.officialRecord")}</label>
+              <p className="text-xs text-muted-foreground">{t("calls.bobRecordDesc")}</p>
+            </div>
+            <Switch id={`calls-rec-${channelId}`} checked={rec.record} disabled={savingRec} onCheckedChange={(v) => saveRec({ record: v })} />
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <label htmlFor={`calls-tr-${channelId}`} className="text-sm font-medium">{t("calls.officialTranscribe")}</label>
+              <p className="text-xs text-muted-foreground">{rec.can_transcribe ? t("calls.bobTranscribeDesc") : t("calls.bobTranscribeNeedsKey")}</p>
+            </div>
+            <Switch id={`calls-tr-${channelId}`} checked={rec.transcribe} disabled={savingRec || !rec.record || (!rec.can_transcribe && !rec.transcribe)} onCheckedChange={(v) => saveRec({ transcribe: v })} />
+          </div>
+        </div>
+      )}
       {on && members.length > 0 && (
         <div className="mt-3 space-y-2 border-t pt-3" data-testid="channel-calls-agents">
           <p className="text-sm font-medium">{t("calls.agentsTitle")}</p>
