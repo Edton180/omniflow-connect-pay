@@ -20,7 +20,11 @@ infra/evolution-go/.env
 .phpunit.cache
 .phpunit.result.cache
 supabase
-docs
+# Da pasta docs, a imagem leva só o manual, as capturas e os tutoriais da Central de Suporte
+docs/*
+!docs/manual
+!docs/screenshots
+!docs/tutoriais
 tests
 *.log
 .DS_Store
