@@ -83,6 +83,17 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
     select: (all) => all.filter((c) => c.kind === "income"),
   });
 
+  // Centros de custo (Financeiro › Categorias)
+  const { data: costCenters = [] } = useQuery({
+    queryKey: ["finance-cost-centers", tenantId],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "cost_centers" } });
+      if (error) throw error;
+      return (data?.cost_centers || []) as Array<{ id: string; name: string; is_active: boolean }>;
+    },
+    enabled: !!tenantId && canCategorize,
+  });
+
   // Multa e juros do atraso (Financeiro › Ajustes)
   const { data: late } = useQuery({
     queryKey: ["finance-late", tenantId],
@@ -99,6 +110,12 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
 
   const setCategory = async (r: any, categoryId: string) => {
     const { error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "receivable_category", id: r.id, category_id: categoryId === "none" ? null : categoryId } });
+    if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
+    reload();
+  };
+
+  const setCostCenter = async (r: any, costCenterId: string) => {
+    const { error } = await db.functions.invoke("finance", { body: { tenant_id: tenantId, action: "receivable_cost_center", id: r.id, cost_center_id: costCenterId === "none" ? null : costCenterId } });
     if (error) toast({ title: "Erro", description: error.message, variant: "destructive" });
     reload();
   };
@@ -349,6 +366,13 @@ export default function AccountsReceivable({ embedded = false }: { embedded?: bo
                           <SelectContent>
                             <SelectItem value="none">Sem categoria</SelectItem>
                             {incomeCategories.filter((c) => c.is_active || c.id === r.category_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>}
+                        {canCategorize && costCenters.length > 0 && <Select value={r.cost_center_id || "none"} onValueChange={(v) => setCostCenter(r, v)}>
+                          <SelectTrigger className="h-6 w-auto gap-1 px-2 text-xs" aria-label="Centro de custo"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Sem centro de custo</SelectItem>
+                            {costCenters.filter((c) => c.is_active || c.id === r.cost_center_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                           </SelectContent>
                         </Select>}
                         {r.notes && <span className="text-xs italic">{r.notes}</span>}

@@ -724,13 +724,15 @@ class SstPortal
     /** Grava no bucket privado da clínica e devolve a URL interna (/files/sst-docs/...). */
     private static function store(string $tenantId, string $folder, array $f): string
     {
+        SstPlan::assertRoom($tenantId, strlen($f['contents']));
         [$path] = MediaStorage::put('sst-docs', $tenantId.'/'.$folder, $f['contents'], $f['mime'], $f['name'] ?? null);
+        SstPlan::added($tenantId, strlen($f['contents']));
 
         return '/files/sst-docs/'.$path;
     }
 
     /** Contato do responsável da empresa: o ligado a ela ou um pelo telefone do cadastro. */
-    private static function companyContact(object $c): ?string
+    public static function companyContact(object $c): ?string
     {
         if ($c->contact_id && DB::table('contacts')->where('id', $c->contact_id)->exists()) {
             return $c->contact_id;
@@ -753,7 +755,7 @@ class SstPortal
     }
 
     /** Agenda o envio pelo WhatsApp; devolve null se agendou ou o motivo de não ter agendado. */
-    private static function whatsapp(string $tenantId, callable $contact, string $body, ?string $userId): ?string
+    public static function whatsapp(string $tenantId, callable $contact, string $body, ?string $userId): ?string
     {
         $ch = SstSchedule::whatsappChannel($tenantId);
         if (! $ch) {

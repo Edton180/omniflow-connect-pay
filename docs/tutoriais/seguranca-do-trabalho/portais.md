@@ -28,7 +28,7 @@ A aba **Pedidos** junta o que chega pelos portais:
 
 - **Novo setor**, **Novo cargo** e **Novo funcionário**: a empresa pede e a clínica confere. Ao aprovar, o cadastro é criado com as regras de sempre (CPF válido, setor e cargo da empresa);
 - **Agendar exame**: a empresa escolhe o tipo do ASO e a data desejada, até para quem **ainda não foi cadastrado** (por exemplo, um admissional). Ao aprovar, escolha a data, a hora e o local: o agendamento entra na Agenda de exames e, se a pessoa era nova, ela entra no cadastro da empresa;
-- **Atestado**: o funcionário manda a foto ou o PDF. Clique em **Arquivo** para conferir; ao aprovar, ajuste o motivo, o início, os dias e o CID. O afastamento é registrado e o atestado fica nos documentos do funcionário.
+- **Atestado**: o funcionário manda a foto ou o PDF. Clique em **Arquivo** para conferir; ao aprovar, ajuste o motivo, o início, os dias e o CID, ou clique em **Ler o atestado com IA** para preencher esses campos pela foto (confira antes de aprovar). O afastamento é registrado e o atestado fica nos documentos do funcionário.
 
 Para recusar, escreva o motivo: ele aparece no portal. A resposta de cada pedido também aparece na conversa.
 

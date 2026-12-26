@@ -2390,6 +2390,7 @@ return [
             'sent_count' => 'int',
             'description' => 'string',
             'category_id' => 'uuid',
+            'cost_center_id' => 'uuid',
             'metadata' => 'json',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
