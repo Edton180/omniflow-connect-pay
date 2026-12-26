@@ -92,7 +92,8 @@ export default function SystemUpdate() {
   const apply = async () => {
     setAsk(false);
     setBusy(true);
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "apply" } });
+    // Sem código novo, só chega aqui para repetir uma atualização que falhou: reaplica o mesmo código
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "apply", force: !s?.available } });
     setBusy(false);
     if (error || data?.success === false) return toast.error(error?.message || data?.error);
     toast.success("Atualização iniciada. Acompanhe o andamento aqui.");
@@ -128,6 +129,7 @@ export default function SystemUpdate() {
   };
 
   const p = s?.progress;
+  const failed = job?.state === "error" || p?.state === "error";
   const bob = s?.whatsapp_bob;
   const evo = s?.evolution;
 
@@ -235,8 +237,8 @@ export default function SystemUpdate() {
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => setAsk(true)} disabled={(s.latest ? !s.available : !!s.can_apply) || busy || running}>
-                    {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar agora
+                  <Button onClick={() => setAsk(true)} disabled={(s.latest ? !(s.available || failed) : !!s.can_apply) || busy || running}>
+                    {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}{!s.available && failed ? "Atualizar de novo" : "Atualizar agora"}
                   </Button>
                   {!s.can_apply && (
                     <div className="flex items-start gap-2 rounded-md border p-3 text-sm"><Terminal className="h-4 w-4 mt-0.5" /><div>Ou no servidor: <code className="font-mono">{s.how_to}</code></div></div>

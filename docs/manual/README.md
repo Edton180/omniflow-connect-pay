@@ -140,9 +140,20 @@ ligações de voz pelo **WhatsApp oficial** (API da Meta).
   IA), a conversa aparece separada entre cliente e atendente. Avise o cliente que a ligação é gravada. O
   vídeo nunca é gravado.
 
+- **Menu de voz (API WhatsApp BOB):** no mesmo lugar, escolha um **Menu de voz** (ou **Gerenciar menus**, até
+  10). A ligação recebida é atendida com a **saudação** enquanto a equipe não atende; passado o **tempo de
+  espera**, fora do horário do canal ou sem ninguém on-line, toca o aviso de **indisponível**, desliga e manda a
+  **mensagem na conversa** (coloque ali as opções, porque o WhatsApp não tem teclas nas ligações). O áudio é
+  criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo. O primeiro atendente que atender
+  entra na hora e a saudação para.
+
 | Gravar e transcrever (BOB) | Gravação e transcrição no histórico |
 |---|---|
 | ![Gravação BOB](../screenshots/chamadas/bob-gravacao.png) | ![Histórico BOB](../screenshots/chamadas/bob-gravacao-historico.png) |
+
+| Menu de voz |
+|---|
+| ![Menu de voz](../screenshots/chamadas/menu-de-voz.png) |
 
 **Ligações pelo WhatsApp oficial**
 
@@ -297,6 +308,23 @@ o quadro, e os números do topo contam só o que foi ganho de fato.
 ![Ganho com comemoração](../screenshots/crm/ganho.png)
 
 ![Perder com motivo](../screenshots/crm/perder.png)
+
+**Editar as colunas pelo quadro:** cada etapa tem o menu **⋮** no topo da coluna, com **Renomear** (ou clique
+duas vezes no nome), **Cor**, **Automações** e **Excluir etapa**. No fim do quadro, **Nova etapa** cria uma
+coluna. Ao excluir uma etapa com cards, escolha para qual etapa eles vão: nenhum card é apagado (os da lixeira
+vão junto). O botão **Etapas** também permite renomear, criar e excluir da mesma forma.
+
+| ![Menu da etapa](../screenshots/crm/editar-menu-da-etapa.png) | ![Renomear a etapa](../screenshots/crm/editar-renomear.png) |
+|---|---|
+| ![Nova etapa](../screenshots/crm/editar-nova-etapa.png) | ![Excluir a etapa movendo os cards](../screenshots/crm/editar-excluir-etapa.png) |
+
+**Editar as abas:** o botão ao lado das abas abre **Abas do painel**. Renomeie **Em aberto, Ganhos, Perdidos e
+Todos**, esconda as que não usa (o olho) e mude a ordem com as setas. **Nova aba** cria uma aba com o nome que
+quiser (ex.: Pedidos) e mostra só as etapas marcadas nela. **Voltar ao padrão** desfaz tudo. Cada painel tem
+as próprias abas, e esconder ou excluir uma aba nunca apaga cards.
+
+| ![Abas do painel](../screenshots/crm/editar-abas.png) | ![Aba nova no quadro](../screenshots/crm/editar-aba-nova.png) |
+|---|---|
 
 ![Cards ganhos e perdidos](../screenshots/crm/quadro.png)
 

@@ -95,6 +95,69 @@ class CrmRules
         return $changes;
     }
 
+    /** Abas de situação que vêm prontas em todo painel de vendas. */
+    public const BUILTIN_TABS = ['open' => 'Em aberto', 'won' => 'Ganhos', 'lost' => 'Perdidos', 'all' => 'Todos'];
+
+    public const MAX_TABS = 20;
+
+    /**
+     * Abas do painel (Em aberto, Ganhos, Perdidos, Todos e as criadas pela empresa).
+     * As prontas podem ser renomeadas e escondidas; as novas mostram os cards das etapas escolhidas.
+     * null volta ao padrão.
+     */
+    public static function statusTabs(mixed $raw, string $tenant): ?string
+    {
+        $list = is_string($raw) ? json_decode($raw, true) : $raw;
+        if ($list === null) {
+            return null;
+        }
+        if (! is_array($list) || count($list) > self::MAX_TABS) {
+            throw new DataException('Abas inválidas.', 422, 'invalid_tabs');
+        }
+        $clean = [];
+        $seen = [];
+        foreach (array_values($list) as $t) {
+            $key = (string) ($t['key'] ?? '');
+            $label = trim((string) ($t['label'] ?? ''));
+            $custom = (bool) preg_match('/^c_[a-z0-9]{1,24}$/', $key);
+            if ((! $custom && ! isset(self::BUILTIN_TABS[$key])) || isset($seen[$key])) {
+                throw new DataException('Aba inválida.', 422, 'invalid_tab');
+            }
+            if ($label === '' || mb_strlen($label) > 40) {
+                throw new DataException('Dê um nome de até 40 letras para cada aba.', 422, 'invalid_tab_label');
+            }
+            $seen[$key] = true;
+            $item = ['key' => $key, 'label' => $label, 'hidden' => (bool) ($t['hidden'] ?? false)];
+            if ($custom) {
+                $ids = array_values(array_unique(array_map('strval', (array) ($t['column_ids'] ?? []))));
+                if (! $ids || DB::table('crm_columns')->whereIn('id', $ids)->where('tenant_id', $tenant)->count() !== count($ids)) {
+                    throw new DataException('Escolha as etapas que a aba mostra.', 422, 'invalid_tab_columns');
+                }
+                $item['column_ids'] = $ids;
+            }
+            $clean[] = $item;
+        }
+        foreach (self::BUILTIN_TABS as $key => $default) {
+            if (! isset($seen[$key])) {
+                // Aba pronta que sumiu da lista fica escondida, nunca apagada
+                $clean[] = ['key' => $key, 'label' => $default, 'hidden' => true];
+            }
+        }
+        if (! array_filter($clean, fn ($t) => ! $t['hidden'])) {
+            throw new DataException('Deixe pelo menos uma aba visível.', 422, 'no_visible_tab');
+        }
+
+        return json_encode($clean, JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Etapa com cards (mesmo na lixeira) só sai pela ação crm-column-delete, que move os cards antes. */
+    public static function checkColumnDelete(array $old): void
+    {
+        if (DB::table('crm_leads')->where('column_id', $old['id'] ?? '')->exists()) {
+            throw new DataException('Mova os cards desta etapa para outra antes de excluir.', 409, 'column_not_empty');
+        }
+    }
+
     /** Primeiro painel ativo da empresa; cria "Funil de vendas" se não houver nenhum. */
     public static function defaultPipeline(string $tenant): string
     {

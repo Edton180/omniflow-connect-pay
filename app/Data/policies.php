@@ -72,6 +72,7 @@ return [
     'invoices' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'landing_page_settings' => ['select' => ['public'], 'insert' => [], 'update' => [], 'delete' => []],
     'menu_items' => ['all' => ['via:menu_id:channel_menus:via:channel_id:channels:tenant']],
+    'call_menus' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
     'calls' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'messages' => ['select' => ['via:ticket_id:tickets:ticket_visible'], 'insert' => ['via:ticket_id:tickets:ticket_visible'], 'update' => ['via:ticket_id:tickets:tenant'], 'delete' => ['via:ticket_id:tickets:tenant_admin']],
     'n8n_configs' => ['all' => ['tenant_admin']],
