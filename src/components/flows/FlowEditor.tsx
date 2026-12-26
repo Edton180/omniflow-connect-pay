@@ -4,7 +4,7 @@ import {
   type Connection, type Edge, type EdgeChange, type NodeChange, type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeft, ClipboardPaste, Copy, Download, LayoutGrid, Loader2, Plus, Save, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, Copy, Download, FlaskConical, LayoutGrid, Loader2, Plus, Save, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,8 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { BLOCKS, SummaryContext, autoLayout, nodeTypes, type BlockData, type FlowNode } from "./flowBlocks";
 import { TRIGGERS } from "./flowTriggers";
+import { FlowTester } from "./FlowTester";
+import { TemplateFields } from "./TemplateFields";
 
 export type FlowRow = {
   id: string;
@@ -46,6 +48,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const [selected, setSelected] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [queues, setQueues] = useState<{ id: string; name: string }[]>([]);
   const [agents, setAgents] = useState<{ id: string; full_name: string }[]>([]);
@@ -235,7 +238,9 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       if (n.type !== "start" && !edges.some((e) => e.target === n.id)) list.push(`"${BLOCKS[n.type!]?.label}" não está ligado a nada`);
       if (n.type === "queue" && !d.queue_id) list.push("Transferir para fila: escolha a fila");
       if (n.type === "agent" && !d.agent_id) list.push("Transferir para atendente: escolha o atendente");
-      if (n.type === "menu" && !(d.options || []).length) list.push("Menu sem opções");
+      if (n.type === "menu" && !d.source_url && !(d.options || []).length) list.push("Menu sem opções");
+      if (n.type === "menu" && d.source_url && !/^https?:\/\//.test(d.source_url)) list.push("Menu de outro sistema: o endereço começa com http ou https");
+      if (n.type === "template" && (!d.channel_id || !d.template_name) && !(d.text || "").trim()) list.push("Modelo do WhatsApp: escolha a conexão e o modelo");
       if (n.type === "media" && !d.url) list.push("Arquivo ou mídia: falta o endereço do arquivo");
       if (n.type === "location" && (!d.latitude || !d.longitude)) list.push("Localização: faltam as coordenadas");
       if (n.type === "contact" && !d.phone) list.push("Cartão de contato: falta o telefone");
@@ -308,6 +313,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
           <Button variant="outline" size="sm" onClick={organize}><LayoutGrid className="mr-1 h-4 w-4" />Organizar</Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="mr-1 h-4 w-4" />Importar</Button>
           <Button variant="outline" size="sm" onClick={exportJson}><Download className="mr-1 h-4 w-4" />Exportar</Button>
+          <Button variant="outline" size="sm" onClick={() => setTesting(true)} title="Conversar com o fluxo como se fosse o cliente, sem enviar nada"><FlaskConical className="mr-1 h-4 w-4" />Testar</Button>
           <Button size="sm" onClick={save} disabled={saving}>{saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Salvar</Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
         </div>
@@ -493,6 +499,26 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
               )}
 
               {node.type === "menu" && (
+                <div className="space-y-1 rounded-md border p-2">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <Checkbox checked={d.source_url !== undefined} onCheckedChange={(v) => update(v ? { source_url: "https://", source_path: "", source_label: "name", source_value: "id" } : { source_url: undefined, source_path: undefined, source_label: undefined, source_value: undefined })} />
+                    Opções de outro sistema
+                  </label>
+                  {d.source_url !== undefined && (
+                    <>
+                      <Input value={d.source_url} onChange={(e) => update({ source_url: e.target.value })} placeholder="https://api.suaempresa.com/horarios?cidade={cidade}" />
+                      <Input value={d.source_path || ""} onChange={(e) => update({ source_path: e.target.value })} placeholder="Onde está a lista no JSON, ex.: data.items (vazio = a resposta é a lista)" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input value={d.source_label || ""} onChange={(e) => update({ source_label: e.target.value })} placeholder="Campo do texto (name)" />
+                        <Input value={d.source_value || ""} onChange={(e) => update({ source_value: e.target.value })} placeholder="Campo do valor (id)" />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Na hora do menu o robô busca a lista (GET, até 30 itens) e mostra cada item como opção. A escolha fica na variável e o valor em variável_valor (ex.: {"{horario}"} e {"{horario_valor}"}). Sem resposta ou lista vazia, segue pela saída "Sem opções".</p>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {node.type === "menu" && !d.source_url && (
                 <div className="space-y-1">
                   <Label>Opções (cada uma tem a sua saída)</Label>
                   {(d.options || []).map((o, i) => (
@@ -742,6 +768,8 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
                 </>
               )}
 
+              {node.type === "template" && <TemplateFields d={d} update={update} channels={channels} />}
+
               {node.type === "sequence" && (
                 <>
                   <Label>Sequência</Label>
@@ -770,6 +798,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
           )}
         </aside>
       </div>
+      <FlowTester open={testing} onOpenChange={setTesting} tenantId={flow.tenant_id} nodes={nodes} edges={edges} />
     </div>
   );
 }

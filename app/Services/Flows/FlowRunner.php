@@ -14,6 +14,7 @@ use App\Services\Channels\BusinessHours;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\MenuRouter;
+use App\Services\Channels\MetaCosts;
 use App\Services\Channels\WabaFlows;
 use App\Services\Events\EventBus;
 use App\Services\Sequences\SequenceService;
@@ -39,6 +40,15 @@ class FlowRunner
     private const MAX_INVALID = 3;
 
     private Store $db;
+
+    /**
+     * Modo de teste (botão Testar do editor): nada sai para o cliente nem para outros sistemas.
+     * Mensagens especiais viram texto e ações (fila, CRM, etiqueta...) só são descritas com "⚙️".
+     */
+    private bool $dry = false;
+
+    /** @var (callable(string): void)|null resposta do teste, para as mensagens especiais */
+    private $dryReply = null;
 
     public function __construct()
     {
@@ -230,7 +240,9 @@ class FlowRunner
             $vars[$var] = $answer;
             $this->saveVars($session, $vars);
             $field = (string) ($data['save_to'] ?? '');
-            if ($answer !== '' && in_array($field, ['name', 'email', 'phone'], true)) {
+            if ($this->dry) {
+                // teste: não grava no contato
+            } elseif ($answer !== '' && in_array($field, ['name', 'email', 'phone'], true)) {
                 $this->db->update('contacts', $contact['id'], [$field => mb_substr($answer, 0, 190)]);
                 $contact[$field] = $answer;
             } elseif ($answer !== '' && str_starts_with($field, 'custom:') && ($key = self::slug(substr($field, 7))) !== '') {
@@ -242,7 +254,11 @@ class FlowRunner
         }
 
         if ($node['type'] === 'menu') {
-            $options = is_array($data['options'] ?? null) ? $data['options'] : [];
+            $dynamic = self::isDynamic($data);
+            $options = $dynamic ? (array) ($vars['_options'][$node['id']] ?? []) : (is_array($data['options'] ?? null) ? $data['options'] : []);
+            if ($dynamic) {
+                $node['data']['options'] = $options;
+            }
             $choice = self::choose($options, $text);
             // "menu", "voltar", "0"... voltam ao começo do fluxo
             if ($choice === null && in_array(MenuRouter::normalize($text), ['menu', 'inicio', 'voltar', '0', '#'], true)) {
@@ -276,10 +292,15 @@ class FlowRunner
             $var = self::slug((string) ($data['variable'] ?? ''));
             if ($var !== '') {
                 $vars[$var] = (string) ($choice['label'] ?? '');
+                if ($dynamic) {
+                    // valor do sistema externo (ex.: código do produto) além do texto mostrado
+                    $vars[$var.'_valor'] = (string) ($choice['value'] ?? $choice['label'] ?? '');
+                }
             }
+            unset($vars['_options'][$node['id']]);
             $this->saveVars($session, $vars);
 
-            return $this->walk($flow, $this->session($session['id']), $this->next($flow, $node['id'], (string) $choice['id']), $channel, $ticket, $contact, $reply);
+            return $this->walk($flow, $this->session($session['id']), $this->next($flow, $node['id'], $dynamic ? 'chosen' : (string) $choice['id']), $channel, $ticket, $contact, $reply);
         }
 
         return $this->walk($flow, $session, $this->next($flow, $node['id']), $channel, $ticket, $contact, $reply);
@@ -300,6 +321,14 @@ class FlowRunner
             DB::table('flow_sessions')->where('id', $session['id'])->update(['current_node' => $node['id'], 'steps' => DB::raw('steps + 1'), 'updated_at' => now()]);
 
             try {
+                if ($this->dry && ($done = $this->dryStep($node, $data, $say, $reply, $session)) !== null) {
+                    if ($done) {
+                        return true;
+                    }
+                    $nodeId = $this->next($flow, $node['id'], $node['type'] === 'webhook' ? 'ok' : null);
+
+                    continue;
+                }
                 switch ($node['type']) {
                     case 'message':
                         if (($t = self::variation($data)) !== '') {
@@ -319,6 +348,21 @@ class FlowRunner
                         }
                         break;
 
+                    case 'template':
+                        // Modelo aprovado do WhatsApp oficial (sai mesmo fora da janela de 24 h); outra conexão recebe o texto alternativo
+                        $name = trim((string) ($data['template_name'] ?? ''));
+                        if ($name !== '' && MetaCosts::isWaba($channel) && ($data['channel_id'] ?? null) === ($channel['id'] ?? null)) {
+                            $params = [];
+                            foreach ((array) ($data['params'] ?? []) as $key => $value) {
+                                $params[] = ['type' => 'text', 'text' => $say((string) $value) ?: '-'] + (ctype_digit((string) $key) ? [] : ['parameter_name' => (string) $key]);
+                            }
+                            $this->rich($ticket, $contact, '[Modelo '.$name.']', ['type' => 'template', 'templateName' => $name, 'languageCode' => (string) ($data['template_language'] ?? '') ?: 'pt_BR',
+                                'components' => $params ? [['type' => 'body', 'parameters' => $params]] : []]);
+                        } elseif (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                            $reply($say($t));
+                        }
+                        break;
+
                     case 'question':
                         $reply($say(trim((string) ($data['text'] ?? '')) ?: 'Pode me responder, por favor?'));
                         $this->wait($session, $node['id']);
@@ -326,6 +370,25 @@ class FlowRunner
                         return true;
 
                     case 'menu':
+                        if (self::isDynamic($data)) {
+                            // Opções vindas de outro sistema (GET que devolve uma lista em JSON)
+                            $options = $this->fetchOptions($data, $contact, $vars, $ticket);
+                            if (! $options) {
+                                $target = $this->next($flow, $node['id'], 'fail');
+                                if ($target) {
+                                    $nodeId = $target;
+
+                                    continue 2;
+                                }
+                                $reply('⚠️ Opções indisponíveis no momento. Vou chamar um atendente.');
+                                $this->finish($session, 'done');
+
+                                return true;
+                            }
+                            $vars['_options'] = [$node['id'] => $options] + (array) ($vars['_options'] ?? []);
+                            $this->saveVars($session, $vars);
+                            $node['data']['options'] = $options;
+                        }
                         $this->sendMenu($node, $ticket, $contact, $vars, $reply);
                         $this->wait($session, $node['id']);
 
@@ -640,9 +703,217 @@ class FlowRunner
         $reply($this->menuText($node, $contact, $vars, $ticket));
     }
 
+    /** Menu com as opções vindas de outro sistema (Menu de opções › "Opções de outro sistema"). */
+    public static function isDynamic(array $data): bool
+    {
+        return trim((string) ($data['source_url'] ?? '')) !== '';
+    }
+
+    /**
+     * Busca as opções do menu: GET no endereço (com as variáveis preenchidas), lista em JSON no
+     * caminho informado; cada item vira uma opção com o texto do campo escolhido. Até 30 opções.
+     *
+     * @return list<array{id: string, label: string, value: string}>
+     */
+    private function fetchOptions(array $data, array $contact, array $vars, array $ticket): array
+    {
+        $enc = fn (array $a) => array_map(fn ($v) => is_scalar($v) ? rawurlencode((string) $v) : $v, $a);
+        $url = $this->fill(trim((string) ($data['source_url'] ?? '')), $enc($contact), $enc($vars), $ticket);
+        if (! EventBus::allowedUrl($url)) {
+            return [];
+        }
+        try {
+            $res = Http::timeout(8)->acceptJson()->withoutRedirecting()->get($url);
+        } catch (Throwable $e) {
+            Log::info('Opções do menu não carregaram', ['url' => $url, 'error' => $e->getMessage()]);
+
+            return [];
+        }
+        $path = trim((string) ($data['source_path'] ?? ''));
+        $list = $res->successful() ? ($path !== '' ? data_get($res->json(), $path) : $res->json()) : null;
+        if (! is_array($list) || ! array_is_list($list)) {
+            return [];
+        }
+        $labelKey = trim((string) ($data['source_label'] ?? ''));
+        $valueKey = trim((string) ($data['source_value'] ?? ''));
+        $out = [];
+        foreach (array_slice($list, 0, 30) as $i => $item) {
+            $label = is_array($item) ? data_get($item, $labelKey !== '' ? $labelKey : 'name') : $item;
+            if (! is_scalar($label) || trim((string) $label) === '') {
+                continue;
+            }
+            $value = is_array($item) && $valueKey !== '' ? data_get($item, $valueKey) : $label;
+            $out[] = ['id' => 'd'.($i + 1), 'label' => mb_substr(trim((string) $label), 0, 100), 'value' => mb_substr(is_scalar($value) ? (string) $value : '', 0, 190)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Bloco no modo de teste: null = roda normalmente (mensagens, perguntas, condições...);
+     * false = descreve a ação e segue; true = descreve e termina o fluxo (fila, atendente, encerrar...).
+     */
+    private function dryStep(array $node, array $data, callable $say, callable $reply, array $session): ?bool
+    {
+        $text = fn () => ($t = trim((string) ($data['text'] ?? ''))) !== '' ? $reply($say($t)) : null;
+        $name = fn (string $table, ?string $id, string $col = 'name') => $id ? (string) DB::table($table)->where('id', $id)->value($col) : '';
+        $act = fn (string $t) => $reply('⚙️ '.$t);
+        $end = function () use ($session) {
+            $this->finish($session, 'done');
+
+            return true;
+        };
+        switch ($node['type']) {
+            case 'media':
+                $reply('📎 '.(trim($say((string) ($data['caption'] ?? ''))) ?: (string) ($data['url'] ?? 'Arquivo')));
+
+                return false;
+            case 'template':
+                ($n = trim((string) ($data['template_name'] ?? ''))) !== '' ? $reply('📄 Modelo do WhatsApp: '.$n) : $text();
+
+                return false;
+            case 'wait':
+                $act('Espera '.max(1, (int) ($data['minutes'] ?? 1)).' min (no teste segue direto)');
+
+                return false;
+            case 'webhook':
+                $act('Chamaria '.($data['method'] ?? 'POST').' '.($data['url'] ?? '').' (não é chamado no teste; segue por "Deu certo")');
+
+                return false;
+            case 'ai':
+                $text();
+                $act('Passa a conversa para o agente de IA '.$name('ai_agents', $data['ai_agent_id'] ?? null));
+
+                return $end();
+            case 'stop_bot':
+                $text();
+                $act('Desliga o robô para este contato e manda para a equipe');
+
+                return $end();
+            case 'queue':
+                $queue = $name('queues', $data['queue_id'] ?? null);
+                if (($t = trim((string) ($data['text'] ?? ''))) !== '') {
+                    $reply($say(str_replace('{queue_name}', $queue, $t)));
+                }
+                $act('Transfere para a fila '.$queue);
+
+                return $end();
+            case 'agent':
+                $text();
+                $act('Transfere para '.$name('profiles', $data['agent_id'] ?? null, 'full_name'));
+
+                return $end();
+            case 'crm':
+                $act('Cria ou move a oportunidade no CRM para '.$name('crm_columns', $data['column_id'] ?? null));
+
+                return false;
+            case 'evaluation':
+                $act('Envia a pesquisa de satisfação');
+
+                return $end();
+            case 'task':
+                $act('Cria a tarefa "'.$say(trim((string) ($data['text'] ?? '')) ?: 'Retornar contato de {name}').'"');
+
+                return false;
+            case 'waba_form':
+                $act('Envia o formulário do WhatsApp '.(string) (WabaFlows::find((string) ($data['flow_id'] ?? ''))['name'] ?? ''));
+
+                return false;
+            case 'note':
+                $act('Anotação no contato: '.$say(trim((string) ($data['text'] ?? ''))));
+
+                return false;
+            case 'schedule':
+                $act('Agenda "'.$say(trim((string) ($data['text'] ?? ''))).'" para daqui a '.max(1, (int) ($data['minutes'] ?? 1440)).' min');
+
+                return false;
+            case 'sequence':
+                $act('Inscreve na sequência '.$name('sequences', $data['sequence_id'] ?? null));
+
+                return false;
+            case 'tag':
+                $act('Etiqueta o contato: '.(is_array($data['tags'] ?? null) ? implode(', ', $data['tags']) : (string) ($data['tags'] ?? '')));
+
+                return false;
+            case 'end':
+                $text();
+                $act('Encerra o atendimento'.(($r = trim((string) ($data['reason'] ?? ''))) !== '' ? " ({$r})" : ''));
+
+                return $end();
+        }
+
+        return null;
+    }
+
+    /**
+     * Botão Testar do editor: roda o desenho (mesmo sem salvar) com as mensagens do cliente de teste,
+     * dentro de uma transação desfeita no fim. Nada é enviado nem gravado.
+     *
+     * @param  list<string>  $texts  mensagens do cliente, na ordem; a primeira começa o fluxo
+     * @return array{replies: list<array{after: int, text: string}>, status: string, variables: array<string, mixed>}
+     */
+    public function simulate(string $tenantId, array $draft, array $texts, ?string $contactName = null): array
+    {
+        $out = [];
+        $status = 'done';
+        $variables = [];
+        $this->dry = true;
+        mt_srand(crc32(json_encode($draft['nodes'] ?? [])));
+        DB::beginTransaction();
+        try {
+            $flowId = Schema::newId();
+            DB::table('flows')->insert(['id' => $flowId, 'tenant_id' => $tenantId, 'name' => 'Teste', 'is_active' => false, 'trigger_type' => 'new_ticket',
+                'channel_ids' => '[]', 'nodes' => json_encode(array_values((array) ($draft['nodes'] ?? []))), 'edges' => json_encode(array_values((array) ($draft['edges'] ?? []))),
+                'execution_count' => 0, 'priority' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            $contact = ['id' => Schema::newId(), 'tenant_id' => $tenantId, 'name' => $contactName ?: 'Cliente de teste', 'phone' => '5500000000000'];
+            DB::table('contacts')->insert($contact + ['created_at' => now(), 'updated_at' => now()]);
+            $ticket = ['id' => Schema::newId(), 'tenant_id' => $tenantId, 'contact_id' => $contact['id'], 'channel' => 'teste', 'status' => 'open'];
+            DB::table('tickets')->insert($ticket + ['priority' => 'medium', 'created_at' => now(), 'updated_at' => now()]);
+            $flow = $this->flow($flowId, true);
+            $start = collect($flow['nodes'])->firstWhere('type', 'start');
+            if (! $start) {
+                throw new \InvalidArgumentException('O fluxo não tem bloco de início.');
+            }
+            $channel = ['id' => null, 'tenant_id' => $tenantId, 'type' => 'teste'];
+            foreach (array_values($texts) as $i => $text) {
+                $reply = function (string $t) use (&$out, $i) {
+                    $out[] = ['after' => $i, 'text' => $t];
+                };
+                $this->dryReply = $reply;
+                $session = DB::table('flow_sessions')->where('ticket_id', $ticket['id'])->orderByDesc('created_at')->first();
+                if (! $session) {
+                    $id = Schema::newId();
+                    DB::table('flow_sessions')->insert(['id' => $id, 'tenant_id' => $tenantId, 'flow_id' => $flowId, 'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'],
+                        'current_node' => $start['id'], 'status' => 'running', 'variables' => '[]', 'steps' => 0, 'created_at' => now(), 'updated_at' => now()]);
+                    $this->walk($flow, $this->session($id), $this->next($flow, $start['id']), $channel, $ticket, $contact, $reply);
+                } elseif ($session->status === 'waiting') {
+                    $current = $this->flow((string) $session->flow_id, true) ?? $flow;
+                    $this->resume($current, (array) $session, $channel, $ticket, $contact, (string) $text, $reply);
+                } else {
+                    break; // fluxo já terminou: o resto das mensagens iria para a equipe
+                }
+            }
+            $last = DB::table('flow_sessions')->where('ticket_id', $ticket['id'])->orderByDesc('created_at')->first();
+            $status = (string) ($last->status ?? 'done');
+            $variables = array_filter($last ? $this->vars((array) $last) : [], fn ($k) => ! str_starts_with((string) $k, '_'), ARRAY_FILTER_USE_KEY);
+        } finally {
+            DB::rollBack();
+            $this->dry = false;
+            $this->dryReply = null;
+            mt_srand();
+        }
+
+        return ['replies' => $out, 'status' => $status, 'variables' => $variables];
+    }
+
     /** Mensagem especial (botões, lista, localização, contato, Pix) pela fila de envio do canal. */
     private function rich(array $ticket, array $contact, string $content, array $rich): void
     {
+        if ($this->dry) {
+            $this->dryReply?->__invoke(trim($content."\n".implode("\n", array_map(fn ($b, $i) => ($i + 1).'. '.($b['title'] ?? ''), $items = array_values($rich['buttons'] ?? $rich['listSections'][0]['rows'] ?? []), array_keys($items)))));
+
+            return;
+        }
         $this->db->insert('messages', [
             'ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'is_from_contact' => false, 'status' => 'sending',
             'content' => $content, 'payload' => ['rich' => $rich],
