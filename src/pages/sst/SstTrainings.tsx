@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,11 +27,11 @@ import { cn } from "@/lib/utils";
 import { fmtDate } from "@/lib/sst";
 import { fmtWhen, todayIso } from "@/lib/sst-leaves";
 import {
-  COMPLIANCE, PARTICIPANT_STATUS, TRAINING_STATUS, compliance, printAttendance, printCertificates, trainingTitle,
-  type ParticipantStatus, type SstCourse, type SstCourseRequirement, type SstParticipant, type SstTraining,
+  COMPLIANCE, MODALITY, NR35_REGULARIZE_UNTIL, STANDARD_COURSES, PARTICIPANT_STATUS, TRAINING_STATUS, compliance, modalityProblem, nr35ToRegularize, printAttendance, printCertificates, trainingTitle,
+  type Modality, type ParticipantStatus, type SstCourse, type SstCourseRequirement, type SstParticipant, type SstTraining,
 } from "@/lib/sst-trainings";
 import { toast } from "sonner";
-import { Award, CalendarPlus, CheckCircle2, ClipboardList, GraduationCap, Loader2, Pencil, Plus, Receipt, Signature, Trash2, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, Award, CalendarPlus, CheckCircle2, ClipboardList, GraduationCap, Loader2, Pencil, Plus, Receipt, Signature, Trash2, UserPlus, Users } from "lucide-react";
 
 type Emp = { id: string; name: string; company_id: string; role_id: string | null; status: string; cpf: string | null };
 type Company = { id: string; name: string; trade_name: string | null };
@@ -104,6 +104,7 @@ export default function SstTrainingsPage() {
   const pending = status.filter((s) => s.state !== "ok" && (filterCompany === "all" || emp(s.employee_id)?.company_id === filterCompany));
   const upcoming = trainings.filter((t) => t.status === "planned" && t.starts_at.slice(0, 10) >= today).sort((a, z) => a.starts_at.localeCompare(z.starts_at));
   const count = (s: string) => status.filter((x) => x.state === s).length;
+  const regularize = useMemo(() => nr35ToRegularize(trainings, parts, courses, today).filter((r) => filterCompany === "all" || r.participant.company_id === filterCompany), [trainings, parts, courses, today, filterCompany]);
 
   const brand = async () => {
     const { data } = await db.from("tenants").select("name, logo_url").eq("id", effectiveTenantId).maybeSingle();
@@ -147,6 +148,20 @@ export default function SstTrainingsPage() {
     load();
   };
 
+  /** Cadastra os cursos com carga e reciclagem fixadas na NR que ainda não existem (pelo nome). */
+  const addStandard = async () => {
+    const have = new Set(courses.map((c) => c.name.trim().toLowerCase()));
+    const missing = STANDARD_COURSES.filter((c) => !have.has(c.name.toLowerCase()));
+    if (!missing.length) { toast.info("Os cursos das NRs já estão cadastrados."); return; }
+    setSaving(true);
+    const { error } = await db.from("sst_courses").insert(missing.map((c) => ({ ...c, tenant_id: effectiveTenantId, active: true })));
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${missing.length} curso(s) cadastrado(s): NR-35 e NR-10 com as cargas da norma.`);
+    setTab("cursos");
+    load();
+  };
+
   // ---------------------------------------------------------------- turmas
   const saveTraining = async () => {
     const f = trainingForm;
@@ -154,9 +169,11 @@ export default function SstTrainingsPage() {
     if (f.kind === "training" && !f.course_id) { toast.error("Escolha o curso."); return; }
     if (f.kind === "event" && !f.title?.trim()) { toast.error("Informe o nome do evento."); return; }
     if (!f.start) { toast.error("Informe a data e a hora."); return; }
+    const problem = f.kind === "training" ? modalityProblem(course(f.course_id ?? null)?.nr, f.modality ?? "presencial", f.start ? new Date(f.start).toISOString() : null) : null;
+    if (problem) { toast.error(problem); return; }
     setSaving(true);
     const values = {
-      kind: f.kind, course_id: f.kind === "training" ? f.course_id : null, title: f.kind === "event" ? f.title?.trim() : null, company_id: f.company_id || null,
+      kind: f.kind, modality: f.kind === "training" ? f.modality ?? "presencial" : "presencial", course_id: f.kind === "training" ? f.course_id : null, title: f.kind === "event" ? f.title?.trim() : null, company_id: f.company_id || null,
       starts_at: new Date(f.start).toISOString(), ends_at: f.end ? new Date(f.end).toISOString() : null, place: f.place || null,
       instructor_id: f.instructor_id || null, instructor_name: f.instructor_name || null, seats: f.seats ? Number(f.seats) : null,
       price: f.price ? Number(f.price.replace(",", ".")) : null, cost: f.cost ? Number(f.cost.replace(",", ".")) : null, remind: f.remind ?? true, notes: f.notes || null,
@@ -239,11 +256,11 @@ export default function SstTrainingsPage() {
     load();
   };
 
-  const newTraining = (preset?: Partial<TrainingForm>) => setTrainingForm({ kind: "training", remind: true, ...preset });
-  const enrollFromPending = (employeeId: string, courseId: string) => {
+  const newTraining = (preset?: Partial<TrainingForm>) => setTrainingForm({ kind: "training", modality: "presencial", remind: true, ...preset });
+  const enrollFromPending = (employeeId: string, courseId: string, presential = false) => {
     const e = emp(employeeId);
-    const t = upcoming.find((x) => x.course_id === courseId && (!x.company_id || x.company_id === e?.company_id));
-    if (!t) { newTraining({ course_id: courseId, company_id: e?.company_id }); toast.info("Nenhuma turma prevista deste curso: crie uma."); return; }
+    const t = upcoming.find((x) => x.course_id === courseId && (!x.company_id || x.company_id === e?.company_id) && (!presential || (x.modality ?? "presencial") === "presencial"));
+    if (!t) { newTraining({ course_id: courseId, company_id: e?.company_id }); toast.info(`Nenhuma turma${presential ? " presencial" : ""} prevista deste curso: crie uma.`); return; }
     setTab("turmas");
     setOpenId(t.id);
     setEnroll({ company_id: e?.company_id, employees: [employeeId] });
@@ -262,6 +279,7 @@ export default function SstTrainingsPage() {
       <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto">
         <PageHeader icon={GraduationCap} title="Treinamentos" description="Cursos exigidos por cargo, turmas e eventos com vagas, lista de presença, certificado com QR Code e cobrança."
           actions={<div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={addStandard} disabled={saving}><ClipboardList className="h-4 w-4 mr-2" />Cursos das NRs</Button>
             <Button variant="outline" onClick={() => setCourseForm({ active: true, reqs: [] })}><Plus className="h-4 w-4 mr-2" />Novo curso</Button>
             <Button onClick={() => newTraining()}><CalendarPlus className="h-4 w-4 mr-2" />Nova turma ou evento</Button>
           </div>} />
@@ -275,6 +293,27 @@ export default function SstTrainingsPage() {
             </TabsList>
 
             <TabsContent value="painel" className="space-y-4">
+              {regularize.length > 0 && (
+                <Card className="border-amber-500/60">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600" />NR-35: {regularize.length} certificado(s) de turma não presencial</CardTitle>
+                    <CardDescription>Desde 16/07/2026 a NR-35 só aceita treinamento presencial (Portaria MTE nº 1.259/2026). Quem fez o treinamento a distância ou semipresencial precisa refazer ou completar a parte presencial até {fmtDate(NR35_REGULARIZE_UNTIL)}.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>Funcionário</TableHead><TableHead>Empresa</TableHead><TableHead>Turma</TableHead><TableHead /></TableRow></TableHeader>
+                      <TableBody>{regularize.map(({ participant: p, training: t }) => (
+                        <TableRow key={p.id}>
+                          <TableCell className="font-medium">{emp(p.employee_id)?.name}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{companyName(p.company_id)}</TableCell>
+                          <TableCell className="text-sm">{fmtDate(t.starts_at.slice(0, 10))} · {MODALITY[t.modality ?? "presencial"]}</TableCell>
+                          <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => enrollFromPending(p.employee_id, t.course_id!, true)}><UserPlus className="h-4 w-4 mr-1" />Inscrever em turma presencial</Button></TableCell>
+                        </TableRow>
+                      ))}</TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              )}
               <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
                 {stat("Sem o treinamento exigido", count("missing"), "text-destructive")}
                 {stat("Certificado vencido", count("expired"), "text-destructive")}
@@ -323,7 +362,7 @@ export default function SstTrainingsPage() {
                       return (
                         <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpenId(t.id)}>
                           <TableCell className="whitespace-nowrap">{fmtWhen(t.starts_at)}</TableCell>
-                          <TableCell><div className="font-medium">{title(t)}</div><div className="text-xs text-muted-foreground">{t.kind === "event" ? "Evento" : "Treinamento"}{t.place ? ` · ${t.place}` : ""}{t.instructor_name ? ` · ${t.instructor_name}` : ""}</div></TableCell>
+                          <TableCell><div className="font-medium">{title(t)}</div><div className="text-xs text-muted-foreground">{t.kind === "event" ? "Evento" : `Treinamento ${MODALITY[t.modality ?? "presencial"].toLowerCase()}`}{t.place ? ` · ${t.place}` : ""}{t.instructor_name ? ` · ${t.instructor_name}` : ""}</div></TableCell>
                           <TableCell className="text-sm">{t.company_id ? companyName(t.company_id) : <span className="text-muted-foreground">Turma aberta</span>}</TableCell>
                           <TableCell className={cn("whitespace-nowrap", t.seats && n >= t.seats ? "text-amber-600 font-medium" : "")}>{n}{t.seats ? ` / ${t.seats}` : ""}</TableCell>
                           <TableCell>{statusBadge(t.status)}</TableCell>
@@ -461,6 +500,13 @@ export default function SstTrainingsPage() {
                     <SelectContent>{courses.filter((c) => c.active || c.id === trainingForm.course_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.nr ? ` · ${c.nr}` : ""}</SelectItem>)}</SelectContent>
                   </Select></div>}
             </div>
+            {trainingForm.kind === "training" && <div><Label>Modalidade</Label>
+              <Select value={trainingForm.modality ?? "presencial"} onValueChange={(v) => setTrainingForm({ ...trainingForm, modality: v as Modality })}>
+                <SelectTrigger aria-label="Modalidade"><SelectValue /></SelectTrigger>
+                <SelectContent>{(Object.keys(MODALITY) as Modality[]).map((m) => <SelectItem key={m} value={m}>{MODALITY[m]}</SelectItem>)}</SelectContent>
+              </Select>
+              {(() => { const w = modalityProblem(course(trainingForm.course_id ?? null)?.nr, trainingForm.modality ?? "presencial", trainingForm.start ? new Date(trainingForm.start).toISOString() : null); return w ? <p className="text-xs text-destructive mt-1">{w}</p> : null; })()}
+            </div>}
             <div><Label>Empresa</Label>
               <Select value={trainingForm.company_id ?? "open"} onValueChange={(v) => setTrainingForm({ ...trainingForm, company_id: v === "open" ? null : v })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
