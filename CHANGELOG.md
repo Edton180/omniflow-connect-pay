@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.142.0] - 2026-12-26
+## [12.143.0] - 2026-12-26
 
 ### Corrigido
 - **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
@@ -26,6 +26,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
   permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
   histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
+
+## [12.142.0] - 2026-12-26
+
+### Adicionado
+- **Apagar o histórico de chamadas** (tela **Chamadas**): administradores apagam uma chamada (lixeira na linha),
+  várias (seleção + **Apagar selecionadas**) ou todas (**Apagar todas**, ou só as do filtro escolhido), com
+  confirmação. A gravação e a transcrição saem junto, e o registro também é apagado na API WhatsApp BOB (2.13.0).
+  Chamadas tocando ou em andamento ficam. Rota `DELETE /api/calls/history`. Tutorial de Chamadas atualizado.
 
 ## [12.141.0] - 2026-12-26
 
