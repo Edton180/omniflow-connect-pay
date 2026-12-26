@@ -1,7 +1,7 @@
 /*
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
- * Delivery e retirada no balcão (referência: Sischef). O pedido é uma venda do PDV; aqui fica o
+ * Delivery e retirada no balcão. O pedido é uma venda do PDV; aqui fica o
  * andamento (recebido, em preparo, pronto/saiu, entregue) e o cliente recebe cada etapa pelo
  * WhatsApp que a empresa escolher. Ver docs/pdv/delivery.md.
  */

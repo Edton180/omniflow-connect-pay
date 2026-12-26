@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.674
+Para a loja que monta o pedido antes de entregar: a venda vai para uma fila, quem separa bipa cada item e o cliente é avisado.
+
+2
+00:00:08.674 --> 00:00:17.933
+Abra a venda e clique em Separar. Só os produtos entram na lista; serviço não se separa.
+
+3
+00:00:17.933 --> 00:00:24.721
+O botão passa a mostrar Na fila de separação.
+
+4
+00:00:24.721 --> 00:00:32.243
+Clique em Separação. A aba Para separar lista os pedidos na ordem em que chegaram.
+
+5
+00:00:32.243 --> 00:00:39.573
+Abra o pedido. Imprimir lista gera a lista com caixinhas para quem prefere o papel.
+
+6
+00:00:39.573 --> 00:00:49.801
+Bipe cada peça com o leitor ou a câmera. 3*código soma 3. A coluna Bipado fica verde quando bate e laranja quando falta.
+
+7
+00:00:49.801 --> 00:01:00.053
+Com Avisar o cliente no WhatsApp marcado, ele recebe "Seu pedido foi separado e está pronto". Faltou item? Concluir com N em falta registra o que faltou.
+
+8
+00:01:00.053 --> 00:01:04.937
+Clique em Concluir separação.
+
+9
+00:01:04.937 --> 00:01:12.147
+A aba Separados (2 dias) mostra quem separou, quando e se ficou item em falta.

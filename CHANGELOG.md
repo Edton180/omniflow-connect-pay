@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.127.0] - 2026-12-26
+## [12.130.0] - 2026-12-26
 
 ### Adicionado
 - **Testar o fluxo** (Fluxos do robô › Testar): conversa com o desenho atual, mesmo sem salvar, como se
@@ -11,6 +11,37 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   saídas "Escolheu uma opção" e "Sem opções"; a escolha e o valor ficam em variáveis.
 - **Bloco Modelo do WhatsApp** com variáveis do contato e do fluxo, texto para outras conexões e
   **Novo modelo** para criar e mandar para aprovação sem sair do fluxo.
+
+## [12.129.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 6c: inspeções e denúncias** (nova tela **Inspeções e denúncias**). Checklists com seções e modelos prontos.
+- **Inspeções pelo celular** com Conforme, Não conforme e Não se aplica, anotações e até 6 fotos por item, porcentagem de conformidade e relatório com fotos. Sem internet, a inspeção fica no aparelho e é enviada quando a conexão volta, sem duplicar.
+- Item não conforme vira **ação no plano de ação** da empresa e **tarefa** em Tarefas.
+- **Investigação de acidentes**: equipe, sequência dos fatos, causas imediatas, até 5 porquês, causa raiz, conclusão, ações no plano e em Tarefas, e relatório em PDF.
+- **Canal de denúncias anônimo** (Lei 14.457/2022) por empresa, com link e cartaz com QR Code (nova página pública). Quem denuncia recebe protocolo e senha para acompanhar a resposta. Nada que identifique a pessoa é guardado. Só administradores e gerentes veem as denúncias, com histórico de quem abriu, mudou a situação, respondeu ou anotou. Denúncias não são apagadas.
+- **Quadro de acidentes da NR-4** por setor e período, com taxas de frequência e de gravidade por milhão de horas trabalhadas e impressão.
+- Painel SST avisa denúncias aguardando apuração e acidentes sem investigação. Tutorial "Inspeções, investigação de acidentes e canal de denúncias" com vídeo.
+
+## [12.128.0] - 2026-12-26
+
+### Adicionado
+- **Notas avulsas** (Relatórios fiscais › Notas avulsas): NF-e sem venda para devolução ao fornecedor, remessa para conserto ou demonstração, retorno, bonificação, transferência entre lojas, perda e ajuste. A nota mexe no estoque uma vez ao ser autorizada e devolve ao ser cancelada; rascunho pode ser editado ou apagado. Na devolução ao fornecedor, o botão "NF-e de devolução" já monta a nota com os itens e a chave da nota de compra.
+- **Naturezas de operação** (Relatórios fiscais › Naturezas): oito naturezas prontas com CFOP de dentro e de fora do estado, finalidade e se a nota tira, devolve ou não mexe no estoque. Dá para criar e editar as suas.
+- **Espaço do contador** (Relatórios fiscais › Contador): pacote do mês em ZIP com os XML das notas autorizadas e canceladas por modelo, planilhas das notas, das inutilizações e do resumo do mês. O administrador gera um link só de leitura para o contador baixar sem senha, com validade, e pode revogar quando quiser.
+- **Filial com CNPJ próprio** (Configurações › Nota fiscal › Filiais): cada loja pode emitir com o próprio CNPJ, inscrição estadual, série e numeração, usando o certificado e o token da matriz ou os seus. A inutilização escolhe o CNPJ.
+
+## [12.127.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do PDV (texto e vídeo) na Central de Suporte:** orçamentos, consignado, avisos automáticos por situação do pedido, tabelas de preço e comissão, produção e formação de preço, separação de pedidos, caixa sem internet e cardápio digital por QR Code. Vídeo da cozinha regravado.
+- **Contatos:** o tutorial e o vídeo mostram como juntar cadastros duplicados.
+- Banco de demonstração com insumos da cozinha (ficha técnica do pão de queijo) e um contato repetido para a tela Duplicados.
+
+### Corrigido
+- **Caixa sem internet:** quando o computador perdia a conexão, o botão Fechar venda ficava girando e a venda não era guardada. Agora ela vai para a fila do computador na hora e é enviada quando a internet volta.
+- **Tabela de preço do cliente no caixa:** o produto escolhido pelo item em foco (Enter, Enter) entrava pelo preço normal. Agora vale o menor entre a tabela e a promoção, como na busca.
+- Documentação e comentários do PDV sem citar sistemas de terceiros.
 
 ## [12.126.0] - 2026-12-26
 
@@ -182,7 +213,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.113.0] - 2026-12-22
+## [12.130.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente

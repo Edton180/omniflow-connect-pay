@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Mesas e comandas do restaurante (referência: Sischef). O garçom abre a mesa, lança os itens
+ * Mesas e comandas do restaurante. O garçom abre a mesa, lança os itens
  * (com observação, ex.: "sem cebola"), a cozinha acompanha na tela dela, e o caixa fecha a conta:
  * a mesa vira uma venda normal do PDV (estoque, cashback, nota e caixa iguais ao balcão),
  * com a taxa de serviço opcional como item à parte.

@@ -231,3 +231,22 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   mais antiga; eleitos viram membros. Presidente só da empresa, vice só dos eleitos, funções únicas.
 - Reunião → compromisso em `appointments`. Ordem de serviço emitida e ciência assinada ficam travadas.
 - Telas `/sst/cipa` (CIPA, Brigada de incêndio, Ordens de serviço) e `/cipa/votar/:token` (pública).
+
+## Fase 6c (12.129.0): inspeções, investigação de acidentes e canal de denúncias
+
+- Tabelas `sst_checklists` (itens em JSON: id, seção, texto) e `sst_inspections` (respostas em JSON com
+  `ok`/`nok`/`na`, anotação, fotos e "gerar ação"; contagens e % calculadas no servidor; `client_uid` único
+  para a fila sem internet não duplicar). Inspeção concluída fica travada e não é excluída. Regras em
+  `SstInspections`.
+- Concluir cria, para cada item `nok` com ação, uma tarefa e uma linha em `sst_actions` (`inspection_id`).
+- `sst_accidents.investigation` (JSON: equipe, sequência, causas imediatas, porquês, causa raiz, conclusão),
+  `investigation_status` e `investigated_at`; concluir exige causa raiz. Ações em `sst_actions.accident_id`.
+- Canal de denúncias: `sst_companies.report_key` (32 caracteres, sempre gerado no servidor; vazio desliga).
+  `GET/POST /api/denuncia/{link}` e `POST /api/denuncia/acompanhar` (sem login, com limite por minuto).
+  `sst_reports` guarda só o relato, o protocolo e o hash da senha; inserção só pelo link, a equipe muda só
+  situação e resposta, nada é excluído. `sst_report_events` é o histórico (recebida, aberta, situação,
+  resposta, anotação), sem alteração. Leitura de denúncias só para administradores e gerentes.
+- Quadro NR-4: soma no navegador dos acidentes (menos trajeto) por setor, dias perdidos pelos afastamentos
+  ligados ao acidente; taxas = valor × 1.000.000 ÷ horas trabalhadas.
+- Fila sem internet no `localStorage` do aparelho (a tela precisa estar aberta antes de perder o sinal).
+- Telas `/sst/inspecoes` e `/denuncia/:key` (pública).
