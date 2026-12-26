@@ -5,6 +5,8 @@
  * dados do atendimento e anotações. Recolhe pelo botão do cabeçalho.
  */
 import { Link } from "react-router-dom";
+import { OriginBadge } from "@/components/marketing/OriginBadge";
+import { parseOrigin } from "@/lib/origin";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
@@ -164,6 +166,7 @@ export function TicketContactPanel({ ticket, onClose, onTagsChange }: { ticket: 
         {(ticket.channel || ticket.source_channel) && (
           <Row label="Canal"><TicketChannelBadge channel={ticket.source_channel?.type || ticket.channel} name={ticket.source_channel?.name} size="sm" /></Row>
         )}
+        {parseOrigin(ticket.origin) && <Row label="Origem"><OriginBadge origin={parseOrigin(ticket.origin)!} /></Row>}
         <Row label="Fila">{ticket.queue?.name || "Sem fila"}</Row>
         <Row label="Responsável">{ticket.assigned_user?.full_name || "Ninguém"}</Row>
         {ticket.contact_id && <Row label="Carteira"><WalletOwner contactId={ticket.contact_id} /></Row>}

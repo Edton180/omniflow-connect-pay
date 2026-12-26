@@ -18,7 +18,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import {
   Plus, Loader2, TrendingUp, Settings2, Trash2, Pencil, X, MessageSquare,
   Users2, DollarSign, Target, Search, ArrowRight, Phone, Mail,
-  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw, LayoutGrid, List, CalendarDays, BarChart3, SlidersHorizontal, CalendarX, Zap
+  Percent, Award, Filter, UserPlus, AlarmClock, CalendarClock, Trophy, ThumbsDown, Layers, RotateCcw, LayoutGrid, List, CalendarDays, BarChart3, SlidersHorizontal, CalendarX, Zap, Megaphone
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { RecordTasks } from "@/components/tasks/TicketTasks";
@@ -27,10 +27,13 @@ import { FieldsDialog, FieldInput, LeadsTable, LeadsCalendar, SalesReport, isOve
 import { StageAutomationsDialog, automationCount } from "@/components/crm/StageAutomations";
 import { PipelinesDialog, LoseDialog, TrashDialog, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
 import { EditableStatusTabs, TabsEditorDialog, ColumnTitle, ColumnMenu, AddColumnTile, DeleteColumnDialog, pipelineTabs, leadInTab } from "@/components/crm/BoardEditing";
+import { OriginBadge } from "@/components/marketing/OriginBadge";
+import { OriginEditor } from "@/components/marketing/OriginEditor";
+import { parseOrigin, type Origin } from "@/lib/origin";
 
 const PIPELINE_KEY = "crm.pipeline";
 const VIEW_KEY = "crm.view";
-const EMPTY_FORM = { name: "", email: "", phone: "", value: "", notes: "", contact_id: "", due_date: "", custom: {} as Record<string, unknown> };
+const EMPTY_FORM = { name: "", email: "", phone: "", value: "", notes: "", contact_id: "", due_date: "", custom: {} as Record<string, unknown>, origin: null as Origin | null };
 
 export default function CRM() {
   const { toast } = useToast();
@@ -49,6 +52,7 @@ export default function CRM() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterColumn, setFilterColumn] = useState("all");
   const [statusFilter, setStatusFilter] = useState("open");
+  const [originFilter, setOriginFilter] = useState("all");
   const [pipelinesOpen, setPipelinesOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [loseLead, setLoseLead] = useState<any>(null);
@@ -196,8 +200,16 @@ export default function CRM() {
     if (filterColumn !== "all") {
       result = result.filter((l: any) => l.column_id === filterColumn);
     }
+    if (originFilter !== "all") {
+      result = result.filter((l: any) => {
+        const o = parseOrigin(l.origin);
+        if (originFilter === "none") return !o;
+        if (originFilter === "other") return !!o && o.platform !== "meta" && o.platform !== "google";
+        return o?.platform === originFilter;
+      });
+    }
     return result;
-  }, [boardLeads, isSales, activeTab, overdueOnly, searchQuery, filterColumn]);
+  }, [boardLeads, isSales, activeTab, overdueOnly, searchQuery, filterColumn, originFilter]);
   const overdueCount = boardLeads.filter(isOverdue).length;
 
   // Edições da lista em fila: cada uma lê os campos personalizados já salvos e junta só o que mudou
@@ -291,6 +303,7 @@ export default function CRM() {
         contact_id: formData.contact_id || null,
         due_date: formData.due_date || null,
         custom: Object.keys(formData.custom).length ? formData.custom : null,
+        ...(editingLead || formData.origin ? { origin: formData.origin } : {}),
         position: editingLead ? editingLead.position : leads.filter((l: any) => l.column_id === selectedColumnId).length,
       };
       if (editingLead) {
@@ -369,6 +382,7 @@ export default function CRM() {
       contact_id: lead.contact_id || "",
       due_date: dueOf(lead) || "",
       custom: lead.custom || {},
+      origin: parseOrigin(lead.origin),
     });
     setLeadDialog(true);
   };
@@ -587,6 +601,19 @@ export default function CRM() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={originFilter} onValueChange={setOriginFilter}>
+            <SelectTrigger className="w-44" aria-label="Filtrar por origem">
+              <Megaphone className="h-4 w-4 mr-2" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as origens</SelectItem>
+              <SelectItem value="meta">Meta Ads</SelectItem>
+              <SelectItem value="google">Google Ads</SelectItem>
+              <SelectItem value="other">Outras origens</SelectItem>
+              <SelectItem value="none">Sem origem</SelectItem>
+            </SelectContent>
+          </Select>
           {searchQuery && (
             <Badge variant="secondary" className="self-center whitespace-nowrap">
               {filteredLeads.length} resultado(s)
@@ -739,6 +766,7 @@ export default function CRM() {
                           </p>
                         )}
 
+                        {parseOrigin(lead.origin) && <OriginBadge origin={parseOrigin(lead.origin)!} className="mt-1 text-[10px]" />}
                         {dueOf(lead) && (
                           <p className={`mt-1 text-[10px] flex items-center gap-1 ${isOverdue(lead) ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
                             <CalendarDays className="h-3 w-3" />{isOverdue(lead) ? "Atrasado · " : "Prazo "}{fmtDate(dueOf(lead)!)}
@@ -948,6 +976,10 @@ export default function CRM() {
                     </div>
                   </div>
                 ))}
+              </div>
+              <div className="space-y-2">
+                <Label>Origem</Label>
+                <OriginEditor value={formData.origin} onChange={(origin) => setFormData((fd) => ({ ...fd, origin }))} />
               </div>
               <div className="space-y-2">
                 <Label>Observações</Label>

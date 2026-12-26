@@ -98,4 +98,15 @@ class OriginsTest extends TestCase
         $this->assertNull(Origins::manual(['platform' => '']));
         $this->assertSame(['manual', 'google', 'Natal'], array_values(array_intersect_key(Origins::manual(['platform' => 'google', 'campaign' => 'Natal']), array_flip(['type', 'platform', 'campaign']))));
     }
+
+    public function test_origem_informada_no_card_vira_manual_e_a_do_anuncio_fica(): void
+    {
+        $ad = ['type' => 'ad', 'platform' => 'meta', 'ad_id' => '1', 'at' => '2026-12-01T00:00:00+00:00'];
+        $this->assertSame($ad, Origins::fromUser($ad, json_encode($ad)));
+        $manual = Origins::fromUser(['type' => 'ad', 'platform' => 'google', 'campaign' => 'Natal', 'ad_id' => 'forjado'], json_encode($ad));
+        $this->assertSame(['manual', 'google', 'Natal'], [$manual['type'], $manual['platform'], $manual['campaign']]);
+        $this->assertArrayNotHasKey('ad_id', $manual);
+        $this->assertNull(Origins::fromUser(null, json_encode($ad)));
+        $this->assertNull(Origins::fromUser(['platform' => ''], null));
+    }
 }

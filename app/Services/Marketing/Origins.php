@@ -146,6 +146,25 @@ final class Origins
         return isset($o['platform']) || isset($o['campaign']) || isset($o['ad']) ? $o : null;
     }
 
+    /**
+     * Origem gravada pela tela do card: a mesma de antes fica como está (anúncio, UTM); qualquer outra
+     * vira origem manual limpa; vazio remove.
+     */
+    public static function fromUser(mixed $value, mixed $old): ?array
+    {
+        $decode = fn ($v) => is_string($v) ? json_decode($v, true) : $v;
+        $value = $decode($value);
+        if (! is_array($value) || $value === []) {
+            return null;
+        }
+        $old = $decode($old);
+        if (is_array($old) && $old == $value) {
+            return $old;
+        }
+
+        return self::manual($value);
+    }
+
     /** Chave do relatório: plataforma › campanha › anúncio. */
     public static function key(array $origin): string
     {

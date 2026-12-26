@@ -149,6 +149,9 @@ class Hooks
         if ($table === 'crm_pipelines' && array_key_exists('status_tabs', $row)) {
             $row['status_tabs'] = CrmRules::statusTabs($row['status_tabs'], (string) ($row['tenant_id'] ?? ''));
         }
+        if ($table === 'crm_leads' && array_key_exists('origin', $row) && ! $viewer->isService) {
+            $row['origin'] = Origins::fromUser($row['origin'], null);
+        }
         if ($table === 'quick_replies') {
             $row = TemplateAccess::check($row, null, $viewer);
         }
@@ -236,6 +239,9 @@ class Hooks
         }
         if ($table === 'crm_pipelines' && array_key_exists('status_tabs', $changes)) {
             $changes['status_tabs'] = CrmRules::statusTabs($changes['status_tabs'], (string) ($old['tenant_id'] ?? ''));
+        }
+        if ($table === 'crm_leads' && array_key_exists('origin', $changes) && ! $viewer->isService) {
+            $changes['origin'] = Origins::fromUser($changes['origin'], $old['origin'] ?? null);
         }
         if ($table === 'quick_replies') {
             $changes = TemplateAccess::check($changes, $old, $viewer);

@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { OriginBadge } from "@/components/marketing/OriginBadge";
+import { parseOrigin } from "@/lib/origin";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -507,6 +509,11 @@ export const ContactList = () => {
                   <div className="flex items-center gap-2 text-sm">
                     <Mail className="h-4 w-4 text-muted-foreground" />
                     {contact.email}
+                  </div>
+                )}
+                {parseOrigin(contact.origin) && (
+                  <div className="text-xs" title="De onde o contato veio pela primeira vez">
+                    <OriginBadge origin={parseOrigin(contact.origin)!} className="text-xs" />
                   </div>
                 )}
                 {contact.tags && contact.tags.length > 0 && (
