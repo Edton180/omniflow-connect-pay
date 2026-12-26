@@ -767,9 +767,32 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 **Para que serve:** a nota que o cliente dá ao fim do atendimento (CSAT) e o ranking dos atendentes.
 
 - **Ranking de agentes:** média, distribuição das notas e top 5.
+- **Relatório de CSAT:** % de clientes satisfeitos no período (7, 30, 90 dias ou 12 meses), média de 0 a 5,
+  respostas, taxa de resposta (pesquisas respondidas ÷ enviadas), CSAT de cada um dos últimos 12 meses,
+  tabelas por equipe, por atendente e por canal, e os últimos comentários.
+  Satisfeito = nota máxima nas carinhas, 4 ou 5 nos estilos de cinco níveis, 9 ou 10 na nota de 0 a 10.
 - **Painel:** notas por dia e as avaliações recentes com o comentário do cliente (era o "Dashboard de Avaliações").
 
+![Relatório de CSAT](../screenshots/avaliacoes/csat-relatorio.png)
+
+![CSAT por equipe, atendente e canal](../screenshots/avaliacoes/csat-relatorio-equipes.png)
+
 ![Painel de avaliações](../screenshots/abas/avaliacoes--painel.png)
+
+**Pesquisa de satisfação (Configurações da empresa › Avaliações):**
+
+- **Estilo da nota:** carinhas (Ruim, Regular, Ótimo), emojis (5 níveis), estrelas (1 a 5) ou nota de 0 a 10.
+  No WhatsApp oficial a pergunta vai com botões (3 níveis) ou lista (5 níveis); nos outros canais, com opções numeradas.
+  O cliente responde tocando na opção ou mandando o número.
+- **Quando enviar:** sempre que o atendimento é encerrado, ou **somente se um atendente respondeu o cliente**
+  (não pesquisa quem só falou com o chatbot ou com a IA).
+- **Pedir comentário depois da nota:** o cliente escreve o motivo (ou responde "não"); o comentário vai para o relatório.
+- **Pesquisas por canal e equipe:** até 20 pesquisas próprias, cada uma com canais, equipes, estilo, pergunta e
+  agradecimento. Vale a mais específica (canal e equipe marcados, depois só um deles); sem nenhuma, vale a configuração geral.
+
+| | |
+|---|---|
+| ![Configuração da pesquisa](../screenshots/avaliacoes/csat-config.png) | ![Pesquisa por equipe](../screenshots/avaliacoes/csat-pesquisa.png) |
 
 ### Central de suporte
 

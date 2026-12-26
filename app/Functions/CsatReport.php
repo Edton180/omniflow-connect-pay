@@ -72,6 +72,7 @@ class CsatReport extends ServerFunction
                 'created_at' => $r->created_at, 'contact' => $r->contact, 'agent' => $r->agent])->all();
 
         return [
+            'success' => true,
             'days' => $days,
             'total' => $total + ['sent' => $sent, 'response_rate' => $sent ? round(min(100, $total['responses'] / $sent * 100), 1) : null],
             'months' => $months,
