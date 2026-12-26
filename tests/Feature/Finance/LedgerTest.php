@@ -66,6 +66,10 @@ class LedgerTest extends TestCase
         $this->assertSame(1000.0, $this->balance($bank['id']), 'apagar a transferência apaga as duas pontas');
 
         $this->assertSame('disabled', $this->l->deleteAccount($this->tenant, $drawer['id']), 'conta com lançamento só desativa');
+        $ofx = $this->l->saveAccount($this->tenant, ['name' => 'Extrato']);
+        DB::table('finance_bank_lines')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'account_id' => $ofx['id'], 'fitid' => 'X1', 'date' => '2026-12-10', 'amount' => 10, 'description' => 'Pix']);
+        $this->assertSame('disabled', $this->l->deleteAccount($this->tenant, $ofx['id']), 'extrato importado não some com a conta');
+        $this->assertSame('deleted', $this->l->deleteAccount($this->tenant, $this->l->saveAccount($this->tenant, ['name' => 'Vazia'])['id']));
 
         $cat = app(FinanceService::class)->saveCategory($this->tenant, ['name' => 'Tarifa', 'kind' => 'expense']);
         $this->l->addManual($this->tenant, null, ['account_id' => $bank['id'], 'direction' => 'out', 'amount' => 5, 'description' => 'Tarifa do mês', 'category_id' => $cat['id'], 'date' => '2026-12-12']);

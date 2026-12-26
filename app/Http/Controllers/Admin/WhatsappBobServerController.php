@@ -49,7 +49,7 @@ class WhatsappBobServerController extends EvolutionGoServerController
         return [
             'public_url' => config('whatsapp-bob.public_url') ?: null,
             'update' => app(UpdateService::class)->bobStatus(),
-            'install_command' => 'sudo bash '.base_path('scripts/whatsapp-bob.sh').' instalar',
+            'install_command' => \App\Services\System\UpdateAgent::serverCommand('scripts/whatsapp-bob.sh instalar'),
             'panel_url' => config('whatsapp-bob.public_url') ? rtrim((string) config('whatsapp-bob.public_url'), '/').'/painel/' : null,
             'notice' => 'A API WhatsApp BOB tem motor próprio sobre a biblioteca whatsmeow e painel web próprio. Não há chave de ativação. O uso sem fins comerciais é gratuito; o uso comercial por empresas exige uma licença comercial do autor.',
             'links' => [
@@ -71,7 +71,7 @@ class WhatsappBobServerController extends EvolutionGoServerController
 
         return response()->json([
             'api_key' => $key !== '' ? $key : null,
-            'command' => 'sudo bash '.base_path('scripts/whatsapp-bob.sh').' chave',
+            'command' => \App\Services\System\UpdateAgent::serverCommand('scripts/whatsapp-bob.sh chave'),
         ]);
     }
 }
