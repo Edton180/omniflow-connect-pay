@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.137.0] - 2026-12-26
+
+### Corrigido
+- **Botão "Atualizar agora" desligado (cinza) mesmo com atualizações novas**: um pedido antigo que o agente
+  do servidor nunca aplicou (agente fora do ar) ou uma atualização que parou no meio ficavam marcados como
+  "em andamento" para sempre, e o painel desligava todos os botões de atualizar. Agora o pedido parado há
+  mais de 2 minutos sem agente, a execução parada há mais de 1 hora e o progresso sem processo há mais de
+  5 minutos aparecem como erro, com o motivo e o comando para resolver, e o botão volta a funcionar.
+
 ## [12.136.0] - 2026-12-26
 
 ### Adicionado
