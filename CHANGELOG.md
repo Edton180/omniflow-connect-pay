@@ -5,6 +5,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.136.0] - 2026-12-26
 
 ### Adicionado
+- **Gravação das ligações da API WhatsApp BOB:** por canal (Canais › API WhatsApp BOB › Conectar › Chamadas
+  de voz e vídeo › **Gravar as ligações**). O áudio de cada ligação atendida vai para o **Histórico** de
+  Chamadas; o vídeo nunca é gravado. Precisa da API WhatsApp BOB 2.11.0 ou mais nova.
+- **Transcrição das ligações gravadas** com a chave de IA da empresa (OpenAI ou Groq): cada lado da ligação
+  é transcrito à parte, e a conversa aparece separada entre cliente e atendente.
 - **Ligações pelo WhatsApp oficial** (API da Meta): o cliente liga para o número oficial e a equipe atende
   no navegador; a equipe também liga para o cliente. Só voz; a ligação fica com quem atendeu.
 - **Permissão do cliente:** no atendimento, botão de ligar › **Pedir permissão para ligar** manda o

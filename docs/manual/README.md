@@ -134,7 +134,15 @@ ligações de voz pelo **WhatsApp oficial** (API da Meta).
 - **Histórico:** chamadas atendidas, perdidas e recusadas, com filtro.
 - A chamada recebida toca para todos os atendentes da empresa; o primeiro que atender leva. Durante a
   chamada dá para ligar a câmera, **Transferir** para outro atendente e **Desligar**.
-- Na API WhatsApp BOB só o registro fica salvo: o áudio e o vídeo não são gravados.
+- **Gravar e transcrever (API WhatsApp BOB):** em **Canais › API WhatsApp BOB › Conectar › Chamadas de voz
+  e vídeo**, ligue **Gravar as ligações**. Cada ligação atendida fica com o áudio no **Histórico**. Com
+  **Transcrever as ligações gravadas** ligado (precisa de uma chave da OpenAI ou da Groq em Configurações ›
+  IA), a conversa aparece separada entre cliente e atendente. Avise o cliente que a ligação é gravada. O
+  vídeo nunca é gravado.
+
+| Gravar e transcrever (BOB) | Gravação e transcrição no histórico |
+|---|---|
+| ![Gravação BOB](../screenshots/chamadas/bob-gravacao.png) | ![Histórico BOB](../screenshots/chamadas/bob-gravacao-historico.png) |
 
 **Ligações pelo WhatsApp oficial**
 
