@@ -2,6 +2,25 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.129.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 6c: inspeções e denúncias** (nova tela **Inspeções e denúncias**). Checklists com seções e modelos prontos.
+- **Inspeções pelo celular** com Conforme, Não conforme e Não se aplica, anotações e até 6 fotos por item, porcentagem de conformidade e relatório com fotos. Sem internet, a inspeção fica no aparelho e é enviada quando a conexão volta, sem duplicar.
+- Item não conforme vira **ação no plano de ação** da empresa e **tarefa** em Tarefas.
+- **Investigação de acidentes**: equipe, sequência dos fatos, causas imediatas, até 5 porquês, causa raiz, conclusão, ações no plano e em Tarefas, e relatório em PDF.
+- **Canal de denúncias anônimo** (Lei 14.457/2022) por empresa, com link e cartaz com QR Code (nova página pública). Quem denuncia recebe protocolo e senha para acompanhar a resposta. Nada que identifique a pessoa é guardado. Só administradores e gerentes veem as denúncias, com histórico de quem abriu, mudou a situação, respondeu ou anotou. Denúncias não são apagadas.
+- **Quadro de acidentes da NR-4** por setor e período, com taxas de frequência e de gravidade por milhão de horas trabalhadas e impressão.
+- Painel SST avisa denúncias aguardando apuração e acidentes sem investigação. Tutorial "Inspeções, investigação de acidentes e canal de denúncias" com vídeo.
+
+## [12.128.0] - 2026-12-26
+
+### Adicionado
+- **Notas avulsas** (Relatórios fiscais › Notas avulsas): NF-e sem venda para devolução ao fornecedor, remessa para conserto ou demonstração, retorno, bonificação, transferência entre lojas, perda e ajuste. A nota mexe no estoque uma vez ao ser autorizada e devolve ao ser cancelada; rascunho pode ser editado ou apagado. Na devolução ao fornecedor, o botão "NF-e de devolução" já monta a nota com os itens e a chave da nota de compra.
+- **Naturezas de operação** (Relatórios fiscais › Naturezas): oito naturezas prontas com CFOP de dentro e de fora do estado, finalidade e se a nota tira, devolve ou não mexe no estoque. Dá para criar e editar as suas.
+- **Espaço do contador** (Relatórios fiscais › Contador): pacote do mês em ZIP com os XML das notas autorizadas e canceladas por modelo, planilhas das notas, das inutilizações e do resumo do mês. O administrador gera um link só de leitura para o contador baixar sem senha, com validade, e pode revogar quando quiser.
+- **Filial com CNPJ próprio** (Configurações › Nota fiscal › Filiais): cada loja pode emitir com o próprio CNPJ, inscrição estadual, série e numeração, usando o certificado e o token da matriz ou os seus. A inutilização escolhe o CNPJ.
+
 ## [12.127.0] - 2026-12-26
 
 ### Adicionado

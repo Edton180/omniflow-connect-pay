@@ -369,6 +369,7 @@ export const ptBR = {
     sstPpe: 'EPI e EPC',
     sstTrainings: 'Treinamentos',
     sstCipa: 'CIPA e brigada',
+    sstInspections: 'Inspeções e denúncias',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
     accountsReceivable: 'Financeiro',

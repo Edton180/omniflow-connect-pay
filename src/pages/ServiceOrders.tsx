@@ -326,7 +326,7 @@ export default function ServiceOrders() {
     queryKey: ["fiscal_config", tenantId],
     queryFn: async () => {
       if (!tenantId) return null;
-      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle();
+      const { data } = await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).is("store_id", null).maybeSingle();
       return data;
     },
     enabled: !!tenantId,

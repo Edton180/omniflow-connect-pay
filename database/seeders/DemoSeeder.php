@@ -372,7 +372,7 @@ class DemoSeeder extends Seeder
 
             return $row['id'];
         };
-        $accident($empIds[0][2], 0, 1, ['place' => 'Setor de usinagem, torno 3', 'body_part' => 'Mão esquerda', 'agent' => 'Cavaco metálico', 'injury' => 'Corte', 'cid' => 'S610', 'removal' => false, 'witness' => 'Adriano Costa', 'hospital' => 'Pronto-socorro municipal', 'description' => 'Ao retirar a peça do torno, o cavaco cortou a palma da mão.']);
+        $cut = $accident($empIds[0][2], 0, 1, ['place' => 'Setor de usinagem, torno 3', 'body_part' => 'Mão esquerda', 'agent' => 'Cavaco metálico', 'injury' => 'Corte', 'cid' => 'S610', 'removal' => false, 'witness' => 'Adriano Costa', 'hospital' => 'Pronto-socorro municipal', 'description' => 'Ao retirar a peça do torno, o cavaco cortou a palma da mão.']);
         $long = $accident($empIds[0][3], 0, 41, ['place' => 'Setor de solda', 'body_part' => 'Pé direito', 'agent' => 'Chapa de aço', 'injury' => 'Fratura', 'cid' => 'S925', 'removal' => true, 'hospital' => 'Hospital Geral', 'description' => 'Chapa escorregou da bancada e atingiu o pé.', 'status' => 'issued', 'cat_number' => '2026.004512-7', 'cat_issued_at' => $this->now->copy()->subDays(40)->toDateString()]);
         $day = fn (int $ago) => $this->now->copy()->subDays($ago)->toDateString();
         foreach ([
@@ -561,6 +561,39 @@ Cargo: Torneiro mecânico
 O descumprimento desta ordem de serviço constitui ato faltoso (art. 158 da CLT).
 TXT]);
         $this->row('sst_work_order_signs', ['tenant_id' => $tenant, 'order_id' => $order, 'company_id' => $m, 'employee_id' => $empIds[0][0]['id'], 'signature_url' => "/files/sst-docs/{$tenant}/epi/{$sigFile}", 'signed_at' => $this->now->copy()->subDays(29)]);
+
+        // Inspeções (uma concluída com não conformidades que viraram ações, outra em andamento),
+        // investigação do acidente com cavaco e canal de denúncias com duas denúncias
+        $items = [];
+        foreach ([['Ordem e limpeza', 'Corredores e saídas de emergência desobstruídos'], ['Ordem e limpeza', 'Piso sem óleo, água ou buracos'], ['Incêndio', 'Extintores sinalizados, desobstruídos e dentro da validade'],
+            ['Incêndio', 'Iluminação de emergência funcionando'], ['Máquinas', 'Proteções fixas e móveis instaladas'], ['Máquinas', 'Botão de parada de emergência acessível e funcionando'],
+            ['Elétrica', 'Quadros fechados, sinalizados e sem fios expostos'], ['EPI', 'Funcionários usando os EPIs exigidos']] as $k => [$sec, $text]) {
+            $items[] = ['id' => 'i'.$k, 'section' => $sec, 'text' => $text];
+        }
+        $list = $this->row('sst_checklists', ['tenant_id' => $tenant, 'name' => 'Inspeção geral de segurança', 'description' => 'Ronda mensal nos setores', 'items' => json_encode($items, JSON_UNESCAPED_UNICODE), 'active' => true]);
+        $ans = fn (array $nok, array $na = [], bool $all = true) => array_map(fn ($it, $k) => $it + ['answer' => in_array($k, $nok, true) ? 'nok' : (in_array($k, $na, true) ? 'na' : ($all || $k < 3 ? 'ok' : null)),
+            'note' => match ($k) { 1 => 'Óleo no piso perto do torno 2', 5 => 'Botão de emergência do torno 3 sem funcionar', default => null }, 'photos' => [], 'action' => true], $items, array_keys($items));
+        $done = ['tenant_id' => $tenant, 'company_id' => $m, 'checklist_id' => $list, 'title' => 'Inspeção geral de segurança', 'place' => 'Setor de usinagem', 'inspector_name' => 'Téc. Sandra Melo',
+            'performed_at' => $this->now->copy()->subDays(12), 'status' => 'done', 'answers' => json_encode($ans([1, 5], [3]), JSON_UNESCAPED_UNICODE), 'ok_count' => 5, 'nok_count' => 2, 'score' => 71.4];
+        $done['id'] = $this->row('sst_inspections', $done);
+        \App\Services\Sst\SstInspections::afterInspectionSave($done, null);
+        $this->row('sst_inspections', ['tenant_id' => $tenant, 'company_id' => $m, 'checklist_id' => $list, 'title' => 'Inspeção geral de segurança', 'place' => 'Setor de solda', 'inspector_name' => 'Téc. Sandra Melo',
+            'status' => 'draft', 'answers' => json_encode($ans([], [], false), JSON_UNESCAPED_UNICODE), 'ok_count' => 3, 'nok_count' => 0, 'score' => 100]);
+        DB::table('sst_accidents')->where('id', $cut)->update(['investigation_status' => 'done', 'investigated_at' => $this->now->copy()->subHours(20), 'investigation' => json_encode([
+            'team' => 'Téc. Sandra Melo, supervisor da usinagem e Carlos (CIPA)', 'sequence' => "Peça retirada do torno com a máquina ainda girando.\nO cavaco preso na peça cortou a palma da mão esquerda.",
+            'immediate' => 'Retirada da peça sem parar a máquina e sem luva.', 'whys' => ['A máquina não foi parada para retirar a peça', 'A produção estava atrasada e o operador quis ganhar tempo', 'Não há procedimento escrito para a retirada de peças'],
+            'root_cause' => 'Falta de procedimento de retirada de peças com a máquina parada', 'conclusion' => 'Criar o procedimento, treinar os operadores e instalar proteção no torno 3.'], JSON_UNESCAPED_UNICODE)]);
+        $this->row('sst_actions', ['tenant_id' => $tenant, 'company_id' => $m, 'accident_id' => $cut, 'title' => 'Escrever procedimento de retirada de peças com a máquina parada', 'due_date' => $this->now->copy()->addDays(10)->toDateString(), 'status' => 'pending']);
+        DB::table('sst_companies')->where('id', $m)->update(['report_key' => Str::random(32)]);
+        foreach ([['assedio_moral', 'O encarregado do turno da noite grita com a equipe e ameaça demitir quem pede para ir ao banheiro.', 'Usinagem, turno da noite', 3, 'investigating', null],
+            ['seguranca', 'A porta de emergência do almoxarifado fica trancada com cadeado durante o expediente.', 'Almoxarifado', 15, 'closed', 'O cadeado foi retirado e a porta passou a ser vistoriada toda semana. Obrigado por avisar.']] as [$cat, $text, $place, $ago, $status, $reply]) {
+            $at = $this->now->copy()->subDays($ago);
+            $r = ['tenant_id' => $tenant, 'company_id' => $m, 'protocol' => strtoupper(Str::random(10)), 'secret_hash' => hash('sha256', 'DEMO1234'), 'category' => $cat, 'description' => $text, 'place' => $place,
+                'status' => $status, 'public_reply' => $reply, 'closed_at' => $status === 'closed' ? $at->copy()->addDays(5) : null, 'created_at' => $at, 'updated_at' => $at->copy()->addDays($status === 'closed' ? 5 : 1)];
+            $r['id'] = $this->row('sst_reports', $r);
+            DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'received', 'created_at' => $at]);
+            DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'status', 'body' => $status, 'created_at' => $at->copy()->addDay()]);
+        }
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
