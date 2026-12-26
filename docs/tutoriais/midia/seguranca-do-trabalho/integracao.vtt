@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.691
+Em Integração SST os funcionários das empresas atendidas chegam da folha de pagamento por arquivo ou pela API, sem digitar.
+
+2
+00:00:08.691 --> 00:00:18.327
+Escolha a empresa e solte a planilha ou o XML de admissão do eSocial na pasta. CPF já cadastrado é atualizado e o resto é criado.
+
+3
+00:00:18.327 --> 00:00:28.270
+Cada arquivo fica no histórico, pela tela ou pela API. Clique para ver as linhas com erro, corrigir e mandar de novo.
+
+4
+00:00:28.270 --> 00:00:37.828
+O ERP ou a folha usam a API com o token de Integrações › API: mandam funcionários e buscam ASO, exames e afastamentos.

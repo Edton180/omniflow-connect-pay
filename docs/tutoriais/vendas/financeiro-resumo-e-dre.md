@@ -37,6 +37,8 @@ O DRE é por competência: as vendas contam no mês em que foram concluídas e a
 
 Para o DRE ficar certo, preencha o **custo** dos produtos e use **categorias** nas contas a pagar e nos lançamentos.
 
+Se você usa **centros de custo**, escolha um no filtro **Centro de custo** do DRE: aparecem só as receitas e despesas lançadas nele (contas a receber, contas a pagar e lançamentos de caixa). As vendas do PDV e o custo dos produtos não têm centro de custo e ficam de fora desse filtro.
+
 ## Fluxo de caixa
 
 Clique em **Fluxo de caixa**. Escolha a projeção (30, 60, 90 ou 180 dias). O sistema parte do saldo de hoje e soma o que vai entrar (contas a receber) e tira o que vai sair (contas a pagar e contas fixas), dia a dia.

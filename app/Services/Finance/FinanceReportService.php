@@ -20,7 +20,8 @@ class FinanceReportService
     public function __construct(private readonly LedgerService $ledger) {}
 
     /** @return array{months: array, total: array} */
-    public function dre(string $tenantId, ?string $from, ?string $to): array
+    /** Com centro de custo, a DRE mostra só o que foi lançado nele: contas a pagar e a receber e lançamentos (as vendas do PDV não têm centro de custo). */
+    public function dre(string $tenantId, ?string $from, ?string $to, ?string $costCenterId = null): array
     {
         $tz = (string) config('app.business_timezone', 'America/Sao_Paulo');
         $from = CarbonImmutable::parse($this->isDate($from) ? $from : now($tz)->startOfMonth()->toDateString(), $tz)->startOfMonth();
@@ -30,7 +31,7 @@ class FinanceReportService
         }
         $months = [];
         for ($m = $from; $m->lte($to); $m = $m->addMonth()) {
-            $months[] = $this->month($tenantId, $m, $m->endOfMonth(), $tz);
+            $months[] = $this->month($tenantId, $m, $m->endOfMonth(), $tz, $costCenterId);
         }
         $total = ['label' => 'Total'];
         foreach (['gross', 'discounts', 'returns', 'net', 'cogs', 'gross_profit', 'card_fees', 'other_income', 'expenses', 'result'] as $k) {
@@ -52,7 +53,7 @@ class FinanceReportService
         return ['months' => $months, 'total' => $total];
     }
 
-    private function month(string $tenantId, CarbonImmutable $start, CarbonImmutable $end, string $tz): array
+    private function month(string $tenantId, CarbonImmutable $start, CarbonImmutable $end, string $tz, ?string $cc = null): array
     {
         $a = $start->startOfDay()->utc()->format('Y-m-d H:i:s');
         $b = $end->endOfDay()->utc()->format('Y-m-d H:i:s');
@@ -60,16 +61,19 @@ class FinanceReportService
         $d2 = $end->toDateString();
         $sales = DB::table('service_orders')->where('tenant_id', $tenantId)->whereIn('status', ['completed', 'delivered'])
             ->whereRaw('coalesce(completed_at, created_at) between ? and ?', [$a, $b]);
+        if ($cc) {
+            $sales->whereRaw('1 = 0');
+        }
         $net = (float) (clone $sales)->sum('total_value');
         // Desconto da venda e dos itens (o total da venda já vem com os dois descontados).
         $discounts = (float) (clone $sales)->sum('discount_value')
             + (float) DB::table('service_order_items')->whereIn('service_order_id', (clone $sales)->select('id'))->sum('discount');
-        $returns = (float) DB::table('sale_returns')->where('tenant_id', $tenantId)->whereBetween('created_at', [$a, $b])->sum('total');
+        $returns = $cc ? 0.0 : (float) DB::table('sale_returns')->where('tenant_id', $tenantId)->whereBetween('created_at', [$a, $b])->sum('total');
         // Custo do que saiu nas vendas menos o que voltou nas devoluções; sem custo na movimentação, usa o custo do cadastro.
-        $cogs = (float) DB::table('stock_movements as m')->join('products as p', 'p.id', '=', 'm.product_id')
+        $cogs = $cc ? 0.0 : (float) DB::table('stock_movements as m')->join('products as p', 'p.id', '=', 'm.product_id')
             ->where('m.tenant_id', $tenantId)->whereIn('m.type', ['sale', 'return'])->whereBetween('m.created_at', [$a, $b])
             ->value(DB::raw('sum(-m.quantity * coalesce(m.unit_cost, p.cost_price, 0))'));
-        $fees = (float) DB::table('finance_transactions')->where('tenant_id', $tenantId)->where('source', 'pdv_close')->where('direction', 'out')
+        $fees = $cc ? 0.0 : (float) DB::table('finance_transactions')->where('tenant_id', $tenantId)->where('source', 'pdv_close')->where('direction', 'out')
             ->where('description', 'like', 'Taxa da maquininha%')->whereBetween('date', [$d1, $d2])->sum('amount');
 
         // Despesas por competência: contas a pagar pelo vencimento + saídas lançadas à mão ou pela conciliação.
@@ -79,19 +83,19 @@ class FinanceReportService
             $bag[$name] = round(($bag[$name] ?? 0) + $v, 2);
         };
         foreach (DB::table('accounts_payable as p')->leftJoin('finance_categories as c', 'c.id', '=', 'p.category_id')
-            ->where('p.tenant_id', $tenantId)->where('p.status', '!=', 'cancelled')->whereBetween('p.due_date', [$d1, $d2])
+            ->where('p.tenant_id', $tenantId)->where('p.status', '!=', 'cancelled')->whereBetween('p.due_date', [$d1, $d2])->when($cc, fn ($q) => $q->where('p.cost_center_id', $cc))
             ->groupBy('c.name')->get([DB::raw('c.name as name'), DB::raw('sum(coalesce(p.paid_amount, p.amount)) as v')]) as $r) {
             $add($expenses, $r->name, (float) $r->v);
         }
         $income = [];
         foreach (DB::table('finance_transactions as t')->leftJoin('finance_categories as c', 'c.id', '=', 't.category_id')
-            ->where('t.tenant_id', $tenantId)->whereIn('t.source', ['manual', 'bank'])->whereBetween('t.date', [$d1, $d2])
+            ->where('t.tenant_id', $tenantId)->whereIn('t.source', ['manual', 'bank'])->whereBetween('t.date', [$d1, $d2])->when($cc, fn ($q) => $q->where('t.cost_center_id', $cc))
             ->groupBy('t.direction', 'c.name')->get(['t.direction', DB::raw('c.name as name'), DB::raw('sum(t.amount) as v')]) as $r) {
             $r->direction === 'out' ? $add($expenses, $r->name, (float) $r->v) : $add($income, $r->name, (float) $r->v);
         }
         // Contas a receber avulsas (sem venda), pelo vencimento.
         foreach (DB::table('accounts_receivable as r')->leftJoin('finance_categories as c', 'c.id', '=', 'r.category_id')
-            ->where('r.tenant_id', $tenantId)->whereNull('r.service_order_id')->where('r.status', '!=', 'cancelled')->whereBetween('r.due_date', [$d1, $d2])
+            ->where('r.tenant_id', $tenantId)->whereNull('r.service_order_id')->where('r.status', '!=', 'cancelled')->whereBetween('r.due_date', [$d1, $d2])->when($cc, fn ($q) => $q->where('r.cost_center_id', $cc))
             ->groupBy('c.name')->get([DB::raw('c.name as name'), DB::raw('sum(r.amount) as v')]) as $r) {
             $add($income, $r->name, (float) $r->v);
         }

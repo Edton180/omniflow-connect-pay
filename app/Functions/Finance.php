@@ -25,7 +25,8 @@ use InvalidArgumentException;
  * card_fees, card_fees_save (taxa da maquininha), customer_sheet (ficha financeira do cliente),
  * bank_import, bank_lines, bank_match, bank_create, bank_pay, bank_ignore, bank_undo, bank_clear (conciliação do extrato OFX),
  * panel (painel do dono: vendas do dia e do mês, contas do dia, saldo e estoque baixo),
- * dre, cashflow (relatórios: DRE gerencial e fluxo de caixa realizado e projetado).
+ * dre, cashflow (relatórios: DRE gerencial, também por centro de custo, e fluxo de caixa realizado e projetado),
+ * cost_centers, cost_center_save, cost_center_delete, receivable_cost_center (centros de custo).
  * Só o administrador da empresa usa o Financeiro.
  */
 class Finance extends ServerFunction
@@ -82,7 +83,11 @@ class Finance extends ServerFunction
                 'accountant_links' => ['links' => app(AccountantService::class)->links($tenantId)],
                 'accountant_link_create' => ['link' => app(AccountantService::class)->createLink($tenantId, $viewer->id ?: null, $in)],
                 'accountant_link_revoke' => ['success' => app(AccountantService::class)->revokeLink($tenantId, $id)],
-                'dre' => $this->reports->dre($tenantId, $in['from'] ?? null, $in['to'] ?? null),
+                'dre' => $this->reports->dre($tenantId, $in['from'] ?? null, $in['to'] ?? null, $this->finance->costCenter($tenantId, $in['cost_center_id'] ?? null)),
+                'cost_centers' => ['cost_centers' => $this->finance->costCenters($tenantId)],
+                'cost_center_save' => ['cost_center' => $this->finance->saveCostCenter($tenantId, $in)],
+                'cost_center_delete' => ['result' => $this->finance->deleteCostCenter($tenantId, $id)],
+                'receivable_cost_center' => ['success' => $this->finance->setReceivableCostCenter($tenantId, $id, $in['cost_center_id'] ?? null)],
                 'cashflow' => $this->reports->cashflow($tenantId, (int) ($in['days'] ?? 90), (int) ($in['past_months'] ?? 6)),
                 'bank_clear' => ['removed' => $this->reconcile->clearPending($tenantId, (string) ($in['account_id'] ?? ''))],
                 'transaction_delete' => ['success' => $this->ledger->deleteTransaction($tenantId, $id)],

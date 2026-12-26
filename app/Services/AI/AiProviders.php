@@ -276,4 +276,80 @@ class AiProviders
             }
         }
     }
+
+    /** Provedores que leem imagem junto com o texto. */
+    public const VISION_PROVIDERS = ['openai', 'anthropic', 'google'];
+
+    /**
+     * Texto + imagens (fotos de ambiente, atestados). Usa só os provedores da cadeia que leem imagem.
+     *
+     * @param  array<int, array{mime: string, data: string}>  $images  conteúdo em base64
+     * @return array{text: string, provider: string, model: string}
+     */
+    public function vision(array $chain, string $system, string $user, array $images, int $maxTokens = 1500): array
+    {
+        $chain = array_values(array_filter($chain, fn ($c) => in_array($c['provider'], self::VISION_PROVIDERS, true)));
+        if (! $chain) {
+            throw new RuntimeException('Para ler imagens, cadastre uma chave da OpenAI, Anthropic ou Google em Chatbot › Provedores de IA.');
+        }
+        $errors = [];
+        foreach ($chain as $c) {
+            $model = $c['model'] ?: self::DEFAULT_MODELS[$c['provider']];
+            $start = hrtime(true);
+            $error = null;
+            try {
+                return ['text' => $this->visionRequest($c['provider'], $c['key'], $model, $system, $user, $images, $maxTokens), 'provider' => $c['provider'], 'model' => $model];
+            } catch (ConnectionException|RuntimeException $e) {
+                $errors[] = $error = $e->getMessage();
+            } finally {
+                try {
+                    DB::table('ai_usage_logs')->insert(['tenant_id' => $c['tenant_id'] ?? null, 'provider' => $c['provider'], 'model' => mb_substr($model, 0, 120),
+                        'success' => $error === null, 'duration_ms' => (int) ((hrtime(true) - $start) / 1_000_000),
+                        'error' => $error ? mb_substr($error, 0, 500) : null, 'created_at' => now()->utc()]);
+                } catch (\Throwable) {
+                    // o registro de uso nunca impede a resposta
+                }
+            }
+        }
+        throw new RuntimeException(implode(' | ', $errors));
+    }
+
+    private function visionRequest(string $provider, string $apiKey, string $model, string $system, string $user, array $images, int $maxTokens): string
+    {
+        $http = Http::timeout(60)->connectTimeout(10)->acceptJson();
+        if ($provider === 'openai') {
+            $content = [['type' => 'text', 'text' => $user]];
+            foreach ($images as $i) {
+                $content[] = ['type' => 'image_url', 'image_url' => ['url' => 'data:'.$i['mime'].';base64,'.$i['data']]];
+            }
+            $res = $http->withToken($apiKey)->post(self::OPENAI_COMPATIBLE['openai'], ['model' => $model, 'max_completion_tokens' => $maxTokens,
+                'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $content]]]);
+            $this->check($provider, $res);
+
+            return (string) ($res->json('choices.0.message.content') ?? '');
+        }
+        if ($provider === 'anthropic') {
+            $content = [];
+            foreach ($images as $i) {
+                $type = $i['mime'] === 'application/pdf' ? 'document' : 'image';
+                $content[] = ['type' => $type, 'source' => ['type' => 'base64', 'media_type' => $i['mime'], 'data' => $i['data']]];
+            }
+            $content[] = ['type' => 'text', 'text' => $user];
+            $res = $http->withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => self::ANTHROPIC_VERSION])->post('https://api.anthropic.com/v1/messages', [
+                'model' => $model, 'system' => $system, 'max_tokens' => $maxTokens, 'messages' => [['role' => 'user', 'content' => $content]]]);
+            $this->check($provider, $res);
+
+            return implode('', array_map(fn ($b) => ($b['type'] ?? '') === 'text' ? $b['text'] : '', (array) $res->json('content', [])));
+        }
+        $parts = [['text' => $user]];
+        foreach ($images as $i) {
+            $parts[] = ['inline_data' => ['mime_type' => $i['mime'], 'data' => $i['data']]];
+        }
+        $res = $http->withHeaders(['x-goog-api-key' => $apiKey])->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
+            'systemInstruction' => ['parts' => [['text' => $system]]], 'contents' => [['role' => 'user', 'parts' => $parts]],
+            'generationConfig' => ['maxOutputTokens' => $maxTokens]]);
+        $this->check($provider, $res);
+
+        return implode('', array_map(fn ($p) => $p['text'] ?? '', (array) $res->json('candidates.0.content.parts', [])));
+    }
 }

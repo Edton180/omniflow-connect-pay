@@ -114,8 +114,12 @@ class LedgerService
             ->where('kind', $direction === 'in' ? 'income' : 'expense')->exists()) {
             throw new InvalidArgumentException($direction === 'in' ? 'Escolha uma categoria de receita.' : 'Escolha uma categoria de despesa.');
         }
+        $center = ! empty($in['cost_center_id']) ? (string) $in['cost_center_id'] : null;
+        if ($center && ! DB::table('finance_cost_centers')->where('tenant_id', $tenantId)->where('id', $center)->exists()) {
+            throw new InvalidArgumentException('Centro de custo não encontrado.');
+        }
         $id = $this->post($tenantId, (string) ($in['account_id'] ?? ''), $direction, (float) ($in['amount'] ?? 0), (string) ($in['description'] ?? ''),
-            $in['date'] ?? null, ['category_id' => $category, 'created_by' => $userId]);
+            $in['date'] ?? null, ['category_id' => $category, 'cost_center_id' => $center, 'created_by' => $userId]);
 
         return (array) DB::table('finance_transactions')->where('id', $id)->first();
     }
