@@ -353,6 +353,7 @@ export const en = {
     sstLeaves: 'Leaves and accidents',
     sstPpe: 'PPE and collective protection',
     sstTrainings: 'Training',
+    sstCipa: 'Safety committee',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Finance',
