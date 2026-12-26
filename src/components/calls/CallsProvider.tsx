@@ -31,6 +31,10 @@ export interface CallRow {
   camera: boolean;
   started_at: string | null;
   answered_at: string | null;
+  /** bob ou meta (API oficial do WhatsApp) */
+  provider?: string | null;
+  /** API oficial: oferta (recebida) ou resposta (feita) de mídia da Meta */
+  remote_sdp?: string | null;
 }
 
 export interface CallChannel {
@@ -39,6 +43,8 @@ export interface CallChannel {
   tenant_id: string;
   status: string | null;
   calls_enabled: boolean;
+  /** bob (voz e vídeo) ou meta (WhatsApp oficial: só voz, com permissão do contato) */
+  provider?: "bob" | "meta";
   /** false quando o administrador escolheu outros atendentes para receber as chamadas do canal */
   can_receive?: boolean;
 }
@@ -230,17 +236,24 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     return res.iceServers || [];
   }, []);
 
-  /** Monta o WebRTC, chama a rota e liga a resposta da BOB. */
-  const connect = useCallback(async (channelId: string, video: boolean, send: (sdp: string) => Promise<{ call: Record<string, unknown>; sdp: string }>) => {
+  const isOfficial = useCallback((channelId: string) => channels.find((c) => c.id === channelId)?.provider === "meta", [channels]);
+
+  /**
+   * Monta o WebRTC, chama a rota e liga a resposta. BOB: a resposta vem na mesma requisição.
+   * API oficial: na recebida o navegador já respondeu à oferta da Meta (offer); na feita a
+   * resposta da Meta chega depois pelo tempo real (remote_sdp), tratada no efeito abaixo.
+   */
+  const connect = useCallback(async (channelId: string, video: boolean, send: (sdp: string) => Promise<{ call: Record<string, unknown>; sdp: string }>, offer?: string) => {
     if (activeRef.current) throw new Error(tr("busy"));
+    const official = isOfficial(channelId);
     const ice = await iceFor(channelId);
-    const { phone, sdp } = await preparePhone(ice, video,
+    const { phone, sdp } = await preparePhone(ice, video && !official,
       (remote) => setActive((prev) => (prev && prev.phone === phone ? { ...prev, remote } : prev)),
-      () => toast.error(tr("failed")));
+      () => toast.error(tr("failed")), { audioOnly: official, offer });
     try {
       const res = await send(sdp);
-      if (!res.sdp) throw new Error(tr("failed"));
-      await phone.pc.setRemoteDescription({ type: "answer", sdp: res.sdp });
+      if (!official && !res.sdp) throw new Error(tr("failed"));
+      if (!offer && res.sdp) await phone.pc.setRemoteDescription({ type: "answer", sdp: res.sdp });
       const row = normalize(res.call);
       setRows((prev) => ({ ...prev, [row.id]: row }));
       const current: ActiveCall = { id: row.id, phone, muted: false, camera: video, remote: phone.remote.getTracks().length ? phone.remote : null };
@@ -250,7 +263,15 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       phone.close();
       throw err;
     }
-  }, [iceFor, tr]);
+  }, [iceFor, isOfficial, tr]);
+
+  // API oficial, ligação feita: a resposta da Meta chega pelo webhook e vem no tempo real da chamada
+  const pendingSdp = active && !active.phone.pc.remoteDescription ? rows[active.id]?.remote_sdp ?? "" : "";
+  useEffect(() => {
+    const cur = activeRef.current;
+    if (!cur || !pendingSdp || cur.phone.pc.remoteDescription) return;
+    cur.phone.pc.setRemoteDescription({ type: "answer", sdp: pendingSdp }).catch(() => toast.error(tr("failed")));
+  }, [pendingSdp, tr]);
 
   const run = useCallback(async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -270,6 +291,11 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   }), [run, connect, tr]);
 
   const answer = useCallback((call: CallRow, video: boolean) => run(async () => {
+    if (call.provider === "meta") {
+      const { sdp: offer } = await api<{ sdp: string }>(`/calls/${call.id}/offer`);
+      await connect(call.channel_id, false, (sdp) => api(`/calls/${call.id}/answer`, { method: "POST", body: { sdp } }), offer);
+      return;
+    }
     await connect(call.channel_id, video, (sdp) => api(`/calls/${call.id}/answer`, { method: "POST", body: { sdp } }));
     if (video) await api(`/calls/${call.id}/camera`, { method: "POST", body: { on: true } }).catch(() => undefined);
   }), [run, connect]);

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { BusinessHoursConfig } from "@/components/channels/BusinessHoursConfig";
 import { ChannelAccountPanel } from "@/components/channels/ChannelAccountPanel";
+import { OfficialCallsSettings } from "@/components/calls/OfficialCallsSettings";
 
 interface ChatbotConfig {
   greeting_message: string;
@@ -415,6 +416,7 @@ export default function ChannelConfig() {
 
           {/* Bloco D - Funções de gestão da API do canal */}
           <TabsContent value="account" className="space-y-6">
+            {["waba", "whatsapp"].includes(channel?.type) && <OfficialCallsSettings channelId={id!} />}
             <ChannelAccountPanel channelId={id!} />
           </TabsContent>
         </Tabs>
