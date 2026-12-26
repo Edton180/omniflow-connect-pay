@@ -1884,7 +1884,7 @@ export default function ServiceOrders() {
                     <Button className="h-12 px-4 text-base sm:px-8" onClick={() => f2Ref.current()} disabled={!formData.title || (items.length === 0 && !editingOrder) || saveMutation.isPending}
                       title={paymentOpen && closingSale && remaining > 0.009 ? `Faltam ${brl(remaining)} para fechar a venda` : undefined}>
                       {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      {presaleMode ? <><Send className="h-4 w-4 mr-1" /> Enviar ao caixa</> : paymentOpen ? (editingOrder ? "Salvar" : "Fechar venda") : editingOrder ? "Atualizar" : "Finalizar"}<span className="hidden sm:inline">&nbsp;({sk.finish})</span>
+                      {presaleMode ? <><Send className="h-4 w-4 mr-1" /> Enviar ao caixa</> : paymentOpen ? (editingOrder ? "Salvar" : "Fechar venda") : editingOrder ? "Atualizar" : "Finalizar"}<span className="hidden sm:inline">{" "}({sk.finish})</span>
                     </Button>
                   </div>
                 </div>
