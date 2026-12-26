@@ -186,7 +186,7 @@ class ServiceReport extends ServerFunction
         }
         foreach ($dims as $dim => $list) {
             $list = array_values(array_map(fn ($x) => ['cost' => round($x['cost'], 2)] + $x, $list));
-            usort($list, fn ($a, $b) => $b['messages'] <=> $a['messages']);
+            usort($list, fn ($a, $b) => [$b['messages'], $b['cost']] <=> [$a['messages'], $a['cost']]);
             $dims[$dim] = $list;
         }
 
