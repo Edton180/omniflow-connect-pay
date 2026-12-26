@@ -2,7 +2,7 @@
 titulo: Automações, campos e relatório do CRM
 resumo: Etapas do funil, automações ao entrar na etapa, follow-up automático, campos personalizados e relatório de vendas com motivos de perda.
 categoria: Vendas e CRM
-ordem: 2
+ordem: 3
 telas: /crm
 perfil: admin
 video: vendas/crm-automacoes-e-relatorio

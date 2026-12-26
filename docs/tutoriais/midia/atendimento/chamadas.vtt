@@ -1,37 +1,53 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.319
+00:00:00.000 --> 00:00:08.283
 Em Chamadas você liga e atende chamadas de voz e vídeo do WhatsApp pelo navegador, nos números da API WhatsApp BOB.
 
 2
-00:00:08.319 --> 00:00:13.851
+00:00:08.284 --> 00:00:13.826
 Em Fazer uma ligação, escolha o canal (o número da empresa) que vai ligar.
 
 3
-00:00:13.851 --> 00:00:19.709
+00:00:13.826 --> 00:00:19.673
 Digite o número do cliente com DDI e DDD, só os números.
 
 4
-00:00:19.709 --> 00:00:29.516
+00:00:19.673 --> 00:00:29.437
 Ligar faz uma chamada de voz; Chamada de vídeo liga com câmera. O navegador pede permissão para usar o microfone e a câmera.
 
 5
-00:00:29.516 --> 00:00:36.408
+00:00:29.437 --> 00:00:36.294
 Testar chamadas confere se o microfone e a conexão com o servidor de chamadas estão funcionando.
 
 6
-00:00:36.408 --> 00:00:42.478
+00:00:36.294 --> 00:00:42.312
 O Histórico lista as chamadas: quem ligou, quando, quem atendeu e quanto durou.
 
 7
-00:00:42.479 --> 00:00:49.733
+00:00:42.312 --> 00:00:49.570
 O ícone mostra se a chamada foi recebida, feita, perdida ou recusada; a câmera indica chamada de vídeo.
 
 8
-00:00:49.733 --> 00:00:58.468
+00:00:49.570 --> 00:00:58.166
 Filtre o histórico pela situação: encerradas, perdidas, recusadas ou com falha.
 
 9
-00:00:58.468 --> 00:01:10.697
+00:00:58.166 --> 00:01:10.282
 Quando um cliente liga, a chamada toca para todos os atendentes do canal. Quem atender primeiro fica com ela e pode transferir para um colega.
+
+10
+00:01:10.282 --> 00:01:20.341
+Para limpar o histórico, marque as bolinhas à esquerda das chamadas. Selecionar todas marca a lista inteira.
+
+11
+00:01:20.341 --> 00:01:29.083
+Apagar selecionadas apaga só as marcadas. Apagar todas limpa o histórico; com um filtro escolhido, apaga só as daquele tipo.
+
+12
+00:01:29.083 --> 00:01:33.786
+O sistema pede confirmação antes de apagar.
+
+13
+00:01:33.786 --> 00:01:45.012
+Confirme: as chamadas saem do histórico com a gravação e a transcrição. Não dá para desfazer. Chamadas em andamento não podem ser apagadas.

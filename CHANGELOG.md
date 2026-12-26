@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.147.0] - 2026-12-26
+## [12.148.0] - 2026-12-26
 
 ### Adicionado
 - **Pesquisa de satisfação (CSAT) completa:** estilo da nota em carinhas (3 níveis), emojis (5 níveis), estrelas
@@ -26,6 +26,16 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O CSAT do alto de Relatórios usa o mesmo cálculo do Relatório de CSAT (antes era a média das notas × 20).
 - Ranking, painel de avaliações e média do Dashboard tratam notas de escalas diferentes (3, 5 e 0 a 10)
   na mesma faixa de 0 a 5, sem misturar uma nota 3 de 3 com uma nota 3 de 5.
+
+## [12.147.0] - 2026-12-26
+
+### Alterado
+- **Tutoriais do atendimento regravados** com as funções novas: **Encaminhar** mensagem para outra conversa,
+  **Enviar e encerrar** (olho riscado), nota interna em conversa encerrada, velocidade do áudio (1x, 1,5x, 2x) e
+  **Transcrever**. Contatos, filas, canais (com QR Code real), configurar canal, chat interno e os demais vídeos do
+  atendimento foram gravados de novo na tela atual. O vídeo de **Chamadas** mostra como apagar chamadas do histórico.
+- **Novo tutorial: Personalizar etapas e abas do CRM** (texto e vídeo): menu ⋮ da etapa, renomear, Nova etapa,
+  excluir etapa movendo os cards e Abas do painel.
 
 ## [12.146.0] - 2026-12-26
 
