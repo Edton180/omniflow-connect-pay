@@ -3425,6 +3425,7 @@ return [
             'kind' => 'string',
             'position' => 'int',
             'auto_lose_days' => 'int',
+            'status_tabs' => 'json',
             'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

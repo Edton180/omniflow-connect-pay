@@ -102,6 +102,7 @@ class FunctionsController extends Controller
         'group-members-import' => Functions\GroupMembersImport::class,
         'contact-photos-refresh' => Functions\ContactPhotosRefresh::class,
         'contacts-merge' => Functions\ContactsMerge::class,
+        'crm-column-delete' => Functions\CrmColumns::class,
         'sst-cipa' => Functions\SstCipaFunction::class,
     ];
 

@@ -298,6 +298,23 @@ o quadro, e os números do topo contam só o que foi ganho de fato.
 
 ![Perder com motivo](../screenshots/crm/perder.png)
 
+**Editar as colunas pelo quadro:** cada etapa tem o menu **⋮** no topo da coluna, com **Renomear** (ou clique
+duas vezes no nome), **Cor**, **Automações** e **Excluir etapa**. No fim do quadro, **Nova etapa** cria uma
+coluna. Ao excluir uma etapa com cards, escolha para qual etapa eles vão: nenhum card é apagado (os da lixeira
+vão junto). O botão **Etapas** também permite renomear, criar e excluir da mesma forma.
+
+| ![Menu da etapa](../screenshots/crm/editar-menu-da-etapa.png) | ![Renomear a etapa](../screenshots/crm/editar-renomear.png) |
+|---|---|
+| ![Nova etapa](../screenshots/crm/editar-nova-etapa.png) | ![Excluir a etapa movendo os cards](../screenshots/crm/editar-excluir-etapa.png) |
+
+**Editar as abas:** o botão ao lado das abas abre **Abas do painel**. Renomeie **Em aberto, Ganhos, Perdidos e
+Todos**, esconda as que não usa (o olho) e mude a ordem com as setas. **Nova aba** cria uma aba com o nome que
+quiser (ex.: Pedidos) e mostra só as etapas marcadas nela. **Voltar ao padrão** desfaz tudo. Cada painel tem
+as próprias abas, e esconder ou excluir uma aba nunca apaga cards.
+
+| ![Abas do painel](../screenshots/crm/editar-abas.png) | ![Aba nova no quadro](../screenshots/crm/editar-aba-nova.png) |
+|---|---|
+
 ![Cards ganhos e perdidos](../screenshots/crm/quadro.png)
 
 **Lixeira:** o X do card manda para a lixeira (botão com a lixeira no topo). O card fica lá 30 dias e
