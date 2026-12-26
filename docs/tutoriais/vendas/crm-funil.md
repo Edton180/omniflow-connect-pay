@@ -79,4 +79,4 @@ O cartão mostra o prazo e fica vermelho quando ele vence. O botão vermelho **N
 
 O botão da lixeira, ao lado de **Painéis**, guarda os cartões apagados por 30 dias. **Restaurar** devolve o cartão ao funil. Depois de 30 dias o cartão some de vez.
 
-Para automações, campos extras e o relatório de vendas, veja [Automações, campos e relatório do CRM](#vendas/crm-automacoes-e-relatorio).
+Para renomear, criar e excluir etapas e montar as abas, veja [Personalizar etapas e abas do CRM](#vendas/crm-etapas-e-abas). Para automações, campos extras e o relatório de vendas, veja [Automações, campos e relatório do CRM](#vendas/crm-automacoes-e-relatorio).

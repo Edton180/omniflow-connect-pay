@@ -9,6 +9,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   **Enviar e encerrar** (olho riscado), nota interna em conversa encerrada, velocidade do áudio (1x, 1,5x, 2x) e
   **Transcrever**. Contatos, filas, canais (com QR Code real), configurar canal, chat interno e os demais vídeos do
   atendimento foram gravados de novo na tela atual. O vídeo de **Chamadas** mostra como apagar chamadas do histórico.
+- **Novo tutorial: Personalizar etapas e abas do CRM** (texto e vídeo): menu ⋮ da etapa, renomear, Nova etapa,
+  excluir etapa movendo os cards e Abas do painel.
 
 ## [12.144.0] - 2026-12-26
 
