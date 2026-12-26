@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.137.0] - 2026-12-26
+## [12.139.0] - 2026-12-26
 
 ### Adicionado
 - **Menu de voz nas ligações da API WhatsApp BOB:** até 10 menus por empresa (Canais › API WhatsApp BOB ›
