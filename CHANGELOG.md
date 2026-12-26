@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.149.0] - 2026-12-26
+## [12.146.0] - 2026-12-26
 
 ### Adicionado
 - **Pesquisa de satisfação (CSAT) completa:** estilo da nota em carinhas (3 níveis), emojis (5 níveis), estrelas
