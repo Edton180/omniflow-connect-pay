@@ -352,7 +352,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - `POST /api/functions/sst-integration` (só administradores e gerentes): overview e import.
 - Tela `/sst/integracao`; campo do espaço em Planos.
 
-## Fase 11 (12.141.0): treinamentos pelas normas em vigor
+## Fase 11 (12.143.0): treinamentos pelas normas em vigor
 
 - `sst_trainings.modality`: `presencial` (padrão), `semipresencial` ou `ead` (migração `000140`).
 - NR-35 (Portaria MTE nº 1.259/2026): a partir de 16/07/2026, turma de NR-35 só presencial (422 no servidor e

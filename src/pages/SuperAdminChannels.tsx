@@ -56,7 +56,7 @@ export default function SuperAdminChannels() {
 
   const fetchTenants = async () => {
     const { data } = await db.from("tenants").select("id, name").order("name");
-    setTenants(data || []);
+    setTenants((data || []).filter((t: any) => t?.id));
   };
 
   const fetchAllChannels = async () => {
@@ -77,15 +77,15 @@ export default function SuperAdminChannels() {
 
       if (error) throw error;
 
-      const formattedChannels = channelsData?.map((channel: any) => ({
+      const formattedChannels = (channelsData || []).filter(Boolean).map((channel: any) => ({
         id: channel.id,
         name: channel.name,
         type: channel.type,
         status: channel.status,
         tenant_id: channel.tenant_id,
-        tenant_name: channel.tenants.name,
+        tenant_name: channel.tenants?.name ?? "—",
         created_at: channel.created_at,
-      })) || [];
+      }));
 
       setChannels(formattedChannels);
     } catch (error: any) {
@@ -141,8 +141,8 @@ export default function SuperAdminChannels() {
   };
 
   const filteredChannels = channels.filter(channel => {
-    const matchesSearch = channel.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         channel.tenant_name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (channel.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (channel.tenant_name || "").toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = selectedType === 'all' || channel.type === selectedType;
     const matchesStatus = selectedStatus === 'all' || 
                          (selectedStatus === 'active' && (channel.status === 'active' || channel.status === 'connected')) ||
