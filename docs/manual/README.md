@@ -1348,6 +1348,22 @@ Guia completo em [saúde e retenção](../sistema/saude-e-retencao.md). No servi
 `bash instalar.sh --diagnostico` confere a instalação inteira (veja o
 [guia do diagnóstico](../instalacao/diagnostico.md)).
 
+### Sugestões e status
+
+| Sugestões das empresas | Página pública de status |
+|---|---|
+| ![Sugestões](../screenshots/extras/admin-sugestoes.png) | ![Status](../screenshots/extras/status.png) |
+
+**Para que serve:** ler e responder o que as empresas mandam pelo botão **Sugerir melhoria** e publicar
+avisos na página pública **/status**.
+
+- **Sugestões:** cada uma vem com a empresa, a pessoa, a data e a tela em que ela estava. Troque a situação
+  (Recebida, Em análise, Planejada, Feita, Não vamos fazer) e escreva uma resposta; a pessoa vê em
+  Sugerir melhoria › Minhas sugestões.
+- **Página de status:** situação de cada módulo (painel, canais de WhatsApp, disparos, IA, pagamentos, API).
+  O banco, as rotinas agendadas e a fila de envios são conferidos sozinhos; os avisos de instabilidade e
+  manutenção são publicados aqui e ficam no histórico de 30 dias depois de **Resolvido**.
+
 ### Atualização do sistema
 
 ![Atualização do sistema](../screenshots/barra-lateral/atualizacao.png)
@@ -1418,6 +1434,16 @@ restauração e exclusão. Pelo terminal: `php artisan omniflow:backup --arquivo
 
 Nome, foto, telefone, senha e idioma (27 idiomas).
 
+| Menu da conta | Sugerir melhoria |
+|---|---|
+| ![Menu da conta](../screenshots/extras/menu-conta.png) | ![Sugerir melhoria](../screenshots/extras/sugerir.png) |
+
+- **Trocar de empresa:** quem faz parte de mais de uma empresa escolhe a empresa ativa no menu da conta; as
+  conversas, os contatos e os relatórios passam a ser os dela. Para pôr alguém que já tem conta na sua
+  empresa, cadastre em Usuários com o mesmo e-mail: a pessoa continua com a senha que já usa.
+- **Sugerir melhoria:** manda uma ideia, um problema ou um elogio para a equipe do sistema, com a tela em
+  que a pessoa está. A aba **Minhas sugestões** mostra a situação e a resposta.
+
 ## Tema escuro, celular e tablet
 
 ![Tema escuro](../screenshots/12-tema-escuro.png)
@@ -1435,6 +1461,16 @@ Nome, foto, telefone, senha e idioma (27 idiomas).
 | Login | Cadastro |
 |---|---|
 | ![Login](../screenshots/01-login.png) | ![Cadastro](../screenshots/03-cadastro.png) |
+
+## Páginas públicas
+
+| Gerador de link do WhatsApp | Status do sistema |
+|---|---|
+| ![Gerador de link](../screenshots/extras/gerador.png) | ![Status](../screenshots/extras/status.png) |
+
+- **/gerador-de-link-whatsapp:** qualquer pessoa cria grátis o link wa.me com mensagem pronta e baixa o QR
+  Code. A página entra no Google (sitemap, perguntas frequentes) e convida a criar uma conta.
+- **/status:** situação de cada módulo em tempo real e os avisos dos últimos 30 dias.
 
 ---
 

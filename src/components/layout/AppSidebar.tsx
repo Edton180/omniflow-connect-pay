@@ -1,7 +1,7 @@
 import {
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
+  Zap, Lightbulb, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
   Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt, Plug,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2 } from "lucide-react";
@@ -105,6 +105,7 @@ const platformGroups: NavGroupDef[] = [
       { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: SUPER },
       { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: SUPER },
       { titleKey: "navigation.systemHealth", href: "/admin/saude", icon: HeartPulse, roles: SUPER },
+      { titleKey: "navigation.suggestionsStatus", label: "Sugestões e status", href: "/admin/sugestoes-e-status", icon: Lightbulb, roles: SUPER },
       { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: SUPER },
       { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: SUPER },
       { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: SUPER },

@@ -5,6 +5,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.152.0] - 2026-12-26
 
 ### Adicionado
+- **Trocar de empresa:** quem trabalha em mais de uma empresa escolhe a empresa ativa no menu da conta. Cadastrar
+  em Usuários um e-mail que já tem conta adiciona a pessoa à empresa (com a senha que ela já usa) em vez de dar erro;
+  a lista de usuários mostra essa pessoa, e os papéis valem só na empresa ativa.
+- **Sugerir melhoria:** botão no menu da conta para mandar ideia, problema ou elogio (com a tela em que a pessoa
+  está); a pessoa acompanha a situação e a resposta em Minhas sugestões. O administrador do sistema lê, responde e
+  muda a situação em Sistema › Sugestões e status.
+- **Página pública de status (/status):** situação de cada módulo (painel, canais de WhatsApp, disparos, IA,
+  pagamentos, API) com conferência automática do banco, das rotinas agendadas e da fila de envios, avisos publicados
+  pelo administrador do sistema e histórico de 30 dias. API em `GET /api/status`.
+- **Gerador de link do WhatsApp grátis (/gerador-de-link-whatsapp):** link wa.me com mensagem pronta e QR Code para
+  baixar, aberto a qualquer pessoa, no sitemap e com perguntas frequentes para o Google. Migração `000147`.
 - **Tokens da API com IPs autorizados:** cada token aceita uma lista de IPs ou faixas (CIDR); de outro endereço a
   API responde 403. **Ajustar** muda os IPs de um token que já existe.
 - **Login integrado:** token com a opção ligada chama `POST /api/v1/login-link` e recebe um link de uso único,

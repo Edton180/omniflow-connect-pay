@@ -297,9 +297,16 @@ export const useAuth = () => {
     }
   }, []);
 
+  // Quem trabalha em mais de uma empresa: valem só os papéis da empresa ativa (a do perfil)
+  const activeRoles = useMemo(() => {
+    const tenants = new Set(roles.map((r) => r.tenant_id).filter(Boolean));
+    if (tenants.size < 2 || !profile?.tenant_id) return roles;
+    return roles.filter((r) => !r.tenant_id || r.tenant_id === profile.tenant_id);
+  }, [roles, profile?.tenant_id]);
+
   const hasRole = useCallback((role: UserRole) => {
-    return roles.some(r => r.role === role);
-  }, [roles]);
+    return activeRoles.some(r => r.role === role);
+  }, [activeRoles]);
 
   const isSuperAdmin = hasRole('super_admin');
 
