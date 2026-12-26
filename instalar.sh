@@ -865,6 +865,8 @@ if [[ -n "$DOMINIO" ]]; then env_set "$OMNIFLOW_ENV" SESSION_SECURE_COOKIE true;
 [[ -z "$EMAIL_SSL" ]] || env_set "$OMNIFLOW_ENV" ACME_EMAIL "$EMAIL_SSL"
 # atualizações pelo painel e pelo --atualizar (o token salvo no painel fica só no banco, criptografado)
 [[ -z "$GITHUB_TOKEN" || "${OMNIFLOW_TOKEN_DO_PAINEL:-0}" == "1" ]] || env_set "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_TOKEN "$GITHUB_TOKEN"
+# Pasta de verdade no servidor: o painel mostra os comandos com ela (no Docker o código fica em /var/www/html)
+env_set "$OMNIFLOW_ENV" OMNIFLOW_PASTA_SERVIDOR "$ROOT"
 env_set "$OMNIFLOW_ENV" QUEUE_CONNECTION database
 env_set "$OMNIFLOW_ENV" QUEUE_WORKER_DAEMON true
 ok "Chave da aplicação e senhas do banco prontas"
