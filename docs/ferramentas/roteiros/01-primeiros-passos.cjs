@@ -17,7 +17,7 @@ module.exports = [
                 acao: (h) => h.mostrar('main button:has-text("Atualizar")') },
             { legenda: 'Ações Rápidas levam direto às telas mais usadas.',
                 acao: async (h) => { await h.rolar(900); await h.mostrar('main :text("Ações Rápidas")'); await h.rolar(-2000, 400); } },
-            { legenda: 'À esquerda fica o menu, separado em grupos: Atendimento, Vendas e CRM, Ferramentas, Administração e Integrações.', foto: true,
+            { legenda: 'À esquerda fica o menu, separado em grupos por assunto: Atendimento, Campanhas, Automação e IA, Vendas e CRM, Relatórios, Administração e Integrações.', foto: true,
                 acao: (h) => h.mostrar('aside nav, aside') },
             { legenda: 'A setinha do grupo recolhe ou abre os itens dele.',
                 acao: async (h) => { const g = h.page.locator('aside button[aria-expanded]').nth(1); await h.clicar(g); await h.clicar(g); } },

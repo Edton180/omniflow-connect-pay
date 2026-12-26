@@ -958,7 +958,7 @@ Guia completo em [assistente de configuração](../ia/assistente-de-configuracao
 ### Revenda: parceiros e clientes
 
 **Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin cuida dos
-parceiros em **Gestão › Revenda**: **Nova empresa parceira** (empresa, limite de clientes e taxa da
+parceiros em **Empresas e revenda › Revenda**: **Nova empresa parceira** (empresa, limite de clientes e taxa da
 plataforma), editar, desligar e **Abrir painel**, que mostra os clientes, planos, faturas e a carteira do
 parceiro, com o ajuste manual de saldo.
 
@@ -1093,10 +1093,14 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 
 ## Administração do sistema
 
-Itens do super admin. O grupo **Minha empresa** do menu leva às **Configurações da empresa** (atendimento,
-perfis de acesso, feriados, Sua marca, fiscal) e à **Central de ajuda** da empresa do próprio super admin.
-**Configurações do sistema** fica no grupo **Sistema**, e a **Revenda** no grupo **Gestão**. A busca da
-barra de cima (Ctrl+K) acha qualquer tela do menu pelo nome.
+Itens do super admin. Logo abaixo do Painel ficam os grupos da plataforma: **Empresas e revenda**
+(empresas, Revenda, usuários), **Visão de todas as empresas** (tickets, canais, CRM, produtos e ordens de
+serviço de todos os clientes), **Cobrança da plataforma** (receita, faturas, comprovantes, gateways),
+**Aparência e site** (Marca Branca, temas, página inicial) e **Servidor** (Configurações do sistema, API
+WhatsApp BOB, Evolution Go, domínios, saúde, backup, atualização, auditoria). Depois vêm os mesmos grupos que
+o administrador de uma empresa vê, para a empresa do próprio super admin: lá, **Administração ›
+Configurações da empresa** leva ao atendimento, perfis de acesso, feriados, Sua marca e fiscal. Cada tela
+aparece uma vez só no menu. A busca da barra de cima (Ctrl+K) acha qualquer tela do menu pelo nome.
 
 ### Empresas, usuários e visões gerais
 
