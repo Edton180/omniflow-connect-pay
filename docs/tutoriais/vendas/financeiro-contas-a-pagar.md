@@ -59,3 +59,9 @@ A aba **Categorias** separa **Receitas** (o que entra) e **Despesas** (o que sai
 Uma categoria que já tem lançamentos não é apagada: ela é desativada e pode ser reativada.
 
 ![Categorias](midia/vendas/financeiro-contas-a-pagar-5.jpg)
+
+## Centros de custo
+
+Abaixo das categorias fica o quadro **Centros de custo**, para separar os resultados por área do negócio (por exemplo, **Loja** e **Segurança do Trabalho**). Escreva o nome e clique em **Pôr**. Depois de criar o primeiro, aparece o campo **Centro de custo** em Nova conta a pagar, nos lançamentos de caixa, nas contas fixas e em cada conta a receber. O DRE pode então ser filtrado por centro de custo.
+
+Um centro de custo que já tem lançamentos não é apagado: ele é desativado.

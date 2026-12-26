@@ -359,6 +359,7 @@ export const en = {
     sstEsocial: 'eSocial (SST)',
     sstPortals: 'Portals (OHS)',
     sstIndicators: 'Indicators and AI (OHS)',
+    sstBilling: 'OHS billing',
     sstLinkedClinic: 'OHS clinic',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',

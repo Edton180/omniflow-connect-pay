@@ -629,6 +629,43 @@ TXT]);
         $this->sstEsocialDemo($tenant, $m);
         $this->sstPortalDemo($tenant, $m);
         $this->sstAiDemo($tenant, $m);
+        $this->sstBillingDemo($tenant, $m);
+    }
+
+    /** Fase 10b: centro de custo, contrato da metalúrgica com tabela de preços, rascunho da fatura do mês e propostas. */
+    private function sstBillingDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $cc = $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Segurança do Trabalho', 'is_active' => true]);
+        $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Loja', 'is_active' => true]);
+        $income = DB::table('finance_categories')->where('tenant_id', $tenant)->where('kind', 'income')->where('name', '!=', 'Vendas')->orderBy('name')->value('id');
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $prices = array_values(array_filter([
+            $exam('Audiometria') ? ['kind' => 'exam', 'exam_id' => $exam('Audiometria'), 'price' => 45] : null,
+            $exam('Acuidade') ? ['kind' => 'exam', 'exam_id' => $exam('Acuidade'), 'price' => 25] : null,
+            ['kind' => 'program', 'program_kind' => 'pgr', 'description' => 'PGR', 'price' => 900],
+            ['kind' => 'program', 'program_kind' => 'ltcat', 'description' => 'LTCAT', 'price' => 1200],
+            ['kind' => 'other', 'description' => 'Visita técnica extra', 'price' => 180],
+        ]));
+        foreach (DB::table('sst_courses')->where('tenant_id', $tenant)->whereIn('nr', ['NR-35', 'NR-10'])->get(['id']) as $c) {
+            $prices[] = ['kind' => 'training', 'course_id' => $c->id, 'price' => 95];
+        }
+        $prices = \App\Services\Sst\SstBilling::prices($tenant, $prices);
+        $contract = $this->row('sst_contracts', ['tenant_id' => $tenant, 'company_id' => $company, 'title' => 'Contrato anual de SST', 'status' => 'active', 'monthly_fee' => 350, 'price_per_life' => 12,
+            'min_lives' => 10, 'starts_on' => $this->now->copy()->subMonths(8)->startOfMonth()->toDateString(), 'billing_day' => 5, 'due_days' => 10, 'category_id' => $income, 'cost_center_id' => $cc, 'created_by' => $author]);
+        foreach ($prices as $p) {
+            $this->row('sst_contract_prices', $p + ['tenant_id' => $tenant, 'contract_id' => $contract]);
+        }
+        \App\Services\Sst\SstBilling::generate($tenant, $this->now->format('Y-m'), [$contract]);
+        $q = fn (array $v) => $this->row('sst_quotes', $v + ['tenant_id' => $tenant, 'items' => json_encode(array_slice($prices, 0, 3), JSON_UNESCAPED_UNICODE), 'created_by' => $author]);
+        // Link fixo da demonstração: /proposta-sst/PropostaDemo0000000000000000000000000001
+        $q(['number' => $this->now->year.'-0001', 'prospect_name' => 'Padaria Pão Dourado', 'prospect_document' => $this->cnpj('114447770001'), 'contact_name' => 'Marcos', 'phone' => '5511977001122',
+            'lives' => 18, 'monthly_fee' => 250, 'price_per_life' => 11, 'monthly_total' => 448, 'valid_until' => $this->now->copy()->addDays(12)->toDateString(), 'status' => 'sent',
+            'public_hash' => hash('sha256', 'PropostaDemo0000000000000000000000000001'), 'viewed_at' => $this->now->copy()->subHours(5), 'notes' => 'Inclui PGR e PCMSO no primeiro mês, exames no laboratório parceiro.']);
+        $q(['number' => $this->now->year.'-0002', 'prospect_name' => 'Transportes Rota Sul', 'contact_name' => 'Fernanda', 'phone' => '5511966003344', 'lives' => 42, 'monthly_fee' => 400, 'price_per_life' => 10,
+            'monthly_total' => 820, 'valid_until' => $this->now->copy()->addDays(15)->toDateString(), 'status' => 'draft']);
+        $q(['number' => $this->now->year.'-0003', 'prospect_name' => 'Gráfica Ponto Final', 'contact_name' => 'Rui', 'lives' => 9, 'monthly_fee' => 200, 'price_per_life' => 14, 'monthly_total' => 326,
+            'valid_until' => $this->now->copy()->subDays(3)->toDateString(), 'status' => 'rejected', 'decided_at' => $this->now->copy()->subDays(6), 'decided_name' => 'Rui Antunes', 'reject_reason' => 'Fechamos com o SESMT do grupo.']);
     }
 
     /** Fase 10a: histórico do assistente de IA (o banco de demonstração não tem chave de IA). */

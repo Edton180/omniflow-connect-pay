@@ -621,4 +621,31 @@ module.exports = [
                 } },
         ],
     },
+    {
+        video: 'seguranca-do-trabalho/faturamento',
+        login: 'admin',
+        inicio: '/sst/faturamento',
+        passos: [
+            { legenda: 'Em Faturamento SST você cobra as empresas atendidas: o pré-faturamento do mês soma a mensalidade, as vidas ativas e os exames, laudos e treinamentos feitos.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/faturamento"]') },
+            { legenda: 'Em Ajustar você muda valores, tira linhas ou põe um serviço avulso. Depois, Lançar cria a conta a receber com a categoria e o centro de custo do contrato.', foto: true,
+                acao: async (h) => {
+                    await h.mostrar(h.page.getByRole('button', { name: 'Lançar e avisar no WhatsApp' }), 1200);
+                    await h.clicar(h.page.getByRole('button', { name: 'Ajustar' }), 1500);
+                } },
+            { legenda: 'Em Contratos ficam a mensalidade, o valor por vida com mínimo, o dia da fatura, o centro de custo e a tabela de preços de exames, laudos e treinamentos.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.clicar(h.page.getByRole('tab', { name: 'Contratos' }), 900);
+                    await h.clicar(h.page.getByRole('button', { name: 'Editar' }).first(), 1800);
+                } },
+            { legenda: 'Em Propostas você monta o orçamento e manda o link pelo WhatsApp. A lista mostra quando foi aberta, aceita ou recusada, com o motivo.', foto: true,
+                acao: async (h) => {
+                    await h.tecla('Escape', 600);
+                    await h.clicar(h.page.getByRole('tab', { name: 'Propostas' }), 1500);
+                } },
+            { legenda: 'O cliente abre o link, vê os valores e aceita dizendo o nome. Aceita, a proposta vira contrato e a empresa é cadastrada, com uma tarefa para você.', foto: true,
+                acao: (h) => h.ir('/proposta-sst/PropostaDemo0000000000000000000000000001') },
+        ],
+    },
 ];

@@ -730,7 +730,7 @@ class SstPortal
     }
 
     /** Contato do responsável da empresa: o ligado a ela ou um pelo telefone do cadastro. */
-    private static function companyContact(object $c): ?string
+    public static function companyContact(object $c): ?string
     {
         if ($c->contact_id && DB::table('contacts')->where('id', $c->contact_id)->exists()) {
             return $c->contact_id;
@@ -753,7 +753,7 @@ class SstPortal
     }
 
     /** Agenda o envio pelo WhatsApp; devolve null se agendou ou o motivo de não ter agendado. */
-    private static function whatsapp(string $tenantId, callable $contact, string $body, ?string $userId): ?string
+    public static function whatsapp(string $tenantId, callable $contact, string $body, ?string $userId): ?string
     {
         $ch = SstSchedule::whatsappChannel($tenantId);
         if (! $ch) {

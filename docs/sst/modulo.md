@@ -317,3 +317,21 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   (imagem ou `request_id` do pedido do portal), summary e history. Equipe da empresa.
 - Tela `/sst/indicadores`.
 
+## Fase 10b (12.137.0): faturamento, propostas e centros de custo
+
+- Tabelas `finance_cost_centers`, `sst_contracts`, `sst_contract_prices`, `sst_billings` (uma por contrato e
+  mês, rascunho ou lançada) e `sst_quotes`; coluna `cost_center_id` em `accounts_payable`,
+  `accounts_receivable`, `finance_transactions` e `finance_recurring`.
+- `App\Services\Sst\SstBilling`: vidas do mês = funcionários admitidos até o fim do mês e não desligados antes do
+  começo, com o mínimo do contrato; exames feitos no mês com preço na tabela; programas e laudos emitidos no mês;
+  turmas concluídas e ainda não cobradas, por participante da empresa. Lançar cria a conta a receber com a
+  categoria e o centro de custo do contrato e marca as turmas como cobradas.
+- `App\Services\Sst\SstQuotes`: o link é um segredo de 40 letras guardado só como SHA-256; um link novo desativa o
+  anterior. Aceite e recusa travam a linha (`lockForUpdate`), exigem nome e guardam IP e hora; a proposta vencida
+  responde 410. O aceite cria a empresa (pelo `Store`, com as regras de sempre) e o contrato com os preços.
+- `POST /api/functions/sst-billing` (só administradores e gerentes): contracts, contract_save, contract_delete,
+  billings, generate, billing_save, bill, billing_cancel, quotes, quote_save, quote_send e quote_delete.
+- Rotas públicas `GET /api/proposta-sst/{link}`, `POST .../aceitar` e `POST .../recusar`, com limite por IP.
+- `finance`: ações cost_centers, cost_center_save, cost_center_delete e receivable_cost_center; `dre` aceita
+  `cost_center_id` (sem vendas do PDV nem custo dos produtos, que não têm centro de custo).
+- Telas `/sst/faturamento` e `/proposta-sst/:link`.

@@ -72,6 +72,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstEsocial", href: "/sst/esocial", icon: FileCheck2, section: "sst" },
   { titleKey: "navigation.sstPortals", href: "/sst/portais", icon: DoorOpen, section: "sst" },
   { titleKey: "navigation.sstIndicators", href: "/sst/indicadores", icon: BarChart3, section: "sst" },
+  { titleKey: "navigation.sstBilling", href: "/sst/faturamento", icon: Receipt, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },

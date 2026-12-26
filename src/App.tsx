@@ -95,6 +95,8 @@ const PublicPsychosocialSurvey = lazy(() => import("./pages/PublicPsychosocialSu
 const SstEsocial = lazy(() => import("./pages/sst/SstEsocial"));
 const SstPortals = lazy(() => import("./pages/sst/SstPortals"));
 const SstIndicators = lazy(() => import("./pages/sst/SstIndicators"));
+const SstBilling = lazy(() => import("./pages/sst/SstBilling"));
+const PublicSstQuote = lazy(() => import("./pages/PublicSstQuote"));
 const SstLinkedClinic = lazy(() => import("./pages/SstLinkedClinic"));
 const PublicSstPortal = lazy(() => import("./pages/PublicSstPortal"));
 const PublicEsocialAccountant = lazy(() => import("./pages/PublicEsocialAccountant"));
@@ -290,6 +292,7 @@ const App = () => (
             <Route path="/sst/esocial" element={<AuthGuard requireAuth><SstEsocial /></AuthGuard>} />
             <Route path="/sst/portais" element={<AuthGuard requireAuth><SstPortals /></AuthGuard>} />
             <Route path="/sst/indicadores" element={<AuthGuard requireAuth><SstIndicators /></AuthGuard>} />
+            <Route path="/sst/faturamento" element={<AuthGuard requireAuth><SstBilling /></AuthGuard>} />
             <Route path="/clinica-sst" element={<AuthGuard requireAuth><SstLinkedClinic /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
@@ -299,6 +302,7 @@ const App = () => (
             <Route path="/validar/:code" element={<PublicDocumentCheck />} />
             <Route path="/portal" element={<PublicSstPortal />} />
             <Route path="/portal/empresa/:key" element={<PublicSstPortal />} />
+            <Route path="/proposta-sst/:key" element={<PublicSstQuote />} />
             <Route path="/contador/:token" element={<PublicAccountant />} />
             <Route path="/cipa/votar/:token" element={<PublicCipaVote />} />
             <Route path="/denuncia" element={<PublicReportChannel />} />

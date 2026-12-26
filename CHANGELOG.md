@@ -16,6 +16,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   afastamento, e resume a situação para a diretoria. Nomes e CPF não vão para a IA. Histórico de cada uso.
 - Nos **Portais**, o botão **Ler o atestado com IA** preenche início, dias e CID do atestado mandado pelo
   funcionário.
+- **Segurança do Trabalho, fase 10b: faturamento** (nova tela **Faturamento SST**). Contratos por empresa
+  atendida com mensalidade, valor por vida com mínimo de vidas, dia da fatura, prazo de vencimento, categoria,
+  centro de custo e tabela de preços de exames, treinamentos, programas e laudos. **Pré-faturamento** do mês com
+  prévia, rascunho ajustável (linhas avulsas ficam ao refazer) e lançamento em Contas a receber, com aviso
+  opcional pelo WhatsApp; treinamentos lançados não são cobrados de novo.
+- **Propostas comerciais** de SST mandadas por link no WhatsApp: o cliente vê os valores no celular, sem senha,
+  e aceita ou recusa dizendo o nome. Aceita, a empresa é cadastrada, o contrato é criado com os preços da
+  proposta e uma tarefa avisa quem a fez. A lista mostra quando foi aberta, aceita, recusada (com o motivo) ou
+  vencida.
+- **Centros de custo no Financeiro**: cadastro em Categorias, campo nas contas a pagar, contas a receber,
+  lançamentos de caixa e contas fixas, e filtro por centro de custo no DRE.
 
 ### Corrigido
 - Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.

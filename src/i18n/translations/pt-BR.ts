@@ -374,6 +374,7 @@ export const ptBR = {
     sstEsocial: 'eSocial (SST)',
     sstPortals: 'Portais (SST)',
     sstIndicators: 'Indicadores e IA (SST)',
+    sstBilling: 'Faturamento SST',
     sstLinkedClinic: 'Clínica de SST',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
