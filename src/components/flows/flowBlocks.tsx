@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, Webhook, Sparkles, Kanban, StickyNote, CalendarClock, Star, ListTodo, FileText, type LucideIcon } from "lucide-react";
+import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, UserCheck, Tag, CircleStop, MapPin, Contact, QrCode, Timer, Clock, Bot, BotOff, Workflow, Webhook, Sparkles, Kanban, StickyNote, CalendarClock, Star, ListTodo, FileText, BadgeCheck, type LucideIcon } from "lucide-react";
 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
@@ -43,6 +43,16 @@ export type BlockData = {
   validate?: string;
   hours?: number;
   priority?: string;
+  /** Menu com opções de outro sistema: endereço (GET), caminho da lista e campos de texto e valor */
+  source_url?: string;
+  source_path?: string;
+  source_label?: string;
+  source_value?: string;
+  /** Modelo do WhatsApp oficial: conexão, nome, idioma e variáveis do corpo */
+  channel_id?: string;
+  template_name?: string;
+  template_language?: string;
+  params?: Record<string, string>;
 };
 
 export type FlowNode = Node<BlockData>;
@@ -73,6 +83,7 @@ export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
   message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => (d.text || "Escreva a mensagem") + (d.variations?.filter((v) => v.trim()).length ? ` (+${d.variations.filter((v) => v.trim()).length} variações)` : ""), initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
   media: { label: "Arquivo ou mídia", icon: Image, color: "#0891b2", group: "Mensagens", summary: (d) => d.caption || d.url || "Escolha o arquivo", initial: () => ({ media_type: "image", url: "", caption: "" }) },
+  template: { label: "Modelo do WhatsApp", icon: BadgeCheck, color: "#16a34a", group: "Mensagens", summary: (d) => (d.template_name ? `Modelo ${d.template_name}` : "Escolha o modelo aprovado"), initial: () => ({ text: "" }) },
   waba_form: { label: "Formulário do WhatsApp", icon: FileText, color: "#15803d", group: "Mensagens", summary: (d, c) => c.forms?.[d.flow_id || ""] || "Escolha o formulário", initial: () => ({ text: "" }) },
   location: { label: "Localização", icon: MapPin, color: "#0284c7", group: "Mensagens", summary: (d) => d.name || d.address || "Informe o endereço e as coordenadas", initial: () => ({ name: "", address: "", latitude: "", longitude: "" }) },
   contact: { label: "Cartão de contato", icon: Contact, color: "#4f46e5", group: "Mensagens", summary: (d) => [d.name, d.phone].filter(Boolean).join(" · ") || "Nome e telefone", initial: () => ({ name: "", phone: "" }) },
@@ -80,8 +91,10 @@ export const BLOCKS: Record<string, BlockDef> = {
   question: { label: "Pergunta", icon: HelpCircle, color: "#7c3aed", group: "Perguntas", summary: (d) => `${d.text || "Pergunta"} → {${d.variable || "resposta"}}`, initial: () => ({ text: "Qual é o seu nome?", variable: "nome", save_to: "name" }) },
   menu: {
     label: "Menu de opções", icon: ListOrdered, color: "#9333ea", group: "Perguntas",
-    outputs: (d) => [...(d.options || []), { id: "invalid", label: "Não entendeu (3x)" }],
-    summary: (d) => `${d.style === "buttons" ? "[Botões] " : d.style === "list" ? "[Lista] " : ""}${d.text || "Escolha uma opção"}`,
+    outputs: (d) => d.source_url
+      ? [{ id: "chosen", label: "Escolheu uma opção" }, { id: "fail", label: "Sem opções" }, { id: "invalid", label: "Não entendeu (3x)" }]
+      : [...(d.options || []), { id: "invalid", label: "Não entendeu (3x)" }],
+    summary: (d) => `${d.source_url ? "[De outro sistema] " : d.style === "buttons" ? "[Botões] " : d.style === "list" ? "[Lista] " : ""}${d.text || "Escolha uma opção"}`,
     initial: () => ({ style: "text", text: "Como podemos ajudar?", options: [{ id: crypto.randomUUID().slice(0, 8), label: "Vendas" }, { id: crypto.randomUUID().slice(0, 8), label: "Suporte" }] }),
   },
   condition: {

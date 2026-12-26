@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.131.0] - 2026-12-26
+## [12.132.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 7: avaliação psicossocial** (nova tela **Avaliação psicossocial**), para os riscos psicossociais exigidos pela NR-1. Questionários prontos (COPSOQ II curto e HSE-IT) ou próprios, com fatores e pesos.
@@ -10,6 +10,29 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Resultado por setor** com nota de 0 a 100 e semáforo por fator, setor com poucas respostas oculto, comparação com a avaliação anterior, leitura pela **IA** e relatório para o PGR.
 - **Levar ao PGR**: fatores em atenção viram risco psicossocial no inventário, ação no plano com responsável, prazo e forma de aferição, e tarefa. O Painel SST avisa a avaliação encerrada sem plano.
 - Tutorial "Avaliação psicossocial" com vídeo.
+
+## [12.131.1] - 2026-12-26
+
+### Documentação
+- Proposta comercial atualizada (e o slide de revenda sem texto cortado) com o financeiro novo (conciliação do extrato, DRE, fluxo de caixa, resumo e assistente no WhatsApp), a emissão fiscal nova (notas avulsas, filial com CNPJ próprio, pacote do contador) e o estoque (conferência por bipagem, separação, produção e planilhas).
+
+## [12.131.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais dos fluxos do robô e da IA (texto e vídeo) na Central de Suporte:** montar um fluxo de boas-vindas com menu e transferência; blocos e ações do editor (variações, pergunta com validação, condição, copiar e colar, organizar, número de teste, gatilho por palavra, exportar e importar); agentes de IA com habilidades; assistente de configuração; chatbot com provedores de IA, intenções e base de conhecimento. Com isso, todas as telas do menu têm tutorial.
+
+### Corrigido
+- **Fluxos do robô:** o quadro de um fluxo com poucos blocos abria ampliado demais. Agora abre no tamanho normal.
+
+## [12.130.0] - 2026-12-26
+
+### Adicionado
+- **Testar o fluxo** (Fluxos do robô › Testar): conversa com o desenho atual, mesmo sem salvar, como se
+  fosse o cliente. Nada é enviado nem gravado; ações aparecem descritas.
+- **Menu com opções de outro sistema:** as opções vêm de uma lista em JSON buscada na hora (até 30), com
+  saídas "Escolheu uma opção" e "Sem opções"; a escolha e o valor ficam em variáveis.
+- **Bloco Modelo do WhatsApp** com variáveis do contato e do fluxo, texto para outras conexões e
+  **Novo modelo** para criar e mandar para aprovação sem sair do fluxo.
 
 ## [12.129.0] - 2026-12-26
 
@@ -212,7 +235,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.113.0] - 2026-12-22
+## [12.130.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
