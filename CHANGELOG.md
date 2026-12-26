@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.137.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 10a: indicadores e assistente de IA** (nova tela **Indicadores e IA**). Por
+  empresa atendida ou de todas, no período escolhido: exames em dia e vencendo, absenteísmo, acidentes, ASO por
+  resultado, certificados válidos e vencidos, EPI sem assinatura e trocas vencidas, plano de ação, com gráficos mês
+  a mês. **Saúde da população**: idade e sexo, resultado dos ASO, exames alterados e afastamentos por capítulo da
+  CID-10 e por setor, só com números.
+- **Assistente de IA**, com a chave de IA da própria empresa: sugere os exames do cargo pelos riscos do inventário
+  (NR-7) e inclui os escolhidos no PCMSO, escreve o rascunho do PCMSO, aponta os riscos numa foto do ambiente já
+  na matriz de risco da empresa e põe os escolhidos no inventário, lê atestados (foto ou PDF) e lança o
+  afastamento, e resume a situação para a diretoria. Nomes e CPF não vão para a IA. Histórico de cada uso.
+- Nos **Portais**, o botão **Ler o atestado com IA** preenche início, dias e CID do atestado mandado pelo
+  funcionário.
+
+### Corrigido
+- Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.
+
 ## [12.136.0] - 2026-12-26
 
 ### Adicionado

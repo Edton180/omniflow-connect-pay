@@ -579,10 +579,11 @@ module.exports = [
                 } },
             { legenda: 'Em Documentos, envie contratos, laudos externos e outros arquivos, com versões. Escolha se a empresa e o funcionário veem no portal.', foto: true,
                 acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Documentos' }), 1200) },
-            { legenda: 'Em Contas ligadas, gere o convite para a empresa cliente que também usa o sistema ver o portal dentro da conta dela.', foto: true,
+            // Sem clicar em Gerar convite: um convite novo cancela o do banco de demonstração, usado no tutorial Clínica de SST
+            { legenda: 'Em Contas ligadas, clique em Gerar convite e mande o código para a empresa cliente que também usa o sistema ver o portal dentro da conta dela.', foto: true,
                 acao: async (h) => {
                     await h.clicar(h.page.getByRole('tab', { name: 'Contas ligadas' }), 800);
-                    await h.clicar(h.page.getByRole('button', { name: 'Gerar convite' }), 1500);
+                    await h.mostrar(h.page.getByRole('button', { name: 'Gerar convite' }));
                 } },
             { legenda: 'O funcionário entra no portal pelo celular com o código, sem senha: ASO, certificados, laudos e ficha de EPI.', foto: true,
                 acao: (h) => h.ir('/portal?codigo=' + h.codigo) },
@@ -590,6 +591,33 @@ module.exports = [
                 acao: async (h) => {
                     await h.clicar(h.page.getByRole('tab', { name: 'EPI' }), 800);
                     await h.clicar(h.page.getByRole('button', { name: 'Assinar' }).first(), 1200);
+                } },
+        ],
+    },
+    {
+        video: 'seguranca-do-trabalho/indicadores',
+        login: 'admin',
+        inicio: '/sst/indicadores',
+        passos: [
+            { legenda: 'Em Indicadores e IA você acompanha os números de cada empresa atendida, ou de todas juntas, no período escolhido.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/indicadores"]') },
+            { legenda: 'Exames em dia, exames vencendo, absenteísmo, acidentes, ASO, certificados, EPI e plano de ação, com os gráficos mês a mês.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('combobox', { name: 'Empresa' }), 600);
+                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Metalúrgica' }).first(), 2000);
+                } },
+            { legenda: 'Em Saúde da população: idade e sexo, resultado dos ASO, exames alterados e afastamentos por grupo de doença da CID, sem nomes.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Saúde da população' }), 1500) },
+            { legenda: 'O assistente de IA sugere os exames do cargo, escreve o rascunho do PCMSO, aponta riscos numa foto, lê atestados e resume a situação. Tudo é sugestão para conferir.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Assistente de IA' }), 800);
+                    await h.clicar(h.page.getByRole('combobox', { name: 'Cargo' }), 600);
+                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Torneiro' }).first(), 800);
+                } },
+            { legenda: 'No Histórico da IA fica cada uso, com quem pediu. Aqui, os riscos que a IA viu na foto da usinagem, já na matriz de risco da empresa.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(h.page.getByRole('tab', { name: 'Histórico da IA' }), 1200);
+                    await h.clicar(h.page.locator('main tr').filter({ hasText: 'Foto do setor' }).first(), 1500);
                 } },
         ],
     },

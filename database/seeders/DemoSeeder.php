@@ -628,6 +628,32 @@ TXT]);
         $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
         $this->sstEsocialDemo($tenant, $m);
         $this->sstPortalDemo($tenant, $m);
+        $this->sstAiDemo($tenant, $m);
+    }
+
+    /** Fase 10a: histórico do assistente de IA (o banco de demonstração não tem chave de IA). */
+    private function sstAiDemo(string $tenant, string $company): void
+    {
+        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $run = function (string $kind, string $title, array $output, int $hours) use ($tenant, $company, $author) {
+            DB::table('sst_ai_runs')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'company_id' => $company, 'kind' => $kind, 'title' => $title, 'input' => '{}',
+                'output' => json_encode($output, JSON_UNESCAPED_UNICODE), 'provider' => 'openai', 'model' => 'gpt-6-luna', 'created_by' => $author, 'created_at' => $this->now->copy()->subHours($hours)]);
+        };
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $run('exams', 'Exames para Torneiro mecânico', ['notes' => 'Conferir a dosimetria de ruído antes de fechar a periodicidade.', 'exams' => [
+            ['exam_id' => $exam('Exame clínico'), 'name' => 'Exame clínico (anamnese e exame físico)', 'periodic_months' => 12, 'on_admission' => true, 'on_return' => true, 'on_change' => true, 'on_dismissal' => true, 'reason' => 'NR-7: exame clínico em todos os exames ocupacionais', 'exists' => true],
+            ['exam_id' => $exam('Audiometria'), 'name' => 'Audiometria tonal', 'periodic_months' => 12, 'on_admission' => true, 'on_return' => false, 'on_change' => true, 'on_dismissal' => true, 'reason' => 'Ruído de 88 dB(A), acima do nível de ação (NR-7, anexo II)', 'exists' => true],
+            ['exam_id' => null, 'name' => 'Acuidade visual', 'periodic_months' => 24, 'on_admission' => true, 'on_return' => false, 'on_change' => false, 'on_dismissal' => false, 'reason' => 'Operação de máquina com projeção de partículas', 'exists' => false],
+        ]], 30);
+        $run('photo', 'Foto do setor Usinagem · Metalúrgica Horizonte', ['observations' => 'A foto não mostra o nível de ruído nem a iluminação: medir no local.',
+            'probability_labels' => ['Rara', 'Improvável', 'Possível', 'Provável', 'Quase certa'], 'severity_labels' => ['Leve', 'Menor', 'Moderada', 'Grave', 'Catastrófica'], 'risks' => [
+            ['hazard_type' => 'acidente', 'hazard' => 'Partes móveis do torno sem proteção', 'source' => 'Placa e castanhas expostas', 'damage' => 'Esmagamento e amputação de dedos', 'probability' => 3, 'severity' => 4, 'controls' => 'Proteção móvel intertravada (NR-12)', 'epi' => 'Óculos de proteção'],
+            ['hazard_type' => 'acidente', 'hazard' => 'Cavaco metálico no piso', 'source' => 'Acúmulo ao redor da máquina', 'damage' => 'Cortes e quedas', 'probability' => 4, 'severity' => 2, 'controls' => 'Limpeza por turno e bandeja coletora', 'epi' => 'Calçado de segurança'],
+            ['hazard_type' => 'ergonomico', 'hazard' => 'Postura em pé prolongada', 'source' => 'Bancada sem apoio para os pés', 'damage' => 'Dores lombares e nas pernas', 'probability' => 3, 'severity' => 2, 'controls' => 'Pausas e apoio para os pés (NR-17)', 'epi' => ''],
+        ]], 20);
+        $run('summary', 'Resumo Metalúrgica Horizonte', ['headline' => 'Exames quase todos em dia, mas o absenteísmo por lesões pede atenção.',
+            'text' => "A empresa mantém a maior parte dos exames periódicos em dia e emitiu os ASO do período sem inaptidões.\n\nOs afastamentos se concentram em lesões (capítulo XIX da CID), ligadas a dois acidentes típicos na usinagem e na solda. Há ações do plano de ação atrasadas e certificados vencendo nos próximos 30 dias.",
+            'actions' => ['Concluir as ações atrasadas do plano de ação da usinagem', 'Agendar os exames que vencem em 30 dias', 'Reciclar os treinamentos que vencem no mês', 'Rever as proteções das máquinas (NR-12)']], 4);
     }
 
     /** Fase 9: pedidos e conversas dos portais, um documento no GED e uma entrega de EPI esperando a assinatura remota. */

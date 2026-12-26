@@ -47,6 +47,7 @@ class FunctionsController extends Controller
         'sst-psy' => Functions\SstPsy::class,
         'sst-esocial' => Functions\SstEsocialFunction::class,
         'sst-portal' => Functions\SstPortalFunction::class,
+        'sst-ai' => Functions\SstAiFunction::class,
         'fiscal-rtc' => Functions\FiscalRtc::class,
         'tef' => Functions\Tef::class,
         'message-action' => Functions\MessageAction::class,

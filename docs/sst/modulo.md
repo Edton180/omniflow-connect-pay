@@ -301,3 +301,19 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `client_*` da empresa cliente ligada (gestor da própria conta).
 - Telas `/sst/portais`, `/clinica-sst`, `/portal` e `/portal/empresa/:key`.
 
+## Fase 10a (12.137.0): indicadores e assistente de IA
+
+- Tabela `sst_ai_runs` (tipo exams, pcmso, photo, atestado ou summary, título, parâmetros, resposta já conferida,
+  provedor, modelo, autor). As imagens não ficam guardadas.
+- `App\Services\Sst\SstIndicators`: indicadores (exames pelo mais recente de cada funcionário e exame, certificados
+  pelo mais recente de cada curso, absenteísmo = dias de afastamento no período ÷ vidas × dias) e população (faixas
+  de idade e sexo, ASO por tipo e resultado, exames alterados, capítulos da CID-10, setores).
+- `App\Services\Sst\SstAi`: toda resposta é lida como JSON e conferida (exame só do catálogo, tipo de risco
+  válido, probabilidade e severidade dentro da matriz, CID e datas no formato). Aplicar grava pelo `Store` com as
+  regras de sempre (`sst_exam_rules`, `sst_risks`).
+- `AiProviders::vision()` manda texto e imagem (JPG, PNG, WEBP ou PDF, até 6 MB) à OpenAI, Anthropic ou Google da
+  cadeia de reserva da empresa e registra o uso em `ai_usage_logs`.
+- `POST /api/functions/sst-ai`: indicators, population, exams, apply_exams, pcmso, photo, add_risks, atestado
+  (imagem ou `request_id` do pedido do portal), summary e history. Equipe da empresa.
+- Tela `/sst/indicadores`.
+

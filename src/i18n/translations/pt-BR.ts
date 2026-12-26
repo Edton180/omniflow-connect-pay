@@ -373,6 +373,7 @@ export const ptBR = {
     sstPsychosocial: 'Avaliação psicossocial',
     sstEsocial: 'eSocial (SST)',
     sstPortals: 'Portais (SST)',
+    sstIndicators: 'Indicadores e IA (SST)',
     sstLinkedClinic: 'Clínica de SST',
     kitchen: 'Cozinha',
     delivery: 'Delivery e retirada',
