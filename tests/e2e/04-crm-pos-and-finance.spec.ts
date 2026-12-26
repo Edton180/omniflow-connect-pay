@@ -140,7 +140,7 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     await pagamento.getByRole("button", { name: /PIX \(Manual\)/ }).click();
     await pagamento.getByRole("button", { name: /Dinheiro/ }).click();
     await pagamento.getByRole("button", { name: /Fechar venda/ }).click();
-    await expect(page.getByText(/Venda Nº \d+ registrada/)).toBeVisible();
+    await expect(page.getByText(/Venda Nº \d+ registrada/).first()).toBeVisible();
     const ultima = await api(page, "/data", { table: "service_orders", op: "select", select: "*", order: [{ column: "order_number", ascending: false }], limit: 1 });
     const venda = (ultima.json?.data ?? ultima.json)[0];
     const formas = typeof venda.payment_details === "string" ? JSON.parse(venda.payment_details) : venda.payment_details;
@@ -150,6 +150,32 @@ test.describe("PDV, catálogo e financeiro (Admin da Empresa)", () => {
     const itens = await select(page, "service_order_items", [{ column: "service_order_id", op: "eq", value: venda.id }]);
     expect(itens.find((i) => i.description === "Vestido midi azul")?.product_id).toBeTruthy();
     expect(itens.find((i) => i.description === "Ajuste de barra")?.product_id ?? null).toBeNull();
+  });
+
+  test("ordem de serviço paga em duas formas e calcula o troco do dinheiro", async ({ page }) => {
+    await open(page, "/service-orders");
+    await page.getByRole("button", { name: /Nova OS/i }).first().click();
+    await page.getByRole("button", { name: /Item avulso/ }).click();
+    await page.keyboard.type("Vestido midi");
+    await page.getByRole("option", { name: /Vestido midi azul/ }).first().click();
+    await page.keyboard.press("F2");
+    const pagamento = page.locator("[role=dialog]").last();
+    await pagamento.getByLabel("Valor da próxima forma de pagamento").fill("20");
+    await pagamento.getByRole("button", { name: /PIX \(Manual\)/ }).click();
+    await pagamento.getByRole("button", { name: /Dinheiro/ }).click();
+    await pagamento.getByLabel("Dinheiro recebido").fill("500");
+    await expect(pagamento.getByText(/Troco: R\$/).first()).toBeVisible();
+    await pagamento.getByRole("button", { name: /Fechar venda|Salvar/ }).click();
+    // O comprovante sai com as duas formas e o troco
+    await expect(page.getByText("TROCO", { exact: true })).toBeVisible();
+    const ultima = await api(page, "/data", { table: "service_orders", op: "select", select: "*", order: [{ column: "order_number", ascending: false }], limit: 1 });
+    const os = (ultima.json?.data ?? ultima.json)[0];
+    const formas = typeof os.payment_details === "string" ? JSON.parse(os.payment_details) : os.payment_details;
+    expect(formas.map((f: any) => f.method)).toEqual(["pix_manual", "cash"]);
+    expect(formas[0].amount).toBe(20);
+    expect(formas[1].received).toBe(500);
+    expect(Math.round((formas[1].received - formas[1].amount) * 100) / 100).toBe(formas[1].change);
+    expect(Math.round((formas[0].amount + formas[1].amount) * 100) / 100).toBe(Number(os.total_value));
   });
 
   test("maquininhas do PDV listam a maquininha da loja", async ({ page }) => {
