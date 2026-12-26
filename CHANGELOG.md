@@ -15,6 +15,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   para o sistema) e encerra a etapa presa (rede, compilação, computador que dormiu). Rodar
   `sudo bash instalar.sh --atualizar` à mão também encerra um agente antigo preso, que segurava a trava e
   impedia qualquer pedido novo do painel.
+- **Todos os Canais (super admin)** não quebra mais a tela inteira com "Cannot read properties of null":
+  canal ou empresa sem dados completos é mostrado com "—". O erro de uma tela também não derruba mais o
+  menu lateral (o resto do sistema continua navegável), e a mensagem de erro passa a mostrar o componente e a
+  tela onde quebrou, para o suporte achar a causa pela foto.
 ## [12.138.0] - 2026-12-26
 
 ### Adicionado
