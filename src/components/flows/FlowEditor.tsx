@@ -228,7 +228,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
   const organize = () => {
     remember();
     setNodes((ns) => autoLayout(ns, edges));
-    setTimeout(() => rf.current?.fitView({ padding: 0.2 }), 50);
+    setTimeout(() => rf.current?.fitView({ padding: 0.2, maxZoom: 1 }), 50);
   };
 
   const problems = useMemo(() => {
@@ -289,7 +289,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
       remember();
       setNodes(valid);
       setEdges(data.edges);
-      setTimeout(() => rf.current?.fitView({ padding: 0.2 }), 50);
+      setTimeout(() => rf.current?.fitView({ padding: 0.2, maxZoom: 1 }), 50);
       toast({ title: "Fluxo importado", description: "Confira e clique em Salvar." });
     } catch (e) {
       toast({ title: "Arquivo inválido", description: (e as Error).message, variant: "destructive" });
@@ -350,7 +350,7 @@ export function FlowEditor({ flow, onBack }: { flow: FlowRow; onBack: () => void
               defaultEdgeOptions={{ animated: true, style: { strokeWidth: 2 } }}
               deleteKeyCode={["Delete", "Backspace"]}
               fitView
-              fitViewOptions={{ padding: 0.2 }}
+              fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
             >
               <Background gap={20} />
               <Controls showInteractive={false} />

@@ -618,6 +618,78 @@ TXT]);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'received', 'created_at' => $at]);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'status', 'body' => $status, 'created_at' => $at->copy()->addDay()]);
         }
+        $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
+    }
+
+    /** Fase 7: duas avaliações psicossociais da metalúrgica (a anterior e a atual), com respostas anônimas por setor. */
+    private function sstPsychosocialDemo(string $tenant, string $company, array $sectors): void
+    {
+        $questions = array_map(fn ($r) => ['id' => $r[0], 'dimension' => $r[1], 'text' => $r[2], 'reverse' => $r[3], 'weight' => 1], [
+            ['c1', 'Exigências do trabalho', 'O seu trabalho se acumula por falta de tempo para fazê-lo?', false],
+            ['c2', 'Exigências do trabalho', 'Você precisa trabalhar muito rápido?', false],
+            ['c3', 'Exigências do trabalho', 'O seu trabalho exige que você esconda as suas emoções?', false],
+            ['c4', 'Exigências do trabalho', 'O seu trabalho deixa você emocionalmente desgastado(a)?', false],
+            ['c5', 'Influência e desenvolvimento', 'Você tem influência sobre as decisões do seu trabalho?', true],
+            ['c6', 'Influência e desenvolvimento', 'Você tem como aprender coisas novas no seu trabalho?', true],
+            ['c7', 'Influência e desenvolvimento', 'Você sente que o seu trabalho é importante?', true],
+            ['c8', 'Clareza e previsibilidade', 'Você é informado(a) com antecedência sobre decisões e mudanças importantes?', true],
+            ['c9', 'Clareza e previsibilidade', 'Você sabe exatamente o que se espera de você no trabalho?', true],
+            ['c10', 'Clareza e previsibilidade', 'Você recebe pedidos que vão contra outros pedidos que já recebeu?', false],
+            ['c11', 'Reconhecimento e justiça', 'O seu trabalho é reconhecido e valorizado pela chefia?', true],
+            ['c12', 'Reconhecimento e justiça', 'Você é tratado(a) de forma justa no trabalho?', true],
+            ['c13', 'Reconhecimento e justiça', 'Os conflitos são resolvidos de forma justa?', true],
+            ['c14', 'Apoio e relacionamento', 'Os colegas ajudam você quando precisa?', true],
+            ['c15', 'Apoio e relacionamento', 'A sua chefia escuta os seus problemas no trabalho?', true],
+            ['c16', 'Apoio e relacionamento', 'Existe um bom clima entre você e os colegas?', true],
+            ['c17', 'Liderança e confiança', 'A sua chefia planeja bem o trabalho?', true],
+            ['c18', 'Liderança e confiança', 'Você confia nas informações que vêm da direção?', true],
+            ['c19', 'Liderança e confiança', 'A direção confia que os funcionários fazem bem o trabalho?', true],
+            ['c20', 'Insegurança e conflito trabalho-família', 'Você se preocupa em perder o emprego?', false],
+            ['c21', 'Insegurança e conflito trabalho-família', 'O trabalho toma tanto tempo ou energia que atrapalha a sua vida pessoal ou familiar?', false],
+            ['c22', 'Insegurança e conflito trabalho-família', 'Você leva preocupações do trabalho para casa?', false],
+            ['c23', 'Saúde e bem-estar', 'Você se sente fisicamente esgotado(a)?', false],
+            ['c24', 'Saúde e bem-estar', 'Você se sente emocionalmente esgotado(a)?', false],
+            ['c25', 'Saúde e bem-estar', 'Você tem dificuldade para dormir por causa do trabalho?', false],
+            ['c26', 'Saúde e bem-estar', 'Você se sente irritado(a) ou tenso(a)?', false],
+            ['c27', 'Saúde e bem-estar', 'Você se sente triste ou sem interesse pelas coisas?', false],
+            ['c28', 'Comportamentos ofensivos', 'Você foi alvo de insultos, gritos ou humilhações no trabalho?', false],
+            ['c29', 'Comportamentos ofensivos', 'Você sofreu assédio sexual no trabalho?', false],
+            ['c30', 'Comportamentos ofensivos', 'Você sofreu ameaças ou violência no trabalho?', false],
+            ['c31', 'Comportamentos ofensivos', 'Você foi excluído(a) ou isolado(a) pelos colegas ou pela chefia?', false],
+            ['c32', 'Satisfação', 'Você está satisfeito(a) com o seu trabalho como um todo?', true],
+        ]);
+        // Risco desejado (0 a 1) por fator em cada setor; a avaliação anterior era um pouco pior na usinagem
+        $profile = [
+            'Usinagem' => ['Exigências do trabalho' => .8, 'Reconhecimento e justiça' => .62, 'Liderança e confiança' => .55, 'Insegurança e conflito trabalho-família' => .7, 'Saúde e bem-estar' => .6, 'Comportamentos ofensivos' => .4],
+            'Solda' => ['Exigências do trabalho' => .5, 'Saúde e bem-estar' => .4],
+            'Administrativo' => ['Exigências do trabalho' => .45],
+        ];
+        mt_srand(7);
+        $make = function (string $title, string $status, int $monthsAgo, ?string $previous, array $counts, float $shift) use ($tenant, $company, $sectors, $questions, $profile) {
+            $created = $this->now->copy()->subMonths($monthsAgo);
+            $id = $this->row('sst_psy_surveys', ['tenant_id' => $tenant, 'company_id' => $company, 'title' => $title, 'instrument' => 'copsoq',
+                'intro' => 'Esta pesquisa é anônima. Queremos entender como o trabalho afeta o seu bem-estar para melhorar o ambiente. Responda pensando nas últimas 4 semanas.',
+                'questions' => json_encode($questions, JSON_UNESCAPED_UNICODE), 'min_group' => 5, 'status' => $status, 'token' => Str::random(32),
+                'previous_id' => $previous, 'created_at' => $created, 'updated_at' => $created]);
+            foreach ($counts as $sector => $n) {
+                for ($i = 0; $i < $n; $i++) {
+                    $answers = [];
+                    foreach ($questions as $q) {
+                        $risk = min(1, max(0, ($profile[$sector][$q['dimension']] ?? .22) + $shift + (mt_rand(-20, 20) / 100)));
+                        $v = (int) max(1, min(5, round(1 + $risk * 4)));
+                        $answers[$q['id']] = $q['reverse'] ? 6 - $v : $v;
+                    }
+                    DB::table('sst_psy_responses')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'survey_id' => $id, 'sector_id' => $sectors[$sector],
+                        'channel' => ['qr', 'whatsapp', 'link', 'paper'][mt_rand(0, 3)], 'answers' => json_encode($answers), 'answered_on' => $created->copy()->addDays(mt_rand(1, 10))->toDateString()]);
+                }
+            }
+            \App\Services\Sst\SstPsychosocial::refresh($id);
+
+            return $id;
+        };
+        $old = $make('Avaliação psicossocial 2025', 'closed', 12, null, ['Usinagem' => 9, 'Solda' => 10, 'Administrativo' => 5], .08);
+        DB::table('sst_psy_surveys')->where('id', $old)->update(['pgr_at' => $this->now->copy()->subMonths(11)]);
+        $make('Avaliação psicossocial 2026', 'open', 0, $old, ['Usinagem' => 10, 'Solda' => 12, 'Administrativo' => 4], 0);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */
