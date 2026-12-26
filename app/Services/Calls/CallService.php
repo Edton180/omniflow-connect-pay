@@ -15,6 +15,7 @@ use App\Services\Channels\ContactMatcher;
 use App\Services\Channels\Drivers\WabaDriver;
 use App\Services\EvolutionGo\EvolutionGoException;
 use App\Services\WhatsappBob\WhatsappBobService;
+use App\Support\Audit;
 use App\Support\MediaStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -292,6 +293,61 @@ class CallService
         abort_if(! $call || ! $viewer->canAccessTenant($call['tenant_id']), 404, 'Chamada não encontrada.');
 
         return $call;
+    }
+
+    /**
+     * Apaga chamadas encerradas do histórico, com as gravações: as de $ids ou, com $all, todas
+     * (com $status, só as desse status). Só nas empresas que o usuário administra; tocando ou
+     * atendidas ficam. Na BOB o registro também sai (melhor esforço). Devolve quantas apagou.
+     */
+    public function deleteHistory(Viewer $viewer, array $ids, bool $all, ?string $status = null): int
+    {
+        $q = DB::table('calls')->whereNotIn('status', ['ringing', 'connected']);
+        if (! $viewer->isSuperAdmin) {
+            $q->whereIn('tenant_id', $viewer->adminTenantIds);
+        }
+        if ($all) {
+            if ($status) {
+                $q->where('status', $status);
+            }
+        } else {
+            $ids = array_values(array_filter($ids, fn ($id) => is_string($id) && Str::isUuid($id)));
+            if (! $ids) {
+                return 0;
+            }
+            $q->whereIn('id', $ids);
+        }
+        $rows = $q->get(['id', 'tenant_id', 'channel_id', 'external_call_id', 'recording_url']);
+        if ($rows->isEmpty()) {
+            return 0;
+        }
+        DB::table('calls')->whereIn('id', $rows->pluck('id')->all())->delete();
+        foreach ($rows as $row) {
+            try {
+                if ($row->recording_url && ($path = MediaStorage::localPath($row->recording_url))) {
+                    MediaStorage::disk()->delete($path);
+                }
+            } catch (\Throwable $e) {
+                Log::info('Gravação não apagada ao limpar o histórico', ['call' => $row->id, 'error' => $e->getMessage()]);
+            }
+        }
+        foreach ($rows->groupBy('channel_id') as $channelId => $list) {
+            $channel = $channelId ? Store::system()->find('channels', (string) $channelId) : null;
+            $callIds = $list->pluck('external_call_id')->filter()->values()->all();
+            if (! $channel || $channel['type'] !== WhatsappBobService::TYPE || ! $callIds) {
+                continue;
+            }
+            try {
+                $this->bob->clientFor($channel)->request($this->bob->token($channel), 'delete', '/call/history', ['callIds' => $callIds]);
+            } catch (\Throwable $e) {
+                Log::info('Histórico de chamadas não apagado na BOB', ['channel' => $channelId, 'error' => $e->getMessage()]);
+            }
+        }
+        foreach ($rows->groupBy('tenant_id') as $tenantId => $list) {
+            Audit::log('calls.history_deleted', ['chamadas' => $list->count(), 'todas' => $all, 'status' => $status], 'calls', null, (string) $tenantId, $viewer->id);
+        }
+
+        return $rows->count();
     }
 
     private function channel(array $call): array

@@ -1,6 +1,6 @@
 ---
 titulo: Chamadas de voz e vídeo
-resumo: Ligar e atender pelo navegador nos números da API WhatsApp BOB, testar as chamadas e ver o histórico.
+resumo: Ligar e atender pelo navegador nos números da API WhatsApp BOB, testar as chamadas, ver e apagar o histórico.
 categoria: Atendimento
 ordem: 70
 telas: /calls
@@ -38,6 +38,18 @@ Quando um cliente liga, a chamada toca para todos os atendentes do canal. Quem a
 Cada linha mostra o cliente, o telefone, a data, quem atendeu e a duração. O ícone indica se foi recebida, feita, perdida ou recusada; a câmera indica chamada de vídeo. Filtre pela situação: encerradas, perdidas, recusadas ou com falha.
 
 ![Filtro do histórico](midia/atendimento/chamadas-4.jpg)
+
+## Apagar do histórico
+
+Administradores da empresa podem apagar chamadas do histórico:
+
+- **Uma**: clique na lixeira no fim da linha.
+- **Várias**: marque as bolinhas à esquerda das chamadas (ou **Selecionar todas**) e clique em **Apagar selecionadas**.
+- **Todas**: clique em **Apagar todas**. Com um filtro escolhido (por exemplo, **Perdidas**), o botão vira **Apagar todas deste filtro** e apaga só as daquele tipo.
+
+O sistema pede confirmação antes. A gravação e a transcrição da chamada também são apagadas, e não dá para desfazer. Chamadas tocando ou em andamento não podem ser apagadas.
+
+![Apagar do histórico](midia/atendimento/chamadas-5.jpg)
 
 ## Importante
 
