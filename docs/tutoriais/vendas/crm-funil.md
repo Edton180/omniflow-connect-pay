@@ -1,6 +1,6 @@
 ---
 titulo: CRM e funil de vendas
-resumo: Leads em etapas, métricas de conversão, novo lead ligado ao contato, arrastar entre etapas, lembretes e etapas do funil.
+resumo: Painéis, novo lead, arrastar entre etapas, ganhar e perder com motivo, atrasados, lista, calendário e lixeira.
 categoria: Vendas e CRM
 ordem: 1
 telas: /crm, /sales-funnel
@@ -11,9 +11,23 @@ video: vendas/crm-funil
 
 **CRM / Kanban** é o funil de vendas. Cada cartão é um lead (uma oportunidade de venda) e cada coluna é uma etapa da negociação.
 
-No topo ficam os números do funil: total de leads, valor no funil, fechamentos, taxa de conversão, ticket médio e valor ganho. A barra colorida mostra quantos leads há em cada etapa.
+No topo ficam os números do funil: total de leads, valor em aberto, ganhos, taxa de ganho, ticket médio e valor ganho. A barra colorida mostra quantos leads há em cada etapa e a conversão de uma etapa para a outra.
 
 ![Funil de vendas](midia/vendas/crm-funil-1.jpg)
+
+## Painéis
+
+Cada painel é um funil separado, com etapas próprias: vendas, pós-venda, recrutamento. Troque de painel no seletor ao lado de **Painéis**.
+
+Em **Painéis** você:
+
+- cria um painel novo (pode copiar as etapas de outro);
+- renomeia um painel;
+- duplica um painel;
+- manda um painel para a lixeira;
+- liga a **perda automática**: o cartão parado por 7 a 90 dias vira perdido sozinho.
+
+![Painéis do CRM](midia/vendas/crm-funil-2.jpg)
 
 ## Buscar e filtrar
 
@@ -23,33 +37,46 @@ Busque pelo nome, e-mail ou telefone, ou escolha uma etapa no filtro.
 
 1. Clique em **Novo Lead** (ou em **Adicionar**, no pé de uma coluna).
 2. Vincule a um contato (nome, e-mail e telefone vêm dele) ou preencha à mão.
-3. Informe o valor, a etapa e uma observação.
+3. Informe o valor, a etapa, o prazo e uma observação.
 4. Clique em **Criar Lead**.
 
-![Novo lead](midia/vendas/crm-funil-2.jpg)
+![Novo lead](midia/vendas/crm-funil-3.jpg)
 
-## Mover entre etapas
+## Mover, ganhar e perder
 
 Arraste o cartão para a próxima etapa quando a negociação avançar.
 
 Passe o mouse no cartão para ver os botões:
 
-- **Lápis:** edita o lead.
-- **Balão:** abre a conversa do contato (quando o lead veio de um atendimento).
-- **X:** exclui o lead.
+- **Agendar mensagem:** programa uma mensagem para o contato.
+- **Ganhar:** fecha o negócio, com uma comemoração na tela.
+- **Perder:** pede o motivo da perda.
+- **Lixeira:** apaga o cartão.
 
-![Botões do cartão](midia/vendas/crm-funil-3.jpg)
+Clicar no cartão abre a edição, com os **Lembretes** do lead (tarefas com data e hora).
 
-## Lembretes
+![Botões do cartão](midia/vendas/crm-funil-4.jpg)
 
-Ao editar um lead, a parte **Lembretes** guarda tarefas com data e hora (ex.: ligar na sexta). Clique em **Nova** para criar. O cartão mostra quantos lembretes tem e o próximo, em vermelho quando está atrasado.
+Ao perder, escolha o motivo (ou cadastre um novo, como Preço ou Sem resposta) e escreva uma observação. Clique em **Marcar como perdido**. Os motivos aparecem no relatório de vendas.
 
-![Lembretes do lead](midia/vendas/crm-funil-4.jpg)
+![Perder com motivo](midia/vendas/crm-funil-5.jpg)
 
-## Etapas do funil
+As abas **Em aberto**, **Ganhos**, **Perdidos** e **Todos** separam os negócios. Num cartão ganho ou perdido, **Reabrir** devolve o cartão ao funil.
 
-**Etapas** cria, colore e remove as etapas. Cada etapa mostra quantos leads tem e a conversão em relação à anterior. Para criar, escolha a cor, digite o nome e clique em **Adicionar**.
+## Prazos e atrasados
 
-![Etapas](midia/vendas/crm-funil-5.jpg)
+O cartão mostra o prazo e fica vermelho quando ele vence. O botão vermelho **N atrasados** mostra só os cartões com prazo vencido.
 
-Excluir uma etapa remove também os leads dela.
+## Quadro, Lista e Calendário
+
+- **Quadro:** as colunas do funil.
+- **Lista:** uma tabela com todos os leads. Mude a etapa, o valor e o prazo direto na linha.
+- **Calendário:** os cartões pelo prazo, mês a mês.
+
+![Lista](midia/vendas/crm-funil-6.jpg)
+
+## Lixeira
+
+O botão da lixeira, ao lado de **Painéis**, guarda os cartões apagados por 30 dias. **Restaurar** devolve o cartão ao funil. Depois de 30 dias o cartão some de vez.
+
+Para automações, campos extras e o relatório de vendas, veja [Automações, campos e relatório do CRM](#vendas/crm-automacoes-e-relatorio).

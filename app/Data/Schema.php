@@ -98,11 +98,14 @@ class Schema
             }
         }
 
-        // muitos-para-um: base.coluna → alvo.id
-        foreach ($base['fks'] as $fk) {
-            if ($matches($fk['table'])) {
-                return ['table' => $target, 'local' => $fk['column'], 'foreign' => $fk['ref'], 'many' => false];
-            }
+        // muitos-para-um: base.coluna → alvo.id. Com mais de uma coluna para o mesmo alvo
+        // (ex.: invoices.tenant_id e invoices.billed_by_tenant_id), vale a coluna "<alvo>_id".
+        $toTarget = array_values(array_filter($base['fks'], fn ($fk) => $matches($fk['table'])));
+        if ($toTarget) {
+            $natural = \Illuminate\Support\Str::singular($target).'_id';
+            $fk = collect($toTarget)->firstWhere('column', $natural) ?? $toTarget[0];
+
+            return ['table' => $target, 'local' => $fk['column'], 'foreign' => $fk['ref'], 'many' => false];
         }
         // um-para-muitos: alvo.coluna → base.id
         foreach ($targetDef['fks'] as $fk) {
