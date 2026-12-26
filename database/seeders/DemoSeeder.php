@@ -9,6 +9,10 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Data\Schema;
+use App\Services\Sst\RiskMatrix;
+use App\Services\Sst\SstPcmso;
+use App\Services\Sst\SstPrograms;
+use App\Services\Sst\SstSchedule;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -128,8 +132,16 @@ class DemoSeeder extends Seeder
             }
         }
 
-        foreach ([['/preco', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)'], ['/pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.'], ['/obrigado', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.']] as [$s, $m]) {
-            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'message' => $m]);
+        $vendas = $queues[array_key_first($queues)];
+        foreach ([
+            ['preco', 'Tabela de preços', 'Nossa tabela de preços atualizada está no link: (envie o catálogo)', ['service'], [$vendas], null],
+            ['pix', 'Pagamento no Pix', 'Pode pagar no Pix com a chave CNPJ. Assim que cair, envio a confirmação.', ['service', 'scheduled'], [], null],
+            ['obrigado', 'Agradecimento', 'Obrigado pelo contato, {{nome}}! Qualquer dúvida, é só chamar.', [], [], null],
+            ['lancamento', 'Lançamento da coleção', 'Oi {{primeiro_nome}}! A coleção nova chegou: peças com 15% de desconto até domingo. Quer ver o catálogo?', ['campaign', 'sequence'], [], rtrim((string) config('app.url'), '/').'/logo.png'],
+            ['retorno', 'Retomar conversa', 'Oi {{primeiro_nome}}, tudo bem? Ficou alguma dúvida sobre o pedido? Estou por aqui.', ['sequence', 'scheduled'], [], null],
+        ] as [$s, $title, $m, $uses, $q, $media]) {
+            $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => $s, 'title' => $title, 'message' => $m, 'uses' => $uses ? json_encode($uses) : null, 'queue_ids' => $q ? json_encode($q) : null,
+                'media_url' => $media, 'media_type' => $media ? 'image' : null, 'created_by' => $agents[1]]);
         }
 
         $columns = [];
@@ -210,7 +222,19 @@ class DemoSeeder extends Seeder
 
         $campaign = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Coleção de verão', 'message' => 'Oi {{primeiro_nome}}! A coleção de verão chegou com 15% de desconto até domingo.', 'status' => 'completed', 'interval_seconds' => 5, 'total_contacts' => 12, 'sent_count' => 11, 'failed_count' => 1, 'started_at' => $this->now->copy()->subDay(), 'completed_at' => $this->now->copy()->subDay()->addMinutes(2), 'created_by' => $admin]);
         foreach ($contacts as $i => $c) {
-            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $this->now->copy()->subDay()]);
+            $sent = $this->now->copy()->subDay();
+            // Funil: quase todas entregues, a maioria lida e algumas respondidas
+            $this->row('broadcast_recipients', ['campaign_id' => $campaign, 'contact_id' => $c, 'status' => $i === 5 ? 'failed' : 'sent', 'sent_at' => $sent,
+                'delivered_at' => $i !== 5 && $i < 10 ? $sent->copy()->addMinute() : null, 'read_at' => $i !== 5 && $i < 8 ? $sent->copy()->addMinutes(9) : null,
+                'replied_at' => in_array($i, [0, 2, 4, 7], true) ? $sent->copy()->addMinutes(25) : null] + ($i === 5 ? ['error_message' => 'O número não tem WhatsApp.'] : []));
+        }
+        DB::table('broadcast_campaigns')->where('id', $campaign)->update(['delivered_count' => 10, 'read_count' => 7]);
+        // Aprovação: a atendente cria, a gerente aprova
+        DB::table('tenants')->where('id', $tenant)->update(['broadcast_approval' => true]);
+        DB::table('profiles')->where('id', $agents[2])->update(['campaign_access' => 'creator']);
+        $pending = $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Clientes VIP - prova exclusiva', 'message' => 'Oi {{primeiro_nome}}! Sábado tem prova exclusiva da coleção nova para clientes VIP. Posso reservar um horário?', 'status' => 'pending_approval', 'interval_seconds' => 10, 'total_contacts' => 4, 'send_days' => json_encode([1, 2, 3, 4, 5]), 'send_from' => '09:00', 'send_until' => '18:00', 'created_by' => $agents[2]]);
+        foreach (array_slice($contacts, 0, 4) as $c) {
+            $this->row('broadcast_recipients', ['campaign_id' => $pending, 'contact_id' => $c, 'status' => 'pending']);
         }
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
 
@@ -270,7 +294,7 @@ class DemoSeeder extends Seeder
         }
 
         // Inventário de riscos e plano de ação da metalúrgica, na matriz padrão do sistema (5 × 5)
-        $m = \App\Services\Sst\RiskMatrix::builtin();
+        $m = RiskMatrix::builtin();
         $risks = [
             ['Usinagem', 'fisico', 'Ruído contínuo', 'Tornos e fresas', 'Perda auditiva induzida por ruído', 'quantitativa', 'NHO 01 da Fundacentro', 'Dosímetro de ruído', 88.5, 85, 'dB(A)', true, 4, 4, 'Enclausuramento parcial do compressor', null, 'Protetor auricular tipo plug'],
             ['Usinagem', 'acidente', 'Partes móveis sem proteção', 'Torno mecânico', 'Esmagamento e amputação', 'qualitativa', null, null, null, null, null, false, 3, 5, null, null, null],
@@ -280,7 +304,7 @@ class DemoSeeder extends Seeder
         ];
         $riskIds = [];
         foreach ($risks as [$sector, $type, $hazard, $source, $damage, $assessment, $technique, $instrument, $measured, $limit, $unitName, $special, $p, $sev, $controls, $epc, $epi]) {
-            $e = \App\Services\Sst\RiskMatrix::evaluate($m, $p, $sev);
+            $e = RiskMatrix::evaluate($m, $p, $sev);
             $riskIds[$hazard] = $this->row('sst_risks', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'sector_id' => $sectorIds[0][$sector], 'ghe_id' => $sector === 'Administrativo' ? null : $gheIds[0], 'hazard_type' => $type, 'hazard' => $hazard, 'source' => $source, 'damage' => $damage, 'exposure' => 'habitual', 'assessment' => $assessment, 'technique' => $technique, 'instrument' => $instrument, 'measured_value' => $measured, 'limit_value' => $limit, 'unit' => $unitName, 'exposure_time' => '8 h/dia', 'special_activity' => $special, 'probability' => $p, 'severity' => $sev, 'score' => $e['score'], 'level' => $e['level'], 'level_color' => $e['color'], 'controls' => $controls, 'epc' => $epc, 'epi' => $epi, 'assessed_at' => $this->now->copy()->subDays(20)->toDateString(), 'assessor_id' => $engineer, 'is_active' => true]);
         }
         // Conclusões de laudo: ruído acima do limite é insalubre (grau médio, anexo 1 da NR-15)
@@ -309,7 +333,7 @@ class DemoSeeder extends Seeder
                 ['Responsabilidades', 'A organização implementa as medidas de prevenção, informa os trabalhadores sobre os riscos e as medidas adotadas e acompanha a execução do plano de ação.'],
                 ['Metodologia', 'Os perigos foram identificados por setor, grupo de exposição e cargo. O nível de cada risco resulta da combinação da probabilidade com a severidade.'],
             ]), JSON_UNESCAPED_UNICODE)];
-        $pgr['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $pgr['snapshot'] = json_encode(SstPrograms::snapshot($pgr), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $pgr);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'pae', 'title' => 'Plano de Atendimento a Emergências', 'version' => 1, 'status' => 'draft', 'responsible_id' => $engineer,
             'sections' => json_encode([['title' => 'Cenários de emergência', 'body' => 'Incêndio na área de solda, vazamento de óleo na usinagem e acidente com vítima no torno.'], ['title' => 'Contatos de emergência', 'body' => 'Bombeiros 193 · SAMU 192 · Brigada interna ramal 200']], JSON_UNESCAPED_UNICODE)]);
@@ -318,7 +342,7 @@ class DemoSeeder extends Seeder
         $ltip = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'ltip', 'title' => 'Laudo Técnico de Insalubridade e Periculosidade', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
             'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => '7KD4F9B2CE',
             'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT.']], JSON_UNESCAPED_UNICODE)];
-        $ltip['snapshot'] = json_encode(\App\Services\Sst\SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $ltip['snapshot'] = json_encode(SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $ltip);
 
         // Vale Verde: PGR aguardando revisão (com tarefa para o revisor) e laudo externo de PCA anexado
@@ -353,7 +377,7 @@ class DemoSeeder extends Seeder
             }
             if ($issued) {
                 DB::table('sst_asos')->where('id', $a['id'])->update(['status' => 'issued', 'issued_at' => $this->now->copy()->subDays($daysAgo),
-                    'snapshot' => json_encode(\App\Services\Sst\SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    'snapshot' => json_encode(SstPcmso::snapshot($a), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             }
         };
         $aso($empIds[0][0], 'periodico', 190, true, [[$clinico, 12], [$audio, 6]]);
@@ -366,7 +390,7 @@ class DemoSeeder extends Seeder
             $row = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'employee_id' => $emp['id'], 'kind' => 'periodico', 'duration_minutes' => 30, 'place' => 'Clínica, unidade Centro', 'status' => $status, 'remind' => true,
                 'scheduled_at' => Carbon::now($tz)->addDays($days)->setTime($hour, 0)->utc()->format('Y-m-d H:i:s')];
             $row['id'] = $this->row('sst_exam_schedules', $row);
-            \App\Services\Sst\SstSchedule::sync($row);
+            SstSchedule::sync($row);
         }
 
         // Acidentes e afastamentos: CAT a emitir (vira tarefa), CAT emitida com afastamento longo
@@ -601,6 +625,78 @@ TXT]);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'received', 'created_at' => $at]);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'status', 'body' => $status, 'created_at' => $at->copy()->addDay()]);
         }
+        $this->sstPsychosocialDemo($tenant, $m, $sectorIds[0]);
+    }
+
+    /** Fase 7: duas avaliações psicossociais da metalúrgica (a anterior e a atual), com respostas anônimas por setor. */
+    private function sstPsychosocialDemo(string $tenant, string $company, array $sectors): void
+    {
+        $questions = array_map(fn ($r) => ['id' => $r[0], 'dimension' => $r[1], 'text' => $r[2], 'reverse' => $r[3], 'weight' => 1], [
+            ['c1', 'Exigências do trabalho', 'O seu trabalho se acumula por falta de tempo para fazê-lo?', false],
+            ['c2', 'Exigências do trabalho', 'Você precisa trabalhar muito rápido?', false],
+            ['c3', 'Exigências do trabalho', 'O seu trabalho exige que você esconda as suas emoções?', false],
+            ['c4', 'Exigências do trabalho', 'O seu trabalho deixa você emocionalmente desgastado(a)?', false],
+            ['c5', 'Influência e desenvolvimento', 'Você tem influência sobre as decisões do seu trabalho?', true],
+            ['c6', 'Influência e desenvolvimento', 'Você tem como aprender coisas novas no seu trabalho?', true],
+            ['c7', 'Influência e desenvolvimento', 'Você sente que o seu trabalho é importante?', true],
+            ['c8', 'Clareza e previsibilidade', 'Você é informado(a) com antecedência sobre decisões e mudanças importantes?', true],
+            ['c9', 'Clareza e previsibilidade', 'Você sabe exatamente o que se espera de você no trabalho?', true],
+            ['c10', 'Clareza e previsibilidade', 'Você recebe pedidos que vão contra outros pedidos que já recebeu?', false],
+            ['c11', 'Reconhecimento e justiça', 'O seu trabalho é reconhecido e valorizado pela chefia?', true],
+            ['c12', 'Reconhecimento e justiça', 'Você é tratado(a) de forma justa no trabalho?', true],
+            ['c13', 'Reconhecimento e justiça', 'Os conflitos são resolvidos de forma justa?', true],
+            ['c14', 'Apoio e relacionamento', 'Os colegas ajudam você quando precisa?', true],
+            ['c15', 'Apoio e relacionamento', 'A sua chefia escuta os seus problemas no trabalho?', true],
+            ['c16', 'Apoio e relacionamento', 'Existe um bom clima entre você e os colegas?', true],
+            ['c17', 'Liderança e confiança', 'A sua chefia planeja bem o trabalho?', true],
+            ['c18', 'Liderança e confiança', 'Você confia nas informações que vêm da direção?', true],
+            ['c19', 'Liderança e confiança', 'A direção confia que os funcionários fazem bem o trabalho?', true],
+            ['c20', 'Insegurança e conflito trabalho-família', 'Você se preocupa em perder o emprego?', false],
+            ['c21', 'Insegurança e conflito trabalho-família', 'O trabalho toma tanto tempo ou energia que atrapalha a sua vida pessoal ou familiar?', false],
+            ['c22', 'Insegurança e conflito trabalho-família', 'Você leva preocupações do trabalho para casa?', false],
+            ['c23', 'Saúde e bem-estar', 'Você se sente fisicamente esgotado(a)?', false],
+            ['c24', 'Saúde e bem-estar', 'Você se sente emocionalmente esgotado(a)?', false],
+            ['c25', 'Saúde e bem-estar', 'Você tem dificuldade para dormir por causa do trabalho?', false],
+            ['c26', 'Saúde e bem-estar', 'Você se sente irritado(a) ou tenso(a)?', false],
+            ['c27', 'Saúde e bem-estar', 'Você se sente triste ou sem interesse pelas coisas?', false],
+            ['c28', 'Comportamentos ofensivos', 'Você foi alvo de insultos, gritos ou humilhações no trabalho?', false],
+            ['c29', 'Comportamentos ofensivos', 'Você sofreu assédio sexual no trabalho?', false],
+            ['c30', 'Comportamentos ofensivos', 'Você sofreu ameaças ou violência no trabalho?', false],
+            ['c31', 'Comportamentos ofensivos', 'Você foi excluído(a) ou isolado(a) pelos colegas ou pela chefia?', false],
+            ['c32', 'Satisfação', 'Você está satisfeito(a) com o seu trabalho como um todo?', true],
+        ]);
+        // Risco desejado (0 a 1) por fator em cada setor; a avaliação anterior era um pouco pior na usinagem
+        $profile = [
+            'Usinagem' => ['Exigências do trabalho' => .8, 'Reconhecimento e justiça' => .62, 'Liderança e confiança' => .55, 'Insegurança e conflito trabalho-família' => .7, 'Saúde e bem-estar' => .6, 'Comportamentos ofensivos' => .4],
+            'Solda' => ['Exigências do trabalho' => .5, 'Saúde e bem-estar' => .4],
+            'Administrativo' => ['Exigências do trabalho' => .45],
+        ];
+        mt_srand(7);
+        $make = function (string $title, string $status, int $monthsAgo, ?string $previous, array $counts, float $shift) use ($tenant, $company, $sectors, $questions, $profile) {
+            $created = $this->now->copy()->subMonths($monthsAgo);
+            $id = $this->row('sst_psy_surveys', ['tenant_id' => $tenant, 'company_id' => $company, 'title' => $title, 'instrument' => 'copsoq',
+                'intro' => 'Esta pesquisa é anônima. Queremos entender como o trabalho afeta o seu bem-estar para melhorar o ambiente. Responda pensando nas últimas 4 semanas.',
+                'questions' => json_encode($questions, JSON_UNESCAPED_UNICODE), 'min_group' => 5, 'status' => $status, 'token' => Str::random(32),
+                'previous_id' => $previous, 'created_at' => $created, 'updated_at' => $created]);
+            foreach ($counts as $sector => $n) {
+                for ($i = 0; $i < $n; $i++) {
+                    $answers = [];
+                    foreach ($questions as $q) {
+                        $risk = min(1, max(0, ($profile[$sector][$q['dimension']] ?? .22) + $shift + (mt_rand(-20, 20) / 100)));
+                        $v = (int) max(1, min(5, round(1 + $risk * 4)));
+                        $answers[$q['id']] = $q['reverse'] ? 6 - $v : $v;
+                    }
+                    DB::table('sst_psy_responses')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'survey_id' => $id, 'sector_id' => $sectors[$sector],
+                        'channel' => ['qr', 'whatsapp', 'link', 'paper'][mt_rand(0, 3)], 'answers' => json_encode($answers), 'answered_on' => $created->copy()->addDays(mt_rand(1, 10))->toDateString()]);
+                }
+            }
+            \App\Services\Sst\SstPsychosocial::refresh($id);
+
+            return $id;
+        };
+        $old = $make('Avaliação psicossocial 2025', 'closed', 12, null, ['Usinagem' => 9, 'Solda' => 10, 'Administrativo' => 5], .08);
+        DB::table('sst_psy_surveys')->where('id', $old)->update(['pgr_at' => $this->now->copy()->subMonths(11)]);
+        $make('Avaliação psicossocial 2026', 'open', 0, $old, ['Usinagem' => 10, 'Solda' => 12, 'Administrativo' => 4], 0);
     }
 
     /** CPF de demonstração válido a partir de 9 dígitos. */

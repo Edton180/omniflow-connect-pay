@@ -35,8 +35,9 @@ return [
     'appointments' => ['all' => ['tenant']],
     'audit_logs' => ['select' => ['tenant_admin'], 'insert' => [], 'update' => [], 'delete' => []],
     'automations' => ['select' => ['tenant'], 'all' => ['tenant_admin']],
-    'broadcast_campaigns' => ['all' => ['tenant']],
-    'broadcast_recipients' => ['all' => ['via:campaign_id:broadcast_campaigns:tenant']],
+    // Disparos: leitura pela empresa; criar e mudar só pela função broadcast (permissão e aprovação)
+    'broadcast_campaigns' => ['select' => ['tenant'], 'insert' => [], 'update' => [], 'delete' => []],
+    'broadcast_recipients' => ['select' => ['via:campaign_id:broadcast_campaigns:tenant'], 'insert' => [], 'update' => [], 'delete' => []],
     'calendar_integrations' => ['all' => ['self:user_id']],
     'cash_movements' => ['all' => ['via:cash_register_id:cash_registers:tenant']],
     'cash_registers' => ['all' => ['tenant']],
@@ -149,6 +150,9 @@ return [
     'sst_inspections' => ['all' => ['tenant']],
     'sst_reports' => ['all' => ['tenant_manager']], // denúncias: só administradores e gerentes
     'sst_report_events' => ['all' => ['tenant_manager']],
+    // Avaliação psicossocial: só administradores e gerentes. As respostas não saem pela API de dados (só o resultado por setor).
+    'sst_psy_surveys' => ['all' => ['tenant_manager']],
+    'sst_psy_invites' => ['select' => ['tenant_manager']],
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
     'sst_machines' => ['all' => ['tenant']],

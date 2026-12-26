@@ -1,7 +1,7 @@
 import {
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
-  Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck,
+  Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
   Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap } from "lucide-react";
@@ -68,6 +68,7 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap, section: "sst" },
   { titleKey: "navigation.sstCipa", href: "/sst/cipa", icon: ShieldCheck, section: "sst" },
   { titleKey: "navigation.sstInspections", href: "/sst/inspecoes", icon: ClipboardCheck, section: "sst" },
+  { titleKey: "navigation.sstPsychosocial", href: "/sst/psicossocial", icon: Brain, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
@@ -277,7 +278,7 @@ function NavGroup({ label, items, collapsed, closed, onToggle, isActive, pinned,
 
 /** Telas que a pessoa vê no menu (também usadas pela busca Ctrl+K). */
 export function useMenuSections() {
-  const { hasRole, isSuperAdmin } = useAuth();
+  const { hasRole, isSuperAdmin, profile } = useAuth();
   const { hasFeature } = useFeatureAccess();
   const { partner } = usePartner();
   const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
@@ -285,8 +286,10 @@ export function useMenuSections() {
   const checkAccess = useCallback((item: NavItem) => {
     if (!item.roles || item.roles.length === 0) return true;
     if (isSuperAdmin) return true;
+    // Disparos: quem não é administrador entra se tiver permissão de campanhas
+    if (item.href === "/broadcast" && ["full", "creator"].includes(profile?.campaign_access ?? "")) return true;
     return item.roles.some(role => hasRole(role as any));
-  }, [hasRole, isSuperAdmin]);
+  }, [hasRole, isSuperAdmin, profile?.campaign_access]);
 
   const sectionLabels: Record<string, string> = useMemo(() => ({
     atendimento: "Atendimento",

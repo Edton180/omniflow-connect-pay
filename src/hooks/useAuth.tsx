@@ -15,6 +15,8 @@ export interface UserProfile {
   full_name: string;
   avatar_url: string | null;
   phone: string | null;
+  /** Disparos em massa: full, creator ou none (vazio: padrão do papel). */
+  campaign_access?: string | null;
 }
 
 /**

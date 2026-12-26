@@ -99,6 +99,13 @@ Route::prefix('denuncia/{key}')->where(['key' => '[A-Za-z0-9]{32}'])
         Route::post('/', 'submit')->middleware('throttle:5,1');
     });
 
+// ------------------------------------------------------------------ avaliação psicossocial anônima (NR-1)
+Route::prefix('psicossocial/{token}')->where(['token' => '[A-Za-z0-9]{32}'])
+    ->controller(\App\Http\Controllers\Public\PsychosocialSurveyController::class)->group(function () {
+        Route::get('/', 'show')->middleware('throttle:30,1');
+        Route::post('/', 'answer')->middleware('throttle:30,1'); // muitos respondem da mesma rede da empresa
+    });
+
 // ------------------------------------------------------------------ eleição da CIPA (link pessoal do eleitor)
 Route::prefix('cipa/votar/{token}')->middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40}'])
     ->controller(\App\Http\Controllers\Public\CipaVoteController::class)->group(function () {

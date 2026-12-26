@@ -60,7 +60,8 @@ por inatividade e lixeira de 30 dias; prazo com alerta de atraso, campos persona
 Automações por etapa (mensagem, sequência, tarefa, etiqueta) com follow-up automático. Carteira de clientes
 única ou por equipe, com prazo e carteirização automática, e junção de contatos duplicados.
 
-Catálogo com estoque por loja, lotes e validade, entrada por XML da nota, pedidos de compra e etiquetas.
+Catálogo com estoque por loja, lotes e validade, entrada por XML da nota com conferência por bipagem, pedidos de compra,
+etiquetas, separação de pedidos, ordem de produção com ficha técnica e formação de preço, e importação por planilha.
 
 ## PDV e nota fiscal
 
@@ -73,7 +74,9 @@ cobrado); ordens de serviço com aviso automático ao cliente nas situações es
 
 **Nota direto na SEFAZ, sem intermediário:** o sistema monta, assina com o certificado A1 da própria empresa e
 envia a NFC-e e a NF-e aos web services oficiais e gratuitos da SEFAZ do estado, e a NFS-e ao emissor nacional do governo, com DANFE e DANFCE gerados
-pelo sistema, cancelamento, carta de correção, inutilização e contingência offline da NFC-e.
+pelo sistema, cancelamento, carta de correção, inutilização e contingência offline da NFC-e. Também emite notas avulsas
+(devolução ao fornecedor, remessa, retorno, transferência e perda), cada loja pode emitir com o próprio CNPJ, e o contador
+baixa o pacote do mês (XML e planilhas) por um link só de leitura.
 
 | Certificado A1 e SEFAZ direto | DANFCE gerado pelo sistema |
 |---|---|
@@ -91,7 +94,8 @@ pelo sistema, cancelamento, carta de correção, inutilização e contingência 
 
 **Financeiro completo:** contas a pagar e a receber, contas fixas mensais, categorias de receita e despesa, aviso de
 vencimento no WhatsApp do dono, caixa e bancos com extrato e transferências, fechamento do caixa do PDV lançado na conta,
-taxa da maquininha por bandeira e parcelas, multa e juros no atraso e ficha financeira do cliente. Análises por canal,
+taxa da maquininha por bandeira e parcelas, multa e juros no atraso, ficha financeira do cliente, conciliação do extrato
+do banco (OFX), DRE gerencial, fluxo de caixa projetado, resumo do negócio e assistente do dono no WhatsApp (#resumo, #saldo). Análises por canal,
 fila e atendente, CSAT e relatórios em PDF, CSV e Excel.
 
 ## Segurança do Trabalho (módulo opcional)
@@ -101,7 +105,7 @@ conferidos, CNAE, grau de risco, grupo econômico e terceirizadas), unidades, se
 funcionários com histórico de lotação e importação de planilha ou do XML do eSocial (S-2200/S-2300),
 dimensionamento do SESMT (NR-4) e da CIPA (NR-5), profissionais responsáveis, matriz de risco configurável,
 inventário de riscos por setor, GHE ou cargo (avaliação qualitativa ou quantitativa), plano de ação ligado às Tarefas
-documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, laudos (LTCAT, insalubridade e periculosidade, AEP, AET, PPR e PCA) com revisão antes da emissão, código de autenticidade e laudos externos anexados, painel de documentos a vencer, máquinas da NR-12 com não conformidades, e medicina do trabalho com catálogo de exames, PCMSO por cargo e GHE, vencimentos, agenda de exames com lembrete no WhatsApp, ASO em PDF, afastamentos com aviso do INSS, acidentes com CAT e prazo nas Tarefas, PPP, simulador do FAP e relatório por CNAE e CID, e EPI com CA atualizado pela base do Ministério do Trabalho, entrega com assinatura na tela e selfie, baixa no Estoque, troca periódica, ficha de EPI e manutenção de EPC, e treinamentos das NRs por cargo, com turmas, lista de presença assinada, certificado com QR Code de conferência e cobrança, CIPA com eleição online e voto secreto pelo WhatsApp, apuração, atas e SIPAT, brigada de incêndio, ordens de serviço da NR-1 com ciência assinada, inspeções com checklist e fotos pelo celular mesmo sem internet, investigação de acidentes, quadro da NR-4 e canal de denúncias anônimo com protocolo.
+documentos PGR, PGRTR e PAE com logo, versões, renovação e PDF, laudos (LTCAT, insalubridade e periculosidade, AEP, AET, PPR e PCA) com revisão antes da emissão, código de autenticidade e laudos externos anexados, painel de documentos a vencer, máquinas da NR-12 com não conformidades, e medicina do trabalho com catálogo de exames, PCMSO por cargo e GHE, vencimentos, agenda de exames com lembrete no WhatsApp, ASO em PDF, afastamentos com aviso do INSS, acidentes com CAT e prazo nas Tarefas, PPP, simulador do FAP e relatório por CNAE e CID, e EPI com CA atualizado pela base do Ministério do Trabalho, entrega com assinatura na tela e selfie, baixa no Estoque, troca periódica, ficha de EPI e manutenção de EPC, e treinamentos das NRs por cargo, com turmas, lista de presença assinada, certificado com QR Code de conferência e cobrança, CIPA com eleição online e voto secreto pelo WhatsApp, apuração, atas e SIPAT, brigada de incêndio, ordens de serviço da NR-1 com ciência assinada, inspeções com checklist e fotos pelo celular mesmo sem internet, investigação de acidentes, quadro da NR-4, canal de denúncias anônimo com protocolo e avaliação de riscos psicossociais da NR-1 com pesquisa anônima, resultado por setor e plano de ação no PGR.
 Contratado à parte, em qualquer plano.
 
 | Painel | Funcionários |

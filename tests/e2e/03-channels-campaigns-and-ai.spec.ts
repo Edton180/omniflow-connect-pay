@@ -75,7 +75,7 @@ test.describe("inteligência artificial", () => {
   test("respostas rápidas da empresa", async ({ page }) => {
     await open(page, "/dashboard");
     const replies = await select(page, "quick_replies");
-    expect(replies.map((r) => r.shortcut)).toContain("/pix");
+    expect(replies.map((r) => r.shortcut)).toContain("pix");
   });
 });
 

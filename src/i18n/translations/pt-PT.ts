@@ -248,6 +248,7 @@ export const ptPT = {
     sstTrainings: 'Formações',
     sstCipa: 'CIPA e brigada',
     sstInspections: 'Inspeções e denúncias',
+    sstPsychosocial: 'Avaliação psicossocial',
     kitchen: 'Cozinha',
     delivery: 'Entregas e levantamento',
     accountsReceivable: 'Financeiro',
