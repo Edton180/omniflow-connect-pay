@@ -8,6 +8,7 @@ namespace App\Services\Channels;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Services\Broadcast\BroadcastService;
 use App\Jobs\RefreshContactAvatar;
 use App\Services\AI\AiAgents;
 use App\Services\AI\AiAssistant;
@@ -133,6 +134,8 @@ class InboundMessageService
         }
 
         if (! $in->fromMe) {
+            // Resposta a uma campanha recente: entra no funil do disparo
+            BroadcastService::replied((string) $contact['id']);
             // Foto de perfil pela API do canal (sem atrasar a resposta)
             try {
                 RefreshContactAvatar::maybeQueue($channel, $contact);
@@ -383,6 +386,7 @@ class InboundMessageService
                 Store::system()->update('messages', $row->id, ['status' => $status] + (isset($errors[$externalId]) ? ['error_message' => $errors[$externalId]] : []));
             }
         }
+        BroadcastService::receipts(array_map('strval', $statuses));
     }
 
     /**

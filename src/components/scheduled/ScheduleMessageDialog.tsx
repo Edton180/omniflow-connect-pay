@@ -4,6 +4,7 @@
  * Agendar mensagem para um contato: datas rápidas, texto (ou resposta rápida) ou um fluxo do robô.
  * Usado na conversa, no card do CRM e na tela de Mensagens agendadas.
  */
+import { TemplatePicker } from "@/components/templates/TemplatePicker";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,6 @@ export function ScheduleMessageDialog({ open, onOpenChange, contact, channelId, 
   const { user, effectiveTenantId } = useAuth();
   const [channels, setChannels] = useState<{ id: string; name: string }[]>([]);
   const [flows, setFlows] = useState<{ id: string; name: string }[]>([]);
-  const [replies, setReplies] = useState<{ id: string; shortcut: string; message: string }[]>([]);
   const [channel, setChannel] = useState("");
   const [mode, setMode] = useState<"text" | "flow">("text");
   const [body, setBody] = useState("");
@@ -61,13 +61,11 @@ export function ScheduleMessageDialog({ open, onOpenChange, contact, channelId, 
     Promise.all([
       db.from("channels").select("id, name, type").eq("tenant_id", effectiveTenantId).eq("status", "active").order("name"),
       db.from("flows").select("id, name").eq("tenant_id", effectiveTenantId).order("name"),
-      db.from("quick_replies").select("id, shortcut, message").eq("tenant_id", effectiveTenantId).order("shortcut").limit(200),
-    ]).then(([c, f, q]) => {
+    ]).then(([c, f]) => {
       const list = ((c.data as { id: string; name: string; type: string }[]) || []).filter((x) => x.type !== "webchat");
       setChannels(list);
       setChannel(channelId && list.some((x) => x.id === channelId) ? channelId : list[0]?.id || "");
       setFlows((f.data as { id: string; name: string }[]) || []);
-      setReplies((q.data as { id: string; shortcut: string; message: string }[]) || []);
     });
   }, [open, effectiveTenantId, channelId]);
 
@@ -127,12 +125,7 @@ export function ScheduleMessageDialog({ open, onOpenChange, contact, channelId, 
           </Tabs>
           {mode === "text" ? (
             <div className="space-y-2">
-              {replies.length > 0 && (
-                <Select value="" onValueChange={(id) => setBody(replies.find((r) => r.id === id)?.message || "")}>
-                  <SelectTrigger><SelectValue placeholder="Usar uma resposta rápida" /></SelectTrigger>
-                  <SelectContent>{replies.map((r) => <SelectItem key={r.id} value={r.id}>/{r.shortcut}</SelectItem>)}</SelectContent>
-                </Select>
-              )}
+              <TemplatePicker tenantId={effectiveTenantId} use="scheduled" onPick={(t) => setBody(t.message)} />
               <Textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4096} placeholder="Olá {{primeiro_nome}}! Passando para lembrar do seu horário amanhã." />
               <p className="text-xs text-muted-foreground">Use {"{{nome}}"}, {"{{primeiro_nome}}"}, {"{{telefone}}"} ou {"{{email}}"}: são trocados na hora do envio.</p>
             </div>

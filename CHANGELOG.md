@@ -2,6 +2,28 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.133.0] - 2026-12-26
+
+### Adicionado
+- **Modelos de mensagem** (aba Modelos em Disparo em massa): título, atalho, variáveis, mídia, onde cada
+  modelo pode ser usado (atendimento, campanhas, sequências, agendadas) e filas do atendimento. Botão
+  **Usar modelo** na campanha, nas sequências e nas agendadas; no atendimento aparecem só os modelos da fila
+  e o nome do cliente já é trocado. Nível por usuário: todos, só os seus ou só usar.
+- **Disparos em massa:** público por **planilha** (.xlsx ou .csv, até 50 mil linhas) com DE-PARA das colunas;
+  as colunas viram variáveis da mensagem e do modelo aprovado (`{{numero_do_pedido}}`). Quem ainda não é
+  contato é cadastrado e quem pediu para não receber divulgação fica de fora.
+- **Dias e horários de envio** e **prazo final** por campanha: fora da faixa a campanha espera e continua
+  sozinha; depois do prazo, quem não recebeu fica sem receber.
+- **Rascunho**, **arquivar** e **desarquivar** campanhas.
+- **Funil** da campanha (enviadas, entregues, lidas e respondidas), lista de cada envio com busca e filtro
+  e **exportação** em planilha. Entregue e lida vêm do recibo do canal; respondida, da resposta do contato.
+- **Permissões** por usuário (gestão completa, criador de campanhas, sem acesso) e **aprovação antes do
+  envio** para as campanhas de quem é criador.
+
+### Segurança
+- Campanhas só são criadas e alteradas pela função do servidor, que confere a permissão; o atendente não
+  consegue mudar o próprio nível de acesso.
+
 ## [12.132.0] - 2026-12-26
 
 ### Adicionado
@@ -235,7 +257,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.130.0] - 2026-12-22
+## [12.133.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
