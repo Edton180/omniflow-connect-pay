@@ -2,6 +2,11 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.131.1] - 2026-12-26
+
+### Documentação
+- Proposta comercial atualizada (e o slide de revenda sem texto cortado) com o financeiro novo (conciliação do extrato, DRE, fluxo de caixa, resumo e assistente no WhatsApp), a emissão fiscal nova (notas avulsas, filial com CNPJ próprio, pacote do contador) e o estoque (conferência por bipagem, separação, produção e planilhas).
+
 ## [12.131.0] - 2026-12-26
 
 ### Adicionado
