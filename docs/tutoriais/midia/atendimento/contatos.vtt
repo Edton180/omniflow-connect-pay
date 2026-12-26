@@ -1,61 +1,73 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.104
+00:00:00.000 --> 00:00:09.109
 Contatos é a agenda de clientes da empresa. Cada cartão mostra telefone, e-mail, etiquetas e os canais em que o cliente já falou.
 
 2
-00:00:09.104 --> 00:00:13.348
+00:00:09.109 --> 00:00:13.334
 Busque por nome, telefone ou e-mail.
 
 3
-00:00:13.348 --> 00:00:17.329
+00:00:13.334 --> 00:00:17.232
 Limpe a busca para ver todos de novo.
 
 4
-00:00:17.329 --> 00:00:21.734
+00:00:17.232 --> 00:00:21.592
 Todos os canais filtra os contatos por canal de origem.
 
 5
-00:00:21.734 --> 00:00:25.940
+00:00:21.592 --> 00:00:25.777
 Para cadastrar, clique em Novo Contato.
 
 6
-00:00:25.940 --> 00:00:40.502
+00:00:25.777 --> 00:00:40.063
 Preencha nome, telefone com DDI e DDD, e-mail e aniversário (usado na mensagem automática de aniversário).
 
 7
-00:00:40.502 --> 00:00:47.997
+00:00:40.063 --> 00:00:47.500
 Limite de crédito é o máximo que o cliente pode deixar em aberto no PDV (carnê, boleto e crédito interno).
 
 8
-00:00:47.997 --> 00:00:54.961
+00:00:47.500 --> 00:00:54.261
 Em Tags, digite a etiqueta e clique em Adicionar.
 
 9
-00:00:54.961 --> 00:01:00.367
+00:00:54.261 --> 00:00:59.483
 Clique em Criar. O contato aparece na lista.
 
 10
-00:01:00.367 --> 00:01:07.963
+00:00:59.483 --> 00:01:07.027
 Lápis edita e lixeira apaga o contato. Ver Conversa abre o último atendimento; Nova Conversa começa um novo.
 
 11
-00:01:07.963 --> 00:01:17.412
+00:01:07.027 --> 00:01:16.327
 Campos cria informações extras para todos os contatos, como CPF ou plano. Podem ser obrigatórias e preenchidas pelo robô.
 
 12
-00:01:17.412 --> 00:01:25.202
+00:01:16.327 --> 00:01:23.986
 Dê um nome, escolha o tipo e clique em Adicionar campo.
 
 13
-00:01:25.202 --> 00:01:33.734
+00:01:23.986 --> 00:01:32.418
 Importar traz contatos de uma planilha CSV, de vCard (VCF) ou JSON. Baixe o Modelo CSV para ver as colunas.
 
 14
-00:01:33.734 --> 00:01:41.002
+00:01:32.418 --> 00:01:39.583
 Sincronizar puxa a agenda dos números de WhatsApp conectados, sem duplicar quem já existe.
 
 15
-00:01:41.002 --> 00:01:49.304
+00:01:39.583 --> 00:01:48.647
+Duplicados acha cadastros repetidos: mesmo telefone (com ou sem o nono dígito) ou mesmo e-mail.
+
+16
+00:01:48.647 --> 00:01:57.988
+Escolha qual cadastro fica e clique em Juntar. Conversas, negócios, tarefas, vendas e etiquetas do outro passam para ele.
+
+17
+00:01:57.988 --> 00:02:05.014
+O cadastro repetido é apagado e tudo fica num contato só.
+
+18
+00:02:05.014 --> 00:02:12.537
 Fotos do WhatsApp busca a foto de perfil dos contatos; Exportar baixa a lista em planilha.

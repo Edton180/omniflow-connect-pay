@@ -93,6 +93,8 @@ class DemoSeeder extends Seeder
         foreach ($people as $i => $name) {
             $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55119'.str_pad((string) (87650000 + $i * 137), 8, '0', STR_PAD_LEFT), 'email' => $this->slug($name).'@exemplo.com.br', 'tags' => json_encode($tags[$i % 6]), 'metadata' => json_encode([])]);
         }
+        // Cadastro repetido (mesmo telefone sem o nono dígito): tela Contatos › Duplicados
+        $this->row('contacts', ['tenant_id' => $tenant, 'name' => 'Diego M.', 'phone' => '551187650411', 'email' => null, 'tags' => json_encode(['instagram']), 'metadata' => json_encode([])]);
 
         // Chamadas: um número na API WhatsApp BOB com chamadas ligadas e um histórico para a tela Chamadas
         $bob = $this->row('channels', ['tenant_id' => $tenant, 'name' => 'WhatsApp Loja', 'type' => 'whatsapp_bob', 'status' => 'active', 'config' => json_encode(['demo' => true, 'calls_enabled' => true]), 'queue_id' => $queues['Suporte']]);
