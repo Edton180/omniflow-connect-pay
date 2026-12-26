@@ -57,6 +57,8 @@ class FunctionsController extends Controller
         'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,
         'csat-report' => Functions\CsatReport::class,
+        'service-report' => Functions\ServiceReport::class,
+        'unique-contacts' => Functions\UniqueContacts::class,
         'audit-logs' => Functions\AuditLogs::class,
         'privacy' => Functions\PrivacyFunction::class,
         'system-update' => Functions\SystemUpdate::class,
