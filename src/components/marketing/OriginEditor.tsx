@@ -7,7 +7,7 @@ import { OriginBadge } from "@/components/marketing/OriginBadge";
 import type { Origin } from "@/lib/origin";
 
 const PLATFORMS = [
-  { value: "meta", label: "Meta Ads (Facebook/Instagram)" },
+  { value: "meta", label: "Meta Ads" },
   { value: "google", label: "Google Ads" },
   { value: "site", label: "Site" },
   { value: "indicacao", label: "Indicação" },
@@ -46,7 +46,7 @@ export function OriginEditor({ value, onChange }: { value: Origin | null; onChan
       <div className="space-y-1">
         <Label className="text-xs">De onde veio</Label>
         <Select value={draft.platform || "meta"} onValueChange={(v) => setDraft({ ...draft, platform: v })}>
-          <SelectTrigger aria-label="De onde veio"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="De onde veio" className="text-left"><SelectValue /></SelectTrigger>
           <SelectContent>
             {PLATFORMS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
           </SelectContent>

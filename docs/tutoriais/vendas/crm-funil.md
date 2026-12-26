@@ -31,13 +31,13 @@ Em **Painéis** você:
 
 ## Buscar e filtrar
 
-Busque pelo nome, e-mail ou telefone, ou escolha uma etapa no filtro.
+Busque pelo nome, e-mail ou telefone, ou escolha uma etapa no filtro. O filtro de **origem** mostra só os cards que vieram do Meta Ads, do Google Ads, de outras origens ou sem origem.
 
 ## Novo lead
 
 1. Clique em **Novo Lead** (ou em **Adicionar**, no pé de uma coluna).
 2. Vincule a um contato (nome, e-mail e telefone vêm dele) ou preencha à mão.
-3. Informe o valor, a etapa, o prazo e uma observação.
+3. Informe o valor, a etapa, o prazo e uma observação. Em **Origem**, o card já traz o anúncio de onde o contato veio; use **Informar**, **Alterar** ou **Remover** para indicar outra origem (indicação, evento, campanha).
 4. Clique em **Criar Lead**.
 
 ![Novo lead](midia/vendas/crm-funil-3.jpg)

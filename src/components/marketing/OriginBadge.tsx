@@ -20,7 +20,7 @@ export function OriginBadge({ origin, className }: { origin: Origin; className?:
           <span className="truncate">{originSummary(origin)}</span>
         </Badge>
       </TooltipTrigger>
-      <TooltipContent className="max-w-xs text-xs">
+      <TooltipContent className="max-w-xs text-left text-xs">
         {lines.map(([k, v]) => (
           <p key={k}><span className="text-muted-foreground">{k}:</span> {v}</p>
         ))}

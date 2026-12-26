@@ -2,6 +2,21 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.151.0] - 2026-12-26
+
+### Adicionado
+- **Origem dos anúncios:** a conversa, o contato e o card do CRM guardam de onde o cliente veio: o anúncio do
+  Facebook/Instagram com clique para o WhatsApp (plataforma, anúncio) ou a UTM do chat do site (utm_source,
+  utm_medium, utm_campaign, utm_term, utm_content, gclid, fbclid, guardada por 30 dias no navegador). Conversa nova
+  do mesmo contato em até 30 dias herda a origem; o contato guarda a primeira. Selo **Origem** no painel do contato da
+  conversa, na lista de contatos e no card do CRM; no card, a equipe informa, troca ou remove a origem à mão; filtro
+  de cards por origem.
+- **Relatórios › Anúncios:** conversas e cards por campanha e por anúncio, com investimento, cliques, custo por
+  conversa, custo por card (CPL), vendas dos cards ganhos e retorno (ROAS), com filtro por plataforma.
+- **Contas de anúncio (Meta Ads e Google Ads):** o administrador conecta as contas; o investimento diário por
+  anúncio dos últimos 30 dias é trazido na hora e a cada 3 horas (comando `ads:sync`). Tokens criptografados, nunca
+  devolvidos à tela. Migrações `000141` (origem) e `000142` (contas e investimento).
+
 ## [12.150.0] - 2026-12-26
 
 ### Adicionado

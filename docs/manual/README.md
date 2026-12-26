@@ -292,6 +292,14 @@ Fechado). Arraste o cartão para mudar de etapa; cada cartão tem valor, contato
 
 **Quem vê:** administrador da empresa.
 
+**Origem:** o card mostra de onde o lead veio (anúncio do Meta, Google Ads, site). No card, **Origem › Informar /
+Alterar / Remover** deixa a equipe informar à mão (indicação, evento, outra campanha). O filtro **Todas as origens**
+mostra só os cards do Meta Ads, do Google Ads, de outras origens ou sem origem.
+
+| | |
+|---|---|
+| ![Filtro por origem](../screenshots/anuncios/crm-origem.png) | ![Origem no card](../screenshots/anuncios/crm-origem-card.png) |
+
 **Painéis:** no seletor ao lado de **Painéis** você troca de painel. Em **Painéis** crie quantos quiser:
 
 - **Vendas**: tem valor, ganho e perda. Escolha a **perda automática** (7 a 90 dias parado) ou deixe sem.
@@ -1123,6 +1131,13 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 - **WhatsApp oficial:** mensagens contadas pela Meta, quantas foram cobradas e o custo estimado
   (pelos preços de Canais › Custos do WhatsApp), por **categoria**, **número**, **equipe** e **autor**
   (o atendente que mandou, ou "Automático" para disparos, chatbot e IA).
+- **Anúncios:** de onde vieram as conversas e os cards do CRM (anúncio do Meta, Google Ads, site, indicação),
+  por **campanha** e por **anúncio**, com **investimento**, cliques, **custo por conversa**, **custo por card (CPL)**,
+  vendas (valor dos cards ganhos) e **retorno (ROAS)**. Filtre por plataforma. Em **Contas de anúncio**, o
+  administrador conecta o **Meta Ads** (ID da conta act_… e token com ads_read) e o **Google Ads** (ID do cliente,
+  token de desenvolvedor e OAuth); o investimento dos últimos 30 dias é trazido na hora e a cada 3 horas. Os tokens
+  ficam criptografados e não voltam para a tela. Sem conta conectada, o relatório mostra as conversas e os cards por
+  anúncio, sem o investimento.
 - **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
 - **Ações em massa (só administrador):** na aba Exportar, filtre por situação, fila, conexão e
   período. **Contar atendimentos** mostra quantos são, **Exportar mensagens (.zip)** baixa um arquivo de
@@ -1138,6 +1153,15 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 | ![Agentes](../screenshots/abas/analises-e-relatorios--agentes.png) | ![Exportar](../screenshots/abas/analises-e-relatorios--exportar.png) |
 | ![Desempenho](../screenshots/relatorios/desempenho.png) | ![Qualidade por equipe e atendente](../screenshots/relatorios/desempenho-qualidade.png) |
 | ![Consumo do WhatsApp oficial](../screenshots/relatorios/consumo-oficial.png) | ![Contatos únicos por mês (super admin)](../screenshots/relatorios/contatos-unicos.png) |
+| ![Anúncios: campanhas](../screenshots/anuncios/anuncios.png) | ![Anúncios: por anúncio](../screenshots/anuncios/anuncios-por-anuncio.png) |
+| ![Contas de anúncio](../screenshots/anuncios/contas-de-anuncio.png) | ![Conectar o Google Ads](../screenshots/anuncios/conectar-google.png) |
+
+**Origem do anúncio:** quem chega pelo clique de um anúncio do Facebook/Instagram para o WhatsApp, ou pelo chat
+do site com UTM (utm_source, utm_campaign, gclid, fbclid…), fica com a **origem** guardada na conversa, no contato
+(a primeira origem) e no card do CRM. Uma conversa nova do mesmo contato em até 30 dias herda a origem. Na conversa,
+o painel do contato mostra a linha **Origem** (passe o mouse para ver plataforma, campanha e anúncio).
+
+![Origem na conversa](../screenshots/anuncios/conversa-origem.png)
 
 O CSAT do alto da tela usa o mesmo cálculo do **Relatório de CSAT** (% de clientes satisfeitos).
 No painel do **super admin**, a aba **Relatórios** mostra os **contatos únicos por mês** de cada empresa
