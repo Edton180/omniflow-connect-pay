@@ -12,6 +12,9 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   atender entra na hora. Áudio criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo.
   Precisa da API WhatsApp BOB 2.12.0 ou mais nova.
 
+## [12.139.0] - 2026-12-26
+
+### Adicionado
 - **Segurança do Trabalho, fase 10a: indicadores e assistente de IA** (nova tela **Indicadores e IA**). Por
   empresa atendida ou de todas, no período escolhido: exames em dia e vencendo, absenteísmo, acidentes, ASO por
   resultado, certificados válidos e vencidos, EPI sem assinatura e trocas vencidas, plano de ação, com gráficos mês
