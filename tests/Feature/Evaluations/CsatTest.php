@@ -8,11 +8,15 @@ namespace Tests\Feature\Evaluations;
 
 use App\Data\Schema;
 use App\Data\Store;
+use App\Data\Viewer;
+use App\Functions\CsatReport;
+use App\Functions\FunctionException;
 use App\Services\Channels\EvaluationService;
 use App\Services\Channels\InboundMessage;
 use App\Services\Channels\InboundMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -134,6 +138,32 @@ class CsatTest extends TestCase
         $rank = DB::table('evaluation_rankings')->where('agent_id', $this->agent)->first();
         $this->assertEquals(5.0, (float) $rank->average_score);
         $this->assertEquals(100.0, (float) $rank->satisfaction_rate);
+
+        // relatório: uma nota antiga (escala 5) ruim na mesma equipe
+        DB::table('evaluations')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenant, 'ticket_id' => $ticket['id'], 'contact_id' => $ticket['contact_id'], 'agent_id' => $this->agent,
+            'queue_id' => $this->queue, 'score' => 2, 'created_at' => now()->subDays(40), 'updated_at' => now()]);
+        $v = new Viewer;
+        $v->id = $this->agent;
+        $v->tenantIds = [$this->tenant];
+        $v->adminTenantIds = [$this->tenant];
+        $r = app(CsatReport::class)->handle(Request::create('/', 'POST', ['tenantId' => $this->tenant, 'days' => 30, 'tz' => 'UTC']), $v);
+        $this->assertSame(['responses' => 1, 'csat' => 100.0], array_intersect_key($r['total'], ['responses' => 1, 'csat' => 1]));
+        $this->assertSame(100.0, $r['total']['response_rate']);
+        $r = app(CsatReport::class)->handle(Request::create('/', 'POST', ['tenantId' => $this->tenant, 'days' => 90, 'tz' => 'UTC']), $v);
+        $this->assertSame(2, $r['total']['responses']);
+        $this->assertSame(50.0, $r['total']['csat']);
+        $this->assertSame(1, $r['total']['unhappy']);
+        $this->assertSame(3.5, $r['total']['average']);
+        $this->assertSame('Vendas', $r['queues'][0]['name']);
+        $this->assertSame(2, $r['queues'][0]['responses']);
+        $this->assertSame('Ana', $r['agents'][0]['name']);
+        $this->assertCount(12, $r['months']);
+        $this->assertSame(1, end($r['months'])['responses']);
+        $this->assertSame('A Ana foi muito atenciosa', $r['comments'][0]['feedback']);
+
+        $v->adminTenantIds = [];
+        $this->expectException(FunctionException::class);
+        app(CsatReport::class)->handle(Request::create('/', 'POST', ['tenantId' => $this->tenant]), $v);
     }
 
     public function test_nota_de_zero_a_dez_e_comentario_recusado(): void

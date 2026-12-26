@@ -56,6 +56,7 @@ class FunctionsController extends Controller
         'tickets-bulk' => Functions\TicketsBulk::class,
         'channel-manage' => Functions\ChannelManage::class,
         'dashboard-stats' => Functions\DashboardStats::class,
+        'csat-report' => Functions\CsatReport::class,
         'audit-logs' => Functions\AuditLogs::class,
         'privacy' => Functions\PrivacyFunction::class,
         'system-update' => Functions\SystemUpdate::class,
