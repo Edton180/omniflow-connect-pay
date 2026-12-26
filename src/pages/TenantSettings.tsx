@@ -94,9 +94,10 @@ export default function TenantSettings() {
         .from('tenants')
         .select('*')
         .eq('id', tid)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
+      if (!data) { setTenant(null); return; }
 
       setTenant(data);
       setFormData({
@@ -182,6 +183,30 @@ export default function TenantSettings() {
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
+    );
+  }
+
+  if (!tenant) {
+    return (
+      <AppLayout>
+        <div className="p-8 max-w-xl">
+          <Card>
+            <CardHeader>
+              <CardTitle>Nenhuma empresa selecionada</CardTitle>
+              <CardDescription>
+                {isSuperAdmin
+                  ? 'Escolha a empresa no seletor do topo da tela (ou crie uma em Empresas) para abrir as configurações dela.'
+                  : 'Seu usuário não está ligado a nenhuma empresa ativa. Peça ao administrador para conferir o seu acesso.'}
+              </CardDescription>
+            </CardHeader>
+            {isSuperAdmin && (
+              <CardContent>
+                <Button asChild><Link to="/admin/tenants">Ir para Empresas</Link></Button>
+              </CardContent>
+            )}
+          </Card>
+        </div>
+      </AppLayout>
     );
   }
 

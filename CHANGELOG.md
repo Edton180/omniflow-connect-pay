@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.146.0] - 2026-12-26
+
+### Corrigido
+- **Configurações da empresa (super admin)** não quebra mais com "Cannot read properties of null (reading 'id')". A
+  empresa que o navegador guardava podia ter sido apagada, desativada ou ser de um banco anterior (reinstalação);
+  agora ela é conferida antes de usar e, se não existir, o sistema escolhe outra empresa ativa. Sem nenhuma empresa,
+  a tela mostra um aviso em vez do erro.
+- **Atualização do sistema depois de uma falha**: com a última atualização marcada como "interrompida" e o código já
+  no mais novo, o botão ficava desligado e não dava para tentar de novo. Agora aparece **Atualizar de novo**, que
+  reaplica o código atual. E o `instalar.sh --atualizar` rodado à mão no servidor, ao terminar bem, limpa o aviso de
+  falha que tinha ficado no painel.
+
 ## [12.145.0] - 2026-12-26
 
 ### Adicionado
