@@ -69,6 +69,12 @@ class SstTrainings
                 throw new DataException('Informe a data e a hora de início.', 422, 'missing_fields');
             }
             $start = Carbon::parse($merged['starts_at'], 'UTC');
+            if ($kind === 'training' && (array_key_exists('modality', $changes) || array_key_exists('course_id', $changes) || array_key_exists('starts_at', $changes) || $old === null)) {
+                $rule = self::modalityRule((string) DB::table('sst_courses')->where('id', $merged['course_id'])->value('nr'), $merged['modality'] ?? 'presencial', $start);
+                if ($rule) {
+                    throw new DataException($rule, 422, 'modality');
+                }
+            }
             if (empty($merged['ends_at'])) {
                 $hours = $kind === 'training' ? (float) DB::table('sst_courses')->where('id', $merged['course_id'])->value('hours') : 0;
                 $changes['ends_at'] = $start->copy()->addMinutes((int) round(max(1, min($hours, 8)) * 60))->toDateTimeString();
@@ -149,6 +155,29 @@ class SstTrainings
         }
 
         return $changes;
+    }
+
+    /** NR-35: só presencial desde 16/07/2026 (Portaria MTE nº 1.259/2026). */
+    public const NR35_PRESENTIAL_FROM = '2026-07-16';
+
+    /** Prazo para refazer presencialmente os treinamentos iniciais de NR-35 feitos a distância ou semipresenciais. */
+    public const NR35_REGULARIZE_UNTIL = '2027-07-16';
+
+    /** Nova redação da NR-10 (Portaria MTE nº 737/2026): parte prática presencial, em vigor em 01/06/2027. */
+    public const NR10_NEW_FROM = '2027-06-01';
+
+    /** Recusa a modalidade que a norma do curso não permite na data da turma; null quando pode. */
+    public static function modalityRule(string $nr, string $modality, Carbon $start): ?string
+    {
+        $n = preg_replace('/\D/', '', $nr);
+        if ($n === '35' && $modality !== 'presencial' && $start->toDateString() >= self::NR35_PRESENTIAL_FROM) {
+            return 'A NR-35 exige treinamento presencial desde 16/07/2026 (Portaria MTE nº 1.259/2026). Mude a modalidade da turma para presencial.';
+        }
+        if ($n === '10' && $modality === 'ead' && $start->toDateString() >= self::NR10_NEW_FROM) {
+            return 'Pela nova NR-10 (em vigor desde 01/06/2027) a parte prática é presencial: use presencial ou semipresencial.';
+        }
+
+        return null;
     }
 
     public static function checkDelete(string $table, array $old): void

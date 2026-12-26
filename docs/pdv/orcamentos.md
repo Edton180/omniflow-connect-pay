@@ -4,7 +4,7 @@ O orçamento é a venda montada na tela e guardada para o cliente aprovar. Não 
 
 ## Fazer um orçamento
 
-1. No PDV, clique em **Nova Venda** (com caixa aberto) ou em **Pré-venda** (sem caixa aberto, até pelo celular).
+1. No PDV, clique em **Nova venda** (com caixa aberto) ou em **Pré-venda** (sem caixa aberto, até pelo celular).
 2. Lance os produtos, o cliente e o desconto, como numa venda.
 3. No rodapé, clique em **Orçamento**.
 4. Diga por quantos dias o orçamento vale (padrão: 7) e, se quiser, escreva observações para o cliente (prazo de entrega, forma de pagamento).
@@ -12,7 +12,7 @@ O orçamento é a venda montada na tela e guardada para o cliente aprovar. Não 
 
 ## Lista de orçamentos
 
-Botão **Orçamentos** no topo do PDV. Filtros: Abertos, Enviados, Aprovados, Vencidos, Faturados em parte e Viraram venda. A busca acha por cliente, título ou número.
+Menu **Pedidos › Orçamentos** no topo do PDV. Filtros: Abertos, Enviados, Aprovados, Vencidos, Faturados em parte e Viraram venda. A busca acha por cliente, título ou número.
 
 Em cada orçamento:
 

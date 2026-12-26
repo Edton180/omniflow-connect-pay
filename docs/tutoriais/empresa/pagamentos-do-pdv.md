@@ -30,4 +30,4 @@ O quadro **Gateways de pagamento da empresa** lista os gateways já conectados e
 
 Depois de ligado, no fechamento da venda aparece a forma **PIX (Gateway)**: o QR Code sai com o valor da venda e a venda é confirmada sozinha quando o cliente paga.
 
-> **Dica:** sem gateway, o caixa ainda pode receber Pix pela chave da loja, em **PDV › Configurações do caixa › Pix do caixa**. Nesse caso o operador confere o pagamento no celular antes de fechar.
+> **Dica:** sem gateway, o caixa ainda pode receber Pix pela chave da loja, em **PDV › Configurar › Configurações do caixa › Pix do caixa**. Nesse caso o operador confere o pagamento no celular antes de fechar.

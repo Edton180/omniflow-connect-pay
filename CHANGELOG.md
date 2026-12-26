@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.148.0] - 2026-12-26
+## [12.150.0] - 2026-12-26
 
 ### Adicionado
 - **Pesquisa de satisfação (CSAT) completa:** estilo da nota em carinhas (3 níveis), emojis (5 níveis), estrelas
@@ -26,6 +26,57 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O CSAT do alto de Relatórios usa o mesmo cálculo do Relatório de CSAT (antes era a média das notas × 20).
 - Ranking, painel de avaliações e média do Dashboard tratam notas de escalas diferentes (3, 5 e 0 a 10)
   na mesma faixa de 0 a 5, sem misturar uma nota 3 de 3 com uma nota 3 de 5.
+
+## [12.149.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 11: treinamentos pelas normas em vigor.** Cada turma agora tem **modalidade**
+  (presencial, semipresencial ou a distância), que sai no certificado. Pela Portaria MTE nº 1.259/2026, a NR-35 só
+  aceita treinamento presencial desde 16/07/2026: o sistema recusa turma de NR-35 que não seja presencial a partir
+  dessa data, e o painel mostra quem tem certificado de NR-35 feito a distância ou semipresencial, com prazo até
+  16/07/2027 para refazer, e o botão para inscrever numa turma presencial. Para o novo texto da NR-10 (Portaria
+  MTE nº 737/2026, em vigor a partir de 01/06/2027), turma de NR-10 só a distância deixa de ser aceita nessa data.
+- Botão **Cursos das NRs** em Treinamentos: cadastra os cursos que faltam com carga horária e reciclagem das
+  normas, incluindo os da nova NR-10 (básico 40 h, SEP 40 h, SEC 16 h, áreas classificadas 16 h, reciclagem 16 h
+  a cada 2 anos).
+- Varredura final das telas do módulo (todas as abas, sem erros) e tutorial de Treinamentos atualizado, com vídeo.
+
+### Corrigido
+- Segurança do Trabalho: **eSocial (SST)**, **Portais**, **Faturamento SST**, **Integração SST** e **Avaliação psicossocial**
+  saem do menu e da busca de quem não é administrador, gerente ou supervisor, e as rotas passam a exigir esses
+  perfis. Antes o atendente via os itens, mas o servidor recusava e a tela ficava vazia.
+
+### Técnico
+- Migração `000140`: `sst_trainings.modality` (padrão `presencial`). Regra no `beforeSave` de
+  `App\Services\Sst\SstTrainings::modalityRule` e espelhada em `src/lib/sst-trainings.ts` (`modalityProblem`,
+  `nr35ToRegularize`). Teste `tests/Feature/Sst/SstNormsTest`.
+
+## [12.148.0] - 2026-12-26
+
+### Corrigido
+- **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
+  forma (ex.: R$ 50 no Pix e o resto no dinheiro). Sem valor, a forma fica com o que falta. Ao mudar o valor de uma
+  forma, a última se ajusta sozinha para fechar o total. A tela mostra o que já foi pago, o que falta e o troco, e
+  não deixa fechar a venda com valor faltando. Antes, a primeira forma ocupava o total e não havia como dividir.
+  Vale também para a **Ordem de Serviço**: Pix + dinheiro, com o troco calculado no campo "Recebido" e impresso no
+  comprovante.
+- **PDV: item avulso procura no estoque.** Ao digitar no item avulso aparecem os produtos do estoque (nome, código,
+  estoque e preço); escolher um troca o item pelo produto, com preço, promoção e baixa de estoque. Sem escolher, o
+  texto fica como item avulso. Linha avulsa deixada em branco não entra mais na venda.
+- **PDV no celular e no tablet:** a lista de itens mostra quantidade, preço, desconto e subtotal de cada item (antes
+  ficava espremida e sem dar para editar), a tela da venda rola inteira e o total com o botão de finalizar fica
+  preso embaixo. Valores aceitam vírgula (10,50) e aparecem no formato R$ 10,50.
+- **PDV: editar venda.** Ao mudar os itens de uma venda já feita, o pagamento acompanha o total novo; a mensagem
+  diz "atualizada". O leitor de código de barras sem Enter não perde mais o último dígito nem lança o produto duas
+  vezes.
+
+### Alterado
+- **PDV reorganizado:** o pagamento virou a aba **Pagamento** da própria tela da venda (Produto, Cliente,
+  Pagamento, Detalhes), com os itens à vista ao lado; F2 abre o pagamento e F2 de novo fecha a venda. O cabeçalho
+  ficou em grupos: **Nova venda**, **Nova OS**, **Pré-venda**, **Pedidos** (orçamentos, consignados, separação,
+  mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
+  permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
+  histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
 
 ## [12.147.0] - 2026-12-26
 
