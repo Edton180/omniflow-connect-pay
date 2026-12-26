@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.602
-Maquininhas é onde cada caixa cadastra a sua. Com uma maquininha ativa, o cartão só entra na venda depois de aprovado nela.
+00:00:00.000 --> 00:00:12.808
+Configurar › Maquininhas de cartão é onde cada caixa cadastra a sua. Com uma maquininha ativa, o cartão só entra na venda depois de aprovado nela.
 
 2
-00:00:09.602 --> 00:00:17.644
+00:00:12.808 --> 00:00:20.782
 Testar confere a comunicação; Editar muda os dados. A maquininha simulada serve para treinar sem mover dinheiro.
 
 3
-00:00:17.644 --> 00:00:25.815
+00:00:20.782 --> 00:00:28.931
 Nova maquininha: escolha a marca e o caminho (pela nuvem, na própria maquininha ou pinpad no caixa).
 
 4
-00:00:25.815 --> 00:00:32.580
+00:00:28.931 --> 00:00:35.621
 A tela mostra o que a marca escolhida permite. O CNPJ da credenciadora vai na nota fiscal.
 
 5
-00:00:32.580 --> 00:00:36.241
+00:00:35.621 --> 00:00:39.272
 Feche sem salvar.
 
 6
-00:00:36.241 --> 00:00:45.264
-Conciliação mostra, por dia, o que passou na maquininha, o que a adquirente pagou, as taxas e o líquido a receber.
+00:00:39.272 --> 00:00:51.739
+Relatórios › Conciliação da maquininha mostra, por dia, o que passou na maquininha, o que a adquirente pagou, as taxas e o líquido a receber.
 
 7
-00:00:45.264 --> 00:00:52.622
+00:00:51.739 --> 00:00:59.078
 Buscar liquidação na adquirente atualiza com o que a marca informa. Divergências aparecem destacadas.
 
 8
-00:00:52.622 --> 00:00:55.553
+00:00:59.078 --> 00:01:02.022
 Fecha a conciliação.

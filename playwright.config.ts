@@ -26,6 +26,8 @@ export const e2eEnv: Record<string, string> = {
   OMNIFLOW_ENGINE_ENABLED: process.env.OMNIFLOW_ENGINE_ENABLED || "false",
   EVOLUTION_GO_ENABLED: "false",
   WHATSAPP_BOB_ENABLED: "false",
+  // A suíte inteira usa poucos logins em paralelo; o limite por usuário de produção dava 429 no meio da rodada
+  API_RATE_LIMIT: "100000",
 };
 Object.entries(e2eEnv).forEach(([k, v]) => {
   if (process.env[k] === undefined) process.env[k] = v;

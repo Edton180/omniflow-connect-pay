@@ -18,9 +18,9 @@ module.exports = [
                 acao: (h) => h.mostrar('main :text("Caixa Aberto")') },
             { legenda: 'Quando a conexão cai, a faixa vermelha avisa: o caixa continua vendendo em dinheiro, cartão na maquininha e Pix conferido.', foto: true,
                 acao: async (h) => { await rede(h, false); await h.mostrar('main :text("Sem internet")'); } },
-            { legenda: 'Abra uma Nova Venda e lance os produtos como sempre. Os produtos já carregados ficam na memória da tela.',
+            { legenda: 'Abra uma Nova venda e lance os produtos como sempre. Os produtos já carregados ficam na memória da tela.',
                 acao: async (h) => {
-                    await h.clicar('main button:has-text("Nova Venda")', 1200);
+                    await h.clicar('main button:has-text("Nova venda")', 1200);
                     await h.digitar(venda(h).locator('input[placeholder^="Pesquise"]'), 'vestido', 900);
                     await h.tecla('Enter', 800); await h.tecla('Enter', 900);
                 } },

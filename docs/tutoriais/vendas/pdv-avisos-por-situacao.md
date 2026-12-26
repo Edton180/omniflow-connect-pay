@@ -15,7 +15,7 @@ A ordem de serviço (ou o pedido) passa por cinco situações: **Aberta**, **Em 
 
 Só o administrador muda.
 
-1. No PDV, clique em **Configurações do caixa**.
+1. No PDV, abra **Configurar › Configurações do caixa**.
 2. Desça até **Avisos de cada situação do pedido**.
 3. Ligue a chave das situações que devem avisar o cliente, como **Pronta** e **Entregue**.
 4. Se quiser, escreva a mensagem de cada uma. Vazia, vale a mensagem padrão ("Olá, Maria! Sua ordem de serviço nº 12 está pronta.").

@@ -4,7 +4,7 @@ Consignado é a mercadoria que sai com o cliente (revendedora, sacoleira, loja p
 
 ## Mandar em consignado
 
-1. No PDV, clique em **Nova Venda**.
+1. No PDV, clique em **Nova venda**.
 2. Escolha o **cliente** (obrigatório) e lance os produtos com as quantidades. Só produtos do cadastro (sem item avulso nem serviço): se tiver item avulso na tela, o sistema avisa e nada é gravado.
 3. No rodapé, clique em **Consignado**.
 4. Escolha a **data do acerto** (padrão: 15 dias) e, se quiser, escreva observações (comissão combinada, condição de troca).
@@ -14,7 +14,7 @@ Os produtos **saem do estoque na hora**, dos lotes que vencem primeiro (o que vo
 
 ## Lista de consignados
 
-Botão **Consignados** no topo do PDV. Filtros: Com o cliente, Atrasados (passou da data do acerto), Acertados, Tudo voltou e Todos. A busca acha por cliente ou número.
+Menu **Pedidos › Consignados** no topo do PDV. Filtros: Com o cliente, Atrasados (passou da data do acerto), Acertados, Tudo voltou e Todos. A busca acha por cliente ou número.
 
 Em cada consignado:
 

@@ -17,7 +17,7 @@ Uma faixa vermelha aparece no alto do PDV: **"Sem internet. O caixa continua ven
 
 ![Faixa de sem internet](midia/vendas/caixa-sem-internet-1.jpg)
 
-1. Abra uma **Nova Venda** e lance os produtos como sempre. Os produtos já carregados ficam na memória da tela.
+1. Abra uma **Nova venda** e lance os produtos como sempre. Os produtos já carregados ficam na memória da tela.
 2. Finalize (F2) e escolha a forma de pagamento.
 3. Clique em **Fechar venda**. Aparece **"Sem internet: venda guardada"**.
 

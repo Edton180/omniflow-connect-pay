@@ -13,7 +13,7 @@ Registra a devolução de produtos vendidos. O estoque volta sozinho e o valor v
 
 ## Onde fica
 
-No PDV, botão **Ações › Devolução e troca**. Também existe o botão **Devolução** dentro de uma venda já fechada.
+No PDV, menu **Caixa › Devolução e troca**. Também existe o botão **Devolução** dentro de uma venda já fechada.
 
 ## Passo a passo
 

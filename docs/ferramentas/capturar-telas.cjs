@@ -250,10 +250,15 @@ async function pdv(browser) {
         await page.waitForTimeout(500);
     };
 
+    // Menus do cabeçalho do PDV (Pedidos, Relatórios, Configurar, Caixa)
+    const menu = async (group, item) => {
+        await (group === 'Ações do caixa' ? page.locator('button[aria-label="Ações do caixa"]') : page.locator('button[aria-haspopup=menu]').filter({ hasText: group })).first().click();
+        await page.getByRole('menuitem', { name: item }).click();
+    };
     await home();
     await shot(page, 'barra-lateral/pdv-vendas-do-caixa.png');
     await step('pdv-configuracoes-do-caixa', async () => {
-        await page.getByRole('button', { name: 'Configurações do caixa' }).click();
+        await menu(/Configurar/, /Configurações do caixa/);
         await page.waitForTimeout(800);
         await dialog().locator('input[maxlength="77"]').fill('financeiro@bellamoda.com.br');
         await dialog().locator('input[maxlength="25"]').fill('Bella Moda');
@@ -288,7 +293,7 @@ async function pdv(browser) {
     await page.waitForTimeout(800);
     await home();
     await step('pdv-tela-de-venda', async () => {
-        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.getByRole('button', { name: 'Nova venda' }).click();
         await page.waitForTimeout(800);
         await add('Vestido midi');
         await add('Camisa');
@@ -309,7 +314,7 @@ async function pdv(browser) {
     });
     await home();
     await step('pdv-pix-qr-code', async () => {
-        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.getByRole('button', { name: 'Nova venda' }).click();
         await page.waitForTimeout(800);
         await add('Camisa');
         await page.keyboard.press('F2');
@@ -321,7 +326,7 @@ async function pdv(browser) {
     });
     await home();
     await step('pdv-salvar-orcamento', async () => {
-        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.getByRole('button', { name: 'Nova venda' }).click();
         await page.waitForTimeout(800);
         await add('Vestido midi');
         await add('Camisa');
@@ -333,12 +338,12 @@ async function pdv(browser) {
     await page.waitForTimeout(1000);
     await home();
     await step('pdv-orcamentos', async () => {
-        await page.getByRole('button', { name: 'Orçamentos' }).click();
+        await menu(/Pedidos/, 'Orçamentos');
         await page.waitForTimeout(1000);
     });
     await home();
     await step('pdv-mandar-consignado', async () => {
-        await page.getByRole('button', { name: 'Nova Venda' }).click();
+        await page.getByRole('button', { name: 'Nova venda' }).click();
         await page.waitForTimeout(800);
         await add('Vestido midi');
         await add('Camisa');
@@ -353,20 +358,20 @@ async function pdv(browser) {
     await page.waitForTimeout(1000);
     await home();
     await step('pdv-consignados', async () => {
-        await page.getByRole('button', { name: 'Consignados' }).click();
+        await menu(/Pedidos/, 'Consignados');
         await page.waitForTimeout(1000);
     });
     await home();
-    await step('pdv-resumo-do-caixa', () => page.getByRole('button', { name: 'Resumo' }).click());
+    await step('pdv-resumo-do-caixa', () => menu('Ações do caixa', /Resumo do caixa/));
     await page.keyboard.press('Escape');
     await step('pdv-acoes-do-caixa', () => page.getByRole('button', { name: 'Ações do caixa' }).first().click());
     await page.keyboard.press('Escape');
     await home();
-    await step('pdv-caixas-das-lojas', () => page.getByRole('button', { name: 'Caixas das lojas' }).click());
+    await step('pdv-caixas-das-lojas', () => menu('Ações do caixa', /Caixas das lojas/));
     await home();
-    await step('pdv-maquininhas', () => page.getByRole('button', { name: 'Maquininhas' }).click());
+    await step('pdv-maquininhas', () => menu(/Configurar/, /Maquininhas/));
     await home();
-    await step('pdv-conciliacao', () => page.getByRole('button', { name: 'Conciliação' }).click());
+    await step('pdv-conciliacao', () => menu(/Relatórios/, /Conciliação/));
     await home();
     await step('pdv-venda-com-nota', () => page.getByText('Venda 1002').first().click({ force: true }));
     await page.close();

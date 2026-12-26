@@ -13,13 +13,13 @@ Aqui você acompanha o dinheiro do caixa durante o dia e faz a conferência no f
 
 ## Resumo do caixa
 
-Clique em **Resumo**, no alto da tela. Aparecem o saldo inicial, o total de vendas, as movimentações (sangrias e suprimentos), o dinheiro que deve estar na gaveta, as vendas por forma de pagamento e por vendedor. Clique de novo para fechar.
+Clique em **Caixa › Resumo do caixa**, no alto da tela. Aparecem o saldo inicial, o total de vendas, as movimentações (sangrias e suprimentos), o dinheiro que deve estar na gaveta, as vendas por forma de pagamento e por vendedor. Clique de novo para fechar.
 
 ![Resumo do caixa](midia/vendas/pdv-caixa-1.jpg)
 
 ## Ações do caixa
 
-O botão **Ações** reúne:
+O menu **Caixa**, no alto da tela, reúne:
 
 - **Sangria:** tira dinheiro da gaveta (ex.: depósito no banco). Informe valor e motivo e clique em **Registrar**.
 - **Suprimento:** põe dinheiro na gaveta (ex.: troco).
@@ -37,11 +37,11 @@ O botão **Ações** reúne:
 
 ![Histórico de caixas](midia/vendas/pdv-caixa-3.jpg)
 
-- **Caixas das lojas** mostra abertura, fechamento e totais do dia de cada loja.
+- **Caixas das lojas hoje** mostra abertura, fechamento e totais do dia de cada loja.
 
 ## Fechar o caixa
 
-1. Em **Ações**, clique em **Fechar caixa**.
+1. Em **Caixa**, clique em **Fechar caixa**.
 2. Confira o esperado de cada forma de pagamento e as vendas por vendedor. O quadro do cartão compara o que passou na maquininha com o que foi lançado nas vendas.
 3. Em **Conferência por forma de pagamento**, informe o que você contou na gaveta e o que fechou na maquininha e no extrato. A diferença aparece na hora.
 4. Clique em **Confirmar fechamento e imprimir relatório**.
