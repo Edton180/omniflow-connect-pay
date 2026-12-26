@@ -1385,6 +1385,13 @@ if ! testes_basicos "$APP_URL"; then
 fi
 trap - ERR
 limpar_marcador
+# Atualização feita à mão no servidor: um pedido do painel que ficou "em andamento" ou "falhou" (por exemplo,
+# o agente encerrado acima no meio da execução) não pode continuar mostrando erro com o sistema já atualizado.
+if [[ "$ATUALIZANDO" == "1" && "${OMNIFLOW_PELO_AGENTE:-0}" != "1" ]]; then
+  if run_artisan omniflow:atualizacao --estado 2>/dev/null | grep -Eq '"state":"(running|error)","target":"sistema"'; then
+    run_artisan omniflow:atualizacao --status=done --mensagem="Atualizado no servidor (instalar.sh --atualizar) em $(date '+%d/%m/%Y %H:%M')." >/dev/null 2>&1 || true
+  fi
+fi
 
 # -----------------------------------------------------------------------------
 # Resumo e credenciais

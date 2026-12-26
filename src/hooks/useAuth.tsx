@@ -62,6 +62,7 @@ export const useAuth = () => {
   // Refs to prevent race conditions
   const mountedRef = useRef(true);
   const fetchingRef = useRef(false);
+  const checkedTenantRef = useRef<string | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const lastFetchRef = useRef<number>(0);
   const signingOutRef = useRef(false);
@@ -320,18 +321,20 @@ export const useAuth = () => {
   // Auto-resolve tenant for super admin
   useEffect(() => {
     if (!isSuperAdmin || !user) return;
-    // If already cached from localStorage initializer, skip async
-    if (superAdminTenantId) return;
-    
+    // A empresa guardada no navegador pode ter sido apagada ou desativada (ou o banco reinstalado):
+    // confere uma vez antes de usar, senão as telas da empresa quebram com empresa nula.
+    if (superAdminTenantId && checkedTenantRef.current === superAdminTenantId) return;
+
     setTenantResolving(true);
     const loadSuperAdminTenant = async () => {
       try {
-        const saved = localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
+        const saved = superAdminTenantId || localStorage.getItem(SUPER_ADMIN_TENANT_KEY);
         if (saved) {
           const { data: exists } = await db
             .from('tenants').select('id').eq('id', saved).eq('is_active', true).maybeSingle();
           if (exists) {
-            setSuperAdminTenantId(saved);
+            checkedTenantRef.current = saved;
+            if (saved !== superAdminTenantId) setSuperAdminTenantId(saved);
             return;
           }
         }
@@ -339,8 +342,12 @@ export const useAuth = () => {
         const { data: first } = await db
           .from('tenants').select('id').eq('is_active', true).order('name').limit(1).maybeSingle();
         if (first) {
+          checkedTenantRef.current = first.id;
           setSuperAdminTenantId(first.id);
           try { localStorage.setItem(SUPER_ADMIN_TENANT_KEY, first.id); } catch {}
+        } else if (superAdminTenantId) {
+          setSuperAdminTenantId(null);
+          try { localStorage.removeItem(SUPER_ADMIN_TENANT_KEY); } catch {}
         }
       } catch (e) {
         logger.warn('Error loading super admin tenant:', e);
