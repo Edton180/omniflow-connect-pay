@@ -126,14 +126,32 @@ Na conversa aberta ficam a ficha do contato, as tarefas e o histórico:
 
 ![Chamadas](../screenshots/barra-lateral/chamadas.png)
 
-**Para que serve:** ligações de voz e vídeo do WhatsApp pelo navegador, nos canais da API WhatsApp BOB.
+**Para que serve:** ligações de voz e vídeo do WhatsApp pelo navegador, nos canais da API WhatsApp BOB, e
+ligações de voz pelo **WhatsApp oficial** (API da Meta).
 
 - **Fazer uma ligação:** escolha o canal e o contato e ligue por voz ou vídeo. Se nenhum canal aparecer,
   ligue as chamadas em **Canais › API WhatsApp BOB › Conectar › Chamadas de voz e vídeo**.
 - **Histórico:** chamadas atendidas, perdidas e recusadas, com filtro.
 - A chamada recebida toca para todos os atendentes da empresa; o primeiro que atender leva. Durante a
   chamada dá para ligar a câmera, **Transferir** para outro atendente e **Desligar**.
-- Só o registro fica salvo: o áudio e o vídeo não são gravados.
+- Na API WhatsApp BOB só o registro fica salvo: o áudio e o vídeo não são gravados.
+
+**Ligações pelo WhatsApp oficial**
+
+- **Ligar no canal:** em **Canais › Configurar › Conta e API › Ligações pelo WhatsApp oficial**, ligue as
+  ligações do número. No app da Meta, assine também o campo `calls` do webhook.
+- **Gravar e transcrever:** com **Gravar as ligações** ligado, a Meta avisa o cliente no começo da ligação
+  e manda a gravação e a transcrição depois que ela termina. No **Histórico**, o botão de gravação abre o
+  áudio e a conversa transcrita (atendente e cliente).
+- **Esconder o botão de ligar** do cliente e **só aceitar ligações no horário** da aba Horários.
+- **Permissão do cliente:** para ligar, o cliente precisa deixar. No atendimento, clique no telefone ›
+  **Pedir permissão para ligar**; ele recebe “Podemos te ligar?” e a resposta aparece na conversa. O
+  WhatsApp limita os pedidos a 1 por dia e 2 por semana.
+- As ligações são só de voz e ficam com quem atendeu (a Meta não deixa transferir o áudio).
+
+| Configuração do canal | Pedir permissão | Gravação e transcrição |
+|---|---|---|
+| ![Configuração](../screenshots/chamadas/oficial-configuracao.png) | ![Permissão](../screenshots/chamadas/oficial-permissao.png) | ![Gravação](../screenshots/chamadas/oficial-gravacao.png) |
 
 | Tocando | Em andamento | Na conversa |
 |---|---|---|

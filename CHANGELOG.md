@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.136.0] - 2026-12-26
+
+### Adicionado
+- **Ligações pelo WhatsApp oficial** (API da Meta): o cliente liga para o número oficial e a equipe atende
+  no navegador; a equipe também liga para o cliente. Só voz; a ligação fica com quem atendeu.
+- **Permissão do cliente:** no atendimento, botão de ligar › **Pedir permissão para ligar** manda o
+  “Podemos te ligar?” do WhatsApp; a resposta aparece na conversa e o botão de ligar confere a permissão.
+- **Gravação e transcrição da Meta:** com a gravação ligada no canal, a Meta avisa o cliente e manda o
+  áudio e a conversa transcrita (atendente e cliente), que abrem no **Histórico** de Chamadas.
+- Configuração por canal (Canais › Configurar › Conta e API): ligar as ligações, gravar, transcrever,
+  esconder o botão de ligar do cliente, aceitar só no horário de atendimento e quem recebe.
+
 ## [12.135.0] - 2026-12-26
 
 ### Adicionado

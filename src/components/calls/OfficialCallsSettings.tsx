@@ -87,7 +87,7 @@ export function OfficialCallsSettings({ channelId }: { channelId: string }) {
         <CardDescription>{tr("officialDesc")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {row("enabled", tr("settingsTitle"), tr("officialWebhook"))}
+        {row("enabled", tr("officialEnable"), tr("officialWebhook"))}
         {s.enabled && (
           <>
             {row("record", tr("officialRecord"), tr("officialRecordDesc"))}
