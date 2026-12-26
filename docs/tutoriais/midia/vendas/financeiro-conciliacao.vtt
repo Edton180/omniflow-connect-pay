@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.770
+Conciliação confere se o que está no sistema bate com o extrato do banco. No internet banking, exporte o extrato no formato OFX.
+
+2
+00:00:08.770 --> 00:00:15.414
+Escolha a conta e clique em Importar extrato (OFX).
+
+3
+00:00:15.414 --> 00:00:24.408
+Linha com o mesmo valor e a mesma data de um lançamento é conciliada sozinha. As outras ficam pendentes, com o que dá para fazer.
+
+4
+00:00:24.408 --> 00:00:31.772
+Lançamento sugerido (mesmo valor, até 5 dias de diferença): um clique liga os dois.
+
+5
+00:00:31.772 --> 00:00:39.297
+Pagar: a conta a pagar em aberto com o mesmo valor ganha baixa com a data do banco.
+
+6
+00:00:39.297 --> 00:00:51.489
+Lançar cria o lançamento a partir da linha (rendimento, tarifa, Pix recebido), com a categoria escolhida.
+
+7
+00:00:51.489 --> 00:01:05.580
+Ignorar serve para o que não interessa. O filtro mostra as conciliadas: cada uma diz a que lançamento foi ligada, e Desfazer volta para pendente.
+
+8
+00:01:05.580 --> 00:01:16.353
+Embaixo aparecem os lançamentos do sistema que não estão no extrato: pode ser um erro, outra conta ou algo que o banco ainda não compensou.
+
+9
+00:01:16.353 --> 00:01:25.358
+Importar o mesmo período de novo não repete as linhas. Arquivo errado? Apagar as linhas pendentes tira só as não conciliadas.
