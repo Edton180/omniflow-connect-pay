@@ -46,6 +46,8 @@ module.exports = [
                 acao: async (h) => { await h.digitar('textarea', 'Cliente pediu entrega até sexta.'); await h.tecla('Enter', 1500); } },
             { legenda: 'Template e Flow enviam modelos aprovados e formulários do WhatsApp oficial. A faixa ao lado avisa até quando a janela de 24 horas está aberta.',
                 acao: (h) => h.mostrar('button:has-text("Template")') },
+            { legenda: 'Olho riscado: Enviar e encerrar. A mensagem sai e a conversa encerra sem despedida nem pesquisa; só volta para a fila se o cliente responder.',
+                acao: (h) => h.mostrar('button[aria-label="Enviar e encerrar"]') },
         ],
     },
     {
@@ -187,6 +189,12 @@ module.exports = [
         video: 'atendimento/acoes-da-mensagem',
         login: 'admin',
         inicio: '/view-tickets',
+        // O banco de demonstração não tem WhatsApp conectado: a conversa da Ana passa para o Chat do site,
+        // que confirma o envio na hora e libera editar, reagir e apagar.
+        preparar: async (h) => {
+            require('child_process').execFileSync('php', ['artisan', 'tinker', '--execute', "$w = DB::table('channels')->where('type', 'webchat')->value('id'); $c = DB::table('contacts')->where('name', 'Ana Carolina Souza')->value('id'); DB::table('tickets')->where('contact_id', $c)->update(['channel_id' => $w, 'channel' => 'webchat']);"], { stdio: 'pipe' });
+            await h.ir('/view-tickets');
+        },
         passos: [
             { legenda: 'Envie uma mensagem na conversa aberta. Depois de enviada, ela ganha um menu próprio.',
                 acao: async (h) => { await h.digitar('textarea', 'Separei as peças da nova coleção para você.'); await h.tecla('Enter', 1500); } },
@@ -208,6 +216,10 @@ module.exports = [
                 acao: async (h) => { await h.clicar(menuMsg(h).first()); await h.clicar('[role=menu] button:has-text("❤️")', 1500); await h.tecla('Escape'); } },
             { legenda: 'A reação enviada fica no balão. Escolher o mesmo emoji de novo tira a reação.', foto: true,
                 acao: (h) => h.esperar(1200) },
+            { legenda: 'Encaminhar manda a mensagem para outra conversa em andamento. Busque o contato e clique nele.', foto: true,
+                acao: async (h) => { await h.clicar(menuMsg(h).first()); await h.clicar('[role=menuitem]:has-text("Encaminhar")', 1000); await h.digitar(dialogo(h).locator('input[placeholder="Buscar pelo nome do contato"]'), 'Bruno'); await h.esperar(1200); } },
+            { legenda: 'Ela sai pelo canal daquela conversa, marcada como encaminhada.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Bruno")').first(), 1800) },
             { legenda: 'Apagar para todos some com a mensagem também no celular do cliente (até cerca de 2 dias). Apagar para mim tira só do sistema.',
                 acao: async (h) => { await h.clicar(menuMsg(h).nth(1)); await h.mostrar('[role=menuitem]:has-text("Apagar para todos")'); } },
             { legenda: 'Os dois pedem confirmação antes de apagar. Copiar leva o texto para colar onde quiser.',

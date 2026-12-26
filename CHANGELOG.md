@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.147.0] - 2026-12-26
+## [12.148.0] - 2026-12-26
 
 ### Corrigido
 - **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
@@ -28,6 +28,16 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
   permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
   histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
+
+## [12.147.0] - 2026-12-26
+
+### Alterado
+- **Tutoriais do atendimento regravados** com as funções novas: **Encaminhar** mensagem para outra conversa,
+  **Enviar e encerrar** (olho riscado), nota interna em conversa encerrada, velocidade do áudio (1x, 1,5x, 2x) e
+  **Transcrever**. Contatos, filas, canais (com QR Code real), configurar canal, chat interno e os demais vídeos do
+  atendimento foram gravados de novo na tela atual. O vídeo de **Chamadas** mostra como apagar chamadas do histórico.
+- **Novo tutorial: Personalizar etapas e abas do CRM** (texto e vídeo): menu ⋮ da etapa, renomear, Nova etapa,
+  excluir etapa movendo os cards e Abas do painel.
 
 ## [12.146.0] - 2026-12-26
 

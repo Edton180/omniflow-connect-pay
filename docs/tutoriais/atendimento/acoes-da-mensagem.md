@@ -1,6 +1,6 @@
 ---
 titulo: Responder, reagir, editar e apagar mensagens
-resumo: O menu de cada mensagem: responder citando, copiar, reagir com emoji, editar e apagar.
+resumo: O menu de cada mensagem: responder citando, encaminhar, copiar, reagir com emoji, editar e apagar. Áudios com velocidade e transcrição.
 categoria: Atendimento
 ordem: 25
 telas: /view-tickets, /tickets/:id
@@ -9,7 +9,7 @@ video: atendimento/acoes-da-mensagem
 ---
 ## Para que serve
 
-Cada mensagem da conversa tem um menu próprio. Com ele você responde citando uma mensagem, copia o texto, reage com emoji, corrige o que já enviou e apaga mensagens.
+Cada mensagem da conversa tem um menu próprio. Com ele você responde citando uma mensagem, encaminha para outra conversa, copia o texto, reage com emoji, corrige o que já enviou e apaga mensagens.
 
 ## Onde fica
 
@@ -20,6 +20,7 @@ Passe o mouse sobre uma mensagem: aparece um botão redondo de **três pontinhos
 ## O que tem no menu
 
 - **Responder:** cita a mensagem na sua resposta.
+- **Encaminhar:** manda a mensagem para outra conversa em andamento.
 - **Copiar:** copia o texto para colar onde quiser.
 - **Reações (👍 ❤️ 😂 😮 😢 🙏):** reagem à mensagem, como no celular.
 - **Editar:** só nas suas mensagens de texto, até 15 minutos depois do envio.
@@ -49,6 +50,20 @@ Reagir, editar e apagar para todos dependem do canal. Enquanto o canal não conf
 Abra o menu e clique em um emoji. A reação aparece embaixo do balão. Escolher o mesmo emoji de novo tira a reação.
 
 ![Reação na mensagem](midia/atendimento/acoes-da-mensagem-4.jpg)
+
+## Encaminhar para outra conversa
+
+1. Abra o menu da mensagem e clique em **Encaminhar**.
+2. Na janela **Encaminhar mensagem**, busque o contato pelo nome. Aparecem as conversas em andamento.
+3. Clique no contato. A mensagem sai pelo canal daquela conversa, marcada como encaminhada.
+
+![Encaminhar mensagem](midia/atendimento/acoes-da-mensagem-5.jpg)
+
+## Áudios: velocidade e transcrição
+
+- Todo áudio da conversa tem o botão **Velocidade do áudio**, que alterna entre **1x**, **1,5x** e **2x**.
+- O botão **Transcrever** mostra o texto do áudio do cliente embaixo do balão. Usa a chave da OpenAI ou da Groq cadastrada em IA (o custo é cobrado por elas).
+- Para transcrever todos os áudios que chegam sem clicar, ligue **Transcrever áudios recebidos** em **Configurações › Empresa › Configurações de Atendimento**.
 
 ## Dicas
 

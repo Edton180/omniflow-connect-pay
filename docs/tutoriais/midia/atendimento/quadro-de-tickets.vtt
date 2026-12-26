@@ -1,37 +1,37 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.350
+00:00:00.000 --> 00:00:07.374
 O botão de quadradinhos, no canto de cima, troca o chat pelo quadro de tickets.
 
 2
-00:00:07.350 --> 00:00:16.311
+00:00:07.374 --> 00:00:16.312
 Na visão em lista, cada linha é um atendimento com contato, última mensagem, status, canal, fila e responsável.
 
 3
-00:00:16.311 --> 00:00:20.290
+00:00:16.312 --> 00:00:20.294
 As abas filtram por status e mostram a contagem.
 
 4
-00:00:20.290 --> 00:00:28.392
+00:00:20.294 --> 00:00:28.390
 Os três pontinhos de cada linha abrem conversa, encaminham, mostram detalhes, mudam o status ou excluem.
 
 5
-00:00:28.392 --> 00:00:31.319
+00:00:28.390 --> 00:00:31.327
 Fecha o menu.
 
 6
-00:00:31.319 --> 00:00:40.215
+00:00:31.327 --> 00:00:40.250
 Na visão kanban, as colunas são os status. Arraste o cartão de uma coluna para outra para mudar o status.
 
 7
-00:00:40.215 --> 00:00:44.140
+00:00:40.250 --> 00:00:44.183
 Novo ticket cria um atendimento a partir daqui.
 
 8
-00:00:44.140 --> 00:00:48.274
+00:00:44.183 --> 00:00:48.259
 Clique em um cartão para abrir a conversa no chat.
 
 9
-00:00:48.274 --> 00:00:56.240
+00:00:48.259 --> 00:00:56.168
 Voltar para o chat traz de volta a tela de conversas. O sistema lembra a última visão usada.
