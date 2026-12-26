@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.735
+Em eSocial, a CAT, o ASO, o exame toxicológico e as condições ambientais saem do que já está no sistema, conferidos com o leiaute oficial.
+
+2
+00:00:09.735 --> 00:00:21.062
+Envie o certificado A1, da empresa ou do escritório com procuração. Comece no ambiente de testes e passe para a produção quando estiver tudo certo.
+
+3
+00:00:21.062 --> 00:00:35.719
+Pendências mostra os ASO emitidos, as CATs e os funcionários sem o S-2240 ou com riscos, setor ou EPI alterados. Gerar todos monta os eventos de uma vez.
+
+4
+00:00:35.719 --> 00:00:46.918
+Na CAT, data, hora, CID e descrição vêm do acidente. Informe os códigos das tabelas do eSocial, o local e o atendimento médico.
+
+5
+00:00:46.918 --> 00:00:57.996
+Na Fila, envie os eventos prontos. Os que têm Falta informação mostram o que corrigir. Aceito traz o recibo, com Retificar e Excluir.
+
+6
+00:00:57.996 --> 00:01:07.590
+Na aba Contador, crie o link de leitura da empresa ou baixe o ZIP com os XML do período.
+
+7
+00:01:07.590 --> 00:01:15.418
+O contador abre o link sem senha, vê a situação e o recibo de cada evento e baixa os XML.

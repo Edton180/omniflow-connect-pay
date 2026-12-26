@@ -116,6 +116,7 @@ export interface SstEmployee {
   birth_date: string | null;
   gender: string | null;
   registration: string | null;
+  esocial_category?: string | null;
   admission_date: string | null;
   dismissal_date: string | null;
   phone: string | null;

@@ -356,6 +356,7 @@ export const en = {
     sstCipa: 'Safety committee',
     sstInspections: 'Inspections and reports',
     sstPsychosocial: 'Psychosocial assessment',
+    sstEsocial: 'eSocial (SST)',
     kitchen: 'Kitchen',
     delivery: 'Delivery and pickup',
     accountsReceivable: 'Finance',

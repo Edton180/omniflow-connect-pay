@@ -44,7 +44,7 @@ function readAdmissionXml(xml: string): Record<string, string | null>[] {
     };
     return {
       name: tag("nmTrab"), cpf: tag("cpfTrab"), gender: tag("sexo"), birth_date: tag("dtNascto"),
-      registration: tag("matricula"), admission_date: tag("dtAdm", "dtInicio"),
+      registration: tag("matricula"), esocial_category: tag("codCateg"), admission_date: tag("dtAdm", "dtInicio"),
       role: tag("nmCargo", "nmFuncao"), cbo: tag("CBOCargo", "CBOFuncao"),
       phone: tag("fonePrinc"), email: tag("emailPrinc"),
     };
@@ -155,7 +155,7 @@ export function ImportEmployeesDialog({ open, onOpenChange, companies, defaultCo
       const byCpf = new Map(((existing as any[]) || []).map((e) => [e.cpf, e.id]));
       const toRow = (d: Record<string, string | null>) => {
         const row: Record<string, unknown> = { name: d.name, cpf: d.cpf };
-        for (const k of ["registration", "birth_date", "gender", "admission_date", "phone", "email"]) if (d[k]) row[k] = d[k];
+        for (const k of ["registration", "esocial_category", "birth_date", "gender", "admission_date", "phone", "email"]) if (d[k]) row[k] = d[k];
         if (d.unit) row.unit_id = units.get(norm(d.unit));
         if (d.sector) row.sector_id = sectors.get(norm(d.sector));
         if (d.role) row.role_id = roles.get(norm(d.role));

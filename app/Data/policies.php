@@ -153,6 +153,7 @@ return [
     // Avaliação psicossocial: só administradores e gerentes. As respostas não saem pela API de dados (só o resultado por setor).
     'sst_psy_surveys' => ['all' => ['tenant_manager']],
     'sst_psy_invites' => ['select' => ['tenant_manager']],
+    'sst_esocial_events' => ['select' => ['tenant_manager']],
     // Programas: a equipe escreve o rascunho; o servidor congela riscos e ações ao emitir e não deixa mudar o emitido.
     'sst_programs' => ['all' => ['tenant']],
     'sst_machines' => ['all' => ['tenant']],
