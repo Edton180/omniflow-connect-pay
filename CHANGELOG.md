@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.126.0] - 2026-12-26
+## [12.127.0] - 2026-12-26
 
 ### Adicionado
 - **Tutoriais do PDV (texto e vídeo) na Central de Suporte:** orçamentos, consignado, avisos automáticos por situação do pedido, tabelas de preço e comissão, produção e formação de preço, separação de pedidos, caixa sem internet e cardápio digital por QR Code. Vídeo da cozinha regravado.
@@ -13,6 +13,19 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Caixa sem internet:** quando o computador perdia a conexão, o botão Fechar venda ficava girando e a venda não era guardada. Agora ela vai para a fila do computador na hora e é enviada quando a internet volta.
 - **Tabela de preço do cliente no caixa:** o produto escolhido pelo item em foco (Enter, Enter) entrava pelo preço normal. Agora vale o menor entre a tabela e a promoção, como na busca.
 - Documentação e comentários do PDV sem citar sistemas de terceiros.
+
+## [12.126.0] - 2026-12-26
+
+### Adicionado
+- **Fluxos do robô, novos gatilhos:** atendimento novo vindo de anúncio do Facebook ou do Instagram
+  (qualquer anúncio ou só os números escolhidos) e atendimento novo fora do horário, que responde no lugar
+  do aviso padrão da conexão. A palavra-chave pode valer também no meio da frase.
+- **Origem de anúncio no atendimento:** número, título e link do anúncio de clique para WhatsApp ficam
+  gravados no atendimento, pela API oficial e pela conexão por QR Code.
+- **Variações da mensagem:** o bloco Mensagem sorteia o texto entre a mensagem e as variações; o botão
+  **Gerar 5 com IA** escreve cinco variações mantendo as variáveis.
+- **Copiar e colar blocos** entre fluxos (botões e Ctrl+C / Ctrl+V), com as setas entre os blocos copiados.
+- Guia novo em `docs/fluxos/fluxos-do-robo.md` e seção no manual.
 
 ## [12.125.0] - 2026-12-26
 
@@ -828,7 +841,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.43.0] - 2026-12-19
 
 ### Novo
-- **Delivery e retirada no balcão (PDV, rodada 6).** Tela **Delivery e retirada** com as
+- **Delivery e retirada no balcão (PDV, rodada 6, referência Sischef).** Tela **Delivery e retirada** com as
   colunas recebidos, em preparo e pronto/saiu; taxa de entrega e tempo previsto por bairro; entregador;
   pagamento na entrega (com troco) ou na hora. O cliente recebe cada etapa pelo **WhatsApp que a empresa
   escolher** (API BOB, Evolution Go, WhatsApp oficial, Z-API, Twilio ou Telegram). Guia em `docs/pdv/delivery.md`.
@@ -839,7 +852,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.42.0] - 2026-12-19
 
 ### Novo
-- **Cardápio digital por QR Code (PDV, rodada 6).** Em **Mesas**, o botão **Cardápio QR**
+- **Cardápio digital por QR Code (PDV, rodada 6, referência Sischef).** Em **Mesas**, o botão **Cardápio QR**
   liga o cardápio e imprime o QR Code de cada mesa. O cliente abre o cardápio no celular (sem login), escolhe
   os itens com observação e manda o pedido; o pedido aparece nas Mesas e só entra na conta e na cozinha depois
   que o garçom confirma. Produto ganhou **Mostrar no cardápio digital**. Guia em `docs/pdv/cardapio-digital.md`.
@@ -855,7 +868,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [12.40.0] - 2026-12-19
 
 ### Novo
-- **Mesas, comandas e cozinha (PDV, rodada 5).** Tela **Mesas e comandas**: abrir mesa
+- **Mesas, comandas e cozinha (PDV, rodada 5, referência Sischef).** Tela **Mesas e comandas**: abrir mesa
   ou comanda, lançar itens com observação para a cozinha, trocar ou juntar mesas, pré-conta, fechar a conta
   com taxa de serviço, desconto e divisão por pessoa; a mesa vira uma venda normal do PDV. Tela **Cozinha**
   com as colunas na fila, preparando e pronto, atualização sozinha e aviso sonoro. Produto ganhou **Vai para

@@ -80,6 +80,15 @@ class AiAssistant
         $conversation = collect($messages)->take(-30)->map(fn ($m) => (($m['is_from_contact'] ?? $m['role'] ?? '') === true || ($m['role'] ?? '') === 'user' ? 'Cliente' : 'Atendente').': '.($m['content'] ?? ''))->implode("\n");
         $last = (string) (collect($messages)->last()['content'] ?? '');
 
+        if ($action === 'variations') {
+            // Fluxos: 5 jeitos de dizer a mesma mensagem, sorteados no envio para não parecer robô
+            $res = $this->ai->withFallback($this->chainFor($tenantId, $s), "{$base}Você escreve mensagens de WhatsApp para uma empresa. {$tone} Mantenha o sentido, as variáveis entre chaves (como {name}) e o tamanho parecido.",
+                "Escreva 5 variações desta mensagem, uma por linha, sem numerar e sem aspas:\n\n{$last}", 800, 0.9);
+            $lines = collect(preg_split('/\R+/', trim($res['text'])))->map(fn ($l) => trim(preg_replace('/^\s*(\d+[.)-]|[-*•])\s*/u', '', $l), " \t\"'"))->filter()->unique()->take(5)->values()->all();
+
+            return ['variations' => $lines, 'action' => $action, 'provider' => $res['provider'], 'model' => $res['model']];
+        }
+
         [$system, $user] = match ($action) {
             'improve' => ["{$base}Você é um assistente de redação. {$tone} Melhore o texto mantendo o significado. Responda só com o texto melhorado.", "Melhore este texto:\n\n{$last}"],
             'summarize' => ["{$base}Você resume conversas de atendimento de forma clara e objetiva, em português.", "Resuma esta conversa:\n\n{$conversation}"],
