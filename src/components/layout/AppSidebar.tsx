@@ -215,7 +215,7 @@ const companyGroups: NavGroupDef[] = [
       { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["tenant_admin"] },
       { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
       { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
-      { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: SUPER },
+      { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["tenant_admin"] },
       { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: SUPER },
       { titleKey: "navigation.sstLinkedClinic", href: "/clinica-sst", icon: Link2, roles: ["tenant_admin"], tenantOnly: true },
     ],

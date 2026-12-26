@@ -225,7 +225,7 @@ const App = () => (
             <Route path="/webhooks" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookDashboard /></AuthGuard>} />
             {/* Relatórios Financeiros agora é a aba "Por mês e gateway" de Receita e Faturamento */}
             <Route path="/financial-reports" element={<Navigate to="/admin/revenue?aba=relatorios" replace />} />
-            <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookConfig /></AuthGuard>} />
+            <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebhookConfig /></AuthGuard>} />
             <Route path="/branding" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Branding /></AuthGuard>} />
             <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><LandingPageEditor /></AuthGuard>} />
             <Route path="/admin/tenants" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><TenantManagement /></AuthGuard>} />

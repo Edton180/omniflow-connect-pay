@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.152.0] - 2026-12-26
+
+### Adicionado
+- **Tokens da API com IPs autorizados:** cada token aceita uma lista de IPs ou faixas (CIDR); de outro endereço a
+  API responde 403. **Ajustar** muda os IPs de um token que já existe.
+- **Login integrado:** token com a opção ligada chama `POST /api/v1/login-link` e recebe um link de uso único,
+  válido por 2 minutos, que faz a pessoa da empresa entrar sem senha, já na tela escolhida. Não vale para o
+  administrador do sistema nem para quem usa verificação em duas etapas; cada entrada fica no histórico.
+- **Revenda cria cliente pela API:** `POST /api/v1/empresas` (só para empresa parceira) cria a empresa cliente,
+  o administrador, o plano e o período de teste.
+- **Ações e menus personalizados:** botões no topo da conversa (**Ações**) ou itens no menu lateral (**Seus
+  sistemas**) que abrem uma tela do sistema da empresa dentro do OmniFlow ou em nova aba, com `omniflow_token`
+  (JWT HS256, 5 minutos) trazendo a pessoa, o atendimento e o contato; segredo próprio por empresa, com troca;
+  escolha de quem vê cada ação.
+- **Webhooks com mais eventos e filtros:** card criado, card mudou de etapa, card ganho/perdido, nota interna,
+  etiquetas do contato alteradas e modelo de mensagem criado; filtro por canais e filas. A tela **Configurar
+  webhooks** agora também aparece para o administrador da empresa em Integrações. Migração `000146`.
+
 ## [12.151.0] - 2026-12-26
 
 ### Adicionado
