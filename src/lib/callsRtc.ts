@@ -3,6 +3,8 @@
  *
  * WebRTC do softphone. O navegador monta a oferta com todos os candidatos (sem trickle),
  * manda ao OmniFlow, que repassa à API WhatsApp BOB, e recebe a resposta na mesma requisição.
+ * Na API oficial do WhatsApp o navegador fala direto com a Meta: responde à oferta dela na
+ * ligação recebida e, na feita, recebe a resposta pelo tempo real da chamada.
  * O áudio e o vídeo vão direto entre o navegador e a BOB; nada é gravado.
  */
 
@@ -18,7 +20,7 @@ export interface CallPhone {
 export class CallUnsupportedError extends Error {}
 
 /** Microfone (e câmera, se pedida), RTCPeerConnection e a oferta SDP pronta para enviar. */
-export async function preparePhone(iceServers: RTCIceServer[], video: boolean, onRemote: (s: MediaStream) => void, onFailed: () => void): Promise<{ phone: CallPhone; sdp: string }> {
+export async function preparePhone(iceServers: RTCIceServer[], video: boolean, onRemote: (s: MediaStream) => void, onFailed: () => void, opts: { audioOnly?: boolean; offer?: string } = {}): Promise<{ phone: CallPhone; sdp: string }> {
   if (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     throw new CallUnsupportedError("calls.unsupported");
   }
@@ -29,8 +31,9 @@ export async function preparePhone(iceServers: RTCIceServer[], video: boolean, o
   const pc = new RTCPeerConnection({ iceServers });
   const remote = new MediaStream();
   pc.addTrack(stream.getAudioTracks()[0], stream);
-  // O transceptor de vídeo existe sempre: a câmera pode ligar depois sem renegociar
-  const videoSender = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+  // O transceptor de vídeo existe sempre: a câmera pode ligar depois sem renegociar.
+  // Na API oficial (só voz, uma faixa de áudio) ele fica de fora.
+  const videoSender = opts.audioOnly ? ({ replaceTrack: async () => undefined } as unknown as RTCRtpSender) : pc.addTransceiver("video", { direction: "sendrecv" }).sender;
   if (video && stream.getVideoTracks()[0]) await videoSender.replaceTrack(stream.getVideoTracks()[0]);
   pc.ontrack = (e) => {
     remote.getTracks().filter((t) => t.kind === e.track.kind).forEach((t) => remote.removeTrack(t));
@@ -40,7 +43,13 @@ export async function preparePhone(iceServers: RTCIceServer[], video: boolean, o
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === "failed") onFailed();
   };
-  await pc.setLocalDescription(await pc.createOffer());
+  // Ligação recebida pela API oficial: a Meta manda a oferta e o navegador responde
+  if (opts.offer) {
+    await pc.setRemoteDescription({ type: "offer", sdp: opts.offer });
+    await pc.setLocalDescription(await pc.createAnswer());
+  } else {
+    await pc.setLocalDescription(await pc.createOffer());
+  }
   await new Promise<void>((done) => {
     if (pc.iceGatheringState === "complete") return done();
     const timer = setTimeout(done, 4000);

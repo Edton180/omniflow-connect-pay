@@ -21,6 +21,7 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { formatDuration, preparePhone } from "@/lib/callsRtc";
 import { callTime, useCalls, type CallRow } from "@/components/calls/CallsProvider";
+import { CallDetailsDialog, type TranscriptLine } from "@/components/calls/CallDetailsDialog";
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   ringing: "secondary", connected: "default", ended: "outline", missed: "destructive", rejected: "secondary", failed: "destructive",
@@ -34,11 +35,11 @@ export default function Calls() {
   const [channelId, setChannelId] = useState("");
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState("all");
-  const [rows, setRows] = useState<(CallRow & { duration_seconds?: number; user?: { full_name: string | null } | null })[]>([]);
+  const [rows, setRows] = useState<(CallRow & { duration_seconds?: number; recording_url?: string | null; transcript?: TranscriptLine[] | null; user?: { full_name: string | null } | null })[]>([]);
   const [loading, setLoading] = useState(true);
   const callChannels = (calls?.channels || []).filter((c) => c.calls_enabled);
   // Canais da BOB com as chamadas desligadas: liga daqui mesmo, sem procurar em Canais › Conexão
-  const offChannels = (calls?.channels || []).filter((c) => !c.calls_enabled);
+  const offChannels = (calls?.channels || []).filter((c) => !c.calls_enabled && c.provider !== "meta");
   const [enabling, setEnabling] = useState<string | null>(null);
   const enableCalls = async (id: string) => {
     setEnabling(id);
@@ -124,6 +125,8 @@ export default function Calls() {
   const fmt = (v: string | null) => (v ? new Date(callTime(v)).toLocaleString(language.code) : "");
   const digits = phone.replace(/\D/g, "");
   const canDial = !!calls && !!channelId && digits.length >= 8 && !calls.active && !calls.busy;
+  // WhatsApp oficial: só voz, e o teste de porta é da BOB
+  const official = callChannels.find((c) => c.id === channelId)?.provider === "meta";
 
   return (
     <AppLayout>
@@ -165,10 +168,10 @@ export default function Calls() {
                   <Input id="call-phone" inputMode="tel" placeholder="5511999998888" value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </div>
                 <Button type="submit" disabled={!canDial}><Phone className="mr-1 h-4 w-4" />{tr("voiceCall")}</Button>
-                <Button type="button" variant="outline" disabled={!canDial} onClick={() => calls!.start(channelId, digits, true)}><Video className="mr-1 h-4 w-4" />{tr("videoCall")}</Button>
-                <Button type="button" variant="ghost" disabled={!channelId || testing || !!calls?.active} onClick={testCalls} data-testid="calls-test">
+                {!official && <Button type="button" variant="outline" disabled={!canDial} onClick={() => calls!.start(channelId, digits, true)}><Video className="mr-1 h-4 w-4" />{tr("videoCall")}</Button>}
+                {!official && <Button type="button" variant="ghost" disabled={!channelId || testing || !!calls?.active} onClick={testCalls} data-testid="calls-test">
                   {testing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Activity className="mr-1 h-4 w-4" />}{tr("testCalls")}
-                </Button>
+                </Button>}
               </form>
             )}
           </CardContent>
@@ -205,6 +208,9 @@ export default function Calls() {
                       </div>
                       {!!c.duration_seconds && <span className="text-sm tabular-nums text-muted-foreground">{formatDuration(c.duration_seconds)}</span>}
                       <Badge variant={STATUS_VARIANT[c.status] || "outline"}>{tr(`status.${c.status}`)}</Badge>
+                      {(c.recording_url || (Array.isArray(c.transcript) && c.transcript.length > 0)) && (
+                        <CallDetailsDialog title={`${c.contact_name || `+${c.phone}`} · ${fmt(c.started_at)}`} recordingUrl={c.recording_url} transcript={c.transcript} />
+                      )}
                       {c.ticket_id && (
                         <Button asChild size="icon" variant="ghost" aria-label={tr("openTicket")} title={tr("openTicket")}>
                           <Link to={`/tickets/${c.ticket_id}`}><MessageSquare className="h-4 w-4" /></Link>

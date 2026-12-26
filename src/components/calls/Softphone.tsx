@@ -49,6 +49,7 @@ export function Softphone() {
   const [agents, setAgents] = useState<{ id: string; full_name: string | null }[]>([]);
   const [transferTo, setTransferTo] = useState("");
   const activeRow = calls?.activeRow ?? null;
+  const official = activeRow?.provider === "meta";
   const now = useNow(!!calls?.active || !!calls?.calls.length);
 
   const tenantId = activeRow?.tenant_id;
@@ -153,11 +154,12 @@ export function Softphone() {
               aria-pressed={active.muted} aria-label={active.muted ? tr("unmute") : tr("mute")} title={active.muted ? tr("unmute") : tr("mute")}>
               {active.muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
-            <Button size="icon" variant={active.camera ? "default" : "outline"} disabled={busy || activeRow?.status !== "connected"} onClick={calls.toggleCamera}
+            {!official && <Button size="icon" variant={active.camera ? "default" : "outline"} disabled={busy || activeRow?.status !== "connected"} onClick={calls.toggleCamera}
               aria-pressed={active.camera} aria-label={active.camera ? tr("cameraOff") : tr("cameraOn")} title={active.camera ? tr("cameraOff") : tr("cameraOn")}>
               {active.camera ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-            </Button>
-            {!small && activeRow?.status === "connected" && (
+            </Button>}
+            {/* Na API oficial a ligação fica com quem atendeu: a Meta não passa o áudio para outro navegador */}
+            {!small && !official && activeRow?.status === "connected" && (
               <div className="flex min-w-0 flex-1 items-center gap-1">
                 <Select value={transferTo} onValueChange={setTransferTo}>
                   <SelectTrigger className="h-9 min-w-0 flex-1 text-xs" aria-label={tr("transferTo")}><SelectValue placeholder={tr("transferTo")} /></SelectTrigger>
